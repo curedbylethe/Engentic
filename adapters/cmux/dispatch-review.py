@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Opt-in cmux cross-agent stage handoff helper (dry-run by default).
 
-Dispatches an independent /review-plan pass to a separate cmux workspace/pane using
-strictly git commit SHA and conditional HANDOFF.md path — never proprietary chat logs,
-and never authorizing auto-merge.
+Dispatches an independent /review-plan pass to a separate cmux workspace or existing
+reviewer surface using strictly git commit SHA and conditional HANDOFF.md path — never
+proprietary chat logs, and never authorizing auto-merge.
 """
 
 from __future__ import annotations
@@ -11,6 +11,7 @@ from __future__ import annotations
 import argparse
 import json
 import pathlib
+import shlex
 import shutil
 import subprocess
 import sys
@@ -34,6 +35,18 @@ def detect_worktree_state(repo: pathlib.Path, runner=subprocess.run) -> dict[str
     }
 
 
+def build_reviewer_launch_command(reviewer_cmd: str, message: str) -> str:
+    """Build a shell-quoted agent launch command that directly passes the review prompt."""
+    tokens = shlex.split(reviewer_cmd)
+    if not tokens:
+        raise ValueError("reviewer_cmd must not be empty")
+    binary = pathlib.Path(tokens[0]).name
+    quoted_msg = shlex.quote(message)
+    if binary == "opencode" and "run" not in tokens[1:] and "--prompt" not in tokens[1:]:
+        return f"{reviewer_cmd.strip()} --prompt {quoted_msg}"
+    return f"{reviewer_cmd.strip()} {quoted_msg}"
+
+
 def build_dispatch_plan(
     repo: pathlib.Path,
     head_sha: str,
@@ -52,6 +65,7 @@ def build_dispatch_plan(
     if target_surface:
         cmd = ["cmux", "agent", "message", target_surface, "--from", "implementer", message]
     else:
+        launch_cmd = build_reviewer_launch_command(reviewer_cmd, message)
         cmd = [
             "cmux",
             "new-workspace",
@@ -60,7 +74,7 @@ def build_dispatch_plan(
             "--cwd",
             str(repo),
             "--command",
-            reviewer_cmd,
+            launch_cmd,
         ]
     return {
         "cmux_available": bool(shutil.which("cmux")),

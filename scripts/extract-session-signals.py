@@ -15,7 +15,6 @@ import datetime
 import json
 import pathlib
 import re
-import sys
 from typing import Any
 
 REDACTION_RULES: list[tuple[re.Pattern[str], str]] = [
@@ -54,16 +53,19 @@ def redact_text(text: str, max_chars: int = 240) -> str:
 
 
 def extract_jsonl_signals(jsonl_paths: list[pathlib.Path], max_snippets: int = 40) -> dict[str, Any]:
-    """Extract bounded, redacted structural signals from local JSONL session logs offline."""
-    skill_counts: dict[str, int] = {}
+    """Extract bounded, redacted structural signals with anonymous per-session attribution."""
+    skill_mentions: dict[str, int] = {}
+    skill_sessions: dict[str, set[str]] = {}
     tool_errors: list[dict[str, Any]] = []
-    user_snippets: list[str] = []
+    tool_error_sessions: dict[tuple[str, Any], set[str]] = {}
+    user_snippets: list[dict[str, str]] = []
     sessions_scanned = 0
 
     for fp in jsonl_paths:
         if not fp.is_file():
             continue
         sessions_scanned += 1
+        session_id = f"session-{sessions_scanned:03d}"
         for line in fp.read_text(encoding="utf-8", errors="replace").splitlines():
             line = line.strip()
             if not line:
@@ -75,7 +77,7 @@ def extract_jsonl_signals(jsonl_paths: list[pathlib.Path], max_snippets: int = 4
             if not isinstance(ev, dict):
                 continue
 
-            # Detect slash-skill mentions in user text
+            # Detect slash-skill mentions in user text after redaction
             text = ""
             if isinstance(ev.get("text"), str):
                 text = ev["text"]
@@ -88,25 +90,50 @@ def extract_jsonl_signals(jsonl_paths: list[pathlib.Path], max_snippets: int = 4
                 red = redact_text(text)
                 for m in re.finditer(r"(?:^|\s)/([a-z][a-z0-9-]{2,32})\b", red):
                     sk = m.group(1)
-                    skill_counts[sk] = skill_counts.get(sk, 0) + 1
+                    skill_mentions[sk] = skill_mentions.get(sk, 0) + 1
+                    skill_sessions.setdefault(sk, set()).add(session_id)
                 if len(user_snippets) < max_snippets and red:
-                    user_snippets.append(red)
+                    user_snippets.append({"session_id": session_id, "excerpt": red})
 
             if ev.get("exit_code") not in (None, 0) or ev.get("is_error") is True:
+                tool_name = redact_text(str(ev.get("tool", "unknown")), 40)
+                exit_code = ev.get("exit_code")
+                tool_error_sessions.setdefault((tool_name, exit_code), set()).add(session_id)
                 if len(tool_errors) < max_snippets:
                     tool_errors.append({
-                        "tool": redact_text(str(ev.get("tool", "unknown")), 40),
-                        "exit_code": ev.get("exit_code"),
+                        "session_id": session_id,
+                        "tool": tool_name,
+                        "exit_code": exit_code,
                         "summary": redact_text(str(ev.get("error", ev.get("stderr", ""))), 140),
                     })
+
+    skill_invocations: dict[str, dict[str, Any]] = {}
+    recurring_skills: list[str] = []
+    for sk in sorted(skill_mentions):
+        sids = sorted(skill_sessions.get(sk, set()))
+        skill_invocations[sk] = {
+            "mentions": skill_mentions[sk],
+            "sessions": len(sids),
+            "session_ids": sids,
+        }
+        if len(sids) >= 2:
+            recurring_skills.append(sk)
+
+    recurring_tool_errors = [
+        {"tool": tool_name, "exit_code": exit_code, "sessions": len(sids), "session_ids": sorted(sids)}
+        for (tool_name, exit_code), sids in sorted(tool_error_sessions.items(), key=lambda x: (x[0][0], str(x[0][1])))
+        if len(sids) >= 2
+    ]
 
     return {
         "generated_at": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "user_approved_for_hosted_model": False,
         "disclosure_warning": "Automated redaction is best-effort defense in depth, NOT a guarantee against disclosure. Manually inspect this digest before approving hosted-model access.",
         "sessions_scanned": sessions_scanned,
-        "skill_invocations": dict(sorted(skill_counts.items())),
+        "skill_invocations": skill_invocations,
+        "recurring_skills": recurring_skills,
         "tool_error_signals": tool_errors,
+        "recurring_tool_errors": recurring_tool_errors,
         "redacted_user_excerpts": user_snippets,
     }
 

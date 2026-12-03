@@ -6,10 +6,12 @@ from __future__ import annotations
 import argparse
 import json
 import pathlib
+import shlex
 import shutil
 import statistics
 import subprocess
 import sys
+import tempfile
 from typing import Any
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -23,6 +25,7 @@ REQUIRED_FIXTURE_KEYS = {
     "prompt",
     "planted_defects",
     "checks",
+    "expected_initial_status",
     "milestone_groups",
 }
 
@@ -40,22 +43,6 @@ def load_fixtures() -> list[dict[str, Any]]:
     return fixtures
 
 
-def verify_fixture(fixture: dict[str, Any]) -> list[str]:
-    errors: list[str] = []
-    missing = REQUIRED_FIXTURE_KEYS - set(fixture.keys())
-    if missing:
-        errors.append(f"{fixture.get('id', '?')}: missing keys {sorted(missing)}")
-    fdir = pathlib.Path(fixture["_dir"])
-    files_dir = fdir / "files"
-    if not files_dir.is_dir() or not any(files_dir.iterdir()):
-        errors.append(f"{fixture.get('id', '?')}: missing non-empty files/ directory")
-    if not isinstance(fixture.get("planted_defects"), list) or not fixture["planted_defects"]:
-        errors.append(f"{fixture.get('id', '?')}: planted_defects must be a non-empty list")
-    if not isinstance(fixture.get("checks"), list) or not fixture["checks"]:
-        errors.append(f"{fixture.get('id', '?')}: checks must be a non-empty list")
-    return errors
-
-
 def materialize_fixture(fixture: dict[str, Any], dest: pathlib.Path) -> pathlib.Path:
     if dest.exists():
         raise FileExistsError(f"Destination already exists: {dest}")
@@ -67,6 +54,51 @@ def materialize_fixture(fixture: dict[str, Any], dest: pathlib.Path) -> pathlib.
     subprocess.run(["git", "add", "."], cwd=dest, check=True)
     subprocess.run(["git", "commit", "-q", "-m", "chore: fixture baseline"], cwd=dest, check=True)
     return dest
+
+
+def verify_fixture(fixture: dict[str, Any], run_checks: bool = True) -> list[str]:
+    errors: list[str] = []
+    fid = fixture.get("id", "?")
+    missing = REQUIRED_FIXTURE_KEYS - set(fixture.keys())
+    if missing:
+        errors.append(f"{fid}: missing keys {sorted(missing)}")
+    fdir = pathlib.Path(fixture["_dir"])
+    files_dir = fdir / "files"
+    if not files_dir.is_dir() or not any(files_dir.iterdir()):
+        errors.append(f"{fid}: missing non-empty files/ directory")
+    if not isinstance(fixture.get("planted_defects"), list) or not fixture["planted_defects"]:
+        errors.append(f"{fid}: planted_defects must be a non-empty list")
+    if not isinstance(fixture.get("checks"), list) or not fixture["checks"]:
+        errors.append(f"{fid}: checks must be a non-empty list")
+    expected_status = fixture.get("expected_initial_status")
+    if expected_status not in {"pass", "fail"}:
+        errors.append(f"{fid}: expected_initial_status must be 'pass' or 'fail'")
+
+    if errors or not run_checks:
+        return errors
+
+    with tempfile.TemporaryDirectory() as td:
+        repo = materialize_fixture(fixture, pathlib.Path(td) / "fixture-repo")
+        check_results: list[tuple[str, int, str]] = []
+        for cmd in fixture["checks"]:
+            res = subprocess.run(
+                shlex.split(cmd),
+                cwd=repo,
+                capture_output=True,
+                text=True,
+            )
+            detail = (res.stderr or res.stdout).strip().splitlines()
+            summary_line = detail[-1] if detail else ""
+            check_results.append((cmd, res.returncode, summary_line))
+
+        if expected_status == "pass":
+            for cmd, rc, line in check_results:
+                if rc != 0:
+                    errors.append(f"{fid}: expected initial check to pass, got exit {rc} for {cmd!r} ({line})")
+        else:
+            if all(rc == 0 for _, rc, _ in check_results):
+                errors.append(f"{fid}: expected initial check to fail on planted defect, but all checks passed")
+    return errors
 
 
 def aggregate_runs(records: list[dict[str, Any]], rubric: dict[str, Any] | None = None) -> dict[str, Any]:
@@ -109,22 +141,30 @@ def compare_summaries(
     candidate: dict[str, Any],
     rubric: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
-    """Compare candidate against baseline, explicitly recording both improvements and regressions."""
+    """Compare candidate against baseline, explicitly reporting regressions AND missing coverage."""
     rubric = rubric or json.loads(RUBRIC_PATH.read_text(encoding="utf-8"))
     higher = set(rubric["regression_rules"]["higher_is_better"])
     lower = set(rubric["regression_rules"]["lower_is_better"])
 
+    base_fixtures = baseline.get("fixtures", {})
+    cand_fixtures = candidate.get("fixtures", {})
+
     improvements: list[dict[str, Any]] = []
     regressions: list[dict[str, Any]] = []
     unchanged: list[dict[str, Any]] = []
+    missing_fixtures: list[str] = []
+    missing_metrics: list[dict[str, str]] = []
+    unmatched_candidate_fixtures = sorted(set(cand_fixtures.keys()) - set(base_fixtures.keys()))
 
-    for fid, cdata in sorted(candidate.get("fixtures", {}).items()):
-        bdata = baseline.get("fixtures", {}).get(fid)
-        if not bdata:
+    for fid, bdata in sorted(base_fixtures.items()):
+        cdata = cand_fixtures.get(fid)
+        if not cdata:
+            missing_fixtures.append(fid)
             continue
-        for metric, cm in cdata.get("metrics", {}).items():
-            bm = bdata.get("metrics", {}).get(metric)
-            if not bm:
+        for metric, bm in sorted(bdata.get("metrics", {}).items()):
+            cm = cdata.get("metrics", {}).get(metric)
+            if not cm:
+                missing_metrics.append({"fixture": fid, "metric": metric})
                 continue
             delta = round(cm["mean"] - bm["mean"], 4)
             entry = {
@@ -142,7 +182,15 @@ def compare_summaries(
             else:
                 regressions.append(entry)
 
+    compared_metrics = len(improvements) + len(regressions) + len(unchanged)
+    complete = bool(base_fixtures) and not missing_fixtures and not missing_metrics and compared_metrics > 0
+
     return {
+        "complete": complete,
+        "compared_metrics": compared_metrics,
+        "missing_fixtures": missing_fixtures,
+        "missing_metrics": missing_metrics,
+        "unmatched_candidate_fixtures": unmatched_candidate_fixtures,
         "improvements": improvements,
         "regressions": regressions,
         "unchanged": unchanged,
@@ -152,7 +200,7 @@ def compare_summaries(
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Local evaluation harness for agent-kit.")
     parser.add_argument("--list", action="store_true", help="List available fixtures")
-    parser.add_argument("--verify-fixtures", action="store_true", help="Validate fixture manifests and files")
+    parser.add_argument("--verify-fixtures", action="store_true", help="Validate fixture manifests and execute fixture checks")
     parser.add_argument("--fixture", action="append", default=[], help="Select specific fixture ID(s)")
     parser.add_argument("--all", action="store_true", help="Select all fixtures")
     parser.add_argument("--materialize", nargs=2, metavar=("FIXTURE_ID", "DEST"), help="Create isolated git repo for a fixture")
@@ -180,11 +228,14 @@ def main(argv: list[str] | None = None) -> int:
     if args.aggregate:
         records = json.loads(pathlib.Path(args.aggregate).read_text(encoding="utf-8"))
         agg = aggregate_runs(records)
+        exit_code = 0
         if args.compare:
             base = json.loads(pathlib.Path(args.compare).read_text(encoding="utf-8"))
             agg["comparison"] = compare_summaries(base, agg)
+            if not agg["comparison"]["complete"]:
+                exit_code = 1
         print(json.dumps(agg, indent=2))
-        return 0
+        return exit_code
 
     if args.verify_fixtures:
         selected = fixtures if args.all or not args.fixture else [f for f in fixtures if f["id"] in args.fixture]
@@ -193,12 +244,12 @@ def main(argv: list[str] | None = None) -> int:
             return 2
         all_errors: list[str] = []
         for f in selected:
-            all_errors.extend(verify_fixture(f))
+            all_errors.extend(verify_fixture(f, run_checks=True))
         if all_errors:
             for e in all_errors:
                 print(f"FAIL: {e}", file=sys.stderr)
             return 1
-        print(f"Verified {len(selected)} fixture(s): PASS")
+        print(f"Verified {len(selected)} fixture(s) (manifests + executed checks): PASS")
         return 0
 
     parser.print_help()

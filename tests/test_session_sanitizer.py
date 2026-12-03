@@ -55,10 +55,16 @@ class TestSessionSanitizer(unittest.TestCase):
             digest = ess.extract_jsonl_signals([log])
             self.assertFalse(digest["user_approved_for_hosted_model"])
             self.assertIn("NOT a guarantee", digest["disclosure_warning"])
-            self.assertEqual(digest["skill_invocations"].get("plan-from-issue"), 1)
+            self.assertEqual(digest["skill_invocations"].get("plan-from-issue"), {
+                "mentions": 1,
+                "sessions": 1,
+                "session_ids": ["session-001"],
+            })
+            self.assertEqual(digest["recurring_skills"], [])
             serialized = json.dumps(digest)
             self.assertNotIn("/Users/bob", serialized)
             self.assertNotIn("mysecretvalue12345", serialized)
+            self.assertNotIn("sess.jsonl", serialized)
 
     def test_redacts_pkcs8_truncated_pem_json_secrets_github_pat_aws_and_basic_auth(self) -> None:
         pem_complete = (
@@ -105,10 +111,44 @@ class TestSessionSanitizer(unittest.TestCase):
                 encoding="utf-8",
             )
             digest = ess.extract_jsonl_signals([log])
-            self.assertEqual(digest["skill_invocations"], {"review-plan": 1})
+            self.assertEqual(digest["skill_invocations"], {
+                "review-plan": {"mentions": 1, "sessions": 1, "session_ids": ["session-001"]},
+            })
             serialized = json.dumps(digest)
-            for forbidden in ["acme-secret-client", "payroll-engine", "fake-assistant-skill", "secret-path"]:
+            for forbidden in ["acme-secret-client", "payroll-engine", "fake-assistant-skill", "secret-path", "paths.jsonl"]:
                 self.assertNotIn(forbidden, serialized)
+
+    def test_distinguishes_single_session_repetition_from_multi_session_recurrence(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            p = pathlib.Path(td)
+            single = p / "secret-client-single.jsonl"
+            single.write_text(
+                json.dumps({"role": "user", "text": "Run /review-plan"}) + "\n"
+                + json.dumps({"role": "user", "text": "Run /review-plan again"}) + "\n",
+                encoding="utf-8",
+            )
+            s1 = p / "secret-client-a.jsonl"
+            s2 = p / "secret-client-b.jsonl"
+            s1.write_text(json.dumps({"role": "user", "text": "Run /review-plan"}) + "\n", encoding="utf-8")
+            s2.write_text(json.dumps({"role": "user", "text": "Run /review-plan"}) + "\n", encoding="utf-8")
+
+            d_rep = ess.extract_jsonl_signals([single])
+            d_rec = ess.extract_jsonl_signals([s1, s2])
+
+            self.assertEqual(d_rep["skill_invocations"]["review-plan"]["mentions"], 2)
+            self.assertEqual(d_rep["skill_invocations"]["review-plan"]["sessions"], 1)
+            self.assertEqual(d_rep["recurring_skills"], [])
+
+            self.assertEqual(d_rec["skill_invocations"]["review-plan"]["mentions"], 2)
+            self.assertEqual(d_rec["skill_invocations"]["review-plan"]["sessions"], 2)
+            self.assertEqual(d_rec["recurring_skills"], ["review-plan"])
+            self.assertEqual(d_rec["redacted_user_excerpts"][0]["session_id"], "session-001")
+            self.assertEqual(d_rec["redacted_user_excerpts"][1]["session_id"], "session-002")
+
+            # Anonymous attribution must never expose log filenames or paths
+            for blob in (json.dumps(d_rep), json.dumps(d_rec)):
+                self.assertNotIn("secret-client", blob)
+                self.assertNotIn(".jsonl", blob)
 
 
 if __name__ == "__main__":

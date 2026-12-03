@@ -28,7 +28,7 @@ Adapted from Copybook's skill backtest, session mod-ideas, and `IMPOSSIBLE.md` t
 ## Workflow
 
 1. **Collect approved evidence:** Read the target skill or rule file, the user-approved sanitized digest, recent `git log --since=30.days --format=%s | grep '^Revert "'` subjects, and `evals/impossible.md`.
-2. **Require recurrence (`>= 2` sessions):** Separate stable recurring patterns from one-off anomalies. Never propose rewriting a rule over a single session anomaly.
+2. **Require recurrence (`>= 2` sessions):** Use the anonymous per-session attribution (`skill_invocations.<skill>.sessions`, `recurring_skills`, `recurring_tool_errors`, and `session_id` fields emitted by `scripts/extract-session-signals.py`) to separate stable multi-session recurrence from repeated mentions inside a single session. Never propose rewriting a rule over a single-session anomaly.
 3. **Classify recommendations (dry-run only):**
    - `keep` — rule actively prevents observed failures.
    - `modify` — rule causes repeated friction, skipped steps, or ambiguity (include minimal proposed diff).

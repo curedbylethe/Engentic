@@ -247,6 +247,8 @@ def validate_typed_artifact(kind: str, data: Any) -> list[str]:
             v = data.get(k)
             if not isinstance(v, list) or not v or not all(isinstance(x, str) and x.strip() for x in v):
                 errors.append(f"eval-fixture.{k} must be a non-empty list of strings")
+        if data.get("expected_initial_status") not in {"pass", "fail"}:
+            errors.append("eval-fixture.expected_initial_status must be 'pass' or 'fail'")
     else:
         errors.append(f"Unknown artifact kind: {kind}")
 

@@ -7,6 +7,9 @@ Thin adapter leveraging locally installed `cmux` (`cmux new-workspace`, `cmux ag
 - Never runs unrestricted auto-merge fleets (`WORKFLOW.md` section 8 applies to every pane).
 
 ```sh
-# Dry-run preview (default)
+# Dry-run preview (new workspace with shell-quoted review prompt passed directly to reviewer CLI)
 python3 adapters/cmux/dispatch-review.py --head-sha "$(git rev-parse HEAD)" --reviewer-cmd claude
+
+# Or send to an existing cmux reviewer surface
+python3 adapters/cmux/dispatch-review.py --head-sha "$(git rev-parse HEAD)" --target-surface surface:2
 ```

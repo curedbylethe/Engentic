@@ -9,7 +9,7 @@
 
 | Check | Command | Result |
 | :--- | :--- | :--- |
-| Fixture manifest & file integrity (`F1`–`F6`) | `python3 evals/runner.py --all --verify-fixtures` | 6/6 fixtures verified |
+| Fixture manifests & executed checks (`F1`–`F6`) | `python3 evals/runner.py --all --verify-fixtures` | 6/6 materialized & checked (`F2` expected-fail verified; others pass) |
 | Evaluation harness unit suite | `python3 -m unittest tests/test_evals.py -v` | Pass |
 | Baseline skill diff vs. `v0.0.0-baseline` | `git diff v0.0.0-baseline -- skills/` | 0 lines changed |
 

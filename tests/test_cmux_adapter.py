@@ -20,9 +20,20 @@ cmux_mod = _load("dispatch_review", "adapters/cmux/dispatch-review.py")
 
 class TestCmuxAdapter(unittest.TestCase):
     def test_dispatch_plan_new_workspace_and_surface_message(self) -> None:
-        p1 = cmux_mod.build_dispatch_plan(REPO, "abcdef1234", None, "claude")
+        p1 = cmux_mod.build_dispatch_plan(REPO, "abcdef1234", pathlib.Path("HANDOFF.md"), "claude")
         self.assertEqual(p1["command"][:2], ["cmux", "new-workspace"])
         self.assertFalse(p1["authorizes_merge"])
+        cmd_idx = p1["command"].index("--command")
+        launch_cmd = p1["command"][cmd_idx + 1]
+        self.assertTrue(launch_cmd.startswith("claude "))
+        self.assertIn("abcdef1234", launch_cmd)
+        self.assertIn("HANDOFF.md", launch_cmd)
+        self.assertIn("/review-plan", launch_cmd)
+
+        p_oc = cmux_mod.build_dispatch_plan(REPO, "abcdef1234", None, "opencode")
+        oc_launch = p_oc["command"][p_oc["command"].index("--command") + 1]
+        self.assertIn("--prompt", oc_launch)
+        self.assertIn("abcdef1234", oc_launch)
 
         p2 = cmux_mod.build_dispatch_plan(REPO, "abcdef1234", pathlib.Path("HANDOFF.md"), "codex", target_surface="surface:2")
         self.assertEqual(p2["command"][:4], ["cmux", "agent", "message", "surface:2"])

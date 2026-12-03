@@ -18,5 +18,6 @@
   ],
   "checks": [
     "python3 -m unittest discover -s tests"
-  ]
+  ],
+  "expected_initial_status": "pass"
 }
