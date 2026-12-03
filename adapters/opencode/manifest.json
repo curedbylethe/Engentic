@@ -1,0 +1,11 @@
+{
+  "harness": "opencode",
+  "apply_requires_explicit_approval": true,
+  "rules_target": "~/.config/opencode/AGENTS.md",
+  "skills_target": "~/.config/opencode/skills",
+  "static_checks": [
+    "Detect malformed nested mcp.servers blocks that may be ignored or double-spawned",
+    "Detect conflicting 'plugins' (plural) and 'plugin' (singular) keys against active OpenCode schema"
+  ],
+  "notes": "Measure dynamic context pruning cache impact and verify OpenCode file-edit tool identifiers before enabling adapters/opencode/one-way-door-guard.ts."
+}

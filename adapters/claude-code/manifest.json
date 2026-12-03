@@ -1,0 +1,7 @@
+{
+  "harness": "claude-code",
+  "apply_requires_explicit_approval": true,
+  "rules_target": "~/.claude/CLAUDE.md",
+  "skills_target": "~/.claude/skills",
+  "notes": "Enforce upstream aporia-design precedence only in repos declaring Design: Aporia. Measure UserPromptSubmit cache impact via scripts/measure-harness-runtime.py before altering hooks."
+}

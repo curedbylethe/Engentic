@@ -1,0 +1,11 @@
+{
+  "harness": "codex",
+  "apply_requires_explicit_approval": true,
+  "rules_target": "~/.codex/AGENTS.md",
+  "skills_target": "~/.agents/skills",
+  "static_checks": [
+    "Audit MCP server command paths for stale or non-portable /Downloads/ locations",
+    "Verify whether Codex discovers ~/.agents/skills/ directly or needs symlinks in ~/.codex/skills/"
+  ],
+  "notes": "Measure Responses API cached_tokens via scripts/measure-harness-runtime.py separately from Claude Code."
+}
