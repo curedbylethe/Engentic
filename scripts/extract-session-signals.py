@@ -1,0 +1,129 @@
+#!/usr/bin/env python3
+"""Offline deterministic session signal extractor and redactor (Python 3 stdlib only).
+
+CRITICAL PRIVACY BOUNDARY:
+Passing automated redaction tests is NOT a guarantee against disclosure of subtle
+proprietary or personal information. Every generated digest starts with
+`"user_approved_for_hosted_model": false` and MUST be manually reviewed and explicitly
+approved by the user before any hosted model consumes it.
+"""
+
+from __future__ import annotations
+
+import argparse
+import datetime
+import json
+import pathlib
+import re
+import sys
+from typing import Any
+
+REDACTION_RULES: list[tuple[re.Pattern[str], str]] = [
+    # Private keys / PEM blocks
+    (re.compile(r"-----BEGIN [A-Z0-9 ]+PRIVATE KEY-----[\s\S]*?-----END [A-Z0-9 ]+PRIVATE KEY-----"), "<REDACTED_PEM_KEY>"),
+    # Common API / OAuth / GitHub / OpenAI / Anthropic tokens
+    (re.compile(r"\b(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9_]{20,}\b"), "<REDACTED_GH_TOKEN>"),
+    (re.compile(r"\bsk-(?:proj-|ant-)?[A-Za-z0-9_-]{20,}\b"), "<REDACTED_API_KEY>"),
+    (re.compile(r"\bBearer\s+[A-Za-z0-9._~+/=-]{12,}", re.I), "Bearer <REDACTED_TOKEN>"),
+    (re.compile(r"\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\b"), "<REDACTED_JWT>"),
+    # Generic env/key assignments
+    (re.compile(r"(?i)\b([A-Z0-9_]*(?:KEY|TOKEN|SECRET|PASSWORD|PASSWD|AUTH)[A-Z0-9_]*)\s*([=:])\s*[\"']?([^\s\"',;}{]{6,})[\"']?"), r"\1\2<REDACTED_SECRET>"),
+    # Fenced code blocks (strip raw source dumps)
+    (re.compile(r"```[\s\S]*?```"), "<REDACTED_CODE_BLOCK>"),
+    # Local home paths
+    (re.compile(r"/(?:Users|home)/[A-Za-z0-9._-]+(?:/[^\s\"'`,;)]*)?"), "<REDACTED_HOME_PATH>"),
+    # Private git / https repo URLs
+    (re.compile(r"(?:git@[A-Za-z0-9._-]+:|https?://[A-Za-z0-9._-]+/)[^\s\"'`,;)]+\.git\b"), "<REDACTED_REPO_URL>"),
+    (re.compile(r"https?://(?:github\.com|gitlab\.com)/[A-Za-z0-9._-]+/[A-Za-z0-9._-]+"), "<REDACTED_REPO_URL>"),
+    # Email addresses
+    (re.compile(r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b"), "<REDACTED_EMAIL>"),
+    # IPv4 addresses
+    (re.compile(r"\b(?:\d{1,3}\.){3}\d{1,3}\b"), "<REDACTED_IP>"),
+]
+
+
+def redact_text(text: str, max_chars: int = 240) -> str:
+    cleaned = text
+    for rx, repl in REDACTION_RULES:
+        cleaned = rx.sub(repl, cleaned)
+    cleaned = re.sub(r"\s+", " ", cleaned).strip()
+    if len(cleaned) > max_chars:
+        cleaned = cleaned[: max_chars - 3] + "..."
+    return cleaned
+
+
+def extract_jsonl_signals(jsonl_paths: list[pathlib.Path], max_snippets: int = 40) -> dict[str, Any]:
+    """Extract bounded, redacted structural signals from local JSONL session logs offline."""
+    skill_counts: dict[str, int] = {}
+    tool_errors: list[dict[str, Any]] = []
+    user_snippets: list[str] = []
+    sessions_scanned = 0
+
+    for fp in jsonl_paths:
+        if not fp.is_file():
+            continue
+        sessions_scanned += 1
+        for line in fp.read_text(encoding="utf-8", errors="replace").splitlines():
+            line = line.strip()
+            if not line:
+                continue
+            try:
+                ev = json.loads(line)
+            except Exception:
+                continue
+            if not isinstance(ev, dict):
+                continue
+
+            # Detect slash-skill mentions in user text
+            text = ""
+            if isinstance(ev.get("text"), str):
+                text = ev["text"]
+            elif isinstance(ev.get("content"), str):
+                text = ev["content"]
+            elif isinstance(ev.get("display"), str):
+                text = ev["display"]
+
+            if text:
+                for m in re.finditer(r"/([a-z][a-z0-9-]{2,32})\b", text):
+                    sk = m.group(1)
+                    skill_counts[sk] = skill_counts.get(sk, 0) + 1
+                if len(user_snippets) < max_snippets and ev.get("role", "user") == "user":
+                    red = redact_text(text)
+                    if red:
+                        user_snippets.append(red)
+
+            if ev.get("exit_code") not in (None, 0) or ev.get("is_error") is True:
+                if len(tool_errors) < max_snippets:
+                    tool_errors.append({
+                        "tool": redact_text(str(ev.get("tool", "unknown")), 40),
+                        "exit_code": ev.get("exit_code"),
+                        "summary": redact_text(str(ev.get("error", ev.get("stderr", ""))), 140),
+                    })
+
+    return {
+        "generated_at": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "user_approved_for_hosted_model": False,
+        "disclosure_warning": "Automated redaction is best-effort defense in depth, NOT a guarantee against disclosure. Manually inspect this digest before approving hosted-model access.",
+        "sessions_scanned": sessions_scanned,
+        "skill_invocations": dict(sorted(skill_counts.items())),
+        "tool_error_signals": tool_errors,
+        "redacted_user_excerpts": user_snippets,
+    }
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description="Offline deterministic session signal extractor and redactor.")
+    parser.add_argument("inputs", nargs="+", type=pathlib.Path, help="Local JSONL session log file(s)")
+    parser.add_argument("-o", "--output", type=pathlib.Path, required=True, help="Output path under git-ignored evals/staging/")
+    parser.add_argument("--max-snippets", type=int, default=40)
+    args = parser.parse_args(argv)
+
+    digest = extract_jsonl_signals(args.inputs, max_snippets=args.max_snippets)
+    args.output.parent.mkdir(parents=True, exist_ok=True)
+    args.output.write_text(json.dumps(digest, indent=2) + "\n", encoding="utf-8")
+    print(f"Wrote redacted digest -> {args.output} (user_approved_for_hosted_model=false; review manually before any hosted-model use)")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
