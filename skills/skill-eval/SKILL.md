@@ -22,8 +22,9 @@ Adapted from Copybook's skill backtest, session mod-ideas, and `IMPOSSIBLE.md` t
 ## Mandatory Privacy Gate
 
 1. **Never read raw local session transcripts** (`~/.claude/projects/*.jsonl`, `~/.codex/*.sqlite`, `~/.codex/history.jsonl`, OpenCode logs) directly inside a remotely hosted model turn.
-2. **Offline extraction first:** Require the user to run `scripts/extract-session-signals.py` offline to produce a bounded digest in git-ignored `evals/staging/`.
-3. **Passing redaction tests is NOT a disclosure guarantee:** Confirm the staged digest has been manually inspected by the user and explicitly approved (`"user_approved_for_hosted_model": true` or explicit user confirmation in this turn) before reading it. If unapproved, stop and ask the user to inspect and approve the digest (or run an offline local model).
+2. **Offline extraction first (structural stats by default):** Require the user to run `scripts/extract-session-signals.py extract <logs...> -o evals/staging/<name>.json` offline. Default output contains bounded structural counts only (no natural-language excerpts or raw error summaries); excerpts require explicit `--include-excerpts`.
+3. **Verify separate approval manifest BEFORE reading the digest:** Run `python3 scripts/extract-session-signals.py check-approval evals/staging/<name>.json` first. This verifies the separate `<name>.json.approval.json` manifest against the exact SHA-256 of the reviewed bytes without printing digest contents.
+4. **Stop on any unapproved, missing, revoked, or stale status:** Passing automated redaction tests is **not** a disclosure guarantee. If `check-approval` exits non-zero, **do not read the digest**; stop and ask the user to manually inspect it and run `python3 scripts/extract-session-signals.py approve evals/staging/<name>.json` (or use an offline local model).
 
 ## Workflow
 

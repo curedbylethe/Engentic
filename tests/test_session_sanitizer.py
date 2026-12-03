@@ -1,6 +1,10 @@
+import contextlib
 import importlib.util
+import io
 import json
+import os
 import pathlib
+import stat
 import tempfile
 import unittest
 
@@ -44,27 +48,133 @@ class TestSessionSanitizer(unittest.TestCase):
         self.assertIn("<REDACTED_HOME_PATH>", red)
         self.assertIn("<REDACTED_CODE_BLOCK>", red)
 
-    def test_extract_jsonl_sets_unapproved_flag_and_disclosure_warning(self) -> None:
+    def test_default_output_is_structural_only_with_no_excerpts_or_raw_error_summaries(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             log = pathlib.Path(td) / "sess.jsonl"
             log.write_text(
-                json.dumps({"role": "user", "text": "Please run /plan-from-issue on /Users/bob/app"}) + "\n"
-                + json.dumps({"tool": "Bash", "exit_code": 1, "stderr": "token=mysecretvalue12345 failed"}) + "\n",
+                json.dumps({"role": "user", "text": "Proprietary prose about /plan-from-issue on /Users/bob/app"}) + "\n"
+                + json.dumps({
+                    "tool": "Bash",
+                    "exit_code": 1,
+                    "stderr": "token=mysecretvalue12345 failed on customer payroll table",
+                }) + "\n"
+                + json.dumps({
+                    "tool": "/Users/bob/bin/custom-secret-tool",
+                    "exit_code": 2,
+                    "stderr": "boom",
+                }) + "\n",
                 encoding="utf-8",
             )
             digest = ess.extract_jsonl_signals([log])
-            self.assertFalse(digest["user_approved_for_hosted_model"])
+            self.assertFalse(digest["include_excerpts"])
+            self.assertNotIn("user_approved_for_hosted_model", digest)
+            self.assertNotIn("redacted_user_excerpts", digest)
+            self.assertNotIn("tool_error_excerpts", digest)
             self.assertIn("NOT a guarantee", digest["disclosure_warning"])
             self.assertEqual(digest["skill_invocations"].get("plan-from-issue"), {
                 "mentions": 1,
                 "sessions": 1,
                 "session_ids": ["session-001"],
             })
-            self.assertEqual(digest["recurring_skills"], [])
+            # Dynamic path-like tool label sanitized to "unknown"
+            tool_names = [row["tool"] for row in digest["tool_error_counts"]]
+            self.assertIn("Bash", tool_names)
+            self.assertIn("unknown", tool_names)
             serialized = json.dumps(digest)
-            self.assertNotIn("/Users/bob", serialized)
-            self.assertNotIn("mysecretvalue12345", serialized)
-            self.assertNotIn("sess.jsonl", serialized)
+            for forbidden in [
+                "Proprietary prose",
+                "customer payroll table",
+                "/Users/bob",
+                "custom-secret-tool",
+                "mysecretvalue12345",
+                "sess.jsonl",
+            ]:
+                self.assertNotIn(forbidden, serialized)
+
+    def test_opt_in_include_excerpts_adds_redacted_excerpts(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            s1 = pathlib.Path(td) / "a.jsonl"
+            s2 = pathlib.Path(td) / "b.jsonl"
+            s1.write_text(json.dumps({"role": "user", "text": "Run /review-plan on /Users/alice/app"}) + "\n", encoding="utf-8")
+            s2.write_text(json.dumps({"role": "user", "text": "Run /review-plan again"}) + "\n", encoding="utf-8")
+
+            digest = ess.extract_jsonl_signals([s1, s2], include_excerpts=True)
+            self.assertTrue(digest["include_excerpts"])
+            self.assertEqual(len(digest["redacted_user_excerpts"]), 2)
+            self.assertEqual(digest["redacted_user_excerpts"][0]["session_id"], "session-001")
+            self.assertNotIn("/Users/alice", json.dumps(digest))
+
+    def test_separate_approval_manifest_sha256_gate_and_no_content_leak(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = pathlib.Path(td)
+            staging = root / "staging"
+            log = root / "synth.jsonl"
+            secret_marker = "SYNTHETIC_UNIQUE_MARKER_9911"
+            log.write_text(
+                json.dumps({"role": "user", "text": f"{secret_marker} /review-plan"}) + "\n",
+                encoding="utf-8",
+            )
+            digest = ess.extract_jsonl_signals([log], include_excerpts=True)
+
+            # Writing outside staging fails without explicit acknowledgement
+            outside = root / "outside.json"
+            with self.assertRaises(ValueError):
+                ess.write_digest_and_manifest(digest, outside, staging_root=staging)
+            self.assertFalse(outside.exists())
+
+            # Writing inside staging succeeds with 0600 permissions and unapproved sidecar manifest
+            out = staging / "digest.json"
+            out_path, man_path, man = ess.write_digest_and_manifest(digest, out, staging_root=staging)
+            self.assertFalse(man["approved"])
+            self.assertEqual(stat.S_IMODE(out_path.stat().st_mode), 0o600)
+            self.assertEqual(stat.S_IMODE(man_path.stat().st_mode), 0o600)
+            # Sidecar manifest itself contains zero digest excerpts
+            self.assertNotIn(secret_marker, man_path.read_text(encoding="utf-8"))
+
+            # check-approval rejects unapproved digest without printing its contents
+            buf = io.StringIO()
+            with contextlib.redirect_stdout(buf):
+                rc = ess.main(["check-approval", str(out_path)])
+            self.assertEqual(rc, 1)
+            self.assertEqual(json.loads(buf.getvalue())["status"], "unapproved")
+            self.assertNotIn(secret_marker, buf.getvalue())
+
+            # approve binds exact SHA-256 without printing digest contents
+            buf = io.StringIO()
+            with contextlib.redirect_stdout(buf):
+                rc = ess.main(["approve", str(out_path)])
+            self.assertEqual(rc, 0)
+            self.assertNotIn(secret_marker, buf.getvalue())
+
+            # check-approval now passes (exit 0) for exact approved bytes
+            buf = io.StringIO()
+            with contextlib.redirect_stdout(buf):
+                rc = ess.main(["check-approval", str(out_path)])
+            self.assertEqual(rc, 0)
+            self.assertEqual(json.loads(buf.getvalue())["status"], "approved")
+            self.assertNotIn(secret_marker, buf.getvalue())
+
+            # Altering even 1 byte invalidates approval (stale)
+            out_path.write_bytes(out_path.read_bytes() + b" ")
+            buf = io.StringIO()
+            with contextlib.redirect_stdout(buf):
+                rc = ess.main(["check-approval", str(out_path)])
+            self.assertEqual(rc, 1)
+            self.assertEqual(json.loads(buf.getvalue())["status"], "stale")
+            self.assertNotIn(secret_marker, buf.getvalue())
+
+            # Re-approve then revoke -> rejected again
+            self.assertEqual(ess.main(["approve", str(out_path)]), 0)
+            self.assertEqual(ess.main(["revoke", str(out_path)]), 0)
+            res = ess.check_digest_approval(out_path)
+            self.assertFalse(res["approved"])
+            self.assertEqual(res["status"], "unapproved")
+
+            # Missing manifest -> rejected
+            man_path.unlink()
+            res_missing = ess.check_digest_approval(out_path)
+            self.assertFalse(res_missing["approved"])
+            self.assertEqual(res_missing["status"], "missing_manifest")
 
     def test_redacts_pkcs8_truncated_pem_json_secrets_github_pat_aws_and_basic_auth(self) -> None:
         pem_complete = (
@@ -142,10 +252,7 @@ class TestSessionSanitizer(unittest.TestCase):
             self.assertEqual(d_rec["skill_invocations"]["review-plan"]["mentions"], 2)
             self.assertEqual(d_rec["skill_invocations"]["review-plan"]["sessions"], 2)
             self.assertEqual(d_rec["recurring_skills"], ["review-plan"])
-            self.assertEqual(d_rec["redacted_user_excerpts"][0]["session_id"], "session-001")
-            self.assertEqual(d_rec["redacted_user_excerpts"][1]["session_id"], "session-002")
 
-            # Anonymous attribution must never expose log filenames or paths
             for blob in (json.dumps(d_rep), json.dumps(d_rec)):
                 self.assertNotIn("secret-client", blob)
                 self.assertNotIn(".jsonl", blob)

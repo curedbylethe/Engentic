@@ -28,7 +28,7 @@ Adapted from `emilkowalski/skills` (`learn-taste`, MIT License: https://github.c
 ## Input Restriction (Privacy Gate)
 
 - **Manual-first input:** Consume **only** design corrections explicitly supplied by the user in the current conversation (or explicit diff excerpts pasted/named by the user).
-- **Historical session logs prohibited until sanitized:** Do **not** read raw local Claude Code, Codex, or OpenCode session transcripts. Historical session-derived input is permitted **only** from a user-reviewed, explicitly approved sanitized digest produced offline by `scripts/extract-session-signals.py`.
+- **Historical session logs prohibited until sanitized and locally approved:** Do **not** read raw local Claude Code, Codex, or OpenCode session transcripts. Historical session-derived input is permitted **only** from a staged digest produced offline by `scripts/extract-session-signals.py` whose separate `.approval.json` manifest passes `python3 scripts/extract-session-signals.py check-approval <digest>` (exit 0, matching SHA-256 of the manually reviewed bytes). Never read a digest whose `check-approval` status is missing, unapproved, revoked, or stale.
 
 ## Workflow
 
