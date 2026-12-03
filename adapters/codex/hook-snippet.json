@@ -1,0 +1,17 @@
+{
+  "_comment": "Opt-in defense-in-depth PreToolUse hook snippet for Codex hooks.json. Verify hook ordering alongside tokless codex-perm and keep Codex sandbox + approval_policy as primary controls.",
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash|apply_patch",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "<AGENT_KIT_ROOT>/hooks/one-way-door-guard.sh",
+            "timeout": 5
+          }
+        ]
+      }
+    ]
+  }
+}

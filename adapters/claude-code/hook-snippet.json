@@ -1,0 +1,17 @@
+{
+  "_comment": "Opt-in defense-in-depth PreToolUse hook snippet for Claude Code settings.json. Pair with native permissions.deny; never treat as a security boundary.",
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash|Write|Edit|MultiEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "<AGENT_KIT_ROOT>/hooks/one-way-door-guard.sh",
+            "timeout": 5
+          }
+        ]
+      }
+    ]
+  }
+}
