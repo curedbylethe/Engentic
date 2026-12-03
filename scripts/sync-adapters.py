@@ -1,11 +1,14 @@
 #!/usr/bin/env python3
-"""Reversible, dry-run-by-default adapter sync tool with SHA-256 backup and rollback.
+"""Reversible, dry-run-by-default adapter sync tool with managed blocks, ownership tracking,
+SHA-256 backups, and rollback.
 
 Defaults to --dry-run (modifies zero files). Applying changes to live global harness
 configs requires explicit --apply invocation, preflights every target before writing,
-persists the full recovery manifest (files and planned symlink removals) before any live
-mutation, writes targets via atomic temp-file replacement, and reconciles interrupted
-in-progress entries by before/after SHA-256 hashes during --rollback while refusing to
+preserves all user-owned content outside delimited agent-kit blocks, tracks managed
+ownership in an ownership manifest, leaves foreign symlinks untouched, checks for
+concurrent changes between planning and mutation, persists a full recovery manifest
+before any live write, writes via atomic temp-file replacement preserving permissions,
+and reconciles interrupted entries by SHA-256 during --rollback while refusing to
 overwrite post-sync edits unless --force is passed.
 """
 
@@ -13,15 +16,58 @@ from __future__ import annotations
 
 import argparse
 import datetime
+import difflib
 import hashlib
 import json
 import os
 import pathlib
 import shutil
+import sys
 import tempfile
 from typing import Any
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parent.parent
+
+MANAGED_START = "<!-- agent-kit:managed-rules:start -->"
+MANAGED_END = "<!-- agent-kit:managed-rules:end -->"
+OWNERSHIP_SCHEMA_VERSION = 1
+
+HARNESS_ALIASES = {
+    "claude": "claude-code",
+    "claude-code": "claude-code",
+    "codex": "codex",
+    "opencode": "opencode",
+}
+
+HARNESS_RULE_RELPATHS: dict[str, tuple[str, ...]] = {
+    "claude-code": (".claude", "CLAUDE.md"),
+    "codex": (".codex", "AGENTS.md"),
+    "opencode": (".config", "opencode", "AGENTS.md"),
+}
+
+HARNESS_SKILL_SCAN_RELPATHS: dict[str, tuple[str, ...]] = {
+    "claude-code": (".claude", "skills"),
+    "codex": (".agents", "skills"),
+    "opencode": (".config", "opencode", "skills"),
+}
+
+
+def normalize_harnesses(only: list[str] | None) -> list[str]:
+    if not only:
+        return list(HARNESS_RULE_RELPATHS.keys())
+    selected: list[str] = []
+    for raw in only:
+        key = HARNESS_ALIASES.get(raw.strip().lower())
+        if not key:
+            supported = ", ".join(sorted(HARNESS_RULE_RELPATHS.keys()))
+            raise ValueError(f"Unsupported harness {raw!r}; expected one of: {supported}")
+        if key not in selected:
+            selected.append(key)
+    return selected
+
+
+def default_ownership_path(home: pathlib.Path) -> pathlib.Path:
+    return home / ".agents" / "agent-kit-ownership.json"
 
 
 def _sha256_file(path: pathlib.Path) -> str:
@@ -34,6 +80,7 @@ def _sha256_bytes(data: bytes) -> str:
 
 def _atomic_write_bytes(target: pathlib.Path, data: bytes, mode_source: pathlib.Path | None = None) -> None:
     """Atomically write bytes to target using a sibling temp file and os.replace."""
+    target.parent.mkdir(parents=True, exist_ok=True)
     fd, tmp_name = tempfile.mkstemp(dir=target.parent, prefix=f".{target.name}.", suffix=".tmp")
     tmp_path = pathlib.Path(tmp_name)
     try:
@@ -43,7 +90,7 @@ def _atomic_write_bytes(target: pathlib.Path, data: bytes, mode_source: pathlib.
             os.fsync(fh.fileno())
         if mode_source is not None and mode_source.is_file():
             shutil.copystat(mode_source, tmp_path)
-        elif target.is_file():
+        elif target.is_file() and not target.is_symlink():
             shutil.copystat(target, tmp_path)
         os.replace(tmp_path, target)
     except BaseException:
@@ -64,7 +111,139 @@ def assemble_rules(repo_root: pathlib.Path = REPO_ROOT) -> str:
     return "\n\n".join(parts) + "\n"
 
 
-def _preflight_write_target(target: pathlib.Path) -> None:
+def render_managed_block(assembled_rules: str) -> str:
+    body = assembled_rules.strip()
+    return f"{MANAGED_START}\n{body}\n{MANAGED_END}"
+
+
+def _locate_managed_block(text: str) -> tuple[int, int] | None:
+    """Return (start_offset, end_offset) of the managed block or None if absent.
+
+    Raises ValueError on duplicate, unclosed, reversed, or inline/malformed markers.
+    """
+    start_count = text.count(MANAGED_START)
+    end_count = text.count(MANAGED_END)
+    if start_count == 0 and end_count == 0:
+        return None
+    if start_count != 1 or end_count != 1:
+        raise ValueError(
+            f"Malformed or duplicate agent-kit delimiters (start={start_count}, end={end_count})"
+        )
+
+    lines = text.splitlines(keepends=True)
+    start_line_idx: int | None = None
+    end_line_idx: int | None = None
+    offsets: list[tuple[int, int]] = []
+    pos = 0
+    for idx, line in enumerate(lines):
+        next_pos = pos + len(line)
+        offsets.append((pos, next_pos))
+        stripped = line.strip()
+        if MANAGED_START in line:
+            if stripped != MANAGED_START:
+                raise ValueError("Malformed agent-kit start delimiter: must occupy its own line")
+            start_line_idx = idx
+        if MANAGED_END in line:
+            if stripped != MANAGED_END:
+                raise ValueError("Malformed agent-kit end delimiter: must occupy its own line")
+            end_line_idx = idx
+        pos = next_pos
+
+    if start_line_idx is None or end_line_idx is None or start_line_idx >= end_line_idx:
+        raise ValueError("Malformed agent-kit delimiters: end delimiter precedes start delimiter")
+
+    start_off = offsets[start_line_idx][0]
+    end_line = lines[end_line_idx]
+    end_off = offsets[end_line_idx][1]
+    if end_line.endswith("\r\n"):
+        end_off -= 2
+    elif end_line.endswith("\n"):
+        end_off -= 1
+    return (start_off, end_off)
+
+
+def merge_managed_block(existing: str | None, assembled_rules: str) -> str:
+    """Insert or replace only the delimited agent-kit block, preserving all outside text."""
+    block = render_managed_block(assembled_rules)
+    if existing is None or existing == "":
+        return block + "\n"
+
+    span = _locate_managed_block(existing)
+    if span is not None:
+        start_off, end_off = span
+        return existing[:start_off] + block + existing[end_off:]
+
+    if existing.endswith("\n\n"):
+        sep = ""
+    elif existing.endswith("\n"):
+        sep = "\n"
+    else:
+        sep = "\n\n"
+    return existing + sep + block + "\n"
+
+
+def strip_managed_block(existing: str) -> tuple[str, bool]:
+    """Remove only the delimited agent-kit block, preserving user content outside it."""
+    span = _locate_managed_block(existing)
+    if span is None:
+        return existing, False
+    start_off, end_off = span
+    before = existing[:start_off]
+    after = existing[end_off:]
+    if after.startswith("\r\n"):
+        after = after[2:]
+    elif after.startswith("\n"):
+        after = after[1:]
+
+    if not before.strip() and not after.strip():
+        return "", True
+    if not before.strip():
+        return after.lstrip("\r\n"), True
+    if not after.strip():
+        return before.rstrip("\r\n") + "\n", True
+
+    left = before.rstrip("\r\n")
+    right = after.lstrip("\r\n")
+    return f"{left}\n\n{right}", True
+
+
+def build_unified_diff(target: pathlib.Path, before: str, after: str, full_diff: bool = False) -> str:
+    """Build unified diff. Defaults to 0 context lines so unrelated user lines are not printed."""
+    context = 3 if full_diff else 0
+    lines = list(
+        difflib.unified_diff(
+            before.splitlines(keepends=True),
+            after.splitlines(keepends=True),
+            fromfile=f"a/{target.name}",
+            tofile=f"b/{target.name}",
+            n=context,
+        )
+    )
+    return "".join(lines)
+
+
+def load_ownership_manifest(path: pathlib.Path) -> dict[str, Any]:
+    if not path.is_file():
+        return {
+            "version": OWNERSHIP_SCHEMA_VERSION,
+            "repo_root": str(REPO_ROOT),
+            "managed_files": {},
+            "managed_symlinks": {},
+        }
+    data = json.loads(path.read_text(encoding="utf-8"))
+    if not isinstance(data, dict):
+        raise ValueError(f"Invalid ownership manifest (expected JSON object): {path}")
+    data.setdefault("version", OWNERSHIP_SCHEMA_VERSION)
+    data.setdefault("managed_files", {})
+    data.setdefault("managed_symlinks", {})
+    return data
+
+
+def save_ownership_manifest(path: pathlib.Path, manifest: dict[str, Any]) -> None:
+    _atomic_write_bytes(path, (json.dumps(manifest, indent=2, sort_keys=True) + "\n").encode("utf-8"))
+
+
+def _preflight_write_target(target: pathlib.Path, allow_create_parent: bool = False) -> None:
     if target.is_symlink():
         raise OSError(f"Refusing to overwrite symlinked rule target: {target} -> {os.readlink(target)}")
     if target.is_dir():
@@ -72,66 +251,157 @@ def _preflight_write_target(target: pathlib.Path) -> None:
     if target.exists() and not target.is_file():
         raise OSError(f"Sync target is not a regular file: {target}")
     if not target.parent.is_dir():
-        raise FileNotFoundError(f"Target parent directory does not exist: {target.parent}")
+        if not allow_create_parent:
+            raise FileNotFoundError(f"Target parent directory does not exist: {target.parent}")
+        # Walk up to nearest existing ancestor and verify writability
+        anc = target.parent
+        while not anc.exists() and anc != anc.parent:
+            anc = anc.parent
+        if not anc.is_dir() or not os.access(anc, os.W_OK):
+            raise PermissionError(f"Target ancestor directory is not writable: {anc}")
+        return
     if not os.access(target.parent, os.W_OK):
         raise PermissionError(f"Target parent directory is not writable: {target.parent}")
     if target.exists() and not os.access(target, os.W_OK):
         raise PermissionError(f"Sync target is not writable: {target}")
 
 
-def plan_sync(home: pathlib.Path, repo_root: pathlib.Path = REPO_ROOT) -> dict[str, Any]:
-    """Compute exact file writes and broken-symlink removals without mutating disk."""
-    assembled = assemble_rules(repo_root)
-    rule_targets = [
-        home / ".claude" / "CLAUDE.md",
-        home / ".codex" / "AGENTS.md",
-        home / ".config" / "opencode" / "AGENTS.md",
-    ]
-    writes: list[dict[str, Any]] = []
-    for t in rule_targets:
-        if t.parent.exists():
-            if t.is_symlink():
-                writes.append({
-                    "target": str(t),
-                    "exists": t.exists(),
-                    "symlink_target": os.readlink(t),
-                    "error": "target is a symlink",
-                    "before_bytes": t.stat().st_size if t.is_file() else 0,
-                    "after_bytes": len(assembled.encode("utf-8")),
-                })
-                continue
-            if t.is_dir():
-                writes.append({
-                    "target": str(t),
-                    "exists": True,
-                    "error": "target is a directory",
-                    "before_bytes": 0,
-                    "after_bytes": len(assembled.encode("utf-8")),
-                })
-                continue
-            current = t.read_text(encoding="utf-8") if t.is_file() else None
-            if current != assembled:
-                writes.append({
-                    "target": str(t),
-                    "exists": t.is_file(),
-                    "before_bytes": len(current.encode("utf-8")) if current is not None else 0,
-                    "after_bytes": len(assembled.encode("utf-8")),
-                })
+def _scan_broken_symlinks(
+    home: pathlib.Path,
+    harnesses: list[str],
+    ownership: dict[str, Any],
+) -> tuple[list[dict[str, str]], list[dict[str, str]]]:
+    """Return (managed_broken, foreign_broken) across selected harnesses and ownership records."""
+    owned_links: dict[str, dict[str, Any]] = ownership.get("managed_symlinks", {})
+    managed_broken: list[dict[str, str]] = []
+    foreign_broken: list[dict[str, str]] = []
+    seen_paths: set[str] = set()
 
-    broken_symlinks: list[dict[str, str]] = []
-    claude_skills = home / ".claude" / "skills"
-    if claude_skills.is_dir():
-        for entry in sorted(claude_skills.iterdir()):
+    # Check owned symlinks first (scoped by harness if harness recorded)
+    for raw_path, meta in sorted(owned_links.items()):
+        harness = meta.get("harness")
+        if harness and harness in HARNESS_RULE_RELPATHS and harness not in harnesses:
+            continue
+        p = pathlib.Path(raw_path)
+        seen_paths.add(str(p))
+        if p.is_symlink() and not p.exists():
+            managed_broken.append({
+                "path": str(p),
+                "link_target": os.readlink(p),
+                "owned": "true",
+            })
+
+    # Scan harness skill directories for any additional broken symlinks (report foreign only)
+    for harness in harnesses:
+        rel = HARNESS_SKILL_SCAN_RELPATHS.get(harness)
+        if not rel:
+            continue
+        skills_dir = home.joinpath(*rel)
+        if not skills_dir.is_dir():
+            continue
+        for entry in sorted(skills_dir.iterdir()):
+            key = str(entry)
+            if key in seen_paths:
+                continue
             if entry.is_symlink() and not entry.exists():
-                broken_symlinks.append({
-                    "path": str(entry),
+                seen_paths.add(key)
+                rec = {
+                    "path": key,
                     "link_target": os.readlink(entry),
-                })
+                    "harness": harness,
+                }
+                if key in owned_links:
+                    managed_broken.append(rec)
+                else:
+                    foreign_broken.append(rec)
+
+    return managed_broken, foreign_broken
+
+
+def plan_sync(
+    home: pathlib.Path,
+    repo_root: pathlib.Path = REPO_ROOT,
+    only: list[str] | None = None,
+    ownership_path: pathlib.Path | None = None,
+    prune_managed_broken: bool = False,
+    full_diff: bool = False,
+    create_missing_parents: bool = False,
+) -> dict[str, Any]:
+    """Compute exact delimited-block file writes and broken-symlink findings without mutating disk."""
+    harnesses = normalize_harnesses(only)
+    assembled = assemble_rules(repo_root)
+    block = render_managed_block(assembled)
+    own_path = ownership_path or default_ownership_path(home)
+    ownership = load_ownership_manifest(own_path)
+
+    writes: list[dict[str, Any]] = []
+    for harness in harnesses:
+        t = home.joinpath(*HARNESS_RULE_RELPATHS[harness])
+        if not t.parent.exists() and not create_missing_parents:
+            continue
+        if t.is_symlink():
+            writes.append({
+                "harness": harness,
+                "target": str(t),
+                "exists": t.exists(),
+                "symlink_target": os.readlink(t),
+                "error": "target is a symlink",
+                "before_bytes": t.stat().st_size if t.is_file() else 0,
+                "after_bytes": len(block.encode("utf-8")) + 1,
+            })
+            continue
+        if t.is_dir():
+            writes.append({
+                "harness": harness,
+                "target": str(t),
+                "exists": True,
+                "error": "target is a directory",
+                "before_bytes": 0,
+                "after_bytes": len(block.encode("utf-8")) + 1,
+            })
+            continue
+
+        current = t.read_text(encoding="utf-8") if t.is_file() else None
+        try:
+            merged = merge_managed_block(current, assembled)
+        except ValueError as exc:
+            writes.append({
+                "harness": harness,
+                "target": str(t),
+                "exists": t.is_file(),
+                "error": str(exc),
+                "before_bytes": len(current.encode("utf-8")) if current is not None else 0,
+                "after_bytes": 0,
+            })
+            continue
+
+        if current != merged:
+            before_str = current or ""
+            before_bytes = before_str.encode("utf-8")
+            after_bytes = merged.encode("utf-8")
+            writes.append({
+                "harness": harness,
+                "target": str(t),
+                "exists": t.is_file(),
+                "before_bytes": len(before_bytes),
+                "after_bytes": len(after_bytes),
+                "before_sha256": _sha256_bytes(before_bytes) if t.is_file() else None,
+                "after_sha256": _sha256_bytes(after_bytes),
+                "diff": build_unified_diff(t, before_str, merged, full_diff=full_diff),
+            })
+
+    managed_broken, foreign_broken = _scan_broken_symlinks(home, harnesses, ownership)
+    remove_broken = list(managed_broken) if prune_managed_broken else []
 
     return {
+        "harnesses": harnesses,
         "assembled_rules_bytes": len(assembled.encode("utf-8")),
+        "managed_block_bytes": len(block.encode("utf-8")),
+        "ownership_path": str(own_path),
         "writes": writes,
-        "remove_broken_symlinks": broken_symlinks,
+        "remove_broken_symlinks": remove_broken,
+        "managed_broken_symlinks": managed_broken,
+        "foreign_broken_symlinks": foreign_broken,
         "retained_for_unrelated_projects": ["frontend-design"],
     }
 
@@ -140,24 +410,7 @@ def _write_manifest(manifest_path: pathlib.Path, manifest: dict[str, Any]) -> No
     _atomic_write_bytes(manifest_path, (json.dumps(manifest, indent=2) + "\n").encode("utf-8"))
 
 
-def apply_sync(
-    home: pathlib.Path,
-    backup_root: pathlib.Path,
-    repo_root: pathlib.Path = REPO_ROOT,
-) -> dict[str, Any]:
-    plan = plan_sync(home, repo_root=repo_root)
-    assembled = assemble_rules(repo_root)
-    assembled_bytes = assembled.encode("utf-8")
-    expected_after_sha = _sha256_bytes(assembled_bytes)
-
-    # Preflight EVERY target and symlink parent before touching any file on disk.
-    for w in plan["writes"]:
-        _preflight_write_target(pathlib.Path(w["target"]))
-    for sym in plan["remove_broken_symlinks"]:
-        p = pathlib.Path(sym["path"])
-        if not os.access(p.parent, os.W_OK):
-            raise PermissionError(f"Symlink parent directory is not writable: {p.parent}")
-
+def _create_backup_dir(backup_root: pathlib.Path) -> tuple[str, pathlib.Path, pathlib.Path]:
     base_ts = datetime.datetime.now(datetime.timezone.utc).strftime("%Y%m%dT%H%M%S_%fZ")
     ts = base_ts
     bdir = backup_root / ts
@@ -173,26 +426,126 @@ def apply_sync(
             bdir = backup_root / ts
     files_dir = bdir / "files"
     files_dir.mkdir(exist_ok=False)
+    return ts, bdir, files_dir
+
+
+def _verify_unchanged_before_write(target: pathlib.Path, existed: bool, expected_before_sha: str | None) -> None:
+    if existed:
+        if not target.is_file() or target.is_symlink():
+            raise RuntimeError(f"Target changed between planning and mutation (no longer a regular file): {target}")
+        if _sha256_file(target) != expected_before_sha:
+            raise RuntimeError(f"Target changed between planning and mutation: {target}")
+    else:
+        if target.exists() or target.is_symlink():
+            raise RuntimeError(f"Target appeared between planning and mutation: {target}")
+
+
+def apply_sync(
+    home: pathlib.Path,
+    backup_root: pathlib.Path,
+    repo_root: pathlib.Path = REPO_ROOT,
+    only: list[str] | None = None,
+    ownership_path: pathlib.Path | None = None,
+    prune_managed_broken: bool = False,
+    create_missing_parents: bool = False,
+    planned_writes_override: dict[str, str | None] | None = None,
+) -> dict[str, Any]:
+    own_path = ownership_path or default_ownership_path(home)
+    plan = plan_sync(
+        home,
+        repo_root=repo_root,
+        only=only,
+        ownership_path=own_path,
+        prune_managed_broken=prune_managed_broken,
+        create_missing_parents=create_missing_parents,
+    )
+    assembled = assemble_rules(repo_root)
+    block_sha = _sha256_bytes(render_managed_block(assembled).encode("utf-8"))
+
+    # Preflight EVERY target, delimiter validity, and symlink parent before touching disk.
+    staged_writes: list[dict[str, Any]] = []
+    for w in plan["writes"]:
+        target = pathlib.Path(w["target"])
+        _preflight_write_target(target, allow_create_parent=create_missing_parents)
+        if w.get("error"):
+            raise ValueError(f"Preflight failed for {target}: {w['error']}")
+        current = target.read_text(encoding="utf-8") if target.is_file() else None
+        merged = merge_managed_block(current, assembled)
+        merged_bytes = merged.encode("utf-8")
+        expected_before = (
+            planned_writes_override[str(target)]
+            if planned_writes_override is not None and str(target) in planned_writes_override
+            else w.get("before_sha256")
+        )
+        staged_writes.append({
+            "harness": w["harness"],
+            "target": target,
+            "existed": bool(w["exists"]),
+            "expected_before_sha": expected_before,
+            "after_bytes": merged_bytes,
+            "after_sha": _sha256_bytes(merged_bytes),
+        })
+
+    for sym in plan["remove_broken_symlinks"]:
+        p = pathlib.Path(sym["path"])
+        if not os.access(p.parent, os.W_OK):
+            raise PermissionError(f"Symlink parent directory is not writable: {p.parent}")
+
+    if not staged_writes and not plan["remove_broken_symlinks"]:
+        return {
+            "timestamp": None,
+            "manifest_path": None,
+            "applied_files": 0,
+            "removed_symlinks": 0,
+            "foreign_broken_symlinks": plan["foreign_broken_symlinks"],
+            "managed_broken_symlinks": plan["managed_broken_symlinks"],
+        }
+
+    # Verify TOCTOU before creating backup or writing anything
+    for item in staged_writes:
+        _verify_unchanged_before_write(item["target"], item["existed"], item["expected_before_sha"])
+
+    ts, bdir, files_dir = _create_backup_dir(backup_root)
+    ownership = load_ownership_manifest(own_path)
 
     manifest: dict[str, Any] = {
         "timestamp": ts,
         "home": str(home),
+        "operation": "sync",
         "status": "in_progress",
         "files": [],
         "removed_symlinks": [],
+        "created_symlinks": [],
+        "ownership_backup": None,
     }
 
-    # Stage all backups and planned symlink removals, then persist recovery manifest
-    # BEFORE mutating any live target or unlinking any symlink.
-    for idx, w in enumerate(plan["writes"]):
-        target = pathlib.Path(w["target"])
+    # Back up ownership manifest if present so rollback restores ownership state too
+    if own_path.is_file():
+        own_bak = files_dir / "ownership.json"
+        shutil.copy2(own_path, own_bak)
+        manifest["ownership_backup"] = {
+            "target": str(own_path),
+            "existed": True,
+            "backup_file": str(own_bak),
+            "sha256_before": _sha256_file(own_path),
+        }
+    else:
+        manifest["ownership_backup"] = {
+            "target": str(own_path),
+            "existed": False,
+        }
+
+    # Stage all file backups and planned symlink removals BEFORE mutating any live target.
+    for idx, item in enumerate(staged_writes):
+        target = item["target"]
         rec: dict[str, Any] = {
             "target": str(target),
-            "existed": target.is_file(),
+            "harness": item["harness"],
+            "existed": item["existed"],
             "applied": False,
-            "sha256_after": expected_after_sha,
+            "sha256_after": item["after_sha"],
         }
-        if target.is_file():
+        if item["existed"]:
             backup_file = files_dir / f"{idx:03d}_{target.name}"
             shutil.copy2(target, backup_file)
             rec["backup_file"] = str(backup_file)
@@ -209,19 +562,34 @@ def apply_sync(
     manifest_path = bdir / "manifest.json"
     _write_manifest(manifest_path, manifest)
 
-    for rec in manifest["files"]:
-        target = pathlib.Path(rec["target"])
-        _atomic_write_bytes(target, assembled_bytes)
+    for rec, item in zip(manifest["files"], staged_writes):
+        target = item["target"]
+        _preflight_write_target(target, allow_create_parent=create_missing_parents)
+        _verify_unchanged_before_write(target, item["existed"], rec.get("sha256_before"))
+        _atomic_write_bytes(target, item["after_bytes"])
+        actual_after = _sha256_file(target)
         rec["applied"] = True
-        rec["sha256_after"] = _sha256_file(target)
+        rec["sha256_after"] = actual_after
         _write_manifest(manifest_path, manifest)
+
+        prev_meta = ownership["managed_files"].get(str(target), {})
+        ownership["managed_files"][str(target)] = {
+            "harness": item["harness"],
+            "created_by_agent_kit": prev_meta.get("created_by_agent_kit", not item["existed"]),
+            "block_sha256": block_sha,
+            "file_sha256": actual_after,
+        }
 
     for sym in manifest["removed_symlinks"]:
         p = pathlib.Path(sym["path"])
-        if p.is_symlink():
+        if p.is_symlink() and not p.exists():
             p.unlink()
         sym["removed"] = True
+        ownership["managed_symlinks"].pop(str(p), None)
         _write_manifest(manifest_path, manifest)
+
+    ownership["repo_root"] = str(repo_root.resolve())
+    save_ownership_manifest(own_path, ownership)
 
     manifest["status"] = "completed"
     _write_manifest(manifest_path, manifest)
@@ -230,6 +598,221 @@ def apply_sync(
         "manifest_path": str(manifest_path),
         "applied_files": sum(1 for r in manifest["files"] if r.get("applied")),
         "removed_symlinks": sum(1 for s in manifest["removed_symlinks"] if s.get("removed")),
+        "foreign_broken_symlinks": plan["foreign_broken_symlinks"],
+        "managed_broken_symlinks": [] if prune_managed_broken else plan["managed_broken_symlinks"],
+    }
+
+
+def plan_uninstall(
+    home: pathlib.Path,
+    only: list[str] | None = None,
+    ownership_path: pathlib.Path | None = None,
+    full_diff: bool = False,
+) -> dict[str, Any]:
+    """Compute exact managed-block removals and owned-symlink removals without mutating disk."""
+    harnesses = normalize_harnesses(only)
+    own_path = ownership_path or default_ownership_path(home)
+    ownership = load_ownership_manifest(own_path)
+
+    file_actions: list[dict[str, Any]] = []
+    candidate_targets: list[tuple[str, pathlib.Path]] = []
+    seen_files: set[str] = set()
+    for raw_path, meta in sorted(ownership.get("managed_files", {}).items()):
+        harness = meta.get("harness", "")
+        if harness and harness not in harnesses:
+            continue
+        seen_files.add(raw_path)
+        candidate_targets.append((harness, pathlib.Path(raw_path)))
+    for harness in harnesses:
+        t = home.joinpath(*HARNESS_RULE_RELPATHS[harness])
+        if str(t) not in seen_files and t.is_file() and not t.is_symlink():
+            candidate_targets.append((harness, t))
+
+    for harness, target in candidate_targets:
+        if not target.exists() and not target.is_symlink():
+            continue
+        if target.is_symlink():
+            file_actions.append({
+                "harness": harness,
+                "target": str(target),
+                "action": "error",
+                "error": "target is a symlink",
+            })
+            continue
+        if not target.is_file():
+            continue
+        current = target.read_text(encoding="utf-8")
+        try:
+            remaining, had_block = strip_managed_block(current)
+        except ValueError as exc:
+            file_actions.append({
+                "harness": harness,
+                "target": str(target),
+                "action": "error",
+                "error": str(exc),
+            })
+            continue
+        if not had_block:
+            continue
+        meta = ownership.get("managed_files", {}).get(str(target), {})
+        created_by_us = bool(meta.get("created_by_agent_kit", False))
+        delete_file = (remaining == "" and created_by_us)
+        file_actions.append({
+            "harness": harness,
+            "target": str(target),
+            "action": "delete" if delete_file else "strip_block",
+            "before_sha256": _sha256_bytes(current.encode("utf-8")),
+            "after_sha256": None if delete_file else _sha256_bytes(remaining.encode("utf-8")),
+            "before_bytes": len(current.encode("utf-8")),
+            "after_bytes": 0 if delete_file else len(remaining.encode("utf-8")),
+            "diff": build_unified_diff(target, current, "" if delete_file else remaining, full_diff=full_diff),
+        })
+
+    remove_symlinks: list[dict[str, str]] = []
+    skipped_symlinks: list[dict[str, str]] = []
+    for raw_path, meta in sorted(ownership.get("managed_symlinks", {}).items()):
+        harness = meta.get("harness")
+        if harness and harness in HARNESS_RULE_RELPATHS and harness not in harnesses:
+            continue
+        p = pathlib.Path(raw_path)
+        if not p.is_symlink():
+            continue
+        actual_target = os.readlink(p)
+        expected_target = meta.get("link_target")
+        if expected_target is not None and actual_target != expected_target:
+            skipped_symlinks.append({
+                "path": raw_path,
+                "reason": f"symlink target changed ({actual_target!r} != {expected_target!r})",
+            })
+            continue
+        remove_symlinks.append({
+            "path": raw_path,
+            "link_target": actual_target,
+            "kind": meta.get("kind", "symlink"),
+        })
+
+    return {
+        "harnesses": harnesses,
+        "ownership_path": str(own_path),
+        "file_actions": file_actions,
+        "remove_symlinks": remove_symlinks,
+        "skipped_symlinks": skipped_symlinks,
+    }
+
+
+def apply_uninstall(
+    home: pathlib.Path,
+    backup_root: pathlib.Path,
+    only: list[str] | None = None,
+    ownership_path: pathlib.Path | None = None,
+) -> dict[str, Any]:
+    own_path = ownership_path or default_ownership_path(home)
+    plan = plan_uninstall(home, only=only, ownership_path=own_path)
+
+    for act in plan["file_actions"]:
+        if act.get("error"):
+            raise ValueError(f"Uninstall preflight failed for {act['target']}: {act['error']}")
+        _preflight_write_target(pathlib.Path(act["target"]))
+    for sym in plan["remove_symlinks"]:
+        p = pathlib.Path(sym["path"])
+        if not os.access(p.parent, os.W_OK):
+            raise PermissionError(f"Symlink parent directory is not writable: {p.parent}")
+
+    if not plan["file_actions"] and not plan["remove_symlinks"]:
+        return {
+            "timestamp": None,
+            "manifest_path": None,
+            "updated_files": 0,
+            "removed_files": 0,
+            "removed_symlinks": 0,
+            "skipped_symlinks": plan["skipped_symlinks"],
+        }
+
+    ts, bdir, files_dir = _create_backup_dir(backup_root)
+    ownership = load_ownership_manifest(own_path)
+
+    manifest: dict[str, Any] = {
+        "timestamp": ts,
+        "home": str(home),
+        "operation": "uninstall",
+        "status": "in_progress",
+        "files": [],
+        "removed_symlinks": [],
+        "created_symlinks": [],
+        "ownership_backup": None,
+    }
+    if own_path.is_file():
+        own_bak = files_dir / "ownership.json"
+        shutil.copy2(own_path, own_bak)
+        manifest["ownership_backup"] = {
+            "target": str(own_path),
+            "existed": True,
+            "backup_file": str(own_bak),
+            "sha256_before": _sha256_file(own_path),
+        }
+
+    for idx, act in enumerate(plan["file_actions"]):
+        target = pathlib.Path(act["target"])
+        backup_file = files_dir / f"{idx:03d}_{target.name}"
+        shutil.copy2(target, backup_file)
+        manifest["files"].append({
+            "target": str(target),
+            "existed": True,
+            "action": act["action"],
+            "applied": False,
+            "backup_file": str(backup_file),
+            "sha256_before": _sha256_file(target),
+            "sha256_after": act["after_sha256"],
+        })
+
+    for sym in plan["remove_symlinks"]:
+        manifest["removed_symlinks"].append({
+            "path": sym["path"],
+            "link_target": sym["link_target"],
+            "removed": False,
+        })
+
+    manifest_path = bdir / "manifest.json"
+    _write_manifest(manifest_path, manifest)
+
+    updated_files = 0
+    removed_files = 0
+    for rec in manifest["files"]:
+        target = pathlib.Path(rec["target"])
+        _verify_unchanged_before_write(target, True, rec["sha256_before"])
+        current = target.read_text(encoding="utf-8")
+        remaining, _ = strip_managed_block(current)
+        if rec["action"] == "delete":
+            target.unlink()
+            removed_files += 1
+        else:
+            _atomic_write_bytes(target, remaining.encode("utf-8"))
+            rec["sha256_after"] = _sha256_file(target)
+            updated_files += 1
+        rec["applied"] = True
+        ownership["managed_files"].pop(str(target), None)
+        _write_manifest(manifest_path, manifest)
+
+    for sym in manifest["removed_symlinks"]:
+        p = pathlib.Path(sym["path"])
+        if p.is_symlink() and os.readlink(p) == sym["link_target"]:
+            p.unlink()
+        sym["removed"] = True
+        ownership["managed_symlinks"].pop(str(p), None)
+        _write_manifest(manifest_path, manifest)
+
+    if own_path.is_file() or ownership["managed_files"] or ownership["managed_symlinks"]:
+        save_ownership_manifest(own_path, ownership)
+
+    manifest["status"] = "completed"
+    _write_manifest(manifest_path, manifest)
+    return {
+        "timestamp": ts,
+        "manifest_path": str(manifest_path),
+        "updated_files": updated_files,
+        "removed_files": removed_files,
+        "removed_symlinks": sum(1 for s in manifest["removed_symlinks"] if s.get("removed")),
+        "skipped_symlinks": plan["skipped_symlinks"],
     }
 
 
@@ -256,10 +839,9 @@ def rollback_sync(
             bf = pathlib.Path(rec["backup_file"])
             if not bf.is_file() or _sha256_file(bf) != before_sha:
                 raise ValueError(f"Backup checksum mismatch for {bf}")
-            if target.is_file():
+            if target.is_file() and not target.is_symlink():
                 current_sha = _sha256_file(target)
                 if current_sha == before_sha:
-                    # Untouched (or already at exact pre-sync content); nothing to restore.
                     continue
                 if current_sha == after_sha or force:
                     files_to_restore.append(rec)
@@ -267,6 +849,10 @@ def rollback_sync(
                 raise ValueError(
                     f"Refusing rollback: {target} was modified after sync (pass --force to overwrite)"
                 )
+            if not target.exists() and not target.is_symlink() and after_sha is None:
+                # Deleted during uninstall; safe to restore
+                files_to_restore.append(rec)
+                continue
             if force:
                 files_to_restore.append(rec)
                 continue
@@ -275,9 +861,8 @@ def rollback_sync(
             )
         else:
             if not target.exists() and not target.is_symlink():
-                # Pre-sync state was absent and target is currently absent.
                 continue
-            if target.is_file():
+            if target.is_file() and not target.is_symlink():
                 current_sha = _sha256_file(target)
                 if current_sha == after_sha or force:
                     files_to_restore.append(rec)
@@ -291,10 +876,9 @@ def rollback_sync(
 
     # Reconcile every planned symlink removal (even if interrupted after unlink before removed=true).
     symlinks_to_restore: list[dict[str, Any]] = []
-    for sym in manifest["removed_symlinks"]:
+    for sym in manifest.get("removed_symlinks", []):
         p = pathlib.Path(sym["path"])
         if p.is_symlink() and os.readlink(p) == sym["link_target"]:
-            # Never unlinked (or already restored).
             continue
         if not p.exists() and not p.is_symlink():
             symlinks_to_restore.append(sym)
@@ -304,6 +888,22 @@ def rollback_sync(
             continue
         raise ValueError(
             f"Refusing rollback: {p} was replaced after sync (pass --force to overwrite)"
+        )
+
+    # Reconcile created symlinks (e.g., from installer apply)
+    symlinks_to_remove: list[dict[str, Any]] = []
+    for sym in manifest.get("created_symlinks", []):
+        p = pathlib.Path(sym["path"])
+        if not p.exists() and not p.is_symlink():
+            continue
+        if p.is_symlink() and os.readlink(p) == sym["link_target"]:
+            symlinks_to_remove.append(sym)
+            continue
+        if force and not p.is_dir():
+            symlinks_to_remove.append(sym)
+            continue
+        raise ValueError(
+            f"Refusing rollback: {p} was modified after install (pass --force to overwrite)"
         )
 
     restored_files = 0
@@ -322,15 +922,34 @@ def rollback_sync(
     restored_symlinks = 0
     for sym in symlinks_to_restore:
         p = pathlib.Path(sym["path"])
+        p.parent.mkdir(parents=True, exist_ok=True)
         if p.is_symlink() or p.is_file():
             p.unlink()
         p.symlink_to(sym["link_target"])
         restored_symlinks += 1
 
+    removed_created_symlinks = 0
+    for sym in symlinks_to_remove:
+        p = pathlib.Path(sym["path"])
+        if p.is_symlink() or p.is_file():
+            p.unlink()
+            removed_created_symlinks += 1
+
+    own_bak = manifest.get("ownership_backup")
+    if isinstance(own_bak, dict) and own_bak.get("target"):
+        own_target = pathlib.Path(own_bak["target"])
+        if own_bak.get("existed"):
+            bf = pathlib.Path(own_bak["backup_file"])
+            if bf.is_file() and _sha256_file(bf) == own_bak.get("sha256_before"):
+                _atomic_write_bytes(own_target, bf.read_bytes(), mode_source=bf)
+        elif own_target.is_file():
+            own_target.unlink()
+
     return {
         "timestamp": timestamp,
         "restored_files": restored_files,
         "restored_symlinks": restored_symlinks,
+        "removed_created_symlinks": removed_created_symlinks,
     }
 
 
@@ -338,27 +957,53 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Reversible adapter sync (dry-run by default).")
     parser.add_argument("--home", type=pathlib.Path, default=pathlib.Path.home())
     parser.add_argument("--backup-root", type=pathlib.Path, help="Backup directory (default: <home>/.agents/backups)")
+    parser.add_argument("--ownership-file", type=pathlib.Path, help="Ownership manifest path")
+    parser.add_argument("--only", action="append", default=[], help="Limit to specific harness(es): claude-code, codex, opencode")
+    parser.add_argument("--prune-managed-broken", action="store_true", help="Remove broken symlinks owned by agent-kit")
+    parser.add_argument("--full-diff", action="store_true", help="Include surrounding file context lines in dry-run diffs")
     parser.add_argument("--force", action="store_true", help="Allow --rollback to overwrite post-sync edits")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--dry-run", action="store_true", help="Preview changes without modifying disk (default)")
-    mode.add_argument("--apply", action="store_true", help="Apply changes with SHA-256 timestamped backup")
+    mode.add_argument("--apply", action="store_true", help="Apply managed-block changes with SHA-256 backup")
+    mode.add_argument("--uninstall", action="store_true", help="Remove managed rule blocks and owned symlinks")
     mode.add_argument("--rollback", metavar="TIMESTAMP", help="Restore exact state from backup timestamp")
     args = parser.parse_args(argv)
 
     backup_root = args.backup_root or (args.home / ".agents" / "backups")
+    only = args.only or None
 
-    if args.rollback:
-        res = rollback_sync(backup_root, args.rollback, force=args.force)
-        print(json.dumps(res, indent=2))
-        return 0
-    if args.apply:
-        res = apply_sync(args.home, backup_root)
-        print(json.dumps(res, indent=2))
-        return 0
+    try:
+        if args.rollback:
+            res = rollback_sync(backup_root, args.rollback, force=args.force)
+            print(json.dumps(res, indent=2))
+            return 0
+        if args.uninstall:
+            res = apply_uninstall(args.home, backup_root, only=only, ownership_path=args.ownership_file)
+            print(json.dumps(res, indent=2))
+            return 0
+        if args.apply:
+            res = apply_sync(
+                args.home,
+                backup_root,
+                only=only,
+                ownership_path=args.ownership_file,
+                prune_managed_broken=args.prune_managed_broken,
+            )
+            print(json.dumps(res, indent=2))
+            return 0
 
-    plan = plan_sync(args.home)
-    print(json.dumps({"mode": "dry-run", **plan}, indent=2))
-    return 0
+        plan = plan_sync(
+            args.home,
+            only=only,
+            ownership_path=args.ownership_file,
+            prune_managed_broken=args.prune_managed_broken,
+            full_diff=args.full_diff,
+        )
+        print(json.dumps({"mode": "dry-run", **plan}, indent=2))
+        return 0
+    except (OSError, ValueError, RuntimeError) as exc:
+        print(f"ERROR: {exc}", file=sys.stderr)
+        return 1
 
 
 if __name__ == "__main__":
