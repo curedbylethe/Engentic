@@ -12,6 +12,7 @@ import argparse
 import json
 import os
 import pathlib
+import posixpath
 import re
 import sys
 import urllib.parse
@@ -336,9 +337,50 @@ def lint_upstream_text(text: str) -> list[str]:
     return violations
 
 
+STAGE_FILENAME_RE = re.compile(r"^STAGE-(\d{2})-[A-Za-z0-9][A-Za-z0-9._-]*\.md$")
+STAGE_TOKEN_RE = re.compile(r"^(?:stage[-\s]*)?(\d+)(?:-[A-Za-z0-9._-]+(?:\.md)?)?$", re.I)
+
+
 def _extract_stage_id(path: pathlib.Path) -> str:
-    m = re.match(r"^(STAGE-\d+)", path.name)
-    return m.group(1) if m else path.stem
+    m = re.match(r"^STAGE-(\d+)", path.name)
+    return f"STAGE-{int(m.group(1)):02d}" if m else path.stem
+
+
+def _normalize_ownership_path(raw: str) -> str:
+    cleaned = raw.strip().replace("\\", "/")
+    norm = posixpath.normpath(cleaned)
+    while norm.startswith("./"):
+        norm = norm[2:]
+    return norm
+
+
+def _parse_dep_clause(clause: str) -> tuple[set[str], str | None]:
+    """Parse a documented 'requires:' or 'required by:' clause strictly."""
+    text = clause.strip().strip("*`").rstrip(".").strip()
+    if not text or text.lower() in {"none", "n/a", "-", "stage none", "stages none"}:
+        return set(), None
+
+    prefixed = False
+    m_prefix = re.match(r"^stages?\s+(.+)$", text, re.I)
+    if m_prefix:
+        prefixed = True
+        body = m_prefix.group(1).strip()
+    else:
+        body = text
+
+    parts = [p.strip().strip("`*") for p in re.split(r"\s*(?:,|\band\b)\s*", body, flags=re.I)]
+    if not parts or any(not p for p in parts):
+        return set(), f"Malformed dependency declaration: {clause!r}"
+
+    deps: set[str] = set()
+    for idx, part in enumerate(parts):
+        if not prefixed and idx == 0 and re.fullmatch(r"\d+", part):
+            return set(), f"Malformed dependency declaration (expected 'stage N' or 'STAGE-NN'): {clause!r}"
+        m = STAGE_TOKEN_RE.fullmatch(part)
+        if not m:
+            return set(), f"Malformed dependency declaration (unrecognized token {part!r}): {clause!r}"
+        deps.add(f"STAGE-{int(m.group(1)):02d}")
+    return deps, None
 
 
 def _detect_cycle(graph: dict[str, set[str]]) -> list[str]:
@@ -349,7 +391,7 @@ def _detect_cycle(graph: dict[str, set[str]]) -> list[str]:
         visited[node] = 1
         for dep in sorted(graph.get(node, ())):
             if dep not in graph:
-                continue
+                raise ValueError(f"Unknown stage dependency {dep!r} referenced by {node!r}")
             state = visited.get(dep, 0)
             if state == 1:
                 idx = stack.index(dep) if dep in stack else 0
@@ -378,6 +420,48 @@ def _transitive_reach(graph: dict[str, set[str]]) -> dict[str, set[str]]:
     return reach
 
 
+def _check_readme_stage_index(
+    readme_text: str,
+    stage_files_by_id: dict[str, pathlib.Path],
+) -> list[str]:
+    errors: list[str] = []
+    has_stage_section = bool(re.search(r"^#+\s+.*stages?\b", readme_text, re.I | re.M))
+    mentioned_ids: set[str] = set()
+    mentioned_filenames: set[str] = set()
+    omitted_stage_00 = False
+
+    for line in readme_text.splitlines():
+        if re.search(r"\bSTAGE-00\b", line) and re.search(r"\b(omitted|omit|none|not needed|no prerequisites)\b", line, re.I):
+            omitted_stage_00 = True
+            continue
+        for fm in re.finditer(r"\b(STAGE-\d{2}-[A-Za-z0-9._-]+\.md)\b", line):
+            fname = fm.group(1)
+            mentioned_filenames.add(fname)
+            mentioned_ids.add(fname[:8])
+        for sm in re.finditer(r"\b(STAGE-\d{2})\b", line):
+            mentioned_ids.add(sm.group(1))
+
+    if not has_stage_section and not mentioned_ids:
+        return errors
+
+    actual_filenames = {p.name for p in stage_files_by_id.values()}
+    for fname in sorted(mentioned_filenames):
+        if fname not in actual_filenames:
+            errors.append(f"README.md stage index references missing file {fname!r}")
+
+    for sid in sorted(mentioned_ids):
+        if sid == "STAGE-00" and omitted_stage_00 and sid not in stage_files_by_id:
+            continue
+        if sid not in stage_files_by_id:
+            errors.append(f"README.md stage index references nonexistent stage {sid}")
+
+    for sid, sf in sorted(stage_files_by_id.items()):
+        if sid not in mentioned_ids:
+            errors.append(f"README.md stage index is missing {sid} ({sf.name})")
+
+    return errors
+
+
 def check_plan_dir(plan_dir: pathlib.Path) -> list[str]:
     errors: list[str] = []
     if not plan_dir.is_dir():
@@ -388,50 +472,127 @@ def check_plan_dir(plan_dir: pathlib.Path) -> list[str]:
             errors.append(f"Missing required plan file: {req}")
 
     readme = plan_dir / "README.md"
+    readme_text = ""
     if readme.is_file():
-        head = "\n".join(readme.read_text(encoding="utf-8").splitlines()[:10])
+        readme_text = readme.read_text(encoding="utf-8")
+        head = "\n".join(readme_text.splitlines()[:10])
         if "Repo:" not in head:
             errors.append("README.md missing 'Repo:' header")
         if "Issue:" not in head:
             errors.append("README.md missing 'Issue:' header")
 
-    stage_files = sorted(plan_dir.glob("STAGE-[0-9][0-9]-*.md"))
+    # Pass 1: discover all STAGE-* files and detect malformed filenames or duplicate numeric IDs
+    raw_stage_entries = sorted(p for p in plan_dir.glob("STAGE-*") if p.is_file())
+    stage_files: list[pathlib.Path] = []
+    id_to_files: dict[str, list[pathlib.Path]] = {}
+    for sf in raw_stage_entries:
+        if not STAGE_FILENAME_RE.fullmatch(sf.name):
+            errors.append(f"Malformed stage filename {sf.name!r} (expected STAGE-NN-<slug>.md)")
+            continue
+        sid = _extract_stage_id(sf)
+        id_to_files.setdefault(sid, []).append(sf)
+        stage_files.append(sf)
+
     if not stage_files:
         errors.append("No STAGE-NN-*.md files found")
         return errors
 
-    deps_graph: dict[str, set[str]] = {}
+    unique_stage_files: dict[str, pathlib.Path] = {}
+    for sid, files in sorted(id_to_files.items()):
+        if len(files) > 1:
+            names = ", ".join(f.name for f in files)
+            errors.append(f"Duplicate stage ID {sid}: {names}")
+        unique_stage_files[sid] = files[0]
+
+    if readme_text:
+        errors.extend(_check_readme_stage_index(readme_text, unique_stage_files))
+
+    valid_ids = set(unique_stage_files.keys())
+    raw_deps: dict[str, set[str]] = {sid: set() for sid in valid_ids}
+    required_by: dict[str, set[str]] = {sid: set() for sid in valid_ids}
+    declared_required_by: set[str] = set()
     file_owners: dict[str, list[tuple[str, str]]] = {}
 
+    # Pass 2: parse headings, dependency declarations, and normalized file ownership
     for sf in stage_files:
         sid = _extract_stage_id(sf)
-        deps_graph[sid] = set()
         content = sf.read_text(encoding="utf-8")
+        lines = content.splitlines()
         lower_headings = [
             line.lstrip("#").strip().lower()
-            for line in content.splitlines()
+            for line in lines
             if line.startswith("#")
         ]
         for heading in REQUIRED_STAGE_HEADINGS:
             if not any(heading.lower() in h for h in lower_headings):
                 errors.append(f"{sf.name}: missing section matching {heading!r}")
 
-        for req_match in re.finditer(r"requires:\s*([^\n;]+)", content, re.I):
-            clause = req_match.group(1)
-            for num in re.findall(r"(?:stage-|stages?\s+|,\s*|\band\s+)(\d+)", clause, re.I):
-                deps_graph[sid].add(f"STAGE-{int(num):02d}")
+        header_lines: list[str] = []
+        for line in lines:
+            if line.startswith("## "):
+                break
+            header_lines.append(line)
+        header_text = "\n".join(header_lines)
 
-        for line in content.splitlines():
+        for req_match in re.finditer(r"(?:^|[;\n])\s*\*?\*?requires:\*?\*?\s*([^\n;]+)", header_text, re.I):
+            parsed, err = _parse_dep_clause(req_match.group(1))
+            if err:
+                errors.append(f"{sf.name}: {err}")
+            else:
+                raw_deps[sid].update(parsed)
+
+        for rby_match in re.finditer(r"(?:^|[;\n])\s*\*?\*?required by:\*?\*?\s*([^\n;]+)", header_text, re.I):
+            declared_required_by.add(sid)
+            parsed, err = _parse_dep_clause(rby_match.group(1))
+            if err:
+                errors.append(f"{sf.name}: {err}")
+            else:
+                required_by[sid].update(parsed)
+
+        for line in lines:
             m = re.search(r"`([^`]+)`.*\b(exclusive|shared)\b", line, re.I)
             if m:
-                file_owners.setdefault(m.group(1), []).append((sid, m.group(2).lower()))
+                norm_path = _normalize_ownership_path(m.group(1))
+                file_owners.setdefault(norm_path, []).append((sid, m.group(2).lower()))
+
+    # Validate self-dependencies and unknown dependencies BEFORE cycle traversal
+    deps_graph: dict[str, set[str]] = {sid: set() for sid in valid_ids}
+    for sid in sorted(valid_ids):
+        for dep in sorted(raw_deps[sid]):
+            if dep == sid:
+                errors.append(f"{sid}: self-dependency on {dep}")
+            elif dep not in valid_ids:
+                errors.append(f"{sid}: unknown dependency {dep} (stage file not found)")
+            else:
+                deps_graph[sid].add(dep)
+
+        for child in sorted(required_by[sid]):
+            if child == sid:
+                errors.append(f"{sid}: self-reference in 'required by:' ({child})")
+            elif child not in valid_ids:
+                errors.append(f"{sid}: unknown stage {child} in 'required by:' (stage file not found)")
+
+    # Validate reciprocal 'required by:' declarations where present
+    for sid in sorted(declared_required_by):
+        for child in sorted(required_by[sid]):
+            if child in valid_ids and child != sid and sid not in deps_graph[child]:
+                errors.append(
+                    f"Reciprocal dependency mismatch: {sid} declares 'required by: {child}', "
+                    f"but {child} does not require {sid}"
+                )
+        for child in sorted(valid_ids):
+            if sid in deps_graph[child] and child not in required_by[sid]:
+                errors.append(
+                    f"Reciprocal dependency mismatch: {child} requires {sid}, "
+                    f"but {sid} 'required by:' omits {child}"
+                )
 
     for cycle in _detect_cycle(deps_graph):
         errors.append(f"Cyclic stage dependency: {cycle}")
 
     reach = _transitive_reach(deps_graph)
 
-    # Two stages marking the same file exclusive or shared without a transitive dependency path conflict
+    # Two stages marking the same normalized file path without a transitive dependency path conflict
     for fpath, owners in sorted(file_owners.items()):
         if len(owners) > 1:
             for i in range(len(owners)):

@@ -232,6 +232,123 @@ class TestValidateWorkflow(unittest.TestCase):
                 custom,
             )
 
+    def test_check_plan_rejects_unknown_deps_duplicate_ids_self_deps_and_malformed_syntax(self) -> None:
+        tpl = (
+            "# Stage {n}\n{dep_line}\n"
+            "## Scope\n`{fname}` {mode}\n"
+            "## Acceptance criteria covered\n- a\n"
+            "## Dependencies\n- d\n"
+            "## Gaps resolved here\n- g\n"
+            "## Context\n- c\n"
+            "## Verification\n- v\n"
+            "## What the agent must not do\n- x\n"
+            "## Definition of done\n- d\n"
+            "## Open questions carried\n- o\n"
+        )
+        with tempfile.TemporaryDirectory() as td:
+            p = pathlib.Path(td)
+            (p / "README.md").write_text(
+                "Repo: git@github.com:o/r.git\nIssue: #1\n\n## Stages\n- STAGE-01-alpha.md\n",
+                encoding="utf-8",
+            )
+            (p / "GAPS.md").write_text("# Gaps\n", encoding="utf-8")
+            (p / "OPEN-QUESTIONS.md").write_text("# Open Questions\n", encoding="utf-8")
+
+            # Unknown dependency stage 99
+            (p / "STAGE-01-alpha.md").write_text(
+                tpl.format(n="01", dep_line="requires: stage 99", fname="a.py", mode="exclusive"),
+                encoding="utf-8",
+            )
+            errs = vw.check_plan_dir(p)
+            self.assertTrue(any("unknown dependency STAGE-99" in e for e in errs), errs)
+
+            # Self-dependency
+            (p / "STAGE-01-alpha.md").write_text(
+                tpl.format(n="01", dep_line="requires: stage 1", fname="a.py", mode="exclusive"),
+                encoding="utf-8",
+            )
+            errs = vw.check_plan_dir(p)
+            self.assertTrue(any("self-dependency on STAGE-01" in e for e in errs), errs)
+
+            # Malformed dependency declaration
+            (p / "STAGE-01-alpha.md").write_text(
+                tpl.format(n="01", dep_line="requires: banana", fname="a.py", mode="exclusive"),
+                encoding="utf-8",
+            )
+            errs = vw.check_plan_dir(p)
+            self.assertTrue(any("Malformed dependency declaration" in e for e in errs), errs)
+
+            # Duplicate numeric stage ID regardless of slug
+            (p / "STAGE-01-alpha.md").write_text(
+                tpl.format(n="01", dep_line="requires: none", fname="a.py", mode="exclusive"),
+                encoding="utf-8",
+            )
+            (p / "STAGE-01-beta.md").write_text(
+                tpl.format(n="01", dep_line="requires: none", fname="b.py", mode="exclusive"),
+                encoding="utf-8",
+            )
+            errs = vw.check_plan_dir(p)
+            self.assertTrue(any("Duplicate stage ID STAGE-01" in e for e in errs), errs)
+
+    def test_check_plan_validates_readme_index_reciprocity_and_normalized_paths(self) -> None:
+        tpl = (
+            "# Stage {n}\n{dep_line}\n"
+            "## Scope\n`{fname}` {mode}\n"
+            "## Acceptance criteria covered\n- a\n"
+            "## Dependencies\n- d\n"
+            "## Gaps resolved here\n- g\n"
+            "## Context\n- c\n"
+            "## Verification\n- v\n"
+            "## What the agent must not do\n- x\n"
+            "## Definition of done\n- d\n"
+            "## Open questions carried\n- o\n"
+        )
+        with tempfile.TemporaryDirectory() as td:
+            p = pathlib.Path(td)
+            (p / "GAPS.md").write_text("# Gaps\n", encoding="utf-8")
+            (p / "OPEN-QUESTIONS.md").write_text("# Open Questions\n", encoding="utf-8")
+            (p / "README.md").write_text(
+                "Repo: git@github.com:o/r.git\nIssue: #1\n\n## Stages\n"
+                "- STAGE-00 omitted (no prerequisites)\n"
+                "- STAGE-01-a.md\n"
+                "- STAGE-02-b.md\n",
+                encoding="utf-8",
+            )
+            (p / "STAGE-01-a.md").write_text(
+                tpl.format(n="01", dep_line="requires: none; required by: stage 2.", fname="./src//app.py", mode="shared"),
+                encoding="utf-8",
+            )
+            (p / "STAGE-02-b.md").write_text(
+                tpl.format(n="02", dep_line="requires: stage 1; required by: none.", fname="src/app.py", mode="shared"),
+                encoding="utf-8",
+            )
+            self.assertEqual(vw.check_plan_dir(p), [])
+
+            # Break reciprocity: STAGE-01 says required by: none while STAGE-02 requires stage 1
+            (p / "STAGE-01-a.md").write_text(
+                tpl.format(n="01", dep_line="requires: none; required by: none.", fname="./src//app.py", mode="shared"),
+                encoding="utf-8",
+            )
+            errs = vw.check_plan_dir(p)
+            self.assertTrue(any("Reciprocal dependency mismatch" in e for e in errs), errs)
+
+            # Unserialized normalized path conflict: ./src//app.py vs src/app.py
+            (p / "STAGE-02-b.md").write_text(
+                tpl.format(n="02", dep_line="requires: none; required by: none.", fname="src/app.py", mode="shared"),
+                encoding="utf-8",
+            )
+            errs = vw.check_plan_dir(p)
+            self.assertTrue(any("shared file ownership conflict on 'src/app.py'" in e for e in errs), errs)
+
+            # README index drift: extra phantom stage + missing stage
+            (p / "README.md").write_text(
+                "Repo: git@github.com:o/r.git\nIssue: #1\n\n## Stages\n- STAGE-01-a.md\n- STAGE-03-missing.md\n",
+                encoding="utf-8",
+            )
+            errs = vw.check_plan_dir(p)
+            self.assertTrue(any("STAGE-03-missing.md" in e for e in errs), errs)
+            self.assertTrue(any("missing STAGE-02" in e for e in errs), errs)
+
 
 if __name__ == "__main__":
     unittest.main()

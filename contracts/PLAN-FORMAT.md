@@ -30,7 +30,7 @@ Written later, by the skills that own them:
 
 In this order:
 
-1. Header (stage number, slug, one-sentence goal, dependency graph: "requires: stage N; required by: stages M, P.")
+1. Header (stage number, slug, one-sentence goal, dependency graph: `requires: <clause>; required by: <clause>.` Supported `<clause>` forms validated by `scripts/validate-workflow.py check-plan`: `none`, `stage N`, `stages N, M`, `stages N and M`, or comma/`and`-separated `STAGE-NN` IDs. Every referenced stage must exist, stage IDs must be unique, self-dependencies are forbidden, and declared `required by:` clauses must be reciprocal with `requires:`.)
 2. Scope — what this stage delivers, and what it does not. Cross-reference the stage that delivers anything adjacent. Name the meaningful changes this stage expects (see Commits).
 3. Acceptance criteria covered — the exact criteria from the issue, with the stage's verification method for each. If a criterion is only partly closed, say which parts and which stage closes the rest. (Plans written before this scheme call this section "Linear acceptance criteria covered"; it is the same section.)
 4. Dependencies — for each, the interface consumed: a type, a function, a fixture, a design artifact, a measurement.
