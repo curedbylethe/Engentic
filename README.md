@@ -48,16 +48,17 @@ Requires Python 3.11+ (zero external dependencies) and POSIX symlinks. The insta
 
 ## Quick start
 
-Verify the repository with Python 3.11+ (no external packages required):
+Run the exact verification gate enforced by `.github/workflows/ci.yml` (Python 3.11+, zero external dependencies, no credentials or live LLM calls):
 
 ```sh
 python3 -m unittest discover -s tests -v
+python3 scripts/validate-workflow.py check-skills skills/
+python3 evals/runner.py --all --verify-fixtures
 ```
 
-Validate workflow hygiene and static harness configs without modifying any files:
+Inspect local harness configuration read-only without modifying any files:
 
 ```sh
-python3 scripts/validate-workflow.py check-skills skills/
 python3 scripts/audit-harness.py
 ```
 
