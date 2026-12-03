@@ -1,0 +1,13 @@
+# Local agent and tool runtime directories
+.codegraph/
+.opencode/
+.projectmem/
+.worktrees/
+
+# Local sanitized staging digests (never committed)
+evals/staging/
+
+# Python and OS artifacts
+__pycache__/
+*.py[cod]
+.DS_Store

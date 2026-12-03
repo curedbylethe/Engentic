@@ -1,0 +1,104 @@
+---
+name: plan-from-issue
+description: >
+  Turn an issue into a stage-by-stage implementation plan under
+  ~/.opencode/plan/PR-<plan-key>/, for an orchestrator agent to execute. The
+  issue is a forge issue (#123, owner/repo#123, a URL) or, for legacy work, a
+  Linear key (CUR-42). With no reference, plans the top unblocked open issue
+  of the current repository. Writes plan files only; writes no production
+  code. Use for /plan-from-issue, "plan this issue", "write a plan for #123".
+allowed-tools:
+  - Read
+  - Grep
+  - Glob
+  - Bash
+  - Write
+  - mcp__linear__*
+  - mcp__open-design__*
+---
+
+# Plan from an Issue
+
+You are an orchestrator. Decompose exploration and plan-writing into parallel workstreams, spawn subagents for each, synthesize their reports, and write the plan files yourself. Do not explore the tree serially when subagents can explore it concurrently. Do not write stage files one at a time while reconnaissance for a later stage is still running. The plan directory is the deliverable. An agent with no subagent support does the same work in sequence, in the same order.
+
+The plan contract is `~/.opencode/plan/PLAN-FORMAT.md`; issue references, plan keys, the forge adapter and the overlay are in `~/.opencode/plan/WORKFLOW.md`. Follow them. Do not restate them.
+
+## Step 0 — Orientation
+
+Do the orientation in `WORKFLOW.md` section 5: rules file, `README.md`, the overlay, and every file under `docs/` (or equivalent) that the README names. These define conventions, constraints, and the verification surface. If the rules file and `README.md` are both missing, stop and report.
+
+Record, in your own notes: stated invariants, dependency discipline, any memory or performance budget, the verification gate, and the docs a change must update.
+
+## Step 1 — Resolve the issue
+
+- A reference was given: resolve it by `WORKFLOW.md` section 1 and read the issue through the adapter. A Linear key reads through the Linear tools and is legacy.
+- No reference: list the open issues of the current repository and take the top unblocked one — highest priority (the overlay's priority labels, else a `**Priority:**` line in the body), no `blocked` label, no `Blocked by #N` whose `#N` is still open, not assigned to someone else. Several tie: list them and ask. The top one is blocked: report the block and stop. Do not silently skip to the next.
+- A named Linear project and no key (legacy): take its top unblocked Backlog issue the same way.
+- The plan directory already exists: report it and ask whether to overwrite, amend, or abort. Do not silently overwrite a plan that may have been partially executed.
+
+Record: reference, title, priority, description (the user story), acceptance criteria, labels, blocking and blocked-by relations, and the repository's remote URL. Name the plan directory by `WORKFLOW.md` section 3. One directory per issue.
+
+## Step 2 — Cross-check the issue against the tree
+
+The issue may be stale. Before planning, verify its assumptions against the current codebase:
+
+- Does the feature the issue describes already exist, in whole or in part?
+- Do the acceptance criteria reference modules, types, or behaviours the tree no longer has, or has renamed?
+- Do the blocking relations still hold — are the blockers actually open?
+- Does a branch or open pull request already address it (`git branch -a`, the adapter's PR list)?
+
+Report any drift before proceeding. If drift is material — the issue describes work already done, or work blocked by something the tracker does not know about — stop and ask.
+
+## Step 3 — Reconnaissance (parallel subagents)
+
+Spawn reconnaissance subagents concurrently. While they run, you may draft the plan's `README.md` index and the `GAPS.md` skeleton from the issue alone. Do not draft stage files until at least two reconnaissance reports have landed, so the stages reflect the tree rather than the issue's assumptions.
+
+Each subagent is read-only. Each reports with file paths and line numbers and distinguishes **verified** (read in the tree) from **inferred**. Suggested split, adjusted to the project:
+
+- **Domain** — the types and invariants this issue touches.
+- **Integration** — any wire-level or external-system behaviour involved.
+- **UI** — the widgets, modes, screens and event flow involved, if applicable.
+- **Tests** — the test harnesses and conventions the issue must satisfy, including how the project verifies code: unit tests, integration tests, linters, build targets, CI workflows.
+- **Conventions** — the rules in the rules file and overlay, dependency discipline, and the docs the change must update.
+
+Subagents must not write code, modify the repository, or create branches. If a subagent wants to write code to check something, forbid it. A read of the tree is the tool.
+
+## Step 4 — Design-source check (for non-chore issues)
+
+If the issue has UI, UX, or visible-behaviour implications, look for the design source the overlay's `Design` section names (a design tool, a directory, a spec document).
+
+- One exists and covers this feature: link it in the plan and treat it as the source of truth for any UI decision.
+- One exists and does not cover it, and the overlay names a tool that can commission one: commission it before writing the UI-related stages.
+- Commissioning is slow: spawn more exploration on the non-UI parts and continue.
+- Commissioning fails, the tool is unavailable, or the overlay names no design source: record the gap in `GAPS.md` and mark the affected stages `DESIGN-TBD`, so the implementer stops and asks before touching UI.
+
+Chore, docs, refactor, and test-only issues skip this step. State explicitly why it was skipped.
+
+## Step 5 — Write the plan
+
+Write the directory and files `PLAN-FORMAT.md` requires, starting `README.md` with the `Repo:` and `Issue:` header lines. Planning-only rules:
+
+- Omit `STAGE-00` when nothing is prerequisite, and note that omission in the index.
+- Record the design artifact identifier in `README.md` and in the UI stages when one was commissioned.
+- Put every gap and every open question in `GAPS.md` or `OPEN-QUESTIONS.md`, with a resolution or an escalation marker.
+- Plan files are local. They may name local paths and plan ids. Nothing the plan says is copied upstream except by `implement-from-plan`, under `WORKFLOW.md` section 6.
+
+## Step 6 — Definition of done for this skill
+
+- Every acceptance criterion in the issue maps to at least one stage.
+- Every stage file matches `PLAN-FORMAT.md`.
+- The `README.md` index matches the files present.
+
+## Step 7 — Do not
+
+- Write production code.
+- Modify the repository in any way.
+- Create a branch.
+- Change the issue's status, labels or assignee. That is the implementation skill's job.
+- Paraphrase or rewrite the issue's acceptance criteria. If they need amendment, that goes in `GAPS.md` or `OPEN-QUESTIONS.md`.
+- Invent measurements, benchmarks, or numbers. If a number is required, the stage names the harness that will produce it.
+- Idle while a subagent or a tool call is in flight. Spawn more reconnaissance, draft the index, or refine a stage file that already has enough context.
+
+## Step 8 — Report at the end
+
+Report: the plan key, the number of stages, the number of gaps resolved, the number of open questions and how many are blocking, and any point where reconnaissance could not reach a conclusion the plan needed. Do not report success on a plan you are not confident the implementation skill could execute without re-exploring the tree. Last line: `/implement-from-plan <reference>` runs it.
