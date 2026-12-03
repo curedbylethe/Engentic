@@ -19,11 +19,19 @@ const SHELL_PATTERNS: Array<{ re: RegExp; reason: string }> = [
     reason: "One-way door: git reset --hard discards uncommitted changes.",
   },
   {
+    re: /(?:^|[\s;&|(`/])git(?:\s+(?:-[cC]\s+\S+|--?[A-Za-z][\w-]*(?:=\S+)?))*\s+clean(?:\s[^;&|\n]*?)?\s(?:-[A-Za-z]*f[A-Za-z]*|--force)(?=$|[\s;&|)"'])/,
+    reason: "One-way door: git clean -f/--force deletes untracked files.",
+  },
+  {
     re: /(?:^|[\s;&|(`/])(?:vercel|netlify|flyctl|wrangler)(?:@\S*)?(?:\s[^;&|\n]*?)?\s["']?(?:--prod(?:=\S*)?|--target(?:=|\s+)["']?production|promote|deploy)(?=$|[\s;&|)"'])/,
     reason: "One-way door: production deployment command.",
   },
   {
-    re: /(?:>|>>|\btee\b|\bsed\s+-i\b|\bcp\b|\bmv\b|\brm\b)[^\n]*(?:\.claude\/|\.codex\/|\.config\/opencode\/|\/Aporia\/)/,
+    re: /(?:^|[\s;&|(`/])rm\s+(?:-[A-Za-z]*(?:r[A-Za-z]*f|f[A-Za-z]*r)[A-Za-z]*|(?:-[rR]|--recursive)\s+(?:-f|--force)|(?:-f|--force)\s+(?:-[rR]|--recursive))\s+(?:\/|~|\$HOME|\.\.)/,
+    reason: "One-way door: recursive forced deletion targeting root, home, or parent path.",
+  },
+  {
+    re: /(?:>|>>|\btee\b|\bsed\s+-i\b|\bcp\b|\bmv\b|\brm\b|\bln\s+-s?f\b)[^\n]*(?:^|[/\s"'=])(?:\.claude|\.codex|\.config\/opencode|\.agents\/skills|Aporia)(?:\/|$|\s|["'])/,
     reason: "One-way door: shell write targeting Aporia or global agent config.",
   },
 ];
@@ -40,7 +48,7 @@ export function inspectToolEvent(toolName: string, input: Record<string, unknown
     return null;
   }
   if (WRITE_TOOLS.has(tool)) {
-    const target = String(input?.file_path ?? input?.path ?? input?.filePath ?? "");
+    const target = String(input?.file_path ?? input?.path ?? input?.filePath ?? input?.patch ?? "");
     if (PROTECTED_PATH.test(target)) {
       return "One-way door: write targets Aporia or global agent config.";
     }

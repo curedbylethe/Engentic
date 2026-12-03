@@ -76,6 +76,34 @@ class TestExportRepoMap(unittest.TestCase):
             chk = subprocess.run(["node", "--check", str(js_file)], capture_output=True, text=True)
             self.assertEqual(chk.returncode, 0, chk.stderr)
 
+    def test_html_escaping_prevents_xss_in_names_and_script_json(self) -> None:
+        summary = {
+            "repo": 'demo"><script>alert(1)</script>',
+            "head_sha": "abc<!--def",
+            "generated_at": "2026-01-01T00:00:00Z",
+            "node_count": 1,
+            "edge_count": 0,
+            "nodes": [
+                {
+                    "id": 'src/<img src=x onerror=alert(1)>',
+                    "files": 1,
+                    "symbols": 1,
+                    "languages": ["python"],
+                    "sample_files": ['src/<img src=x onerror=alert(1)>/a"b.py'],
+                    "fan_in": 0,
+                    "fan_out": 0,
+                }
+            ],
+            "edges": [],
+            "cycles": ['<svg onload=alert(1)> --> cycle'],
+        }
+        html = erm.render_html(summary, theme="neutral")
+        self.assertIn("function esc(s)", html)
+        self.assertNotIn("<!--def", html)
+        self.assertIn("<\\!--def", html)
+        self.assertNotIn("<script>alert(1)</script>", html)
+        self.assertIn("&lt;script&gt;alert(1)&lt;/script&gt;", html)
+
 
 if __name__ == "__main__":
     unittest.main()

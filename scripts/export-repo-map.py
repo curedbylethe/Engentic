@@ -115,7 +115,7 @@ def _repo_opts_into_aporia(repo_dir: pathlib.Path) -> bool:
 
 
 def render_html(summary: dict[str, Any], theme: str = "neutral") -> str:
-    payload = json.dumps(summary).replace("</", "<\\/")
+    payload = json.dumps(summary).replace("</", "<\\/").replace("<!--", "<\\!--")
     title = html_lib.escape(f"{summary['repo']} Architecture Map ({summary['head_sha']})")
     if theme == "aporia":
         css_vars = (
@@ -169,10 +169,14 @@ const modsEl = document.getElementById("mods");
 const detailEl = document.getElementById("detail");
 const qEl = document.getElementById("q");
 
+function esc(s) {{
+  return String(s).replace(/[&<>"']/g, c => ({{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}})[c]);
+}}
+
 function renderList() {{
   const q = qEl.value.trim().toLowerCase();
   const list = DATA.nodes.filter(n => !q || n.id.toLowerCase().includes(q) || n.files.some(f => f.toLowerCase().includes(q)));
-  modsEl.innerHTML = list.map(n => `<button class="item" role="option" aria-selected="${{n.id===selected}}" data-id="${{n.id}}"><span>${{n.id}}</span><span>${{n.file_count}}f / ${{n.node_count}}n</span></button>`).join("") || "<p>No matching modules.</p>";
+  modsEl.innerHTML = list.map(n => `<button class="item" role="option" aria-selected="${{n.id===selected}}" data-id="${{esc(n.id)}}"><span>${{esc(n.id)}}</span><span>${{n.file_count}}f / ${{n.node_count}}n</span></button>`).join("") || "<p>No matching modules.</p>";
   modsEl.querySelectorAll(".item").forEach(b => b.addEventListener("click", () => {{ selected = b.dataset.id; renderList(); renderDetail(); }}));
 }}
 
@@ -183,15 +187,15 @@ function renderDetail() {{
   const incoming = DATA.edges.filter(e => e.to === n.id);
   detailEl.innerHTML = `
     <div class="meta">Module Inspector</div>
-    <h2 style="margin:6px 0;font-family:var(--font-mono)">${{n.id}}</h2>
-    <p class="meta">Files: ${{n.file_count}} · Symbols: ${{n.node_count}} · Languages: ${{n.languages.join(", ") || "unknown"}}</p>
-    ${{DATA.cycles.length ? `<p class="warn">Detected import cycles (${{DATA.cycles.length}}): ${{DATA.cycles.join(" | ")}}</p>` : ""}}
+    <h2 style="margin:6px 0;font-family:var(--font-mono)">${{esc(n.id)}}</h2>
+    <p class="meta">Files: ${{n.file_count}} · Symbols: ${{n.node_count}} · Languages: ${{esc(n.languages.join(", ") || "unknown")}}</p>
+    ${{DATA.cycles.length ? `<p class="warn">Detected import cycles (${{DATA.cycles.length}}): ${{DATA.cycles.map(esc).join(" | ")}}</p>` : ""}}
     <div class="meta" style="margin-top:12px">Upstream Callers (${{incoming.length}})</div>
-    <ul>${{incoming.map(e => `<li>${{e.from}} --[${{e.kind}} x${{e.count}}]--> ${{e.to}} (${{e.evidence.join(", ")}})</li>`).join("") || "<li>none</li>"}}</ul>
+    <ul>${{incoming.map(e => `<li>${{esc(e.from)}} --[${{esc(e.kind)}} x${{e.count}}]--> ${{esc(e.to)}} (${{e.evidence.map(esc).join(", ")}})</li>`).join("") || "<li>none</li>"}}</ul>
     <div class="meta" style="margin-top:12px">Downstream Dependencies (${{outgoing.length}})</div>
-    <ul>${{outgoing.map(e => `<li>${{e.from}} --[${{e.kind}} x${{e.count}}]--> ${{e.to}} (${{e.evidence.join(", ")}})</li>`).join("") || "<li>none</li>"}}</ul>
+    <ul>${{outgoing.map(e => `<li>${{esc(e.from)}} --[${{esc(e.kind)}} x${{e.count}}]--> ${{esc(e.to)}} (${{e.evidence.map(esc).join(", ")}})</li>`).join("") || "<li>none</li>"}}</ul>
     <div class="meta" style="margin-top:12px">Files (up to 30)</div>
-    <ul>${{n.files.map(f => `<li>${{f}}</li>`).join("")}}</ul>`;
+    <ul>${{n.files.map(f => `<li>${{esc(f)}}</li>`).join("")}}</ul>`;
 }}
 qEl.addEventListener("input", renderList);
 renderList();

@@ -19,15 +19,16 @@ import sys
 from typing import Any
 
 REDACTION_RULES: list[tuple[re.Pattern[str], str]] = [
-    # Private keys / PEM blocks
-    (re.compile(r"-----BEGIN [A-Z0-9 ]+PRIVATE KEY-----[\s\S]*?-----END [A-Z0-9 ]+PRIVATE KEY-----"), "<REDACTED_PEM_KEY>"),
-    # Common API / OAuth / GitHub / OpenAI / Anthropic tokens
-    (re.compile(r"\b(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9_]{20,}\b"), "<REDACTED_GH_TOKEN>"),
+    # Private keys / PEM blocks (standard PKCS#8 "BEGIN PRIVATE KEY", RSA/EC/OPENSSH, and truncated blocks)
+    (re.compile(r"-----BEGIN (?:[A-Z0-9 ]+ )?PRIVATE KEY-----[\s\S]*?(?:-----END (?:[A-Z0-9 ]+ )?PRIVATE KEY-----|$)"), "<REDACTED_PEM_KEY>"),
+    # Common API / OAuth / GitHub / AWS / OpenAI / Anthropic tokens
+    (re.compile(r"\b(?:ghp|gho|ghu|ghs|ghr|github_pat)_[A-Za-z0-9_]{20,}\b"), "<REDACTED_GH_TOKEN>"),
+    (re.compile(r"\bAKIA[0-9A-Z]{16}\b"), "<REDACTED_AWS_KEY>"),
     (re.compile(r"\bsk-(?:proj-|ant-)?[A-Za-z0-9_-]{20,}\b"), "<REDACTED_API_KEY>"),
-    (re.compile(r"\bBearer\s+[A-Za-z0-9._~+/=-]{12,}", re.I), "Bearer <REDACTED_TOKEN>"),
+    (re.compile(r"\b(?:Bearer|Basic)\s+[A-Za-z0-9._~+/=-]{12,}", re.I), "<REDACTED_AUTH_HEADER>"),
     (re.compile(r"\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\b"), "<REDACTED_JWT>"),
-    # Generic env/key assignments
-    (re.compile(r"(?i)\b([A-Z0-9_]*(?:KEY|TOKEN|SECRET|PASSWORD|PASSWD|AUTH)[A-Z0-9_]*)\s*([=:])\s*[\"']?([^\s\"',;}{]{6,})[\"']?"), r"\1\2<REDACTED_SECRET>"),
+    # Generic env/key assignments including JSON-quoted keys ("api_key": "...")
+    (re.compile(r"(?i)\b([A-Z0-9_]*(?:KEY|TOKEN|SECRET|PASSWORD|PASSWD|AUTH)[A-Z0-9_]*)([\"']?\s*[=:]\s*[\"']?)(?!<REDACTED_)([^\s\"',;}{]{6,})([\"']?)"), r"\1\2<REDACTED_SECRET>\4"),
     # Fenced code blocks (strip raw source dumps)
     (re.compile(r"```[\s\S]*?```"), "<REDACTED_CODE_BLOCK>"),
     # Local home paths
@@ -83,14 +84,13 @@ def extract_jsonl_signals(jsonl_paths: list[pathlib.Path], max_snippets: int = 4
             elif isinstance(ev.get("display"), str):
                 text = ev["display"]
 
-            if text:
-                for m in re.finditer(r"/([a-z][a-z0-9-]{2,32})\b", text):
+            if text and ev.get("role", "user") == "user":
+                red = redact_text(text)
+                for m in re.finditer(r"(?:^|\s)/([a-z][a-z0-9-]{2,32})\b", red):
                     sk = m.group(1)
                     skill_counts[sk] = skill_counts.get(sk, 0) + 1
-                if len(user_snippets) < max_snippets and ev.get("role", "user") == "user":
-                    red = redact_text(text)
-                    if red:
-                        user_snippets.append(red)
+                if len(user_snippets) < max_snippets and red:
+                    user_snippets.append(red)
 
             if ev.get("exit_code") not in (None, 0) or ev.get("is_error") is True:
                 if len(tool_errors) < max_snippets:

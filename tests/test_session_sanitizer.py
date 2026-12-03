@@ -60,6 +60,56 @@ class TestSessionSanitizer(unittest.TestCase):
             self.assertNotIn("/Users/bob", serialized)
             self.assertNotIn("mysecretvalue12345", serialized)
 
+    def test_redacts_pkcs8_truncated_pem_json_secrets_github_pat_aws_and_basic_auth(self) -> None:
+        pem_complete = (
+            "-----BEGIN PRIVATE KEY-----\nMIIEvgIBADANBgkqhkiG9w0BAQEFAASCBKgwggSk\n"
+            "-----END PRIVATE KEY-----\n"
+            '{"api_key": "my_live_secret_value_123", "token": "another_secret_987654"} '
+            "github_pat_11ABCDEF1234567890_secretpart1234567890 "
+            "AKIAIOSFODNN7EXAMPLE "
+            "Authorization: Basic dXNlcjpzZWNyZXRwYXNzd29yZA=="
+        )
+        red = ess.redact_text(pem_complete, max_chars=2000)
+        for forbidden in [
+            "MIIEvgIBADAN",
+            "my_live_secret_value_123",
+            "another_secret_987654",
+            "github_pat_11ABCDEF",
+            "AKIAIOSFODNN7EXAMPLE",
+            "dXNlcjpzZWNyZXRwYXNzd29yZA",
+        ]:
+            self.assertNotIn(forbidden, red, f"Leak survived redaction: {forbidden}")
+        self.assertIn("<REDACTED_PEM_KEY>", red)
+        self.assertIn("<REDACTED_SECRET>", red)
+        self.assertIn("<REDACTED_GH_TOKEN>", red)
+        self.assertIn("<REDACTED_AWS_KEY>", red)
+        self.assertIn("<REDACTED_AUTH_HEADER>", red)
+
+        pem_truncated = "before -----BEGIN EC PRIVATE KEY-----\nMHcCAQEEIPartialKeyTruncated"
+        red_trunc = ess.redact_text(pem_truncated, max_chars=2000)
+        self.assertNotIn("MHcCAQEEIPartial", red_trunc)
+        self.assertIn("<REDACTED_PEM_KEY>", red_trunc)
+
+    def test_filesystem_paths_and_assistant_turns_do_not_leak_into_skill_invocations(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            log = pathlib.Path(td) / "paths.jsonl"
+            log.write_text(
+                json.dumps({
+                    "role": "user",
+                    "text": "Inspect /Users/alice/acme-secret-client/payroll-engine and run /review-plan",
+                }) + "\n"
+                + json.dumps({
+                    "role": "assistant",
+                    "text": "Assistant mentioned /fake-assistant-skill and /etc/secret-path",
+                }) + "\n",
+                encoding="utf-8",
+            )
+            digest = ess.extract_jsonl_signals([log])
+            self.assertEqual(digest["skill_invocations"], {"review-plan": 1})
+            serialized = json.dumps(digest)
+            for forbidden in ["acme-secret-client", "payroll-engine", "fake-assistant-skill", "secret-path"]:
+                self.assertNotIn(forbidden, serialized)
+
 
 if __name__ == "__main__":
     unittest.main()
