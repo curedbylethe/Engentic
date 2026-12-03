@@ -1,0 +1,18 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$comment": "Declarative reference schema for editors. Enforced at runtime by typed stdlib validators in scripts/validate-workflow.py.",
+  "title": "Conditional Plan Handoff",
+  "type": "object",
+  "required": ["repo", "branch", "head_sha", "active_stage", "verification_status", "next_exact_step"],
+  "properties": {
+    "repo": { "type": "string", "minLength": 1 },
+    "branch": { "type": "string", "minLength": 1 },
+    "head_sha": { "type": "string", "pattern": "^[0-9a-f]{7,40}$" },
+    "active_stage": { "type": "string", "minLength": 1 },
+    "completed_commits": { "type": "array", "items": { "type": "string" } },
+    "verification_status": { "type": "string", "enum": ["pass", "fail", "partial", "not_run"] },
+    "failed_attempts": { "type": "array", "items": { "type": "string" } },
+    "open_blockers": { "type": "array", "items": { "type": "string" } },
+    "next_exact_step": { "type": "string", "minLength": 1 }
+  }
+}

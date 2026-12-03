@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$comment": "Declarative reference schema for editors. Enforced at runtime by typed stdlib validators in scripts/validate-workflow.py.",
+  "title": "Conditional Autonomous Decisions Log",
+  "type": "object",
+  "required": ["decisions"],
+  "properties": {
+    "decisions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["summary", "choice", "rationale", "needs_confirmation"],
+        "properties": {
+          "summary": { "type": "string", "minLength": 1 },
+          "choice": { "type": "string", "minLength": 1 },
+          "alternative": { "type": "string" },
+          "rationale": { "type": "string", "minLength": 1 },
+          "needs_confirmation": { "type": "boolean" }
+        }
+      }
+    }
+  }
+}

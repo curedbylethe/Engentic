@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$comment": "Declarative reference schema for editors. Enforced at runtime by typed stdlib validators in scripts/validate-workflow.py.",
+  "title": "Staged Aporia Design Proposal",
+  "type": "object",
+  "required": ["classification", "scope_tag", "rule_text", "rationale", "evidence", "approved"],
+  "properties": {
+    "classification": { "type": "string", "enum": ["project-exception", "aporia-candidate"] },
+    "scope_tag": { "type": "string", "enum": ["CORE", "EDIT", "UI", "PLATFORM"] },
+    "rule_text": { "type": "string", "minLength": 1 },
+    "rationale": { "type": "string", "minLength": 1 },
+    "evidence": { "type": "array", "items": { "type": "string" }, "minItems": 1 },
+    "approved": { "type": "boolean", "const": false }
+  }
+}
