@@ -82,6 +82,45 @@ class TestSyncAdaptersAndRuntime(unittest.TestCase):
             # First target MUST remain untouched
             self.assertEqual(c_md.read_text(), "original claude rules\n")
 
+    def test_preflight_refuses_live_and_dangling_symlinked_rule_targets(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            home = pathlib.Path(td)
+            backups = home / ".agents" / "backups"
+            dotfiles = home / "dotfiles"
+            dotfiles.mkdir()
+            dot_claude = dotfiles / "CLAUDE.md"
+            dot_claude.write_text("dotfiles rules\n", encoding="utf-8")
+
+            (home / ".claude").mkdir(parents=True)
+            (home / ".codex").mkdir(parents=True)
+            c_md = home / ".claude" / "CLAUDE.md"
+            x_md = home / ".codex" / "AGENTS.md"
+            c_md.symlink_to(dot_claude)
+            x_md.write_text("codex rules\n", encoding="utf-8")
+
+            # Live symlink must be refused before any target or backup is mutated
+            with self.assertRaises(OSError):
+                sa.apply_sync(home, backups, repo_root=REPO)
+            self.assertTrue(c_md.is_symlink())
+            self.assertEqual(sa.os.readlink(c_md), str(dot_claude))
+            self.assertEqual(dot_claude.read_text(), "dotfiles rules\n")
+            self.assertEqual(x_md.read_text(), "codex rules\n")
+            self.assertFalse(backups.exists())
+
+            # Dangling symlink on second target must also be refused before touching first target
+            c_md.unlink()
+            c_md.write_text("regular claude rules\n", encoding="utf-8")
+            x_md.unlink()
+            missing_target = dotfiles / "missing.md"
+            x_md.symlink_to(missing_target)
+
+            with self.assertRaises(OSError):
+                sa.apply_sync(home, backups, repo_root=REPO)
+            self.assertTrue(x_md.is_symlink())
+            self.assertEqual(sa.os.readlink(x_md), str(missing_target))
+            self.assertEqual(c_md.read_text(), "regular claude rules\n")
+            self.assertFalse(backups.exists())
+
     def test_mid_apply_failure_persists_manifest_for_rollback(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             home = pathlib.Path(td)

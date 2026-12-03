@@ -65,6 +65,8 @@ def assemble_rules(repo_root: pathlib.Path = REPO_ROOT) -> str:
 
 
 def _preflight_write_target(target: pathlib.Path) -> None:
+    if target.is_symlink():
+        raise OSError(f"Refusing to overwrite symlinked rule target: {target} -> {os.readlink(target)}")
     if target.is_dir():
         raise IsADirectoryError(f"Sync target is a directory, not a file: {target}")
     if target.exists() and not target.is_file():
@@ -88,6 +90,16 @@ def plan_sync(home: pathlib.Path, repo_root: pathlib.Path = REPO_ROOT) -> dict[s
     writes: list[dict[str, Any]] = []
     for t in rule_targets:
         if t.parent.exists():
+            if t.is_symlink():
+                writes.append({
+                    "target": str(t),
+                    "exists": t.exists(),
+                    "symlink_target": os.readlink(t),
+                    "error": "target is a symlink",
+                    "before_bytes": t.stat().st_size if t.is_file() else 0,
+                    "after_bytes": len(assembled.encode("utf-8")),
+                })
+                continue
             if t.is_dir():
                 writes.append({
                     "target": str(t),
