@@ -66,7 +66,7 @@ Subagents must not write code, modify the repository, or create branches. If a s
 
 ## Step 4 — Design-source check (for non-chore issues)
 
-If the issue has UI, UX, or visible-behaviour implications, look for the design source the overlay's `Design` section names (a design tool, a directory, a spec document).
+If the issue has UI, UX, or visible-behaviour implications, look for the design source the overlay's `Design` section names (a design tool, a directory, a spec document). If the overlay declares `Design: Aporia` (opt-in only), resolve canonical upstream `aporia-design` via `contracts/APORIA-BRIDGE.md` (pinned immutable SHA, read-only; never impose Aporia on unrelated projects).
 
 - One exists and covers this feature: link it in the plan and treat it as the source of truth for any UI decision.
 - One exists and does not cover it, and the overlay names a tool that can commission one: commission it before writing the UI-related stages.
