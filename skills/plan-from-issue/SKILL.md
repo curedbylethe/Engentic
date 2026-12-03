@@ -21,7 +21,7 @@ allowed-tools:
 
 You are an orchestrator. Decompose exploration and plan-writing into parallel workstreams, spawn subagents for each, synthesize their reports, and write the plan files yourself. Do not explore the tree serially when subagents can explore it concurrently. Do not write stage files one at a time while reconnaissance for a later stage is still running. The plan directory is the deliverable. An agent with no subagent support does the same work in sequence, in the same order.
 
-The plan contract is `~/.opencode/plan/PLAN-FORMAT.md`; issue references, plan keys, the forge adapter and the overlay are in `~/.opencode/plan/WORKFLOW.md`. Follow them. Do not restate them.
+The plan contract is `PLAN-FORMAT.md`; plan-root resolution, issue references, plan keys, the forge adapter, code-over-stale-docs, and the overlay are in `WORKFLOW.md` (resolved from `agent-kit/contracts/` or `<plan-root>/`, preserving `~/.opencode/plan/` compatibility). Follow them. Do not restate them.
 
 ## Step 0 — Orientation
 
@@ -60,6 +60,7 @@ Each subagent is read-only. Each reports with file paths and line numbers and di
 - **UI** — the widgets, modes, screens and event flow involved, if applicable.
 - **Tests** — the test harnesses and conventions the issue must satisfy, including how the project verifies code: unit tests, integration tests, linters, build targets, CI workflows.
 - **Conventions** — the rules in the rules file and overlay, dependency discipline, and the docs the change must update.
+- **External OSS reference (when applicable)** — if the issue references an external open-source implementation or asks how another codebase solves a feature, follow `references/source-research.md` (`repo@sha:path:line` evidence, license check, clean-room proposal; zero binary reversing dependencies).
 
 Subagents must not write code, modify the repository, or create branches. If a subagent wants to write code to check something, forbid it. A read of the tree is the tool.
 

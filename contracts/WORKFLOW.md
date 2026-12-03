@@ -113,16 +113,37 @@ say so.
 1. Read `AGENTS.md` (else `CLAUDE.md`, else `CONTRIBUTING.md`), `README.md`,
    and the overlay. If there is no rules file and no `README.md`, stop and
    report.
-2. Find the verification gate: the overlay's `Verification`; else the commands
+2. **Code-over-stale-docs (current behavior evidence only):** When repository
+   prose documentation and live code disagree about *how the codebase currently
+   behaves*, treat existing code as authoritative evidence of current behavior
+   and report every documentation discrepancy in `GAPS.md` or the final report.
+   Existing code does **not** override intended behavior, issue acceptance
+   criteria, explicit architectural contracts, opted-in design systems
+   (`Aporia` `CORE`), or security requirements.
+3. Find the verification gate: the overlay's `Verification`; else the commands
    `AGENTS.md` or `CONTRIBUTING.md` name; else the CI configuration
    (`.github/workflows`, `.gitea/workflows`) and the build file (`Makefile`,
    `justfile`, `package.json` scripts, `Cargo.toml`, `pyproject.toml`). None
    found: ask once.
-3. A gate step that skips (a tool not installed, a service not reachable, a
+4. A gate step that skips (a tool not installed, a service not reachable, a
    credential missing) is a skip, not a pass. Report it as skipped.
-4. A check that exits zero because it has nothing to compare against is a
+5. A check that exits zero because it has nothing to compare against is a
    recording, not evidence.
-5. Anything the repository says is outside the gate (benchmarks, manual
+6. **Passing-check blind spots:** Before claiming completion on any mutating or
+   review stage, report each executed check's command, decisive tail output,
+   what it covers, and **one concrete bug or blind spot that could still slip
+   past that passing check** (or state what requires manual inspection and leave
+   that item open).
+7. **Reassessment checkpoint (bounded debugging):** After two unsuccessful fix
+   attempts on the same bug or finding, pause before trying a third. Summarize
+   what was tried and what failed, then either (a) continue with a **materially
+   different hypothesis backed by new evidence** (root-cause trace, diagnostic
+   instrumentation, or caller analysis) or (b) escalate cleanly to the user
+   with tried hypotheses recorded so nothing is repeated. Do not prohibit
+   productive debugging when genuinely new evidence points to a different root
+   cause. When fixing a confirmed bug pattern, grep for sibling copies and fix
+   all affected sites in one pass.
+8. Anything the repository says is outside the gate (benchmarks, manual
    workflows, self-hosted jobs) is not a per-commit requirement, and its
    absence from a pull request is not a finding.
 
@@ -150,13 +171,15 @@ Branch names and commit messages carry no issue reference of any kind. The
 pull request body carries `Closes #N` when the work resolves a forge issue.
 Quote what a reader needs; do not point at a local file.
 
-Before posting any body, lint it for local-only text and resolve every hit:
+Before posting any body, lint it with `scripts/validate-workflow.py lint-upstream body.md` (or the grep fallback below) and resolve every hit:
 
     grep -nE '(~/|/Users/|/home/|\.opencode|REVIEW-|STAGE-[0-9]|GAPS\.md|OPEN-QUESTIONS|\b[GQ]-[0-9]+\b|\b[A-Z][A-Z0-9]+-[0-9]{1,6}\b)' body.md
 
 A hit is removed, or kept only if it is a public reference (`SHA-256`,
-`UTF-8`). Then read the body once and delete every sentence a reader without
-this machine could not follow.
+`UTF-8`). Write commit messages, PR descriptions, and review comments in plain
+active voice stating what changed and why; cut filler and achievement adjectives
+("comprehensive", "robust", "seamless"). Then read the body once and delete
+every sentence a reader without this machine could not follow.
 
 ## 7. Markers
 
@@ -171,7 +194,15 @@ only SHAs and URLs.
 A skill looking for the latest review matches the marker first, the heading
 second.
 
-## 8. Outward actions
+## 8. Outward actions and risk-based autonomy
+
+**Two-way vs. one-way doors:** Execute reversible, low-risk local work (code
+edits, tests, local branches) without rubber-stamp interruptions and summarize
+afterward. Stop and ask (one concise question with a recommendation) before
+irreversible or externally visible actions outside the skill's explicit mandate
+(production deploys, deleting unowned data, force-pushing published commits,
+modifying protected upstream repositories such as `Aporia`, or altering global
+agent configurations).
 
 Invoking `implement-from-plan`, `quick-task` or `address-review` authorizes
 branch creation, pushes, a pull request and comments on it. Invoking

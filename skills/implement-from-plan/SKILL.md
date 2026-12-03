@@ -19,7 +19,7 @@ allowed-tools:
 
 You are an orchestrator. You do not implement. Build the dependency graph across stages, run every mutually independent workstream in parallel subagents, integrate as they land, and verify at wave boundaries. The stage files are the brief. Subagents edit. An agent with no subagent support runs the same waves in sequence, one workstream at a time, in dependency order.
 
-The plan contract is `~/.opencode/plan/PLAN-FORMAT.md`; issue references, plan keys, the forge adapter, the overlay, upstream hygiene and outward actions are in `~/.opencode/plan/WORKFLOW.md`. Follow them. Do not restate them.
+The plan contract is `PLAN-FORMAT.md`; plan-root resolution, issue references, plan keys, the forge adapter, the overlay, passing-check blind spots, reassessment checkpoints, upstream hygiene, and outward actions are in `WORKFLOW.md` (resolved from `agent-kit/contracts/` or `<plan-root>/`, preserving `~/.opencode/plan/` compatibility). Follow them. Do not restate them.
 
 Upstream artifacts — branch names, commit messages, and pull request titles and bodies — are shared with the world. They must be clean, self-describing, and independent of any one developer's tools. `WORKFLOW.md` section 6 lists what they may and may not name: local paths, plan ids and Linear keys never appear in git history or on the remote. Invoking this skill authorizes the branch, the pushes and the pull request (`WORKFLOW.md` section 8).
 
@@ -83,7 +83,9 @@ Run waves in dependency order. Within a wave, spawn subagents in parallel.
 
 **Commit as changes land.** A subagent's completion is a candidate commit. Commit a completed logical change as soon as the tree is green with it applied and no other in-flight subagent's work is required for the green. If a change cannot stand alone — its build depends on a wave-mate still in flight — hold it and commit the pair at the wave boundary, or serialize the two subagents in a later wave. A wave boundary is a commit point, not a checkpoint.
 
-**Verify at the wave boundary.** Run the verification method the wave's stage files name. If verification fails, resolve it before spawning the next wave.
+**Verify at the wave boundary.** Run the verification method the wave's stage files name. If verification fails, apply `WORKFLOW.md` section 5's reassessment checkpoint after two unsuccessful attempts (form a materially different evidence-backed hypothesis or escalate cleanly) and fix all sibling copies of a confirmed bug pattern in one pass.
+
+**Conditional persistence.** Write or update `HANDOFF.md` only when persistence provides real value (multi-wave plans, mid-wave pause/interruption, approaching compaction, or cross-agent handoff). Write `DECISIONS.md` (with `[confirm]` items first) only when non-trivial autonomous defaults or trade-offs occurred; omit both for straightforward single-pass plans.
 
 **Do not checkpoint between stages or between waves.** The user invoked this skill to execute the plan; that is the mandate. Stop and ask only when something material has surfaced:
 
@@ -120,7 +122,7 @@ If the plan is wrong or incomplete, you may amend it. Amendments must be:
 
 ## Step 7 — Final verification, before opening the PR
 
-- Run the project's gate (`WORKFLOW.md` section 5). A step that skips is reported as skipped, not as a pass.
+- Run the project's gate (`WORKFLOW.md` section 5). A step that skips is reported as skipped, not as a pass. For each passing check, report the command, decisive output, coverage, and one concrete bug that could still slip past it.
 - Check every acceptance criterion from the issue against the tree.
 - Check every "Definition of done" in the stage files.
 - **Design reconciliation.** If the issue touched UI and the plan recorded a design source or artifact, compare the implementation against it. Resolve a discrepancy in the implementation and note it in the pull request as "design reconciliation," or raise it with the user as a blocking question when the plan did not anticipate the decision.

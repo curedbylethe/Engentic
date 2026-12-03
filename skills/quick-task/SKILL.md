@@ -25,7 +25,7 @@ Plan and implement in one invocation, for work that fits one PR and one sitting.
 
 The thing you are protecting is the user's trust that "quick" means quick. A silent overrun that ships a half-designed API is worse than stopping at minute two. So the size gate comes before the first edit, and escalation is a normal successful outcome, not a failure.
 
-The shared contract is `~/.opencode/plan/WORKFLOW.md` (issue references, plan keys, the forge adapter, the overlay, upstream hygiene, outward actions). Follow it; do not restate it. Invoking this skill authorizes the branch, the push and the pull request.
+The shared contract is `WORKFLOW.md` (plan-root resolution, issue references, plan keys, the forge adapter, the overlay, passing-check blind spots, reassessment checkpoints, upstream hygiene, outward actions; resolved from `agent-kit/contracts/` or `<plan-root>/`, preserving `~/.opencode/plan/` compatibility). Follow it; do not restate it. Invoking this skill authorizes the branch, the push and the pull request.
 
 ## Step 0 — Orientation
 
@@ -96,7 +96,7 @@ Touch only the listed files. Match the surrounding naming, module docs and langu
 
 ## Step 5 — Verify and ship
 
-1. Run the verification from the scope note — the fast loop while iterating, the full gate before the first commit. If it fails, fix the cause. If the fix needs files outside the note, go to Step 6. A gate step that skips (a tool or project missing on this machine) is reported as skipped, never as a pass.
+1. Run the verification from the scope note — the fast loop while iterating, the full gate before the first commit. If it fails, fix the cause (after two unsuccessful attempts, apply `WORKFLOW.md` section 5's reassessment checkpoint before continuing or escalating). If the fix needs files outside the note, go to Step 6. A gate step that skips (a tool or project missing on this machine) is reported as skipped, never as a pass. Report one concrete bug each passing check could still miss. Omit `HANDOFF.md` and `Decisions` on straightforward single-pass tasks; add a `Decisions:` note only when a non-trivial autonomous default was chosen.
 2. Branch `<prefix>/<short-slug>`, no issue reference. Take the prefixes from the overlay or from the branches the repository already uses (`feature/`, `fix/`, `chore/`, `refactor/`, `docs/`, `perf/`, `test/`, `build/`, `ci/`). If the tree is dirty or the branch exists on origin, stop and ask. Write the branch name to the scope note's `Branch:` line.
 3. Commit per meaningful change, in the convention `git log --oneline -50` shows. Body says what changed and why. No issue number or key in a commit.
 4. Open the PR through the adapter: title in the commit convention's shape; body with Goal, What changed, Verification (commands and result), Acceptance criteria (checklist with evidence), Follow-ups, and `Closes #N` for a forge issue of this repository (never a Linear key or URL).
