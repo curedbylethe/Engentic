@@ -1,15 +1,24 @@
 # cmux Cross-Agent Adapter (Opt-In)
 
-Thin adapter leveraging locally installed `cmux` (`cmux new-workspace`, `cmux agent message`) for optional independent-model `/review-plan` passes without adding third-party orchestrators like Herdr.
+Thin adapter leveraging locally installed `cmux` (`cmux new-workspace`, `cmux agent message`) for optional independent-model `/review-plan` passes without adding third-party orchestrators.
 
 - Single-agent execution remains the default for single-writer waves and `quick-task`.
-- State crosses panes strictly via git commit SHAs and conditional `HANDOFF.md` — never proprietary chat histories.
-- Never runs unrestricted auto-merge fleets (`WORKFLOW.md` section 8 applies to every pane).
+- `--head-sha` is resolved and verified against git before dispatch; `--execute` creates a clean detached review worktree pinned to that exact full 40-char SHA under an ignored `.worktrees/` directory (or `--worktree-root` outside the checkout) and verifies `HEAD` and cleanliness immediately before launch.
+- Dispatching to an existing `--target-surface` requires `--surface-cwd` and verifies matching repository identity, exact `HEAD`, and a clean worktree before messaging.
+- Managed review worktrees are recorded in `<git-common-dir>/agent-kit-review-worktrees.json`; `--cleanup-worktree` / `--cleanup-all` remove only registered clean worktrees and never delete user-owned or dirty worktrees.
+- Never reads proprietary chat histories and never authorizes auto-merge (`WORKFLOW.md` section 8 applies to every pane).
 
 ```sh
-# Dry-run preview (new workspace with shell-quoted review prompt passed directly to reviewer CLI)
+# Dry-run preview (resolves full SHA and prints planned detached worktree + cmux command; creates nothing)
 python3 adapters/cmux/dispatch-review.py --head-sha "$(git rev-parse HEAD)" --reviewer-cmd claude
 
-# Or send to an existing cmux reviewer surface
-python3 adapters/cmux/dispatch-review.py --head-sha "$(git rev-parse HEAD)" --target-surface surface:2
+# Execute pinned review in a clean detached worktree
+python3 adapters/cmux/dispatch-review.py --head-sha "$(git rev-parse HEAD)" --reviewer-cmd claude --execute
+
+# Send to an existing cmux reviewer surface after verifying its checkout identity and cleanliness
+python3 adapters/cmux/dispatch-review.py --head-sha "$(git rev-parse HEAD)" \
+  --target-surface surface:2 --surface-cwd /path/to/clean-review-worktree --execute
+
+# Clean up finished clean managed review worktrees
+python3 adapters/cmux/dispatch-review.py --cleanup-all
 ```

@@ -1,21 +1,85 @@
 #!/usr/bin/env python3
 """Opt-in cmux cross-agent stage handoff helper (dry-run by default).
 
-Dispatches an independent /review-plan pass to a separate cmux workspace or existing
-reviewer surface using strictly git commit SHA and conditional HANDOFF.md path — never
-proprietary chat logs, and never authorizing auto-merge.
+Dispatches an independent /review-plan pass pinned to a verified full commit SHA using
+a clean detached git worktree (or a verified existing surface checkout) — never trusting
+prompt text alone, never reading proprietary chat logs, and never authorizing auto-merge.
 """
 
 from __future__ import annotations
 
 import argparse
+import datetime
 import json
 import pathlib
+import re
 import shlex
 import shutil
 import subprocess
 import sys
+import uuid
 from typing import Any
+
+FULL_SHA_RE = re.compile(r"^[0-9a-f]{40}$")
+REGISTRY_FILENAME = "agent-kit-review-worktrees.json"
+
+
+def _resolve_git_dir(repo: pathlib.Path, flag: str, runner=subprocess.run) -> pathlib.Path:
+    res = runner(["git", "-C", str(repo), "rev-parse", flag], capture_output=True, text=True)
+    if res.returncode != 0 or not res.stdout.strip():
+        raise ValueError(f"Not a valid git repository: {repo}")
+    raw = pathlib.Path(res.stdout.strip())
+    return raw.resolve() if raw.is_absolute() else (repo / raw).resolve()
+
+
+def resolve_commit_sha(repo: pathlib.Path, ref: str, runner=subprocess.run) -> tuple[str, pathlib.Path]:
+    """Resolve ref to a verified full 40-char commit SHA and return (full_sha, git_common_dir)."""
+    if not isinstance(ref, str) or not ref.strip():
+        raise ValueError("head_sha / commit reference must be a non-empty string")
+    common_dir = _resolve_git_dir(repo, "--git-common-dir", runner=runner)
+    res = runner(
+        ["git", "-C", str(repo), "rev-parse", "--verify", "--quiet", f"{ref.strip()}^{{commit}}"],
+        capture_output=True,
+        text=True,
+    )
+    full_sha = res.stdout.strip()
+    if res.returncode != 0 or not FULL_SHA_RE.fullmatch(full_sha):
+        raise ValueError(f"Commit {ref!r} could not be resolved in repository {repo}")
+    return full_sha, common_dir
+
+
+def verify_checkout_identity(
+    checkout_dir: pathlib.Path,
+    expected_common_dir: pathlib.Path,
+    expected_sha: str,
+    runner=subprocess.run,
+) -> dict[str, Any]:
+    """Verify checkout belongs to the same git repository, is at expected_sha, and is clean."""
+    if not checkout_dir.is_dir():
+        raise ValueError(f"Checkout directory does not exist: {checkout_dir}")
+    actual_common = _resolve_git_dir(checkout_dir, "--git-common-dir", runner=runner)
+    if actual_common != expected_common_dir.resolve():
+        raise ValueError(
+            f"Checkout {checkout_dir} belongs to a different repository "
+            f"({actual_common} != {expected_common_dir.resolve()})"
+        )
+    head_res = runner(["git", "-C", str(checkout_dir), "rev-parse", "HEAD"], capture_output=True, text=True)
+    actual_head = head_res.stdout.strip()
+    if head_res.returncode != 0 or actual_head != expected_sha:
+        raise ValueError(
+            f"Checkout {checkout_dir} HEAD mismatch: expected {expected_sha}, got {actual_head or 'unknown'}"
+        )
+    st_res = runner(["git", "-C", str(checkout_dir), "status", "--porcelain"], capture_output=True, text=True)
+    if st_res.returncode != 0:
+        raise ValueError(f"Failed to check worktree cleanliness in {checkout_dir}")
+    if st_res.stdout.strip():
+        raise ValueError(f"Refusing review dispatch: checkout {checkout_dir} has uncommitted or untracked changes")
+    return {
+        "checkout": str(checkout_dir.resolve()),
+        "head_sha": actual_head,
+        "clean": True,
+        "git_common_dir": str(actual_common),
+    }
 
 
 def detect_worktree_state(repo: pathlib.Path, runner=subprocess.run) -> dict[str, Any]:
@@ -33,6 +97,61 @@ def detect_worktree_state(repo: pathlib.Path, runner=subprocess.run) -> dict[str
         "is_submodule": is_submodule,
         "dot_worktrees_ignored": ign.returncode == 0,
     }
+
+
+def _registry_path(common_dir: pathlib.Path) -> pathlib.Path:
+    return common_dir / REGISTRY_FILENAME
+
+
+def load_managed_worktrees(common_dir: pathlib.Path) -> list[dict[str, Any]]:
+    path = _registry_path(common_dir)
+    if not path.is_file():
+        return []
+    data = json.loads(path.read_text(encoding="utf-8"))
+    return data if isinstance(data, list) else []
+
+
+def save_managed_worktrees(common_dir: pathlib.Path, entries: list[dict[str, Any]]) -> None:
+    path = _registry_path(common_dir)
+    path.write_text(json.dumps(entries, indent=2) + "\n", encoding="utf-8")
+
+
+def _is_inside(path: pathlib.Path, parent: pathlib.Path) -> bool:
+    try:
+        path.resolve().relative_to(parent.resolve())
+        return True
+    except ValueError:
+        return False
+
+
+def _select_review_worktree_path(
+    repo: pathlib.Path,
+    full_sha: str,
+    worktree_root: pathlib.Path | None = None,
+    runner=subprocess.run,
+) -> pathlib.Path:
+    repo_resolved = repo.resolve()
+    if worktree_root is not None:
+        base = worktree_root.resolve()
+        if _is_inside(base, repo_resolved):
+            rel = str(base.relative_to(repo_resolved)) + "/"
+            ign = runner(["git", "-C", str(repo_resolved), "check-ignore", "-q", rel], capture_output=True, text=True)
+            if ign.returncode != 0:
+                raise ValueError(
+                    f"Managed review worktree root {base} is inside {repo_resolved} and not git-ignored. "
+                    "Add it to .gitignore or choose a directory outside the repository."
+                )
+    else:
+        st = detect_worktree_state(repo_resolved, runner=runner)
+        if not st["dot_worktrees_ignored"]:
+            raise ValueError(
+                f"Default review worktree directory {repo_resolved / '.worktrees'} is not git-ignored. "
+                "Add '.worktrees/' to .gitignore or pass --worktree-root outside the repository."
+            )
+        base = repo_resolved / ".worktrees"
+
+    nonce = uuid.uuid4().hex[:6]
+    return base / f"review-{full_sha[:12]}-{nonce}"
 
 
 def build_reviewer_launch_command(reviewer_cmd: str, message: str) -> str:
@@ -53,60 +172,235 @@ def build_dispatch_plan(
     handoff_file: pathlib.Path | None,
     reviewer_cmd: str,
     target_surface: str | None = None,
+    surface_cwd: pathlib.Path | None = None,
+    worktree_root: pathlib.Path | None = None,
+    runner=subprocess.run,
 ) -> dict[str, Any]:
+    repo_resolved = repo.resolve()
+    full_sha, common_dir = resolve_commit_sha(repo_resolved, head_sha, runner=runner)
+
     prompt_parts = [
-        f"/review-plan at commit {head_sha}.",
+        f"/review-plan at commit {full_sha}.",
         "Read-only audit only; do not edit code or merge.",
+        f"Any review comment must cite exact reviewed commit {full_sha}.",
     ]
     if handoff_file:
         prompt_parts.append(f"Current handoff context: {handoff_file}")
     message = " ".join(prompt_parts)
 
     if target_surface:
+        if surface_cwd is None:
+            raise ValueError(
+                "Dispatching to an existing --target-surface requires --surface-cwd so the "
+                "surface repository, HEAD commit, and cleanliness can be verified before messaging."
+            )
+        verified = verify_checkout_identity(surface_cwd.resolve(), common_dir, full_sha, runner=runner)
         cmd = ["cmux", "agent", "message", target_surface, "--from", "implementer", message]
-    else:
-        launch_cmd = build_reviewer_launch_command(reviewer_cmd, message)
-        cmd = [
-            "cmux",
-            "new-workspace",
-            "--name",
-            f"review-{head_sha[:7]}",
-            "--cwd",
-            str(repo),
-            "--command",
-            launch_cmd,
-        ]
+        return {
+            "cmux_available": bool(shutil.which("cmux")),
+            "resolved_sha": full_sha,
+            "git_common_dir": str(common_dir),
+            "dispatch_kind": "existing-surface",
+            "review_worktree": None,
+            "worktree_command": None,
+            "verified_surface": verified,
+            "command": cmd,
+            "handoff_message": message,
+            "authorizes_merge": False,
+        }
+
+    wt_path = _select_review_worktree_path(repo_resolved, full_sha, worktree_root=worktree_root, runner=runner)
+    worktree_cmd = ["git", "-C", str(repo_resolved), "worktree", "add", "--detach", str(wt_path), full_sha]
+    launch_cmd = build_reviewer_launch_command(reviewer_cmd, message)
+    cmd = [
+        "cmux",
+        "new-workspace",
+        "--name",
+        f"review-{full_sha[:7]}",
+        "--cwd",
+        str(wt_path),
+        "--command",
+        launch_cmd,
+    ]
     return {
         "cmux_available": bool(shutil.which("cmux")),
+        "resolved_sha": full_sha,
+        "git_common_dir": str(common_dir),
+        "dispatch_kind": "detached-worktree",
+        "review_worktree": str(wt_path),
+        "worktree_command": worktree_cmd,
+        "verified_surface": None,
         "command": cmd,
         "handoff_message": message,
         "authorizes_merge": False,
     }
 
 
+def execute_dispatch(
+    repo: pathlib.Path,
+    head_sha: str,
+    handoff_file: pathlib.Path | None,
+    reviewer_cmd: str,
+    target_surface: str | None = None,
+    surface_cwd: pathlib.Path | None = None,
+    worktree_root: pathlib.Path | None = None,
+    runner=subprocess.run,
+    cmux_runner=subprocess.run,
+    check_cmux_binary: bool = True,
+) -> dict[str, Any]:
+    plan = build_dispatch_plan(
+        repo,
+        head_sha,
+        handoff_file,
+        reviewer_cmd,
+        target_surface=target_surface,
+        surface_cwd=surface_cwd,
+        worktree_root=worktree_root,
+        runner=runner,
+    )
+    if check_cmux_binary and not plan["cmux_available"]:
+        raise RuntimeError("cmux binary not found on PATH")
+
+    common_dir = pathlib.Path(plan["git_common_dir"])
+    full_sha = plan["resolved_sha"]
+
+    if plan["dispatch_kind"] == "detached-worktree":
+        wt_path = pathlib.Path(plan["review_worktree"])
+        wt_path.parent.mkdir(parents=True, exist_ok=True)
+        add_res = runner(plan["worktree_command"], capture_output=True, text=True)
+        if add_res.returncode != 0:
+            raise RuntimeError(f"Failed to create detached review worktree: {add_res.stderr.strip()}")
+        entries = load_managed_worktrees(common_dir)
+        entries.append({
+            "path": str(wt_path.resolve()),
+            "head_sha": full_sha,
+            "created_at": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        })
+        save_managed_worktrees(common_dir, entries)
+        verified = verify_checkout_identity(wt_path, common_dir, full_sha, runner=runner)
+    else:
+        assert surface_cwd is not None
+        verified = verify_checkout_identity(surface_cwd.resolve(), common_dir, full_sha, runner=runner)
+
+    cmux_res = cmux_runner(plan["command"], capture_output=True, text=True)
+    if cmux_res.returncode != 0:
+        raise RuntimeError(f"cmux dispatch failed (exit {cmux_res.returncode}): {cmux_res.stderr.strip()}")
+    return {
+        **plan,
+        "verified_checkout": verified,
+        "stdout": cmux_res.stdout.strip(),
+    }
+
+
+def cleanup_managed_worktrees(
+    repo: pathlib.Path,
+    target_path: pathlib.Path | None = None,
+    cleanup_all: bool = False,
+    runner=subprocess.run,
+) -> dict[str, Any]:
+    """Remove only registered, clean, agent-kit-managed review worktrees."""
+    if not cleanup_all and target_path is None:
+        raise ValueError("Specify target_path or cleanup_all=True")
+    repo_resolved = repo.resolve()
+    common_dir = _resolve_git_dir(repo_resolved, "--git-common-dir", runner=runner)
+    entries = load_managed_worktrees(common_dir)
+    managed_paths = {str(pathlib.Path(e["path"]).resolve()): e for e in entries if isinstance(e, dict) and e.get("path")}
+
+    if target_path is not None:
+        resolved_target = str(target_path.resolve())
+        if resolved_target not in managed_paths:
+            raise ValueError(f"Refusing cleanup: {target_path} is not a registered managed review worktree")
+        candidates = [resolved_target]
+    else:
+        candidates = sorted(managed_paths.keys())
+
+    removed: list[str] = []
+    skipped_dirty: list[str] = []
+    remaining: list[dict[str, Any]] = []
+
+    candidate_set = set(candidates)
+    for key, entry in managed_paths.items():
+        if key not in candidate_set:
+            remaining.append(entry)
+            continue
+        p = pathlib.Path(key)
+        if not p.exists():
+            removed.append(key)
+            continue
+        st = runner(["git", "-C", str(p), "status", "--porcelain"], capture_output=True, text=True)
+        if st.returncode != 0 or st.stdout.strip():
+            skipped_dirty.append(key)
+            remaining.append(entry)
+            continue
+        rm = runner(["git", "-C", str(repo_resolved), "worktree", "remove", str(p)], capture_output=True, text=True)
+        if rm.returncode != 0:
+            skipped_dirty.append(key)
+            remaining.append(entry)
+            continue
+        removed.append(key)
+
+    save_managed_worktrees(common_dir, remaining)
+    return {
+        "removed": removed,
+        "skipped_dirty": skipped_dirty,
+        "remaining": [e["path"] for e in remaining],
+    }
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Opt-in cmux cross-agent review dispatcher (dry-run default).")
     parser.add_argument("--repo", type=pathlib.Path, default=pathlib.Path.cwd())
-    parser.add_argument("--head-sha", required=True)
+    parser.add_argument("--head-sha", help="Commit ref/SHA to verify and pin the independent review to")
     parser.add_argument("--handoff", type=pathlib.Path)
     parser.add_argument("--reviewer-cmd", default="claude")
+    parser.add_argument("--worktree-root", type=pathlib.Path, help="Optional directory for managed detached review worktrees")
     parser.add_argument("--target-surface", help="Existing cmux surface ref for cmux agent message")
-    parser.add_argument("--execute", action="store_true", help="Actually invoke cmux (default is dry-run)")
+    parser.add_argument("--surface-cwd", type=pathlib.Path, help="Checkout directory of --target-surface (verified before messaging)")
+    parser.add_argument("--execute", action="store_true", help="Create pinned worktree and invoke cmux (default is dry-run)")
+    parser.add_argument("--cleanup-worktree", type=pathlib.Path, help="Remove a specific clean managed review worktree")
+    parser.add_argument("--cleanup-all", action="store_true", help="Remove all clean managed review worktrees")
     args = parser.parse_args(argv)
 
-    plan = build_dispatch_plan(args.repo.resolve(), args.head_sha, args.handoff, args.reviewer_cmd, args.target_surface)
-    if not args.execute:
-        print(json.dumps({"mode": "dry-run", **plan}, indent=2))
+    try:
+        if args.cleanup_worktree or args.cleanup_all:
+            res = cleanup_managed_worktrees(
+                args.repo,
+                target_path=args.cleanup_worktree,
+                cleanup_all=args.cleanup_all,
+            )
+            print(json.dumps(res, indent=2))
+            return 0 if not res["skipped_dirty"] else 1
+
+        if not args.head_sha:
+            parser.error("--head-sha is required unless --cleanup-worktree or --cleanup-all is specified")
+
+        if not args.execute:
+            plan = build_dispatch_plan(
+                args.repo,
+                args.head_sha,
+                args.handoff,
+                args.reviewer_cmd,
+                target_surface=args.target_surface,
+                surface_cwd=args.surface_cwd,
+                worktree_root=args.worktree_root,
+            )
+            print(json.dumps({"mode": "dry-run", **plan}, indent=2))
+            return 0
+
+        res = execute_dispatch(
+            args.repo,
+            args.head_sha,
+            args.handoff,
+            args.reviewer_cmd,
+            target_surface=args.target_surface,
+            surface_cwd=args.surface_cwd,
+            worktree_root=args.worktree_root,
+        )
+        print(json.dumps({"mode": "executed", **res}, indent=2))
         return 0
-    if not plan["cmux_available"]:
-        print("ERROR: cmux binary not found on PATH", file=sys.stderr)
+    except (OSError, ValueError, RuntimeError) as exc:
+        print(f"ERROR: {exc}", file=sys.stderr)
         return 1
-    res = subprocess.run(plan["command"], capture_output=True, text=True)
-    if res.returncode != 0:
-        print(res.stderr.strip(), file=sys.stderr)
-        return res.returncode
-    print(res.stdout.strip())
-    return 0
 
 
 if __name__ == "__main__":

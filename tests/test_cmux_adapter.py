@@ -18,33 +18,165 @@ def _load(name: str, rel: str):
 cmux_mod = _load("dispatch_review", "adapters/cmux/dispatch-review.py")
 
 
+def _init_repo_with_commits(repo: pathlib.Path) -> tuple[str, str]:
+    repo.mkdir(parents=True, exist_ok=True)
+    subprocess.run(["git", "init", "-q"], cwd=repo, check=True)
+    subprocess.run(["git", "config", "user.email", "test@example.invalid"], cwd=repo, check=True)
+    subprocess.run(["git", "config", "user.name", "Test"], cwd=repo, check=True)
+    (repo / ".gitignore").write_text(".worktrees/\n", encoding="utf-8")
+    (repo / "app.py").write_text("VALUE = 'commit-a'\n", encoding="utf-8")
+    subprocess.run(["git", "add", "."], cwd=repo, check=True)
+    subprocess.run(["git", "commit", "-q", "-m", "commit A"], cwd=repo, check=True)
+    sha_a = subprocess.run(["git", "rev-parse", "HEAD"], cwd=repo, capture_output=True, text=True, check=True).stdout.strip()
+
+    (repo / "app.py").write_text("VALUE = 'commit-b'\n", encoding="utf-8")
+    subprocess.run(["git", "add", "app.py"], cwd=repo, check=True)
+    subprocess.run(["git", "commit", "-q", "-m", "commit B"], cwd=repo, check=True)
+    sha_b = subprocess.run(["git", "rev-parse", "HEAD"], cwd=repo, capture_output=True, text=True, check=True).stdout.strip()
+    return sha_a, sha_b
+
+
 class TestCmuxAdapter(unittest.TestCase):
-    def test_dispatch_plan_new_workspace_and_surface_message(self) -> None:
-        p1 = cmux_mod.build_dispatch_plan(REPO, "abcdef1234", pathlib.Path("HANDOFF.md"), "claude")
-        self.assertEqual(p1["command"][:2], ["cmux", "new-workspace"])
-        self.assertFalse(p1["authorizes_merge"])
-        cmd_idx = p1["command"].index("--command")
-        launch_cmd = p1["command"][cmd_idx + 1]
-        self.assertTrue(launch_cmd.startswith("claude "))
-        self.assertIn("abcdef1234", launch_cmd)
-        self.assertIn("HANDOFF.md", launch_cmd)
-        self.assertIn("/review-plan", launch_cmd)
+    def test_pinned_review_of_commit_a_isolates_from_implementer_b_and_dirty_tree(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            repo = pathlib.Path(td) / "repo"
+            sha_a, sha_b = _init_repo_with_commits(repo)
+            # Dirty the implementer's checkout at commit B
+            (repo / "app.py").write_text("VALUE = 'dirty-uncommitted'\n", encoding="utf-8")
+            (repo / "untracked_secret.txt").write_text("do not leak\n", encoding="utf-8")
 
-        p_oc = cmux_mod.build_dispatch_plan(REPO, "abcdef1234", None, "opencode")
-        oc_launch = p_oc["command"][p_oc["command"].index("--command") + 1]
-        self.assertIn("--prompt", oc_launch)
-        self.assertIn("abcdef1234", oc_launch)
+            # Dry-run creates NO worktree and resolves full SHA A
+            plan = cmux_mod.build_dispatch_plan(repo, sha_a[:10], pathlib.Path("HANDOFF.md"), "claude")
+            self.assertEqual(plan["resolved_sha"], sha_a)
+            self.assertFalse(plan["authorizes_merge"])
+            self.assertFalse(pathlib.Path(plan["review_worktree"]).exists())
+            self.assertFalse((repo / ".worktrees").exists())
+            self.assertIn(sha_a, plan["handoff_message"])
 
-        p2 = cmux_mod.build_dispatch_plan(REPO, "abcdef1234", pathlib.Path("HANDOFF.md"), "codex", target_surface="surface:2")
-        self.assertEqual(p2["command"][:4], ["cmux", "agent", "message", "surface:2"])
-        self.assertIn("HANDOFF.md", p2["handoff_message"])
+            # Execute with mocked cmux creates detached clean worktree at commit A
+            captured: list[list[str]] = []
+
+            def fake_cmux(cmd, capture_output=True, text=True):
+                captured.append(cmd)
+                return subprocess.CompletedProcess(cmd, 0, stdout="workspace-1\n", stderr="")
+
+            res = cmux_mod.execute_dispatch(
+                repo,
+                sha_a[:10],
+                pathlib.Path("HANDOFF.md"),
+                "opencode",
+                cmux_runner=fake_cmux,
+                check_cmux_binary=False,
+            )
+            wt = pathlib.Path(res["review_worktree"])
+            self.assertTrue(wt.is_dir())
+            self.assertEqual(res["verified_checkout"]["head_sha"], sha_a)
+            self.assertTrue(res["verified_checkout"]["clean"])
+            self.assertEqual((wt / "app.py").read_text(encoding="utf-8"), "VALUE = 'commit-a'\n")
+            self.assertFalse((wt / "untracked_secret.txt").exists())
+            self.assertEqual(captured[0][:2], ["cmux", "new-workspace"])
+            self.assertEqual(captured[0][captured[0].index("--cwd") + 1], str(wt))
+            launch_cmd = captured[0][captured[0].index("--command") + 1]
+            self.assertIn("--prompt", launch_cmd)
+            self.assertIn(sha_a, launch_cmd)
+
+            # Implementer repo is still at commit B with dirty changes intact
+            self.assertEqual(
+                subprocess.run(["git", "rev-parse", "HEAD"], cwd=repo, capture_output=True, text=True, check=True).stdout.strip(),
+                sha_b,
+            )
+            self.assertEqual((repo / "app.py").read_text(encoding="utf-8"), "VALUE = 'dirty-uncommitted'\n")
+
+            # Cleanup refuses dirty managed worktree and user-owned worktree
+            user_wt = pathlib.Path(td) / "user-wt"
+            subprocess.run(["git", "worktree", "add", "--detach", str(user_wt), sha_a], cwd=repo, capture_output=True, check=True)
+            with self.assertRaises(ValueError):
+                cmux_mod.cleanup_managed_worktrees(repo, target_path=user_wt)
+            self.assertTrue(user_wt.is_dir())
+
+            (wt / "dirty.tmp").write_text("keep\n", encoding="utf-8")
+            dirty_clean = cmux_mod.cleanup_managed_worktrees(repo, cleanup_all=True)
+            self.assertEqual(dirty_clean["removed"], [])
+            self.assertEqual(len(dirty_clean["skipped_dirty"]), 1)
+            self.assertTrue(wt.is_dir())
+
+            # Removing the dirty file allows clean managed worktree removal; user_wt untouched
+            (wt / "dirty.tmp").unlink()
+            clean_res = cmux_mod.cleanup_managed_worktrees(repo, cleanup_all=True)
+            self.assertEqual(len(clean_res["removed"]), 1)
+            self.assertFalse(wt.exists())
+            self.assertTrue(user_wt.is_dir())
+
+    def test_rejects_invalid_commit_unrelated_repo_and_unverified_surfaces(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = pathlib.Path(td)
+            repo = root / "repo-a"
+            other = root / "repo-b"
+            sha_a, sha_b = _init_repo_with_commits(repo)
+            other_sha, _ = _init_repo_with_commits(other)
+
+            # Invalid commit SHA fails
+            with self.assertRaises(ValueError):
+                cmux_mod.build_dispatch_plan(repo, "deadbeefdeadbeefdeadbeefdeadbeefdeadbeef", None, "claude")
+
+            # Existing surface without --surface-cwd fails
+            with self.assertRaises(ValueError):
+                cmux_mod.build_dispatch_plan(repo, sha_a, None, "codex", target_surface="surface:2")
+
+            # Existing surface pointing at unrelated repo fails
+            with self.assertRaises(ValueError):
+                cmux_mod.build_dispatch_plan(
+                    repo,
+                    other_sha,
+                    None,
+                    "codex",
+                    target_surface="surface:2",
+                    surface_cwd=other,
+                )
+
+            # Existing surface at wrong commit (sha_b instead of sha_a) fails
+            with self.assertRaises(ValueError):
+                cmux_mod.build_dispatch_plan(
+                    repo,
+                    sha_a,
+                    None,
+                    "codex",
+                    target_surface="surface:2",
+                    surface_cwd=repo,
+                )
+
+            # Clean surface checkout pinned to exact sha_a passes verification
+            clean_wt = root / "clean-surface"
+            subprocess.run(["git", "worktree", "add", "--detach", str(clean_wt), sha_a], cwd=repo, capture_output=True, check=True)
+            p2 = cmux_mod.build_dispatch_plan(
+                repo,
+                sha_a,
+                pathlib.Path("HANDOFF.md"),
+                "codex",
+                target_surface="surface:2",
+                surface_cwd=clean_wt,
+            )
+            self.assertEqual(p2["command"][:4], ["cmux", "agent", "message", "surface:2"])
+            self.assertEqual(p2["verified_surface"]["head_sha"], sha_a)
+
+            # Dirtying that surface checkout fails verification
+            (clean_wt / "extra.txt").write_text("dirty\n", encoding="utf-8")
+            with self.assertRaises(ValueError):
+                cmux_mod.build_dispatch_plan(
+                    repo,
+                    sha_a,
+                    None,
+                    "codex",
+                    target_surface="surface:2",
+                    surface_cwd=clean_wt,
+                )
 
     def test_detect_worktree_state_on_temp_repo(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             r = pathlib.Path(td) / "repo"
             r.mkdir()
             subprocess.run(["git", "init", "-q"], cwd=r, check=True)
-            (r / ".gitignore").write_text(".worktrees/\n")
+            (r / ".gitignore").write_text(".worktrees/\n", encoding="utf-8")
             st = cmux_mod.detect_worktree_state(r)
             self.assertFalse(st["in_linked_worktree"])
             self.assertFalse(st["is_submodule"])
