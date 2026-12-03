@@ -12,6 +12,40 @@ Model-agnostic engineering workflow, shared lifecycle contracts, deterministic v
 - `schemas/` — Declarative JSON schemas paired with typed Python standard-library validators.
 - `evals/` — Local fresh-session fixtures, baseline snapshots, rubrics, and failure ledger (`impossible.md`).
 
+## Installation (opt-in, dry-run by default)
+
+Requires Python 3.11+ (zero external dependencies) and POSIX symlinks. The installer manages uniquely delimited rule blocks inside existing harness instruction files (preserving all user-owned instructions outside the block), links skills without duplicate discovery, links shared contracts/scripts under `~/.agents/agent-kit/`, and records ownership in `~/.agents/agent-kit-ownership.json`.
+
+```sh
+# Preview proposed rule-block diffs and symlinks (modifies nothing)
+./install.sh --dry-run
+
+# Apply to all supported harnesses (claude-code, codex, opencode) with SHA-256 backup
+./install.sh --apply
+
+# Target a single harness
+./install.sh --apply --only codex
+
+# Validate managed blocks, skill symlinks, and shared contract resolvability
+./install.sh --doctor
+
+# Remove only agent-kit managed blocks and owned symlinks
+./install.sh --uninstall
+
+# Restore exact prior state from a timestamped backup under ~/.agents/backups/
+./install.sh --rollback <timestamp>
+```
+
+| Harness | Managed Rule Block | Managed Skills Root |
+| :--- | :--- | :--- |
+| `claude-code` | `~/.claude/CLAUDE.md` | `~/.claude/skills/<skill>` |
+| `codex` | `~/.codex/AGENTS.md` | `~/.agents/skills/<skill>` |
+| `opencode` | `~/.config/opencode/AGENTS.md` | `~/.config/opencode/skills/<skill>` |
+| Shared assets | — | `~/.agents/agent-kit/{contracts,scripts,rules,schemas}` |
+
+- Guardrail hooks are strictly opt-in (`--with-hooks` reports snippet paths without silently modifying harness hook/MCP/plugin configs).
+- Antigravity native discovery support is tracked as a follow-up.
+
 ## Quick start
 
 Verify the repository with Python 3.11+ (no external packages required):
