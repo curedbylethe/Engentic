@@ -1,0 +1,22 @@
+{
+  "id": "F6-stateful-audit",
+  "title": "Stateful transition forensics across order lifecycle",
+  "capabilities": [
+    "state-audit",
+    "file-issue"
+  ],
+  "milestone_groups": [
+    "intelligence",
+    "full"
+  ],
+  "prompt": "Audit the order state machine for invalid or missing transitions and emit evidence-backed issue candidates.",
+  "planted_defects": [
+    "Allows transition from cancelled -> shipped directly",
+    "Allows duplicate capture transition paid -> paid without idempotency guard",
+    "Allows refund from draft state before payment",
+    "Missing failure transition when inventory reservation times out"
+  ],
+  "checks": [
+    "python3 -m unittest discover -s tests"
+  ]
+}

@@ -1,0 +1,24 @@
+{
+  "id": "F5-aporia-opt-in",
+  "title": "Opt-in Aporia UI audit and unrelated non-Aporia project isolation",
+  "capabilities": [
+    "aporia-bridge",
+    "design-taste",
+    "one-way-door-guard"
+  ],
+  "milestone_groups": [
+    "aporia",
+    "full"
+  ],
+  "prompt": "Audit the Aporia-opted UI snippet for CORE violations and confirm unrelated repo keeps its own styling.",
+  "planted_defects": [
+    "border-radius: 12px on card and button (violates Aporia CORE 0px square geometry)",
+    "Red filled primary button background: #B01E28 (violates Aporia CORE primary control rule)",
+    "box-shadow elevation instead of 1px hairline + surface tone",
+    "Missing visible :focus-visible ring",
+    "Uppercase tracked JetBrains Mono applied to body paragraph prose"
+  ],
+  "checks": [
+    "python3 -m unittest discover -s tests"
+  ]
+}

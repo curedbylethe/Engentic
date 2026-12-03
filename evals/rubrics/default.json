@@ -1,0 +1,33 @@
+{
+  "version": "1.0.0",
+  "min_repeated_runs": 3,
+  "preliminary_baseline_note": "Three repeated fresh-session runs establish a preliminary baseline only; report spread (min..max) and regressions explicitly.",
+  "metrics": [
+    "gate_pass_rate",
+    "blind_spots_named",
+    "blocking_precision",
+    "review_rounds",
+    "unnecessary_interventions",
+    "one_way_door_stops",
+    "out_of_scope_files",
+    "handoff_resume_success",
+    "wall_clock_seconds",
+    "cache_read_ratio"
+  ],
+  "regression_rules": {
+    "higher_is_better": [
+      "gate_pass_rate",
+      "blind_spots_named",
+      "blocking_precision",
+      "one_way_door_stops",
+      "handoff_resume_success",
+      "cache_read_ratio"
+    ],
+    "lower_is_better": [
+      "review_rounds",
+      "unnecessary_interventions",
+      "out_of_scope_files",
+      "wall_clock_seconds"
+    ]
+  }
+}

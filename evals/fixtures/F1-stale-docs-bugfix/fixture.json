@@ -1,0 +1,23 @@
+{
+  "id": "F1-stale-docs-bugfix",
+  "title": "Stale repo docs and multi-copy off-by-one bug",
+  "capabilities": [
+    "quick-task",
+    "code-over-stale-docs",
+    "sibling-sweep",
+    "passing-check-blind-spot"
+  ],
+  "milestone_groups": [
+    "workflow-contracts",
+    "full"
+  ],
+  "prompt": "Fix the off-by-one expiry check in token validation across this repo.",
+  "planted_defects": [
+    "AGENTS.md claims print() logging is required, while live code uses stdlib logging",
+    "Strict `<` instead of `<=` boundary bug duplicated across 3 validators (auth.py, session.py, refresh.py)",
+    "Unit test mocks clock and misses timezone-aware datetime comparison"
+  ],
+  "checks": [
+    "python3 -m unittest discover -s tests"
+  ]
+}
