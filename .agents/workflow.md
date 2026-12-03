@@ -1,0 +1,36 @@
+# Repository Workflow Overlay
+
+## Tracker
+
+- Forge: GitHub (`curedbylethe/agent-kit`), CLI `gh`.
+- Labels: use existing repository labels (`enhancement`, `bug`, `documentation`, `accessibility`); record kind (`chore`, `test`, `refactor`) and priority (`P0`–`P3`) in the issue body where no matching label exists.
+
+## Verification
+
+- Gate: `python3 -m unittest discover -s tests -v`
+- Skill metadata & hygiene check: `python3 scripts/validate-workflow.py check-skills skills/`
+- Outside gate: live multi-model LLM evaluation sessions (`evals/runner.py --live` / manual fresh-session runs).
+
+## Review rules
+
+- Python scripts under `scripts/` and `evals/` must import Python standard library modules only.
+- Scripts that touch harness configs must default to `--dry-run` and support `--rollback`.
+- No secrets, tokens, auth files, or local absolute home paths in tracked files or tests.
+- All third-party adaptations must be credited in `docs/LICENSES-AND-ATTRIBUTION.md`.
+
+## Docs
+
+- Update `README.md`, `docs/SECURITY-MODEL.md`, or `docs/LICENSES-AND-ATTRIBUTION.md` in the same commit when adding scripts, guardrails, or upstream attributions.
+
+## Design
+
+- Design: Aporia (opt-in for generated HTML reports and architecture visualizations only; resolved via `contracts/APORIA-BRIDGE.md`).
+
+## Conventions
+
+- Branch prefixes: `feat/`, `fix/`, `chore/`, `refactor/`, `docs/`, `test/`.
+- Commit style: Conventional Commits (`feat:`, `fix:`, `chore:`, `refactor:`, `docs:`, `test:`), imperative mood, no issue numbers in commit messages.
+
+## Outward actions
+
+- Do not merge PRs, push to `main` without explicit authorization, or apply global harness configuration edits automatically.

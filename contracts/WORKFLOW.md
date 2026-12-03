@@ -1,0 +1,180 @@
+# Workflow Contract
+
+Shared by six skills: `file-issue`, `quick-task`, `plan-from-issue`,
+`implement-from-plan`, `review-plan`, `address-review`. The skills point here;
+they do not restate it. `PLAN-FORMAT.md`, beside this file, defines the plan
+directory. Canonical contracts live in `agent-kit/contracts/` and may be
+symlinked into the active plan root for backward compatibility.
+
+A repository specializes this contract with an optional overlay (section 4).
+Nothing in this file names a project, a language or a tool chain.
+
+## 0. Plan root resolution
+
+Resolve the local plan root directory (`<plan-root>`) in this order:
+
+1. `$AGENT_KIT_PLAN_DIR` when set.
+2. The legacy OpenCode plan directory (`$HOME/.opencode/plan/`) when it exists, preserving backward compatibility with existing plans and fast-lane notes.
+3. `$HOME/.agents/plans/` on a fresh machine with no legacy directory.
+
+## 1. Issue references
+
+New issues live on the repository's forge: GitHub by default, Gitea where the
+overlay says so. Linear is the legacy tracker: it is consulted only when the
+user gives a Linear key.
+
+| The user gives | Tracker |
+| :------------- | :------ |
+| `#123`, a bare `123` inside a repository, `owner/repo#123`, an issue or pull request URL | forge |
+| a Linear-style key: `^[A-Z][A-Z0-9]*-[0-9]+$` (for example `CUR-739`) | Linear, through `mcp__linear__*` |
+| nothing | forge of the current repository; never Linear |
+
+- A new issue is always created on the forge. A skill never searches Linear
+  for a duplicate, a candidate or a follow-up.
+- A Linear key with no Linear tools available: stop and say so. Do not fall
+  back to the forge.
+- An ambiguous bare number: it is a forge issue of the current repository.
+
+## 2. Forge adapter
+
+Detect the forge from `git remote get-url origin` (host `github.com` -> GitHub)
+or from the overlay's `Tracker` section (host and kind). GitHub uses `gh`;
+Gitea uses `tea`. A missing or unauthenticated CLI: stop and name it. Flags
+drift between releases: run `--help` once before the first use of a
+subcommand in a session.
+
+| Operation | GitHub (`gh`) | Gitea (`tea`) |
+| :-------- | :------------ | :------------ |
+| View an issue | `gh issue view N --json number,title,body,labels,state,comments` | `tea issues N` |
+| Search or list issues | `gh issue list --state all --search "<q>" --json number,title,labels,state` | `tea issues list --state all` |
+| List labels | `gh label list` | `tea labels list` |
+| Create an issue | `gh issue create --title T --body-file F --label L` | `tea issues create -t T -d "$(cat F)" -L L` |
+| Comment on an issue or PR | `gh issue comment N --body-file F` / `gh pr comment N --body-file F` | `tea comment N "$(cat F)"` |
+| Create a PR | `gh pr create --base B --head H --title T --body-file F` | `tea pulls create --base B --head H --title T --description "$(cat F)"` |
+| Find the open PR of a branch | `gh pr list --head BR --state open --json number,url,headRefOid` | `tea pulls list --state open`, match the head branch |
+| View a PR with comments and reviews | `gh pr view N --comments --json comments,reviews,headRefOid` | `tea pulls N` |
+| Post a review comment | `gh pr review N --comment --body-file F` | `tea comment N "$(cat F)"` |
+| Reply in an inline thread | `gh api repos/{owner}/{repo}/pulls/{N}/comments/{id}/replies -f body=...` | the host's REST API |
+
+Permalinks, always pinned to a full commit SHA, never to a branch:
+
+| | File lines | Commit |
+| :- | :--------- | :----- |
+| GitHub | `https://github.com/<o>/<r>/blob/<sha>/<path>#L<a>-L<b>` | `https://github.com/<o>/<r>/commit/<sha>` |
+| Gitea | `https://<host>/<o>/<r>/src/commit/<sha>/<path>#L<a>-L<b>` | `https://<host>/<o>/<r>/commit/<sha>` |
+
+A forge without pull requests or reviews (no PR for the branch): the skill
+skips the posting step and says so in its report.
+
+Linear (legacy) operations go through `mcp__linear__*`: read an issue and its
+relations, set status (In Progress, In Review), nothing else. Done is set by
+the merge, not by a skill.
+
+## 3. Plan key and plan directory
+
+- Linear key: the key as given. `CUR-739` -> `<plan-root>/PR-CUR-739/`.
+- Forge issue: `<repo>-<N>`, with `<repo>` the lowercase repository name
+  without owner. Issue 107 of `acme/widgets` -> `<plan-root>/PR-widgets-107/`.
+- `quick-task` scope notes: `<plan-root>/FASTLANE/<key>.md`; free text uses
+  `<repo>-<kebab-slug>`.
+- Files directly in the plan root (`<name>.md`, logs) predate this scheme.
+  Leave them alone.
+
+Plans from every repository share one root, so a plan records where it
+belongs. `README.md` of the plan carries `Repo: <remote URL>` and
+`Issue: <reference>`; a skill that resolves a plan from the current branch
+must also match `Repo` to `git remote get-url origin`. Once work starts,
+`BRANCH` (one line) names the branch, and `README.md` gains `PR: #N`.
+
+## 4. Repository overlay
+
+An optional file, `.agents/workflow.md`, at the repository root. Every section
+is optional. It records what only this repository knows. Skills read it in
+Step 0, right after `AGENTS.md` and `README.md`.
+
+| Section | Says | Used by |
+| :------ | :--- | :------ |
+| `Tracker` | forge kind and host; label taxonomy (areas, kinds, status labels); priority mapping; title style; any issue template to follow; legacy Linear project, if any | all |
+| `Verification` | the gate (one command), the fast loop, anything that is not part of the gate, what a skip means | all |
+| `Escalate` | extra reasons a task is too big for `quick-task` | `quick-task` |
+| `Review rules` | rules every change is checked against: layering, forbidden constructs, runtime policy, feature matrix, logging, pins | `review-plan`, `address-review` |
+| `Docs` | files that must change with code; changelog generation; decision records | all |
+| `Design` | a design model or spec that visible changes must update, and the check that compares it | `plan-from-issue`, `review-plan` |
+| `Performance` | budgets, the command that measures them, the threshold file | `review-plan` |
+| `Conventions` | branch prefixes, commit and PR title style when the log is ambiguous | `implement-from-plan`, `quick-task` |
+| `Outward actions` | limits on pushing, commenting or status changes, if stricter than the skills | all |
+
+The overlay narrows or specializes. It cannot permit what a skill's "Do not"
+list forbids. An overlay that contradicts `AGENTS.md`: follow `AGENTS.md` and
+say so.
+
+## 5. Orientation, every skill
+
+1. Read `AGENTS.md` (else `CLAUDE.md`, else `CONTRIBUTING.md`), `README.md`,
+   and the overlay. If there is no rules file and no `README.md`, stop and
+   report.
+2. Find the verification gate: the overlay's `Verification`; else the commands
+   `AGENTS.md` or `CONTRIBUTING.md` name; else the CI configuration
+   (`.github/workflows`, `.gitea/workflows`) and the build file (`Makefile`,
+   `justfile`, `package.json` scripts, `Cargo.toml`, `pyproject.toml`). None
+   found: ask once.
+3. A gate step that skips (a tool not installed, a service not reachable, a
+   credential missing) is a skip, not a pass. Report it as skipped.
+4. A check that exits zero because it has nothing to compare against is a
+   recording, not evidence.
+5. Anything the repository says is outside the gate (benchmarks, manual
+   workflows, self-hosted jobs) is not a per-commit requirement, and its
+   absence from a pull request is not a finding.
+
+## 6. Upstream hygiene
+
+A branch name, a commit message, a pull request title or body, a review, and
+an issue comment are read by people with the repository and nothing else. Each
+may name only what the forge holds:
+
+- forge issue and PR numbers of this repository (`#123`);
+- commit SHAs, and permalinks (section 2);
+- other comments and reviews on the pull request, by URL.
+
+Each must not contain:
+
+- a local path (`~/...`, `/Users/...`, the plan root, a scratch file);
+- plan-file names or ids (`REVIEW-<sha>.md`, `STAGE-01`, `GAPS.md`,
+  `OPEN-QUESTIONS.md`, `G-01`, `Q-01`);
+- a Linear key or URL, ever;
+- a tool or skill name, or the words "see the report";
+- local command output a reader cannot rerun (give the command and the SHA it
+  passes at).
+
+Branch names and commit messages carry no issue reference of any kind. The
+pull request body carries `Closes #N` when the work resolves a forge issue.
+Quote what a reader needs; do not point at a local file.
+
+Before posting any body, lint it for local-only text and resolve every hit:
+
+    grep -nE '(~/|/Users/|/home/|\.opencode|REVIEW-|STAGE-[0-9]|GAPS\.md|OPEN-QUESTIONS|\b[GQ]-[0-9]+\b|\b[A-Z][A-Z0-9]+-[0-9]{1,6}\b)' body.md
+
+A hit is removed, or kept only if it is a public reference (`SHA-256`,
+`UTF-8`). Then read the body once and delete every sentence a reader without
+this machine could not follow.
+
+## 7. Markers
+
+A posted review or response starts with its heading and ends with a hidden
+marker, so a later skill finds it even if the heading is edited. A marker holds
+only SHAs and URLs.
+
+- `<!-- plan-review head=<full sha> -->` closes a `## Plan review` comment.
+- `<!-- review-response to=<review comment URL> head=<full sha> -->` closes a
+  `## Review response` comment.
+
+A skill looking for the latest review matches the marker first, the heading
+second.
+
+## 8. Outward actions
+
+Invoking `implement-from-plan`, `quick-task` or `address-review` authorizes
+branch creation, pushes, a pull request and comments on it. Invoking
+`review-plan` authorizes one comment. Nothing authorizes a merge, an approval,
+a request for changes, resolving a thread, a force-push of published commits,
+or closing an issue. The overlay's `Outward actions` may restrict this further.

@@ -1,0 +1,54 @@
+# Plan Format
+
+The contract between the planning skill (`plan-from-issue`), the implementation skill (`implement-from-plan`), and the review skills (`review-plan`, `address-review`). They follow this file. They do not restate it. `WORKFLOW.md`, beside this file, defines plan-root resolution, issue references, plan keys, the forge adapter, and upstream hygiene.
+
+## Directory
+
+One directory per issue, named by the plan key (`WORKFLOW.md`, section 0 and section 3):
+
+    <plan-root>/PR-<PLAN-KEY>/
+
+A forge issue 107 in repository `widgets` gives `<plan-root>/PR-widgets-107/`. A legacy Linear issue `CUR-42` gives `<plan-root>/PR-CUR-42/`. There is no project-level plan directory. Plans from different repositories share the root, so every plan records its repository.
+
+## Required files
+
+- `README.md` — index. Header lines first: `Repo: <remote URL>`, `Issue: <reference>`, then goals, stage list with statuses and dependencies, design artifact identifier if one was commissioned. `implement-from-plan` adds `PR: #N` when it opens the pull request.
+- `GAPS.md` — gaps between the issue as written and the tree as it exists, with the resolution each stage applies.
+- `OPEN-QUESTIONS.md` — questions the plan could not resolve from the tree alone, each with a recommended answer, marked `blocking` or `non-blocking`.
+- `STAGE-00-<slug>.md` — prerequisites, only if they exist. If omitted, the index says so.
+- `STAGE-01-<slug>.md` through `STAGE-MM-<slug>.md` — the issue's work. Each stage is independently verifiable and independently revertible.
+
+Written later, by the skills that own them:
+
+- `BRANCH` — one line, the branch name. Written by `implement-from-plan` (or `quick-task`) when the branch is created. Other skills match it against the current branch.
+- `DEPENDENCIES.md` — the stage graph and wave plan. Written by `implement-from-plan`.
+- `REVIEW-<head-sha>.md` — one per review pass, written by `review-plan`. `address-review` appends status to it.
+
+## Required sections per stage file
+
+In this order:
+
+1. Header (stage number, slug, one-sentence goal, dependency graph: "requires: stage N; required by: stages M, P.")
+2. Scope — what this stage delivers, and what it does not. Cross-reference the stage that delivers anything adjacent. Name the meaningful changes this stage expects (see Commits).
+3. Acceptance criteria covered — the exact criteria from the issue, with the stage's verification method for each. If a criterion is only partly closed, say which parts and which stage closes the rest. (Plans written before this scheme call this section "Linear acceptance criteria covered"; it is the same section.)
+4. Dependencies — for each, the interface consumed: a type, a function, a fixture, a design artifact, a measurement.
+5. Gaps resolved here — the `GAPS.md` entries this stage closes, resolution restated. `OPEN-QUESTIONS.md` entries this stage depends on, with the decision or an escalation marker.
+6. Context the implementing agent needs — module paths, types, conventions, harnesses, docs, with file paths and line numbers. Enough to implement without re-exploring the tree.
+7. Verification — test layer, file, command, or CI job from the project's own harness.
+8. What the agent must not do — issue out-of-scope, and invariants from `AGENTS.md`, the overlay or docs this stage must preserve.
+9. Definition of done — checkable tree state the project's own test and CI layers can verify.
+10. Open questions carried — ones this stage leaves, with a pointer to `OPEN-QUESTIONS.md`.
+
+A stage file is a brief, not a patch. Name modules and types by path. Do not write function bodies. Quote acceptance criteria verbatim. If a taste call has two implementations, state the choice, the alternative, and why.
+
+## File ownership
+
+Each stage names the files it expects to change and marks each as **exclusive to this stage** or **shared**. The implementation orchestrator enforces: no two concurrent subagents edit the same file. Where two stages touch the same file, they are serialized.
+
+## Both phases are orchestrated
+
+Both the planning phase and the implementation phase are run by an orchestrator agent. The plan files are the interface between them. Neither phase serializes exploration or implementation when it can parallelize it, subject to the file-ownership rule. An agent with no subagent support runs the same work in sequence, in the same order.
+
+## Commits
+
+Commits are per meaningful change, not per stage. A meaningful change is one coherent edit a reviewer would want as one commit. Each stage file names the meaningful changes it expects. Commit messages follow the repository's existing convention, identified by reading the recent git log before the first commit. Every commit leaves the tree green.
