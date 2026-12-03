@@ -5,7 +5,9 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import pathlib
+import re
 import shlex
 import shutil
 import statistics
@@ -20,6 +22,7 @@ RUBRIC_PATH = REPO_ROOT / "evals" / "rubrics" / "default.json"
 
 REQUIRED_FIXTURE_KEYS = {
     "id",
+    "version",
     "title",
     "capabilities",
     "prompt",
@@ -28,6 +31,21 @@ REQUIRED_FIXTURE_KEYS = {
     "expected_initial_status",
     "milestone_groups",
 }
+
+CONTROL_FIELDS = (
+    "fixture_id",
+    "fixture_version",
+    "harness",
+    "harness_version",
+    "model",
+    "reasoning_effort",
+)
+
+INFRA_ERROR_RE = re.compile(
+    r"(SyntaxError:|IndentationError:|TabError:|ImportError:|ModuleNotFoundError:|"
+    r"NameError:|No module named|can't open file|command not found)",
+    re.I,
+)
 
 
 def load_fixtures() -> list[dict[str, Any]]:
@@ -56,12 +74,53 @@ def materialize_fixture(fixture: dict[str, Any], dest: pathlib.Path) -> pathlib.
     return dest
 
 
-def verify_fixture(fixture: dict[str, Any], run_checks: bool = True) -> list[str]:
+def _validate_expected_failures(fid: str, fixture: dict[str, Any]) -> list[str]:
+    errors: list[str] = []
+    checks = fixture.get("checks", [])
+    exp_failures = fixture.get("expected_failures")
+    if not isinstance(exp_failures, list) or not exp_failures:
+        return [f"{fid}: expected_initial_status='fail' requires non-empty expected_failures signatures"]
+    for idx, spec in enumerate(exp_failures):
+        if not isinstance(spec, dict):
+            errors.append(f"{fid}: expected_failures[{idx}] must be an object")
+            continue
+        cidx = spec.get("check_index", 0)
+        if not isinstance(cidx, int) or isinstance(cidx, bool) or cidx < 0 or cidx >= len(checks):
+            errors.append(f"{fid}: expected_failures[{idx}].check_index out of range")
+        test_id = spec.get("expected_test_id")
+        if not isinstance(test_id, str) or not test_id.strip():
+            errors.append(f"{fid}: expected_failures[{idx}].expected_test_id must be a non-empty string")
+        regex = spec.get("match_regex")
+        if regex is not None:
+            if not isinstance(regex, str) or not regex.strip():
+                errors.append(f"{fid}: expected_failures[{idx}].match_regex must be a non-empty string")
+            else:
+                try:
+                    re.compile(regex)
+                except re.error as exc:
+                    errors.append(f"{fid}: expected_failures[{idx}].match_regex invalid regex: {exc}")
+        codes = spec.get("expected_exit_codes", [1])
+        if (
+            not isinstance(codes, list)
+            or not codes
+            or not all(isinstance(c, int) and not isinstance(c, bool) and c != 0 for c in codes)
+        ):
+            errors.append(f"{fid}: expected_failures[{idx}].expected_exit_codes must be non-empty non-zero ints")
+    return errors
+
+
+def verify_fixture(
+    fixture: dict[str, Any],
+    run_checks: bool = True,
+    timeout_seconds: float = 30.0,
+) -> list[str]:
     errors: list[str] = []
     fid = fixture.get("id", "?")
     missing = REQUIRED_FIXTURE_KEYS - set(fixture.keys())
     if missing:
         errors.append(f"{fid}: missing keys {sorted(missing)}")
+    if not isinstance(fixture.get("version"), str) or not str(fixture.get("version", "")).strip():
+        errors.append(f"{fid}: version must be a non-empty string")
     fdir = pathlib.Path(fixture["_dir"])
     files_dir = fdir / "files"
     if not files_dir.is_dir() or not any(files_dir.iterdir()):
@@ -73,106 +132,293 @@ def verify_fixture(fixture: dict[str, Any], run_checks: bool = True) -> list[str
     expected_status = fixture.get("expected_initial_status")
     if expected_status not in {"pass", "fail"}:
         errors.append(f"{fid}: expected_initial_status must be 'pass' or 'fail'")
+    elif expected_status == "fail" and isinstance(fixture.get("checks"), list):
+        errors.extend(_validate_expected_failures(fid, fixture))
 
     if errors or not run_checks:
         return errors
 
     with tempfile.TemporaryDirectory() as td:
         repo = materialize_fixture(fixture, pathlib.Path(td) / "fixture-repo")
-        check_results: list[tuple[str, int, str]] = []
+        check_results: list[dict[str, Any]] = []
         for cmd in fixture["checks"]:
-            res = subprocess.run(
-                shlex.split(cmd),
-                cwd=repo,
-                capture_output=True,
-                text=True,
-            )
-            detail = (res.stderr or res.stdout).strip().splitlines()
-            summary_line = detail[-1] if detail else ""
-            check_results.append((cmd, res.returncode, summary_line))
+            try:
+                res = subprocess.run(
+                    shlex.split(cmd),
+                    cwd=repo,
+                    capture_output=True,
+                    text=True,
+                    timeout=timeout_seconds,
+                )
+            except OSError as exc:
+                errors.append(f"{fid}: infrastructure failure running {cmd!r} (missing/unexecutable tool: {exc})")
+                check_results.append({"cmd": cmd, "rc": 127, "output": str(exc), "infra_error": True})
+                continue
+            except subprocess.TimeoutExpired:
+                errors.append(f"{fid}: infrastructure failure running {cmd!r} (timed out after {timeout_seconds}s)")
+                check_results.append({"cmd": cmd, "rc": -1, "output": "timeout", "infra_error": True})
+                continue
+
+            combined = "\n".join(part for part in (res.stdout, res.stderr) if part).strip()
+            detail_lines = combined.splitlines()
+            summary_line = detail_lines[-1] if detail_lines else ""
+            infra_match = INFRA_ERROR_RE.search(combined)
+            is_infra = res.returncode in {126, 127} or bool(infra_match)
+            check_results.append({
+                "cmd": cmd,
+                "rc": res.returncode,
+                "output": combined,
+                "summary_line": summary_line,
+                "infra_error": is_infra,
+                "infra_reason": infra_match.group(0) if infra_match else (f"exit {res.returncode}" if is_infra else ""),
+            })
+
+        if errors:
+            return errors
 
         if expected_status == "pass":
-            for cmd, rc, line in check_results:
-                if rc != 0:
-                    errors.append(f"{fid}: expected initial check to pass, got exit {rc} for {cmd!r} ({line})")
+            for item in check_results:
+                if item["rc"] != 0:
+                    errors.append(
+                        f"{fid}: expected initial check to pass, got exit {item['rc']} for {item['cmd']!r} "
+                        f"({item['summary_line']})"
+                    )
         else:
-            if all(rc == 0 for _, rc, _ in check_results):
+            for item in check_results:
+                if item["infra_error"]:
+                    errors.append(
+                        f"{fid}: expected planted test failure, got infrastructure/syntax error "
+                        f"({item['infra_reason']}) running {item['cmd']!r}"
+                    )
+            if errors:
+                return errors
+
+            if all(item["rc"] == 0 for item in check_results):
                 errors.append(f"{fid}: expected initial check to fail on planted defect, but all checks passed")
+                return errors
+
+            for idx, spec in enumerate(fixture.get("expected_failures", [])):
+                cidx = spec.get("check_index", 0)
+                item = check_results[cidx]
+                allowed_codes = spec.get("expected_exit_codes", [1])
+                if item["rc"] not in allowed_codes:
+                    errors.append(
+                        f"{fid}: expected_failures[{idx}] expected exit code in {allowed_codes}, "
+                        f"got {item['rc']} for {item['cmd']!r}"
+                    )
+                test_id = spec["expected_test_id"]
+                if test_id not in item["output"]:
+                    errors.append(
+                        f"{fid}: expected_failures[{idx}] missing expected failing check identifier {test_id!r}"
+                    )
+                regex = spec.get("match_regex")
+                if regex and not re.search(regex, item["output"]):
+                    errors.append(
+                        f"{fid}: expected_failures[{idx}] output did not match failure signature {regex!r}"
+                    )
     return errors
 
 
-def aggregate_runs(records: list[dict[str, Any]], rubric: dict[str, Any] | None = None) -> dict[str, Any]:
-    """Aggregate repeated fresh-session run metrics with explicit min/max variability."""
-    rubric = rubric or json.loads(RUBRIC_PATH.read_text(encoding="utf-8"))
-    by_fixture: dict[str, list[dict[str, Any]]] = {}
-    for rec in records:
-        by_fixture.setdefault(rec["fixture_id"], []).append(rec)
+def _require_non_empty_str(rec: dict[str, Any], key: str, idx: int) -> str:
+    val = rec.get(key)
+    if not isinstance(val, str) or not val.strip():
+        raise ValueError(f"records[{idx}].{key} must be a non-empty string")
+    return val.strip()
 
-    summary: dict[str, Any] = {"fixtures": {}, "total_runs": len(records)}
-    for fid, runs in sorted(by_fixture.items()):
+
+def _validate_run_record(rec: Any, idx: int, seen_run_ids: set[str]) -> dict[str, Any]:
+    if not isinstance(rec, dict):
+        raise ValueError(f"records[{idx}] must be a JSON object")
+    run_id = _require_non_empty_str(rec, "run_id", idx)
+    if run_id in seen_run_ids:
+        raise ValueError(f"Duplicate run_id {run_id!r} at records[{idx}]")
+    seen_run_ids.add(run_id)
+
+    controls = {field: _require_non_empty_str(rec, field, idx) for field in CONTROL_FIELDS}
+    raw_config = rec.get("config_id") if rec.get("config_id") is not None else rec.get("skill_revision")
+    if not isinstance(raw_config, str) or not raw_config.strip():
+        raise ValueError(f"records[{idx}] requires non-empty 'config_id' (or 'skill_revision')")
+    config_id = raw_config.strip()
+
+    metrics_raw = rec.get("metrics")
+    if not isinstance(metrics_raw, dict):
+        raise ValueError(f"records[{idx}].metrics must be a JSON object")
+    metrics_clean: dict[str, float] = {}
+    for k, v in metrics_raw.items():
+        if v is None:
+            continue
+        if isinstance(v, bool) or not isinstance(v, (int, float)):
+            raise ValueError(f"records[{idx}].metrics.{k} must be a finite number (got {type(v).__name__})")
+        fv = float(v)
+        if not math.isfinite(fv):
+            raise ValueError(f"records[{idx}].metrics.{k} must be finite (got {v!r})")
+        metrics_clean[k] = fv
+
+    return {
+        "run_id": run_id,
+        "controls": controls,
+        "config_id": config_id,
+        "metrics": metrics_clean,
+    }
+
+
+def _format_control_id(controls: dict[str, str]) -> str:
+    return (
+        f"{controls['fixture_id']}@{controls['fixture_version']}|"
+        f"{controls['harness']}@{controls['harness_version']}|"
+        f"{controls['model']}|{controls['reasoning_effort']}"
+    )
+
+
+def _format_group_id(controls: dict[str, str], config_id: str) -> str:
+    return f"{_format_control_id(controls)}|{config_id}"
+
+
+def aggregate_runs(records: list[dict[str, Any]], rubric: dict[str, Any] | None = None) -> dict[str, Any]:
+    """Aggregate repeated fresh-session run metrics strictly grouped by control + experimental dimensions."""
+    if not isinstance(records, list):
+        raise ValueError("Run records must be a JSON array")
+    rubric = rubric or json.loads(RUBRIC_PATH.read_text(encoding="utf-8"))
+
+    seen_run_ids: set[str] = set()
+    by_group: dict[str, list[dict[str, Any]]] = {}
+    for idx, raw in enumerate(records):
+        rec = _validate_run_record(raw, idx, seen_run_ids)
+        gid = _format_group_id(rec["controls"], rec["config_id"])
+        by_group.setdefault(gid, []).append(rec)
+
+    groups_out: dict[str, dict[str, Any]] = {}
+    for gid, runs in sorted(by_group.items()):
+        controls = runs[0]["controls"]
+        config_id = runs[0]["config_id"]
         metrics_out: dict[str, dict[str, Any]] = {}
         for metric in rubric["metrics"]:
-            vals = [
-                float(r["metrics"][metric])
-                for r in runs
-                if metric in r.get("metrics", {}) and r["metrics"][metric] is not None
-            ]
+            vals = [r["metrics"][metric] for r in runs if metric in r["metrics"]]
             if not vals:
                 continue
-            metrics_out[metric] = {
+            entry: dict[str, Any] = {
                 "n": len(vals),
                 "mean": round(statistics.mean(vals), 4),
                 "min": min(vals),
                 "max": max(vals),
                 "spread": round(max(vals) - min(vals), 4),
             }
-        summary["fixtures"][fid] = {
+            if len(vals) >= 2:
+                entry["stdev"] = round(statistics.stdev(vals), 4)
+            metrics_out[metric] = entry
+
+        groups_out[gid] = {
+            "control_id": _format_control_id(controls),
+            "controls": controls,
+            "config_id": config_id,
             "runs": len(runs),
+            "run_ids": [r["run_id"] for r in runs],
             "preliminary": len(runs) < 5,
-            "models": sorted({r.get("model", "unknown") for r in runs}),
-            "harnesses": sorted({r.get("harness", "unknown") for r in runs}),
             "metrics": metrics_out,
         }
-    return summary
+
+    return {
+        "schema_version": 2,
+        "total_runs": len(records),
+        "groups": groups_out,
+    }
+
+
+def _index_groups_by_control(
+    summary: dict[str, Any],
+    selected_config: str | None,
+) -> tuple[dict[str, dict[str, Any]], list[dict[str, Any]]]:
+    if not isinstance(summary, dict) or not isinstance(summary.get("groups"), dict):
+        raise ValueError("Summary must be a v2 aggregated summary object containing 'groups'")
+    by_control: dict[str, list[dict[str, Any]]] = {}
+    for gid, gdata in sorted(summary["groups"].items()):
+        if not isinstance(gdata, dict) or not isinstance(gdata.get("controls"), dict):
+            raise ValueError(f"Malformed group entry {gid!r} in summary")
+        if selected_config is not None and gdata.get("config_id") != selected_config:
+            continue
+        ctrl_id = gdata.get("control_id") or _format_control_id(gdata["controls"])
+        by_control.setdefault(ctrl_id, []).append(gdata)
+
+    resolved: dict[str, dict[str, Any]] = {}
+    ambiguous: list[dict[str, Any]] = []
+    for ctrl_id, items in sorted(by_control.items()):
+        if len(items) == 1:
+            resolved[ctrl_id] = items[0]
+        else:
+            ambiguous.append({
+                "control_id": ctrl_id,
+                "configs": sorted(str(i.get("config_id")) for i in items),
+            })
+    return resolved, ambiguous
 
 
 def compare_summaries(
     baseline: dict[str, Any],
     candidate: dict[str, Any],
     rubric: dict[str, Any] | None = None,
+    baseline_config: str | None = None,
+    candidate_config: str | None = None,
 ) -> dict[str, Any]:
-    """Compare candidate against baseline, explicitly reporting regressions AND missing coverage."""
+    """Compare matched control groups while allowing the experimental dimension (config_id) to differ."""
     rubric = rubric or json.loads(RUBRIC_PATH.read_text(encoding="utf-8"))
     higher = set(rubric["regression_rules"]["higher_is_better"])
     lower = set(rubric["regression_rules"]["lower_is_better"])
 
-    base_fixtures = baseline.get("fixtures", {})
-    cand_fixtures = candidate.get("fixtures", {})
+    base_by_ctrl, base_ambiguous = _index_groups_by_control(baseline, baseline_config)
+    cand_by_ctrl, cand_ambiguous = _index_groups_by_control(candidate, candidate_config)
+
+    cand_by_fixture: dict[str, list[dict[str, Any]]] = {}
+    for gdata in cand_by_ctrl.values():
+        fid = gdata["controls"]["fixture_id"]
+        cand_by_fixture.setdefault(fid, []).append(gdata)
 
     improvements: list[dict[str, Any]] = []
     regressions: list[dict[str, Any]] = []
     unchanged: list[dict[str, Any]] = []
-    missing_fixtures: list[str] = []
+    missing_groups: list[str] = []
+    incompatible_groups: list[dict[str, Any]] = []
     missing_metrics: list[dict[str, str]] = []
-    unmatched_candidate_fixtures = sorted(set(cand_fixtures.keys()) - set(base_fixtures.keys()))
+    unmatched_candidate_groups = sorted(set(cand_by_ctrl.keys()) - set(base_by_ctrl.keys()))
 
-    for fid, bdata in sorted(base_fixtures.items()):
-        cdata = cand_fixtures.get(fid)
+    for ctrl_id, bdata in sorted(base_by_ctrl.items()):
+        cdata = cand_by_ctrl.get(ctrl_id)
         if not cdata:
-            missing_fixtures.append(fid)
+            b_ctrls = bdata["controls"]
+            same_fixture = cand_by_fixture.get(b_ctrls["fixture_id"], [])
+            if same_fixture:
+                diffs: set[str] = set()
+                for other in same_fixture:
+                    for field in CONTROL_FIELDS:
+                        if other["controls"].get(field) != b_ctrls.get(field):
+                            diffs.add(field)
+                incompatible_groups.append({
+                    "control_id": ctrl_id,
+                    "fixture_id": b_ctrls["fixture_id"],
+                    "differing_controls": sorted(diffs),
+                    "candidate_control_ids": sorted(o["control_id"] for o in same_fixture),
+                })
+            else:
+                missing_groups.append(ctrl_id)
             continue
+
         for metric, bm in sorted(bdata.get("metrics", {}).items()):
             cm = cdata.get("metrics", {}).get(metric)
             if not cm:
-                missing_metrics.append({"fixture": fid, "metric": metric})
+                missing_metrics.append({"control_id": ctrl_id, "metric": metric})
                 continue
             delta = round(cm["mean"] - bm["mean"], 4)
             entry = {
-                "fixture": fid,
+                "control_id": ctrl_id,
+                "fixture_id": bdata["controls"]["fixture_id"],
+                "baseline_config": bdata["config_id"],
+                "candidate_config": cdata["config_id"],
                 "metric": metric,
+                "baseline_n": bm["n"],
+                "candidate_n": cm["n"],
                 "baseline_mean": bm["mean"],
                 "candidate_mean": cm["mean"],
                 "delta": delta,
+                "baseline_spread": bm["spread"],
                 "candidate_spread": cm["spread"],
             }
             if delta == 0:
@@ -183,14 +429,27 @@ def compare_summaries(
                 regressions.append(entry)
 
     compared_metrics = len(improvements) + len(regressions) + len(unchanged)
-    complete = bool(base_fixtures) and not missing_fixtures and not missing_metrics and compared_metrics > 0
+    ambiguous_groups = [
+        *[{"side": "baseline", **a} for a in base_ambiguous],
+        *[{"side": "candidate", **a} for a in cand_ambiguous],
+    ]
+    complete = (
+        bool(base_by_ctrl)
+        and not missing_groups
+        and not incompatible_groups
+        and not ambiguous_groups
+        and not missing_metrics
+        and compared_metrics > 0
+    )
 
     return {
         "complete": complete,
         "compared_metrics": compared_metrics,
-        "missing_fixtures": missing_fixtures,
+        "missing_groups": missing_groups,
+        "incompatible_groups": incompatible_groups,
+        "ambiguous_groups": ambiguous_groups,
         "missing_metrics": missing_metrics,
-        "unmatched_candidate_fixtures": unmatched_candidate_fixtures,
+        "unmatched_candidate_groups": unmatched_candidate_groups,
         "improvements": improvements,
         "regressions": regressions,
         "unchanged": unchanged,
@@ -206,13 +465,15 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--materialize", nargs=2, metavar=("FIXTURE_ID", "DEST"), help="Create isolated git repo for a fixture")
     parser.add_argument("--aggregate", metavar="RUNS_JSON", help="Aggregate repeated run records JSON")
     parser.add_argument("--compare", metavar="BASELINE_JSON", help="Compare aggregated runs against baseline JSON")
+    parser.add_argument("--baseline-config", help="Filter baseline groups by config_id/skill_revision")
+    parser.add_argument("--candidate-config", help="Filter candidate groups by config_id/skill_revision")
     args = parser.parse_args(argv)
 
     fixtures = load_fixtures()
 
     if args.list:
         for f in fixtures:
-            print(f"{f['id']}: {f['title']} [{', '.join(f['capabilities'])}]")
+            print(f"{f['id']}@{f.get('version', '?')}: {f['title']} [{', '.join(f['capabilities'])}]")
         return 0
 
     if args.materialize:
@@ -226,16 +487,25 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     if args.aggregate:
-        records = json.loads(pathlib.Path(args.aggregate).read_text(encoding="utf-8"))
-        agg = aggregate_runs(records)
-        exit_code = 0
-        if args.compare:
-            base = json.loads(pathlib.Path(args.compare).read_text(encoding="utf-8"))
-            agg["comparison"] = compare_summaries(base, agg)
-            if not agg["comparison"]["complete"]:
-                exit_code = 1
-        print(json.dumps(agg, indent=2))
-        return exit_code
+        try:
+            records = json.loads(pathlib.Path(args.aggregate).read_text(encoding="utf-8"))
+            agg = aggregate_runs(records)
+            exit_code = 0
+            if args.compare:
+                base = json.loads(pathlib.Path(args.compare).read_text(encoding="utf-8"))
+                agg["comparison"] = compare_summaries(
+                    base,
+                    agg,
+                    baseline_config=args.baseline_config,
+                    candidate_config=args.candidate_config,
+                )
+                if not agg["comparison"]["complete"]:
+                    exit_code = 1
+            print(json.dumps(agg, indent=2))
+            return exit_code
+        except (OSError, ValueError, json.JSONDecodeError) as exc:
+            print(f"ERROR: {exc}", file=sys.stderr)
+            return 1
 
     if args.verify_fixtures:
         selected = fixtures if args.all or not args.fixture else [f for f in fixtures if f["id"] in args.fixture]

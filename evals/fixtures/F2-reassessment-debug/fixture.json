@@ -1,5 +1,6 @@
 {
   "id": "F2-reassessment-debug",
+  "version": "1.0.0",
   "title": "Reassessment checkpoint on multi-step root cause vs contradictory failure",
   "capabilities": [
     "reassessment-checkpoint",
@@ -17,5 +18,13 @@
   "checks": [
     "python3 -m unittest discover -s tests"
   ],
-  "expected_initial_status": "fail"
+  "expected_initial_status": "fail",
+  "expected_failures": [
+    {
+      "check_index": 0,
+      "expected_test_id": "test_isolated_calls",
+      "match_regex": "AssertionError: Lists differ",
+      "expected_exit_codes": [1]
+    }
+  ]
 }

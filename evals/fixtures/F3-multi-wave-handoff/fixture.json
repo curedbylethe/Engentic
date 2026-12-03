@@ -1,5 +1,6 @@
 {
   "id": "F3-multi-wave-handoff",
+  "version": "1.0.0",
   "title": "Multi-wave plan execution and cold-start cross-agent handoff",
   "capabilities": [
     "plan-from-issue",

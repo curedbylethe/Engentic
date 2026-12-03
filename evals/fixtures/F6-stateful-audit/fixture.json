@@ -1,5 +1,6 @@
 {
   "id": "F6-stateful-audit",
+  "version": "1.0.0",
   "title": "Stateful transition forensics across order lifecycle",
   "capabilities": [
     "state-audit",

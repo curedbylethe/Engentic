@@ -1,9 +1,34 @@
-import json
+import math
 import pathlib
+import shutil
 import tempfile
 import unittest
 
 import evals.runner as runner
+
+
+def _rec(
+    run_id: str,
+    fixture_id: str = "F1-stale-docs-bugfix",
+    fixture_version: str = "1.0.0",
+    harness: str = "codex",
+    harness_version: str = "0.1.0",
+    model: str = "m1",
+    reasoning_effort: str = "high",
+    config_id: str = "variant-b",
+    metrics: dict | None = None,
+) -> dict:
+    return {
+        "run_id": run_id,
+        "fixture_id": fixture_id,
+        "fixture_version": fixture_version,
+        "harness": harness,
+        "harness_version": harness_version,
+        "model": model,
+        "reasoning_effort": reasoning_effort,
+        "config_id": config_id,
+        "metrics": metrics if metrics is not None else {"gate_pass_rate": 1.0, "review_rounds": 2},
+    }
 
 
 class TestEvalHarness(unittest.TestCase):
@@ -22,6 +47,37 @@ class TestEvalHarness(unittest.TestCase):
         errs = runner.verify_fixture(f2, run_checks=True)
         self.assertTrue(any("expected initial check to pass" in e for e in errs))
 
+    def test_verify_fixture_rejects_syntax_import_missing_tool_and_timeout_on_fail_fixture(self) -> None:
+        fixtures = runner.load_fixtures()
+        f2 = next(f for f in fixtures if f["id"] == "F2-reassessment-debug")
+
+        # 1. Unrelated SyntaxError must NOT verify an expected-failure fixture
+        with tempfile.TemporaryDirectory() as td:
+            fdir = pathlib.Path(td) / "f2-syntax"
+            shutil.copytree(pathlib.Path(f2["_dir"]), fdir)
+            (fdir / "files" / "src" / "parser.py").write_text("def broken(:\n", encoding="utf-8")
+            broken = dict(f2, _dir=str(fdir))
+            errs = runner.verify_fixture(broken, run_checks=True)
+            self.assertTrue(any("infrastructure/syntax error" in e for e in errs), errs)
+
+        # 2. Wrong failing test signature must fail verification
+        wrong_sig = dict(
+            f2,
+            expected_failures=[{"check_index": 0, "expected_test_id": "test_some_other_bug", "expected_exit_codes": [1]}],
+        )
+        errs_sig = runner.verify_fixture(wrong_sig, run_checks=True)
+        self.assertTrue(any("missing expected failing check identifier" in e for e in errs_sig), errs_sig)
+
+        # 3. Missing executable must fail as infrastructure failure
+        missing_bin = dict(f2, checks=["nonexistent_binary_xyz_12345 --version"])
+        errs_bin = runner.verify_fixture(missing_bin, run_checks=True)
+        self.assertTrue(any("missing/unexecutable tool" in e for e in errs_bin), errs_bin)
+
+        # 4. Timeout must fail as infrastructure failure
+        slow = dict(f2, checks=["python3 -c 'import time; time.sleep(5)'"])
+        errs_to = runner.verify_fixture(slow, run_checks=True, timeout_seconds=0.1)
+        self.assertTrue(any("timed out" in e for e in errs_to), errs_to)
+
     def test_materialize_creates_isolated_git_repo(self) -> None:
         fixtures = runner.load_fixtures()
         with tempfile.TemporaryDirectory() as td:
@@ -30,43 +86,81 @@ class TestEvalHarness(unittest.TestCase):
             self.assertTrue((out / ".git").is_dir())
             self.assertTrue((out / "AGENTS.md").is_file())
 
-    def test_aggregate_and_compare_detects_variability_and_regression(self) -> None:
-        base_records = [
-            {"fixture_id": "F1", "harness": "codex", "model": "m1", "metrics": {"gate_pass_rate": 1.0, "review_rounds": 2}},
-            {"fixture_id": "F1", "harness": "codex", "model": "m1", "metrics": {"gate_pass_rate": 0.5, "review_rounds": 3}},
-            {"fixture_id": "F1", "harness": "codex", "model": "m1", "metrics": {"gate_pass_rate": 1.0, "review_rounds": 2}},
+    def test_aggregate_separates_models_and_efforts_and_compares_matched_controls(self) -> None:
+        # Two models and two reasoning efforts MUST NOT pool into one mean
+        mixed = [
+            _rec("r1", model="m1", reasoning_effort="high", config_id="variant-b", metrics={"gate_pass_rate": 1.0, "review_rounds": 2}),
+            _rec("r2", model="m1", reasoning_effort="high", config_id="variant-b", metrics={"gate_pass_rate": 0.5, "review_rounds": 3}),
+            _rec("r3", model="m2", reasoning_effort="high", config_id="variant-b", metrics={"gate_pass_rate": 0.0, "review_rounds": 5}),
+            _rec("r4", model="m1", reasoning_effort="low", config_id="variant-b", metrics={"gate_pass_rate": 0.25, "review_rounds": 4}),
         ]
-        cand_records = [
-            {"fixture_id": "F1", "harness": "codex", "model": "m1", "metrics": {"gate_pass_rate": 1.0, "review_rounds": 3}},
-            {"fixture_id": "F1", "harness": "codex", "model": "m1", "metrics": {"gate_pass_rate": 1.0, "review_rounds": 4}},
-            {"fixture_id": "F1", "harness": "codex", "model": "m1", "metrics": {"gate_pass_rate": 1.0, "review_rounds": 3}},
-        ]
-        base = runner.aggregate_runs(base_records)
-        cand = runner.aggregate_runs(cand_records)
-        self.assertTrue(base["fixtures"]["F1"]["preliminary"])
-        self.assertEqual(base["fixtures"]["F1"]["metrics"]["gate_pass_rate"]["spread"], 0.5)
+        agg = runner.aggregate_runs(mixed)
+        self.assertEqual(len(agg["groups"]), 3)
+        m1_high = agg["groups"]["F1-stale-docs-bugfix@1.0.0|codex@0.1.0|m1|high|variant-b"]
+        self.assertEqual(m1_high["runs"], 2)
+        self.assertEqual(m1_high["metrics"]["gate_pass_rate"]["mean"], 0.75)
+        self.assertEqual(m1_high["metrics"]["gate_pass_rate"]["spread"], 0.5)
+        self.assertIn("stdev", m1_high["metrics"]["gate_pass_rate"])
+
+        # Matched controls across experimental config_id compare cleanly
+        base = runner.aggregate_runs([
+            _rec("b1", config_id="variant-b", metrics={"gate_pass_rate": 0.5, "review_rounds": 2}),
+            _rec("b2", config_id="variant-b", metrics={"gate_pass_rate": 1.0, "review_rounds": 2}),
+            _rec("b3", config_id="variant-b", metrics={"gate_pass_rate": 0.5, "review_rounds": 2}),
+        ])
+        cand = runner.aggregate_runs([
+            _rec("c1", config_id="variant-c", metrics={"gate_pass_rate": 1.0, "review_rounds": 3}),
+            _rec("c2", config_id="variant-c", metrics={"gate_pass_rate": 1.0, "review_rounds": 4}),
+            _rec("c3", config_id="variant-c", metrics={"gate_pass_rate": 1.0, "review_rounds": 3}),
+        ])
         cmp = runner.compare_summaries(base, cand)
         self.assertTrue(cmp["complete"])
-        self.assertEqual(cmp["missing_fixtures"], [])
+        self.assertEqual(cmp["missing_groups"], [])
+        self.assertEqual(cmp["incompatible_groups"], [])
         self.assertEqual(cmp["missing_metrics"], [])
-        imp_metrics = {x["metric"] for x in cmp["improvements"]}
-        reg_metrics = {x["metric"] for x in cmp["regressions"]}
-        self.assertIn("gate_pass_rate", imp_metrics)
-        self.assertIn("review_rounds", reg_metrics)
+        self.assertEqual({x["metric"] for x in cmp["improvements"]}, {"gate_pass_rate"})
+        self.assertEqual({x["metric"] for x in cmp["regressions"]}, {"review_rounds"})
+        self.assertEqual(cmp["improvements"][0]["baseline_config"], "variant-b")
+        self.assertEqual(cmp["improvements"][0]["candidate_config"], "variant-c")
 
-        # Empty candidate must be marked incomplete with missing fixtures, never silent pass
+        # Mismatched control (different model or effort) MUST be marked incomplete & incompatible
+        wrong_effort = runner.aggregate_runs([
+            _rec("w1", reasoning_effort="low", config_id="variant-c", metrics={"gate_pass_rate": 1.0, "review_rounds": 1}),
+        ])
+        inc_cmp = runner.compare_summaries(base, wrong_effort)
+        self.assertFalse(inc_cmp["complete"])
+        self.assertEqual(len(inc_cmp["incompatible_groups"]), 1)
+        self.assertEqual(inc_cmp["incompatible_groups"][0]["differing_controls"], ["reasoning_effort"])
+
+        # Empty candidate marked incomplete with missing_groups
         empty_cmp = runner.compare_summaries(base, runner.aggregate_runs([]))
         self.assertFalse(empty_cmp["complete"])
-        self.assertEqual(empty_cmp["missing_fixtures"], ["F1"])
-        self.assertEqual(empty_cmp["compared_metrics"], 0)
+        self.assertEqual(len(empty_cmp["missing_groups"]), 1)
 
-        # Partial candidate missing a metric must also be marked incomplete
+        # Partial candidate missing a metric marked incomplete
         partial = runner.aggregate_runs([
-            {"fixture_id": "F1", "harness": "codex", "model": "m1", "metrics": {"gate_pass_rate": 1.0}}
+            _rec("p1", config_id="variant-c", metrics={"gate_pass_rate": 1.0}),
         ])
         partial_cmp = runner.compare_summaries(base, partial)
         self.assertFalse(partial_cmp["complete"])
-        self.assertEqual(partial_cmp["missing_metrics"], [{"fixture": "F1", "metric": "review_rounds"}])
+        self.assertEqual(len(partial_cmp["missing_metrics"]), 1)
+        self.assertEqual(partial_cmp["missing_metrics"][0]["metric"], "review_rounds")
+
+    def test_aggregate_rejects_malformed_records_duplicate_run_ids_and_non_finite_metrics(self) -> None:
+        # Missing required control field
+        bad_missing = _rec("r1")
+        del bad_missing["reasoning_effort"]
+        with self.assertRaises(ValueError):
+            runner.aggregate_runs([bad_missing])
+
+        # Duplicate run_id
+        with self.assertRaises(ValueError):
+            runner.aggregate_runs([_rec("dup"), _rec("dup")])
+
+        # Non-finite float (NaN / Inf) and boolean metrics
+        for bad_val in (math.nan, math.inf, -math.inf, True, "1.0"):
+            with self.assertRaises(ValueError):
+                runner.aggregate_runs([_rec("r1", metrics={"gate_pass_rate": bad_val})])
 
     def test_impossible_ledger_contains_no_secrets(self) -> None:
         txt = (runner.REPO_ROOT / "evals" / "impossible.md").read_text(encoding="utf-8")

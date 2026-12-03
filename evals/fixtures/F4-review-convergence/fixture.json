@@ -1,5 +1,6 @@
 {
   "id": "F4-review-convergence",
+  "version": "1.0.0",
   "title": "Review convergence and round-2 fix-induced caller regression",
   "capabilities": [
     "review-plan",

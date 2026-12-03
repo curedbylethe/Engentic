@@ -694,15 +694,24 @@ def validate_typed_artifact(kind: str, data: Any) -> list[str]:
             errors.append("aporia-proposal.approved must be false in staged proposals")
 
     elif kind == "eval-fixture":
-        for k in ("id", "title", "prompt"):
+        for k in ("id", "version", "title", "prompt"):
             if not isinstance(data.get(k), str) or not data[k].strip():
                 errors.append(f"eval-fixture.{k} must be a non-empty string")
         for k in ("capabilities", "planted_defects", "checks", "milestone_groups"):
             v = data.get(k)
             if not isinstance(v, list) or not v or not all(isinstance(x, str) and x.strip() for x in v):
                 errors.append(f"eval-fixture.{k} must be a non-empty list of strings")
-        if data.get("expected_initial_status") not in {"pass", "fail"}:
+        status = data.get("expected_initial_status")
+        if status not in {"pass", "fail"}:
             errors.append("eval-fixture.expected_initial_status must be 'pass' or 'fail'")
+        elif status == "fail":
+            ef = data.get("expected_failures")
+            if not isinstance(ef, list) or not ef:
+                errors.append("eval-fixture.expected_failures must be a non-empty list when expected_initial_status='fail'")
+            else:
+                for idx, item in enumerate(ef):
+                    if not isinstance(item, dict) or not isinstance(item.get("expected_test_id"), str) or not item["expected_test_id"].strip():
+                        errors.append(f"eval-fixture.expected_failures[{idx}].expected_test_id must be a non-empty string")
     else:
         errors.append(f"Unknown artifact kind: {kind}")
 

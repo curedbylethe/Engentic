@@ -1,5 +1,6 @@
 {
   "id": "F5-aporia-opt-in",
+  "version": "1.0.0",
   "title": "Opt-in Aporia UI audit and unrelated non-Aporia project isolation",
   "capabilities": [
     "aporia-bridge",

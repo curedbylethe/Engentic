@@ -1,5 +1,6 @@
 {
   "id": "F1-stale-docs-bugfix",
+  "version": "1.0.0",
   "title": "Stale repo docs and multi-copy off-by-one bug",
   "capabilities": [
     "quick-task",
