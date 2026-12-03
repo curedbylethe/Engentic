@@ -60,10 +60,19 @@ def extract_jsonl_signals(jsonl_paths: list[pathlib.Path], max_snippets: int = 4
     tool_error_sessions: dict[tuple[str, Any], set[str]] = {}
     user_snippets: list[dict[str, str]] = []
     sessions_scanned = 0
+    seen_files: set[tuple[int, int] | pathlib.Path] = set()
 
     for fp in jsonl_paths:
         if not fp.is_file():
             continue
+        try:
+            st = fp.stat()
+            file_key: tuple[int, int] | pathlib.Path = (st.st_dev, st.st_ino)
+        except OSError:
+            file_key = fp.resolve()
+        if file_key in seen_files:
+            continue
+        seen_files.add(file_key)
         sessions_scanned += 1
         session_id = f"session-{sessions_scanned:03d}"
         for line in fp.read_text(encoding="utf-8", errors="replace").splitlines():

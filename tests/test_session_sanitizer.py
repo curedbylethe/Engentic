@@ -150,6 +150,20 @@ class TestSessionSanitizer(unittest.TestCase):
                 self.assertNotIn("secret-client", blob)
                 self.assertNotIn(".jsonl", blob)
 
+    def test_duplicate_input_paths_and_symlinks_count_as_one_session(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            p = pathlib.Path(td)
+            log = p / "session-dup.jsonl"
+            log.write_text(json.dumps({"role": "user", "text": "Run /review-plan"}) + "\n", encoding="utf-8")
+            alias = p / "alias.jsonl"
+            alias.symlink_to(log)
+
+            digest = ess.extract_jsonl_signals([log, log, alias])
+            self.assertEqual(digest["sessions_scanned"], 1)
+            self.assertEqual(digest["skill_invocations"]["review-plan"]["mentions"], 1)
+            self.assertEqual(digest["skill_invocations"]["review-plan"]["sessions"], 1)
+            self.assertEqual(digest["recurring_skills"], [])
+
 
 if __name__ == "__main__":
     unittest.main()

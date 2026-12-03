@@ -93,21 +93,19 @@ class TestSyncAdaptersAndRuntime(unittest.TestCase):
             c_md.write_text("orig claude\n", encoding="utf-8")
             x_md.write_text("orig codex\n", encoding="utf-8")
 
-            orig_write_bytes = pathlib.Path.write_bytes
-            calls = {"n": 0}
+            orig_atomic = sa._atomic_write_bytes
 
-            def fail_on_second(self_path, data):
-                calls["n"] += 1
-                if self_path == x_md:
+            def fail_on_second(target, data, mode_source=None):
+                if target == x_md:
                     raise OSError("simulated disk error on second target")
-                return orig_write_bytes(self_path, data)
+                return orig_atomic(target, data, mode_source=mode_source)
 
-            pathlib.Path.write_bytes = fail_on_second
+            sa._atomic_write_bytes = fail_on_second
             try:
                 with self.assertRaises(OSError):
                     sa.apply_sync(home, backups, repo_root=REPO)
             finally:
-                pathlib.Path.write_bytes = orig_write_bytes
+                sa._atomic_write_bytes = orig_atomic
 
             # Manifest must already exist on disk and rollback must cleanly restore first file
             manifests = list(backups.glob("*/manifest.json"))
@@ -117,6 +115,56 @@ class TestSyncAdaptersAndRuntime(unittest.TestCase):
             self.assertEqual(rolled["restored_files"], 1)
             self.assertEqual(c_md.read_text(), "orig claude\n")
             self.assertEqual(x_md.read_text(), "orig codex\n")
+
+    def test_interruption_after_write_and_symlink_unlink_before_manifest_update_rolls_back(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            home = pathlib.Path(td)
+            backups = home / ".agents" / "backups"
+            (home / ".claude" / "skills").mkdir(parents=True)
+            (home / ".codex").mkdir(parents=True)
+            c_md = home / ".claude" / "CLAUDE.md"
+            x_md = home / ".codex" / "AGENTS.md"
+            c_md.write_text("orig claude\n", encoding="utf-8")
+            x_md.write_text("orig codex\n", encoding="utf-8")
+            dead = home / ".claude" / "skills" / "broken-skill"
+            dead.symlink_to(home / "nonexistent")
+
+            # Simulate interruption right after first file write (BEFORE manifest records applied=True)
+            orig_write_manifest = sa._write_manifest
+            manifest_writes = {"n": 0}
+
+            def crash_after_first_file_write(manifest_path, manifest):
+                manifest_writes["n"] += 1
+                if manifest_writes["n"] == 2:
+                    raise RuntimeError("simulated crash right after atomic write, before applied=True persisted")
+                return orig_write_manifest(manifest_path, manifest)
+
+            sa._write_manifest = crash_after_first_file_write
+            try:
+                with self.assertRaises(RuntimeError):
+                    sa.apply_sync(home, backups, repo_root=REPO)
+            finally:
+                sa._write_manifest = orig_write_manifest
+
+            # Verify live first file changed while manifest still says applied=False
+            manifests = list(backups.glob("*/manifest.json"))
+            self.assertEqual(len(manifests), 1)
+            saved = sa.json.loads(manifests[0].read_text(encoding="utf-8"))
+            self.assertTrue(all(f["applied"] is False for f in saved["files"]))
+            self.assertIn("Universal Engineering Core Rules", c_md.read_text())
+
+            # Also simulate interruption right after broken symlink unlink (BEFORE removed=True persisted)
+            dead.unlink()
+            self.assertFalse(dead.is_symlink())
+            self.assertEqual(saved["removed_symlinks"][0]["removed"], False)
+
+            # Rollback MUST reconcile by before/after hashes + pre-recorded symlinks and restore BOTH
+            rolled = sa.rollback_sync(backups, manifests[0].parent.name)
+            self.assertEqual(rolled["restored_files"], 1)
+            self.assertEqual(rolled["restored_symlinks"], 1)
+            self.assertEqual(c_md.read_text(), "orig claude\n")
+            self.assertEqual(x_md.read_text(), "orig codex\n")
+            self.assertTrue(dead.is_symlink())
 
     def test_rollback_refuses_post_sync_edits_unless_forced(self) -> None:
         with tempfile.TemporaryDirectory() as td:
