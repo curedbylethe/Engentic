@@ -71,6 +71,20 @@ def _detect_cycle(graph: dict[str, set[str]]) -> list[str]:
     return cycles
 
 
+def _transitive_reach(graph: dict[str, set[str]]) -> dict[str, set[str]]:
+    reach: dict[str, set[str]] = {}
+    for start in graph:
+        seen: set[str] = set()
+        stack = list(graph.get(start, ()))
+        while stack:
+            cur = stack.pop()
+            if cur not in seen:
+                seen.add(cur)
+                stack.extend(graph.get(cur, ()))
+        reach[start] = seen
+    return reach
+
+
 def check_plan_dir(plan_dir: pathlib.Path) -> list[str]:
     errors: list[str] = []
     if not plan_dir.is_dir():
@@ -94,7 +108,7 @@ def check_plan_dir(plan_dir: pathlib.Path) -> list[str]:
         return errors
 
     deps_graph: dict[str, set[str]] = {}
-    exclusive_owners: dict[str, list[str]] = {}
+    file_owners: dict[str, list[tuple[str, str]]] = {}
 
     for sf in stage_files:
         sid = _extract_stage_id(sf)
@@ -110,26 +124,32 @@ def check_plan_dir(plan_dir: pathlib.Path) -> list[str]:
                 errors.append(f"{sf.name}: missing section matching {heading!r}")
 
         for req_match in re.finditer(r"requires:\s*([^\n;]+)", content, re.I):
-            for num in re.findall(r"stage\s+(\d+)", req_match.group(1), re.I):
+            clause = req_match.group(1)
+            for num in re.findall(r"(?:stage-|stages?\s+|,\s*|\band\s+)(\d+)", clause, re.I):
                 deps_graph[sid].add(f"STAGE-{int(num):02d}")
 
         for line in content.splitlines():
-            m = re.search(r"`([^`]+)`.*\bexclusive\b", line, re.I)
+            m = re.search(r"`([^`]+)`.*\b(exclusive|shared)\b", line, re.I)
             if m:
-                exclusive_owners.setdefault(m.group(1), []).append(sid)
+                file_owners.setdefault(m.group(1), []).append((sid, m.group(2).lower()))
 
     for cycle in _detect_cycle(deps_graph):
         errors.append(f"Cyclic stage dependency: {cycle}")
 
-    # Two stages marking the same file exclusive without a dependency edge between them conflict
-    for fpath, owners in sorted(exclusive_owners.items()):
+    reach = _transitive_reach(deps_graph)
+
+    # Two stages marking the same file exclusive or shared without a transitive dependency path conflict
+    for fpath, owners in sorted(file_owners.items()):
         if len(owners) > 1:
             for i in range(len(owners)):
                 for j in range(i + 1, len(owners)):
-                    a, b = owners[i], owners[j]
-                    if b not in deps_graph.get(a, set()) and a not in deps_graph.get(b, set()):
+                    (a, mode_a), (b, mode_b) = owners[i], owners[j]
+                    if a == b:
+                        continue
+                    if b not in reach.get(a, set()) and a not in reach.get(b, set()):
+                        kind = "exclusive" if ("exclusive" in (mode_a, mode_b)) else "shared"
                         errors.append(
-                            f"Unserialized exclusive file ownership conflict on {fpath!r} between {a} and {b}"
+                            f"Unserialized {kind} file ownership conflict on {fpath!r} between {a} and {b}"
                         )
     return errors
 

@@ -57,6 +57,35 @@ class TestValidateWorkflow(unittest.TestCase):
             errs2 = vw.check_plan_dir(p)
             self.assertTrue(any("exclusive file ownership conflict" in e for e in errs2))
 
+    def test_check_plan_handles_plural_deps_transitive_order_and_shared_conflicts(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            p = pathlib.Path(td)
+            (p / "README.md").write_text("Repo: git@github.com:o/r.git\nIssue: #1\n")
+            (p / "GAPS.md").write_text("# Gaps\n")
+            (p / "OPEN-QUESTIONS.md").write_text("# Open Questions\n")
+            tpl = (
+                "# Stage {n}\nrequires: {dep}\n"
+                "## Scope\n`{fname}` {mode}\n"
+                "## Acceptance criteria covered\n- a\n"
+                "## Dependencies\n- d\n"
+                "## Gaps resolved here\n- g\n"
+                "## Context\n- c\n"
+                "## Verification\n- v\n"
+                "## What the agent must not do\n- x\n"
+                "## Definition of done\n- d\n"
+                "## Open questions carried\n- o\n"
+            )
+            # Transitive chain STAGE-01 <- STAGE-02 <- STAGE-03 (plural/hyphenated refs): NO conflict
+            (p / "STAGE-01-a.md").write_text(tpl.format(n="01", dep="none", fname="core.py", mode="exclusive"))
+            (p / "STAGE-02-b.md").write_text(tpl.format(n="02", dep="STAGE-01", fname="mid.py", mode="shared"))
+            (p / "STAGE-03-c.md").write_text(tpl.format(n="03", dep="stages 1, 2", fname="core.py", mode="exclusive"))
+            self.assertEqual(vw.check_plan_dir(p), [])
+
+            # Parallel shared file edit without dependency MUST conflict
+            (p / "STAGE-04-d.md").write_text(tpl.format(n="04", dep="none", fname="mid.py", mode="shared"))
+            errs = vw.check_plan_dir(p)
+            self.assertTrue(any("shared file ownership conflict" in e and "mid.py" in e for e in errs))
+
     def test_typed_artifact_validators(self) -> None:
         self.assertEqual(
             vw.validate_typed_artifact(

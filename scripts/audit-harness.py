@@ -46,9 +46,15 @@ def strip_jsonc(text: str) -> str:
                 i += 1
         elif ch == "/" and i + 1 < n and text[i + 1] == "*":
             i += 2
-            while i + 1 < n and not (text[i] == "*" and text[i + 1] == "/"):
+            closed = False
+            while i + 1 < n:
+                if text[i] == "*" and text[i + 1] == "/":
+                    i += 2
+                    closed = True
+                    break
                 i += 1
-            i += 2
+            if not closed:
+                raise ValueError("Unclosed block comment in JSONC")
         else:
             out.append(ch)
             i += 1
@@ -174,9 +180,10 @@ def audit_codex(home: pathlib.Path) -> dict[str, Any]:
         cfg = tomllib.loads(cfg_path.read_text(encoding="utf-8"))
         mcps = cfg.get("mcp_servers", {})
         for name, entry in sorted(mcps.items()):
+            cmd_str = str(entry.get("command", ""))
             args_str = " ".join(str(a) for a in entry.get("args", []))
             env_str = " ".join(str(v) for v in entry.get("env", {}).values())
-            if "/Downloads/" in args_str or "/Downloads/" in env_str:
+            if "/Downloads/" in cmd_str or "/Downloads/" in args_str or "/Downloads/" in env_str:
                 findings.append({
                     "severity": "FAIL",
                     "kind": "static",
@@ -236,8 +243,14 @@ def audit_opencode(home: pathlib.Path) -> dict[str, Any]:
                 "check": "dual-plugin-keys",
                 "detail": "opencode.jsonc defines both 'plugins' (plural) and 'plugin' (singular).",
             })
-        plugins = cfg.get("plugins", [])
-        if any("opencode-dcp" in str(p) for p in plugins):
+        plugin_entries: list[Any] = []
+        for pkey in ("plugins", "plugin"):
+            pval = cfg.get(pkey)
+            if isinstance(pval, list):
+                plugin_entries.extend(pval)
+            elif pval is not None:
+                plugin_entries.append(pval)
+        if any("opencode-dcp" in str(p) for p in plugin_entries):
             findings.append({
                 "severity": "WARN",
                 "kind": "runtime-unmeasured",
@@ -265,19 +278,19 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     report = run_audit(args.home)
+    fail_count = sum(
+        1 for h in report["harnesses"] for f in h["findings"] if f["severity"] == "FAIL"
+    )
     if args.json:
         print(json.dumps(report, indent=2))
-        return 0
+        return 1 if fail_count else 0
 
     print(report["note"])
-    fail_count = 0
     for h in report["harnesses"]:
         print(f"\n== {h['harness']} (instructions: {h['instruction_bytes']} B) ==")
         if not h["findings"]:
             print("  PASS: no static anomalies detected")
         for f in h["findings"]:
-            if f["severity"] == "FAIL":
-                fail_count += 1
             print(f"  [{f['severity']} | {f['kind']}] {f['check']}: {f['detail']}")
     return 1 if fail_count else 0
 

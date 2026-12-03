@@ -3,7 +3,8 @@ name: quick-task
 description: >
   Plan and implement a small task in one pass: a forge issue (#123), a legacy
   Linear key (CUR-231), or free text that fits one pull request and a handful
-  of files. Records the assumed scope under ~/.opencode/plan/FASTLANE/, does
+  of files. Records the assumed scope under <plan-root>/FASTLANE/ (defaulting
+  to ~/.opencode/plan/FASTLANE/ for compatibility), does
   the work, runs the repository's gate, commits, and opens the pull request.
   Stops and hands off to plan-from-issue the moment the work grows past the
   size gate. Use for /quick-task, or when the user says a task is small,
@@ -31,9 +32,9 @@ The shared contract is `WORKFLOW.md` (plan-root resolution, issue references, pl
 
 Do the orientation in `WORKFLOW.md` section 5: the rules file, `README.md`, the overlay, and the gate. The rules file is the real gate in a repository: it names the verification commands, the dependency discipline, the toolchain, and usually a rule that a change is not finished until the documents it made wrong agree with it. Read the testing documentation for what CI actually runs, and the architecture documentation only when the task crosses a module boundary. Read decision records, budgets, known-gaps and design documents only when the task touches them.
 
-If `~/.opencode/plan/PR-<plan-key>/` exists for the issue, stop: it already has a full plan or a finished attempt. Use `/implement-from-plan` instead.
+If `<plan-root>/PR-<plan-key>/` (`WORKFLOW.md` section 0) exists for the issue, stop: it already has a full plan or a finished attempt. Use `/implement-from-plan` instead.
 
-If `~/.opencode/plan/FASTLANE/<key>.md` exists, read it and resume from the step it stopped at instead of rewriting it.
+If `<plan-root>/FASTLANE/<key>.md` exists, read it and resume from the step it stopped at instead of rewriting it.
 
 ## Step 1 — Resolve the task
 
@@ -70,7 +71,7 @@ A gate line you judge acceptable anyway gets written in the scope note with the 
 
 ## Step 3 — Write the scope note
 
-One file, `~/.opencode/plan/FASTLANE/<key>.md`. Under a screen:
+One file, `<plan-root>/FASTLANE/<key>.md` (resolved via `WORKFLOW.md` section 0). Under a screen:
 
 ```md
 # <task>

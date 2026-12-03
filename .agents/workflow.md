@@ -9,7 +9,7 @@
 
 - Gate: `python3 -m unittest discover -s tests -v`
 - Skill metadata & hygiene check: `python3 scripts/validate-workflow.py check-skills skills/`
-- Outside gate: live multi-model LLM evaluation sessions (`evals/runner.py --live` / manual fresh-session runs).
+- Outside gate: live multi-model LLM evaluation sessions (`evals/runner.py --materialize` + manual fresh-session runs).
 
 ## Review rules
 

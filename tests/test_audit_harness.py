@@ -30,6 +30,8 @@ class TestAuditHarness(unittest.TestCase):
         parsed = json.loads(ah.strip_jsonc(raw))
         self.assertEqual(parsed["url"], "https://example.com/a//b/*not-a-comment*/")
         self.assertEqual(parsed["items"], [1, 2])
+        with self.assertRaises(ValueError):
+            ah.strip_jsonc('{"a": 1 /* unclosed block comment')
 
     def test_static_audit_flags_broken_links_nested_mcp_and_downloads(self) -> None:
         with tempfile.TemporaryDirectory() as td:
@@ -40,15 +42,15 @@ class TestAuditHarness(unittest.TestCase):
             (home / ".claude" / "settings.json").write_text(
                 json.dumps({"hooks": {"UserPromptSubmit": []}, "enabledPlugins": {"frontend-design@x": True}})
             )
-            # Codex stale Downloads path
+            # Codex stale Downloads path in command field
             (home / ".codex").mkdir(parents=True)
             (home / ".codex" / "config.toml").write_text(
-                '[mcp_servers.design]\nargs = ["/Users/x/Downloads/tool/index.js"]\n'
+                '[mcp_servers.design]\ncommand = "/Users/x/Downloads/tool/bin"\nargs = []\n'
             )
-            # OpenCode JSONC with comments + nested mcp.servers + plugins & plugin
+            # OpenCode JSONC with comments + nested mcp.servers + singular plugin opencode-dcp
             (home / ".config" / "opencode").mkdir(parents=True)
             (home / ".config" / "opencode" / "opencode.jsonc").write_text(
-                '// comment\n{"mcp": {"codegraph": {}, "servers": {"codegraph": {},}}, "plugins": ["opencode-dcp"], "plugin": []}\n'
+                '// comment\n{"mcp": {"codegraph": {}, "servers": {"codegraph": {},}}, "plugins": [], "plugin": ["opencode-dcp"]}\n'
             )
 
             report = ah.run_audit(home)
@@ -58,6 +60,9 @@ class TestAuditHarness(unittest.TestCase):
             self.assertTrue(any(f["check"] == "stale-downloads-path" for f in by_h["codex"]))
             self.assertTrue(any(f["check"] == "nested-mcp-servers" for f in by_h["opencode"]))
             self.assertTrue(any(f["check"] == "dual-plugin-keys" for f in by_h["opencode"]))
+            self.assertTrue(any(f["check"] == "dynamic-context-pruning" for f in by_h["opencode"]))
+            # CLI --json must still exit non-zero on FAIL findings
+            self.assertEqual(ah.main(["--home", str(home), "--json"]), 1)
 
 
 if __name__ == "__main__":

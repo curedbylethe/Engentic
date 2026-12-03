@@ -74,8 +74,11 @@ def scan_repo_worktrees(repo: pathlib.Path, runner=subprocess.run) -> dict[str, 
 
     cg_dir = repo / ".codegraph"
     if cg_dir.is_dir():
-        locks = sorted(p.name for p in cg_dir.glob("*lock*"))
-        entry["codegraph_locks"] = locks
+        lock_names: set[str] = set()
+        for pat in ("*lock*", "*.pid", "*.sock"):
+            for p in cg_dir.glob(pat):
+                lock_names.add(p.name)
+        entry["codegraph_locks"] = sorted(lock_names)
 
     return entry
 

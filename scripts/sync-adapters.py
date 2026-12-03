@@ -79,10 +79,21 @@ def apply_sync(
 ) -> dict[str, Any]:
     plan = plan_sync(home, repo_root=repo_root)
     assembled = assemble_rules(repo_root)
-    ts = datetime.datetime.now(datetime.timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    base_ts = datetime.datetime.now(datetime.timezone.utc).strftime("%Y%m%dT%H%M%S_%fZ")
+    ts = base_ts
     bdir = backup_root / ts
+    backup_root.mkdir(parents=True, exist_ok=True)
+    suffix = 0
+    while True:
+        try:
+            bdir.mkdir(exist_ok=False)
+            break
+        except FileExistsError:
+            suffix += 1
+            ts = f"{base_ts}_{suffix}"
+            bdir = backup_root / ts
     files_dir = bdir / "files"
-    files_dir.mkdir(parents=True, exist_ok=True)
+    files_dir.mkdir(exist_ok=False)
 
     manifest: dict[str, Any] = {
         "timestamp": ts,
@@ -150,7 +161,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--home", type=pathlib.Path, default=pathlib.Path.home())
     parser.add_argument("--backup-root", type=pathlib.Path, help="Backup directory (default: <home>/.agents/backups)")
     mode = parser.add_mutually_exclusive_group()
-    mode.add_argument("--dry-run", action="store_true", default=True, help="Preview changes without modifying disk (default)")
+    mode.add_argument("--dry-run", action="store_true", help="Preview changes without modifying disk (default)")
     mode.add_argument("--apply", action="store_true", help="Apply changes with SHA-256 timestamped backup")
     mode.add_argument("--rollback", metavar="TIMESTAMP", help="Restore exact state from backup timestamp")
     args = parser.parse_args(argv)

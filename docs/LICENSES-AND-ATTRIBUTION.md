@@ -22,6 +22,7 @@ This repository adapts selected engineering workflow concepts and helper scripts
   - Skill backtesting, session mining, and `IMPOSSIBLE.md` (https://copybook.page/t/backtest-a-skill-against-your-past-sessions, https://copybook.page/t/mod-ideas-from-your-last-20-sessions, https://copybook.page/t/keep-an-impossible-md-of-failed-agent-tasks): hardened with mandatory offline deterministic sanitisation (`scripts/extract-session-signals.py`), human disclosure gate, and fresh-session fixture validation (`evals/`).
   - OpenAI five cheap-harness rules (https://copybook.page/t/check-your-agent-setup-against-openais-five-cache-rules): split into static config auditing (`scripts/audit-harness.py`) and separate per-harness runtime measurement (`scripts/measure-harness-runtime.py`).
   - Coordinator lane-brief concept (https://copybook.page/t/coordinator-skill-for-claude-code-and-codex): bounded opt-in worktree and `cmux` handoff subset only; full-access auto-merge plugin rejected.
+  - Design corrections into taste rules (https://copybook.page/t/turn-design-corrections-into-rules-with-learn-taste): adapted alongside `emilkowalski/skills` into manual-first `skills/design-taste/` companion with opt-in Aporia proposal separation.
 
 ## `emilkowalski/skills` (`learn-taste`)
 

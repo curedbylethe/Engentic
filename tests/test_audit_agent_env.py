@@ -56,11 +56,13 @@ class TestAuditAgentEnv(unittest.TestCase):
             (r / ".claude" / "worktrees" / "wt-1").mkdir(parents=True)
             (r / ".codegraph").mkdir()
             (r / ".codegraph" / "index.lock").write_text("123")
+            (r / ".codegraph" / "writer.pid").write_text("456")
+            (r / ".codegraph" / "daemon.sock").write_text("")
 
             res = env_mod.scan_repo_worktrees(r)
             self.assertEqual(len(res["worktrees"]), 1)
             self.assertEqual(res["extra_worktree_dirs"][0]["entries"], ["wt-1"])
-            self.assertEqual(res["codegraph_locks"], ["index.lock"])
+            self.assertEqual(res["codegraph_locks"], ["daemon.sock", "index.lock", "writer.pid"])
 
 
 if __name__ == "__main__":
