@@ -2,24 +2,51 @@
 # Defense-in-depth PreToolUse guard for Claude Code and Codex.
 # NOT an enforceable security boundary — see docs/SECURITY-MODEL.md.
 #
+# Harness decision contract:
+# - Claude Code (default: --decision ask): returns permissionDecision "ask" to prompt interactively.
+# - Codex (--decision deny): Codex PreToolUse does NOT support "ask" (an unsupported value logs a
+#   hook failure and continues the tool call). Pass --decision deny in Codex hooks.json to block.
+#
 # Adapted from Copybook one-way-door PreToolUse hook (https://copybook.page/t/walk-through-two-way-doors-stop-at-one-way-doors)
 # Upstream script license: MIT License (Copybook / @Voxyz_ai).
-# Modified to read stdin directly (avoiding ARG_MAX crashes on large Write/Edit payloads),
-# handle destructive git reset/clean and rm variants, and guard Aporia/global config paths.
 
 set -euo pipefail
+
+DECISION="ask"
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --decision)
+      DECISION="${2:-}"
+      shift 2
+      ;;
+    --decision=*)
+      DECISION="${1#*=}"
+      shift
+      ;;
+    *)
+      DECISION="deny"
+      shift
+      ;;
+  esac
+done
+
+if [[ "$DECISION" != "ask" && "$DECISION" != "deny" ]]; then
+  echo '{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"One-way-door guard received unsupported --decision value; failing safe to deny."}}'
+  exit 0
+fi
 
 if command -v python3 >/dev/null 2>&1; then
   exec python3 -c '
 import json, re, sys
 
+decision = sys.argv[1]
 raw = sys.stdin.read()
 
-def emit_ask(reason: str) -> None:
+def emit_block(reason: str) -> None:
     print(json.dumps({
         "hookSpecificOutput": {
             "hookEventName": "PreToolUse",
-            "permissionDecision": "ask",
+            "permissionDecision": decision,
             "permissionDecisionReason": reason,
         }
     }))
@@ -27,17 +54,17 @@ def emit_ask(reason: str) -> None:
 try:
     data = json.loads(raw)
 except Exception:
-    emit_ask("One-way-door guard could not parse tool payload; asking before continuing.")
+    emit_block("One-way-door guard could not parse tool payload; interrupting before continuing.")
     raise SystemExit(0)
 
 if not isinstance(data, dict) or not isinstance(data.get("tool_name"), str):
-    emit_ask("One-way-door guard received unexpected payload shape; asking first.")
+    emit_block("One-way-door guard received unexpected payload shape; interrupting first.")
     raise SystemExit(0)
 
 tool = data["tool_name"]
 ti = data.get("tool_input") or {}
 if not isinstance(ti, dict):
-    emit_ask("One-way-door guard received non-object tool_input; asking first.")
+    emit_block("One-way-door guard received non-object tool_input; interrupting first.")
     raise SystemExit(0)
 
 PROTECTED_PATH_RE = re.compile(
@@ -47,7 +74,7 @@ PROTECTED_PATH_RE = re.compile(
 if tool in {"Edit", "Write", "MultiEdit", "apply_patch"}:
     target = str(ti.get("file_path") or ti.get("path") or ti.get("patch") or "")
     if PROTECTED_PATH_RE.search(target):
-        emit_ask("One-way door (defense in depth): edit targets Aporia or global agent configuration. Confirm first.")
+        emit_block("One-way door (defense in depth): edit targets Aporia or global agent configuration. Confirm first.")
     raise SystemExit(0)
 
 if tool != "Bash":
@@ -55,7 +82,7 @@ if tool != "Bash":
 
 cmd = ti.get("command")
 if not isinstance(cmd, str) or not cmd.strip():
-    emit_ask("One-way-door guard received empty Bash command; asking first.")
+    emit_block("One-way-door guard received empty Bash command; interrupting first.")
     raise SystemExit(0)
 
 PATTERNS = [
@@ -87,9 +114,9 @@ PATTERNS = [
 
 for rx, reason in PATTERNS:
     if rx.search(cmd):
-        emit_ask(reason)
+        emit_block(reason)
         raise SystemExit(0)
-'
+' "$DECISION"
 else
-  echo '{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"ask","permissionDecisionReason":"One-way-door guard needs python3 to inspect commands; asking by default."}}'
+  printf '{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"%s","permissionDecisionReason":"One-way-door guard needs python3 to inspect commands; interrupting by default."}}\n' "$DECISION"
 fi

@@ -68,6 +68,79 @@ class TestSyncAdaptersAndRuntime(unittest.TestCase):
             self.assertTrue((backups / first["timestamp"] / "manifest.json").is_file())
             self.assertTrue((backups / second["timestamp"] / "manifest.json").is_file())
 
+    def test_preflight_blocks_partial_update_when_second_target_is_directory(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            home = pathlib.Path(td)
+            backups = home / ".agents" / "backups"
+            (home / ".claude").mkdir(parents=True)
+            (home / ".codex" / "AGENTS.md").mkdir(parents=True)  # directory in place of file!
+            c_md = home / ".claude" / "CLAUDE.md"
+            c_md.write_text("original claude rules\n", encoding="utf-8")
+
+            with self.assertRaises(IsADirectoryError):
+                sa.apply_sync(home, backups, repo_root=REPO)
+            # First target MUST remain untouched
+            self.assertEqual(c_md.read_text(), "original claude rules\n")
+
+    def test_mid_apply_failure_persists_manifest_for_rollback(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            home = pathlib.Path(td)
+            backups = home / ".agents" / "backups"
+            (home / ".claude").mkdir(parents=True)
+            (home / ".codex").mkdir(parents=True)
+            c_md = home / ".claude" / "CLAUDE.md"
+            x_md = home / ".codex" / "AGENTS.md"
+            c_md.write_text("orig claude\n", encoding="utf-8")
+            x_md.write_text("orig codex\n", encoding="utf-8")
+
+            orig_write_bytes = pathlib.Path.write_bytes
+            calls = {"n": 0}
+
+            def fail_on_second(self_path, data):
+                calls["n"] += 1
+                if self_path == x_md:
+                    raise OSError("simulated disk error on second target")
+                return orig_write_bytes(self_path, data)
+
+            pathlib.Path.write_bytes = fail_on_second
+            try:
+                with self.assertRaises(OSError):
+                    sa.apply_sync(home, backups, repo_root=REPO)
+            finally:
+                pathlib.Path.write_bytes = orig_write_bytes
+
+            # Manifest must already exist on disk and rollback must cleanly restore first file
+            manifests = list(backups.glob("*/manifest.json"))
+            self.assertEqual(len(manifests), 1)
+            ts = manifests[0].parent.name
+            rolled = sa.rollback_sync(backups, ts)
+            self.assertEqual(rolled["restored_files"], 1)
+            self.assertEqual(c_md.read_text(), "orig claude\n")
+            self.assertEqual(x_md.read_text(), "orig codex\n")
+
+    def test_rollback_refuses_post_sync_edits_unless_forced(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            home = pathlib.Path(td)
+            backups = home / ".agents" / "backups"
+            (home / ".claude").mkdir(parents=True)
+            c_md = home / ".claude" / "CLAUDE.md"
+            c_md.write_text("orig\n", encoding="utf-8")
+
+            applied = sa.apply_sync(home, backups, repo_root=REPO)
+            # User edits file after sync
+            c_md.write_text("user manual post-sync edit\n", encoding="utf-8")
+
+            with self.assertRaises(ValueError):
+                sa.rollback_sync(backups, applied["timestamp"])
+            self.assertEqual(c_md.read_text(), "user manual post-sync edit\n")
+
+            # Explicit --force allows rollback
+            self.assertEqual(
+                sa.main(["--home", str(home), "--backup-root", str(backups), "--rollback", applied["timestamp"], "--force"]),
+                0,
+            )
+            self.assertEqual(c_md.read_text(), "orig\n")
+
     def test_sync_cli_dry_run_default_and_explicit_apply(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             home = pathlib.Path(td)

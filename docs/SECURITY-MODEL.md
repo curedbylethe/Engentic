@@ -18,8 +18,8 @@ Command-string and path-string pattern hooks can be bypassed by:
 
 | Harness | Hook Mechanism | Primary Enforcement Layer (Use First) |
 | :--- | :--- | :--- |
-| **Claude Code** | `PreToolUse` shell hooks in `settings.json` (`Bash`, `Edit`, `Write`) returning `permissionDecision: "ask"|"deny"`. | Native `permissions.deny` rules (take precedence over hooks), OS/sandbox isolation, and remote git branch protection. |
-| **Codex** | `PreToolUse` / `PermissionRequest` hooks in `hooks.json` (`Bash|apply_patch`). Interacts with `tokless codex-perm` — verify hook ordering on opt-in install. | Codex sandbox mode, `approval_policy = "on-request"`, and remote git branch protection. |
+| **Claude Code** | `PreToolUse` shell hooks in `settings.json` (`Bash`, `Edit`, `Write`) invoking `hooks/one-way-door-guard.sh` (default `--decision ask`) to trigger an interactive approval prompt. | Native `permissions.deny` rules (take precedence over hooks), OS/sandbox isolation, and remote git branch protection. |
+| **Codex** | `PreToolUse` hooks in `hooks.json` (`Bash|apply_patch`) invoking `hooks/one-way-door-guard.sh --decision deny`. Codex `PreToolUse` does **not** support `permissionDecision: "ask"` (returning `"ask"` logs hook failure and lets the tool call continue), so Codex must use `"deny"` explicitly. Interacts with `tokless codex-perm` — verify hook ordering on opt-in install. | Codex sandbox mode, `approval_policy = "on-request"`, and remote git branch protection. |
 | **OpenCode** | TypeScript plugins (`ctx.tool.hook("execute.before", ...)`); does **not** load Claude/Codex `hooks.json`. Shell tool verified as `"shell"`; verify file-edit tool names per OpenCode release. | Native `"permission"` map (`"deny"` / `"ask"`) in `opencode.jsonc`, workspace isolation, and remote branch protection. |
 
 ## 2. Historical Session Privacy Boundary

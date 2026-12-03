@@ -7,9 +7,9 @@ REPO = pathlib.Path(__file__).resolve().parent.parent
 HOOK = REPO / "hooks" / "one-way-door-guard.sh"
 
 
-def run_hook(payload: str) -> dict | None:
+def run_hook(payload: str, *extra_args: str) -> dict | None:
     res = subprocess.run(
-        ["bash", str(HOOK)],
+        ["bash", str(HOOK), *extra_args],
         input=payload,
         capture_output=True,
         text=True,
@@ -112,6 +112,34 @@ class TestOneWayDoorGuard(unittest.TestCase):
         out = run_hook(payload)
         self.assertIsNotNone(out)
         self.assertEqual(out["hookSpecificOutput"]["permissionDecision"], "ask")
+
+    def test_codex_deny_mode_blocks_with_supported_permission_decision(self) -> None:
+        bash_payload = json.dumps({"tool_name": "Bash", "tool_input": {"command": "git push --force origin main"}})
+        out = run_hook(bash_payload, "--decision", "deny")
+        self.assertIsNotNone(out)
+        self.assertEqual(out["hookSpecificOutput"]["permissionDecision"], "deny")
+
+        patch_payload = json.dumps({
+            "tool_name": "apply_patch",
+            "tool_input": {"patch": "*** Update File: Aporia/aporia/tokens.json"},
+        })
+        out_patch = run_hook(patch_payload, "--decision", "deny")
+        self.assertIsNotNone(out_patch)
+        self.assertEqual(out_patch["hookSpecificOutput"]["permissionDecision"], "deny")
+
+        safe_payload = json.dumps({"tool_name": "Bash", "tool_input": {"command": "git status"}})
+        self.assertIsNone(run_hook(safe_payload, "--decision", "deny"))
+
+        bad_payload = run_hook("{bad json", "--decision", "deny")
+        self.assertEqual(bad_payload["hookSpecificOutput"]["permissionDecision"], "deny")
+
+        # Verify harness snippets preserve Claude ask and Codex deny contracts
+        claude_snippet = json.loads((REPO / "adapters" / "claude-code" / "hook-snippet.json").read_text(encoding="utf-8"))
+        codex_snippet = json.loads((REPO / "adapters" / "codex" / "hook-snippet.json").read_text(encoding="utf-8"))
+        claude_cmd = claude_snippet["hooks"]["PreToolUse"][0]["hooks"][0]["command"]
+        codex_cmd = codex_snippet["hooks"]["PreToolUse"][0]["hooks"][0]["command"]
+        self.assertNotIn("--decision deny", claude_cmd)
+        self.assertIn("--decision deny", codex_cmd)
 
     def test_opencode_ts_guard_matches_shell_and_patch_patterns(self) -> None:
         ts_path = (REPO / "adapters" / "opencode" / "one-way-door-guard.ts").resolve().as_uri()

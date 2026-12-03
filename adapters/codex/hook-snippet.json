@@ -1,5 +1,5 @@
 {
-  "_comment": "Opt-in defense-in-depth PreToolUse hook snippet for Codex hooks.json. Verify hook ordering alongside tokless codex-perm and keep Codex sandbox + approval_policy as primary controls.",
+  "_comment": "Opt-in defense-in-depth PreToolUse hook snippet for Codex hooks.json. Uses --decision deny because Codex PreToolUse does not support permissionDecision 'ask' (unsupported values report hook failure and allow the call). Verify hook ordering alongside tokless codex-perm and keep Codex sandbox + approval_policy as primary controls.",
   "hooks": {
     "PreToolUse": [
       {
@@ -7,7 +7,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "<AGENT_KIT_ROOT>/hooks/one-way-door-guard.sh",
+            "command": "<AGENT_KIT_ROOT>/hooks/one-way-door-guard.sh --decision deny",
             "timeout": 5
           }
         ]
