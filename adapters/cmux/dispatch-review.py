@@ -11,12 +11,14 @@ from __future__ import annotations
 import argparse
 import datetime
 import json
+import os
 import pathlib
 import re
 import shlex
 import shutil
 import subprocess
 import sys
+import tempfile
 import uuid
 from typing import Any
 
@@ -113,7 +115,80 @@ def load_managed_worktrees(common_dir: pathlib.Path) -> list[dict[str, Any]]:
 
 def save_managed_worktrees(common_dir: pathlib.Path, entries: list[dict[str, Any]]) -> None:
     path = _registry_path(common_dir)
-    path.write_text(json.dumps(entries, indent=2) + "\n", encoding="utf-8")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp_name = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}.", suffix=".tmp")
+    tmp_path = pathlib.Path(tmp_name)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as fh:
+            fh.write(json.dumps(entries, indent=2) + "\n")
+            fh.flush()
+            os.fsync(fh.fileno())
+        os.replace(tmp_path, path)
+    except BaseException:
+        if tmp_path.exists():
+            try:
+                tmp_path.unlink()
+            except OSError:
+                pass
+        raise
+
+
+def _resolve_source_branch(
+    repo: pathlib.Path,
+    head_ref: str,
+    full_sha: str,
+    explicit_branch: str | None = None,
+    runner=subprocess.run,
+) -> str | None:
+    """Validate explicit branch or infer source branch containing full_sha for detached review-plan resolution."""
+    if explicit_branch is not None:
+        br = explicit_branch.strip()
+        if not br:
+            raise ValueError("branch must be a non-empty string when specified")
+        resolved_ref: str | None = None
+        for candidate in (f"refs/heads/{br}", f"refs/remotes/origin/{br}"):
+            check = runner(
+                ["git", "-C", str(repo), "rev-parse", "--verify", "--quiet", f"{candidate}^{{commit}}"],
+                capture_output=True,
+                text=True,
+            )
+            if check.returncode == 0 and check.stdout.strip():
+                resolved_ref = candidate
+                break
+        if resolved_ref is None:
+            raise ValueError(f"Branch {br!r} does not exist in repository {repo}")
+        anc = runner(
+            ["git", "-C", str(repo), "merge-base", "--is-ancestor", full_sha, resolved_ref],
+            capture_output=True,
+            text=True,
+        )
+        if anc.returncode != 0:
+            raise ValueError(
+                f"Commit {full_sha} is not reachable from branch {br!r}; refusing mismatched review dispatch"
+            )
+        return br
+
+    ref_clean = head_ref.strip()
+    if ref_clean:
+        is_local_br = runner(
+            ["git", "-C", str(repo), "rev-parse", "--verify", "--quiet", f"refs/heads/{ref_clean}^{{commit}}"],
+            capture_output=True,
+            text=True,
+        )
+        if is_local_br.returncode == 0 and is_local_br.stdout.strip() == full_sha:
+            return ref_clean
+
+    cur = runner(["git", "-C", str(repo), "branch", "--show-current"], capture_output=True, text=True)
+    current_branch = cur.stdout.strip() if cur.returncode == 0 else ""
+    if current_branch:
+        anc = runner(
+            ["git", "-C", str(repo), "merge-base", "--is-ancestor", full_sha, "HEAD"],
+            capture_output=True,
+            text=True,
+        )
+        if anc.returncode == 0:
+            return current_branch
+    return None
 
 
 def _is_inside(path: pathlib.Path, parent: pathlib.Path) -> bool:
@@ -174,13 +249,33 @@ def build_dispatch_plan(
     target_surface: str | None = None,
     surface_cwd: pathlib.Path | None = None,
     worktree_root: pathlib.Path | None = None,
+    issue: str | None = None,
+    pr: str | None = None,
+    branch: str | None = None,
     runner=subprocess.run,
 ) -> dict[str, Any]:
     repo_resolved = repo.resolve()
     full_sha, common_dir = resolve_commit_sha(repo_resolved, head_sha, runner=runner)
+    resolved_branch = _resolve_source_branch(
+        repo_resolved,
+        head_sha,
+        full_sha,
+        explicit_branch=branch,
+        runner=runner,
+    )
+    issue_clean = issue.strip() if isinstance(issue, str) and issue.strip() else None
+    pr_clean = pr.strip() if isinstance(pr, str) and pr.strip() else None
 
+    cmd_args: list[str] = ["/review-plan"]
+    if issue_clean:
+        cmd_args.append(f"issue {issue_clean}")
+    if pr_clean:
+        cmd_args.append(f"PR {pr_clean}")
+    if resolved_branch:
+        cmd_args.append(f"branch {resolved_branch}")
+    mode_tag = " (detached worktree)" if not target_surface else ""
     prompt_parts = [
-        f"/review-plan at commit {full_sha}.",
+        f"{' '.join(cmd_args)} at commit {full_sha}{mode_tag}.",
         "Read-only audit only; do not edit code or merge.",
         f"Any review comment must cite exact reviewed commit {full_sha}.",
     ]
@@ -199,6 +294,9 @@ def build_dispatch_plan(
         return {
             "cmux_available": bool(shutil.which("cmux")),
             "resolved_sha": full_sha,
+            "issue": issue_clean,
+            "pr": pr_clean,
+            "branch": resolved_branch,
             "git_common_dir": str(common_dir),
             "dispatch_kind": "existing-surface",
             "review_worktree": None,
@@ -225,6 +323,9 @@ def build_dispatch_plan(
     return {
         "cmux_available": bool(shutil.which("cmux")),
         "resolved_sha": full_sha,
+        "issue": issue_clean,
+        "pr": pr_clean,
+        "branch": resolved_branch,
         "git_common_dir": str(common_dir),
         "dispatch_kind": "detached-worktree",
         "review_worktree": str(wt_path),
@@ -244,6 +345,9 @@ def execute_dispatch(
     target_surface: str | None = None,
     surface_cwd: pathlib.Path | None = None,
     worktree_root: pathlib.Path | None = None,
+    issue: str | None = None,
+    pr: str | None = None,
+    branch: str | None = None,
     runner=subprocess.run,
     cmux_runner=subprocess.run,
     check_cmux_binary: bool = True,
@@ -256,6 +360,9 @@ def execute_dispatch(
         target_surface=target_surface,
         surface_cwd=surface_cwd,
         worktree_root=worktree_root,
+        issue=issue,
+        pr=pr,
+        branch=branch,
         runner=runner,
     )
     if check_cmux_binary and not plan["cmux_available"]:
@@ -263,6 +370,7 @@ def execute_dispatch(
 
     common_dir = pathlib.Path(plan["git_common_dir"])
     full_sha = plan["resolved_sha"]
+    created_wt: pathlib.Path | None = None
 
     if plan["dispatch_kind"] == "detached-worktree":
         wt_path = pathlib.Path(plan["review_worktree"])
@@ -270,10 +378,14 @@ def execute_dispatch(
         add_res = runner(plan["worktree_command"], capture_output=True, text=True)
         if add_res.returncode != 0:
             raise RuntimeError(f"Failed to create detached review worktree: {add_res.stderr.strip()}")
+        created_wt = wt_path
         entries = load_managed_worktrees(common_dir)
         entries.append({
             "path": str(wt_path.resolve()),
             "head_sha": full_sha,
+            "branch": plan["branch"],
+            "issue": plan["issue"],
+            "pr": plan["pr"],
             "created_at": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         })
         save_managed_worktrees(common_dir, entries)
@@ -284,6 +396,11 @@ def execute_dispatch(
 
     cmux_res = cmux_runner(plan["command"], capture_output=True, text=True)
     if cmux_res.returncode != 0:
+        if created_wt is not None:
+            try:
+                cleanup_managed_worktrees(repo, target_path=created_wt, runner=runner)
+            except (OSError, ValueError):
+                pass
         raise RuntimeError(f"cmux dispatch failed (exit {cmux_res.returncode}): {cmux_res.stderr.strip()}")
     return {
         **plan,
@@ -351,6 +468,9 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Opt-in cmux cross-agent review dispatcher (dry-run default).")
     parser.add_argument("--repo", type=pathlib.Path, default=pathlib.Path.cwd())
     parser.add_argument("--head-sha", help="Commit ref/SHA to verify and pin the independent review to")
+    parser.add_argument("--issue", help="Optional issue/plan reference (#N, owner/repo#N, URL, or Linear key) for /review-plan")
+    parser.add_argument("--pr", help="Optional pull request reference (#N or URL) for /review-plan")
+    parser.add_argument("--branch", help="Optional branch name containing --head-sha (auto-detected from --repo when omitted)")
     parser.add_argument("--handoff", type=pathlib.Path)
     parser.add_argument("--reviewer-cmd", default="claude")
     parser.add_argument("--worktree-root", type=pathlib.Path, help="Optional directory for managed detached review worktrees")
@@ -383,6 +503,9 @@ def main(argv: list[str] | None = None) -> int:
                 target_surface=args.target_surface,
                 surface_cwd=args.surface_cwd,
                 worktree_root=args.worktree_root,
+                issue=args.issue,
+                pr=args.pr,
+                branch=args.branch,
             )
             print(json.dumps({"mode": "dry-run", **plan}, indent=2))
             return 0
@@ -395,6 +518,9 @@ def main(argv: list[str] | None = None) -> int:
             target_surface=args.target_surface,
             surface_cwd=args.surface_cwd,
             worktree_root=args.worktree_root,
+            issue=args.issue,
+            pr=args.pr,
+            branch=args.branch,
         )
         print(json.dumps({"mode": "executed", **res}, indent=2))
         return 0

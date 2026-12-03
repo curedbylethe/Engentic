@@ -182,6 +182,116 @@ class TestCmuxAdapter(unittest.TestCase):
             self.assertFalse(st["is_submodule"])
             self.assertTrue(st["dot_worktrees_ignored"])
 
+    def test_detached_worktree_dispatch_carries_review_plan_and_pr_context_and_validates_branch(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = pathlib.Path(td)
+            repo = root / "repo"
+            sha_a, sha_b = _init_repo_with_commits(repo)
+            subprocess.run(["git", "remote", "add", "origin", "git@github.com:curedbylethe/demo.git"], cwd=repo, check=True)
+            subprocess.run(["git", "checkout", "-q", "-b", "fix/review-compat"], cwd=repo, check=True)
+            # Create a sibling unrelated branch that diverges from sha_b
+            subprocess.run(["git", "checkout", "-q", "-b", "feat/other", sha_a], cwd=repo, check=True)
+            (repo / "other.py").write_text("X = 1\n", encoding="utf-8")
+            subprocess.run(["git", "add", "other.py"], cwd=repo, check=True)
+            subprocess.run(["git", "commit", "-q", "-m", "other commit"], cwd=repo, check=True)
+            subprocess.run(["git", "checkout", "-q", "fix/review-compat"], cwd=repo, check=True)
+
+            # Auto-detects current branch when sha_a is an ancestor of current branch
+            auto_plan = cmux_mod.build_dispatch_plan(repo, sha_a, None, "claude")
+            self.assertEqual(auto_plan["branch"], "fix/review-compat")
+            self.assertIn("branch fix/review-compat", auto_plan["handoff_message"])
+            self.assertIn("detached", auto_plan["handoff_message"].lower())
+
+            # Explicit issue, PR, and branch are preserved in plan and prompt
+            plan = cmux_mod.build_dispatch_plan(
+                repo,
+                sha_b,
+                None,
+                "claude",
+                issue="#14",
+                pr="#14",
+                branch="fix/review-compat",
+            )
+            self.assertEqual(plan["issue"], "#14")
+            self.assertEqual(plan["pr"], "#14")
+            self.assertEqual(plan["branch"], "fix/review-compat")
+            self.assertIn("issue #14", plan["handoff_message"])
+            self.assertIn("PR #14", plan["handoff_message"])
+            self.assertIn("branch fix/review-compat", plan["handoff_message"])
+            self.assertIn(sha_b, plan["handoff_message"])
+
+            # Rejects explicit branch that does not contain target commit (sha_b is not in feat/other)
+            with self.assertRaises(ValueError):
+                cmux_mod.build_dispatch_plan(repo, sha_b, None, "claude", branch="feat/other")
+
+            # Rejects nonexistent explicit branch
+            with self.assertRaises(ValueError):
+                cmux_mod.build_dispatch_plan(repo, sha_b, None, "claude", branch="no-such-branch")
+
+            # Execute in detached worktree: git branch --show-current is empty, yet resolve-plan --branch resolves plan
+            plan_root = root / "plans"
+            plan_dir = plan_root / "github.com" / "curedbylethe" / "demo" / "PR-14"
+            plan_dir.mkdir(parents=True)
+            (plan_dir / "README.md").write_text("Repo: git@github.com:curedbylethe/demo.git\nIssue: #14\nPR: #14\n", encoding="utf-8")
+            (plan_dir / "BRANCH").write_text("fix/review-compat\n", encoding="utf-8")
+
+            def fake_cmux(cmd, capture_output=True, text=True):
+                return subprocess.CompletedProcess(cmd, 0, stdout="ok\n", stderr="")
+
+            res = cmux_mod.execute_dispatch(
+                repo,
+                sha_b,
+                None,
+                "claude",
+                issue="#14",
+                pr="#14",
+                branch="fix/review-compat",
+                cmux_runner=fake_cmux,
+                check_cmux_binary=False,
+            )
+            wt = pathlib.Path(res["review_worktree"])
+            cur_br = subprocess.run(["git", "branch", "--show-current"], cwd=wt, capture_output=True, text=True, check=True).stdout.strip()
+            self.assertEqual(cur_br, "")
+
+            # Running validate-workflow.py resolve-plan from the detached worktree using dispatched branch succeeds
+            vw_res = subprocess.run(
+                [
+                    "python3",
+                    str(REPO / "scripts" / "validate-workflow.py"),
+                    "resolve-plan",
+                    "--plan-root",
+                    str(plan_root),
+                    "--remote",
+                    "git@github.com:curedbylethe/demo.git",
+                    "--branch",
+                    res["branch"],
+                ],
+                cwd=wt,
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(vw_res.returncode, 0, vw_res.stderr)
+            self.assertIn(str(plan_dir), vw_res.stdout)
+
+            # Cleanup after failed cmux launch removes freshly created worktree
+            def failing_cmux(cmd, capture_output=True, text=True):
+                return subprocess.CompletedProcess(cmd, 1, stdout="", stderr="cmux unavailable")
+
+            with self.assertRaises(RuntimeError):
+                cmux_mod.execute_dispatch(
+                    repo,
+                    sha_a,
+                    None,
+                    "claude",
+                    cmux_runner=failing_cmux,
+                    check_cmux_binary=False,
+                )
+            # Only the first successful worktree remains registered
+            common_dir = cmux_mod._resolve_git_dir(repo, "--git-common-dir")
+            self.assertEqual(len(cmux_mod.load_managed_worktrees(common_dir)), 1)
+            cmux_mod.cleanup_managed_worktrees(repo, cleanup_all=True)
+
 
 if __name__ == "__main__":
     unittest.main()

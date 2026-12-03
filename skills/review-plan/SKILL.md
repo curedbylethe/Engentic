@@ -31,7 +31,7 @@ The smallest fix that works wins; prefer fixes that delete code.
 
 ## Arguments
 
-All optional, in any order: an issue reference (`#123`, `owner/repo#123`, or a legacy Linear key such as `CUR-42`) and a pull request (`#N` or URL). Anything else in the prompt is context for the review, not an argument.
+All optional, in any order: an issue reference (`#123`, `owner/repo#123`, issue URL, or a legacy Linear key such as `CUR-42`), a pull request (`PR #N` or URL), and—for revision-pinned detached worktrees such as `adapters/cmux/dispatch-review.py`—a target branch (`branch <name>`) and pinned commit (`commit <full-sha>`). Anything else in the prompt is context for the review, not an argument.
 
 ## Step 0 — Orientation
 
@@ -47,18 +47,20 @@ The verification surface this review judges against is whatever the repository d
 ## Step 1 — Resolve the plan
 
 - Reference given → resolve the canonical namespaced plan directory (or matching legacy flat plan) via `WORKFLOW.md` section 3 (`scripts/validate-workflow.py resolve-plan`). If it does not exist, stop and tell the user to run `/plan-from-issue` first.
-- No reference → infer from the current branch: match `git branch --show-current` against each plan directory's `BRANCH` file (else a branch named in its `README.md` or `DEPENDENCIES.md`) under the canonical repository namespace and matching legacy flat plans, requiring `Repo:` to normalize to the exact same canonical identity as `git remote get-url origin`. Exactly one match: use it. Zero or several: list the plan directories and ask.
-- The review target is the current branch. If the plan records a different branch, stop and ask — the implementation may live elsewhere.
-- If the branch adds nothing — no commits past the merge-base and no uncommitted change — report that and stop. Do not write an empty report.
+- No reference → determine the target branch: `git branch --show-current`, or when `HEAD` is detached (e.g. a revision-pinned review worktree), the explicit `branch <name>` from the prompt/dispatch context (else the head branch of an explicit PR argument via `WORKFLOW.md` section 2). Resolve the plan directory via `scripts/validate-workflow.py resolve-plan --remote "$(git remote get-url origin)" --branch <branch>` (matching each plan directory's `BRANCH` file under the canonical repository namespace and matching legacy flat plans, requiring `Repo:` to normalize to the exact same canonical identity as `origin`). Exactly one match: use it. Zero, several, or detached `HEAD` with no issue, no branch, and no PR: list the plan directories and ask.
+- Target checkout check:
+  - On an attached branch: if the plan records a different `BRANCH`, stop and ask — the implementation may live elsewhere.
+  - On a detached `HEAD` (revision-pinned worktree): do not stop merely because `git branch --show-current` is empty. Verify that `HEAD` equals any requested pinned `commit <full-sha>` and is reachable from the plan's recorded branch or PR head (`git merge-base --is-ancestor HEAD <branch-or-pr-head>`); if `HEAD` does not match the requested commit or is unrelated to the plan's branch/PR, stop and ask.
+- If `HEAD` adds nothing — no commits past `git merge-base HEAD <default-branch>` and no uncommitted change — report that and stop. Do not write an empty report.
 
 ## Step 2 — Establish the scope
 
-The review target is the plan's whole implementation on the current branch as a reviewer sees it:
+The review target is the plan's whole implementation at `HEAD` (on the current branch or revision-pinned detached worktree) as a reviewer sees it:
 
-- Base: merge-base of the current branch and the default branch (`git symbolic-ref refs/remotes/origin/HEAD`, fallback `main`).
-- Scope: every commit the branch adds above that base, plus the working tree including untracked files. Name anything uncommitted in the report; the implementation may be mid-flight.
+- Base: `git merge-base HEAD <default-branch>` (where `<default-branch>` is `git symbolic-ref refs/remotes/origin/HEAD`, fallback `main`).
+- Scope: every commit in `<base>..HEAD`, plus the working tree including untracked files. Name anything uncommitted in the report; the implementation may be mid-flight.
 - Expected files: the union of the file-ownership lists in the plan's `README.md` and stage files. A touched file outside that union is a finding candidate, not automatically a problem — check whether a recorded deviation or a "must not do" section covers it.
-- Reviewed head: the pull request's head commit (`WORKFLOW.md` section 2, "Find the open PR"), full SHA. With no open PR, `git rev-parse HEAD`. It must equal the local `HEAD`; if the branch is unpushed or stale, stop and ask. Every finding is anchored to this SHA.
+- Open PR and reviewed head: resolve the open PR from (1) an explicit PR argument, else (2) the plan `README.md` `PR:` header, else (3) the target branch (attached `git branch --show-current`, or in a detached worktree the explicit branch or plan `BRANCH` file) via `WORKFLOW.md` section 2 ("Find the open PR"). With no open PR, the reviewed head is `git rev-parse HEAD`. With an open PR: on an attached branch, local `HEAD` must equal the PR's `headRefOid` (otherwise stop and ask). In a revision-pinned detached worktree, `HEAD` is the reviewed head; verify `HEAD` equals `headRefOid` or is an ancestor of `headRefOid` matching the explicitly pinned commit (if the PR moved ahead, anchor all findings, permalinks, and the review marker to `HEAD` and state in the report/comment that the review covers `HEAD` while the PR is at `headRefOid`; if `HEAD` is unpushed or divergent, stop and ask). Every finding is anchored to this reviewed SHA.
 - A prior review exists (a `REVIEW-*.md` in the plan directory, or a comment ending in a `plan-review` marker on the PR): read it. Status each earlier finding first — fixed in `<sha>`, still open, or withdrawn. On subsequent review rounds, focus new review effort on `<previous head>..<head>`, **regressions introduced by the fixes**, **affected callers/consumers**, and **previously unresolved findings** — while avoiding re-raising already-closed findings or flagging untouched, unrelated legacy code. The criteria matrix and the verdict still cover the whole branch.
 
 Read the plan directory in full: `README.md` (criteria→stages map, expected commits, verification surface), every stage file (scope, acceptance criteria covered, dependencies, verification, must-not-do, definition of done), `GAPS.md`, `OPEN-QUESTIONS.md`, and `DEPENDENCIES.md` when present.
@@ -125,7 +127,7 @@ This file is local: it may name local paths and plan ids.
 
 The file stays local. The pull request gets its own comment, written for a reader who has the repository on the forge and nothing else (`WORKFLOW.md` section 6).
 
-1. Find the PR through the adapter. No open PR: skip this step and say so in Step 8. Several: ask. If its head is not the local `HEAD`, stop and ask. Fetch the head once more just before posting; if the PR moved since the review began, re-review, or say in the comment which commit the review covers.
+1. Find the PR through the adapter using the Step 2 resolution order (explicit PR argument, plan `PR:` header, or target branch — including the explicit/plan branch when running in a detached worktree). No open PR: skip this step and say so in Step 8. Several: ask. On an attached branch, if the PR head is not local `HEAD`, stop and ask. Fetch the PR head once more just before posting; if the PR moved since the review began (or ahead of a revision-pinned detached `HEAD`), re-review, or state in the comment which exact commit SHA the review covers.
 2. Read what is already there (the adapter's "View a PR with comments and reviews"). Earlier plan reviews end in a `plan-review` marker (`WORKFLOW.md` section 7).
 3. Write the body to a scratch file, lint it (`WORKFLOW.md` section 6), and post it with the adapter's "Post a review comment". It is always a plain comment: never an approval or a request for changes unless the user asked.
 
