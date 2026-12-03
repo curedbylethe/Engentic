@@ -117,6 +117,7 @@ def plan_install(
     )
 
     desired = _desired_symlinks(home, harnesses, repo_root)
+    desired_paths = {item["path"] for item in desired}
     create_symlinks: list[dict[str, str]] = []
     update_symlinks: list[dict[str, str]] = []
     collisions: list[dict[str, str]] = []
@@ -144,6 +145,14 @@ def plan_install(
         else:
             create_symlinks.append(item)
 
+    # Do not prune broken managed symlinks that are being re-linked by this install
+    remove_broken_symlinks = [
+        sym for sym in rule_plan["remove_broken_symlinks"] if sym["path"] not in desired_paths
+    ]
+    managed_broken_symlinks = [
+        sym for sym in rule_plan["managed_broken_symlinks"] if sym["path"] not in desired_paths
+    ]
+
     opt_in_hooks: list[dict[str, str]] = []
     if with_hooks:
         resolved_repo = repo_root.resolve()
@@ -165,8 +174,8 @@ def plan_install(
         "update_symlinks": update_symlinks,
         "already_linked_count": len(already_linked),
         "collisions": collisions,
-        "remove_broken_symlinks": rule_plan["remove_broken_symlinks"],
-        "managed_broken_symlinks": rule_plan["managed_broken_symlinks"],
+        "remove_broken_symlinks": remove_broken_symlinks,
+        "managed_broken_symlinks": managed_broken_symlinks,
         "foreign_broken_symlinks": rule_plan["foreign_broken_symlinks"],
         "opt_in_hooks": opt_in_hooks,
     }
@@ -258,6 +267,14 @@ def apply_install(
     # TOCTOU verification before backup/mutation
     for item in staged_writes:
         sa._verify_unchanged_before_write(item["target"], item["existed"], item["expected_before_sha"])
+    for sym in plan["update_symlinks"]:
+        p = pathlib.Path(sym["path"])
+        if not p.is_symlink() or os.readlink(p) != sym["previous_target"]:
+            raise RuntimeError(f"Symlink target changed between planning and mutation: {p}")
+    for sym in plan["create_symlinks"]:
+        p = pathlib.Path(sym["path"])
+        if p.exists() or p.is_symlink():
+            raise RuntimeError(f"Symlink path appeared between planning and mutation: {p}")
 
     ts, bdir, files_dir = sa._create_backup_dir(backup_root)
     manifest: dict[str, Any] = {
@@ -266,8 +283,7 @@ def apply_install(
         "operation": "install",
         "status": "in_progress",
         "files": [],
-        "created_symlinks": [],
-        "removed_symlinks": [],
+        "symlinks": [],
         "ownership_backup": None,
     }
     if own_path.is_file():
@@ -301,29 +317,38 @@ def apply_install(
             rec["sha256_before"] = sa._sha256_file(target)
         manifest["files"].append(rec)
 
-    for sym in plan["create_symlinks"]:
-        manifest["created_symlinks"].append({
-            "path": sym["path"],
-            "link_target": sym["link_target"],
-            "created": False,
-        })
+    update_records: list[tuple[dict[str, Any], dict[str, str]]] = []
     for sym in plan["update_symlinks"]:
-        manifest["removed_symlinks"].append({
+        srec = {
             "path": sym["path"],
-            "link_target": sym["previous_target"],
-            "removed": False,
-        })
-        manifest["created_symlinks"].append({
+            "before_target": sym["previous_target"],
+            "after_target": sym["link_target"],
+            "applied": False,
+        }
+        manifest["symlinks"].append(srec)
+        update_records.append((srec, sym))
+
+    create_records: list[tuple[dict[str, Any], dict[str, str]]] = []
+    for sym in plan["create_symlinks"]:
+        srec = {
             "path": sym["path"],
-            "link_target": sym["link_target"],
-            "created": False,
-        })
+            "before_target": None,
+            "after_target": sym["link_target"],
+            "applied": False,
+        }
+        manifest["symlinks"].append(srec)
+        create_records.append((srec, sym))
+
+    remove_records: list[tuple[dict[str, Any], dict[str, str]]] = []
     for sym in plan["remove_broken_symlinks"]:
-        manifest["removed_symlinks"].append({
+        srec = {
             "path": sym["path"],
-            "link_target": sym["link_target"],
-            "removed": False,
-        })
+            "before_target": sym["link_target"],
+            "after_target": None,
+            "applied": False,
+        }
+        manifest["symlinks"].append(srec)
+        remove_records.append((srec, sym))
 
     manifest_path = bdir / "manifest.json"
     sa._write_manifest(manifest_path, manifest)
@@ -347,14 +372,15 @@ def apply_install(
             "file_sha256": actual_after,
         }
 
-    # 2. Update owned symlinks
+    # 2. Update owned symlinks atomically
     updated_count = 0
-    for sym in plan["update_symlinks"]:
+    for srec, sym in update_records:
         p = pathlib.Path(sym["path"])
-        if p.is_symlink():
-            p.unlink()
-        p.parent.mkdir(parents=True, exist_ok=True)
-        p.symlink_to(sym["link_target"])
+        if not p.is_symlink() or os.readlink(p) != sym["previous_target"]:
+            raise RuntimeError(f"Symlink target changed before update: {p}")
+        sa._atomic_symlink_replace(p, sym["link_target"])
+        srec["applied"] = True
+        sa._write_manifest(manifest_path, manifest)
         ownership["managed_symlinks"][sym["path"]] = {
             "harness": sym["harness"],
             "kind": sym["kind"],
@@ -364,10 +390,12 @@ def apply_install(
 
     # 3. Create new symlinks
     created_count = 0
-    for sym in plan["create_symlinks"]:
+    for srec, sym in create_records:
         p = pathlib.Path(sym["path"])
         p.parent.mkdir(parents=True, exist_ok=True)
         p.symlink_to(sym["link_target"])
+        srec["applied"] = True
+        sa._write_manifest(manifest_path, manifest)
         ownership["managed_symlinks"][sym["path"]] = {
             "harness": sym["harness"],
             "kind": sym["kind"],
@@ -375,20 +403,16 @@ def apply_install(
         }
         created_count += 1
 
-    for entry in manifest["created_symlinks"]:
-        entry["created"] = True
-
-    # 4. Prune explicitly requested managed broken symlinks
+    # 4. Prune explicitly requested managed broken symlinks not covered by desired links
     removed_broken = 0
-    for sym in plan["remove_broken_symlinks"]:
+    for srec, sym in remove_records:
         p = pathlib.Path(sym["path"])
         if p.is_symlink() and not p.exists():
             p.unlink()
             removed_broken += 1
+        srec["applied"] = True
         ownership["managed_symlinks"].pop(str(p), None)
-
-    for entry in manifest["removed_symlinks"]:
-        entry["removed"] = True
+        sa._write_manifest(manifest_path, manifest)
 
     # Ensure already-linked entries pointing to this repo are recorded in ownership
     for item in missing_ownership_links:
@@ -423,47 +447,9 @@ def apply_uninstall(
     only: list[str] | None = None,
     ownership_path: pathlib.Path | None = None,
 ) -> dict[str, Any]:
-    """Uninstall managed rule blocks and owned symlinks (shared assets removed when no harness remains)."""
+    """Uninstall managed rule blocks and owned symlinks (shared assets removed only when no harness remains)."""
     own_path = ownership_path or sa.default_ownership_path(home)
-    harnesses = sa.normalize_harnesses(only)
-    ownership = sa.load_ownership_manifest(own_path)
-
-    # Determine whether all managed harnesses are being uninstalled
-    remaining_harnesses = {
-        meta.get("harness")
-        for meta in ownership.get("managed_files", {}).values()
-        if meta.get("harness") in sa.HARNESS_RULE_RELPATHS
-    } | {
-        meta.get("harness")
-        for meta in ownership.get("managed_symlinks", {}).values()
-        if meta.get("harness") in sa.HARNESS_RULE_RELPATHS
-    }
-    remove_shared_assets = not (remaining_harnesses - set(harnesses))
-
-    if only is None or remove_shared_assets:
-        # sa.apply_uninstall removes shared symlinks automatically because harness=="shared"
-        # is not in HARNESS_RULE_RELPATHS (so it is included in removal).
-        return sa.apply_uninstall(home, backup_root, only=harnesses, ownership_path=own_path)
-
-    # Partial uninstall (--only subset while other harnesses remain installed):
-    # keep shared assets intact by filtering managed_symlinks temporarily.
-    saved_shared = {
-        k: v
-        for k, v in ownership.get("managed_symlinks", {}).items()
-        if v.get("harness") == "shared"
-    }
-    if saved_shared:
-        for k in saved_shared:
-            ownership["managed_symlinks"].pop(k, None)
-        sa.save_ownership_manifest(own_path, ownership)
-    try:
-        res = sa.apply_uninstall(home, backup_root, only=harnesses, ownership_path=own_path)
-    finally:
-        if saved_shared:
-            post = sa.load_ownership_manifest(own_path)
-            post["managed_symlinks"].update(saved_shared)
-            sa.save_ownership_manifest(own_path, post)
-    return res
+    return sa.apply_uninstall(home, backup_root, only=only, ownership_path=own_path)
 
 
 def run_doctor(
@@ -503,10 +489,12 @@ def run_doctor(
 
     # 1. Check managed rule blocks
     managed_files = ownership.get("managed_files", {})
+    checked_managed_files = 0
     for raw_path, meta in sorted(managed_files.items()):
         harness = meta.get("harness", "")
         if harness and harness not in harnesses:
             continue
+        checked_managed_files += 1
         p = pathlib.Path(raw_path)
         if not p.is_file() or p.is_symlink():
             checks.append({
@@ -537,13 +525,18 @@ def run_doctor(
                 "detail": f"{p} ({harness}) managed block intact.",
             })
 
-    # 2. Check managed skill & asset symlinks (detects moved/deleted checkout)
+    # 2. Check managed skill & asset symlinks (detects moved/deleted checkout or target drift)
     managed_links = ownership.get("managed_symlinks", {})
+    checked_managed_links = 0
+    checked_harness_links = 0
     broken_managed = 0
     for raw_path, meta in sorted(managed_links.items()):
         harness = meta.get("harness", "")
         if harness in sa.HARNESS_RULE_RELPATHS and harness not in harnesses:
             continue
+        checked_managed_links += 1
+        if harness in harnesses:
+            checked_harness_links += 1
         p = pathlib.Path(raw_path)
         if not p.is_symlink():
             checks.append({
@@ -553,14 +546,26 @@ def run_doctor(
             })
             broken_managed += 1
             continue
-        target = pathlib.Path(os.readlink(p))
+        actual_target = os.readlink(p)
+        expected_target = meta.get("link_target")
         if not p.exists():
             checks.append({
                 "severity": "FAIL",
                 "check": "broken-managed-symlink",
                 "detail": (
-                    f"Managed symlink {p} -> {target} is broken (checkout moved or deleted). "
+                    f"Managed symlink {p} -> {actual_target} is broken (checkout moved or deleted). "
                     "Re-run './install.sh --apply' from the active agent-kit checkout or './install.sh --uninstall'."
+                ),
+            })
+            broken_managed += 1
+            continue
+        if expected_target is not None and actual_target != expected_target:
+            checks.append({
+                "severity": "FAIL",
+                "check": "managed-symlink-drift",
+                "detail": (
+                    f"Managed symlink {p} points to {actual_target!r}, expected {expected_target!r}. "
+                    "Re-run './install.sh --apply' or reconcile ownership."
                 ),
             })
             broken_managed += 1
@@ -573,11 +578,18 @@ def run_doctor(
             })
             broken_managed += 1
 
-    if managed_links and broken_managed == 0:
+    if only is not None and checked_managed_files == 0 and checked_harness_links == 0:
+        checks.append({
+            "severity": "FAIL",
+            "check": "harness-not-installed",
+            "detail": f"No managed files or skill links tracked for {', '.join(harnesses)}. Run './install.sh --apply'.",
+        })
+
+    if checked_managed_links > 0 and broken_managed == 0:
         checks.append({
             "severity": "PASS",
             "check": "managed-symlinks",
-            "detail": f"All managed skill and shared asset symlinks resolve cleanly ({len(managed_links)} tracked).",
+            "detail": f"All managed skill and shared asset symlinks resolve cleanly ({checked_managed_links} checked).",
         })
 
     # 3. Verify shared contracts and validator resolvability from any working directory

@@ -148,6 +148,183 @@ class TestInstaller(unittest.TestCase):
             self.assertEqual(data["harnesses"], ["codex"])
             self.assertFalse((home / ".codex").exists())
 
+    def test_rollback_of_replaced_managed_symlinks_restores_previous_targets(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = pathlib.Path(td)
+            repo_a = root / "checkout-a"
+            repo_b = root / "checkout-b"
+            for repo_copy in (repo_a, repo_b):
+                for sub in ("rules", "contracts", "scripts", "schemas"):
+                    shutil.copytree(REPO / sub, repo_copy / sub)
+                (repo_copy / "skills" / "quick-task").mkdir(parents=True)
+                shutil.copy2(
+                    REPO / "skills" / "quick-task" / "SKILL.md",
+                    repo_copy / "skills" / "quick-task" / "SKILL.md",
+                )
+
+            home = root / "home"
+            backups = home / ".agents" / "backups"
+
+            # Initial install from checkout A
+            inst.apply_install(home, backups, repo_root=repo_a, only=["codex"])
+            skill_link = home / ".agents" / "skills" / "quick-task"
+            asset_link = home / ".agents" / "agent-kit" / "contracts"
+            self.assertEqual(os.readlink(skill_link), str((repo_a / "skills" / "quick-task").resolve()))
+            self.assertEqual(os.readlink(asset_link), str((repo_a / "contracts").resolve()))
+
+            # Re-install from checkout B replaces managed symlinks
+            upd = inst.apply_install(home, backups, repo_root=repo_b, only=["codex"])
+            self.assertGreater(upd["updated_symlinks"], 0)
+            self.assertEqual(os.readlink(skill_link), str((repo_b / "skills" / "quick-task").resolve()))
+            self.assertEqual(os.readlink(asset_link), str((repo_b / "contracts").resolve()))
+
+            # Manifest records one before/after transaction per symlink path
+            manifest = json.loads(pathlib.Path(upd["manifest_path"]).read_text(encoding="utf-8"))
+            self.assertIn("symlinks", manifest)
+            paths = [s["path"] for s in manifest["symlinks"]]
+            self.assertEqual(len(paths), len(set(paths)))
+            skill_rec = next(s for s in manifest["symlinks"] if s["path"] == str(skill_link))
+            self.assertEqual(skill_rec["before_target"], str((repo_a / "skills" / "quick-task").resolve()))
+            self.assertEqual(skill_rec["after_target"], str((repo_b / "skills" / "quick-task").resolve()))
+
+            # Rollback WITHOUT --force restores previous targets cleanly
+            rb = sa.rollback_sync(backups, upd["timestamp"])
+            self.assertGreaterEqual(rb["restored_symlinks"], 2)
+            self.assertEqual(rb["removed_created_symlinks"], 0)
+            self.assertTrue(skill_link.is_symlink())
+            self.assertTrue(asset_link.is_symlink())
+            self.assertEqual(os.readlink(skill_link), str((repo_a / "skills" / "quick-task").resolve()))
+            self.assertEqual(os.readlink(asset_link), str((repo_a / "contracts").resolve()))
+            self.assertEqual(inst.run_doctor(home, repo_root=repo_a, only=["codex"])["status"], "ok")
+
+            # Re-apply from checkout B, then simulate a user repointing skill_link to a third directory
+            upd2 = inst.apply_install(home, backups, repo_root=repo_b, only=["codex"])
+            third_dir = root / "third-skill-dir"
+            third_dir.mkdir()
+            skill_link.unlink()
+            skill_link.symlink_to(third_dir)
+
+            # Without --force, rollback refuses to overwrite post-install manual change
+            with self.assertRaises(ValueError):
+                sa.rollback_sync(backups, upd2["timestamp"])
+            self.assertEqual(os.readlink(skill_link), str(third_dir))
+
+            # With --force, rollback restores symlink pointing to directory (must not fail on is_dir())
+            sa.rollback_sync(backups, upd2["timestamp"], force=True)
+            self.assertEqual(os.readlink(skill_link), str((repo_a / "skills" / "quick-task").resolve()))
+
+    def test_partial_uninstall_preserves_shared_ownership_across_rollback_and_without_temp_mutation(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            home = pathlib.Path(td)
+            backups = home / ".agents" / "backups"
+            own_path = sa.default_ownership_path(home)
+
+            inst.apply_install(home, backups, repo_root=REPO, only=["claude-code", "codex"])
+            before_own = sa.load_ownership_manifest(own_path)
+            shared_before = {
+                k: v for k, v in before_own["managed_symlinks"].items() if v.get("harness") == "shared"
+            }
+            self.assertGreaterEqual(len(shared_before), 4)
+
+            # Intercept save_ownership_manifest on inst.sa to ensure partial uninstall NEVER writes a manifest missing shared links
+            orig_save = inst.sa.save_ownership_manifest
+            observed_saves: list[dict] = []
+
+            def spy_save(path, manifest):
+                if path == own_path:
+                    observed_saves.append(json.loads(json.dumps(manifest)))
+                return orig_save(path, manifest)
+
+            inst.sa.save_ownership_manifest = spy_save
+            try:
+                un = inst.apply_uninstall(home, backups, only=["codex"])
+            finally:
+                inst.sa.save_ownership_manifest = orig_save
+
+            # Exactly one write to own_path, and it retained all shared asset ownership records
+            self.assertEqual(len(observed_saves), 1)
+            for snap in observed_saves:
+                for k, v in shared_before.items():
+                    self.assertEqual(snap["managed_symlinks"].get(k), v)
+
+            # Backup ownership.json also contains full pre-uninstall shared entries
+            man = json.loads(pathlib.Path(un["manifest_path"]).read_text(encoding="utf-8"))
+            bak_own = json.loads(pathlib.Path(man["ownership_backup"]["backup_file"]).read_text(encoding="utf-8"))
+            for k, v in shared_before.items():
+                self.assertEqual(bak_own["managed_symlinks"].get(k), v)
+
+            # Shared assets remain intact for claude-code; doctor passes for claude-code
+            self.assertTrue((home / ".agents" / "agent-kit" / "contracts" / "WORKFLOW.md").is_file())
+            self.assertEqual(inst.run_doctor(home, repo_root=REPO, only=["claude-code"])["status"], "ok")
+
+            # Rollback of partial uninstall restores BOTH codex AND full shared ownership
+            sa.rollback_sync(backups, un["timestamp"])
+            restored_own = sa.load_ownership_manifest(own_path)
+            for k, v in shared_before.items():
+                self.assertEqual(restored_own["managed_symlinks"].get(k), v)
+            self.assertEqual(inst.run_doctor(home, repo_root=REPO, only=["claude-code", "codex"])["status"], "ok")
+
+            # Uninstalling claude-code then codex removes shared assets ONLY when the last harness is uninstalled
+            inst.apply_uninstall(home, backups, only=["claude-code"])
+            self.assertTrue((home / ".agents" / "agent-kit" / "contracts").is_symlink())
+            inst.apply_uninstall(home, backups, only=["codex"])
+            self.assertFalse((home / ".agents" / "agent-kit" / "contracts").exists())
+            self.assertFalse((home / ".agents" / "agent-kit" / "contracts").is_symlink())
+
+    def test_moved_checkout_reinstall_with_prune_managed_broken_keeps_updated_ownership(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = pathlib.Path(td)
+            repo_a = root / "checkout-a"
+            repo_b = root / "checkout-b"
+            for repo_copy in (repo_a, repo_b):
+                for sub in ("rules", "contracts", "scripts", "schemas"):
+                    shutil.copytree(REPO / sub, repo_copy / sub)
+                (repo_copy / "skills" / "quick-task").mkdir(parents=True)
+                shutil.copy2(
+                    REPO / "skills" / "quick-task" / "SKILL.md",
+                    repo_copy / "skills" / "quick-task" / "SKILL.md",
+                )
+
+            home = root / "home"
+            backups = home / ".agents" / "backups"
+            inst.apply_install(home, backups, repo_root=repo_a, only=["codex"])
+            shutil.rmtree(repo_a)
+
+            # Re-install from checkout B with --prune-managed-broken must re-link AND preserve ownership
+            res = inst.apply_install(home, backups, repo_root=repo_b, only=["codex"], prune_managed_broken=True)
+            self.assertGreater(res["updated_symlinks"], 0)
+            self.assertEqual(res["removed_symlinks"], 0)
+            own = sa.load_ownership_manifest(sa.default_ownership_path(home))
+            skill_link = str(home / ".agents" / "skills" / "quick-task")
+            self.assertIn(skill_link, own["managed_symlinks"])
+            self.assertEqual(
+                own["managed_symlinks"][skill_link]["link_target"],
+                str((repo_b / "skills" / "quick-task").resolve()),
+            )
+            self.assertEqual(inst.run_doctor(home, repo_root=repo_b, only=["codex"])["status"], "ok")
+
+    def test_doctor_detects_symlink_target_drift_and_uninstalled_only_harness(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            home = pathlib.Path(td)
+            backups = home / ".agents" / "backups"
+            inst.apply_install(home, backups, repo_root=REPO, only=["codex"])
+
+            # Asking doctor about an uninstalled harness fails instead of false-passing
+            uninstalled_doc = inst.run_doctor(home, repo_root=REPO, only=["claude-code"])
+            self.assertEqual(uninstalled_doc["status"], "fail")
+            self.assertTrue(any(c["check"] == "harness-not-installed" for c in uninstalled_doc["checks"]))
+
+            # Manually repointing a managed symlink to a different valid dir fails with drift check
+            other_dir = home / "other-skill"
+            other_dir.mkdir()
+            (other_dir / "SKILL.md").write_text("---\nname: quick-task\ndescription: x\n---\n", encoding="utf-8")
+            skill_link = home / ".agents" / "skills" / "quick-task"
+            skill_link.unlink()
+            skill_link.symlink_to(other_dir)
+            drift_doc = inst.run_doctor(home, repo_root=REPO, only=["codex"])
+            self.assertEqual(drift_doc["status"], "fail")
+            self.assertTrue(any(c["check"] == "managed-symlink-drift" for c in drift_doc["checks"]))
+
 
 if __name__ == "__main__":
     unittest.main()

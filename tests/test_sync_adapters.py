@@ -321,7 +321,7 @@ class TestSyncAdaptersAndRuntime(unittest.TestCase):
 
             dead.unlink()
             self.assertFalse(dead.is_symlink())
-            self.assertEqual(saved["removed_symlinks"][0]["removed"], False)
+            self.assertEqual(saved["symlinks"][0]["applied"], False)
 
             rolled = sa.rollback_sync(backups, manifests[0].parent.name)
             self.assertEqual(rolled["restored_files"], 1)
@@ -370,6 +370,68 @@ class TestSyncAdaptersAndRuntime(unittest.TestCase):
 
             self.assertEqual(sa.main(["--home", str(home), "--uninstall", "--only", "codex"]), 0)
             self.assertEqual((home / ".codex" / "AGENTS.md").read_text(encoding="utf-8"), "legacy codex\n")
+
+    def test_sync_uninstall_only_preserves_shared_assets_when_other_harness_remains(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            home = pathlib.Path(td)
+            backups = home / ".agents" / "backups"
+            (home / ".claude").mkdir(parents=True)
+            (home / ".codex").mkdir(parents=True)
+            (home / ".claude" / "CLAUDE.md").write_text("claude\n", encoding="utf-8")
+            (home / ".codex" / "AGENTS.md").write_text("codex\n", encoding="utf-8")
+            sa.apply_sync(home, backups, repo_root=REPO, only=["claude-code", "codex"])
+
+            shared_link = home / ".agents" / "agent-kit" / "contracts"
+            shared_link.parent.mkdir(parents=True, exist_ok=True)
+            shared_link.symlink_to(REPO / "contracts")
+            own_path = sa.default_ownership_path(home)
+            own = sa.load_ownership_manifest(own_path)
+            own["managed_symlinks"][str(shared_link)] = {
+                "harness": "shared",
+                "kind": "asset",
+                "link_target": str(REPO / "contracts"),
+            }
+            sa.save_ownership_manifest(own_path, own)
+
+            # Direct sync-adapters partial uninstall for codex must NOT remove shared asset
+            un = sa.apply_uninstall(home, backups, only=["codex"])
+            self.assertEqual(un["removed_symlinks"], 0)
+            self.assertTrue(shared_link.is_symlink())
+            self.assertIn(str(shared_link), sa.load_ownership_manifest(own_path)["managed_symlinks"])
+
+    def test_rollback_supports_legacy_split_removed_and_created_symlink_manifests(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            home = pathlib.Path(td)
+            backups = home / ".agents" / "backups"
+            old_target = home / "old-dir"
+            new_target = home / "new-dir"
+            old_target.mkdir()
+            new_target.mkdir()
+            link = home / ".agents" / "skills" / "quick-task"
+            link.parent.mkdir(parents=True)
+            link.symlink_to(new_target)
+
+            ts = "20260101T000000_000000Z"
+            bdir = backups / ts
+            bdir.mkdir(parents=True)
+            (bdir / "manifest.json").write_text(
+                sa.json.dumps({
+                    "timestamp": ts,
+                    "home": str(home),
+                    "operation": "install",
+                    "status": "completed",
+                    "files": [],
+                    "removed_symlinks": [{"path": str(link), "link_target": str(old_target), "removed": True}],
+                    "created_symlinks": [{"path": str(link), "link_target": str(new_target), "created": True}],
+                }),
+                encoding="utf-8",
+            )
+
+            rb = sa.rollback_sync(backups, ts)
+            self.assertEqual(rb["restored_symlinks"], 1)
+            self.assertEqual(rb["removed_created_symlinks"], 0)
+            self.assertTrue(link.is_symlink())
+            self.assertEqual(os.readlink(link), str(old_target))
 
     def test_per_harness_runtime_telemetry_summaries(self) -> None:
         c = mhr.summarize_claude_usage([{"input_tokens": 100, "cache_creation_input_tokens": 200, "cache_read_input_tokens": 700}])

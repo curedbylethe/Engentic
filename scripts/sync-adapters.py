@@ -24,6 +24,7 @@ import pathlib
 import shutil
 import sys
 import tempfile
+import uuid
 from typing import Any
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -100,6 +101,47 @@ def _atomic_write_bytes(target: pathlib.Path, data: bytes, mode_source: pathlib.
             except OSError:
                 pass
         raise
+
+
+def _is_real_dir(path: pathlib.Path) -> bool:
+    """Return True only for an actual directory, never for a symlink pointing to a directory."""
+    return path.is_dir() and not path.is_symlink()
+
+
+def _atomic_symlink_replace(target: pathlib.Path, link_target: str) -> None:
+    """Atomically create or replace a symlink using a sibling temp symlink and os.replace."""
+    target.parent.mkdir(parents=True, exist_ok=True)
+    tmp_path = target.parent / f".{target.name}.{os.getpid()}.{uuid.uuid4().hex[:8]}.tmp"
+    try:
+        os.symlink(link_target, tmp_path)
+        os.replace(tmp_path, target)
+    except BaseException:
+        if tmp_path.is_symlink() or tmp_path.exists():
+            try:
+                tmp_path.unlink()
+            except OSError:
+                pass
+        raise
+
+
+def _should_include_shared_symlinks(
+    ownership: dict[str, Any],
+    selected_harnesses: list[str],
+    only: list[str] | None,
+) -> bool:
+    """Include harness=='shared' symlinks only on full uninstall or when removing the last installed harness."""
+    if only is None:
+        return True
+    installed_harnesses = {
+        meta.get("harness")
+        for meta in ownership.get("managed_files", {}).values()
+        if meta.get("harness") in HARNESS_RULE_RELPATHS
+    } | {
+        meta.get("harness")
+        for meta in ownership.get("managed_symlinks", {}).values()
+        if meta.get("harness") in HARNESS_RULE_RELPATHS
+    }
+    return not (installed_harnesses - set(selected_harnesses))
 
 
 def assemble_rules(repo_root: pathlib.Path = REPO_ROOT) -> str:
@@ -514,8 +556,7 @@ def apply_sync(
         "operation": "sync",
         "status": "in_progress",
         "files": [],
-        "removed_symlinks": [],
-        "created_symlinks": [],
+        "symlinks": [],
         "ownership_backup": None,
     }
 
@@ -553,10 +594,11 @@ def apply_sync(
         manifest["files"].append(rec)
 
     for sym in plan["remove_broken_symlinks"]:
-        manifest["removed_symlinks"].append({
+        manifest["symlinks"].append({
             "path": sym["path"],
-            "link_target": sym["link_target"],
-            "removed": False,
+            "before_target": sym["link_target"],
+            "after_target": None,
+            "applied": False,
         })
 
     manifest_path = bdir / "manifest.json"
@@ -580,11 +622,11 @@ def apply_sync(
             "file_sha256": actual_after,
         }
 
-    for sym in manifest["removed_symlinks"]:
+    for sym in manifest["symlinks"]:
         p = pathlib.Path(sym["path"])
         if p.is_symlink() and not p.exists():
             p.unlink()
-        sym["removed"] = True
+        sym["applied"] = True
         ownership["managed_symlinks"].pop(str(p), None)
         _write_manifest(manifest_path, manifest)
 
@@ -597,7 +639,7 @@ def apply_sync(
         "timestamp": ts,
         "manifest_path": str(manifest_path),
         "applied_files": sum(1 for r in manifest["files"] if r.get("applied")),
-        "removed_symlinks": sum(1 for s in manifest["removed_symlinks"] if s.get("removed")),
+        "removed_symlinks": sum(1 for s in manifest["symlinks"] if s.get("applied") and s.get("after_target") is None),
         "foreign_broken_symlinks": plan["foreign_broken_symlinks"],
         "managed_broken_symlinks": [] if prune_managed_broken else plan["managed_broken_symlinks"],
     }
@@ -668,14 +710,29 @@ def plan_uninstall(
             "diff": build_unified_diff(target, current, "" if delete_file else remaining, full_diff=full_diff),
         })
 
+    include_shared = _should_include_shared_symlinks(ownership, harnesses, only)
     remove_symlinks: list[dict[str, str]] = []
     skipped_symlinks: list[dict[str, str]] = []
+    prune_stale_symlinks: list[dict[str, str]] = []
     for raw_path, meta in sorted(ownership.get("managed_symlinks", {}).items()):
         harness = meta.get("harness")
+        if harness == "shared" and not include_shared:
+            continue
         if harness and harness in HARNESS_RULE_RELPATHS and harness not in harnesses:
             continue
         p = pathlib.Path(raw_path)
         if not p.is_symlink():
+            if not p.exists():
+                prune_stale_symlinks.append({
+                    "path": raw_path,
+                    "link_target": str(meta.get("link_target") or ""),
+                    "kind": meta.get("kind", "symlink"),
+                })
+            else:
+                skipped_symlinks.append({
+                    "path": raw_path,
+                    "reason": "path is no longer a symlink",
+                })
             continue
         actual_target = os.readlink(p)
         expected_target = meta.get("link_target")
@@ -693,9 +750,11 @@ def plan_uninstall(
 
     return {
         "harnesses": harnesses,
+        "include_shared": include_shared,
         "ownership_path": str(own_path),
         "file_actions": file_actions,
         "remove_symlinks": remove_symlinks,
+        "prune_stale_symlinks": prune_stale_symlinks,
         "skipped_symlinks": skipped_symlinks,
     }
 
@@ -718,7 +777,7 @@ def apply_uninstall(
         if not os.access(p.parent, os.W_OK):
             raise PermissionError(f"Symlink parent directory is not writable: {p.parent}")
 
-    if not plan["file_actions"] and not plan["remove_symlinks"]:
+    if not plan["file_actions"] and not plan["remove_symlinks"] and not plan["prune_stale_symlinks"]:
         return {
             "timestamp": None,
             "manifest_path": None,
@@ -737,8 +796,7 @@ def apply_uninstall(
         "operation": "uninstall",
         "status": "in_progress",
         "files": [],
-        "removed_symlinks": [],
-        "created_symlinks": [],
+        "symlinks": [],
         "ownership_backup": None,
     }
     if own_path.is_file():
@@ -749,6 +807,11 @@ def apply_uninstall(
             "existed": True,
             "backup_file": str(own_bak),
             "sha256_before": _sha256_file(own_path),
+        }
+    else:
+        manifest["ownership_backup"] = {
+            "target": str(own_path),
+            "existed": False,
         }
 
     for idx, act in enumerate(plan["file_actions"]):
@@ -766,10 +829,11 @@ def apply_uninstall(
         })
 
     for sym in plan["remove_symlinks"]:
-        manifest["removed_symlinks"].append({
+        manifest["symlinks"].append({
             "path": sym["path"],
-            "link_target": sym["link_target"],
-            "removed": False,
+            "before_target": sym["link_target"],
+            "after_target": None,
+            "applied": False,
         })
 
     manifest_path = bdir / "manifest.json"
@@ -793,13 +857,16 @@ def apply_uninstall(
         ownership["managed_files"].pop(str(target), None)
         _write_manifest(manifest_path, manifest)
 
-    for sym in manifest["removed_symlinks"]:
+    for sym in manifest["symlinks"]:
         p = pathlib.Path(sym["path"])
-        if p.is_symlink() and os.readlink(p) == sym["link_target"]:
+        if p.is_symlink() and os.readlink(p) == sym["before_target"]:
             p.unlink()
-        sym["removed"] = True
+        sym["applied"] = True
         ownership["managed_symlinks"].pop(str(p), None)
         _write_manifest(manifest_path, manifest)
+
+    for stale in plan["prune_stale_symlinks"]:
+        ownership["managed_symlinks"].pop(stale["path"], None)
 
     if own_path.is_file() or ownership["managed_files"] or ownership["managed_symlinks"]:
         save_ownership_manifest(own_path, ownership)
@@ -811,9 +878,70 @@ def apply_uninstall(
         "manifest_path": str(manifest_path),
         "updated_files": updated_files,
         "removed_files": removed_files,
-        "removed_symlinks": sum(1 for s in manifest["removed_symlinks"] if s.get("removed")),
+        "removed_symlinks": sum(1 for s in manifest["symlinks"] if s.get("applied") and s.get("after_target") is None),
         "skipped_symlinks": plan["skipped_symlinks"],
     }
+
+
+def _normalize_manifest_symlinks(manifest: dict[str, Any]) -> list[dict[str, Any]]:
+    """Return unified single-record-per-path before/after symlink transactions (supporting legacy manifests)."""
+    if "symlinks" in manifest:
+        raw = manifest["symlinks"]
+        if not isinstance(raw, list):
+            raise ValueError("Malformed backup manifest: 'symlinks' must be a list")
+        seen: set[str] = set()
+        records: list[dict[str, Any]] = []
+        for idx, item in enumerate(raw):
+            if not isinstance(item, dict) or not isinstance(item.get("path"), str) or not item["path"]:
+                raise ValueError(f"Malformed symlink transaction at symlinks[{idx}]")
+            path = item["path"]
+            if path in seen:
+                raise ValueError(f"Duplicate symlink transaction for path {path!r}")
+            seen.add(path)
+            before_target = item.get("before_target")
+            after_target = item.get("after_target")
+            if before_target is None and after_target is None:
+                raise ValueError(f"Symlink transaction for {path!r} missing both before_target and after_target")
+            records.append({
+                "path": path,
+                "before_target": before_target,
+                "after_target": after_target,
+                "applied": bool(item.get("applied", False)),
+            })
+        return records
+
+    # Backward compatibility for older manifests using removed_symlinks + created_symlinks
+    merged: dict[str, dict[str, Any]] = {}
+    order: list[str] = []
+    for sym in manifest.get("removed_symlinks", []):
+        path = sym["path"]
+        if path not in merged:
+            merged[path] = {
+                "path": path,
+                "before_target": sym["link_target"],
+                "after_target": None,
+                "applied": bool(sym.get("removed", False)),
+            }
+            order.append(path)
+        else:
+            merged[path]["before_target"] = sym["link_target"]
+            merged[path]["applied"] = merged[path]["applied"] or bool(sym.get("removed", False))
+
+    for sym in manifest.get("created_symlinks", []):
+        path = sym["path"]
+        if path not in merged:
+            merged[path] = {
+                "path": path,
+                "before_target": None,
+                "after_target": sym["link_target"],
+                "applied": bool(sym.get("created", False)),
+            }
+            order.append(path)
+        else:
+            merged[path]["after_target"] = sym["link_target"]
+            merged[path]["applied"] = merged[path]["applied"] or bool(sym.get("created", False))
+
+    return [merged[p] for p in order]
 
 
 def rollback_sync(
@@ -825,6 +953,15 @@ def rollback_sync(
     if not manifest_path.is_file():
         raise FileNotFoundError(f"Backup manifest not found: {manifest_path}")
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    op_label = manifest.get("operation", "sync")
+    completed = manifest.get("status") == "completed"
+
+    # Preflight ownership backup integrity before mutating anything on disk
+    own_bak = manifest.get("ownership_backup")
+    if isinstance(own_bak, dict) and own_bak.get("target") and own_bak.get("existed"):
+        own_bf = pathlib.Path(own_bak["backup_file"])
+        if not own_bf.is_file() or _sha256_file(own_bf) != own_bak.get("sha256_before"):
+            raise ValueError(f"Backup checksum mismatch for ownership backup {own_bf}")
 
     # Reconcile every planned file entry against saved before/after hashes so an
     # interruption right after os.replace (before applied=true persisted) still rolls back.
@@ -847,17 +984,17 @@ def rollback_sync(
                     files_to_restore.append(rec)
                     continue
                 raise ValueError(
-                    f"Refusing rollback: {target} was modified after sync (pass --force to overwrite)"
+                    f"Refusing rollback: {target} was modified after {op_label} (pass --force to overwrite)"
                 )
             if not target.exists() and not target.is_symlink() and after_sha is None:
                 # Deleted during uninstall; safe to restore
                 files_to_restore.append(rec)
                 continue
-            if force:
+            if force and not _is_real_dir(target):
                 files_to_restore.append(rec)
                 continue
             raise ValueError(
-                f"Refusing rollback: {target} was removed or replaced after sync (pass --force to overwrite)"
+                f"Refusing rollback: {target} was removed or replaced after {op_label} (pass --force to overwrite)"
             )
         else:
             if not target.exists() and not target.is_symlink():
@@ -867,44 +1004,67 @@ def rollback_sync(
                 if current_sha == after_sha or force:
                     files_to_restore.append(rec)
                     continue
-            if force and not target.is_dir():
+            if force and not _is_real_dir(target):
                 files_to_restore.append(rec)
                 continue
             raise ValueError(
-                f"Refusing rollback: {target} was modified after sync (pass --force to overwrite)"
+                f"Refusing rollback: {target} was modified after {op_label} (pass --force to overwrite)"
             )
 
-    # Reconcile every planned symlink removal (even if interrupted after unlink before removed=true).
-    symlinks_to_restore: list[dict[str, Any]] = []
-    for sym in manifest.get("removed_symlinks", []):
+    # Reconcile unified before/after symlink transactions (create, replace, or remove).
+    symlink_actions: list[tuple[dict[str, Any], str]] = []
+    for sym in _normalize_manifest_symlinks(manifest):
         p = pathlib.Path(sym["path"])
-        if p.is_symlink() and os.readlink(p) == sym["link_target"]:
-            continue
-        if not p.exists() and not p.is_symlink():
-            symlinks_to_restore.append(sym)
-            continue
-        if force:
-            symlinks_to_restore.append(sym)
-            continue
-        raise ValueError(
-            f"Refusing rollback: {p} was replaced after sync (pass --force to overwrite)"
-        )
+        before_target = sym["before_target"]
+        after_target = sym["after_target"]
+        applied = bool(sym.get("applied", False))
+        is_sym = p.is_symlink()
+        absent = (not is_sym) and (not p.exists())
+        cur_target = os.readlink(p) if is_sym else None
+        real_dir = _is_real_dir(p)
 
-    # Reconcile created symlinks (e.g., from installer apply)
-    symlinks_to_remove: list[dict[str, Any]] = []
-    for sym in manifest.get("created_symlinks", []):
-        p = pathlib.Path(sym["path"])
-        if not p.exists() and not p.is_symlink():
-            continue
-        if p.is_symlink() and os.readlink(p) == sym["link_target"]:
-            symlinks_to_remove.append(sym)
-            continue
-        if force and not p.is_dir():
-            symlinks_to_remove.append(sym)
-            continue
-        raise ValueError(
-            f"Refusing rollback: {p} was modified after install (pass --force to overwrite)"
-        )
+        if before_target is None and after_target is not None:
+            # Created symlink -> rollback removes it
+            if absent:
+                continue
+            if is_sym and cur_target == after_target:
+                symlink_actions.append((sym, "remove"))
+                continue
+            if force and not real_dir:
+                symlink_actions.append((sym, "remove"))
+                continue
+            raise ValueError(
+                f"Refusing rollback: {p} was modified after {op_label} (pass --force to overwrite)"
+            )
+        elif before_target is not None and after_target is None:
+            # Removed symlink -> rollback restores before_target
+            if is_sym and cur_target == before_target:
+                continue
+            if absent:
+                symlink_actions.append((sym, "restore"))
+                continue
+            if force and not real_dir:
+                symlink_actions.append((sym, "restore"))
+                continue
+            raise ValueError(
+                f"Refusing rollback: {p} was replaced after {op_label} (pass --force to overwrite)"
+            )
+        else:
+            # Replaced symlink (before_target -> after_target) -> rollback restores before_target
+            if is_sym and cur_target == before_target:
+                continue
+            if is_sym and cur_target == after_target:
+                symlink_actions.append((sym, "restore"))
+                continue
+            if absent and (not completed or not applied):
+                symlink_actions.append((sym, "restore"))
+                continue
+            if force and not real_dir:
+                symlink_actions.append((sym, "restore"))
+                continue
+            raise ValueError(
+                f"Refusing rollback: {p} was modified after {op_label} (pass --force to overwrite)"
+            )
 
     restored_files = 0
     for rec in files_to_restore:
@@ -920,28 +1080,22 @@ def rollback_sync(
             restored_files += 1
 
     restored_symlinks = 0
-    for sym in symlinks_to_restore:
-        p = pathlib.Path(sym["path"])
-        p.parent.mkdir(parents=True, exist_ok=True)
-        if p.is_symlink() or p.is_file():
-            p.unlink()
-        p.symlink_to(sym["link_target"])
-        restored_symlinks += 1
-
     removed_created_symlinks = 0
-    for sym in symlinks_to_remove:
+    for sym, action in symlink_actions:
         p = pathlib.Path(sym["path"])
-        if p.is_symlink() or p.is_file():
-            p.unlink()
-            removed_created_symlinks += 1
+        if action == "restore":
+            _atomic_symlink_replace(p, sym["before_target"])
+            restored_symlinks += 1
+        else:
+            if p.is_symlink() or p.is_file():
+                p.unlink()
+                removed_created_symlinks += 1
 
-    own_bak = manifest.get("ownership_backup")
     if isinstance(own_bak, dict) and own_bak.get("target"):
         own_target = pathlib.Path(own_bak["target"])
         if own_bak.get("existed"):
             bf = pathlib.Path(own_bak["backup_file"])
-            if bf.is_file() and _sha256_file(bf) == own_bak.get("sha256_before"):
-                _atomic_write_bytes(own_target, bf.read_bytes(), mode_source=bf)
+            _atomic_write_bytes(own_target, bf.read_bytes(), mode_source=bf)
         elif own_target.is_file():
             own_target.unlink()
 
