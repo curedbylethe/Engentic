@@ -1,7 +1,8 @@
 ---
 name: implement-from-plan
 description: >
-  Execute a plan directory from plan-from-issue (~/.opencode/plan/PR-<plan-key>/)
+  Execute a plan directory from plan-from-issue (<plan-root>/<host>/<owner>/<repo>/PR-<N>/
+  or matching legacy plan)
   as dependency-ordered parallel waves of subagents, commit per meaningful
   change, and open a pull request that closes the issue. Takes a forge issue
   reference (#123) or a legacy Linear key (CUR-42); infers it from the current
@@ -25,7 +26,7 @@ Upstream artifacts — branch names, commit messages, and pull request titles an
 
 ## Step 0 — Orientation
 
-Resolve the plan: the reference given (`WORKFLOW.md` sections 1 and 3); else the plan whose `BRANCH` file names the current branch and whose `Repo:` matches `git remote get-url origin`; else the conversation. Zero or several candidates: list and ask. If the plan directory does not exist, stop and tell the user to run `/plan-from-issue` first.
+Resolve the plan: the reference given (`WORKFLOW.md` sections 1 and 3, `scripts/validate-workflow.py resolve-plan`); else the canonical or matching legacy plan whose `BRANCH` file names the current branch and whose `Repo:` normalizes to the canonical identity of `git remote get-url origin`; else the conversation. Zero or several candidates: list and ask. If the plan directory does not exist, stop and tell the user to run `/plan-from-issue` first.
 
 Then do the orientation in `WORKFLOW.md` section 5, and read the plan directory's `README.md`, `GAPS.md`, and `OPEN-QUESTIONS.md`. The plan's `Repo:` must match the current repository; if not, stop and ask.
 

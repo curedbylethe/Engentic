@@ -3,8 +3,9 @@ name: quick-task
 description: >
   Plan and implement a small task in one pass: a forge issue (#123), a legacy
   Linear key (CUR-231), or free text that fits one pull request and a handful
-  of files. Records the assumed scope under <plan-root>/FASTLANE/ (defaulting
-  to ~/.opencode/plan/FASTLANE/ for compatibility), does
+  of files. Records the assumed scope under
+  <plan-root>/<host>/<owner>/<repo>/FASTLANE/ (or legacy FASTLANE/ for Linear
+  and matching existing notes), does
   the work, runs the repository's gate, commits, and opens the pull request.
   Stops and hands off to plan-from-issue the moment the work grows past the
   size gate. Use for /quick-task, or when the user says a task is small,
@@ -32,9 +33,11 @@ The shared contract is `WORKFLOW.md` (plan-root resolution, issue references, pl
 
 Do the orientation in `WORKFLOW.md` section 5: the rules file, `README.md`, the overlay, and the gate. The rules file is the real gate in a repository: it names the verification commands, the dependency discipline, the toolchain, and usually a rule that a change is not finished until the documents it made wrong agree with it. Read the testing documentation for what CI actually runs, and the architecture documentation only when the task crosses a module boundary. Read decision records, budgets, known-gaps and design documents only when the task touches them.
 
-If `<plan-root>/PR-<plan-key>/` (`WORKFLOW.md` section 0) exists for the issue, stop: it already has a full plan or a finished attempt. Use `/implement-from-plan` instead.
+Resolve the canonical plan and fast-lane paths for the current repository via `WORKFLOW.md` sections 0 and 3 (`scripts/validate-workflow.py resolve-plan`).
 
-If `<plan-root>/FASTLANE/<key>.md` exists, read it and resume from the step it stopped at instead of rewriting it.
+If a plan directory exists for the issue (canonical `<plan-root>/<host>/<owner>/<repo>/PR-<N>/`, matching legacy flat plan, or `PR-<LINEAR-KEY>/`), stop: it already has a full plan or a finished attempt. Use `/implement-from-plan` instead.
+
+If the fast-lane scope note already exists for this task, read it and resume from the step it stopped at instead of rewriting it.
 
 ## Step 1 — Resolve the task
 
@@ -42,7 +45,7 @@ If `<plan-root>/FASTLANE/<key>.md` exists, read it and resume from the step it s
 - **Linear key** (legacy, `CUR-231`) — read it through the Linear tools. Record the same things.
 - **Free text** — use the user's words as given. Ask only if the goal is genuinely ambiguous. Otherwise state your reading in the scope note and proceed.
 
-The scope-note key is the plan key for an issue (`WORKFLOW.md` section 3), and `<repo>-<kebab-slug>` for free text.
+Resolve the scope-note path via `WORKFLOW.md` section 3 (`scripts/validate-workflow.py resolve-plan --lane fastlane`): `PR-<N>.md` for a forge issue, `<kebab-slug>.md` for free text under `<plan-root>/<host>/<owner>/<repo>/FASTLANE/`, or `<LINEAR-KEY>.md` for legacy Linear.
 
 ## Step 2 — Size gate (before any edit)
 
@@ -71,7 +74,7 @@ A gate line you judge acceptable anyway gets written in the scope note with the 
 
 ## Step 3 — Write the scope note
 
-One file, `<plan-root>/FASTLANE/<key>.md` (resolved via `WORKFLOW.md` section 0). Under a screen:
+One file, at the resolved fast-lane path (`<plan-root>/<host>/<owner>/<repo>/FASTLANE/<name>.md`, or matching legacy path per `WORKFLOW.md` section 3). Under a screen:
 
 ```md
 # <task>

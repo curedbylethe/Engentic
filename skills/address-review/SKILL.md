@@ -50,7 +50,7 @@ Do the orientation in `WORKFLOW.md` section 5: the rules file, `README.md`, the 
 Settle three things: the pull request, the plan directory, and the review.
 
 1. **Pull request.** Given → use it. Otherwise infer, in this order: a PR number or URL in the conversation (a `/review-plan` run, a posted comment); the open PR whose head branch is the current branch (the adapter's "Find the open PR of a branch").
-2. **Plan directory.** Given an issue → its plan key (`WORKFLOW.md` section 3). Otherwise infer: a reference in the conversation or the PR body, or the plan directory whose `BRANCH` file (or README) names the current branch and whose `Repo:` matches `git remote get-url origin`. No plan directory found: continue without local updates (Step 6 is skipped) and say so in the final report. Never invent a key.
+2. **Plan directory.** Given an issue → resolve the canonical namespaced plan directory (or matching legacy flat plan) via `WORKFLOW.md` section 3 (`scripts/validate-workflow.py resolve-plan`). Otherwise infer: a reference in the conversation or the PR body, or the plan directory whose `BRANCH` file (or README) names the current branch and whose `Repo:` normalizes to the canonical identity of `git remote get-url origin`. No plan directory found: continue without local updates (Step 6 is skipped) and say so in the final report. Never invent a key.
 3. Exactly one candidate for each: use it. None or several: list them and ask.
 4. The current branch must be the PR's head branch, and `HEAD` must equal the PR's head or be ahead of it with the PR's head as ancestor. Otherwise stop and ask. Do not checkout, stash, or switch branches. A dirty tree: stop and ask.
 

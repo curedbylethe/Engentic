@@ -4,7 +4,8 @@ description: >
   Audit the implementation of a plan on the current branch: correctness,
   safety, scale, tests, leftover code, and every acceptance criterion with
   evidence. Writes REVIEW-<head-sha>.md beside the plan files in
-  ~/.opencode/plan/PR-<plan-key>/, then posts a standalone review comment on
+  <plan-root>/<host>/<owner>/<repo>/PR-<N>/ (or matching legacy plan), then
+  posts a standalone review comment on
   the branch's open pull request. Takes an optional issue reference (#123 or
   legacy CUR-42) and pull request; infers both from the branch. Reads code;
   changes none. Use for /review-plan, or to review or audit a plan's
@@ -45,8 +46,8 @@ The verification surface this review judges against is whatever the repository d
 
 ## Step 1 — Resolve the plan
 
-- Reference given → the plan directory for its plan key (`WORKFLOW.md` section 3). If it does not exist, stop and tell the user to run `/plan-from-issue` first.
-- No reference → infer from the current branch: match `git branch --show-current` against each plan directory's `BRANCH` file (else a branch named in its `README.md` or `DEPENDENCIES.md`), and require the plan's `Repo:` to match `git remote get-url origin`. Exactly one match: use it. Zero or several: list the plan directories and ask.
+- Reference given → resolve the canonical namespaced plan directory (or matching legacy flat plan) via `WORKFLOW.md` section 3 (`scripts/validate-workflow.py resolve-plan`). If it does not exist, stop and tell the user to run `/plan-from-issue` first.
+- No reference → infer from the current branch: match `git branch --show-current` against each plan directory's `BRANCH` file (else a branch named in its `README.md` or `DEPENDENCIES.md`) under the canonical repository namespace and matching legacy flat plans, requiring `Repo:` to normalize to the exact same canonical identity as `git remote get-url origin`. Exactly one match: use it. Zero or several: list the plan directories and ask.
 - The review target is the current branch. If the plan records a different branch, stop and ask — the implementation may live elsewhere.
 - If the branch adds nothing — no commits past the merge-base and no uncommitted change — report that and stop. Do not write an empty report.
 

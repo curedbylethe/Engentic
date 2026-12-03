@@ -130,6 +130,108 @@ class TestValidateWorkflow(unittest.TestCase):
             )
         )
 
+    def test_plan_identity_separates_forks_and_equates_ssh_https(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = pathlib.Path(td)
+            p1 = vw.resolve_plan_path(root, issue_ref="#42", remote_url="git@github.com:curedbylethe/cmux.git")
+            p2 = vw.resolve_plan_path(root, issue_ref="#42", remote_url="https://github.com/CuredByLethe/cmux/")
+            p3 = vw.resolve_plan_path(root, issue_ref="#42", remote_url="ssh://git@github.com:22/curedbylethe/cmux.git")
+            fork = vw.resolve_plan_path(root, issue_ref="#42", remote_url="https://github.com/another-owner/cmux.git")
+            self.assertEqual(p1["path"], p2["path"])
+            self.assertEqual(p1["path"], p3["path"])
+            self.assertNotEqual(p1["path"], fork["path"])
+            self.assertEqual(p1["path"], str(root / "github.com" / "curedbylethe" / "cmux" / "PR-42"))
+            self.assertEqual(fork["path"], str(root / "github.com" / "another-owner" / "cmux" / "PR-42"))
+
+            # Custom forge host with non-default port and nested groups
+            gitea = vw.resolve_plan_path(
+                root,
+                issue_ref="https://git.corp.example:3000/team/sub/cmux/issues/7",
+                remote_url="https://git.corp.example:3000/team/sub/cmux.git",
+            )
+            self.assertEqual(
+                gitea["path"],
+                str(root / "git.corp.example_3000" / "team" / "sub" / "cmux" / "PR-7"),
+            )
+
+            # Fast-lane free text and legacy Linear key
+            fl = vw.resolve_plan_path(
+                root,
+                remote_url="git@github.com:curedbylethe/cmux.git",
+                lane="fastlane",
+                free_text_slug="fix-parser",
+            )
+            self.assertEqual(fl["path"], str(root / "github.com" / "curedbylethe" / "cmux" / "FASTLANE" / "fix-parser.md"))
+            lin = vw.resolve_plan_path(root, issue_ref="CUR-42")
+            self.assertEqual(lin["path"], str(root / "PR-CUR-42"))
+
+    def test_plan_identity_rejects_malformed_and_traversal_inputs(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = pathlib.Path(td)
+            for bad_remote in [
+                "",
+                "not-a-remote",
+                "https://github.com/onlyowner",
+                "https://github.com/../evil/repo.git",
+                "git@github.com:owner/../../etc.git",
+                "ftp://github.com/owner/repo.git",
+                "https://github.com/owner/repo\nnewline.git",
+            ]:
+                with self.assertRaises(ValueError, msg=f"Should reject {bad_remote!r}"):
+                    vw.parse_remote_identity(bad_remote)
+            with self.assertRaises(ValueError):
+                vw.resolve_plan_path(
+                    root,
+                    remote_url="git@github.com:o/r.git",
+                    lane="fastlane",
+                    free_text_slug="../escape",
+                )
+
+    def test_legacy_flat_plan_discovery_checks_repo_and_issue_match(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = pathlib.Path(td)
+            legacy = root / "PR-cmux-42"
+            legacy.mkdir()
+            (legacy / "README.md").write_text(
+                "Repo: https://github.com/curedbylethe/cmux.git\nIssue: #42\n",
+                encoding="utf-8",
+            )
+            # Same repo via SSH discovers legacy flat plan read-only
+            matched = vw.resolve_plan_path(root, issue_ref="#42", remote_url="git@github.com:curedbylethe/cmux.git")
+            self.assertEqual(matched["source"], "legacy")
+            self.assertEqual(matched["path"], str(legacy))
+            self.assertEqual(matched["canonical_path"], str(root / "github.com" / "curedbylethe" / "cmux" / "PR-42"))
+
+            # Different fork hitting same legacy flat path fails with clear diagnostic
+            with self.assertRaises(ValueError):
+                vw.resolve_plan_path(root, issue_ref="#42", remote_url="git@github.com:other-owner/cmux.git")
+
+            # Branch discovery resolves unique match and rejects ambiguity
+            (legacy / "BRANCH").write_text("fix/demo\n", encoding="utf-8")
+            found = vw.discover_plan_by_branch(root, "fix/demo", "git@github.com:curedbylethe/cmux.git")
+            self.assertEqual(found, legacy)
+            canonical = root / "github.com" / "curedbylethe" / "cmux" / "PR-42"
+            canonical.mkdir(parents=True)
+            (canonical / "README.md").write_text(
+                "Repo: git@github.com:curedbylethe/cmux.git\nIssue: #42\n",
+                encoding="utf-8",
+            )
+            (canonical / "BRANCH").write_text("fix/demo\n", encoding="utf-8")
+            with self.assertRaises(ValueError):
+                vw.discover_plan_by_branch(root, "fix/demo", "git@github.com:curedbylethe/cmux.git")
+
+    def test_plan_root_precedence(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            home = pathlib.Path(td)
+            self.assertEqual(vw.resolve_plan_root(home=home, env={}), home / ".agents" / "plans")
+            (home / ".opencode" / "plan").mkdir(parents=True)
+            self.assertEqual(vw.resolve_plan_root(home=home, env={}), home / ".opencode" / "plan")
+            custom = home / "custom-plans"
+            self.assertEqual(
+                vw.resolve_plan_root(home=home, env={"AGENT_KIT_PLAN_DIR": str(custom)}),
+                custom,
+            )
+
 
 if __name__ == "__main__":
     unittest.main()

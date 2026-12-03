@@ -29,11 +29,13 @@ python3 scripts/audit-harness.py
 
 ## Plan directory resolution
 
-Lifecycle skills resolve the plan directory in this order:
+Lifecycle skills resolve `<plan-root>` in this order:
 
 1. `AGENT_KIT_PLAN_DIR` environment variable when set.
 2. Legacy OpenCode plan directory (`$HOME/.opencode/plan/`) when present (backward-compatible default).
 3. `$HOME/.agents/plans/` when initializing fresh on a new machine.
+
+New forge plans and fast-lane notes are namespaced by canonical repository identity (`<plan-root>/<host>/<owner>/<repo>/PR-<N>/` and `<plan-root>/<host>/<owner>/<repo>/FASTLANE/`), resolved via `python3 scripts/validate-workflow.py resolve-plan`. Legacy flat plans (`PR-<repo>-<N>/`) are discovered read-only when `Repo:` and `Issue:` match, and legacy Linear keys retain `PR-<KEY>/`.
 
 ## Documentation and licensing
 

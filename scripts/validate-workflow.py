@@ -10,10 +10,12 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import pathlib
 import re
 import sys
-from typing import Any
+import urllib.parse
+from typing import Any, Mapping
 
 HYGIENE_RE = re.compile(
     r"(~/|/Users/|/home/|\.opencode|REVIEW-|STAGE-[0-9]|GAPS\.md|OPEN-QUESTIONS|\b[GQ]-[0-9]+\b|\b[A-Z][A-Z0-9]+-[0-9]{1,6}\b)"
@@ -31,6 +33,297 @@ REQUIRED_STAGE_HEADINGS = [
     "Definition of done",
     "Open questions carried",
 ]
+
+
+SAFE_SEGMENT_RE = re.compile(r"^[a-z0-9][a-z0-9._-]{0,99}$")
+SAFE_HOST_RE = re.compile(r"^[a-z0-9](?:[a-z0-9.-]{0,251}[a-z0-9])?$")
+SAFE_SLUG_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,79}$")
+LINEAR_KEY_RE = re.compile(r"^[A-Z][A-Z0-9]*-[0-9]+$")
+
+
+def _validate_path_segment(seg: str, label: str) -> str:
+    low = seg.strip().lower()
+    if not low or low in {".", ".."} or ".." in low or "/" in low or "\\" in low:
+        raise ValueError(f"Unsafe {label} path segment: {seg!r}")
+    if not SAFE_SEGMENT_RE.fullmatch(low):
+        raise ValueError(f"Invalid {label} path segment: {seg!r}")
+    return low
+
+
+def parse_remote_identity(remote_url: str) -> dict[str, Any]:
+    """Parse an SSH or HTTP(S) git remote URL into canonical safe forge/owner/repo components."""
+    if not isinstance(remote_url, str) or not remote_url.strip():
+        raise ValueError("Remote URL must be a non-empty string")
+    raw = remote_url.strip()
+    if any(ch.isspace() or ord(ch) < 32 for ch in raw):
+        raise ValueError(f"Malformed remote URL (whitespace or control characters): {remote_url!r}")
+
+    scheme = ""
+    host = ""
+    port: int | None = None
+    path_str = ""
+
+    if "://" in raw:
+        parsed = urllib.parse.urlsplit(raw)
+        scheme = parsed.scheme.lower()
+        if scheme not in {"http", "https", "ssh", "git"}:
+            raise ValueError(f"Unsupported remote URL scheme {scheme!r}: {remote_url!r}")
+        if not parsed.hostname:
+            raise ValueError(f"Remote URL missing host: {remote_url!r}")
+        host = parsed.hostname.lower()
+        try:
+            port = parsed.port
+        except ValueError as exc:
+            raise ValueError(f"Invalid port in remote URL {remote_url!r}") from exc
+        path_str = parsed.path
+    else:
+        # SCP-like syntax: [user@]host:owner/repo[.git]
+        m = re.fullmatch(r"(?:[^@/:]+@)?([^:/]+):(.+)", raw)
+        if not m:
+            raise ValueError(f"Malformed git remote URL: {remote_url!r}")
+        scheme = "ssh"
+        host = m.group(1).lower()
+        path_str = m.group(2)
+
+    if not SAFE_HOST_RE.fullmatch(host) or ".." in host:
+        raise ValueError(f"Unsafe or malformed remote host: {host!r}")
+
+    default_ports = {"http": 80, "https": 443, "ssh": 22, "git": 9418}
+    host_dir = host if (port is None or default_ports.get(scheme) == port) else f"{host}_{port}"
+
+    cleaned_path = path_str.strip("/")
+    if cleaned_path.lower().endswith(".git"):
+        cleaned_path = cleaned_path[:-4]
+    cleaned_path = cleaned_path.strip("/")
+    parts = cleaned_path.split("/") if cleaned_path else []
+    if len(parts) < 2:
+        raise ValueError(f"Remote URL must include owner and repository segments: {remote_url!r}")
+
+    safe_parts = [_validate_path_segment(part, "remote") for part in parts]
+    owner_segments = safe_parts[:-1]
+    repo = safe_parts[-1]
+    return {
+        "host": host,
+        "host_dir": host_dir,
+        "owner_segments": owner_segments,
+        "owner": "/".join(owner_segments),
+        "repo": repo,
+        "canonical_id": f"{host_dir}/{'/'.join(owner_segments)}/{repo}",
+    }
+
+
+def resolve_plan_root(
+    home: pathlib.Path | None = None,
+    env: Mapping[str, str] | None = None,
+) -> pathlib.Path:
+    """Resolve <plan-root> per WORKFLOW.md section 0 precedence."""
+    environ = os.environ if env is None else env
+    override = environ.get("AGENT_KIT_PLAN_DIR", "").strip()
+    if override:
+        return pathlib.Path(override).expanduser()
+    h = (home or pathlib.Path.home()).expanduser()
+    legacy = h / ".opencode" / "plan"
+    if legacy.exists():
+        return legacy
+    return h / ".agents" / "plans"
+
+
+def _parse_forge_issue_number(issue_ref: str) -> int:
+    ref = issue_ref.strip()
+    m = re.fullmatch(r"#?([0-9]+)", ref)
+    if m:
+        num = int(m.group(1))
+        if num > 0:
+            return num
+    m_repo = re.fullmatch(r"[^#\s]+#([0-9]+)", ref)
+    if m_repo:
+        num = int(m_repo.group(1))
+        if num > 0:
+            return num
+    m_url = re.search(r"/(?:issues|pulls|pull)/([0-9]+)(?:[/?#].*)?$", ref)
+    if m_url:
+        num = int(m_url.group(1))
+        if num > 0:
+            return num
+    raise ValueError(f"Unrecognized issue reference: {issue_ref!r}")
+
+
+def _extract_header_field(md_path: pathlib.Path, field: str) -> str | None:
+    if not md_path.is_file():
+        return None
+    prefix = f"{field.lower()}:"
+    for line in md_path.read_text(encoding="utf-8", errors="replace").splitlines()[:25]:
+        stripped = line.strip()
+        if stripped.lower().startswith(prefix):
+            return stripped.split(":", 1)[1].strip()
+    return None
+
+
+def _legacy_issue_matches(recorded: str | None, issue_num: int) -> bool:
+    if not recorded:
+        return False
+    try:
+        return _parse_forge_issue_number(recorded) == issue_num
+    except ValueError:
+        return False
+
+
+def resolve_plan_path(
+    plan_root: pathlib.Path,
+    issue_ref: str | None = None,
+    remote_url: str | None = None,
+    lane: str = "plan",
+    free_text_slug: str | None = None,
+    discover_legacy: bool = True,
+) -> dict[str, Any]:
+    """Resolve canonical namespaced plan/fastlane path and safely discover matching legacy flat plans."""
+    if lane not in {"plan", "fastlane"}:
+        raise ValueError(f"Unsupported lane {lane!r}; expected 'plan' or 'fastlane'")
+
+    if issue_ref and LINEAR_KEY_RE.fullmatch(issue_ref.strip()):
+        key = issue_ref.strip()
+        canonical = (plan_root / f"PR-{key}") if lane == "plan" else (plan_root / "FASTLANE" / f"{key}.md")
+        return {
+            "kind": "linear",
+            "lane": lane,
+            "path": str(canonical),
+            "canonical_path": str(canonical),
+            "source": "canonical",
+            "issue": key,
+        }
+
+    if not remote_url:
+        raise ValueError("Forge plan resolution requires remote_url")
+    ident = parse_remote_identity(remote_url)
+    repo_root = plan_root.joinpath(ident["host_dir"], *ident["owner_segments"], ident["repo"])
+
+    if lane == "fastlane" and not issue_ref:
+        if not free_text_slug:
+            raise ValueError("Fast-lane free-text resolution requires free_text_slug")
+        slug = free_text_slug.strip().lower()
+        if not SAFE_SLUG_RE.fullmatch(slug):
+            raise ValueError(f"Unsafe or invalid fast-lane slug: {free_text_slug!r}")
+        canonical = repo_root / "FASTLANE" / f"{slug}.md"
+        legacy = plan_root / "FASTLANE" / f"{ident['repo']}-{slug}.md"
+        if not canonical.exists() and discover_legacy and legacy.is_file():
+            rec_repo = _extract_header_field(legacy, "Repo")
+            if not rec_repo:
+                raise ValueError(f"Legacy fast-lane note {legacy} is missing 'Repo:' header; refusing ambiguous reuse")
+            rec_ident = parse_remote_identity(rec_repo)
+            if rec_ident["canonical_id"] != ident["canonical_id"]:
+                raise ValueError(
+                    f"Legacy fast-lane note {legacy} belongs to {rec_ident['canonical_id']}, "
+                    f"not {ident['canonical_id']}"
+                )
+            return {
+                "kind": "forge-free-text",
+                "lane": lane,
+                "path": str(legacy),
+                "canonical_path": str(canonical),
+                "source": "legacy",
+                "identity": ident,
+            }
+        return {
+            "kind": "forge-free-text",
+            "lane": lane,
+            "path": str(canonical),
+            "canonical_path": str(canonical),
+            "source": "canonical",
+            "identity": ident,
+        }
+
+    if not issue_ref:
+        raise ValueError("Plan resolution requires issue_ref")
+    issue_num = _parse_forge_issue_number(issue_ref)
+    if lane == "plan":
+        canonical = repo_root / f"PR-{issue_num}"
+        legacy = plan_root / f"PR-{ident['repo']}-{issue_num}"
+        legacy_meta = legacy / "README.md"
+        legacy_exists = legacy.is_dir()
+    else:
+        canonical = repo_root / "FASTLANE" / f"PR-{issue_num}.md"
+        legacy = plan_root / "FASTLANE" / f"{ident['repo']}-{issue_num}.md"
+        legacy_meta = legacy
+        legacy_exists = legacy.is_file()
+
+    if not canonical.exists() and discover_legacy and legacy_exists:
+        rec_repo = _extract_header_field(legacy_meta, "Repo")
+        rec_issue = _extract_header_field(legacy_meta, "Issue") or _extract_header_field(legacy_meta, "Source")
+        if not rec_repo:
+            raise ValueError(f"Legacy plan {legacy} is missing 'Repo:' header; refusing ambiguous reuse")
+        rec_ident = parse_remote_identity(rec_repo)
+        if rec_ident["canonical_id"] != ident["canonical_id"] or not _legacy_issue_matches(rec_issue, issue_num):
+            raise ValueError(
+                f"Legacy plan {legacy} belongs to {rec_ident['canonical_id']} ({rec_issue}), "
+                f"not {ident['canonical_id']} (#{issue_num})"
+            )
+        return {
+            "kind": "forge",
+            "lane": lane,
+            "path": str(legacy),
+            "canonical_path": str(canonical),
+            "source": "legacy",
+            "issue": f"#{issue_num}",
+            "identity": ident,
+        }
+
+    return {
+        "kind": "forge",
+        "lane": lane,
+        "path": str(canonical),
+        "canonical_path": str(canonical),
+        "source": "canonical",
+        "issue": f"#{issue_num}",
+        "identity": ident,
+    }
+
+
+def discover_plan_by_branch(
+    plan_root: pathlib.Path,
+    branch: str,
+    remote_url: str,
+) -> pathlib.Path | None:
+    """Find the unique plan directory (canonical or matching legacy flat) for branch + remote."""
+    ident = parse_remote_identity(remote_url)
+    candidates: list[pathlib.Path] = []
+    seen: set[pathlib.Path] = set()
+
+    def _check_dir(d: pathlib.Path, require_repo_match: bool) -> None:
+        resolved = d.resolve()
+        if resolved in seen or not d.is_dir():
+            return
+        branch_file = d / "BRANCH"
+        if not branch_file.is_file():
+            return
+        if branch_file.read_text(encoding="utf-8", errors="replace").strip() != branch.strip():
+            return
+        rec_repo = _extract_header_field(d / "README.md", "Repo")
+        if rec_repo:
+            try:
+                if parse_remote_identity(rec_repo)["canonical_id"] != ident["canonical_id"]:
+                    return
+            except ValueError:
+                return
+        elif require_repo_match:
+            return
+        seen.add(resolved)
+        candidates.append(d)
+
+    repo_root = plan_root.joinpath(ident["host_dir"], *ident["owner_segments"], ident["repo"])
+    if repo_root.is_dir():
+        for d in sorted(repo_root.glob("PR-*")):
+            _check_dir(d, require_repo_match=False)
+    if plan_root.is_dir():
+        for d in sorted(plan_root.glob(f"PR-{ident['repo']}-*")):
+            _check_dir(d, require_repo_match=True)
+        for d in sorted(plan_root.glob("PR-*")):
+            if LINEAR_KEY_RE.fullmatch(d.name.removeprefix("PR-")):
+                _check_dir(d, require_repo_match=True)
+
+    if len(candidates) > 1:
+        names = ", ".join(str(c) for c in candidates)
+        raise ValueError(f"Ambiguous plan directories match branch {branch!r} for {ident['canonical_id']}: {names}")
+    return candidates[0] if candidates else None
 
 
 def lint_upstream_text(text: str) -> list[str]:
@@ -272,7 +565,32 @@ def main(argv: list[str] | None = None) -> int:
     p_art.add_argument("kind", choices=["handoff", "decisions", "aporia-proposal", "eval-fixture"])
     p_art.add_argument("json_file", type=pathlib.Path)
 
+    p_res = sub.add_parser("resolve-plan", help="Resolve canonical namespaced plan or fast-lane path")
+    p_res.add_argument("--remote", help="Git remote URL (e.g. from git remote get-url origin)")
+    p_res.add_argument("--issue", help="Forge issue (#123, owner/repo#123, URL) or legacy Linear key (CUR-42)")
+    p_res.add_argument("--lane", choices=["plan", "fastlane"], default="plan")
+    p_res.add_argument("--slug", help="Kebab-case slug for free-text fast-lane tasks")
+    p_res.add_argument("--plan-root", type=pathlib.Path, help="Override <plan-root>")
+    p_res.add_argument("--no-legacy", action="store_true", help="Disable read-only legacy flat plan discovery")
+
     args = parser.parse_args(argv)
+
+    if args.cmd == "resolve-plan":
+        try:
+            root = args.plan_root or resolve_plan_root()
+            res = resolve_plan_path(
+                root,
+                issue_ref=args.issue,
+                remote_url=args.remote,
+                lane=args.lane,
+                free_text_slug=args.slug,
+                discover_legacy=not args.no_legacy,
+            )
+            print(json.dumps(res, indent=2))
+            return 0
+        except ValueError as exc:
+            print(f"ERROR: {exc}", file=sys.stderr)
+            return 1
 
     if args.cmd == "lint-upstream":
         errs = lint_upstream_text(args.file.read_text(encoding="utf-8"))

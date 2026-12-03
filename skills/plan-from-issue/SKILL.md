@@ -2,7 +2,8 @@
 name: plan-from-issue
 description: >
   Turn an issue into a stage-by-stage implementation plan under
-  ~/.opencode/plan/PR-<plan-key>/, for an orchestrator agent to execute. The
+  <plan-root>/<host>/<owner>/<repo>/PR-<N>/ (or legacy PR-<KEY>/ for Linear),
+  for an orchestrator agent to execute. The
   issue is a forge issue (#123, owner/repo#123, a URL) or, for legacy work, a
   Linear key (CUR-42). With no reference, plans the top unblocked open issue
   of the current repository. Writes plan files only; writes no production
@@ -36,7 +37,7 @@ Record, in your own notes: stated invariants, dependency discipline, any memory 
 - A named Linear project and no key (legacy): take its top unblocked Backlog issue the same way.
 - The plan directory already exists: report it and ask whether to overwrite, amend, or abort. Do not silently overwrite a plan that may have been partially executed.
 
-Record: reference, title, priority, description (the user story), acceptance criteria, labels, blocking and blocked-by relations, and the repository's remote URL. Name the plan directory by `WORKFLOW.md` section 3. One directory per issue.
+Record: reference, title, priority, description (the user story), acceptance criteria, labels, blocking and blocked-by relations, and the repository's remote URL. Resolve the canonical namespaced plan directory via `WORKFLOW.md` section 3 (`scripts/validate-workflow.py resolve-plan`). One directory per issue.
 
 ## Step 2 — Cross-check the issue against the tree
 

@@ -4,11 +4,11 @@ The contract between the planning skill (`plan-from-issue`), the implementation 
 
 ## Directory
 
-One directory per issue, named by the plan key (`WORKFLOW.md`, section 0 and section 3):
+One directory per issue, namespaced by canonical repository identity (`WORKFLOW.md`, section 0 and section 3, resolved via `scripts/validate-workflow.py resolve-plan`):
 
-    <plan-root>/PR-<PLAN-KEY>/
+    <plan-root>/<host>/<owner>/<repo>/PR-<N>/
 
-A forge issue 107 in repository `widgets` gives `<plan-root>/PR-widgets-107/`. A legacy Linear issue `CUR-42` gives `<plan-root>/PR-CUR-42/`. There is no project-level plan directory. Plans from different repositories share the root, so every plan records its repository.
+Forge issue 107 in `github.com/acme/widgets` gives `<plan-root>/github.com/acme/widgets/PR-107/`, keeping forks with the same repository name separated. A legacy Linear issue `CUR-42` keeps `<plan-root>/PR-CUR-42/`. Existing legacy flat forge plans (`<plan-root>/PR-<repo>-<N>/`) are discovered read-only when their `Repo:` and `Issue:` headers match the current repository and issue, and are never silently migrated or overwritten. Every plan still records its repository in `README.md`.
 
 ## Required files
 

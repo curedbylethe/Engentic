@@ -72,19 +72,15 @@ the merge, not by a skill.
 
 ## 3. Plan key and plan directory
 
-- Linear key: the key as given. `CUR-739` -> `<plan-root>/PR-CUR-739/`.
-- Forge issue: `<repo>-<N>`, with `<repo>` the lowercase repository name
-  without owner. Issue 107 of `acme/widgets` -> `<plan-root>/PR-widgets-107/`.
-- `quick-task` scope notes: `<plan-root>/FASTLANE/<key>.md`; free text uses
-  `<repo>-<kebab-slug>`.
-- Files directly in the plan root (`<name>.md`, logs) predate this scheme.
-  Leave them alone.
+Resolve canonical repository identity (`<host>/<owner>/<repo>`, normalizing SSH and HTTPS remotes, stripping `.git`, lowercasing, and sanitizing path segments) using `scripts/validate-workflow.py resolve-plan`.
 
-Plans from every repository share one root, so a plan records where it
-belongs. `README.md` of the plan carries `Repo: <remote URL>` and
-`Issue: <reference>`; a skill that resolves a plan from the current branch
-must also match `Repo` to `git remote get-url origin`. Once work starts,
-`BRANCH` (one line) names the branch, and `README.md` gains `PR: #N`.
+- Forge issue (new plans): `<plan-root>/<host>/<owner>/<repo>/PR-<N>/`. Issue 42 of `github.com/curedbylethe/cmux` gives `<plan-root>/github.com/curedbylethe/cmux/PR-42/`; a fork `another-owner/cmux#42` gets its own `<plan-root>/github.com/another-owner/cmux/PR-42/`.
+- `quick-task` scope notes (new): `<plan-root>/<host>/<owner>/<repo>/FASTLANE/PR-<N>.md` for forge issues, or `<plan-root>/<host>/<owner>/<repo>/FASTLANE/<kebab-slug>.md` for free text.
+- Linear key (legacy): `<plan-root>/PR-<LINEAR-KEY>/` (for example `CUR-739` -> `<plan-root>/PR-CUR-739/`) and `<plan-root>/FASTLANE/<LINEAR-KEY>.md`.
+- Legacy flat forge plans (`<plan-root>/PR-<repo>-<N>/` and `<plan-root>/FASTLANE/<repo>-<N>.md`): discover read-only **only** when no canonical namespaced plan exists and the legacy plan's recorded `Repo:` normalizes to the exact same canonical `<host>/<owner>/<repo>` and its `Issue:`/`Source:` matches. Never silently migrate or overwrite legacy plans; stop with a diagnostic if a legacy plan has a mismatched or missing `Repo:`.
+- Files directly in the plan root (`<name>.md`, logs) predate this scheme. Leave them alone.
+
+Every plan records where it belongs. `README.md` of the plan carries `Repo: <remote URL>` and `Issue: <reference>`; a skill that resolves a plan from the current branch must match `Repo:` against the canonical identity of `git remote get-url origin`. Once work starts, `BRANCH` (one line) names the branch, and `README.md` gains `PR: #N`.
 
 ## 4. Repository overlay
 
