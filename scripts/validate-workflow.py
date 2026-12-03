@@ -129,24 +129,122 @@ def resolve_plan_root(
     return h / ".agents" / "plans"
 
 
-def _parse_forge_issue_number(issue_ref: str) -> int:
+def _parse_forge_issue_ref(issue_ref: str) -> dict[str, Any]:
+    """Parse and strictly validate a forge issue reference, preserving embedded repo identity."""
+    if not isinstance(issue_ref, str) or not issue_ref.strip():
+        raise ValueError("Issue reference must be a non-empty string")
     ref = issue_ref.strip()
+    if any(ch.isspace() or ord(ch) < 32 for ch in ref):
+        raise ValueError(f"Malformed issue reference (whitespace or control characters): {issue_ref!r}")
+
+    # 1. Bare issue number: #123 or 123
     m = re.fullmatch(r"#?([0-9]+)", ref)
     if m:
         num = int(m.group(1))
         if num > 0:
-            return num
-    m_repo = re.fullmatch(r"[^#\s]+#([0-9]+)", ref)
-    if m_repo:
-        num = int(m_repo.group(1))
-        if num > 0:
-            return num
-    m_url = re.search(r"/(?:issues|pulls|pull)/([0-9]+)(?:[/?#].*)?$", ref)
-    if m_url:
-        num = int(m_url.group(1))
-        if num > 0:
-            return num
+            return {
+                "kind": "bare",
+                "number": num,
+                "identity": None,
+                "owner_segments": None,
+                "repo": None,
+            }
+        raise ValueError(f"Issue number must be positive: {issue_ref!r}")
+
+    # 2. Full issue/PR URL: http(s)://host[:port]/owner[/sub...]/repo/(issues|pulls|pull)/N
+    if "://" in ref:
+        parsed = urllib.parse.urlsplit(ref)
+        scheme = parsed.scheme.lower()
+        if scheme not in {"http", "https"}:
+            raise ValueError(f"Unsupported issue URL scheme {scheme!r}: {issue_ref!r}")
+        if not parsed.hostname:
+            raise ValueError(f"Issue URL missing host: {issue_ref!r}")
+        host = parsed.hostname.lower()
+        if not SAFE_HOST_RE.fullmatch(host) or ".." in host:
+            raise ValueError(f"Unsafe or malformed issue URL host: {host!r}")
+        try:
+            port = parsed.port
+        except ValueError as exc:
+            raise ValueError(f"Invalid port in issue URL {issue_ref!r}") from exc
+        default_ports = {"http": 80, "https": 443}
+        host_dir = host if (port is None or default_ports.get(scheme) == port) else f"{host}_{port}"
+
+        raw_path = parsed.path.strip("/")
+        raw_parts = raw_path.split("/") if raw_path else []
+        if not raw_parts or any(not part or part in {".", ".."} for part in raw_parts):
+            raise ValueError(f"Unsafe or malformed issue URL path: {issue_ref!r}")
+
+        if (
+            len(raw_parts) >= 5
+            and raw_parts[-3] == "-"
+            and raw_parts[-2].lower() in {"issues", "merge_requests"}
+            and re.fullmatch(r"[0-9]+", raw_parts[-1])
+        ):
+            repo_parts = raw_parts[:-3]
+            num = int(raw_parts[-1])
+        elif (
+            len(raw_parts) >= 4
+            and raw_parts[-2].lower() in {"issues", "pulls", "pull"}
+            and re.fullmatch(r"[0-9]+", raw_parts[-1])
+        ):
+            repo_parts = raw_parts[:-2]
+            num = int(raw_parts[-1])
+        else:
+            raise ValueError(f"Unrecognized issue URL path structure: {issue_ref!r}")
+
+        if num <= 0:
+            raise ValueError(f"Issue number must be positive: {issue_ref!r}")
+        if len(repo_parts) < 2:
+            raise ValueError(f"Issue URL must include owner and repository segments: {issue_ref!r}")
+
+        safe_parts = [_validate_path_segment(part, "issue URL") for part in repo_parts]
+        owner_segments = safe_parts[:-1]
+        repo = safe_parts[-1]
+        ident = {
+            "host": host,
+            "host_dir": host_dir,
+            "owner_segments": owner_segments,
+            "owner": "/".join(owner_segments),
+            "repo": repo,
+            "canonical_id": f"{host_dir}/{'/'.join(owner_segments)}/{repo}",
+        }
+        return {
+            "kind": "url",
+            "number": num,
+            "identity": ident,
+            "owner_segments": owner_segments,
+            "repo": repo,
+        }
+
+    # 3. Qualified repo reference: owner[/sub...]/repo#N
+    if "#" in ref:
+        if ref.count("#") != 1:
+            raise ValueError(f"Malformed qualified issue reference: {issue_ref!r}")
+        repo_part, num_str = ref.split("#", 1)
+        if not re.fullmatch(r"[0-9]+", num_str):
+            raise ValueError(f"Invalid issue number in qualified reference: {issue_ref!r}")
+        num = int(num_str)
+        if num <= 0:
+            raise ValueError(f"Issue number must be positive: {issue_ref!r}")
+        if not repo_part or repo_part.startswith("/") or repo_part.endswith("/") or "//" in repo_part or "\\" in repo_part:
+            raise ValueError(f"Malformed repository qualifier in issue reference: {issue_ref!r}")
+        raw_parts = repo_part.split("/")
+        if len(raw_parts) < 2:
+            raise ValueError(f"Qualified issue reference must include owner and repository: {issue_ref!r}")
+        safe_parts = [_validate_path_segment(part, "issue reference") for part in raw_parts]
+        return {
+            "kind": "qualified",
+            "number": num,
+            "identity": None,
+            "owner_segments": safe_parts[:-1],
+            "repo": safe_parts[-1],
+        }
+
     raise ValueError(f"Unrecognized issue reference: {issue_ref!r}")
+
+
+def _parse_forge_issue_number(issue_ref: str) -> int:
+    return _parse_forge_issue_ref(issue_ref)["number"]
 
 
 def _extract_header_field(md_path: pathlib.Path, field: str) -> str | None:
@@ -160,13 +258,30 @@ def _extract_header_field(md_path: pathlib.Path, field: str) -> str | None:
     return None
 
 
-def _legacy_issue_matches(recorded: str | None, issue_num: int) -> bool:
+def _legacy_issue_matches(
+    recorded: str | None,
+    issue_num: int,
+    expected_ident: dict[str, Any] | None = None,
+) -> bool:
     if not recorded:
         return False
     try:
-        return _parse_forge_issue_number(recorded) == issue_num
+        parsed = _parse_forge_issue_ref(recorded)
     except ValueError:
         return False
+    if parsed["number"] != issue_num:
+        return False
+    if expected_ident is not None:
+        if parsed["kind"] == "url":
+            if parsed["identity"]["canonical_id"] != expected_ident["canonical_id"]:
+                return False
+        elif parsed["kind"] == "qualified":
+            if (
+                parsed["owner_segments"] != expected_ident["owner_segments"]
+                or parsed["repo"] != expected_ident["repo"]
+            ):
+                return False
+    return True
 
 
 def resolve_plan_path(
@@ -193,12 +308,13 @@ def resolve_plan_path(
             "issue": key,
         }
 
-    if not remote_url:
-        raise ValueError("Forge plan resolution requires remote_url")
-    ident = parse_remote_identity(remote_url)
-    repo_root = plan_root.joinpath(ident["host_dir"], *ident["owner_segments"], ident["repo"])
+    remote_ident = parse_remote_identity(remote_url) if remote_url is not None else None
 
     if lane == "fastlane" and not issue_ref:
+        if remote_ident is None:
+            raise ValueError("Forge plan resolution requires remote_url")
+        ident = remote_ident
+        repo_root = plan_root.joinpath(ident["host_dir"], *ident["owner_segments"], ident["repo"])
         if not free_text_slug:
             raise ValueError("Fast-lane free-text resolution requires free_text_slug")
         slug = free_text_slug.strip().lower()
@@ -235,7 +351,31 @@ def resolve_plan_path(
 
     if not issue_ref:
         raise ValueError("Plan resolution requires issue_ref")
-    issue_num = _parse_forge_issue_number(issue_ref)
+
+    parsed_issue = _parse_forge_issue_ref(issue_ref)
+    issue_num = parsed_issue["number"]
+
+    if parsed_issue["kind"] == "url":
+        ident = parsed_issue["identity"]
+    elif parsed_issue["kind"] == "qualified":
+        if remote_ident is None:
+            raise ValueError("Qualified issue reference requires remote_url to determine forge host")
+        owner_segments = parsed_issue["owner_segments"]
+        repo = parsed_issue["repo"]
+        ident = {
+            "host": remote_ident["host"],
+            "host_dir": remote_ident["host_dir"],
+            "owner_segments": owner_segments,
+            "owner": "/".join(owner_segments),
+            "repo": repo,
+            "canonical_id": f"{remote_ident['host_dir']}/{'/'.join(owner_segments)}/{repo}",
+        }
+    else:
+        if remote_ident is None:
+            raise ValueError("Forge plan resolution requires remote_url")
+        ident = remote_ident
+
+    repo_root = plan_root.joinpath(ident["host_dir"], *ident["owner_segments"], ident["repo"])
     if lane == "plan":
         canonical = repo_root / f"PR-{issue_num}"
         legacy = plan_root / f"PR-{ident['repo']}-{issue_num}"
@@ -253,7 +393,7 @@ def resolve_plan_path(
         if not rec_repo:
             raise ValueError(f"Legacy plan {legacy} is missing 'Repo:' header; refusing ambiguous reuse")
         rec_ident = parse_remote_identity(rec_repo)
-        if rec_ident["canonical_id"] != ident["canonical_id"] or not _legacy_issue_matches(rec_issue, issue_num):
+        if rec_ident["canonical_id"] != ident["canonical_id"] or not _legacy_issue_matches(rec_issue, issue_num, ident):
             raise ValueError(
                 f"Legacy plan {legacy} belongs to {rec_ident['canonical_id']} ({rec_issue}), "
                 f"not {ident['canonical_id']} (#{issue_num})"
@@ -738,6 +878,7 @@ def main(argv: list[str] | None = None) -> int:
     p_res = sub.add_parser("resolve-plan", help="Resolve canonical namespaced plan or fast-lane path")
     p_res.add_argument("--remote", help="Git remote URL (e.g. from git remote get-url origin)")
     p_res.add_argument("--issue", help="Forge issue (#123, owner/repo#123, URL) or legacy Linear key (CUR-42)")
+    p_res.add_argument("--branch", help="Resolve an existing plan directory by branch name and --remote")
     p_res.add_argument("--lane", choices=["plan", "fastlane"], default="plan")
     p_res.add_argument("--slug", help="Kebab-case slug for free-text fast-lane tasks")
     p_res.add_argument("--plan-root", type=pathlib.Path, help="Override <plan-root>")
@@ -748,6 +889,31 @@ def main(argv: list[str] | None = None) -> int:
     if args.cmd == "resolve-plan":
         try:
             root = args.plan_root or resolve_plan_root()
+            if args.branch and not args.issue and not args.slug:
+                if not args.remote:
+                    raise ValueError("Branch-based plan resolution requires --remote")
+                ident = parse_remote_identity(args.remote)
+                found = discover_plan_by_branch(root, args.branch, args.remote)
+                if found is None:
+                    raise ValueError(
+                        f"No plan directory matches branch {args.branch!r} for {ident['canonical_id']}"
+                    )
+                repo_root = root.joinpath(ident["host_dir"], *ident["owner_segments"], ident["repo"])
+                try:
+                    found.resolve().relative_to(repo_root.resolve())
+                    source = "canonical"
+                except ValueError:
+                    source = "legacy"
+                res = {
+                    "kind": "branch",
+                    "lane": "plan",
+                    "branch": args.branch.strip(),
+                    "path": str(found),
+                    "source": source,
+                    "identity": ident,
+                }
+                print(json.dumps(res, indent=2))
+                return 0
             res = resolve_plan_path(
                 root,
                 issue_ref=args.issue,

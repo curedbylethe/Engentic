@@ -349,6 +349,88 @@ class TestValidateWorkflow(unittest.TestCase):
             self.assertTrue(any("STAGE-03-missing.md" in e for e in errs), errs)
             self.assertTrue(any("missing STAGE-02" in e for e in errs), errs)
 
+    def test_qualified_issue_refs_and_urls_preserve_and_validate_repo_identity(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = pathlib.Path(td)
+
+            # Qualified owner/repo#N preserves its repo identity on the remote's forge host
+            fork_ref = vw.resolve_plan_path(
+                root,
+                issue_ref="another-owner/cmux#42",
+                remote_url="git@github.com:curedbylethe/cmux.git",
+            )
+            self.assertEqual(fork_ref["path"], str(root / "github.com" / "another-owner" / "cmux" / "PR-42"))
+            self.assertEqual(fork_ref["identity"]["canonical_id"], "github.com/another-owner/cmux")
+
+            # Nested subgroup qualified ref preserves subgroup path on custom forge host/port
+            nested_ref = vw.resolve_plan_path(
+                root,
+                issue_ref="team/sub/cmux#7",
+                remote_url="https://git.corp.example:3000/other/app.git",
+            )
+            self.assertEqual(
+                nested_ref["path"],
+                str(root / "git.corp.example_3000" / "team" / "sub" / "cmux" / "PR-7"),
+            )
+
+            # Qualified ref without remote_url must fail because forge host is unknown
+            with self.assertRaises(ValueError):
+                vw.resolve_plan_path(root, issue_ref="another-owner/cmux#42", remote_url=None)
+
+            # Full issue URL preserves host/port/owner/repo even when remote_url points elsewhere
+            url_cross = vw.resolve_plan_path(
+                root,
+                issue_ref="https://github.com/another-owner/cmux/issues/42",
+                remote_url="git@github.com:curedbylethe/cmux.git",
+            )
+            self.assertEqual(url_cross["path"], str(root / "github.com" / "another-owner" / "cmux" / "PR-42"))
+            self.assertEqual(url_cross["identity"]["canonical_id"], "github.com/another-owner/cmux")
+
+            # Full issue/PR URL resolves cleanly even without remote_url
+            url_only = vw.resolve_plan_path(
+                root,
+                issue_ref="https://git.corp.example:3000/team/sub/cmux/pull/9",
+                remote_url=None,
+            )
+            self.assertEqual(
+                url_only["path"],
+                str(root / "git.corp.example_3000" / "team" / "sub" / "cmux" / "PR-9"),
+            )
+            self.assertEqual(url_only["identity"]["canonical_id"], "git.corp.example_3000/team/sub/cmux")
+
+            # Malformed, traversal, or invalid-scheme qualified refs and URLs must be rejected
+            for bad_issue in [
+                "../evil/repo#42",
+                "owner/../evil#42",
+                "singleword#42",
+                "/owner/repo#42",
+                "owner//repo#42",
+                "owner/repo#0",
+                "owner/repo#abc",
+                "ftp://github.com/o/r/issues/42",
+                "not-a-url/issues/42",
+                "https://github.com/../evil/repo/issues/42",
+                "https://github.com/onlyowner/issues/42",
+                "https://github.com/o/r/issues/42/extra",
+                "https://evil..host/o/r/issues/42",
+            ]:
+                with self.assertRaises(ValueError, msg=f"Should reject {bad_issue!r}"):
+                    vw.resolve_plan_path(
+                        root,
+                        issue_ref=bad_issue,
+                        remote_url="git@github.com:curedbylethe/cmux.git",
+                    )
+
+            # Legacy flat plan whose Issue: header points to another repo must be rejected
+            legacy = root / "PR-cmux-42"
+            legacy.mkdir()
+            (legacy / "README.md").write_text(
+                "Repo: https://github.com/curedbylethe/cmux.git\nIssue: another-owner/cmux#42\n",
+                encoding="utf-8",
+            )
+            with self.assertRaises(ValueError):
+                vw.resolve_plan_path(root, issue_ref="#42", remote_url="git@github.com:curedbylethe/cmux.git")
+
 
 if __name__ == "__main__":
     unittest.main()

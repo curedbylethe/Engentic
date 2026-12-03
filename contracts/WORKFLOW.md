@@ -72,7 +72,7 @@ the merge, not by a skill.
 
 ## 3. Plan key and plan directory
 
-Resolve canonical repository identity (`<host>/<owner>/<repo>`, normalizing SSH and HTTPS remotes, stripping `.git`, lowercasing, and sanitizing path segments) using `scripts/validate-workflow.py resolve-plan`.
+Resolve canonical repository identity (`<host>/<owner>/<repo>`, normalizing SSH and HTTPS remotes, stripping `.git`, lowercasing, and sanitizing path segments) using `scripts/validate-workflow.py resolve-plan`. Qualified issue references (`owner/repo#N`) preserve and validate their repository segments on the remote's forge host, full issue/PR URLs preserve and validate their own host, port, owner, and repository (working with or without `--remote`), and `--branch <name> --remote <url>` resolves an existing plan directory by branch name (including from detached worktrees).
 
 - Forge issue (new plans): `<plan-root>/<host>/<owner>/<repo>/PR-<N>/`. Issue 42 of `github.com/curedbylethe/cmux` gives `<plan-root>/github.com/curedbylethe/cmux/PR-42/`; a fork `another-owner/cmux#42` gets its own `<plan-root>/github.com/another-owner/cmux/PR-42/`.
 - `quick-task` scope notes (new): `<plan-root>/<host>/<owner>/<repo>/FASTLANE/PR-<N>.md` for forge issues, or `<plan-root>/<host>/<owner>/<repo>/FASTLANE/<kebab-slug>.md` for free text.
