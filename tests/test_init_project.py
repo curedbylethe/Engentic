@@ -441,6 +441,74 @@ class TestInitProjectDiscovery(unittest.TestCase):
                 self.assertNotIn("literal-token-999", data["overlay"]["text"])
                 self.assertNotIn("secret-abc-123", data["overlay"]["text"])
 
+    def test_entry_budget_omits_incomplete_directory_and_refuses_incomplete_apply(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            base = pathlib.Path(tmp)
+            root = base / "repo"
+            root.mkdir()
+            _init_git_repo(root, "https://github.com/acme/big-flat.git")
+            (root / "package.json").write_text('{"name":"big-flat"}', encoding="utf-8")
+            proposal = ip.build_proposal(root)
+            proposal_file = base / "proposal.json"
+            proposal_file.write_text(json.dumps(proposal, indent=2), encoding="utf-8")
+
+            # Populate a subdirectory with many irrelevant entries plus a manifest.
+            junk_dir = root / "junk"
+            junk_dir.mkdir()
+            for idx in range(25):
+                (junk_dir / f"irrelevant-{idx:02d}.txt").write_text("x", encoding="utf-8")
+            (junk_dir / "Cargo.toml").write_text('[package]\nname = "late"\n', encoding="utf-8")
+
+            with mock.patch.object(ip, "MAX_SCAN_ENTRIES", 15):
+                data = ip.build_proposal(root)
+                self.assertEqual(ip.validate_proposal(data), [])
+                unknown_ids = [u["id"] for u in data["unknowns"]]
+                self.assertIn("scan-cap", unknown_ids)
+                ev_paths = [e["path"] for e in data["evidence"]]
+                # Incomplete junk directory is omitted deterministically; root package.json stays.
+                self.assertIn("package.json", ev_paths)
+                self.assertNotIn("junk/Cargo.toml", ev_paths)
+
+                # Incomplete freshness rescan during apply must refuse with evidence-stale.
+                res = ip.apply_proposal(proposal_file, root)
+                self.assertEqual(res["status"], "refused")
+                self.assertEqual(res["reason"], "evidence-stale")
+                self.assertFalse((root / ".agents").exists())
+
+    def test_file_growing_past_byte_limit_during_read_is_capped(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            target = root / "package.json"
+            target.write_text('{"name":"small"}', encoding="utf-8")
+
+            read_sizes: list[int] = []
+
+            class GrowingReader:
+                def __enter__(self):
+                    return self
+
+                def __exit__(self, *args):
+                    return False
+
+                def read(self, n=-1):
+                    read_sizes.append(n)
+                    return b"a" * (ip.MAX_FILE_BYTES + 1)
+
+            real_fdopen = os.fdopen
+
+            def fake_fdopen(fd, mode="r", *args, **kwargs):
+                os.close(fd)
+                return GrowingReader()
+
+            with mock.patch.object(os, "fdopen", side_effect=fake_fdopen):
+                raw, ev, unknown = ip._read_bounded_file("package.json", target)
+
+            self.assertIsNone(raw)
+            self.assertIsNone(ev)
+            self.assertIsNotNone(unknown)
+            self.assertEqual(unknown["id"], "file-too-large")
+            self.assertEqual(read_sizes, [ip.MAX_FILE_BYTES + 1])
+
 
 class TestInitProjectOverlayRendering(unittest.TestCase):
     def test_byte_determinism_across_runs(self):
