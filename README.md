@@ -131,6 +131,9 @@ agent-kit audit --json
 agent-kit validate check-skills skills/
 ```
 
+`VERSION` at the repository root is the only version source; `agent-kit --version`
+prints that line unchanged.
+
 To run `agent-kit` by name, add this line to your shell startup file yourself;
 the installer never edits startup files:
 
