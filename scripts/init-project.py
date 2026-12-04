@@ -975,15 +975,16 @@ def validate_proposal(
         errors.append(f"schema_version must be {SCHEMA_VERSION}.")
 
     status = data.get("status")
-    if status not in VALID_STATUSES:
+    if not isinstance(status, str) or status not in VALID_STATUSES:
         errors.append(f"Invalid status: {status!r}.")
 
     identity = data.get("identity")
     if not isinstance(identity, dict):
         errors.append("identity must be an object.")
     else:
-        if identity.get("forge") not in VALID_FORGES:
-            errors.append(f"Invalid identity.forge: {identity.get('forge')!r}.")
+        forge = identity.get("forge")
+        if not isinstance(forge, str) or forge not in VALID_FORGES:
+            errors.append(f"Invalid identity.forge: {forge!r}.")
         for field in ("host", "owner", "repo", "canonical_id"):
             if not isinstance(identity.get(field), str):
                 errors.append(f"identity.{field} must be a string.")
@@ -1008,7 +1009,8 @@ def validate_proposal(
                 if not isinstance(eco, dict):
                     errors.append(f"facts.ecosystems[{idx}] must be an object.")
                     continue
-                if eco.get("language") not in VALID_LANGUAGES:
+                lang = eco.get("language")
+                if not isinstance(lang, str) or lang not in VALID_LANGUAGES:
                     errors.append(f"facts.ecosystems[{idx}].language invalid.")
                 if not _is_safe_rel_posix(eco.get("root", ""), allow_dot=True):
                     errors.append(f"facts.ecosystems[{idx}].root must be a safe relative POSIX path.")
