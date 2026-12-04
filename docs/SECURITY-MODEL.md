@@ -4,6 +4,8 @@
 
 `hooks/one-way-door-guard.sh` (Claude Code / Codex) and `adapters/opencode/one-way-door-guard.ts` (OpenCode) are ergonomic speedbumps designed to interrupt accidental irreversible actions. They **must never** be treated as an enforceable security boundary.
 
+`bin/agent-kit` and the optional `$HOME/.local/bin/agent-kit` user-bin link are convenience wrappers, not a guardrail or a security boundary. They only resolve the checkout and delegate to existing scripts. Native harness permissions, OS/sandbox isolation, and remote branch protection remain the primary enforcement layers.
+
 ### Documented Bypass Scenarios
 
 Command-string and path-string pattern hooks can be bypassed by:
