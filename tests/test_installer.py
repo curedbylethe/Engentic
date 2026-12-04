@@ -22,6 +22,15 @@ inst = _load("agent_kit_install", "scripts/install.py")
 sa = _load("sync_adapters", "scripts/sync-adapters.py")
 
 
+def _run_installer(*args: str) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(
+        [str(REPO / "install.sh"), *args],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+
 class TestInstaller(unittest.TestCase):
     def test_fresh_home_install_doctor_idempotency_uninstall_and_rollback(self) -> None:
         with tempfile.TemporaryDirectory() as td:
@@ -443,6 +452,191 @@ class TestInstaller(unittest.TestCase):
             self.assertEqual(os.readlink(claude_lg), str(foreign_src))
             # Installer never installs logo-generator
             self.assertFalse(any(p.name == "logo-generator" for p in inst.discover_repo_skills(REPO)))
+
+    def test_link_bin_apply_is_opt_in_idempotent_and_recorded(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = pathlib.Path(td)
+            home = root / "home"
+            bin_link = home / ".local" / "bin" / "agent-kit"
+            expected_target = str((REPO / "bin" / "agent-kit").resolve())
+
+            first = _run_installer("--apply", "--link-bin", "--home", str(home))
+            self.assertEqual(first.returncode, 0, first.stderr)
+            self.assertEqual(first.stderr, "")
+            self.assertGreater(json.loads(first.stdout)["created_symlinks"], 0)
+            self.assertTrue(bin_link.is_symlink())
+            self.assertEqual(os.readlink(bin_link), expected_target)
+
+            own = sa.load_ownership_manifest(sa.default_ownership_path(home))
+            self.assertEqual(
+                own["managed_symlinks"][str(bin_link)],
+                {"harness": "shared", "kind": "bin", "link_target": expected_target},
+            )
+
+            doc = _run_installer("--doctor", "--home", str(home))
+            self.assertEqual(doc.returncode, 0, doc.stdout)
+            doc_data = json.loads(doc.stdout)
+            self.assertEqual(doc_data["status"], "ok", doc_data)
+            self.assertTrue(any(c["check"] == "managed-symlinks" for c in doc_data["checks"]), doc_data)
+
+            second = _run_installer("--apply", "--link-bin", "--home", str(home))
+            self.assertEqual(second.returncode, 0, second.stderr)
+            self.assertEqual(second.stderr, "")
+            self.assertEqual(json.loads(second.stdout)["created_symlinks"], 0)
+            self.assertEqual(os.readlink(bin_link), expected_target)
+
+            # Without --link-bin, default apply creates no bin link or ownership entry
+            plain_home = root / "plain-home"
+            plain = _run_installer("--apply", "--home", str(plain_home))
+            self.assertEqual(plain.returncode, 0, plain.stderr)
+            plain_link = plain_home / ".local" / "bin" / "agent-kit"
+            self.assertFalse(plain_link.exists())
+            self.assertFalse(plain_link.is_symlink())
+            plain_own = sa.load_ownership_manifest(sa.default_ownership_path(plain_home))
+            self.assertFalse(any(v.get("kind") == "bin" for v in plain_own["managed_symlinks"].values()))
+
+    def test_link_bin_dry_run_and_foreign_collision_refusal(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            home = pathlib.Path(td)
+            bin_link = home / ".local" / "bin" / "agent-kit"
+
+            dry = _run_installer("--dry-run", "--link-bin", "--home", str(home))
+            self.assertEqual(dry.returncode, 0, dry.stderr)
+            data = json.loads(dry.stdout)
+            planned = [s for s in data["create_symlinks"] if s["path"] == str(bin_link)]
+            self.assertEqual(len(planned), 1, data["create_symlinks"])
+            self.assertEqual(planned[0]["harness"], "shared")
+            self.assertEqual(planned[0]["kind"], "bin")
+            self.assertEqual(planned[0]["link_target"], str((REPO / "bin" / "agent-kit").resolve()))
+            self.assertFalse((home / ".local").exists())
+
+            bin_link.parent.mkdir(parents=True)
+            bin_link.write_text("foreign bin tool\n", encoding="utf-8")
+            refused = _run_installer("--apply", "--link-bin", "--home", str(home))
+            self.assertNotEqual(refused.returncode, 0)
+            self.assertIn("ERROR: Refusing install due to non-owned target collisions", refused.stderr)
+            self.assertIn(str(bin_link), refused.stderr)
+            self.assertIn("existing non-owned file or directory at target path", refused.stderr)
+            self.assertEqual(bin_link.read_text(encoding="utf-8"), "foreign bin tool\n")
+            self.assertFalse((home / ".agents" / "backups").exists())
+
+    def test_doctor_detects_missing_bin_link_and_moved_checkout(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = pathlib.Path(td)
+            home = root / "home"
+            bin_link = home / ".local" / "bin" / "agent-kit"
+
+            applied = _run_installer("--apply", "--link-bin", "--home", str(home))
+            self.assertEqual(applied.returncode, 0, applied.stderr)
+            ok = _run_installer("--doctor", "--home", str(home))
+            self.assertEqual(ok.returncode, 0, ok.stdout)
+
+            bin_link.unlink()
+            missing = _run_installer("--doctor", "--home", str(home))
+            self.assertNotEqual(missing.returncode, 0)
+            missing_data = json.loads(missing.stdout)
+            self.assertEqual(missing_data["status"], "fail")
+            self.assertTrue(
+                any(
+                    c["severity"] == "FAIL" and c["check"] == "managed-symlink" and str(bin_link) in c["detail"]
+                    for c in missing_data["checks"]
+                ),
+                missing_data,
+            )
+
+            restored = _run_installer("--apply", "--link-bin", "--home", str(home))
+            self.assertEqual(restored.returncode, 0, restored.stderr)
+            own_path = sa.default_ownership_path(home)
+            own = sa.load_ownership_manifest(own_path)
+            stale_root = str(root / "gone-checkout")
+            own["repo_root"] = stale_root
+            sa.save_ownership_manifest(own_path, own)
+
+            moved = _run_installer("--doctor", "--home", str(home))
+            self.assertNotEqual(moved.returncode, 0)
+            moved_data = json.loads(moved.stdout)
+            moved_details = [c["detail"] for c in moved_data["checks"] if c["check"] == "checkout-moved"]
+            self.assertEqual(len(moved_details), 1, moved_data)
+            detail = moved_details[0]
+            self.assertTrue(
+                detail.startswith(f"checkout moved: run ./install.sh --apply --link-bin --home {home}"),
+                detail,
+            )
+            self.assertIn(stale_root, detail)
+            self.assertIn(str(REPO.resolve()), detail)
+
+            # No bin entry in ownership: doctor omits --link-bin from the reinstall command
+            plain_home = root / "plain-home"
+            plain_apply = _run_installer("--apply", "--home", str(plain_home))
+            self.assertEqual(plain_apply.returncode, 0, plain_apply.stderr)
+            plain_own_path = sa.default_ownership_path(plain_home)
+            plain_own = sa.load_ownership_manifest(plain_own_path)
+            plain_own["repo_root"] = stale_root
+            sa.save_ownership_manifest(plain_own_path, plain_own)
+            plain_moved = _run_installer("--doctor", "--home", str(plain_home))
+            self.assertNotEqual(plain_moved.returncode, 0)
+            plain_detail = next(
+                c["detail"]
+                for c in json.loads(plain_moved.stdout)["checks"]
+                if c["check"] == "checkout-moved"
+            )
+            self.assertTrue(
+                plain_detail.startswith(f"checkout moved: run ./install.sh --apply --home {plain_home}"),
+                plain_detail,
+            )
+            self.assertNotIn("--link-bin", plain_detail)
+
+    def test_link_bin_uninstall_removes_owned_link_but_preserves_foreign(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = pathlib.Path(td)
+            home = root / "home"
+            bin_link = home / ".local" / "bin" / "agent-kit"
+
+            applied = _run_installer("--apply", "--link-bin", "--home", str(home))
+            self.assertEqual(applied.returncode, 0, applied.stderr)
+            timestamp = json.loads(applied.stdout)["timestamp"]
+            self.assertTrue(timestamp)
+
+            # Rollback of the apply removes the created bin link and its ownership record
+            rolled_back = _run_installer("--rollback", timestamp, "--home", str(home))
+            self.assertEqual(rolled_back.returncode, 0, rolled_back.stderr)
+            rb_data = json.loads(rolled_back.stdout)
+            self.assertGreater(rb_data["removed_created_symlinks"], 0)
+            self.assertFalse(bin_link.is_symlink())
+            self.assertFalse(sa.default_ownership_path(home).is_file())
+
+            # Re-apply, add a foreign file next to the bin link, then uninstall
+            reapplied = _run_installer("--apply", "--link-bin", "--home", str(home))
+            self.assertEqual(reapplied.returncode, 0, reapplied.stderr)
+            foreign_file = bin_link.parent / "my-tool"
+            foreign_file.write_text("mine\n", encoding="utf-8")
+            uninstalled = _run_installer("--uninstall", "--home", str(home))
+            self.assertEqual(uninstalled.returncode, 0, uninstalled.stderr)
+            self.assertFalse(bin_link.is_symlink())
+            self.assertFalse(bin_link.exists())
+            self.assertEqual(foreign_file.read_text(encoding="utf-8"), "mine\n")
+            own = sa.load_ownership_manifest(sa.default_ownership_path(home))
+            self.assertNotIn(str(bin_link), own["managed_symlinks"])
+
+            # A user-replaced foreign symlink at the bin path is skipped, not removed
+            reinstalled = _run_installer("--apply", "--link-bin", "--home", str(home))
+            self.assertEqual(reinstalled.returncode, 0, reinstalled.stderr)
+            foreign_target = root / "foreign-tool"
+            foreign_target.mkdir()
+            bin_link.unlink()
+            bin_link.symlink_to(foreign_target)
+            skipped = _run_installer("--uninstall", "--home", str(home))
+            self.assertEqual(skipped.returncode, 0, skipped.stderr)
+            skip_data = json.loads(skipped.stdout)
+            self.assertTrue(
+                any(
+                    s["path"] == str(bin_link) and "symlink target changed" in s["reason"]
+                    for s in skip_data["skipped_symlinks"]
+                ),
+                skip_data,
+            )
+            self.assertTrue(bin_link.is_symlink())
+            self.assertEqual(os.readlink(bin_link), str(foreign_target))
 
 
 if __name__ == "__main__":
