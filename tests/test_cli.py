@@ -1,0 +1,130 @@
+import importlib.util
+import pathlib
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+from unittest import mock
+
+REPO = pathlib.Path(__file__).resolve().parent.parent
+
+
+def _load(name: str, rel: str):
+    spec = importlib.util.spec_from_file_location(name, REPO / rel)
+    mod = importlib.util.module_from_spec(spec)
+    assert spec and spec.loader
+    spec.loader.exec_module(mod)
+    return mod
+
+
+cli = _load("agent_kit_cli", "scripts/cli.py")
+CLI = REPO / "scripts" / "cli.py"
+
+
+def _run(*args: str) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(
+        [sys.executable, str(CLI), *args],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+
+def _argv(script: str, *extra: str) -> list[str]:
+    return [sys.executable, str(REPO / "scripts" / script), *extra]
+
+
+class TestCli(unittest.TestCase):
+    def test_version_prints_version_line(self) -> None:
+        expected = (REPO / "VERSION").read_text(encoding="utf-8").strip()
+        p = _run("--version")
+        self.assertEqual(p.returncode, 0, p.stderr)
+        self.assertEqual(p.stdout.strip(), expected)
+        self.assertEqual(p.stderr, "")
+
+    def test_help_lists_subcommands(self) -> None:
+        p = _run("--help")
+        self.assertEqual(p.returncode, 0, p.stderr)
+        for name in ("install", "uninstall", "rollback", "doctor", "audit", "validate"):
+            self.assertIn(name, p.stdout)
+
+    def test_version_uses_version_at_script_repo_root(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = pathlib.Path(td)
+            scripts = root / "scripts"
+            scripts.mkdir()
+            shutil.copy2(CLI, scripts / "cli.py")
+            (scripts / "install.py").write_text("", encoding="utf-8")
+            (root / "VERSION").write_text("9.8.7\n", encoding="utf-8")
+            p = subprocess.run(
+                [sys.executable, str(scripts / "cli.py"), "--version"],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(p.returncode, 0, p.stderr)
+            self.assertEqual(p.stdout.strip(), "9.8.7")
+
+    def test_dispatch_argv_construction(self) -> None:
+        cases = [
+            (["install", "--apply", "--only", "codex", "--home", "/tmp/h"],
+             _argv("install.py", "--apply", "--only", "codex", "--home", "/tmp/h")),
+            (["uninstall", "--home", "/tmp/h"],
+             _argv("install.py", "--uninstall", "--home", "/tmp/h")),
+            (["rollback", "20240101", "--force"],
+             _argv("install.py", "--rollback", "20240101", "--force")),
+            (["doctor", "--home", "/tmp/h"],
+             _argv("install.py", "--doctor", "--home", "/tmp/h")),
+            (["audit", "--home", "/tmp/h", "--json"],
+             _argv("audit-harness.py", "--home", "/tmp/h", "--json")),
+            (["validate", "check-skills", "skills/"],
+             _argv("validate-workflow.py", "check-skills", "skills/")),
+        ]
+        for args, expected in cases:
+            with self.subTest(args=args):
+                with mock.patch.object(cli.subprocess, "run", return_value=subprocess.CompletedProcess(expected, 0)) as run:
+                    rc = cli.main(args)
+                self.assertEqual(rc, 0)
+                run.assert_called_once_with(expected, check=False)
+
+    def test_delegated_nonzero_exit_code_passthrough(self) -> None:
+        argv = _argv("audit-harness.py")
+        with mock.patch.object(cli.subprocess, "run", return_value=subprocess.CompletedProcess(argv, 7)):
+            self.assertEqual(cli.main(["audit"]), 7)
+
+    def test_missing_install_script_is_precondition_failure(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            scripts = pathlib.Path(td) / "scripts"
+            scripts.mkdir()
+            fake_cli = scripts / "cli.py"
+            fake_cli.write_text("", encoding="utf-8")
+            with mock.patch.object(cli, "__file__", str(fake_cli)):
+                with mock.patch.object(cli.subprocess, "run") as run:
+                    with mock.patch("sys.stderr") as err:
+                        rc = cli.main(["doctor"])
+        self.assertEqual(rc, 1)
+        run.assert_not_called()
+        self.assertTrue(
+            any("cannot locate scripts/install.py" in call.args[0] for call in err.write.call_args_list)
+        )
+
+    def test_launcher_works_through_symlink(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            link = pathlib.Path(td) / "agent-kit"
+            link.symlink_to(REPO / "bin" / "agent-kit")
+            p = subprocess.run(
+                [str(link), "--version"], capture_output=True, text=True, check=False
+            )
+        self.assertEqual(p.returncode, 0, p.stderr)
+        expected = (REPO / "VERSION").read_text(encoding="utf-8").strip()
+        self.assertEqual(p.stdout.strip(), expected)
+
+    def test_unknown_subcommand_exits_two(self) -> None:
+        p = _run("bogus")
+        self.assertEqual(p.returncode, 2)
+        self.assertIn("invalid choice", p.stderr)
+
+
+if __name__ == "__main__":
+    unittest.main()
