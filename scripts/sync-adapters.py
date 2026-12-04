@@ -944,6 +944,14 @@ def _normalize_manifest_symlinks(manifest: dict[str, Any]) -> list[dict[str, Any
     return [merged[p] for p in order]
 
 
+def _parse_backup_timestamp(ts: str) -> tuple[str, int]:
+    """Parse '<base>_<suffix>' or '<base>' backup timestamps for exact chronological comparison."""
+    parts = ts.rsplit("_", 1)
+    if len(parts) == 2 and parts[1].isdigit() and parts[0].endswith("Z"):
+        return parts[0], int(parts[1])
+    return ts, 0
+
+
 def rollback_sync(
     backup_root: pathlib.Path,
     timestamp: str,
@@ -955,6 +963,41 @@ def rollback_sync(
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     op_label = manifest.get("operation", "sync")
     completed = manifest.get("status") == "completed"
+
+    if manifest.get("status") == "rolled_back":
+        raise ValueError(f"Backup {timestamp!r} was already rolled back")
+
+    # Enforce reverse-chronological rollback so older backups cannot clobber
+    # ownership metadata or remove shared assets required by newer operations.
+    target_ts = str(manifest.get("timestamp") or timestamp)
+    target_key = _parse_backup_timestamp(target_ts)
+    target_home = manifest.get("home")
+    newer_pending: list[tuple[tuple[str, int], str]] = []
+    if backup_root.is_dir():
+        for entry in backup_root.iterdir():
+            if not entry.is_dir() or entry.name == timestamp:
+                continue
+            other_manifest_path = entry / "manifest.json"
+            if not other_manifest_path.is_file():
+                continue
+            other = json.loads(other_manifest_path.read_text(encoding="utf-8"))
+            if other.get("status") == "rolled_back":
+                continue
+            other_home = other.get("home")
+            if target_home and other_home and other_home != target_home:
+                continue
+            other_ts = str(other.get("timestamp") or entry.name)
+            other_key = _parse_backup_timestamp(other_ts)
+            if other_key > target_key:
+                newer_pending.append((other_key, entry.name))
+
+    if newer_pending:
+        newer_pending.sort(reverse=True)
+        newer_names = ", ".join(name for _, name in newer_pending)
+        raise ValueError(
+            f"Refusing out-of-order rollback of {timestamp!r}: newer backup(s) must be rolled back "
+            f"first in reverse-chronological order ({newer_names})"
+        )
 
     # Preflight ownership backup integrity before mutating anything on disk
     own_bak = manifest.get("ownership_backup")
@@ -1098,6 +1141,10 @@ def rollback_sync(
             _atomic_write_bytes(own_target, bf.read_bytes(), mode_source=bf)
         elif own_target.is_file():
             own_target.unlink()
+
+    manifest["status"] = "rolled_back"
+    manifest["rolled_back_at"] = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    _write_manifest(manifest_path, manifest)
 
     return {
         "timestamp": timestamp,

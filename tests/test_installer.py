@@ -325,6 +325,50 @@ class TestInstaller(unittest.TestCase):
             self.assertEqual(drift_doc["status"], "fail")
             self.assertTrue(any(c["check"] == "managed-symlink-drift" for c in drift_doc["checks"]))
 
+    def test_out_of_order_rollback_is_rejected_and_reverse_chronological_succeeds(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            home = pathlib.Path(td)
+            backups = home / ".agents" / "backups"
+            own_path = sa.default_ownership_path(home)
+
+            # First install claude-code, then install codex
+            res_claude = inst.apply_install(home, backups, repo_root=REPO, only=["claude-code"])
+            res_codex = inst.apply_install(home, backups, repo_root=REPO, only=["codex"])
+
+            shared_contracts = home / ".agents" / "agent-kit" / "contracts"
+            self.assertTrue(shared_contracts.is_symlink())
+            own_before = sa.load_ownership_manifest(own_path)
+            self.assertTrue(any(v.get("harness") == "codex" for v in own_before["managed_symlinks"].values()))
+
+            # Attempting to roll back the older claude-code install before codex must fail
+            with self.assertRaises(ValueError) as ctx:
+                sa.rollback_sync(backups, res_claude["timestamp"])
+            self.assertIn(res_codex["timestamp"], str(ctx.exception))
+
+            # Even --force must not bypass reverse-chronological ordering
+            with self.assertRaises(ValueError):
+                sa.rollback_sync(backups, res_claude["timestamp"], force=True)
+
+            # Shared assets and codex ownership remain untouched
+            self.assertTrue(shared_contracts.is_symlink())
+            own_after_refusal = sa.load_ownership_manifest(own_path)
+            self.assertEqual(own_after_refusal, own_before)
+
+            # Rolling back in reverse-chronological order (codex first, then claude-code) succeeds cleanly
+            sa.rollback_sync(backups, res_codex["timestamp"])
+            self.assertTrue(shared_contracts.is_symlink())
+            self.assertEqual(inst.run_doctor(home, repo_root=REPO, only=["claude-code"])["status"], "ok")
+
+            # Rolling back an already rolled-back backup is rejected
+            with self.assertRaises(ValueError):
+                sa.rollback_sync(backups, res_codex["timestamp"])
+
+            # Now rolling back claude-code succeeds and removes shared assets cleanly
+            sa.rollback_sync(backups, res_claude["timestamp"])
+            self.assertFalse(shared_contracts.exists())
+            self.assertFalse(shared_contracts.is_symlink())
+            self.assertFalse(own_path.exists())
+
 
 if __name__ == "__main__":
     unittest.main()
