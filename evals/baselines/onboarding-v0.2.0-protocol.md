@@ -31,8 +31,9 @@ Run two separate pairings:
   `harness_version: n/a`. Compare the four install metrics only:
   `install_wall_clock_seconds`, `manual_config_steps`,
   `clarifications_required`, and `setup_failures`.
-- **Live comparison.** A against C with real matched controls. Compare all five
-  metrics, including `time_to_first_task_seconds`. B is an unmatchable reference
+- **Live comparison.** A against C. A performs no agent-kit install, so only
+  `time_to_first_task_seconds` applies; mark the four install metrics not
+  applicable and exclude them from this pairing. B is an unmatchable reference
   for live metrics: report it as a limitation, never as a baseline group.
 
 ## Controls
@@ -48,14 +49,14 @@ Capture these fields for every run record. The matched-control rule is defined i
 | `reasoning_effort` | Run-record field | Identical effort setting across compared groups; `none` only in deterministic install records. |
 | OS | Host identity (for example, Darwin/macOS `arm64`) | Identical across compared groups. |
 | Python version | `python3 --version` | Identical across compared groups. |
-| Repository commit | `git rev-parse HEAD` | Identical checkout commit across compared groups. |
+| Target repository commit | `git rev-parse HEAD` in the target project checkout | Identical across compared groups. The agent-kit revision is not a control; select it through `config_id`. |
 | `fixture_version` | Run-record field | Identical across compared groups. |
 
 The runner groups by `fixture_id`, `fixture_version`, `harness`,
 `harness_version`, `model`, and `reasoning_effort`, plus `config_id`. OS, Python
-version, and repository commit are procedural controls: record them and keep them
-identical, but the runner does not enforce them, so a mismatch silently widens the
-comparison.
+version, and target repository commit are procedural controls: record them and
+keep them identical, but the runner does not enforce them, so a mismatch silently
+widens the comparison.
 
 ## Metrics
 
@@ -100,8 +101,9 @@ with one harness and expand later, but report which harness was covered.
 `<launcher>` and `<initializer>` are placeholders.
 The exact verbs, flags, and output semantics come at implementation time; do
 not guess a command name or treat a placeholder as a runnable command. Steps 1–3
-use the installer flags already exercised in the reference record. For condition
-A, skip the launcher and initializer steps and record them as not applicable.
+use the installer flags already exercised in the reference record. Condition A
+performs no agent-kit install: skip steps 1–5 and start at step 6 in a native
+harness environment, marking the four install metrics not applicable.
 
 Condition B is not re-run: use the existing measured record. Conditions A and C
 use the procedure above. Record exit codes, one-line summaries, and observed
@@ -152,17 +154,22 @@ only group matching and a non-zero `compared_metrics` count, so verify the rest
 yourself:
 
 1. No missing, incompatible, or ambiguous groups.
-2. At least five samples per compared group; fewer is preliminary
-   (`evals/README.md`).
-3. Every metric expected for the pairing is present on both sides.
+2. At least three samples per compared group (`N = 3`, `evals/README.md`). Three
+   or four samples is preliminary: the outcome is a preliminary directional
+   conclusion. Five or more is non-preliminary.
+3. Every metric expected for the pairing is present on both sides: one live metric
+   for A against C, four install metrics for B against `v0.2.0`.
 4. For a live pairing, `model` and `harness_version` carry real values, not
    `none` or `n/a`; the deterministic install pairing uses `none` and `n/a` on
    both sides.
-5. OS, Python version, and repository commit match across the compared groups.
+5. OS, Python version, and target repository commit match across the compared
+   groups.
 
-Name the specific blocker for any `inconclusive` result. An omitted or `null`
-metric is never an improvement, and an incomplete comparison never yields an
-`improved` or `regressed` claim even when some deltas are favorable.
+Name the specific blocker for any `inconclusive` result. Prefix a preliminary
+outcome with `preliminary:` and report spread; do not call it definitive. An
+omitted or `null` metric is never an improvement, and an incomplete comparison
+never yields an `improved` or `regressed` claim even when some deltas are
+favorable.
 
 ## Deferred measurement
 
