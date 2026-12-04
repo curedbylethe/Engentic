@@ -1019,7 +1019,7 @@ class TestInitProjectApply(unittest.TestCase):
     def test_apply_binds_writes_to_validated_parent_dir_fd_across_rename_swap(self):
         with tempfile.TemporaryDirectory() as tmp:
             base = pathlib.Path(tmp)
-            root, proposal_file, proposal = self._make_proposed_repo(base)
+            root, proposal_file, _ = self._make_proposed_repo(base)
             agents_dir = root / ".agents"
             agents_dir.mkdir()
             moved_dir = base / "moved-agents"
@@ -1028,25 +1028,23 @@ class TestInitProjectApply(unittest.TestCase):
 
             real_link = os.link
 
-            def swap_parent_before_link(src, dst, *, src_dir_fd=None, dst_dir_fd=None):
+            def swap_parent_during_link(src, dst, *, src_dir_fd=None, dst_dir_fd=None):
                 self.assertIsNotNone(src_dir_fd)
                 self.assertEqual(src_dir_fd, dst_dir_fd)
-                # Concurrently swap .agents to a symlink pointing outside the repository.
+                # Concurrently swap .agents to a symlink pointing outside the repository
+                # during publication so the post-link check must detect movement and clean up.
+                real_link(src, dst, src_dir_fd=src_dir_fd, dst_dir_fd=dst_dir_fd)
                 os.rename(agents_dir, moved_dir)
                 os.symlink(outside_dir, agents_dir)
-                return real_link(src, dst, src_dir_fd=src_dir_fd, dst_dir_fd=dst_dir_fd)
 
-            with mock.patch.object(os, "link", side_effect=swap_parent_before_link):
+            with mock.patch.object(os, "link", side_effect=swap_parent_during_link):
                 res = ip.apply_proposal(proposal_file, root)
 
-            self.assertEqual(res["status"], "created")
-            # Symlink target outside root received nothing; validated original dir received the file and cleanup.
+            self.assertEqual(res["status"], "refused")
+            self.assertEqual(res["reason"], "unsafe-path")
+            # Neither the symlink target nor the moved original directory has a stray overlay or temp file.
             self.assertEqual(os.listdir(outside_dir), [])
-            self.assertEqual(sorted(os.listdir(moved_dir)), ["workflow.md"])
-            self.assertEqual(
-                (moved_dir / "workflow.md").read_bytes(),
-                proposal["overlay"]["text"].encode("utf-8"),
-            )
+            self.assertEqual(os.listdir(moved_dir), [])
 
     def test_refuse_no_overlay(self):
         with tempfile.TemporaryDirectory() as tmp:

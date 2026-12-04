@@ -1241,6 +1241,20 @@ def _verify_evidence_fresh(repo_root: pathlib.Path, evidence: list[dict[str, Any
     return True
 
 
+def _dir_matches_entry(root_fd: int, name: str, expected_st: os.stat_result) -> bool:
+    """Confirm `name` under `root_fd` still refers to the same non-symlink directory inode."""
+    try:
+        cur_st = os.lstat(name, dir_fd=root_fd)
+    except OSError:
+        return False
+    return (
+        stat.S_ISDIR(cur_st.st_mode)
+        and not stat.S_ISLNK(cur_st.st_mode)
+        and cur_st.st_dev == expected_st.st_dev
+        and cur_st.st_ino == expected_st.st_ino
+    )
+
+
 def apply_proposal(proposal_path: pathlib.Path | str, root: pathlib.Path | str) -> dict[str, Any]:
     """Re-validate a reviewed proposal and atomically create .agents/workflow.md."""
     p_path = pathlib.Path(proposal_path)
@@ -1352,6 +1366,7 @@ def apply_proposal(proposal_path: pathlib.Path | str, root: pathlib.Path | str) 
                 except OSError:
                     return _apply_result("refused", "unsafe-path", overlay_sha256)
 
+        agents_stat = os.fstat(agents_fd)
         candidate_temp = f".workflow.md.tmp.{os.getpid()}.{secrets.token_hex(8)}"
         file_flags = (
             os.O_CREAT
@@ -1364,6 +1379,7 @@ def apply_proposal(proposal_path: pathlib.Path | str, root: pathlib.Path | str) 
         temp_name = candidate_temp
         try:
             os.fchmod(fd, 0o644)
+            temp_stat = os.fstat(fd)
             with os.fdopen(fd, "wb") as fh:
                 fd = -1
                 fh.write(overlay_bytes)
@@ -1373,10 +1389,26 @@ def apply_proposal(proposal_path: pathlib.Path | str, root: pathlib.Path | str) 
             if fd != -1:
                 os.close(fd)
 
+        if not _dir_matches_entry(root_fd, ".agents", agents_stat):
+            return _apply_result("refused", "unsafe-path", overlay_sha256)
+
         try:
             os.link(temp_name, "workflow.md", src_dir_fd=agents_fd, dst_dir_fd=agents_fd)
         except FileExistsError:
             return _apply_result("refused", "destination-created", overlay_sha256)
+
+        if not _dir_matches_entry(root_fd, ".agents", agents_stat):
+            try:
+                linked_st = os.lstat("workflow.md", dir_fd=agents_fd)
+                if (
+                    linked_st.st_dev == temp_stat.st_dev
+                    and linked_st.st_ino == temp_stat.st_ino
+                ):
+                    os.unlink("workflow.md", dir_fd=agents_fd)
+            except OSError:
+                pass
+            return _apply_result("refused", "unsafe-path", overlay_sha256)
+
         created_dest = True
     finally:
         if temp_name is not None and agents_fd != -1:
