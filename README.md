@@ -152,6 +152,8 @@ agent-kit rollback <timestamp>
 agent-kit doctor
 agent-kit audit --json
 agent-kit validate check-skills skills/
+agent-kit init --root . > proposal.json
+agent-kit init --root . --apply proposal.json
 ```
 
 `VERSION` at the repository root is the only version source; `agent-kit --version`

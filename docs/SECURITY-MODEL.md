@@ -31,3 +31,12 @@ Locally stored session transcripts (`.jsonl`, `.sqlite`, and agent logs) **leave
 1. **Mandatory offline pre-processing (structural stats by default):** `scripts/extract-session-signals.py` runs 100% locally and emits bounded structural counts (sanitized tool labels, integer exit codes, anonymous session counts) into git-ignored `evals/staging/` with `0600` permissions. Natural-language excerpts and redacted error summaries are omitted unless `--include-excerpts` is explicitly passed.
 2. **Redaction tests are NOT a disclosure guarantee:** Automated pattern matching cannot guarantee zero leakage of subtle proprietary or personal details.
 3. **Separate SHA-256-bound approval manifest:** Approval metadata lives in a minimal sidecar manifest (`<digest>.approval.json`), never inside the excerpt digest itself. Before any hosted model reads a staged digest (`skill-eval` or historical `design-taste` mode), the workflow must run `scripts/extract-session-signals.py check-approval <digest>` and stop on any missing, unapproved, revoked, or SHA-mismatched (`stale`) status without printing or reading digest contents.
+
+## 3. Project Discovery and Overlay Initialization
+
+`scripts/init-project.py` (invoked via `agent-kit init`) is read-only by default and runs 100% locally.
+
+1. **Allowlisted, bounded reads only:** Discovery inspects only allowlisted manifests, root docs, and workflow YAML text lines (`.github/workflows/*.yml`, `.gitea/workflows/*.yml`) within fixed depth, file-count, and byte caps. It skips symlinks and never reads secret-bearing files (`.env*`, `.npmrc`, `.pypirc`, `*.pem`, `*.key`, `id_*`, `credentials*`, or any path segment containing `secret`).
+2. **No network, no model, no project script execution:** Discovery executes only `git` (`rev-parse`, `remote get-url`). It never contacts the network, never invokes a model, never executes project scripts, and never validates CI workflows.
+3. **Credential redaction:** Canonical remote identities omit embedded credentials, and unparseable remote URLs are never echoed in proposal output or diagnostics.
+4. **Create-only atomic apply:** `--apply` never overwrites an existing `.agents/workflow.md`. Before writing the exact reviewed `overlay.text` bytes via an atomic hard-link, it verifies `proposal_digest` and `overlay.sha256`, re-checks current git origin identity and evidence file SHA-256 freshness, and refuses symlinked or non-directory `.agents` paths.
