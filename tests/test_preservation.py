@@ -74,6 +74,26 @@ class TestPreservation(unittest.TestCase):
             self.run_rules(home, "--uninstall")
             self.assertEqual(rule.read_bytes(), before + after)
 
+    def test_uninstall_preserves_whitespace_based_on_rule_file_ownership(self) -> None:
+        for original, suffix in ((None, b"\n"), (b"\t \r\n\r\n", b""), (b"", b"\n")):
+            with self.subTest(original=original, suffix=suffix), tempfile.TemporaryDirectory() as td:
+                home = pathlib.Path(td)
+                rule = home / ".codex/AGENTS.md"
+                if original is not None:
+                    rule.parent.mkdir()
+                    rule.write_bytes(original)
+                self.run_rules(home, "--apply")
+                installed = rule.read_bytes() + suffix
+                rule.write_bytes(installed)
+
+                removed = self.run_rules(home, "--uninstall")
+                if original is None:
+                    self.assertFalse(rule.exists())
+                else:
+                    self.assertEqual(rule.read_bytes(), original + suffix)
+                self.run_rules(home, "--rollback", removed["timestamp"])
+                self.assertEqual(rule.read_bytes(), installed)
+
     def test_codex_upgrade_uninstall_and_rollback_preserve_user_content(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             home = pathlib.Path(td) / "home"

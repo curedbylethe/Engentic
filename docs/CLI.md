@@ -13,7 +13,9 @@ Install and sync keep user text and line endings outside managed rules blocks.
 The preview hashes the original file bytes, including CRLF. Uninstall removes
 a middle block and its closing line break while preserving the original blank
 lines around it. If the block ends the file, uninstall leaves one final line
-break after preceding user text. Rollback restores the backed-up bytes.
+break after preceding user text. When only whitespace remains, uninstall deletes
+files created by agent-kit and preserves the whitespace in pre-existing files.
+Rollback restores the backed-up bytes.
 
 `bin/agent-kit` is a convenience launcher. It resolves its own directory,
 derives the repository root, and executes `scripts/cli.py` with `python3`.
