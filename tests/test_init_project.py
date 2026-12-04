@@ -509,6 +509,37 @@ class TestInitProjectDiscovery(unittest.TestCase):
             self.assertEqual(unknown["id"], "file-too-large")
             self.assertEqual(read_sizes, [ip.MAX_FILE_BYTES + 1])
 
+    def test_javascript_package_manager_qualification_and_uncertainty(self):
+        # Explicit supported packageManager qualifies candidates without uncertainty.
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            (root / "package.json").write_text(
+                json.dumps({
+                    "name": "pnpm-app",
+                    "packageManager": "pnpm@9.1.0",
+                    "scripts": {"test": "vitest run", "build": "vite build"},
+                }),
+                encoding="utf-8",
+            )
+            data = ip.build_proposal(root)
+            self.assertEqual(ip.validate_proposal(data), [])
+            cmds = [v["command"] for v in data["candidates"]["verification"]]
+            self.assertEqual(cmds, ["pnpm test", "pnpm run build"])
+            unknown_ids = [u["id"] for u in data["unknowns"]]
+            self.assertNotIn("js-package-manager", unknown_ids)
+
+        # Missing packageManager records js-package-manager uncertainty.
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            (root / "package.json").write_text(
+                json.dumps({"name": "no-pm", "scripts": {"test": "node --test"}}),
+                encoding="utf-8",
+            )
+            data = ip.build_proposal(root)
+            self.assertEqual(ip.validate_proposal(data), [])
+            unknown_ids = [u["id"] for u in data["unknowns"]]
+            self.assertIn("js-package-manager", unknown_ids)
+
 
 class TestInitProjectOverlayRendering(unittest.TestCase):
     def test_byte_determinism_across_runs(self):
