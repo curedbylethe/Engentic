@@ -1,9 +1,10 @@
 # Workflow Contract
 
-Shared by six skills: `file-issue`, `quick-task`, `plan-from-issue`,
-`implement-from-plan`, `review-plan`, `address-review`. The skills point here;
-they do not restate it. `PLAN-FORMAT.md`, beside this file, defines the plan
-directory. Canonical contracts live in `agent-kit/contracts/` and may be
+This contract serves seven skills. It covers `file-issue`, `quick-task`,
+`plan-from-issue`, `implement-from-plan`, `review-plan`, `address-review`, and
+`research-feature`. The skills reference this contract directly.
+`PLAN-FORMAT.md`, beside this file, defines the plan directory. Canonical
+contracts live in `agent-kit/contracts/` and may be
 symlinked into the active plan root for backward compatibility.
 
 A repository specializes this contract with an optional overlay (section 4).
@@ -205,3 +206,31 @@ branch creation, pushes, a pull request and comments on it. Invoking
 `review-plan` authorizes one comment. Nothing authorizes a merge, an approval,
 a request for changes, resolving a thread, a force-push of published commits,
 or closing an issue. The overlay's `Outward actions` may restrict this further.
+
+## 9. Research (optional)
+
+Research can inform a decision before issue intake or answer a targeted
+question during planning. Either path can end with findings alone. Follow
+[Source Research](SOURCE-RESEARCH.md) to check existing findings for relevance
+before investigating again.
+
+Keep findings in the conversation by default. When saving a report, use the
+plan root and canonical repository identity from sections 0 and 3.
+
+- Before an issue exists, resolve
+  `<plan-root>/<host>/<owner>/<repo>/RESEARCH/<kebab-slug>.md` with
+  `scripts/validate-workflow.py resolve-plan --lane research --slug <kebab-slug> --remote "$(git remote get-url origin)"`.
+  Stop path resolution if the remote identity cannot be verified.
+- For an issue, save `RESEARCH.md` in its canonical plan directory.
+- Without a target repository, use the conversation or a path the user
+  selects outside external source checkouts.
+
+If a report already exists, choose another descriptive name or ask before
+replacing it. Keep external source checkouts read-only.
+
+Offer issue candidates and invoke `file-issue` only at the user's request.
+Carry requirements, evidence, and unresolved questions through the plan's
+gaps, stage context, and open questions. Follow section 6 when sharing findings
+or permalinks upstream. Research permits reading and optional local artifacts.
+Branch, push, issue and PR creation, global configuration edits, and merges
+retain their authorization requirements in section 8.
