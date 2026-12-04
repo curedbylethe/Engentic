@@ -634,6 +634,11 @@ def _source_relpath(source: str) -> str:
     return source.split(":", 1)[0]
 
 
+def _is_root_manifest_source(source: str) -> bool:
+    rel = _source_relpath(source)
+    return bool(rel) and "/" not in rel and _is_safe_rel_posix(rel)
+
+
 def _is_fast_loop_candidate(item: dict[str, Any]) -> bool:
     cmd = item.get("command", "")
     source = item.get("source", "")
@@ -675,6 +680,9 @@ def _classify_verification_candidates(
             if cmd not in seen_outside:
                 seen_outside.add(cmd)
                 outside_gate_cmds.append(cmd)
+            continue
+
+        if not _is_root_manifest_source(source):
             continue
 
         if cmd not in seen_gate:
