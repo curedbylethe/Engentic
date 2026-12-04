@@ -13,6 +13,7 @@
 ### Changed
 
 - Repository planning reads existing issue discussion before building the plan. Issue filing rewrites reports for readers who lack the reporter's context.
+- Planning reuses applicable research and investigates only the gaps that affect the decision.
 
 ### Fixed
 

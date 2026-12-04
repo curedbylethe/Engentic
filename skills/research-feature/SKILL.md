@@ -21,7 +21,7 @@ The shared methodology is `SOURCE-RESEARCH.md` in `agent-kit/contracts/`. Follow
 
 Keep repository files and global configuration read-only. Research creates no branches, commits, pushes, issues, or pull requests. Run behavioral experiments only with explicit user authorization and in isolated scratch space. Skill instructions are a prompt-level guardrail.
 
-Give concise findings in the conversation. Save a Markdown report only when requested or useful for handoff. For a target repository, follow artifact conventions in `WORKFLOW.md`. Without a target or an applicable convention, use the conversation or a user-chosen path. Leave external source checkouts untouched. If a report exists, ask before replacing it or choose a new descriptive name.
+Give concise findings in the conversation. Save a Markdown report only when requested or useful for handoff. For a target repository, follow the artifact conventions in section 9 of `WORKFLOW.md`. Without a target, use the conversation or a user-chosen path. Leave external source checkouts untouched. If a report exists, ask before replacing it or choose a new descriptive name.
 
 Propose actionable issue candidates for `/file-issue`. Route implementation through `/plan-from-issue` or `/quick-task` according to scope. Carry research-derived implementation requirements through the plan.
 
