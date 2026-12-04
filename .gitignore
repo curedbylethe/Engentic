@@ -4,8 +4,26 @@
 .projectmem/
 .worktrees/
 
-# Local sanitized staging digests (never committed)
+# Credentials and local configuration
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+
+# Agent session data and local databases
+*.jsonl
+*.sqlite
+*.sqlite3
+
+# Local generated state and backups
 evals/staging/
+backups/
+agent-kit-ownership.json
+*.approval.json
+*-arch-map*.html
 
 # Python and OS artifacts
 __pycache__/
