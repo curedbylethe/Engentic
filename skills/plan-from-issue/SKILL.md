@@ -84,7 +84,7 @@ Each subagent is read-only. Each reports with file paths and line numbers and di
 - **UI** — the widgets, modes, screens and event flow involved, if applicable.
 - **Tests** — the test harnesses and conventions the issue must satisfy, including how the project verifies code: unit tests, integration tests, linters, build targets, CI workflows.
 - **Conventions** — the rules in the rules file and overlay, dependency discipline, and the docs the change must update.
-- **External OSS reference (when applicable)** — if the issue references an external open-source implementation or asks how another codebase solves a feature, follow `contracts/SOURCE-RESEARCH.md` from `agent-kit/contracts/` for revision-pinned evidence, licensing, and an independent source-based proposal.
+- **External implementation (when applicable)** — look for applicable findings in the plan's `RESEARCH.md` or the repository namespace's `RESEARCH/` directory. Follow the reuse checks in `SOURCE-RESEARCH.md` from `agent-kit/contracts/` to verify the source revision, feature scope, and changes in the target. Reinvestigate stale or missing evidence only when it could change the decision. For targeted research, pin evidence to a revision, check licensing, and propose an independent design. Keep binary reverse engineering out of scope. Delegate scoped investigation to a read-only subagent when useful, or follow the contract directly. Carry findings into the active plan's `GAPS.md` and affected stage context.
 
 Subagents must not write code, modify the repository, or create branches. If a subagent wants to write code to check something, forbid it. A read of the tree is the tool.
 
