@@ -106,7 +106,7 @@ Total: `0`. All 45 step invocations exited `0`. No missing prerequisite and no u
 
 Status: **pending authorization**. `time_to_first_task_seconds` is omitted from the JSON run records; no value was fabricated.
 
-Exact procedure when authorized (one run per harness): from a fresh agent session in the newly configured environment, start a timer; invoke a lifecycle skill (for example `implement-from-plan` or `quick-task`); stop the timer on the first successful skill completion; record the elapsed seconds. This requires explicit user approval for live model usage (`Q-01`). It was not performed.
+When authorized, measure it with the fixed first task and timer start defined in `evals/README.md`, one run per harness. This requires explicit approval for live model usage; it was not performed.
 
 ## Limitations
 
