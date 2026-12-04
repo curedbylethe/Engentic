@@ -182,8 +182,9 @@ on stdout. It refuses with exit code `1` and one of nine `reason` values:
 
 ### Known limitations
 
-- The overlay renderer targets the 8 sections defined in `contracts/OVERLAY-TEMPLATE.md` and never invents the `Performance` section listed in `contracts/WORKFLOW.md`.
+- The overlay renderer emits only authoritative offline facts (`## Tracker` when the forge is known) and leaves candidate verification commands and prose convention matches in `candidates` for review. It targets the 8 sections defined in `contracts/OVERLAY-TEMPLATE.md` and never invents the `Performance` section listed in `contracts/WORKFLOW.md`.
 - Canonical remote identity lowercases `owner` and `repo` segments (matching `scripts/validate-workflow.py`).
+- A first-time Gitea checkout on a custom hostname with no existing `.agents/workflow.md` reports `identity.forge: "unknown"` (preserving sanitized `host`, `owner`, `repo`, and `canonical_id`); confirm the forge interactively or declare `Forge: Gitea` in the overlay.
 
 ## Output and exit codes
 
