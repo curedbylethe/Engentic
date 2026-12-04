@@ -103,7 +103,7 @@ Clarification questions asked during the measured runs: `0`. Documentation gaps:
 
 ## Setup failures
 
-Definition (`Q-05`): a non-zero exit, a missing undocumented prerequisite, or an unwritable harness file; each failure records its command, exit code, and a one-line error.
+Definition: a non-zero exit, a missing undocumented prerequisite, or an unwritable harness file; each failure records its command, exit code, and a one-line error.
 
 Total: `0`. All 45 step invocations exited `0`. No missing prerequisite and no unwritable harness file was observed. Per harness total: claude-code `0`, codex `0`, opencode `0`. No failure command or error line to record.
 
