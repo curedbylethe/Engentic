@@ -1,10 +1,13 @@
 import importlib.util
+import io
 import json
 import os
 import pathlib
 import shlex
 import shutil
 import subprocess
+import sys
+import tarfile
 import tempfile
 import unittest
 
@@ -586,6 +589,46 @@ class TestInstaller(unittest.TestCase):
                 plain_detail,
             )
             self.assertNotIn("--link-bin", plain_detail)
+
+    def test_moved_checkout_recovery_end_to_end(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = pathlib.Path(td)
+            home = root / "home"
+            copy = root / "copy"
+            copy.mkdir()
+            archive = subprocess.run(
+                ["git", "archive", "HEAD"], cwd=REPO, capture_output=True, check=True
+            ).stdout
+            with tarfile.open(fileobj=io.BytesIO(archive)) as tf:
+                tf.extractall(copy)
+
+            installed = _run_installer("--apply", "--link-bin", "--home", str(home))
+            self.assertEqual(installed.returncode, 0, installed.stderr)
+
+            def run_copy(*args: str) -> subprocess.CompletedProcess[str]:
+                return subprocess.run(
+                    [str(copy / "install.sh"), *args], capture_output=True, text=True, check=False
+                )
+
+            moved = run_copy("--doctor", "--home", str(home))
+            self.assertNotEqual(moved.returncode, 0)
+            self.assertTrue(
+                any(
+                    c["check"] == "checkout-moved"
+                    for c in json.loads(moved.stdout)["checks"]
+                )
+            )
+
+            recovered = run_copy("--apply", "--link-bin", "--home", str(home))
+            self.assertEqual(recovered.returncode, 0, recovered.stderr)
+            own = sa.load_ownership_manifest(sa.default_ownership_path(home))
+            self.assertEqual(own["repo_root"], str(copy.resolve()))
+            self.assertEqual(run_copy("--doctor", "--home", str(home)).returncode, 0)
+
+            rolled_back = run_copy(
+                "--rollback", json.loads(recovered.stdout)["timestamp"], "--home", str(home)
+            )
+            self.assertEqual(rolled_back.returncode, 0, rolled_back.stderr)
 
     def test_doctor_quotes_home_in_moved_checkout_recovery_command(self) -> None:
         with tempfile.TemporaryDirectory() as td:
