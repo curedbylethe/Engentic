@@ -147,23 +147,34 @@ comparison incomplete.
 ## Decision rule
 
 For every metric, report baseline and candidate mean, min, max, spread, and
-delta with direction. Delta direction follows the rubric: all five onboarding
-metrics are `lower_is_better`, so a decrease is favorable and an increase is
-unfavorable.
+delta with direction. All five onboarding metrics are `lower_is_better`, so a
+decrease is favorable.
 
-Call a change **improved** only when both hold:
+Map every metric to one of four outcomes:
 
-1. The matched control set is complete (`complete: true` from the comparison
-   output): no missing, incompatible, or ambiguous groups, and no missing
-   metrics.
-2. The delta direction agrees with the rubric for that metric.
+| Outcome | Condition |
+| :--- | :--- |
+| **improved** | The comparison is complete, every gating condition below holds, and the delta favors the candidate. |
+| **regressed** | The comparison is complete and the delta opposes the candidate (the runner's `regressions` list). |
+| **unchanged** | The comparison is complete and the delta is zero (the runner's `unchanged` list). |
+| **inconclusive** | Any gating condition fails, or the delta is not evaluable. |
 
-Otherwise call the change **inconclusive**. State the specific blocker: missing
-or incompatible matched group, missing metric, preliminary `n < 5`, unmeasured
-control field such as `model` set to `none` or `harness_version` set to `n/a`, or
-a direction that disagrees with the rubric. An omitted or `null` metric is never
-an improvement. An incomplete comparison never yields an improvement claim even
-if some deltas are favorable.
+A complete comparison requires all of these. The runner's `complete: true` checks
+only group matching and a non-zero `compared_metrics` count, so verify the rest
+yourself:
+
+1. No missing, incompatible, or ambiguous groups.
+2. At least five samples per compared group; fewer is preliminary
+   (`evals/README.md`).
+3. Every metric expected for the pairing is present on both sides.
+4. For a live pairing, `model` and `harness_version` carry real values, not
+   `none` or `n/a`; the deterministic install pairing uses `none` and `n/a` on
+   both sides.
+5. OS, Python version, and repository commit match across the compared groups.
+
+Name the specific blocker for any `inconclusive` result. An omitted or `null`
+metric is never an improvement, and an incomplete comparison never yields an
+`improved` or `regressed` claim even when some deltas are favorable.
 
 ## Deferred measurement
 
