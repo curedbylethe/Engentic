@@ -31,6 +31,7 @@ Thank you for your interest in contributing to `agent-kit`. Contributions are pr
 This section is the canonical verification gate. Run all of it before committing or opening a pull request:
 
 ```sh
+set -e
 python3 -m unittest discover -s tests -v
 python3 scripts/validate-workflow.py check-skills skills/
 python3 evals/runner.py --all --verify-fixtures
