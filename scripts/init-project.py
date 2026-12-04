@@ -1379,36 +1379,39 @@ def apply_proposal(proposal_path: pathlib.Path | str, root: pathlib.Path | str) 
                 except OSError:
                     return _apply_result("refused", "unsafe-path", overlay_sha256)
 
-        agents_stat = os.fstat(agents_fd)
-        candidate_temp = f".workflow.md.tmp.{os.getpid()}.{secrets.token_hex(8)}"
-        file_flags = (
-            os.O_CREAT
-            | os.O_EXCL
-            | os.O_WRONLY
-            | getattr(os, "O_NOFOLLOW", 0)
-            | getattr(os, "O_CLOEXEC", 0)
-        )
-        fd = os.open(candidate_temp, file_flags, 0o644, dir_fd=agents_fd)
-        temp_name = candidate_temp
         try:
-            os.fchmod(fd, 0o644)
-            temp_stat = os.fstat(fd)
-            with os.fdopen(fd, "wb") as fh:
-                fd = -1
-                fh.write(overlay_bytes)
-                fh.flush()
-                os.fsync(fh.fileno())
-        finally:
-            if fd != -1:
-                os.close(fd)
+            agents_stat = os.fstat(agents_fd)
+            candidate_temp = f".workflow.md.tmp.{os.getpid()}.{secrets.token_hex(8)}"
+            file_flags = (
+                os.O_CREAT
+                | os.O_EXCL
+                | os.O_WRONLY
+                | getattr(os, "O_NOFOLLOW", 0)
+                | getattr(os, "O_CLOEXEC", 0)
+            )
+            fd = os.open(candidate_temp, file_flags, 0o644, dir_fd=agents_fd)
+            temp_name = candidate_temp
+            try:
+                os.fchmod(fd, 0o644)
+                temp_stat = os.fstat(fd)
+                with os.fdopen(fd, "wb") as fh:
+                    fd = -1
+                    fh.write(overlay_bytes)
+                    fh.flush()
+                    os.fsync(fh.fileno())
+            finally:
+                if fd != -1:
+                    os.close(fd)
 
-        if not _dir_matches_entry(root_fd, ".agents", agents_stat):
+            if not _dir_matches_entry(root_fd, ".agents", agents_stat):
+                return _apply_result("refused", "unsafe-path", overlay_sha256)
+
+            try:
+                os.link(temp_name, "workflow.md", src_dir_fd=agents_fd, dst_dir_fd=agents_fd)
+            except FileExistsError:
+                return _apply_result("refused", "destination-created", overlay_sha256)
+        except OSError:
             return _apply_result("refused", "unsafe-path", overlay_sha256)
-
-        try:
-            os.link(temp_name, "workflow.md", src_dir_fd=agents_fd, dst_dir_fd=agents_fd)
-        except FileExistsError:
-            return _apply_result("refused", "destination-created", overlay_sha256)
 
         if not _dir_matches_entry(root_fd, ".agents", agents_stat):
             try:
