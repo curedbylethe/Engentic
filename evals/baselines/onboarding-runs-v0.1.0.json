@@ -1,0 +1,146 @@
+[
+  {
+    "run_id": "onboarding-claude-code-v0.1.0-run1",
+    "fixture_id": "onboarding-v0.1.0",
+    "fixture_version": "1.0.0",
+    "harness": "claude-code",
+    "harness_version": "n/a",
+    "model": "none",
+    "reasoning_effort": "none",
+    "config_id": "variant-v0.1.0",
+    "metrics": {
+      "install_wall_clock_seconds": 0.1177,
+      "manual_config_steps": 4,
+      "clarifications_required": 3,
+      "setup_failures": 0
+    }
+  },
+  {
+    "run_id": "onboarding-claude-code-v0.1.0-run2",
+    "fixture_id": "onboarding-v0.1.0",
+    "fixture_version": "1.0.0",
+    "harness": "claude-code",
+    "harness_version": "n/a",
+    "model": "none",
+    "reasoning_effort": "none",
+    "config_id": "variant-v0.1.0",
+    "metrics": {
+      "install_wall_clock_seconds": 0.0789,
+      "manual_config_steps": 4,
+      "clarifications_required": 3,
+      "setup_failures": 0
+    }
+  },
+  {
+    "run_id": "onboarding-claude-code-v0.1.0-run3",
+    "fixture_id": "onboarding-v0.1.0",
+    "fixture_version": "1.0.0",
+    "harness": "claude-code",
+    "harness_version": "n/a",
+    "model": "none",
+    "reasoning_effort": "none",
+    "config_id": "variant-v0.1.0",
+    "metrics": {
+      "install_wall_clock_seconds": 0.0889,
+      "manual_config_steps": 4,
+      "clarifications_required": 3,
+      "setup_failures": 0
+    }
+  },
+  {
+    "run_id": "onboarding-codex-v0.1.0-run1",
+    "fixture_id": "onboarding-v0.1.0",
+    "fixture_version": "1.0.0",
+    "harness": "codex",
+    "harness_version": "n/a",
+    "model": "none",
+    "reasoning_effort": "none",
+    "config_id": "variant-v0.1.0",
+    "metrics": {
+      "install_wall_clock_seconds": 0.0857,
+      "manual_config_steps": 4,
+      "clarifications_required": 3,
+      "setup_failures": 0
+    }
+  },
+  {
+    "run_id": "onboarding-codex-v0.1.0-run2",
+    "fixture_id": "onboarding-v0.1.0",
+    "fixture_version": "1.0.0",
+    "harness": "codex",
+    "harness_version": "n/a",
+    "model": "none",
+    "reasoning_effort": "none",
+    "config_id": "variant-v0.1.0",
+    "metrics": {
+      "install_wall_clock_seconds": 0.0862,
+      "manual_config_steps": 4,
+      "clarifications_required": 3,
+      "setup_failures": 0
+    }
+  },
+  {
+    "run_id": "onboarding-codex-v0.1.0-run3",
+    "fixture_id": "onboarding-v0.1.0",
+    "fixture_version": "1.0.0",
+    "harness": "codex",
+    "harness_version": "n/a",
+    "model": "none",
+    "reasoning_effort": "none",
+    "config_id": "variant-v0.1.0",
+    "metrics": {
+      "install_wall_clock_seconds": 0.0765,
+      "manual_config_steps": 4,
+      "clarifications_required": 3,
+      "setup_failures": 0
+    }
+  },
+  {
+    "run_id": "onboarding-opencode-v0.1.0-run1",
+    "fixture_id": "onboarding-v0.1.0",
+    "fixture_version": "1.0.0",
+    "harness": "opencode",
+    "harness_version": "n/a",
+    "model": "none",
+    "reasoning_effort": "none",
+    "config_id": "variant-v0.1.0",
+    "metrics": {
+      "install_wall_clock_seconds": 0.0795,
+      "manual_config_steps": 4,
+      "clarifications_required": 3,
+      "setup_failures": 0
+    }
+  },
+  {
+    "run_id": "onboarding-opencode-v0.1.0-run2",
+    "fixture_id": "onboarding-v0.1.0",
+    "fixture_version": "1.0.0",
+    "harness": "opencode",
+    "harness_version": "n/a",
+    "model": "none",
+    "reasoning_effort": "none",
+    "config_id": "variant-v0.1.0",
+    "metrics": {
+      "install_wall_clock_seconds": 0.0793,
+      "manual_config_steps": 4,
+      "clarifications_required": 3,
+      "setup_failures": 0
+    }
+  },
+  {
+    "run_id": "onboarding-opencode-v0.1.0-run3",
+    "fixture_id": "onboarding-v0.1.0",
+    "fixture_version": "1.0.0",
+    "harness": "opencode",
+    "harness_version": "n/a",
+    "model": "none",
+    "reasoning_effort": "none",
+    "config_id": "variant-v0.1.0",
+    "metrics": {
+      "install_wall_clock_seconds": 0.0784,
+      "manual_config_steps": 4,
+      "clarifications_required": 3,
+      "setup_failures": 0
+    }
+  }
+]
