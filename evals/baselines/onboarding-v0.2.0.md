@@ -53,32 +53,34 @@ Python, and Git versions. It does not record a macOS release or fixture tree.
 
 Every command in the recorded sample exited 0. Doctor reported `status: ok`
 for all runs. The launcher reported `0.2.0` and exposed `install` and `init`
-in help each time. The first batch showed more variable apply timings, so the
-entire nine-run batch was repeated. Only the repeated batch is included below.
+in help each time. The initial comparison repeated the first nine-run batch
+because its apply timings were more variable. Both batches' saved apply
+observations are included here and in the comparison. Individual dry-run
+timings are available for the repeat batch.
 
-| Harness | Dry-run seconds (runs 1–3) | Apply seconds (runs 1–3) |
-| :--- | :--- | :--- |
-| Claude Code | 0.2577, 0.0813, 0.0864 | 0.0886, 0.0910, 0.1061 |
-| Codex | 0.1199, 0.1279, 0.0990 | 0.1140, 0.1406, 0.1162 |
-| OpenCode | 0.0929, 0.0991, 0.0979 | 0.1021, 0.1104, 0.1048 |
+| Harness | Initial apply seconds | Repeat apply seconds | Repeat dry-run seconds |
+| :--- | :--- | :--- | :--- |
+| Claude Code | 0.1068, 0.1139, 0.1748 | 0.0886, 0.0910, 0.1061 | 0.2577, 0.0813, 0.0864 |
+| Codex | 0.1157, 0.1180, 0.1034 | 0.1140, 0.1406, 0.1162 | 0.1199, 0.1279, 0.0990 |
+| OpenCode | 0.1080, 0.0992, 0.2223 | 0.1021, 0.1104, 0.1048 | 0.0929, 0.0991, 0.0979 |
 
 ## Comparison
 
-Each side has three observations per harness and metric. Time values are in
-seconds. Delta is candidate mean minus baseline mean.
+The baseline has three observations per harness and metric. The candidate has
+six. Time values are in seconds. Delta is candidate mean minus baseline mean.
 
 | Harness | Revision | Mean | Min | Max | Spread | Standard deviation | Delta |
 | :--- | :--- | ---: | ---: | ---: | ---: | ---: | :--- |
 | Claude Code | v0.1.0 | 0.0952 | 0.0789 | 0.1177 | 0.0388 | 0.0201 | |
-| Claude Code | v0.2.0 | 0.0952 | 0.0886 | 0.1061 | 0.0175 | 0.0095 | 0.0000, equal |
+| Claude Code | v0.2.0 | 0.1135 | 0.0886 | 0.1748 | 0.0862 | 0.0316 | +0.0183, slower |
 | Codex | v0.1.0 | 0.0828 | 0.0765 | 0.0862 | 0.0097 | 0.0055 | |
-| Codex | v0.2.0 | 0.1236 | 0.1140 | 0.1406 | 0.0266 | 0.0148 | +0.0408, slower |
+| Codex | v0.2.0 | 0.1180 | 0.1034 | 0.1406 | 0.0372 | 0.0122 | +0.0352, slower |
 | OpenCode | v0.1.0 | 0.0791 | 0.0784 | 0.0795 | 0.0011 | 0.0006 | |
-| OpenCode | v0.2.0 | 0.1058 | 0.1021 | 0.1104 | 0.0083 | 0.0042 | +0.0267, slower |
+| OpenCode | v0.2.0 | 0.1245 | 0.0992 | 0.2223 | 0.1231 | 0.0481 | +0.0454, slower |
 
 For `manual_config_steps`, `clarifications_required`, and `setup_failures`,
-each harness and revision had three observations and mean, min, max, spread,
-standard deviation, and delta all 0. The protocol outcome for all four metrics
+all observations were 0. Mean, min, max, spread, standard deviation, and delta
+were also 0. The protocol outcome for all four metrics
 in all three harnesses is **preliminary: inconclusive** because the baseline
 does not establish the target tree control.
 
@@ -95,14 +97,15 @@ python3 evals/runner.py --aggregate evals/baselines/onboarding-runs-v0.2.0.json 
 
 The runner exited 0 and returned `"complete": true` and
 `"compared_metrics": 12`. All three control groups matched. Each metric had
-`baseline_n: 3` and `candidate_n: 3`. The runner checks the fields in the
+`baseline_n: 3` and `candidate_n: 6`. The runner checks the fields in the
 [run records](onboarding-runs-v0.2.0.json). It does not check the OS, Python,
 or target tree controls in the [protocol](onboarding-v0.2.0-protocol.md).
 
 ## Limits
 
-- Three runs per group are preliminary. Host load can affect timings. The
-  recorded spread and the repeated batch do not establish a performance trend.
+- The baseline's three runs per group are preliminary. Host load can affect
+  timings. The recorded spread leaves the direction and size of any performance
+  change uncertain.
 - The timed metric covers a fresh-HOME apply. It excludes launcher linking,
   initializer runtime, and existing user configurations.
 - The overlay records the fixture gate. This install-only record does not

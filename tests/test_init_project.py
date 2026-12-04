@@ -9,6 +9,8 @@ import tempfile
 import unittest
 from unittest import mock
 
+from evals import runner
+
 REPO_ROOT = pathlib.Path(__file__).resolve().parent.parent
 SCRIPT_PATH = REPO_ROOT / "scripts" / "init-project.py"
 
@@ -865,6 +867,43 @@ class TestInitProjectOverlayRendering(unittest.TestCase):
 
 
 class TestPrepareProposal(unittest.TestCase):
+    def test_onboarding_uses_verification_gate_from_discovered_docs(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            base = pathlib.Path(tmp)
+            root = runner.materialize_fixture(runner.load_fixtures()[0], base / "repo")
+            _git(root, "remote", "add", "origin", "https://github.com/acme/demo.git")
+            (root / "pyproject.toml").write_text('[project]\nname = "demo"\n', encoding="utf-8")
+            (root / "CONTRIBUTING.md").write_text(
+                "## Verification Gate\n\n```sh\npython3 -m unittest discover -s tests -p test_expiry.py\n```\n",
+                encoding="utf-8",
+            )
+
+            discovered = _run_cli(root)
+            self.assertEqual(discovered.returncode, 0, discovered.stderr)
+            original = json.loads(discovered.stdout)
+            self.assertEqual(original["status"], "proposed")
+            self.assertIn("pyproject.toml", original["facts"]["ecosystems"][0]["manifests"])
+            self.assertIn("CONTRIBUTING.md", original["facts"]["docs"])
+            self.assertIn("CONTRIBUTING.md", [entry["path"] for entry in original["evidence"]])
+            self.assertNotIn("## Verification", original["overlay"]["text"])
+            guide = root / next(doc for doc in original["facts"]["docs"] if doc == "CONTRIBUTING.md")
+            gate = guide.read_text(encoding="utf-8").split("```sh\n", 1)[1].split("```", 1)[0].strip()
+
+            proposal = base / "original.json"
+            proposal.write_text(discovered.stdout, encoding="utf-8")
+            overlay = base / "overlay.md"
+            overlay.write_text(original["overlay"]["text"] + f"\n## Verification\n\n- Gate: {gate}\n", encoding="utf-8")
+            prepared = _run_cli(root, "--prepare", str(proposal), "--overlay-file", str(overlay))
+            self.assertEqual(prepared.returncode, 0, prepared.stderr)
+            self.assertEqual(json.loads(prepared.stdout)["evidence"], original["evidence"])
+            self.assertFalse((root / ".agents/workflow.md").exists())
+            approved = base / "approved.json"
+            approved.write_text(prepared.stdout, encoding="utf-8")
+            applied = _run_cli(root, "--apply", str(approved))
+            self.assertEqual(applied.returncode, 0, applied.stdout + applied.stderr)
+            self.assertEqual((root / ".agents/workflow.md").read_bytes(), overlay.read_bytes())
+            self.assertIn("Ran 1 test", subprocess.check_output(gate.split(), cwd=root, stderr=subprocess.STDOUT, text=True))
+
     def test_prepare_rejects_invalid_flag_combinations(self):
         cases = (
             ("--prepare", "proposal.json"),

@@ -3,7 +3,12 @@
 The deterministic gate passed on revision `c231af9755b0ab74cada536f6426b25ff3004903`
 using macOS 27.0.1 (Darwin arm64) and Python 3.15.2. The install comparison
 and live Codex run used earlier candidate revisions documented in their
-respective records. The final pull request head still needs verification.
+respective records. The table below describes the run at that revision.
+PR #17 also records later gate runs at `2316242` and `5ed7b2f`. Check the
+PR's verification comments and CI checks for the exact revision under review.
+[Plan review at `2316242`](https://github.com/curedbylethe/agent-kit/pull/17#pullrequestreview-6197785908) ·
+[Gate at `5ed7b2f`](https://github.com/curedbylethe/agent-kit/pull/17#issuecomment-7426307210) ·
+[PR checks](https://github.com/curedbylethe/agent-kit/pull/17/checks)
 
 ## Deterministic gate
 
@@ -46,6 +51,10 @@ CLI commands `check-plan`, `lint-upstream`, `resolve-plan`, and
   and a broken foreign symlink. It checks bytes or link text and modes at each
   step. The upgrade uses a simulated v0.1.0-style rules block with current
   ownership metadata. [Preservation tests](../tests/test_preservation.py)
+- The in-place upgrade regression exercises two revisions in one checkout.
+  It verifies that linked contents change at checkout time, and that restoring
+  the old installation after apply requires both installer rollback and a switch
+  to the original revision. [Installer tests](../tests/test_installer.py)
 - An independent implementation review reproduced incorrect preview hashes
   for CRLF rules files and lost blank lines on uninstall. The fix hashes
   original bytes, preserves existing line endings on apply, and preserves
@@ -57,7 +66,9 @@ CLI commands `check-plan`, `lint-upstream`, `resolve-plan`, and
 The preservation checks exercise LF and CRLF fixtures. For a block at end of
 file, uninstall reduces the trailing separator after user text to one final
 line break. Rollback restores the backed-up bytes, including extra trailing
-blank lines. The gate leaves concurrent migration target swaps, symlink
+blank lines. For a whitespace-only remainder, uninstall deletes an
+agent-kit-created file and preserves a pre-existing file's whitespace. The
+gate leaves concurrent migration target swaps, symlink
 insertion, and rule changes between planning and writes outside deterministic
 coverage. The preservation test checks an unrelated Codex configuration file.
 Specific MCP and plugin settings remain unverified. The launcher test exercises
@@ -67,19 +78,20 @@ remain unexercised.
 ## Onboarding comparison
 
 The install-only comparison is **preliminary and inconclusive**. There are
-three observations per harness and revision. All candidate runs reported zero
+three baseline and six candidate observations per harness. All candidate runs reported zero
 manual configuration actions, clarification requests, and setup failures.
 The comparison runner matched three groups and 12 metrics with
 `"complete": true`. The baseline does not include the fixture tree control.
 
 | Harness | v0.1.0 mean apply | v0.2.0 mean apply | Difference |
 | :--- | ---: | ---: | ---: |
-| Claude Code | 0.0952 s | 0.0952 s | 0.0000 s |
-| Codex | 0.0828 s | 0.1236 s | +0.0408 s |
-| OpenCode | 0.0791 s | 0.1058 s | +0.0267 s |
+| Claude Code | 0.0952 s | 0.1135 s | +0.0183 s |
+| Codex | 0.0828 s | 0.1180 s | +0.0352 s |
+| OpenCode | 0.0791 s | 0.1245 s | +0.0454 s |
 
 Host load can affect timing. The timed step ends after fresh-home apply and
-excludes launcher linking, initialization, and task completion.
+excludes launcher linking, initialization, and task completion. The comparison
+includes the saved apply observations from both candidate batches.
 [Comparison method and individual observations](../evals/baselines/onboarding-v0.2.0.md)
 
 ## Live onboarding
@@ -103,7 +115,9 @@ The repeat live invocation finished, but its controller could not verify the
 existing-overlay stop path. A separate local initializer call returned
 `"status": "no-overlay-needed"` with `"has_overlay": true`. The live
 materializer included two ignored bytecode files. The five tracked fixture
-entries matched the deterministic comparison tree.
+entries matched the deterministic comparison tree. The materializer now
+excludes generated Python cache artifacts. A regression test compares clean
+and contaminated fixture trees. [Evaluator tests](../tests/test_evals.py)
 
 | Harness | v0.2.0 live status |
 | :--- | :--- |
@@ -115,18 +129,28 @@ entries matched the deterministic comparison tree.
 
 One run on one model and OS leaves repeatability unverified. The fixture
 exercises a local Python task, with the gate supplied from the fixture
-manifest. Live forge workflows and conflicting instructions are outside its
-coverage. The v0.1.0 baseline has no live first-task observation.
+manifest. A separate deterministic integration test uses a supported manifest,
+finds the repository's verification documentation through initializer discovery,
+and uses its gate to prepare, apply, and check an overlay. This exercises the
+documented workflow with a scripted driver. Independent discovery by a live
+agent, live forge workflows, and conflicting instructions remain unverified.
+[Initializer tests](../tests/test_init_project.py)
 [Live smoke commands, results, and limitations](../evals/baselines/onboarding-live-v0.2.0.md)
+
+The protocol's matched native-agent versus v0.2.0 live comparison is outstanding.
+The v0.1.0 first-task measurement requested in issue #1 is also outstanding.
+The proposed deferral of both items to v0.3.0 requires maintainer approval.
+[Onboarding protocol](../evals/baselines/onboarding-v0.2.0-protocol.md) ·
+[Issue #1](https://github.com/curedbylethe/agent-kit/issues/1)
 
 ## Acceptance criteria
 
 | Criterion | Evidence or status |
 | :--- | :--- |
-| Pass existing workflow validators, unit tests and deterministic eval fixtures. | The deterministic gate passed at the recorded revision. The final pull request head will be checked separately. |
+| Pass existing workflow validators, unit tests and deterministic eval fixtures. | The table records the gate at `c231af9`. Later runs are recorded against their revisions on PR #17. |
 | Verify installer, launcher and initializer failure paths and preservation of user-owned configuration. | The failure-path and preservation section links the executable checks. |
 | Complete at least one live end-to-end harness onboarding and first-task smoke test; document status of other supported harnesses. | The live onboarding section records the Codex gate result and all five harness statuses. |
-| Compare candidate onboarding and representative task outcomes with the baseline. | The preliminary install comparison and one F1 task outcome are recorded. A matched live comparison is unavailable because v0.1.0 has no live observation. |
+| Compare candidate onboarding and representative task outcomes with the baseline. | **Partly met.** Preliminary install comparison and one F1 smoke outcome recorded. The native-agent comparison and the requested v0.1.0 first-task measurement are outstanding. |
 | Record verification commands, decisive results and blind spots. | The deterministic gate, preservation, and onboarding sections link commands, results, and limits. |
-| Complete independent review and remediation. | Independent implementation review identified the CRLF defect, which the preservation tests now cover. Formal review of the pull request head is pending. |
+| Complete independent review and remediation. | The formal plan review and remediation responses are recorded on PR #17. Check the reviewed revisions linked above. |
 | Prepare release notes and obtain explicit maintainer approval before merge and tag. | [Release notes](../CHANGELOG.md) are included. Maintainer approval is pending. |

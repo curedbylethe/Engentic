@@ -1,6 +1,7 @@
 import math
 import pathlib
 import shutil
+import subprocess
 import tempfile
 import unittest
 
@@ -85,6 +86,29 @@ class TestEvalHarness(unittest.TestCase):
             out = runner.materialize_fixture(fixtures[0], dest)
             self.assertTrue((out / ".git").is_dir())
             self.assertTrue((out / "AGENTS.md").is_file())
+
+    def test_materialized_tree_ignores_generated_python_bytecode(self) -> None:
+        fixture = runner.load_fixtures()[0]
+        with tempfile.TemporaryDirectory() as td:
+            root = pathlib.Path(td)
+            source = root / "fixture"
+            shutil.copytree(pathlib.Path(fixture["_dir"]) / "files", source / "files")
+            fixture = dict(fixture, _dir=str(source))
+            clean = runner.materialize_fixture(fixture, root / "clean")
+            cache = source / "files" / "app" / "__pycache__"
+            cache.mkdir(exist_ok=True)
+            (cache / "auth.cpython-311.pyc").write_bytes(b"bytecode")
+            (cache.parent / "auth.pyc").write_bytes(b"bytecode")
+            (cache.parent / "auth.pyo").write_bytes(b"bytecode")
+            dirty = runner.materialize_fixture(fixture, root / "dirty")
+
+            self.assertEqual(
+                subprocess.check_output(["git", "rev-parse", "HEAD^{tree}"], cwd=clean),
+                subprocess.check_output(["git", "rev-parse", "HEAD^{tree}"], cwd=dirty),
+            )
+            self.assertFalse((dirty / "app" / "__pycache__").exists())
+            self.assertFalse(list(dirty.rglob("*.pyc")))
+            self.assertFalse(list(dirty.rglob("*.pyo")))
 
     def test_aggregate_separates_models_and_efforts_and_compares_matched_controls(self) -> None:
         # Two models and two reasoning efforts MUST NOT pool into one mean

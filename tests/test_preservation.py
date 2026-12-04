@@ -31,7 +31,7 @@ class TestPreservation(unittest.TestCase):
                 home = pathlib.Path(td)
                 rule = home / ".codex/AGENTS.md"
                 rule.parent.mkdir()
-                original = b"# Personal instructions\r\n\r\nKeep this text.  \r\n"
+                original = b"# Personal instructions\r\n\r\nKeep this text.  \r\n\r\n\r\n"
                 rule.write_bytes(original)
 
                 preview = self.run_rules(home, "--dry-run", command=command)
@@ -44,7 +44,7 @@ class TestPreservation(unittest.TestCase):
                 self.assertNotIn(b"\n", installed.replace(b"\r\n", b""))
                 self.assertIsNone(self.run_rules(home, "--apply", command=command)["timestamp"])
                 removed = self.run_rules(home, "--uninstall", command=command)
-                self.assertEqual(rule.read_bytes(), original)
+                self.assertEqual(rule.read_bytes(), original.rstrip(b"\r\n") + b"\r\n")
                 self.run_rules(home, "--rollback", removed["timestamp"], command=command)
                 self.assertEqual(rule.read_bytes(), installed)
                 self.run_rules(home, "--rollback", applied["timestamp"], command=command)

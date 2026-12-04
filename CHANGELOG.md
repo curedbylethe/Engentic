@@ -17,6 +17,7 @@
 
 - Preserve user-owned launcher links. Doctor detects drift against the recorded target and retains the installation options needed for recovery.
 - Preserve CRLF line endings in user rules and keep blank lines around middle managed blocks during install and uninstall.
+- Remove whitespace-only rules files created by agent-kit on uninstall. Uninstall reduces an appended block's separator after user text to one final line break. Rollback restores the backed-up bytes, including extra trailing blank lines.
 - Preserve directory contents, permissions, and link text during migration and rollback. Refuse symlinked ownership paths and leave concurrently changed destinations in place during recovery.
 - Keep unverified commands and conventions out of generated policy. Discovery respects manifest scope, package-manager evidence, scan limits, and documented repository policy.
 - Refuse stale, malformed, or foreign-checkout proposals before overlay creation. Report failures as structured refusals and keep apply and cleanup within the checked destination.
@@ -37,14 +38,29 @@
 ### Upgrading from v0.1.0
 
 After the v0.2.0 tag is published, run these commands inside your existing
-agent-kit checkout:
+agent-kit checkout. Start with a clean checkout, including untracked files.
+Installed skills and shared assets link directly into this checkout, so
+switching revisions changes their contents immediately, before the dry-run.
+Pause harness sessions that use this installation until the upgrade or
+recovery is complete.
+
+Save the current commit and branch name outside the checkout. Record the original
+installation options, including `--home`, any `--only` values, custom
+`--ownership-file` and `--backup-root` paths, and whether the launcher was linked.
+Use the same home, harness selection, and custom paths in the commands below.
 
 ```sh
-git fetch origin tag v0.2.0
-git switch --detach v0.2.0
-./install.sh --dry-run --home "$HOME"
+test -z "$(git status --porcelain --untracked-files=normal)" &&
+  previous_revision=$(git rev-parse HEAD) &&
+  previous_branch=$(git branch --show-current) &&
+  printf 'Previous revision %s, branch %s\n' "$previous_revision" "${previous_branch:-detached}" &&
+  git fetch origin tag v0.2.0 &&
+  git switch --detach v0.2.0 &&
+  ./install.sh --dry-run --home "$HOME"
 ```
 
+If the clean-checkout check fails, use `git status` to identify what needs to
+be committed or moved before retrying.
 Review the preview. If it reports no collisions, apply and check the installation:
 
 ```sh
@@ -77,6 +93,35 @@ Use the same `--only HARNESS` and `--link-bin` options during preview and apply
 if you select a harness or request the launcher link. If the harness selection
 or collision state changes, get a fresh preview and token. Save the backup
 timestamp returned by apply for rollback.
+
+#### Recovering an abandoned or failed upgrade
+
+If you only previewed or apply made no changes, restore the previous checkout
+revision directly. If apply changed files, links, or ownership, roll back from
+the v0.2.0 checkout before restoring the previous revision. If apply stopped
+before it printed a timestamp, identify that attempt's `manifest.json` under
+the recorded backup root (default `~/.agents/backups/`) and use its directory
+name as the timestamp. If migration already rolled that attempt back, inspect
+any paths it reported as skipped before relying on the restored installation.
+
+```sh
+# Run only when the upgrade attempt has installer state to roll back.
+./install.sh --rollback "$upgrade_timestamp" --home "$HOME"
+```
+
+Use the original `--backup-root` when it was customized. Address any rollback
+error or skipped path before resuming harness sessions. Then restore the saved
+revision and run doctor with the original home, harness selection and ownership
+path:
+
+```sh
+git switch --detach "$previous_revision" &&
+  ./install.sh --doctor --home "$HOME"
+```
+
+If the original branch still points to that revision, you can switch back to
+it. Installer rollback restores managed state from its backup. Restoring the
+checkout revision restores the contents reached by its symlinks.
 
 ### Release approval
 

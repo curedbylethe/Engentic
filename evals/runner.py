@@ -65,7 +65,7 @@ def materialize_fixture(fixture: dict[str, Any], dest: pathlib.Path) -> pathlib.
     if dest.exists():
         raise FileExistsError(f"Destination already exists: {dest}")
     src_files = pathlib.Path(fixture["_dir"]) / "files"
-    shutil.copytree(src_files, dest)
+    shutil.copytree(src_files, dest, ignore=shutil.ignore_patterns("__pycache__", "*.pyc", "*.pyo"))
     subprocess.run(["git", "init", "-q"], cwd=dest, check=True)
     subprocess.run(["git", "config", "user.email", "eval@example.invalid"], cwd=dest, check=True)
     subprocess.run(["git", "config", "user.name", "Eval Harness"], cwd=dest, check=True)

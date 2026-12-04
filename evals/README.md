@@ -54,6 +54,9 @@ python3 evals/runner.py --aggregate candidate-runs.json \
   --candidate-config variant-c-current
 ```
 
+Fixture materialization excludes generated Python cache directories and bytecode
+files so they cannot affect the initial Git tree.
+
 ## Onboarding Evaluation
 
 This section defines an additive metric set for comparing the v0.2.0 CLI and project-init onboarding experience against the current baseline. It supplies vocabulary and a run-record contract only; it does not change `evals/runner.py`, fixtures, or the existing baseline, and it asserts no measured values.
@@ -72,12 +75,14 @@ All five onboarding metrics are finite numbers, and lower is better for each. Re
 
 All five names are declared in `evals/rubrics/default.json` under both `metrics` and `regression_rules.lower_is_better`.
 
-The first task is fixed so elapsed time reflects onboarding, not task choice:
-resolve the `F1-stale-docs-bugfix` fixture, materialized with
-`python3 evals/runner.py --materialize F1-stale-docs-bugfix <dir>`, until its
-gate passes. Start the timer at the start of onboarding, before the install
-step, and stop it on first successful completion. Every condition uses this same
-task and timer start.
+Use the same first task in every condition. Materialize `F1-stale-docs-bugfix`
+with `python3 evals/runner.py --materialize F1-stale-docs-bugfix <dir>` and fix
+the expiry equality boundary in all three validators. The original fixture gate
+already passes with the defect present. Count success only when the defect is
+fixed, the added regression test fails for the expected boundary cases against
+the original implementation, and the complete fixture gate including that test
+passes on the final implementation. Start timing when onboarding starts, before
+any install step, and stop when all success conditions have been verified.
 
 ### Run-record variant
 
