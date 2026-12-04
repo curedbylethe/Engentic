@@ -1,0 +1,19 @@
+[
+  {
+    "run_id": "onboarding-codex-live-v0.2.0-run1",
+    "fixture_id": "onboarding-v0.1.0",
+    "fixture_version": "1.0.0",
+    "harness": "codex",
+    "harness_version": "0.173.0",
+    "model": "gpt-6.2-sol",
+    "reasoning_effort": "low",
+    "config_id": "variant-v0.2.0",
+    "metrics": {
+      "install_wall_clock_seconds": 0.143177,
+      "manual_config_steps": 1,
+      "clarifications_required": 0,
+      "setup_failures": 2,
+      "time_to_first_task_seconds": 148.810572
+    }
+  }
+]
