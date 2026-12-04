@@ -30,7 +30,7 @@ Variant matrix from [`baseline-v0.md`](baseline-v0.md) (variant table):
 | C | `variant-c-current` | Current `agent-kit` commit SHA |
 | D | `variant-d-streamlined` | Streamlined candidate (gated on Variant A–C evidence before retaining simplifications) |
 
-`config_id` is the experimental dimension: it is the only value allowed to differ between compared runs.
+`config_id` is the experimental dimension: it is the only value allowed to differ between compared runs. For variants B, C, and D, the agent-kit commit / skill revision is that experimental dimension, so select it through `config_id`; do not also pin it as a control.
 
 **Matched-control tuple — must stay identical across every compared run:**
 
@@ -38,9 +38,9 @@ Variant matrix from [`baseline-v0.md`](baseline-v0.md) (variant table):
 - `harness` and `harness_version` (pinned harness binary version)
 - `model` (pinned model ID)
 - `reasoning_effort`
-- `agent-kit` commit SHA / skill revision
+- target repository commit under test
 
-Every run record also carries a unique `run_id` and finite numeric `metrics`, as required by the matched-control discipline in `evals/README.md`. The runner never pools unlike models, harnesses, efforts, or fixture versions into a single mean; comparisons match identical control tuples while allowing `config_id` to differ.
+Every run record also carries a unique `run_id` and finite numeric `metrics`. The matched-control discipline is defined in `evals/README.md`.
 
 ## 3. Authorization gate
 
