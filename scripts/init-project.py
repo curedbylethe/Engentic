@@ -84,13 +84,18 @@ SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
 
 
 def _load_validate_workflow():
-    spec = importlib.util.spec_from_file_location(
-        "validate_workflow", REPO_ROOT / "scripts" / "validate-workflow.py"
-    )
-    assert spec and spec.loader
-    mod = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(mod)
-    return mod
+    prev_dont_write_bytecode = sys.dont_write_bytecode
+    sys.dont_write_bytecode = True
+    try:
+        spec = importlib.util.spec_from_file_location(
+            "validate_workflow", REPO_ROOT / "scripts" / "validate-workflow.py"
+        )
+        assert spec and spec.loader
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        return mod
+    finally:
+        sys.dont_write_bytecode = prev_dont_write_bytecode
 
 
 _vw = _load_validate_workflow()
