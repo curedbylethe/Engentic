@@ -31,16 +31,22 @@ def _build_parser(version: str) -> argparse.ArgumentParser:
 
 
 def main(argv: list[str] | None = None) -> int:
+    argv = sys.argv[1:] if argv is None else argv
     repo_root = pathlib.Path(__file__).resolve().parent.parent
     if not (repo_root / "scripts" / "install.py").is_file():
         print("agent-kit: cannot locate scripts/install.py at repo root", file=sys.stderr)
         return 1
 
+    # Forward every subcommand verbatim so delegated --help and flags are not
+    # reinterpreted by the parent parser.
+    if argv and argv[0] in DELEGATES:
+        script, prefix = DELEGATES[argv[0]]
+        argv_out = [sys.executable, str(repo_root / "scripts" / script), *prefix, *argv[1:]]
+        return subprocess.run(argv_out, check=False).returncode
+
     version = _read_version(repo_root)
-    args, forwarded = _build_parser(version).parse_known_args(argv)
-    script, prefix = DELEGATES[args.command]
-    argv_out = [sys.executable, str(repo_root / "scripts" / script), *prefix, *forwarded]
-    return subprocess.run(argv_out, check=False).returncode
+    _build_parser(version).parse_args(argv)
+    return 2
 
 
 if __name__ == "__main__":
