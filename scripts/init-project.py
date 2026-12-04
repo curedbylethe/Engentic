@@ -28,6 +28,7 @@ OVERLAY_RELPATH = ".agents/workflow.md"
 
 MAX_SCAN_DEPTH = 2
 MAX_MANIFESTS = 200
+MAX_SCAN_ENTRIES = 2000
 MAX_FILE_BYTES = 256 * 1024
 MAX_CI_CANDIDATES = 20
 
@@ -307,25 +308,39 @@ def discover_git_identity(
 def _scan_allowlisted_files(
     root: pathlib.Path,
     verbose: bool = False,
-) -> tuple[list[tuple[str, pathlib.Path]], list[dict[str, str]]]:
-    """Bounded os.scandir traversal collecting allowlisted relative POSIX paths."""
+) -> tuple[list[tuple[str, pathlib.Path]], list[dict[str, str]], bool]:
+    """Bounded os.scandir traversal collecting allowlisted relative POSIX paths.
+
+    Returns (found, unknowns, incomplete). If a directory exceeds the remaining
+    entry budget, that directory's partial results are omitted so output stays
+    deterministic regardless of filesystem readdir order.
+    """
     found: list[tuple[str, pathlib.Path]] = []
     unknowns: list[dict[str, str]] = []
-    cap_hit = False
+    manifest_cap_hit = False
+    entry_cap_hit = False
+    entries_seen = 0
 
     def _walk(current: pathlib.Path, rel_dir: str, depth: int) -> None:
-        nonlocal cap_hit
-        if cap_hit:
+        nonlocal manifest_cap_hit, entry_cap_hit, entries_seen
+        if manifest_cap_hit or entry_cap_hit:
             return
+        dir_entries: list[os.DirEntry[str]] = []
         try:
             with os.scandir(current) as it:
-                entries = sorted(it, key=lambda e: e.name)
+                for entry in it:
+                    entries_seen += 1
+                    if entries_seen > MAX_SCAN_ENTRIES:
+                        entry_cap_hit = True
+                        return
+                    dir_entries.append(entry)
         except OSError:
             return
 
+        dir_entries.sort(key=lambda e: e.name)
         subdirs: list[tuple[str, pathlib.Path]] = []
-        for entry in entries:
-            if cap_hit:
+        for entry in dir_entries:
+            if manifest_cap_hit or entry_cap_hit:
                 break
             if entry.is_symlink():
                 continue
@@ -359,18 +374,25 @@ def _scan_allowlisted_files(
 
             if is_manifest or is_root_doc or is_ci:
                 if len(found) >= MAX_MANIFESTS:
-                    cap_hit = True
+                    manifest_cap_hit = True
                     break
                 found.append((rel_posix, pathlib.Path(entry.path)))
 
         for sub_rel, sub_path in subdirs:
-            if cap_hit:
+            if manifest_cap_hit or entry_cap_hit:
                 break
             _walk(sub_path, sub_rel, depth + 1)
 
     _walk(root, "", 0)
 
-    if cap_hit:
+    if entry_cap_hit:
+        unknowns.append({
+            "id": "scan-cap",
+            "detail": f"Reached directory entry scan budget ({MAX_SCAN_ENTRIES} entries); incomplete directory omitted.",
+        })
+        if verbose:
+            print(f"diag: entry scan cap reached ({MAX_SCAN_ENTRIES})", file=sys.stderr)
+    if manifest_cap_hit:
         unknowns.append({
             "id": "scan-cap",
             "detail": f"Reached manifest scan cap ({MAX_MANIFESTS} files); deeper or remaining manifests skipped.",
@@ -379,7 +401,7 @@ def _scan_allowlisted_files(
             print(f"diag: scan cap reached ({MAX_MANIFESTS})", file=sys.stderr)
 
     found.sort(key=lambda item: item[0])
-    return found, unknowns
+    return found, unknowns, (entry_cap_hit or manifest_cap_hit)
 
 
 def _read_bounded_file(
@@ -391,17 +413,33 @@ def _read_bounded_file(
     try:
         if full_path.is_symlink():
             return None, None, None
-        st = full_path.stat(follow_symlinks=False)
-        if st.st_size > MAX_FILE_BYTES:
-            return None, None, {
-                "id": "file-too-large",
-                "detail": f"Skipped {rel_posix}: exceeds {MAX_FILE_BYTES} byte limit.",
-            }
-        raw = full_path.read_bytes()
+        flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_CLOEXEC", 0)
+        fd = os.open(full_path, flags)
+        try:
+            st = os.fstat(fd)
+            if not stat.S_ISREG(st.st_mode):
+                return None, None, None
+            if st.st_size > MAX_FILE_BYTES:
+                return None, None, {
+                    "id": "file-too-large",
+                    "detail": f"Skipped {rel_posix}: exceeds {MAX_FILE_BYTES} byte limit.",
+                }
+            with os.fdopen(fd, "rb") as fh:
+                fd = -1
+                raw = fh.read(MAX_FILE_BYTES + 1)
+        finally:
+            if fd != -1:
+                os.close(fd)
     except OSError:
         return None, None, {
             "id": "unreadable-file",
             "detail": f"Could not read {rel_posix}.",
+        }
+
+    if len(raw) > MAX_FILE_BYTES:
+        return None, None, {
+            "id": "file-too-large",
+            "detail": f"Skipped {rel_posix}: exceeds {MAX_FILE_BYTES} byte limit.",
         }
 
     evidence = {
@@ -734,7 +772,7 @@ def build_proposal(root: pathlib.Path, verbose: bool = False) -> dict[str, Any]:
         and overlay_path.is_file()
     )
 
-    scanned, scan_unknowns = _scan_allowlisted_files(repo_root, verbose=verbose)
+    scanned, scan_unknowns, _ = _scan_allowlisted_files(repo_root, verbose=verbose)
     unknowns.extend(scan_unknowns)
 
     ecosystems: dict[tuple[str, str], dict[str, Any]] = {}
@@ -1133,8 +1171,10 @@ def _verify_evidence_fresh(repo_root: pathlib.Path, evidence: list[dict[str, Any
             return False
 
     # Re-scan current allowlisted discovery evidence so newly added relevant files
-    # also invalidate the reviewed proposal.
-    current_paths, _ = _scan_allowlisted_files(repo_root)
+    # or an incomplete scan also invalidate the reviewed proposal.
+    current_paths, _, incomplete = _scan_allowlisted_files(repo_root)
+    if incomplete:
+        return False
     current_map: dict[str, str] = {}
     for rel_posix, full_path in current_paths:
         _, ev, _ = _read_bounded_file(rel_posix, full_path)
