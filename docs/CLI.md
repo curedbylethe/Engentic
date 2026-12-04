@@ -161,6 +161,26 @@ agent-kit init --root . --apply proposal.json
 | `overlay` | `null` when `status` is `"no-overlay-needed"`, or `{text, sha256}` when `"proposed"`. `overlay.text` is the exact reviewed UTF-8 bytes written on `--apply`. |
 | `proposal_digest` | Lowercase SHA-256 hex digest of the canonical proposal JSON (excluding `proposal_digest`), checked on `--apply`. |
 
+### Prepare an edited overlay proposal
+
+To include user-confirmed policy in a proposal, write the intended UTF-8
+`overlay.text` to a separate file, then prepare a new proposal for review:
+
+```sh
+agent-kit init --root . --prepare proposal.json --overlay-file overlay.md > prepared.json
+```
+
+Use a different output file: shell redirection truncates its destination before
+the command runs. Preparation checks the original proposal and both digests,
+preserves its evidence and checkout identity, validates the supplied text, and
+emits a new proposal with updated digests. It also accepts a
+`no-overlay-needed` proposal. Preparation does not refresh discovery or create
+an overlay. Review the final `overlay.text`, `overlay.sha256`, and
+`proposal_digest` before approving and applying `prepared.json` with the
+existing `--apply` command. Apply still checks evidence freshness, identity,
+and the destination. Preparation errors go to stderr and exit with code 1;
+invalid flag combinations exit with code 2.
+
 ### Create-only apply and refusal reasons
 
 `agent-kit init --apply FILE` is create-only and atomic: it never overwrites an

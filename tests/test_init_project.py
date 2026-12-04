@@ -864,6 +864,97 @@ class TestInitProjectOverlayRendering(unittest.TestCase):
             self.assertNotIn("- Outside gate:", text)
 
 
+class TestPrepareProposal(unittest.TestCase):
+    def test_prepare_preserves_evidence_and_applies_exact_reviewed_text(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            base = pathlib.Path(tmp)
+            root = base / "repo"
+            root.mkdir()
+            _init_git_repo(root, "https://github.com/acme/demo.git")
+            (root / "package.json").write_text('{"name":"demo"}', encoding="utf-8")
+            original = ip.build_proposal(root)
+            proposal = base / "original.json"
+            proposal.write_text(json.dumps(original), encoding="utf-8")
+            overlay = base / "overlay.md"
+            overlay.write_text("## Verification\n\n- Gate: make check\n", encoding="utf-8")
+            prepared = _run_cli(root, "--prepare", str(proposal), "--overlay-file", str(overlay))
+            self.assertEqual(prepared.returncode, 0, prepared.stderr)
+            data = json.loads(prepared.stdout)
+            self.assertEqual(data["identity"], original["identity"])
+            self.assertEqual(data["evidence"], original["evidence"])
+            self.assertEqual(data["overlay"]["text"], overlay.read_text())
+            self.assertEqual(ip.validate_proposal(data), [])
+            self.assertFalse((root / ".agents").exists())
+            out = base / "prepared.json"
+            out.write_text(prepared.stdout, encoding="utf-8")
+            applied = _run_cli(root, "--apply", str(out))
+            self.assertEqual(applied.returncode, 0, applied.stdout + applied.stderr)
+            self.assertEqual((root / ".agents/workflow.md").read_bytes(), overlay.read_bytes())
+            self.assertEqual(json.loads(_run_cli(root, "--apply", str(out)).stdout)["reason"], "overlay-exists")
+            self.assertEqual((root / ".agents/workflow.md").read_bytes(), overlay.read_bytes())
+
+    def test_prepare_refuses_tampered_original(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            base = pathlib.Path(tmp)
+            original = ip.build_proposal(base)
+            original["facts"]["has_overlay"] = not original["facts"]["has_overlay"]
+            proposal = base / "original.json"
+            proposal.write_text(json.dumps(original), encoding="utf-8")
+            overlay = base / "overlay.md"
+            overlay.write_text("## Verification\n\n- Gate: make check\n", encoding="utf-8")
+            prepared = _run_cli(base, "--prepare", str(proposal), "--overlay-file", str(overlay))
+            self.assertNotEqual(prepared.returncode, 0)
+            self.assertIn("proposal_digest", prepared.stderr)
+            self.assertFalse((base / ".agents").exists())
+
+    def test_prepare_rejects_bad_overlay_and_original_overlay_digest(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            base = pathlib.Path(tmp)
+            _init_git_repo(base, "https://github.com/acme/demo.git")
+            original = ip.build_proposal(base)
+            proposal = base / "original.json"
+            overlay = base / "overlay.md"
+            overlay.write_text("## Verification\n", encoding="utf-8")
+            original["overlay"]["sha256"] = "0" * 64
+            proposal.write_text(json.dumps(original), encoding="utf-8")
+            rejected = _run_cli(base, "--prepare", str(proposal), "--overlay-file", str(overlay))
+            self.assertNotEqual(rejected.returncode, 0)
+            self.assertIn("overlay.sha256", rejected.stderr)
+            original = ip.build_proposal(base)
+            proposal.write_text(json.dumps(original), encoding="utf-8")
+            for invalid in (b"", b"no newline", b"\xff"):
+                overlay.write_bytes(invalid)
+                rejected = _run_cli(base, "--prepare", str(proposal), "--overlay-file", str(overlay))
+                self.assertNotEqual(rejected.returncode, 0)
+                self.assertFalse((base / ".agents").exists())
+
+    def test_prepare_no_overlay_and_stale_evidence(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            base = pathlib.Path(tmp)
+            root = base / "repo"
+            root.mkdir()
+            _init_git_repo(root)
+            manifest = root / "package.json"
+            manifest.write_text('{"name":"before"}', encoding="utf-8")
+            original = ip.build_proposal(root)
+            self.assertEqual(original["status"], "no-overlay-needed")
+            proposal = base / "original.json"
+            proposal.write_text(json.dumps(original), encoding="utf-8")
+            overlay = base / "overlay.md"
+            overlay.write_text("## Verification\n\n- Gate: make check\n", encoding="utf-8")
+            manifest.write_text('{"name":"after"}', encoding="utf-8")
+            prepared = _run_cli(root, "--prepare", str(proposal), "--overlay-file", str(overlay))
+            self.assertEqual(prepared.returncode, 0, prepared.stderr)
+            data = json.loads(prepared.stdout)
+            self.assertEqual(data["status"], "proposed")
+            self.assertEqual(data["evidence"], original["evidence"])
+            out = base / "prepared.json"
+            out.write_text(prepared.stdout, encoding="utf-8")
+            refused = _run_cli(root, "--apply", str(out))
+            self.assertEqual(json.loads(refused.stdout)["reason"], "evidence-stale")
+            self.assertFalse((root / ".agents").exists())
+
+
 class TestInitProjectApply(unittest.TestCase):
     def _make_proposed_repo(self, base: pathlib.Path) -> tuple[pathlib.Path, pathlib.Path, dict]:
         root = base / "repo"
