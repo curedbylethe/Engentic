@@ -81,11 +81,11 @@ Apply: `applied_files=1`, `created_symlinks=14` each run. Doctor: `status=ok`, 0
 
 ## Manual configuration steps (installer does not perform)
 
-Required manual configuration: `1` per run. Optional integrations: `3` per run. The installer reported, but did not perform, all four actions.
+Required manual configuration observed: `0` per run. Optional integrations: `3` per run. The installer reported, but did not perform, the three optional actions; the `PATH` prerequisite was already satisfied in the measured environment.
 
-Required before onboarding is complete:
+Prerequisite checks (already satisfied, not counted as manual actions):
 
-1. Ensure the harness CLI is on `PATH`. The installer only symlinks skills and shared assets under `<home>/.agents/agent-kit/`; it does not change `PATH`.
+1. Harness CLI on `PATH`. Already true for all three harnesses; no action was taken, so it does not add to `manual_config_steps`. The installer only symlinks skills and shared assets under `<home>/.agents/agent-kit/`; it does not change `PATH`.
 
 Optional integrations, counted separately and excluded from `manual_config_steps`:
 
@@ -119,5 +119,5 @@ When authorized, measure it with the fixed first task and timer start defined in
 - Only the `--apply` step is timed into `install_wall_clock_seconds`; the other four steps are recorded separately.
 - Each run used an empty HOME. Existing user content, collisions, and foreign installs were not measured.
 - The sample size is preliminary (`evals/README.md`); spread is reported instead of a point estimate.
-- No MCP server, plugin, hook, or harness config was installed or edited. `manual_config_steps` counts required configuration only; optional integrations and documentation gaps are recorded separately, and no user-study result is claimed.
+- No MCP server, plugin, hook, or harness config was installed or edited. `manual_config_steps` counts actions actually required in the measured environment (0); optional integrations and documentation gaps are recorded separately, and no user-study result is claimed.
 - Paths are sanitized to `<tmp>`; storage and privacy rules are in `evals/README.md`.
