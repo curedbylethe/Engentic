@@ -13,6 +13,7 @@ DELEGATES = {
     "doctor": ("install.py", ["--doctor"]),
     "audit": ("audit-harness.py", []),
     "validate": ("validate-workflow.py", []),
+    "init": ("init-project.py", []),
 }
 
 

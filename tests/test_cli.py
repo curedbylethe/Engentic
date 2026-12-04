@@ -1,4 +1,5 @@
 import importlib.util
+import json
 import pathlib
 import shutil
 import subprocess
@@ -46,7 +47,7 @@ class TestCli(unittest.TestCase):
     def test_help_lists_subcommands(self) -> None:
         p = _run("--help")
         self.assertEqual(p.returncode, 0, p.stderr)
-        for name in ("install", "uninstall", "rollback", "doctor", "audit", "validate"):
+        for name in ("install", "uninstall", "rollback", "doctor", "audit", "validate", "init"):
             self.assertIn(name, p.stdout)
 
     def test_subcommand_help_is_delegated(self) -> None:
@@ -86,6 +87,8 @@ class TestCli(unittest.TestCase):
              _argv("audit-harness.py", "--home", "/tmp/h", "--json")),
             (["validate", "check-skills", "skills/"],
              _argv("validate-workflow.py", "check-skills", "skills/")),
+            (["init", "--root", "/tmp/r", "--apply", "/tmp/p.json"],
+             _argv("init-project.py", "--root", "/tmp/r", "--apply", "/tmp/p.json")),
         ]
         for args, expected in cases:
             with self.subTest(args=args):
@@ -130,6 +133,69 @@ class TestCli(unittest.TestCase):
         p = _run("bogus")
         self.assertEqual(p.returncode, 2)
         self.assertIn("invalid choice", p.stderr)
+
+    def test_init_delegate_entry_and_help(self) -> None:
+        self.assertEqual(cli.DELEGATES.get("init"), ("init-project.py", []))
+        p = _run("init", "--help")
+        self.assertEqual(p.returncode, 0, p.stderr)
+        self.assertIn("--root", p.stdout)
+        self.assertIn("--apply", p.stdout)
+
+    def test_init_delegation_preserves_json_stdout_and_exit_codes(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            p_ok = _run("init", "--root", td)
+            self.assertEqual(p_ok.returncode, 0, p_ok.stderr)
+            payload = json.loads(p_ok.stdout)
+            self.assertEqual(payload["schema_version"], 1)
+
+            bad_proposal = pathlib.Path(td) / "bad.json"
+            bad_proposal.write_text("", encoding="utf-8")
+            p_err = _run("init", "--root", td, "--apply", str(bad_proposal))
+            self.assertEqual(p_err.returncode, 1)
+            refusal = json.loads(p_err.stdout)
+            self.assertEqual(refusal["status"], "refused")
+            self.assertTrue(refusal["reason"])
+
+    def test_init_end_to_end_propose_apply_and_refuse_second_apply(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = pathlib.Path(td) / "repo"
+            root.mkdir()
+            git = subprocess.run(
+                ["git", "init", "-q"], cwd=root, capture_output=True, text=True, check=False
+            )
+            self.assertEqual(git.returncode, 0, git.stderr)
+            (root / "pyproject.toml").write_text(
+                '[project]\nname = "demo"\n', encoding="utf-8"
+            )
+            (root / "Makefile").write_text("test:\n\tpytest\n", encoding="utf-8")
+
+            propose = _run("init", "--root", str(root))
+            self.assertEqual(propose.returncode, 0, propose.stderr)
+            proposal = json.loads(propose.stdout)
+            self.assertEqual(proposal["status"], "proposed")
+            self.assertIsNotNone(proposal["overlay"]["text"])
+
+            proposal_file = pathlib.Path(td) / "proposal.json"
+            proposal_file.write_text(propose.stdout, encoding="utf-8")
+
+            apply_first = subprocess.run(
+                [str(REPO / "bin" / "agent-kit"), "init", "--root", str(root), "--apply", str(proposal_file)],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(apply_first.returncode, 0, apply_first.stderr)
+            created = json.loads(apply_first.stdout)
+            self.assertEqual(created["status"], "created")
+            overlay_path = root / ".agents" / "workflow.md"
+            self.assertTrue(overlay_path.is_file())
+            self.assertEqual(overlay_path.read_text(encoding="utf-8"), proposal["overlay"]["text"])
+
+            apply_second = _run("init", "--root", str(root), "--apply", str(proposal_file))
+            self.assertEqual(apply_second.returncode, 1)
+            refused = json.loads(apply_second.stdout)
+            self.assertEqual(refused["status"], "refused")
+            self.assertEqual(refused["reason"], "overlay-exists")
 
 
 if __name__ == "__main__":
