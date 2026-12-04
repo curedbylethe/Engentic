@@ -47,7 +47,7 @@ During hardening prior to `v0.1.0`, **PR #14** (`fix: harden config ownership, p
 2. **Independent review and remediation commits (historical, rewritten `main`):**
    - Review findings uncovered partial-uninstall ownership edge cases, detached worktree review resolution, and out-of-order rollback risks, which were fixed in follow-up commits ([`3918a95`](https://github.com/curedbylethe/agent-kit/commit/3918a95), [`7877d4b`](https://github.com/curedbylethe/agent-kit/commit/7877d4b), [`bace521`](https://github.com/curedbylethe/agent-kit/commit/bace521), [`bf8640f`](https://github.com/curedbylethe/agent-kit/commit/bf8640f)) before human merge.
 
-Illustrative commands for running the same deterministic checks locally:
+Fast loop for local iteration. The complete gate, including the isolated-HOME installer smoke test, is in [`CONTRIBUTING.md`](CONTRIBUTING.md#verification-gate):
 
 ```sh
 python3 -m unittest discover -s tests -v
