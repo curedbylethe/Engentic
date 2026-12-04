@@ -388,6 +388,7 @@ def apply_install(
     migration_states: dict[str, Any] = {}
     if migrate:
         resolved_repo = repo_root.resolve(strict=False)
+        own_location = _target_identity(own_path)
         protected = (
             ("ownership manifest", own_path),
             ("backup root", backup_root),
@@ -398,6 +399,8 @@ def apply_install(
             for label, path in protected:
                 if _within(target, path.resolve(strict=False)):
                     raise ValueError(f"Refusing migration: {label} resolves inside target: {target}")
+            if _within(target, own_location):
+                raise ValueError(f"Refusing migration: ownership manifest path is inside target: {target}")
             if _within(resolved_repo, target):
                 raise ValueError(f"Refusing migration: target is inside repo root: {target}")
         for path in [own_path, backup_root / "placeholder", *[pathlib.Path(w["target"]) for w in plan["writes"]],
