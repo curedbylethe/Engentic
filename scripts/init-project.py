@@ -221,36 +221,44 @@ def classify_forge(
     return "unknown", unknowns, conflicts
 
 
+def _compute_checkout_id(repo_root: pathlib.Path) -> str:
+    """Opaque SHA-256 identifier bound to the resolved local checkout root."""
+    return hashlib.sha256(os.fsencode(os.path.realpath(repo_root))).hexdigest()
+
+
 def discover_git_identity(
     root: pathlib.Path,
     verbose: bool = False,
 ) -> tuple[pathlib.Path, bool, dict[str, str], list[dict[str, str]], list[dict[str, Any]]]:
     """Discover git toplevel, origin remote identity, and forge classification."""
     unknowns: list[dict[str, str]] = []
+    resolved_root = root.resolve()
     empty_identity = {
         "forge": "unknown",
         "host": "",
         "owner": "",
         "repo": "",
         "canonical_id": "",
+        "checkout_id": _compute_checkout_id(resolved_root),
     }
 
-    top = _run_git(["rev-parse", "--show-toplevel"], cwd=root)
+    top = _run_git(["rev-parse", "--show-toplevel"], cwd=resolved_root)
     if top is None:
         unknowns.append({
             "id": "git-unavailable",
             "detail": "git executable is not available; repository identity not detected.",
         })
-        return root, False, empty_identity, unknowns, []
+        return resolved_root, False, empty_identity, unknowns, []
 
     if top.returncode != 0 or not top.stdout.strip():
         unknowns.append({
             "id": "not-git-repo",
             "detail": "Directory is not a git repository.",
         })
-        return root, False, empty_identity, unknowns, []
+        return resolved_root, False, empty_identity, unknowns, []
 
     repo_root = pathlib.Path(top.stdout.strip()).resolve()
+    empty_identity["checkout_id"] = _compute_checkout_id(repo_root)
     if verbose:
         print("diag: git repository detected", file=sys.stderr)
 
@@ -283,6 +291,7 @@ def discover_git_identity(
         "owner": parsed["owner"],
         "repo": parsed["repo"],
         "canonical_id": parsed["canonical_id"],
+        "checkout_id": _compute_checkout_id(repo_root),
     }
     forge, forge_unknowns, forge_conflicts = classify_forge(identity, repo_root)
     identity["forge"] = forge
@@ -978,6 +987,9 @@ def validate_proposal(
         for field in ("host", "owner", "repo", "canonical_id"):
             if not isinstance(identity.get(field), str):
                 errors.append(f"identity.{field} must be a string.")
+        checkout_id = identity.get("checkout_id")
+        if not isinstance(checkout_id, str) or not SHA256_RE.match(checkout_id):
+            errors.append("identity.checkout_id must be a 64-char hex sha256.")
 
     facts = data.get("facts")
     if not isinstance(facts, dict):
@@ -1259,7 +1271,7 @@ def apply_proposal(proposal_path: pathlib.Path | str, root: pathlib.Path | str) 
 
     # 5. identity-mismatch
     prop_identity = data["identity"]
-    for field in ("host", "owner", "repo", "canonical_id"):
+    for field in ("host", "owner", "repo", "canonical_id", "checkout_id"):
         if prop_identity.get(field) != fresh_identity.get(field):
             return _apply_result("refused", "identity-mismatch", stored_overlay_sha)
 

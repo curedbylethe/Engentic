@@ -152,7 +152,7 @@ agent-kit init --root . --apply proposal.json
 | :-- | :---------- |
 | `schema_version` | Integer proposal schema version (`1`). |
 | `status` | `"proposed"` when an overlay was rendered, or `"no-overlay-needed"` when no sections had evidence. |
-| `identity` | Canonical git origin identity (`forge`, `host`, `owner`, `repo`, `canonical_id`). |
+| `identity` | Canonical git origin and opaque checkout identity (`forge`, `host`, `owner`, `repo`, `canonical_id`, `checkout_id`). |
 | `facts` | Observed repository facts (`root` always `"."`, `is_git`, `has_overlay`, `ecosystems`, `ci_files`, `docs`). |
 | `candidates` | Unverified candidate commands and conventions (`verification`, `branch_prefixes`, `commit_style`) extracted with `confidence: "candidate"`. |
 | `unknowns` | Gaps discovery cannot resolve offline (each `{id, detail}`, such as `labels`, `monorepo`, `unsupported-project`, or `scan-cap`). |
@@ -174,7 +174,7 @@ on stdout. It refuses with exit code `1` and one of nine `reason` values:
 | `schema-mismatch` | Proposal fails schema or field validation. |
 | `digest-mismatch` | `overlay.sha256` or `proposal_digest` does not match the proposal contents. |
 | `evidence-stale` | An evidence file changed, disappeared, became a symlink, exceeded the size limit, or failed path safety checks. |
-| `identity-mismatch` | Current git origin identity (`host`, `owner`, `repo`, `canonical_id`) no longer matches the proposal. |
+| `identity-mismatch` | Current git origin or local checkout identity (`host`, `owner`, `repo`, `canonical_id`, `checkout_id`) no longer matches the proposal. |
 | `overlay-exists` | `.agents/workflow.md` already exists. |
 | `unsafe-path` | `.agents` is a symlink, is not a directory, or cannot be checked safely. |
 | `destination-created` | `.agents/workflow.md` appeared concurrently before the atomic hard-link completed. |

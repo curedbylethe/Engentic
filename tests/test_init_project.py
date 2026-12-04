@@ -985,6 +985,13 @@ class TestInitProjectApply(unittest.TestCase):
             # Changing the remote on another clean worktree refuses identity-mismatch.
             wt_dir2 = base / "wt-branch-2"
             _git(main_repo, "worktree", "add", "-q", "-b", "feat/apply-2", str(wt_dir2))
+            # Same origin and identical evidence in a distinct checkout must refuse identity-mismatch.
+            res_other_wt = ip.apply_proposal(proposal_file, wt_dir2)
+            self.assertEqual(res_other_wt["status"], "refused")
+            self.assertEqual(res_other_wt["reason"], "identity-mismatch")
+            self.assertFalse((wt_dir2 / ".agents").exists())
+
+            # Changing the remote on the same worktree also refuses identity-mismatch.
             _git(wt_dir2, "remote", "set-url", "origin", "https://github.com/acme/renamed.git")
             res_mismatch = ip.apply_proposal(proposal_file, wt_dir2)
             self.assertEqual(res_mismatch["status"], "refused")
