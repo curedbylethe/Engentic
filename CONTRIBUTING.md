@@ -28,17 +28,13 @@ Thank you for your interest in contributing to `agent-kit`. Contributions are pr
 
 ## Verification Gate
 
-Run the complete local verification gate before committing or opening a pull request:
+This section is the canonical verification gate. Run all of it before committing or opening a pull request:
 
 ```sh
 python3 -m unittest discover -s tests -v
 python3 scripts/validate-workflow.py check-skills skills/
 python3 evals/runner.py --all --verify-fixtures
-```
 
-For installer or adapter changes, also run the isolated lifecycle smoke test:
-
-```sh
 TMP_HOME="$(mktemp -d)"
 trap 'rm -rf "$TMP_HOME"' EXIT
 ./install.sh --dry-run --home "$TMP_HOME"
@@ -46,6 +42,8 @@ trap 'rm -rf "$TMP_HOME"' EXIT
 ./install.sh --doctor --home "$TMP_HOME"
 ./install.sh --uninstall --home "$TMP_HOME"
 ```
+
+The installer smoke test runs the full lifecycle in an isolated temporary `HOME` and never touches your real configuration. CI runs the same steps (`.github/workflows/ci.yml`).
 
 ## Proposing Changes and Workflow
 

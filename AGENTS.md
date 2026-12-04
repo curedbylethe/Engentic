@@ -2,17 +2,7 @@
 
 ## Verification Gate
 
-Run before every commit:
-
-```sh
-python3 -m unittest discover -s tests -v
-```
-
-When `scripts/validate-workflow.py` is present, also run:
-
-```sh
-python3 scripts/validate-workflow.py check-skills skills/
-```
+Run the complete gate in [`CONTRIBUTING.md`](CONTRIBUTING.md#verification-gate) before every commit: unit suite, skill metadata check, deterministic evaluation fixtures, and the isolated-HOME installer smoke test.
 
 ## Non-Negotiable Invariants
 

@@ -7,8 +7,7 @@
 
 ## Verification
 
-- Gate: `python3 -m unittest discover -s tests -v`
-- Skill metadata & hygiene check: `python3 scripts/validate-workflow.py check-skills skills/`
+- Gate: the complete local gate in [`CONTRIBUTING.md`](../CONTRIBUTING.md#verification-gate) — unit suite, skill metadata check, deterministic evaluation fixtures, and the isolated-HOME installer smoke test.
 - Outside gate: live multi-model LLM evaluation sessions (`evals/runner.py --materialize` + manual fresh-session runs).
 
 ## Review rules
