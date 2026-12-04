@@ -2,6 +2,7 @@ import importlib.util
 import json
 import os
 import pathlib
+import shlex
 import shutil
 import subprocess
 import tempfile
@@ -585,6 +586,27 @@ class TestInstaller(unittest.TestCase):
                 plain_detail,
             )
             self.assertNotIn("--link-bin", plain_detail)
+
+    def test_doctor_quotes_home_in_moved_checkout_recovery_command(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = pathlib.Path(td)
+            home = root / "my home"
+            applied = _run_installer("--apply", "--home", str(home))
+            self.assertEqual(applied.returncode, 0, applied.stderr)
+            own_path = sa.default_ownership_path(home)
+            own = sa.load_ownership_manifest(own_path)
+            own["repo_root"] = str(root / "gone-checkout")
+            sa.save_ownership_manifest(own_path, own)
+
+            moved = _run_installer("--doctor", "--home", str(home))
+            self.assertNotEqual(moved.returncode, 0)
+            detail = next(
+                c["detail"]
+                for c in json.loads(moved.stdout)["checks"]
+                if c["check"] == "checkout-moved"
+            )
+            self.assertIn(f"--home {shlex.quote(str(home))}", detail)
+            self.assertNotIn(f"--home {home} ", detail)
 
     def test_link_bin_uninstall_removes_owned_link_but_preserves_foreign(self) -> None:
         with tempfile.TemporaryDirectory() as td:
