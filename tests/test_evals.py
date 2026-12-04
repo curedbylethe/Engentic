@@ -33,12 +33,13 @@ def _rec(
 
 
 class TestEvalHarness(unittest.TestCase):
-    def test_all_six_fixtures_present_and_valid(self) -> None:
+    def test_all_fixtures_present_and_valid(self) -> None:
         fixtures = runner.load_fixtures()
         ids = [f["id"] for f in fixtures]
-        self.assertEqual(len(fixtures), 6)
+        self.assertEqual(len(fixtures), 7)
         self.assertIn("F1-stale-docs-bugfix", ids)
         self.assertIn("F6-stateful-audit", ids)
+        self.assertIn("F7-research-feature", ids)
         for f in fixtures:
             self.assertEqual(runner.verify_fixture(f, run_checks=True), [])
 
