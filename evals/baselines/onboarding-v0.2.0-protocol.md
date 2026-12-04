@@ -1,10 +1,8 @@
-# Onboarding Comparison Protocol — `v0.2.0` (definition only)
+# Onboarding Comparison Protocol — `v0.2.0`
 
-This document defines how the future `v0.2.0` command-line launcher and project
-initializer will be compared with the measured `v0.1.0` onboarding observations.
-It defines vocabulary, controls, and procedure only. It records no `v0.2.0`
-values: the launcher and initializer are not implemented, so every measurement
-they would produce is deferred until implementation lands.
+This protocol defines the controls and procedure for comparing onboarding.
+Separate records document the [preliminary install comparison](onboarding-v0.2.0.md)
+and the [single live Codex smoke run](onboarding-live-v0.2.0.md).
 
 Reference observations:
 
@@ -17,7 +15,7 @@ Reference observations:
 | :--- | :--- | :--- |
 | A | `variant-a-vanilla` | Native agent without `agent-kit` skills. No installer or initializer steps. |
 | B | `variant-v0.1.0` | `v0.1.0` install-only experience. Data comes from the measured record named above; do not re-measure it. |
-| C | `variant-v0.2.0` | `v0.2.0` command-line launcher plus project initializer. All commands are placeholders until implementation. |
+| C | `variant-v0.2.0` | `v0.2.0` command-line launcher plus project initializer. |
 
 Condition B is a deterministic install-only record: `model` and
 `reasoning_effort` are `none`, and `harness_version` is `n/a`, because no live
@@ -94,21 +92,18 @@ with one harness and expand later, but report which harness was covered.
 1. Dry-run: `./install.sh --home <tmp>/home --dry-run`
 2. Apply: `./install.sh --home <tmp>/home --apply --only <harness>`
 3. Doctor: `./install.sh --home <tmp>/home --doctor --only <harness>`
-4. Launcher version and help invocations: `<launcher> --version` and
-   `<launcher> --help`
-5. Project initializer on the populated task fixture: copy the materialized
-   fixed-task fixture, run `<initializer> <project-dir>`, and verify the generated
-   workflow overlay names the fixture's language and gate command. Initializing
-   an empty directory does not exercise project awareness.
+4. Run `./bin/agent-kit --version` and `./bin/agent-kit --help` from the
+   agent-kit checkout.
+5. Run `./bin/agent-kit init --root <project-dir>` on the populated task fixture.
+   Follow the [project-init workflow](../../skills/project-init/SKILL.md) to
+   prepare, approve, and apply an overlay that records the fixture's gate.
+   Record how the gate was sourced.
 6. Run the [fixed first task](../README.md#metrics) in the initialized
    copy. Verify the defect is fixed, the regression test fails on the original
    implementation for the expected boundary cases, and the final fixture gate
    passes. Record `time_to_first_task_seconds` only after all three checks.
 
-`<launcher>` and `<initializer>` are placeholders.
-The exact verbs, flags, and output semantics come at implementation time; do
-not guess a command name or treat a placeholder as a runnable command. Steps 1–3
-use the installer flags already exercised in the reference record. Condition A
+Steps 1–3 use the installer flags already exercised in the reference record. Condition A
 performs no agent-kit install: skip steps 1–5 and start at step 6 in a native
 harness environment, marking the four install metrics not applicable.
 
@@ -181,17 +176,12 @@ omitted or `null` metric is never an improvement, and an incomplete comparison
 never yields an `improved` or `regressed` claim even when some deltas are
 favorable.
 
-## Deferred measurement
+## Outstanding live measurements
 
-The project initializer has no implementation. Until the launcher and
-initializer land, this file is a definition: conditions, controls, metrics,
-procedure, aggregation, and decision rule are specified, but no `v0.2.0`
-observation exists. Do not fabricate values, do not fill metric placeholders
-with estimates, and do not present a comparison result before real run records
-are collected and the matched control set is complete.
-
-No live `v0.1.0` observation exists: the measured record is a deterministic
-install-only run (`model: none`, `harness_version: n/a`). The A-vs-C pairing
-therefore compares a native agent with `v0.2.0` and cannot isolate `v0.2.0`
-improvements over `v0.1.0`. A live `v0.1.0` comparison is deferred to authorized
-live evaluations.
+The protocol's A-vs-C live pairing needs matched observations for a native
+agent and `v0.2.0`. The single `v0.2.0` smoke run has no matched native-agent
+run. The `v0.1.0` first-task measurement requested in issue #1 is also
+outstanding, separately from the A-vs-C pairing. The existing `v0.1.0` record
+is install-only (`model: none`, `harness_version: n/a`). Use observed values
+and retain missing metrics as missing. Deferring either live measurement to
+`v0.3.0` requires maintainer approval.
