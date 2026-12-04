@@ -49,6 +49,12 @@ class TestCli(unittest.TestCase):
         for name in ("install", "uninstall", "rollback", "doctor", "audit", "validate"):
             self.assertIn(name, p.stdout)
 
+    def test_subcommand_help_is_delegated(self) -> None:
+        p = _run("install", "--help")
+        self.assertEqual(p.returncode, 0, p.stderr)
+        self.assertIn("--apply", p.stdout)
+        self.assertIn("--link-bin", p.stdout)
+
     def test_version_uses_version_at_script_repo_root(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             root = pathlib.Path(td)
