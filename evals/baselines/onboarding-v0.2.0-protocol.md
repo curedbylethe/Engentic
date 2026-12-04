@@ -22,7 +22,8 @@ Reference observations:
 Condition B is a deterministic install-only record: `model` and
 `reasoning_effort` are `none`, and `harness_version` is `n/a`, because no live
 harness ran. Conditions A and C are live trials with real control values. The
-runner matches groups by `model` and `harness_version`, so B cannot match A or C.
+runner matches groups on every control field, including `model` and
+`harness_version`, so B cannot match A or C.
 Run two separate pairings:
 
 - **Install comparison.** B against a `v0.2.0` install record captured the same
