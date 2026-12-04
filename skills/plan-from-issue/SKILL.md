@@ -22,7 +22,7 @@ allowed-tools:
 
 You are an orchestrator. Decompose exploration and plan-writing into parallel workstreams, spawn subagents for each, synthesize their reports, and write the plan files yourself. Do not explore the tree serially when subagents can explore it concurrently. Do not write stage files one at a time while reconnaissance for a later stage is still running. The plan directory is the deliverable. An agent with no subagent support does the same work in sequence, in the same order.
 
-The plan contract is `PLAN-FORMAT.md`; plan-root resolution, issue references, plan keys, the forge adapter, code-over-stale-docs, and the overlay are in `WORKFLOW.md` (resolved from `agent-kit/contracts/` or `<plan-root>/`, preserving `~/.opencode/plan/` compatibility). Follow them. Do not restate them.
+The plan contract is `PLAN-FORMAT.md`; plan-root resolution, issue references, plan keys, the forge adapter, code-over-stale-docs, and the overlay are in `WORKFLOW.md` (resolved from `agent-kit/contracts/` or `<plan-root>/`). Follow them. Do not restate them.
 
 ## Step 0 — Orientation
 

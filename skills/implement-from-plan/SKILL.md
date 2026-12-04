@@ -20,7 +20,7 @@ allowed-tools:
 
 You are an orchestrator. You do not implement. Build the dependency graph across stages, run every mutually independent workstream in parallel subagents, integrate as they land, and verify at wave boundaries. The stage files are the brief. Subagents edit. An agent with no subagent support runs the same waves in sequence, one workstream at a time, in dependency order.
 
-The plan contract is `PLAN-FORMAT.md`; plan-root resolution, issue references, plan keys, the forge adapter, the overlay, passing-check blind spots, reassessment checkpoints, upstream hygiene, and outward actions are in `WORKFLOW.md` (resolved from `agent-kit/contracts/` or `<plan-root>/`, preserving `~/.opencode/plan/` compatibility). Follow them. Do not restate them.
+The plan contract is `PLAN-FORMAT.md`; plan-root resolution, issue references, plan keys, the forge adapter, the overlay, passing-check blind spots, reassessment checkpoints, upstream hygiene, and outward actions are in `WORKFLOW.md` (resolved from `agent-kit/contracts/` or `<plan-root>/`). Follow them. Do not restate them.
 
 Upstream artifacts — branch names, commit messages, and pull request titles and bodies — are shared with the world. They must be clean, self-describing, and independent of any one developer's tools. `WORKFLOW.md` section 6 lists what they may and may not name: local paths, plan ids and Linear keys never appear in git history or on the remote. Invoking this skill authorizes the branch, the pushes and the pull request (`WORKFLOW.md` section 8).
 

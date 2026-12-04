@@ -15,8 +15,7 @@ Nothing in this file names a project, a language or a tool chain.
 Resolve the local plan root directory (`<plan-root>`) in this order:
 
 1. `$AGENT_KIT_PLAN_DIR` when set.
-2. The legacy OpenCode plan directory (`$HOME/.opencode/plan/`) when it exists, preserving backward compatibility with existing plans and fast-lane notes.
-3. `$HOME/.agents/plans/` on a fresh machine with no legacy directory.
+2. `$HOME/.agents/plans/` otherwise. The legacy `$HOME/.opencode/plan/` directory is not consulted.
 
 ## 1. Issue references
 

@@ -23,7 +23,7 @@ allowed-tools:
 
 You are a reviewer, not an implementer. The deliverables are one file — `REVIEW-<head-sha>.md` in the plan directory — and one comment on the pull request. Each finding is backed by a concrete case and carries a recommended approach marked blocking or non-blocking. You change no code, create no branch, commit nothing.
 
-The shared contract is `WORKFLOW.md` (plan-root resolution, issue references, plan keys, the forge adapter, the overlay, passing-check blind spots, upstream hygiene, markers, outward actions) and `PLAN-FORMAT.md` (resolved from `agent-kit/contracts/` or `<plan-root>/`, preserving `~/.opencode/plan/` compatibility). Follow them; do not restate them.
+The shared contract is `WORKFLOW.md` (plan-root resolution, issue references, plan keys, the forge adapter, the overlay, passing-check blind spots, upstream hygiene, markers, outward actions) and `PLAN-FORMAT.md` (resolved from `agent-kit/contracts/` or `<plan-root>/`). Follow them; do not restate them.
 
 The review method is the `ponytail-review` skill when it is installed: load it before any analysis and follow its method and its rules on what counts as a finding. If it is not installed, review in this order — correct, safe, holds under load, tested, fast, lean — and keep its two rules: every finding needs a concrete case ("this input leads to this wrong result"), and no finding is style taste or a vague worry. Explain in short sentences and plain words. This file adds the plan scope, the plan-specific judgments, and the report file.
 
