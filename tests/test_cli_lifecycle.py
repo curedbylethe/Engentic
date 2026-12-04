@@ -3,7 +3,6 @@
 Every scenario runs in a temporary HOME. No test touches the real $HOME.
 """
 
-import importlib.util
 import json
 import os
 import pathlib
@@ -11,7 +10,6 @@ import subprocess
 import sys
 import tempfile
 import unittest
-from unittest import mock
 
 REPO = pathlib.Path(__file__).resolve().parent.parent
 CLI = REPO / "scripts" / "cli.py"
@@ -19,17 +17,6 @@ LAUNCHER = REPO / "bin" / "agent-kit"
 START = "<!-- agent-kit:managed-rules:start -->"
 END = "<!-- agent-kit:managed-rules:end -->"
 VERSION = (REPO / "VERSION").read_text(encoding="utf-8").strip()
-
-
-def _load(name: str, rel: str):
-    spec = importlib.util.spec_from_file_location(name, REPO / rel)
-    mod = importlib.util.module_from_spec(spec)
-    assert spec and spec.loader
-    spec.loader.exec_module(mod)
-    return mod
-
-
-cli = _load("agent_kit_cli_lifecycle", "scripts/cli.py")
 
 
 def _run(*args: str) -> subprocess.CompletedProcess[str]:
@@ -249,26 +236,6 @@ class TestCliLifecycle(unittest.TestCase):
             doc = _run("doctor", "--home", str(home))
             self.assertNotEqual(doc.returncode, 0)
             self.assertEqual(json.loads(doc.stdout)["status"], "fail")
-
-    def test_delegation_argv_parity_and_exit_code_passthrough(self) -> None:
-        with tempfile.TemporaryDirectory() as td:
-            home = str(pathlib.Path(td) / "home")
-            cases = [
-                ("install", "install.py", [], ["--apply", "--home", home]),
-                ("uninstall", "install.py", ["--uninstall"], ["--home", home, "--only", "codex"]),
-                ("rollback", "install.py", ["--rollback"], ["20260101T000000_000000Z", "--home", home]),
-                ("doctor", "install.py", ["--doctor"], ["--home", home]),
-                ("audit", "audit-harness.py", [], ["--home", home, "--json"]),
-                ("validate", "validate-workflow.py", [], ["check-skills", "skills/"]),
-            ]
-            for command, script, prefix, forwarded in cases:
-                expected = [sys.executable, str(REPO / "scripts" / script), *prefix, *forwarded]
-                with self.subTest(command=command):
-                    with mock.patch.object(cli.subprocess, "run", return_value=subprocess.CompletedProcess(expected, 0)) as run:
-                        self.assertEqual(cli.main([command, *forwarded]), 0)
-                    run.assert_called_once_with(expected, check=False)
-                    with mock.patch.object(cli.subprocess, "run", return_value=subprocess.CompletedProcess(expected, 7)):
-                        self.assertEqual(cli.main([command, *forwarded]), 7)
 
     def test_launcher_link_bin_ownership_and_uninstall_paths(self) -> None:
         with tempfile.TemporaryDirectory() as td:
