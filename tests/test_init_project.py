@@ -990,6 +990,47 @@ class TestInitProjectApply(unittest.TestCase):
             self.assertEqual(res_file["status"], "refused")
             self.assertEqual(res_file["reason"], "unsafe-path")
 
+    def test_refuse_non_writable_destination_returns_json(self):
+        # Mocked PermissionError on temp-file creation works regardless of uid.
+        with tempfile.TemporaryDirectory() as tmp:
+            base = pathlib.Path(tmp)
+            root, proposal_file, _ = self._make_proposed_repo(base)
+            (root / ".agents").mkdir()
+            real_open = os.open
+
+            def deny_temp_open(path, flags, *args, **kwargs):
+                if isinstance(path, str) and path.startswith(".workflow.md.tmp."):
+                    raise PermissionError("read-only .agents")
+                return real_open(path, flags, *args, **kwargs)
+
+            with mock.patch.object(os, "open", side_effect=deny_temp_open):
+                res = ip.apply_proposal(proposal_file, root)
+
+            self.assertEqual(res["mode"], "apply")
+            self.assertEqual(res["status"], "refused")
+            self.assertEqual(res["reason"], "unsafe-path")
+            self.assertEqual(os.listdir(root / ".agents"), [])
+
+        # Real 0555 .agents directory via CLI when unprivileged: JSON refusal on stdout, no traceback.
+        if hasattr(os, "geteuid") and os.geteuid() != 0:
+            with tempfile.TemporaryDirectory() as tmp:
+                base = pathlib.Path(tmp)
+                root, proposal_file, _ = self._make_proposed_repo(base)
+                agents_dir = root / ".agents"
+                agents_dir.mkdir()
+                os.chmod(agents_dir, 0o555)
+                try:
+                    proc = _run_cli(root, "--apply", str(proposal_file))
+                finally:
+                    os.chmod(agents_dir, 0o755)
+                self.assertEqual(proc.returncode, 1)
+                self.assertEqual(proc.stderr, "")
+                res = json.loads(proc.stdout)
+                self.assertEqual(res["mode"], "apply")
+                self.assertEqual(res["status"], "refused")
+                self.assertEqual(res["reason"], "unsafe-path")
+                self.assertEqual(os.listdir(agents_dir), [])
+
     def test_refuse_destination_created_race_and_cleanup(self):
         with tempfile.TemporaryDirectory() as tmp:
             base = pathlib.Path(tmp)

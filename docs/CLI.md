@@ -176,7 +176,7 @@ on stdout. It refuses with exit code `1` and one of nine `reason` values:
 | `evidence-stale` | An allowlisted evidence file was added, changed, disappeared, became a symlink, exceeded the size limit, or failed path safety checks. |
 | `identity-mismatch` | Current git origin or local checkout identity (`host`, `owner`, `repo`, `canonical_id`, `checkout_id`) no longer matches the proposal. |
 | `overlay-exists` | `.agents/workflow.md` already exists. |
-| `unsafe-path` | `.agents` is a symlink, is not a directory, or cannot be checked safely. |
+| `unsafe-path` | `.agents` is a symlink, is not a directory, moved during publication, is not writable, or cannot be checked safely. |
 | `destination-created` | `.agents/workflow.md` appeared concurrently before the atomic hard-link completed. |
 | `no-overlay` | Proposal has `status: "no-overlay-needed"` or no `overlay` object to write. |
 
