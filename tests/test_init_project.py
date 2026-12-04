@@ -581,6 +581,55 @@ class TestInitProjectOverlayRendering(unittest.TestCase):
             self.assertEqual(len(data["proposal_digest"]), 64)
             self.assertFalse((root / ".agents").exists())
 
+    def test_nested_manifest_and_text_only_ci_do_not_become_root_gate(self):
+        # Nested manifest only: candidate stays in proposal, no root Gate or Fast loop.
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            _init_git_repo(root, "https://github.com/acme/nested-only.git")
+            pkg_dir = root / "packages" / "web"
+            pkg_dir.mkdir(parents=True)
+            (pkg_dir / "package.json").write_text(
+                json.dumps({"name": "web", "scripts": {"test": "vitest run"}}),
+                encoding="utf-8",
+            )
+
+            data = ip.build_proposal(root)
+            self.assertEqual(ip.validate_proposal(data), [])
+            self.assertEqual(
+                [c["source"] for c in data["candidates"]["verification"]],
+                ["packages/web/package.json:scripts.test"],
+            )
+            text = data["overlay"]["text"]
+            self.assertEqual(text, "## Tracker\n\n- Forge: GitHub (`acme/nested-only`)\n")
+            self.assertNotIn("## Verification", text)
+            self.assertNotIn("- Gate:", text)
+            self.assertNotIn("- Fast loop:", text)
+
+        # Text-only CI workflow with inline command + multiline step: stays candidate only.
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            _init_git_repo(root, "https://github.com/acme/ci-only.git")
+            wf_dir = root / ".github" / "workflows"
+            wf_dir.mkdir(parents=True)
+            (wf_dir / "ci.yml").write_text(
+                "name: CI\njobs:\n  test:\n    steps:\n"
+                "      - run: make test\n"
+                "      - run: |\n"
+                "          pytest -q\n",
+                encoding="utf-8",
+            )
+
+            data = ip.build_proposal(root)
+            self.assertEqual(ip.validate_proposal(data), [])
+            self.assertEqual(
+                [c["command"] for c in data["candidates"]["verification"]],
+                ["make test"],
+            )
+            text = data["overlay"]["text"]
+            self.assertEqual(text, "## Tracker\n\n- Forge: GitHub (`acme/ci-only`)\n")
+            self.assertNotIn("## Verification", text)
+            self.assertNotIn("- Gate:", text)
+
 
 class TestInitProjectApply(unittest.TestCase):
     def _make_proposed_repo(self, base: pathlib.Path) -> tuple[pathlib.Path, pathlib.Path, dict]:
