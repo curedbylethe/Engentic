@@ -13,7 +13,7 @@
 ### Changed
 
 - Repository planning reads existing issue discussion before building the plan. Issue filing rewrites reports for readers who lack the reporter's context.
-- Planning reuses applicable research and investigates only the gaps that affect the decision.
+- Planning reuses applicable research and investigates only the gaps that affect the decision. When a plan relies on external research, review checks the evidence, licensing obligations, and rationale for adopted abstractions.
 
 ### Fixed
 
