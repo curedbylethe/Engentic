@@ -1,5 +1,149 @@
 [
   {
+    "run_id": "onboarding-claude-code-v0.2.0-run1-initial",
+    "fixture_id": "onboarding-v0.1.0",
+    "fixture_version": "1.0.0",
+    "harness": "claude-code",
+    "harness_version": "n/a",
+    "model": "none",
+    "reasoning_effort": "none",
+    "config_id": "variant-v0.2.0",
+    "metrics": {
+      "install_wall_clock_seconds": 0.1068,
+      "manual_config_steps": 0,
+      "clarifications_required": 0,
+      "setup_failures": 0
+    }
+  },
+  {
+    "run_id": "onboarding-claude-code-v0.2.0-run2-initial",
+    "fixture_id": "onboarding-v0.1.0",
+    "fixture_version": "1.0.0",
+    "harness": "claude-code",
+    "harness_version": "n/a",
+    "model": "none",
+    "reasoning_effort": "none",
+    "config_id": "variant-v0.2.0",
+    "metrics": {
+      "install_wall_clock_seconds": 0.1139,
+      "manual_config_steps": 0,
+      "clarifications_required": 0,
+      "setup_failures": 0
+    }
+  },
+  {
+    "run_id": "onboarding-claude-code-v0.2.0-run3-initial",
+    "fixture_id": "onboarding-v0.1.0",
+    "fixture_version": "1.0.0",
+    "harness": "claude-code",
+    "harness_version": "n/a",
+    "model": "none",
+    "reasoning_effort": "none",
+    "config_id": "variant-v0.2.0",
+    "metrics": {
+      "install_wall_clock_seconds": 0.1748,
+      "manual_config_steps": 0,
+      "clarifications_required": 0,
+      "setup_failures": 0
+    }
+  },
+  {
+    "run_id": "onboarding-codex-v0.2.0-run1-initial",
+    "fixture_id": "onboarding-v0.1.0",
+    "fixture_version": "1.0.0",
+    "harness": "codex",
+    "harness_version": "n/a",
+    "model": "none",
+    "reasoning_effort": "none",
+    "config_id": "variant-v0.2.0",
+    "metrics": {
+      "install_wall_clock_seconds": 0.1157,
+      "manual_config_steps": 0,
+      "clarifications_required": 0,
+      "setup_failures": 0
+    }
+  },
+  {
+    "run_id": "onboarding-codex-v0.2.0-run2-initial",
+    "fixture_id": "onboarding-v0.1.0",
+    "fixture_version": "1.0.0",
+    "harness": "codex",
+    "harness_version": "n/a",
+    "model": "none",
+    "reasoning_effort": "none",
+    "config_id": "variant-v0.2.0",
+    "metrics": {
+      "install_wall_clock_seconds": 0.118,
+      "manual_config_steps": 0,
+      "clarifications_required": 0,
+      "setup_failures": 0
+    }
+  },
+  {
+    "run_id": "onboarding-codex-v0.2.0-run3-initial",
+    "fixture_id": "onboarding-v0.1.0",
+    "fixture_version": "1.0.0",
+    "harness": "codex",
+    "harness_version": "n/a",
+    "model": "none",
+    "reasoning_effort": "none",
+    "config_id": "variant-v0.2.0",
+    "metrics": {
+      "install_wall_clock_seconds": 0.1034,
+      "manual_config_steps": 0,
+      "clarifications_required": 0,
+      "setup_failures": 0
+    }
+  },
+  {
+    "run_id": "onboarding-opencode-v0.2.0-run1-initial",
+    "fixture_id": "onboarding-v0.1.0",
+    "fixture_version": "1.0.0",
+    "harness": "opencode",
+    "harness_version": "n/a",
+    "model": "none",
+    "reasoning_effort": "none",
+    "config_id": "variant-v0.2.0",
+    "metrics": {
+      "install_wall_clock_seconds": 0.108,
+      "manual_config_steps": 0,
+      "clarifications_required": 0,
+      "setup_failures": 0
+    }
+  },
+  {
+    "run_id": "onboarding-opencode-v0.2.0-run2-initial",
+    "fixture_id": "onboarding-v0.1.0",
+    "fixture_version": "1.0.0",
+    "harness": "opencode",
+    "harness_version": "n/a",
+    "model": "none",
+    "reasoning_effort": "none",
+    "config_id": "variant-v0.2.0",
+    "metrics": {
+      "install_wall_clock_seconds": 0.0992,
+      "manual_config_steps": 0,
+      "clarifications_required": 0,
+      "setup_failures": 0
+    }
+  },
+  {
+    "run_id": "onboarding-opencode-v0.2.0-run3-initial",
+    "fixture_id": "onboarding-v0.1.0",
+    "fixture_version": "1.0.0",
+    "harness": "opencode",
+    "harness_version": "n/a",
+    "model": "none",
+    "reasoning_effort": "none",
+    "config_id": "variant-v0.2.0",
+    "metrics": {
+      "install_wall_clock_seconds": 0.2223,
+      "manual_config_steps": 0,
+      "clarifications_required": 0,
+      "setup_failures": 0
+    }
+  },
+  {
     "run_id": "onboarding-claude-code-v0.2.0-run1",
     "fixture_id": "onboarding-v0.1.0",
     "fixture_version": "1.0.0",

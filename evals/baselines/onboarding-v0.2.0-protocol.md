@@ -100,8 +100,10 @@ with one harness and expand later, but report which harness was covered.
    fixed-task fixture, run `<initializer> <project-dir>`, and verify the generated
    workflow overlay names the fixture's language and gate command. Initializing
    an empty directory does not exercise project awareness.
-6. Run the fixed first task from `evals/README.md` in the initialized copy and
-   record `time_to_first_task_seconds`.
+6. Run the [fixed first task](../README.md#metrics) in the initialized
+   copy. Verify the defect is fixed, the regression test fails on the original
+   implementation for the expected boundary cases, and the final fixture gate
+   passes. Record `time_to_first_task_seconds` only after all three checks.
 
 `<launcher>` and `<initializer>` are placeholders.
 The exact verbs, flags, and output semantics come at implementation time; do

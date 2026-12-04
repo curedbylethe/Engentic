@@ -38,6 +38,61 @@ def _run_installer(*args: str) -> subprocess.CompletedProcess[str]:
 
 
 class TestInstaller(unittest.TestCase):
+    def test_in_place_upgrade_recovery_restores_rules_and_linked_assets(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = pathlib.Path(td)
+            checkout = root / "checkout"
+            checkout.mkdir()
+            home = root / "home"
+            backups = root / "backups"
+            options = {"repo_root": checkout, "only": ["codex"], "ownership_path": home / "ownership.json"}
+
+            def git(*args: str) -> str:
+                return subprocess.check_output(
+                    ["git", "-c", "user.name=Test", "-c", "user.email=test@example.com", *args],
+                    cwd=checkout, text=True, stderr=subprocess.PIPE,
+                ).strip()
+
+            def commit_revision(content: str) -> str:
+                for relpath in ("rules/core.md", "skills/example/SKILL.md", "contracts/WORKFLOW.md",
+                                "contracts/PLAN-FORMAT.md", "scripts/validate-workflow.py"):
+                    path = checkout / relpath
+                    path.parent.mkdir(parents=True, exist_ok=True)
+                    path.write_text(content, encoding="utf-8")
+                git("add", ".")
+                git("commit", "-qm", content)
+                return git("rev-parse", "HEAD")
+
+            git("init", "-q")
+            previous = commit_revision("previous")
+            candidate = commit_revision("candidate")
+            git("switch", "--detach", previous)
+            inst.apply_install(home, backups, **options)
+            rule = home / ".codex/AGENTS.md"
+            original = rule.read_bytes()
+            original_ownership = options["ownership_path"].read_bytes()
+            skill = home / ".agents/skills/example/SKILL.md"
+            contract = home / ".agents/agent-kit/contracts/WORKFLOW.md"
+            git("switch", "--detach", candidate)
+            self.assertEqual(inst.plan_install(home, **options)["collisions"], [])
+            self.assertEqual(rule.read_bytes(), original)
+            self.assertEqual(skill.read_text(), "candidate")
+            self.assertEqual(contract.read_text(), "candidate")
+            git("switch", "--detach", previous)
+            self.assertEqual(inst.run_doctor(home, **options)["status"], "ok")
+
+            git("switch", "--detach", candidate)
+            upgraded = inst.apply_install(home, backups, **options)
+            self.assertIn(b"candidate", rule.read_bytes())
+            sa.rollback_sync(backups, upgraded["timestamp"])
+            self.assertEqual(rule.read_bytes(), original)
+            self.assertEqual(options["ownership_path"].read_bytes(), original_ownership)
+            self.assertEqual(skill.read_text(), "candidate")
+            git("switch", "--detach", previous)
+            self.assertEqual(skill.read_text(), "previous")
+            self.assertEqual(contract.read_text(), "previous")
+            self.assertEqual(inst.run_doctor(home, **options)["status"], "ok")
+
     def test_invalid_migration_options_fail_before_writing(self) -> None:
         cases = [
             (("--migrate", "--doctor"), "--migrate requires --dry-run or --apply"),

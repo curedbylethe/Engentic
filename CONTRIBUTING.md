@@ -5,6 +5,7 @@ Thank you for your interest in contributing to `agent-kit`. Contributions are pr
 ## Development Environment
 
 - **Python:** 3.11+ (standard library only; CI tests Python 3.11 and 3.12).
+- **Node.js:** Required for the repository-map tests in the complete verification gate. Normal agent-kit operation does not require Node.js.
 - **OS:** POSIX environment supporting symlinks (macOS or Linux).
 - **Tools:** `git` (required), `gh` CLI (optional, for GitHub issue/PR workflows).
 
