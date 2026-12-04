@@ -1400,17 +1400,31 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         default=".",
         help="Target repository directory (default: current working directory).",
     )
-    parser.add_argument(
+    action = parser.add_mutually_exclusive_group()
+    action.add_argument(
         "--apply",
         metavar="FILE",
         help="Apply a reviewed proposal JSON file to create .agents/workflow.md.",
+    )
+    action.add_argument(
+        "--prepare",
+        metavar="FILE",
+        help="Prepare a proposal using an existing proposal JSON file.",
+    )
+    parser.add_argument(
+        "--overlay-file",
+        metavar="FILE",
+        help="UTF-8 overlay text to use with --prepare.",
     )
     parser.add_argument(
         "--verbose",
         action="store_true",
         help="Emit diagnostic messages to stderr.",
     )
-    return parser.parse_args(argv)
+    args = parser.parse_args(argv)
+    if (args.prepare is None) != (args.overlay_file is None):
+        parser.error("--prepare and --overlay-file must be used together")
+    return args
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -1422,6 +1436,31 @@ def main(argv: list[str] | None = None) -> int:
     if not root.is_dir():
         print(f"ERROR: Root path is not a directory: {args.root}", file=sys.stderr)
         return 1
+
+    if args.prepare is not None:
+        try:
+            proposal = json.loads(pathlib.Path(args.prepare).read_bytes().decode("utf-8"))
+            overlay_text = pathlib.Path(args.overlay_file).read_bytes().decode("utf-8")
+        except (OSError, UnicodeError, ValueError) as exc:
+            print(f"ERROR: Cannot read proposal or overlay: {exc}", file=sys.stderr)
+            return 1
+        errors = validate_proposal(proposal)
+        if errors:
+            for err in errors:
+                print(f"ERROR: {err}", file=sys.stderr)
+            return 1
+        proposal["status"] = "proposed"
+        proposal["overlay"] = {"text": overlay_text, "sha256": "0" * 64}
+        digests = compute_digests(proposal)
+        proposal["overlay"]["sha256"] = digests["overlay_sha256"]
+        proposal["proposal_digest"] = digests["proposal_digest"]
+        errors = validate_proposal(proposal)
+        if errors:
+            for err in errors:
+                print(f"ERROR: {err}", file=sys.stderr)
+            return 1
+        print(json.dumps(proposal, indent=2))
+        return 0
 
     if args.apply is not None:
         result = apply_proposal(pathlib.Path(args.apply), root)

@@ -156,6 +156,27 @@ class TestCli(unittest.TestCase):
             self.assertEqual(refusal["status"], "refused")
             self.assertTrue(refusal["reason"])
 
+    def test_init_prepare_delegates_enriched_no_overlay_proposal(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            base = pathlib.Path(td)
+            root = base / "repo"
+            root.mkdir()
+            original = _run("init", "--root", str(root))
+            self.assertEqual(original.returncode, 0, original.stderr)
+            self.assertEqual(json.loads(original.stdout)["status"], "no-overlay-needed")
+            proposal = base / "original.json"
+            proposal.write_text(original.stdout, encoding="utf-8")
+            overlay = base / "overlay.md"
+            overlay.write_text("## Verification\n\n- Gate: make check\n", encoding="utf-8")
+            prepared = _run("init", "--root", str(root), "--prepare", str(proposal), "--overlay-file", str(overlay))
+            self.assertEqual(prepared.returncode, 0, prepared.stderr)
+            result = json.loads(prepared.stdout)
+            self.assertEqual(result["status"], "proposed")
+            proposal.write_text(prepared.stdout, encoding="utf-8")
+            applied = _run("init", "--root", str(root), "--apply", str(proposal))
+            self.assertEqual(applied.returncode, 0, applied.stdout + applied.stderr)
+            self.assertEqual((root / ".agents/workflow.md").read_bytes(), overlay.read_bytes())
+
     def test_init_end_to_end_propose_apply_and_refuse_second_apply(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             root = pathlib.Path(td) / "repo"
