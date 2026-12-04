@@ -2,10 +2,12 @@ import importlib.util
 import json
 import os
 import pathlib
+import stat
 import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parent.parent
 SCRIPT_PATH = REPO_ROOT / "scripts" / "init-project.py"
@@ -578,6 +580,308 @@ class TestInitProjectOverlayRendering(unittest.TestCase):
             self.assertIsInstance(data["proposal_digest"], str)
             self.assertEqual(len(data["proposal_digest"]), 64)
             self.assertFalse((root / ".agents").exists())
+
+
+class TestInitProjectApply(unittest.TestCase):
+    def _make_proposed_repo(self, base: pathlib.Path) -> tuple[pathlib.Path, pathlib.Path, dict]:
+        root = base / "repo"
+        root.mkdir()
+        _init_git_repo(root, "https://github.com/acme/demo-app.git")
+        (root / "package.json").write_text(
+            json.dumps({"name": "demo-app", "scripts": {"test": "node --test"}}),
+            encoding="utf-8",
+        )
+        proposal = ip.build_proposal(root)
+        self.assertEqual(proposal["status"], "proposed")
+        proposal_file = base / "proposal.json"
+        proposal_file.write_text(json.dumps(proposal, indent=2), encoding="utf-8")
+        return root, proposal_file, proposal
+
+    def test_apply_creates_exact_bytes_mode_0644_under_umask_0000_and_cleans_temp(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            base = pathlib.Path(tmp)
+            root, proposal_file, proposal = self._make_proposed_repo(base)
+
+            old_umask = os.umask(0o000)
+            try:
+                proc = _run_cli(root, "--apply", str(proposal_file))
+            finally:
+                os.umask(old_umask)
+
+            self.assertEqual(proc.returncode, 0, proc.stderr)
+            self.assertEqual(proc.stderr, "")
+            result = json.loads(proc.stdout)
+            self.assertEqual(
+                result,
+                {
+                    "mode": "apply",
+                    "status": "created",
+                    "reason": None,
+                    "path": ".agents/workflow.md",
+                    "overlay_sha256": proposal["overlay"]["sha256"],
+                },
+            )
+
+            dest = root / ".agents" / "workflow.md"
+            self.assertTrue(dest.is_file())
+            self.assertEqual(dest.read_bytes(), proposal["overlay"]["text"].encode("utf-8"))
+            self.assertEqual(stat.S_IMODE(os.lstat(dest).st_mode), 0o644)
+            # Only workflow.md in .agents (no temp files left behind).
+            self.assertEqual(sorted(os.listdir(root / ".agents")), ["workflow.md"])
+
+    def test_second_apply_refuses_overlay_exists_and_preserves_bytes(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            base = pathlib.Path(tmp)
+            root, proposal_file, proposal = self._make_proposed_repo(base)
+
+            first = _run_cli(root, "--apply", str(proposal_file))
+            self.assertEqual(first.returncode, 0, first.stderr)
+            dest = root / ".agents" / "workflow.md"
+            original_bytes = dest.read_bytes()
+
+            second = _run_cli(root, "--apply", str(proposal_file))
+            self.assertEqual(second.returncode, 1)
+            res = json.loads(second.stdout)
+            self.assertEqual(res["mode"], "apply")
+            self.assertEqual(res["status"], "refused")
+            self.assertEqual(res["reason"], "overlay-exists")
+            self.assertEqual(res["path"], ".agents/workflow.md")
+            self.assertEqual(dest.read_bytes(), original_bytes)
+            self.assertEqual(sorted(os.listdir(root / ".agents")), ["workflow.md"])
+
+    def test_refuse_parse_error(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            base = pathlib.Path(tmp)
+            root, _, _ = self._make_proposed_repo(base)
+
+            # Missing proposal file.
+            proc_missing = _run_cli(root, "--apply", str(base / "nope.json"))
+            self.assertEqual(proc_missing.returncode, 1)
+            res_missing = json.loads(proc_missing.stdout)
+            self.assertEqual(res_missing["status"], "refused")
+            self.assertEqual(res_missing["reason"], "parse-error")
+
+            # Invalid JSON.
+            bad_json = base / "bad.json"
+            bad_json.write_text("{not-json", encoding="utf-8")
+            res_bad = ip.apply_proposal(bad_json, root)
+            self.assertEqual(res_bad["status"], "refused")
+            self.assertEqual(res_bad["reason"], "parse-error")
+
+            # Non-object JSON.
+            list_json = base / "list.json"
+            list_json.write_text("[1, 2, 3]", encoding="utf-8")
+            res_list = ip.apply_proposal(list_json, root)
+            self.assertEqual(res_list["status"], "refused")
+            self.assertEqual(res_list["reason"], "parse-error")
+            self.assertFalse((root / ".agents").exists())
+
+    def test_refuse_schema_mismatch(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            base = pathlib.Path(tmp)
+            root, proposal_file, proposal = self._make_proposed_repo(base)
+
+            bad = json.loads(json.dumps(proposal))
+            bad["schema_version"] = 2
+            proposal_file.write_text(json.dumps(bad), encoding="utf-8")
+
+            proc = _run_cli(root, "--apply", str(proposal_file))
+            self.assertEqual(proc.returncode, 1)
+            res = json.loads(proc.stdout)
+            self.assertEqual(res["status"], "refused")
+            self.assertEqual(res["reason"], "schema-mismatch")
+            self.assertFalse((root / ".agents").exists())
+
+    def test_refuse_digest_mismatch(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            base = pathlib.Path(tmp)
+            root, proposal_file, proposal = self._make_proposed_repo(base)
+
+            # Mutated overlay.text (overlay.sha256 mismatch).
+            mod_text = json.loads(json.dumps(proposal))
+            mod_text["overlay"]["text"] = mod_text["overlay"]["text"].replace("npm test", "npm tesT")
+            proposal_file.write_text(json.dumps(mod_text), encoding="utf-8")
+            res1 = ip.apply_proposal(proposal_file, root)
+            self.assertEqual(res1["status"], "refused")
+            self.assertEqual(res1["reason"], "digest-mismatch")
+
+            # Mutated proposal_digest.
+            mod_digest = json.loads(json.dumps(proposal))
+            old = mod_digest["proposal_digest"]
+            mod_digest["proposal_digest"] = ("0" if old[0] != "0" else "1") + old[1:]
+            proposal_file.write_text(json.dumps(mod_digest), encoding="utf-8")
+            res2 = ip.apply_proposal(proposal_file, root)
+            self.assertEqual(res2["status"], "refused")
+            self.assertEqual(res2["reason"], "digest-mismatch")
+            self.assertFalse((root / ".agents").exists())
+
+    def test_refuse_evidence_stale(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            base = pathlib.Path(tmp)
+            root, proposal_file, proposal = self._make_proposed_repo(base)
+
+            # Modified evidence file.
+            (root / "package.json").write_text('{"name": "changed"}', encoding="utf-8")
+            res_mod = ip.apply_proposal(proposal_file, root)
+            self.assertEqual(res_mod["status"], "refused")
+            self.assertEqual(res_mod["reason"], "evidence-stale")
+
+            # Deleted evidence file.
+            (root / "package.json").unlink()
+            res_del = ip.apply_proposal(proposal_file, root)
+            self.assertEqual(res_del["status"], "refused")
+            self.assertEqual(res_del["reason"], "evidence-stale")
+
+            # Symlinked evidence file.
+            outside = base / "outside.json"
+            outside.write_text(
+                json.dumps({"name": "demo-app", "scripts": {"test": "node --test"}}),
+                encoding="utf-8",
+            )
+            os.symlink(outside, root / "package.json")
+            res_sym = ip.apply_proposal(proposal_file, root)
+            self.assertEqual(res_sym["status"], "refused")
+            self.assertEqual(res_sym["reason"], "evidence-stale")
+
+            # Traversal path in evidence with recomputed proposal_digest.
+            bad_path = json.loads(json.dumps(proposal))
+            bad_path["evidence"][0]["path"] = "../outside.json"
+            bad_path["proposal_digest"] = ip.compute_digests(bad_path)["proposal_digest"]
+            proposal_file.write_text(json.dumps(bad_path), encoding="utf-8")
+            res_trav = ip.apply_proposal(proposal_file, root)
+            self.assertEqual(res_trav["status"], "refused")
+            self.assertEqual(res_trav["reason"], "evidence-stale")
+
+            # Absolute path in evidence with recomputed proposal_digest.
+            abs_path = json.loads(json.dumps(proposal))
+            abs_path["evidence"][0]["path"] = str(outside)
+            abs_path["proposal_digest"] = ip.compute_digests(abs_path)["proposal_digest"]
+            proposal_file.write_text(json.dumps(abs_path), encoding="utf-8")
+            res_abs = ip.apply_proposal(proposal_file, root)
+            self.assertEqual(res_abs["status"], "refused")
+            self.assertEqual(res_abs["reason"], "evidence-stale")
+            self.assertFalse((root / ".agents").exists())
+
+    def test_refuse_identity_mismatch(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            base = pathlib.Path(tmp)
+            root, proposal_file, _ = self._make_proposed_repo(base)
+
+            _git(root, "remote", "set-url", "origin", "https://github.com/acme/other-repo.git")
+            proc = _run_cli(root, "--apply", str(proposal_file))
+            self.assertEqual(proc.returncode, 1)
+            res = json.loads(proc.stdout)
+            self.assertEqual(res["status"], "refused")
+            self.assertEqual(res["reason"], "identity-mismatch")
+            self.assertFalse((root / ".agents").exists())
+
+    def test_refuse_unsafe_path_symlink_and_non_dir(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            base = pathlib.Path(tmp)
+            root, proposal_file, _ = self._make_proposed_repo(base)
+
+            outside_dir = base / "outside-agents"
+            outside_dir.mkdir()
+            os.symlink(outside_dir, root / ".agents")
+
+            proc = _run_cli(root, "--apply", str(proposal_file))
+            self.assertEqual(proc.returncode, 1)
+            res = json.loads(proc.stdout)
+            self.assertEqual(res["status"], "refused")
+            self.assertEqual(res["reason"], "unsafe-path")
+            self.assertEqual(os.listdir(outside_dir), [])
+
+            # .agents as a regular file also refuses unsafe-path.
+            (root / ".agents").unlink()
+            (root / ".agents").write_text("not a dir\n", encoding="utf-8")
+            res_file = ip.apply_proposal(proposal_file, root)
+            self.assertEqual(res_file["status"], "refused")
+            self.assertEqual(res_file["reason"], "unsafe-path")
+
+    def test_refuse_destination_created_race_and_cleanup(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            base = pathlib.Path(tmp)
+            root, proposal_file, _ = self._make_proposed_repo(base)
+            dest = root / ".agents" / "workflow.md"
+            real_link = os.link
+
+            def racing_link(src, dst):
+                # Simulate another process creating the destination after the existence check.
+                pathlib.Path(dst).write_text("# Concurrent winner\n", encoding="utf-8")
+                return real_link(src, dst)
+
+            with mock.patch.object(os, "link", side_effect=racing_link):
+                res = ip.apply_proposal(proposal_file, root)
+
+            self.assertEqual(res["status"], "refused")
+            self.assertEqual(res["reason"], "destination-created")
+            self.assertEqual(dest.read_text(encoding="utf-8"), "# Concurrent winner\n")
+            # Temp file removed; only the competing destination remains.
+            self.assertEqual(sorted(os.listdir(root / ".agents")), ["workflow.md"])
+
+        # Also verify newly created .agents dir is removed when link fails and dir is empty.
+        with tempfile.TemporaryDirectory() as tmp:
+            base = pathlib.Path(tmp)
+            root, proposal_file, _ = self._make_proposed_repo(base)
+            with mock.patch.object(os, "link", side_effect=FileExistsError("race")):
+                res = ip.apply_proposal(proposal_file, root)
+            self.assertEqual(res["status"], "refused")
+            self.assertEqual(res["reason"], "destination-created")
+            self.assertFalse((root / ".agents").exists())
+
+    def test_refuse_no_overlay(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            base = pathlib.Path(tmp)
+            root = base / "empty"
+            root.mkdir()
+            proposal = ip.build_proposal(root)
+            self.assertEqual(proposal["status"], "no-overlay-needed")
+            proposal_file = base / "no-overlay.json"
+            proposal_file.write_text(json.dumps(proposal, indent=2), encoding="utf-8")
+
+            proc = _run_cli(root, "--apply", str(proposal_file))
+            self.assertEqual(proc.returncode, 1)
+            res = json.loads(proc.stdout)
+            self.assertEqual(res["status"], "refused")
+            self.assertEqual(res["reason"], "no-overlay")
+            self.assertIsNone(res["overlay_sha256"])
+            self.assertFalse((root / ".agents").exists())
+
+    def test_apply_inside_git_worktree_and_remote_change_mismatch(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            base = pathlib.Path(tmp)
+            main_repo = base / "main"
+            main_repo.mkdir()
+            _init_git_repo(main_repo, "https://github.com/acme/wt-apply.git")
+            (main_repo / "go.mod").write_text("module example.com/wt\n\ngo 1.22\n", encoding="utf-8")
+            _git(main_repo, "add", "go.mod")
+            _git(main_repo, "commit", "-q", "-m", "init")
+
+            wt_dir = base / "wt-branch"
+            _git(main_repo, "worktree", "add", "-q", "-b", "feat/apply", str(wt_dir))
+
+            proposal = ip.build_proposal(wt_dir)
+            proposal_file = base / "wt-proposal.json"
+            proposal_file.write_text(json.dumps(proposal, indent=2), encoding="utf-8")
+
+            proc = _run_cli(wt_dir, "--apply", str(proposal_file))
+            self.assertEqual(proc.returncode, 0, proc.stderr)
+            res = json.loads(proc.stdout)
+            self.assertEqual(res["status"], "created")
+            self.assertEqual(
+                (wt_dir / ".agents" / "workflow.md").read_bytes(),
+                proposal["overlay"]["text"].encode("utf-8"),
+            )
+            self.assertFalse((main_repo / ".agents").exists())
+
+            # Changing the remote on another clean worktree refuses identity-mismatch.
+            wt_dir2 = base / "wt-branch-2"
+            _git(main_repo, "worktree", "add", "-q", "-b", "feat/apply-2", str(wt_dir2))
+            _git(wt_dir2, "remote", "set-url", "origin", "https://github.com/acme/renamed.git")
+            res_mismatch = ip.apply_proposal(proposal_file, wt_dir2)
+            self.assertEqual(res_mismatch["status"], "refused")
+            self.assertEqual(res_mismatch["reason"], "identity-mismatch")
+            self.assertFalse((wt_dir2 / ".agents").exists())
 
 
 if __name__ == "__main__":
