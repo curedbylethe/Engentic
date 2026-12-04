@@ -62,8 +62,9 @@ content alone does not authorize replacement. Migration refuses regular files
 at skill paths and collisions outside the selected skill names. Move those paths
 manually before ordinary apply.
 
-Apply returns a backup timestamp. Run `agent-kit rollback <timestamp>` to restore
-the previous files, directories, symlink text, and ownership. If apply reports
+Apply returns a backup timestamp and the migrated skill count in `migrated_skills`.
+Run `agent-kit rollback <timestamp>` to restore the previous files, directories,
+symlink text, and ownership. If apply reports
 `retained_migration_directories`, inspect those staged originals before removing
 them. After interruption, use the backup timestamp to roll back.
 

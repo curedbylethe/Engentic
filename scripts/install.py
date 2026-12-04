@@ -285,6 +285,15 @@ def _check_migration_ancestors(path: pathlib.Path, home: pathlib.Path) -> None:
         current = current.parent
 
 
+def _target_identity(p: pathlib.Path) -> pathlib.Path:
+    """Resolve the parent only, so a final symlink component is never followed."""
+    return p.parent.resolve(strict=False) / p.name
+
+
+def _within(parent: pathlib.Path, child: pathlib.Path) -> bool:
+    return child == parent or parent in child.parents
+
+
 def plan_migrate(home: pathlib.Path, repo_root: pathlib.Path = REPO_ROOT, **kwargs: Any) -> dict[str, Any]:
     plan = plan_install(home, repo_root=repo_root, **kwargs)
     desired = {item["path"]: item for item in _desired_symlinks(
@@ -378,14 +387,25 @@ def apply_install(
     migrations = plan.get("migrations", [])
     migration_states: dict[str, Any] = {}
     if migrate:
+        resolved_repo = repo_root.resolve(strict=False)
+        protected = (
+            ("ownership manifest", own_path),
+            ("backup root", backup_root),
+            ("repo root", repo_root),
+        )
+        for item in migrations:
+            target = _target_identity(pathlib.Path(item["path"]))
+            for label, path in protected:
+                if _within(target, path.resolve(strict=False)):
+                    raise ValueError(f"Refusing migration: {label} resolves inside target: {target}")
+            if _within(resolved_repo, target):
+                raise ValueError(f"Refusing migration: target is inside repo root: {target}")
         for path in [own_path, backup_root / "placeholder", *[pathlib.Path(w["target"]) for w in plan["writes"]],
                      *[pathlib.Path(s["path"]) for s in plan["create_symlinks"] + plan["update_symlinks"] + plan["remove_broken_symlinks"]],
                      *[pathlib.Path(m["path"]) for m in migrations]]:
             _check_migration_ancestors(path, home)
         for item in migrations:
             path = pathlib.Path(item["path"])
-            if backup_root.absolute().is_relative_to(path.absolute()):
-                raise ValueError(f"Backup directory must not be inside a migration target: {path}")
             if item["type"] == "directory":
                 migration_states[str(path)] = (stat.S_IMODE(path.stat().st_mode), _migration_snapshot(path))
             else:
@@ -456,6 +476,7 @@ def apply_install(
             "drifted_managed_links": plan["drifted_managed_links"],
             "foreign_broken_symlinks": plan["foreign_broken_symlinks"],
             "opt_in_hooks": plan["opt_in_hooks"],
+            "migrated_skills": 0,
         }
 
     # TOCTOU verification before backup/mutation
@@ -676,50 +697,46 @@ def apply_install(
         ownership["repo_root"] = str(repo_root.resolve())
         sa.save_ownership_manifest(own_path, ownership)
 
-        manifest["status"] = "completed"
-        sa._write_manifest(manifest_path, manifest)
-        retained_directories = []
-        for record, _, kind in migration_records:
-            if kind == "directory":
-                staged = pathlib.Path(record["staged_directory"])
-                try:
-                    if sa._directory_matches_backup(staged, record):
-                        shutil.rmtree(staged)
-                    else:
-                        retained_directories.append(str(staged))
-                except OSError:
-                    retained_directories.append(str(staged))
-        return {
-            "timestamp": ts,
-            "manifest_path": str(manifest_path),
-            "applied_files": sum(1 for r in manifest["files"] if r.get("applied")),
-            "created_symlinks": created_count,
-            "updated_symlinks": updated_count,
-            "removed_symlinks": removed_broken,
-            "preexisting_unmanaged_links": plan["preexisting_unmanaged_links"],
-            "drifted_managed_links": plan["drifted_managed_links"],
-            "foreign_broken_symlinks": plan["foreign_broken_symlinks"],
-            "opt_in_hooks": plan["opt_in_hooks"],
-            **({"retained_migration_directories": retained_directories} if retained_directories else {}),
-        }
     except BaseException as exc:
         if migrate:
             try:
-                for record, item, kind in reversed(migration_records):
-                    if kind != "directory":
-                        continue
-                    path = pathlib.Path(item["path"])
-                    staged = pathlib.Path(record["staged_directory"])
-                    if staged.is_dir() and not staged.is_symlink():
-                        if path.is_symlink() and os.readlink(path) == item["link_target"]:
-                            path.unlink()
-                        elif path.exists() or path.is_symlink():
-                            raise RuntimeError(f"Migration target changed during recovery: {path}")
-                        os.rename(staged, path)
-                sa.rollback_sync(backup_root, ts)
+                rolled_back = sa.rollback_sync(backup_root, ts, recover=True)
             except BaseException as rollback_error:
                 raise RuntimeError(f"Migration failed: {exc}; rollback failed: {rollback_error}; backup: {bdir}") from exc
+            if rolled_back.get("skipped"):
+                skipped = ", ".join(rolled_back["skipped"])
+                raise RuntimeError(
+                    f"Migration failed: {exc}; left concurrently modified targets: {skipped}; backup: {bdir}"
+                ) from exc
         raise
+
+    manifest["status"] = "completed"
+    sa._write_manifest(manifest_path, manifest)
+    retained_directories = []
+    for record, _, kind in migration_records:
+        if kind == "directory":
+            staged = pathlib.Path(record["staged_directory"])
+            try:
+                if sa._directory_matches_backup(staged, record):
+                    shutil.rmtree(staged)
+                else:
+                    retained_directories.append(str(staged))
+            except OSError:
+                retained_directories.append(str(staged))
+    return {
+        "timestamp": ts,
+        "manifest_path": str(manifest_path),
+        "applied_files": sum(1 for r in manifest["files"] if r.get("applied")),
+        "created_symlinks": created_count,
+        "updated_symlinks": updated_count,
+        "removed_symlinks": removed_broken,
+        "preexisting_unmanaged_links": plan["preexisting_unmanaged_links"],
+        "drifted_managed_links": plan["drifted_managed_links"],
+        "foreign_broken_symlinks": plan["foreign_broken_symlinks"],
+        "opt_in_hooks": plan["opt_in_hooks"],
+        "migrated_skills": len(migration_records),
+        **({"retained_migration_directories": retained_directories} if retained_directories else {}),
+    }
 
 
 def apply_uninstall(
