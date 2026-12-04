@@ -130,8 +130,18 @@ def _is_forbidden_relpath(rel_posix: str) -> bool:
     return any(_is_forbidden_name(part) for part in parts)
 
 
+def _is_utf8_encodable(value: str) -> bool:
+    try:
+        value.encode("utf-8")
+    except UnicodeEncodeError:
+        return False
+    return True
+
+
 def _is_safe_rel_posix(path_str: str, allow_dot: bool = False) -> bool:
     if not isinstance(path_str, str) or not path_str:
+        return False
+    if "\x00" in path_str or not _is_utf8_encodable(path_str):
         return False
     if "\\" in path_str or path_str.startswith("/"):
         return False
@@ -1014,13 +1024,18 @@ def validate_proposal(
         else:
             text = overlay.get("text")
             sha = overlay.get("sha256")
+            text_ok = False
             if not isinstance(text, str) or not text:
                 errors.append("overlay.text must be a non-empty string.")
+            elif not _is_utf8_encodable(text):
+                errors.append("overlay.text must be valid UTF-8.")
             elif "\r" in text or not text.endswith("\n") or text.endswith("\n\n"):
                 errors.append("overlay.text must use LF newlines and end with a single trailing newline.")
+            else:
+                text_ok = True
             if not isinstance(sha, str) or not SHA256_RE.fullmatch(sha):
                 errors.append("overlay.sha256 must be a 64-character lowercase hex digest.")
-            elif isinstance(text, str) and text:
+            elif text_ok:
                 if check_digests:
                     expected_sha = hashlib.sha256(text.encode("utf-8")).hexdigest()
                     if sha != expected_sha:

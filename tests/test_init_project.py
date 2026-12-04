@@ -900,6 +900,20 @@ class TestInitProjectApply(unittest.TestCase):
                 res_bad = json.loads(proc_bad.stdout)
                 self.assertEqual(res_bad["status"], "refused")
                 self.assertEqual(res_bad["reason"], "schema-mismatch")
+
+            # Unpaired Unicode surrogate in overlay.text must refuse schema-mismatch as JSON.
+            surrogate_doc = json.loads(json.dumps(proposal))
+            surrogate_doc["overlay"]["text"] = "## Tracker\n\n- Forge: \ud800\n"
+            proposal_file.write_text(
+                json.dumps(surrogate_doc, ensure_ascii=True),
+                encoding="utf-8",
+            )
+            proc_surrogate = _run_cli(root, "--apply", str(proposal_file))
+            self.assertEqual(proc_surrogate.returncode, 1)
+            self.assertEqual(proc_surrogate.stderr, "")
+            res_surrogate = json.loads(proc_surrogate.stdout)
+            self.assertEqual(res_surrogate["status"], "refused")
+            self.assertEqual(res_surrogate["reason"], "schema-mismatch")
             self.assertFalse((root / ".agents").exists())
 
     def test_refuse_digest_mismatch(self):
@@ -977,6 +991,18 @@ class TestInitProjectApply(unittest.TestCase):
             res_abs = ip.apply_proposal(proposal_file, root)
             self.assertEqual(res_abs["status"], "refused")
             self.assertEqual(res_abs["reason"], "evidence-stale")
+
+            # Embedded NUL in evidence path must refuse evidence-stale as JSON at CLI boundary.
+            nul_path = json.loads(json.dumps(proposal))
+            nul_path["evidence"][0]["path"] = "package.json\x00"
+            nul_path["proposal_digest"] = ip.compute_digests(nul_path)["proposal_digest"]
+            proposal_file.write_text(json.dumps(nul_path), encoding="utf-8")
+            proc_nul = _run_cli(root, "--apply", str(proposal_file))
+            self.assertEqual(proc_nul.returncode, 1)
+            self.assertEqual(proc_nul.stderr, "")
+            res_nul = json.loads(proc_nul.stdout)
+            self.assertEqual(res_nul["status"], "refused")
+            self.assertEqual(res_nul["reason"], "evidence-stale")
             self.assertFalse((root / ".agents").exists())
 
     def test_refuse_identity_mismatch(self):
