@@ -129,4 +129,4 @@ coverage. The v0.1.0 baseline has no live first-task observation.
 | Compare candidate onboarding and representative task outcomes with the baseline. | The preliminary install comparison and one F1 task outcome are recorded. A matched live comparison is unavailable because v0.1.0 has no live observation. |
 | Record verification commands, decisive results and blind spots. | The deterministic gate, preservation, and onboarding sections link commands, results, and limits. |
 | Complete independent review and remediation. | Independent implementation review identified the CRLF defect, which the preservation tests now cover. Formal review of the pull request head is pending. |
-| Prepare release notes and obtain explicit maintainer approval before merge and tag. | Release notes and maintainer approval pending. |
+| Prepare release notes and obtain explicit maintainer approval before merge and tag. | [Release notes](../CHANGELOG.md) are included. Maintainer approval is pending. |

@@ -20,6 +20,7 @@
 ## Docs
 
 - Update `README.md`, `docs/SECURITY-MODEL.md`, or `docs/LICENSES-AND-ATTRIBUTION.md` in the same commit when adding scripts, guardrails, or upstream attributions.
+- Update `CHANGELOG.md` when a change affects users.
 
 ## Design
 
