@@ -1,0 +1,85 @@
+import json
+import os
+import pathlib
+import stat
+import subprocess
+import tempfile
+import unittest
+
+
+REPO = pathlib.Path(__file__).resolve().parent.parent
+START = b"<!-- agent-kit:managed-rules:start -->"
+END = b"<!-- agent-kit:managed-rules:end -->"
+
+
+class TestPreservation(unittest.TestCase):
+    def test_codex_upgrade_uninstall_and_rollback_preserve_user_content(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            home = pathlib.Path(td) / "home"
+            rule = home / ".codex/AGENTS.md"
+            rule.parent.mkdir(parents=True)
+            before = b"# Personal instructions\n\n"
+            after = b"\nKeep this paragraph.  \n"
+            uninstalled = before + after[1:]
+            rule.write_bytes(uninstalled)
+            rule.chmod(0o640)
+            settings = home / ".codex/config.toml"
+            settings.write_bytes(b"# User settings\r\n")
+            settings.chmod(0o640)
+            user_skill = home / "my-skill"
+            user_skill.mkdir(mode=0o750)
+            (user_skill / "SKILL.md").write_bytes(b"# User-owned skill\n")
+            skills = home / ".agents/skills"
+            skills.mkdir(parents=True)
+            user_link = skills / "custom-skill"
+            user_link.symlink_to("../../my-skill")
+            broken = skills / "broken-skill"
+            broken.symlink_to("missing-target")
+            preserved = (settings, user_skill, user_skill / "SKILL.md", user_link, broken)
+
+            def snapshot():
+                return {
+                    path: (
+                        path.lstat().st_mode,
+                        os.readlink(path) if path.is_symlink() else (
+                            path.read_bytes() if path.is_file() else tuple(path.iterdir())
+                        ),
+                    )
+                    for path in preserved
+                }
+
+            original_user_state = snapshot()
+
+            def run(*args):
+                result = subprocess.run(
+                    [str(REPO / "install.sh"), "--home", str(home), *args],
+                    capture_output=True,
+                    text=True,
+                    check=False,
+                )
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(snapshot(), original_user_state)
+                self.assertEqual(stat.S_IMODE(rule.stat().st_mode), 0o640)
+                return json.loads(result.stdout)
+
+            first = run("--apply", "--only", "codex")
+            self.assertTrue(rule.read_bytes().startswith(uninstalled))
+
+            # Model a v0.1.0-style managed block between two user paragraphs.
+            legacy = before + START + b"\n# Old managed rules\n" + END + b"\n" + after
+            rule.write_bytes(legacy)
+            upgraded = run("--apply", "--only", "codex")
+            self.assertNotEqual(upgraded["timestamp"], first["timestamp"])
+            installed_rule = rule.read_bytes()
+            self.assertTrue(installed_rule.startswith(before + START + b"\n"))
+            self.assertTrue(installed_rule.endswith(END + b"\n" + after))
+            self.assertNotIn(b"# Old managed rules", installed_rule)
+            self.assertEqual(run("--doctor", "--only", "codex")["status"], "ok")
+            self.assertEqual(rule.read_bytes(), installed_rule)
+
+            un = run("--uninstall", "--only", "codex")
+            self.assertEqual(rule.read_bytes(), uninstalled)
+            run("--rollback", un["timestamp"])
+            self.assertEqual(rule.read_bytes(), installed_rule)
+            run("--rollback", upgraded["timestamp"])
+            self.assertEqual(rule.read_bytes(), legacy)
