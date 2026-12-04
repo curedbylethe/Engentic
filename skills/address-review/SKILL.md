@@ -22,7 +22,7 @@ allowed-tools:
 
 You are the implementer answering a reviewer. The review says what is wrong at one commit. You check each point, fix what is true, say plainly what you will not fix and why, and leave a record in two places: the local plan files and the pull request.
 
-The shared contract is `WORKFLOW.md` (plan-root resolution, issue references, plan keys, the forge adapter, the overlay, reassessment checkpoints, passing-check blind spots, upstream hygiene, markers, outward actions; resolved from `agent-kit/contracts/` or `<plan-root>/`, preserving `~/.opencode/plan/` compatibility). Follow it; do not restate it. Invoking this skill authorizes the commits, the push and the reply comment; it does not authorize merging, closing, approving, or resolving anything.
+The shared contract is `WORKFLOW.md` (plan-root resolution, issue references, plan keys, the forge adapter, the overlay, reassessment checkpoints, passing-check blind spots, upstream hygiene, markers, outward actions; resolved from `agent-kit/contracts/` or `<plan-root>/`). Follow it; do not restate it. Invoking this skill authorizes the commits, the push and the reply comment; it does not authorize merging, closing, approving, or resolving anything.
 
 The smallest fix that works wins; prefer fixes that delete code. Do not widen scope to findings that were not selected.
 

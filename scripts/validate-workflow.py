@@ -123,9 +123,6 @@ def resolve_plan_root(
     if override:
         return pathlib.Path(override).expanduser()
     h = (home or pathlib.Path.home()).expanduser()
-    legacy = h / ".opencode" / "plan"
-    if legacy.exists():
-        return legacy
     return h / ".agents" / "plans"
 
 

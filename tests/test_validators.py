@@ -288,7 +288,7 @@ class TestValidateWorkflow(unittest.TestCase):
             home = pathlib.Path(td)
             self.assertEqual(vw.resolve_plan_root(home=home, env={}), home / ".agents" / "plans")
             (home / ".opencode" / "plan").mkdir(parents=True)
-            self.assertEqual(vw.resolve_plan_root(home=home, env={}), home / ".opencode" / "plan")
+            self.assertEqual(vw.resolve_plan_root(home=home, env={}), home / ".agents" / "plans")
             custom = home / "custom-plans"
             self.assertEqual(
                 vw.resolve_plan_root(home=home, env={"AGENT_KIT_PLAN_DIR": str(custom)}),

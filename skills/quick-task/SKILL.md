@@ -27,7 +27,7 @@ Plan and implement in one invocation, for work that fits one PR and one sitting.
 
 The thing you are protecting is the user's trust that "quick" means quick. A silent overrun that ships a half-designed API is worse than stopping at minute two. So the size gate comes before the first edit, and escalation is a normal successful outcome, not a failure.
 
-The shared contract is `WORKFLOW.md` (plan-root resolution, issue references, plan keys, the forge adapter, the overlay, passing-check blind spots, reassessment checkpoints, upstream hygiene, outward actions; resolved from `agent-kit/contracts/` or `<plan-root>/`, preserving `~/.opencode/plan/` compatibility). Follow it; do not restate it. Invoking this skill authorizes the branch, the push and the pull request.
+The shared contract is `WORKFLOW.md` (plan-root resolution, issue references, plan keys, the forge adapter, the overlay, passing-check blind spots, reassessment checkpoints, upstream hygiene, outward actions; resolved from `agent-kit/contracts/` or `<plan-root>/`). Follow it; do not restate it. Invoking this skill authorizes the branch, the push and the pull request.
 
 ## Step 0 — Orientation
 
