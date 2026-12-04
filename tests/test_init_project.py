@@ -865,6 +865,18 @@ class TestInitProjectOverlayRendering(unittest.TestCase):
 
 
 class TestPrepareProposal(unittest.TestCase):
+    def test_prepare_rejects_invalid_flag_combinations(self):
+        cases = (
+            ("--prepare", "proposal.json"),
+            ("--overlay-file", "overlay.md"),
+            ("--apply", "proposal.json", "--prepare", "proposal.json", "--overlay-file", "overlay.md"),
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            for args in cases:
+                with self.subTest(args=args):
+                    result = _run_cli(pathlib.Path(tmp), *args)
+                    self.assertEqual(result.returncode, 2, result.stderr)
+
     def test_prepare_preserves_evidence_and_applies_exact_reviewed_text(self):
         with tempfile.TemporaryDirectory() as tmp:
             base = pathlib.Path(tmp)
