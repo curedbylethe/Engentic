@@ -228,6 +228,16 @@ class TestInstaller(unittest.TestCase):
             self.assertEqual((claude / "SKILL.md").read_text(), "claude customization")
             self.assertEqual((extra / "SKILL.md").read_text(), "unrelated")
 
+    def test_migration_equivalence_compares_file_modes(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            home = pathlib.Path(td)
+            target = home / ".claude/skills/quick-task"
+            shutil.copytree(REPO / "skills/quick-task", target, symlinks=True)
+            (target / "SKILL.md").chmod(0o600)
+            preview = _run_installer("--home", str(home), "--only", "claude-code", "--migrate", "--dry-run")
+            self.assertEqual(preview.returncode, 0, preview.stderr)
+            self.assertEqual(json.loads(preview.stdout)["migrations"][0]["equivalence"], "different")
+
     def test_migration_refuses_symlinked_skill_parent(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             home = pathlib.Path(td)
@@ -294,6 +304,11 @@ class TestInstaller(unittest.TestCase):
             target = home / ".claude/skills/quick-task"
             target.mkdir(parents=True)
             (target / "SKILL.md").write_text("custom content")
+            foreign = home / ".claude/skills/my-custom-skill"
+            foreign.mkdir()
+            (foreign / "SKILL.md").write_text("unrelated")
+            dead = home / ".claude/skills/dead-skill"
+            dead.symlink_to("missing-target")
             preview = _run_installer("--home", str(home), "--only", "claude-code", "--migrate", "--dry-run")
             self.assertEqual(preview.returncode, 0, preview.stderr)
             migration = json.loads(preview.stdout)["migrations"][0]
@@ -306,11 +321,15 @@ class TestInstaller(unittest.TestCase):
             self.assertTrue(target.is_symlink())
             owned = json.loads((home / ".agents/agent-kit-ownership.json").read_text())
             self.assertIn(str(target), owned["managed_symlinks"])
+            self.assertEqual((foreign / "SKILL.md").read_text(), "unrelated")
+            self.assertEqual(os.readlink(dead), "missing-target")
             timestamp = json.loads(applied.stdout)["timestamp"]
             rolled = _run_installer("--home", str(home), "--rollback", timestamp)
             self.assertEqual(rolled.returncode, 0, rolled.stderr)
             self.assertEqual((target / "SKILL.md").read_text(), "custom content")
             self.assertFalse(target.is_symlink())
+            self.assertEqual((foreign / "SKILL.md").read_text(), "unrelated")
+            self.assertEqual(os.readlink(dead), "missing-target")
 
     def test_fresh_home_install_doctor_idempotency_uninstall_and_rollback(self) -> None:
         with tempfile.TemporaryDirectory() as td:
