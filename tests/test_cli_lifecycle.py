@@ -5,6 +5,7 @@ Every scenario runs in a temporary HOME. No test touches the real $HOME.
 
 import importlib.util
 import json
+import os
 import pathlib
 import subprocess
 import sys
@@ -34,6 +35,15 @@ cli = _load("agent_kit_cli_lifecycle", "scripts/cli.py")
 def _run(*args: str) -> subprocess.CompletedProcess[str]:
     return subprocess.run(
         [sys.executable, str(CLI), *args],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+
+def _launch(*args: str) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(
+        [str(LAUNCHER), *args],
         capture_output=True,
         text=True,
         check=False,
@@ -259,6 +269,56 @@ class TestCliLifecycle(unittest.TestCase):
                     run.assert_called_once_with(expected, check=False)
                     with mock.patch.object(cli.subprocess, "run", return_value=subprocess.CompletedProcess(expected, 7)):
                         self.assertEqual(cli.main([command, *forwarded]), 7)
+
+    def test_launcher_link_bin_ownership_and_uninstall_paths(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = pathlib.Path(td)
+            home = root / "home"
+            bin_link = home / ".local" / "bin" / "agent-kit"
+            bin_link.parent.mkdir(parents=True)
+            bin_link.symlink_to(REPO / "bin" / "agent-kit")
+
+            adopted = _launch("install", "--apply", "--link-bin", "--home", str(home))
+            self.assertEqual(adopted.returncode, 0, adopted.stderr)
+            self.assertIn(str(bin_link), json.loads(adopted.stdout)["preexisting_unmanaged_links"])
+            ownership = json.loads(
+                (home / ".agents" / "agent-kit-ownership.json").read_text(encoding="utf-8")
+            )
+            self.assertNotIn(str(bin_link), ownership["managed_symlinks"])
+
+            uninstalled = _launch("uninstall", "--home", str(home))
+            self.assertEqual(uninstalled.returncode, 0, uninstalled.stderr)
+            self.assertTrue(bin_link.is_symlink())
+
+            bin_link.unlink()
+            installed = _launch("install", "--apply", "--link-bin", "--home", str(home))
+            self.assertEqual(installed.returncode, 0, installed.stderr)
+
+            wrapper = root / "wrapper"
+            wrapper.write_text("#!/bin/sh\n", encoding="utf-8")
+            bin_link.unlink()
+            bin_link.symlink_to(wrapper)
+            drifted = _launch("install", "--apply", "--link-bin", "--home", str(home))
+            self.assertEqual(drifted.returncode, 0, drifted.stderr)
+            self.assertIn(
+                str(bin_link),
+                [item["path"] for item in json.loads(drifted.stdout)["drifted_managed_links"]],
+            )
+            self.assertEqual(os.readlink(bin_link), str(wrapper))
+
+            home2 = root / "home2"
+            link2 = home2 / ".local" / "bin" / "agent-kit"
+            self.assertEqual(
+                _launch("install", "--apply", "--link-bin", "--home", str(home2)).returncode, 0
+            )
+            selective = _launch("uninstall", "--home", str(home2), "--only", "codex")
+            self.assertEqual(selective.returncode, 0, selective.stderr)
+            self.assertFalse((home2 / ".codex" / "AGENTS.md").exists())
+            self.assertTrue(link2.is_symlink())
+            for harness in ("claude-code", "opencode"):
+                removed = _launch("uninstall", "--home", str(home2), "--only", harness)
+                self.assertEqual(removed.returncode, 0, removed.stderr)
+            self.assertFalse(link2.is_symlink())
 
     def test_streams_json_stdout_error_stderr_help_version_and_usage(self) -> None:
         with tempfile.TemporaryDirectory() as td:
