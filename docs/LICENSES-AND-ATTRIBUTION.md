@@ -1,43 +1,53 @@
-# Upstream Licenses and Attribution
+# Licensing and Third-Party Provenance
 
-This repository adapts selected engineering workflow concepts and helper scripts from upstream references while preserving their licenses and attribution requirements.
+Original contributions to `agent-kit` are licensed under the **Apache License 2.0** (see [`LICENSE`](../LICENSE) and [`NOTICE`](../NOTICE)).
 
-## Copybook (`@Voxyz_ai` / `Heyvhuang/copybook-skills`)
+Third-party material incorporated or adapted in this repository **retains its original upstream license**; the root Apache 2.0 license does not relicense third-party content. Full upstream license texts are stored verbatim in [`LICENSES/`](../LICENSES/).
+
+## File-Level Provenance Inventory
+
+| Repository Paths | Upstream Source & Verified Revision | Applicable License | Modifications Made by `agent-kit` |
+| :--- | :--- | :--- | :--- |
+| `hooks/one-way-door-guard.sh`, `adapters/opencode/one-way-door-guard.ts`, `adapters/claude-code/hook-snippet.json`, `adapters/codex/hook-snippet.json` | Copybook (`Heyvhuang/copybook-skills`, verified at `25ffb4b74269976595672f086fd5eee63656369b`) — [one-way-door tip](https://copybook.page/t/walk-through-two-way-doors-stop-at-one-way-doors) | [MIT License](../LICENSES/MIT-Copybook.txt) (scripts/hooks) & [CC BY 4.0](../LICENSES/CC-BY-4.0.txt) (rule text) | Adapted into cross-harness defense-in-depth guardrails with documented bypass scenarios and harness-specific permission precedence (`docs/SECURITY-MODEL.md`). |
+| `contracts/WORKFLOW.md`, `contracts/PLAN-FORMAT.md`, `skills/review-plan/SKILL.md`, `skills/address-review/SKILL.md`, `skills/implement-from-plan/SKILL.md`, `skills/plan-from-issue/references/source-research.md` | Copybook (`Heyvhuang/copybook-skills`, verified at `25ffb4b74269976595672f086fd5eee63656369b`) — tips listed below | [CC BY 4.0](../LICENSES/CC-BY-4.0.txt) | Integrated passing-check blind spots, bounded reassessment checkpoints (replacing unconditional 2-attempt termination), delta-plus-regression reviews, conditional `DECISIONS.md` and `HANDOFF.md` artifacts, code-over-stale-docs scoping, and OSS source-only research. |
+| `skills/state-audit/SKILL.md` | Copybook — [state-machine check](https://copybook.page/t/state-machine-check-for-wrong-transitions) | [CC BY 4.0](../LICENSES/CC-BY-4.0.txt) | Adapted into a read-only forensic skill that files issues via `/file-issue` rather than running an autonomous fix loop. |
+| `scripts/export-repo-map.py` | Copybook — [clickable repo map](https://copybook.page/t/have-codex-build-a-clickable-map-of-your-repo) | [CC BY 4.0](../LICENSES/CC-BY-4.0.txt) (concept) / Apache 2.0 (original Python implementation) | Re-architected from scratch in Python stdlib as an on-demand untracked HTML exporter reading `.codegraph/codegraph.db` with private temporary-file safety. |
+| `scripts/extract-session-signals.py`, `skills/skill-eval/SKILL.md`, `evals/` | Copybook — [backtest](https://copybook.page/t/backtest-a-skill-against-your-past-sessions), [mod ideas](https://copybook.page/t/mod-ideas-from-your-last-20-sessions), [IMPOSSIBLE.md](https://copybook.page/t/keep-an-impossible-md-of-failed-agent-tasks) | [CC BY 4.0](../LICENSES/CC-BY-4.0.txt) (concepts) / Apache 2.0 (original Python implementation) | Hardened with mandatory offline deterministic extraction, structural-stats default, SHA-256-bound approval manifest, and deterministic fixture verification. |
+| `scripts/audit-harness.py`, `scripts/measure-harness-runtime.py` | Copybook — [five cache rules](https://copybook.page/t/check-your-agent-setup-against-openais-five-cache-rules) | [CC BY 4.0](../LICENSES/CC-BY-4.0.txt) (concept) / Apache 2.0 (original Python implementation) | Split into JSONC-safe static config auditing and separate per-harness runtime telemetry measurement. |
+| `adapters/cmux/dispatch-review.py`, `adapters/cmux/README.md` | Copybook — [coordinator skill](https://copybook.page/t/coordinator-skill-for-claude-code-and-codex) | [CC BY 4.0](../LICENSES/CC-BY-4.0.txt) (concept) / Apache 2.0 (original Python implementation) | Bounded to opt-in detached worktree and `cmux` review dispatch; full-access auto-merge orchestration excluded. |
+| `skills/design-taste/SKILL.md` | `emilkowalski/skills` (`learn-taste`, verified at `f2a50de0df80919bea4a498af1c7d2b38bce5ebf`) and Copybook ([learn-taste](https://copybook.page/t/turn-design-corrections-into-rules-with-learn-taste)) | [MIT License](../LICENSES/MIT-Emil-Kowalski.txt) & [CC BY 4.0](../LICENSES/CC-BY-4.0.txt) | Adapted into a manual-first companion separating project-local exceptions from approval-gated upstream Aporia proposals. |
+| All other original files (`scripts/install.py`, `scripts/sync-adapters.py`, `scripts/validate-workflow.py`, `scripts/audit-agent-env.py`, `rules/`, `schemas/`, `tests/`, docs) | Original `agent-kit` work | [Apache License 2.0](../LICENSE) | N/A |
+
+## Upstream Details
+
+### Copybook (`@Voxyz_ai` / `Heyvhuang/copybook-skills`)
 
 - **Source:** https://copybook.page/tips and https://github.com/Heyvhuang/copybook-skills
+- **Verified upstream commit:** `25ffb4b74269976595672f086fd5eee63656369b`
+- **Copyright:** Copyright (c) 2026 Vox (`@Voxyz_ai`)
 - **Licenses:**
-  - Original skill text and instructions: [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) (`LICENSE-CONTENT` upstream).
-  - Manifests, configuration, and scripts/hooks: [MIT License](https://opensource.org/licenses/MIT) (`LICENSE` upstream).
-- **Specific tips adapted (with modifications noted):**
-  - One-way door rules and `PreToolUse` hook (https://copybook.page/t/walk-through-two-way-doors-stop-at-one-way-doors): adapted into cross-harness defense-in-depth guardrails (`hooks/one-way-door-guard.sh`, `adapters/opencode/one-way-door-guard.ts`) with documented threat model and bypass limits.
-  - Passing-check rule (https://copybook.page/t/ask-what-a-passing-check-would-miss): integrated into `contracts/WORKFLOW.md` section 5 and lifecycle PR/review gates.
-  - Bug-fix loop rules (https://copybook.page/t/end-bug-fix-loops-with-4-rules): modified from unconditional 2-attempt termination into a reassessment checkpoint after two failed attempts, and widened round-2 delta reviews to include fix regressions, affected callers, and unresolved prior findings.
-  - Decision tracking (https://copybook.page/t/list-every-decision-made-without-asking): adapted from mandatory HTML pages into conditional `DECISIONS.md` artifacts.
-  - Persistent handoffs (https://copybook.page/t/keep-a-handoff-md-while-the-agent-works): adapted into conditional `HANDOFF.md` artifacts for multi-wave, paused, or cross-agent runs.
-  - Outdated rules review (https://copybook.page/t/review-outdated-claude-md-rules-against-your-code): clarified to apply to evidence of current behavior without overriding acceptance criteria, architectural contracts, or security requirements.
-  - Repeat mistakes as lint rules (https://copybook.page/t/turn-repeat-agent-mistakes-into-lint-rules): integrated into `review-plan` and `address-review` follow-up guidance.
-  - State machine check (https://copybook.page/t/state-machine-check-for-wrong-transitions): adapted into read-only `skills/state-audit/` feeding `/file-issue` rather than a standalone `/goal` auto-fix loop.
-  - Clickable repo map (https://copybook.page/t/have-codex-build-a-clickable-map-of-your-repo): re-architected into an on-demand untracked exporter (`scripts/export-repo-map.py`) reading `.codegraph/codegraph.db`.
-  - Feature reverse engineering methodology (https://copybook.page/t/reverse-engineer-a-feature-with-rea): narrowed strictly to lightweight OSS source-based feature research (`skills/plan-from-issue/references/source-research.md`) without binary disassembler tools.
-  - Skill backtesting, session mining, and `IMPOSSIBLE.md` (https://copybook.page/t/backtest-a-skill-against-your-past-sessions, https://copybook.page/t/mod-ideas-from-your-last-20-sessions, https://copybook.page/t/keep-an-impossible-md-of-failed-agent-tasks): hardened with mandatory offline deterministic sanitisation (`scripts/extract-session-signals.py`), human disclosure gate, and fresh-session fixture validation (`evals/`).
-  - OpenAI five cheap-harness rules (https://copybook.page/t/check-your-agent-setup-against-openais-five-cache-rules): split into static config auditing (`scripts/audit-harness.py`) and separate per-harness runtime measurement (`scripts/measure-harness-runtime.py`).
-  - Coordinator lane-brief concept (https://copybook.page/t/coordinator-skill-for-claude-code-and-codex): bounded opt-in worktree and `cmux` handoff subset only; full-access auto-merge plugin rejected.
-  - Design corrections into taste rules (https://copybook.page/t/turn-design-corrections-into-rules-with-learn-taste): adapted alongside `emilkowalski/skills` into manual-first `skills/design-taste/` companion with opt-in Aporia proposal separation.
+  - Skill text and instructions: [CC BY 4.0](../LICENSES/CC-BY-4.0.txt) (`LICENSE-CONTENT` upstream).
+  - Manifests, configuration, and scripts/hooks: [MIT License](../LICENSES/MIT-Copybook.txt) (`LICENSE` upstream).
 
-## `emilkowalski/skills` (`learn-taste`)
+### `emilkowalski/skills` (`learn-taste`)
 
 - **Source:** https://github.com/emilkowalski/skills
-- **License:** MIT License (Copyright Emil Kowalski).
-- **Usage:** Pattern adapted into `skills/design-taste/` as a manual-first companion to upstream Aporia `aporia-design` separating project-local exceptions from approval-gated Aporia proposals.
+- **Verified upstream commit:** `f2a50de0df80919bea4a498af1c7d2b38bce5ebf`
+- **Copyright:** Copyright (c) 2026 Emil Kowalski
+- **License:** [MIT License](../LICENSES/MIT-Emil-Kowalski.txt) (`LICENSE` upstream).
 
-## Aporia (`curedbylethe/Aporia`)
+## External References & Optional CLI Integrations (Not Vendored)
 
-- **Source:** https://github.com/curedbylethe/Aporia (pinned by immutable commit SHA in `contracts/APORIA-BRIDGE.md`).
-- **License:** Apache License 2.0 (separate licenses apply to bundled fonts upstream).
-- **Usage:** Referenced read-only as canonical upstream authority for opted-in projects and generated HTML visualizations; never altered automatically.
+The following projects are referenced externally or invoked read-only via CLI when installed by the user. None of their source code is vendored in `agent-kit`, so no redistribution obligations are introduced by referencing them:
 
-## Watch Out Kitty (`curedbylethe/watch-out-kitty`)
+### Aporia (`curedbylethe/Aporia`)
+
+- **Source:** https://github.com/curedbylethe/Aporia (pinned by immutable commit SHA in [`contracts/APORIA-BRIDGE.md`](../contracts/APORIA-BRIDGE.md))
+- **Upstream license:** Apache License 2.0 (separate licenses apply to bundled fonts upstream)
+- **Relationship:** Read-only external authority for opted-in repositories declaring `Design: Aporia`; never mutated automatically.
+
+### Watch Out Kitty (`curedbylethe/watch-out-kitty`)
 
 - **Source:** https://github.com/curedbylethe/watch-out-kitty
-- **License:** Apache License 2.0.
-- **Usage:** Invoked read-only via `wok` CLI from `scripts/audit-agent-env.py` for host process/abandonment/dev-service advisories instead of duplicating process detectors.
+- **Upstream license:** Apache License 2.0
+- **Relationship:** Optional read-only CLI integration (`wok`) invoked by `scripts/audit-agent-env.py` when present on `PATH`.
