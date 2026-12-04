@@ -638,6 +638,62 @@ class TestInstaller(unittest.TestCase):
             self.assertTrue(bin_link.is_symlink())
             self.assertEqual(os.readlink(bin_link), str(foreign_target))
 
+    def test_link_bin_does_not_adopt_preexisting_matching_symlink(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = pathlib.Path(td)
+            home = root / "home"
+            bin_link = home / ".local" / "bin" / "agent-kit"
+            bin_link.parent.mkdir(parents=True)
+            bin_link.symlink_to(REPO / "bin" / "agent-kit")
+
+            applied = _run_installer("--apply", "--link-bin", "--home", str(home))
+            self.assertEqual(applied.returncode, 0, applied.stderr)
+            data = json.loads(applied.stdout)
+            self.assertIn(str(bin_link), data["preexisting_unmanaged_links"])
+            own = sa.load_ownership_manifest(sa.default_ownership_path(home))
+            self.assertNotIn(str(bin_link), own["managed_symlinks"])
+
+            uninstalled = _run_installer("--uninstall", "--home", str(home))
+            self.assertEqual(uninstalled.returncode, 0, uninstalled.stderr)
+            self.assertTrue(bin_link.is_symlink())
+            self.assertEqual(os.readlink(bin_link), str(REPO / "bin" / "agent-kit"))
+
+    def test_link_bin_reports_redirected_managed_link_as_drift(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = pathlib.Path(td)
+            home = root / "home"
+            bin_link = home / ".local" / "bin" / "agent-kit"
+            applied = _run_installer("--apply", "--link-bin", "--home", str(home))
+            self.assertEqual(applied.returncode, 0, applied.stderr)
+
+            wrapper = root / "wrapper"
+            wrapper.write_text("#!/bin/sh\n", encoding="utf-8")
+            bin_link.unlink()
+            bin_link.symlink_to(wrapper)
+
+            reapplied = _run_installer("--apply", "--link-bin", "--home", str(home))
+            self.assertEqual(reapplied.returncode, 0, reapplied.stderr)
+            data = json.loads(reapplied.stdout)
+            self.assertIn(str(bin_link), [item["path"] for item in data["drifted_managed_links"]])
+            self.assertEqual(os.readlink(bin_link), str(wrapper))
+            doctor = _run_installer("--doctor", "--home", str(home))
+            self.assertNotEqual(doctor.returncode, 0)
+            self.assertTrue(
+                any(
+                    c["check"] == "managed-symlink-drift" and str(bin_link) in c["detail"]
+                    for c in json.loads(doctor.stdout)["checks"]
+                )
+            )
+
+            # A stale recorded target is still rewritten: that is the moved-checkout recovery.
+            own_path = sa.default_ownership_path(home)
+            own = sa.load_ownership_manifest(own_path)
+            own["managed_symlinks"][str(bin_link)]["link_target"] = str(root / "old" / "bin" / "agent-kit")
+            sa.save_ownership_manifest(own_path, own)
+            recovered = _run_installer("--apply", "--link-bin", "--home", str(home))
+            self.assertEqual(recovered.returncode, 0, recovered.stderr)
+            self.assertEqual(os.readlink(bin_link), str(REPO / "bin" / "agent-kit"))
+
 
 if __name__ == "__main__":
     unittest.main()

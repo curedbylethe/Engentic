@@ -133,6 +133,8 @@ def plan_install(
     update_symlinks: list[dict[str, str]] = []
     collisions: list[dict[str, str]] = []
     already_linked: list[str] = []
+    preexisting_unmanaged: list[str] = []
+    drifted_managed: list[dict[str, str]] = []
 
     for item in desired:
         p = pathlib.Path(item["path"])
@@ -140,9 +142,16 @@ def plan_install(
         if p.is_symlink():
             cur = os.readlink(p)
             if cur == target:
-                already_linked.append(item["path"])
+                if item["kind"] == "bin" and item["path"] not in owned_links:
+                    preexisting_unmanaged.append(item["path"])
+                else:
+                    already_linked.append(item["path"])
             elif item["path"] in owned_links:
-                update_symlinks.append({**item, "previous_target": cur})
+                recorded = owned_links[item["path"]].get("link_target")
+                if item["kind"] == "bin" and recorded == target:
+                    drifted_managed.append({**item, "previous_target": cur})
+                else:
+                    update_symlinks.append({**item, "previous_target": cur})
             else:
                 collisions.append({
                     "path": item["path"],
@@ -206,6 +215,8 @@ def plan_install(
         "create_symlinks": create_symlinks,
         "update_symlinks": update_symlinks,
         "already_linked_count": len(already_linked),
+        "preexisting_unmanaged_links": preexisting_unmanaged,
+        "drifted_managed_links": drifted_managed,
         "collisions": collisions,
         "remove_broken_symlinks": remove_broken_symlinks,
         "managed_broken_symlinks": managed_broken_symlinks,
@@ -277,8 +288,12 @@ def apply_install(
     ownership = sa.load_ownership_manifest(own_path)
     # Check if ownership manifest needs recording for already-linked entries
     desired = _desired_symlinks(home, plan["harnesses"], repo_root, link_bin=link_bin)
+    unmanaged_paths = set(plan["preexisting_unmanaged_links"])
     missing_ownership_links = [
-        item for item in desired if item["path"] not in ownership.get("managed_symlinks", {})
+        item
+        for item in desired
+        if item["path"] not in ownership.get("managed_symlinks", {})
+        and item["path"] not in unmanaged_paths
     ]
 
     if (
@@ -295,6 +310,8 @@ def apply_install(
             "created_symlinks": 0,
             "updated_symlinks": 0,
             "removed_symlinks": 0,
+            "preexisting_unmanaged_links": plan["preexisting_unmanaged_links"],
+            "drifted_managed_links": plan["drifted_managed_links"],
             "foreign_broken_symlinks": plan["foreign_broken_symlinks"],
             "opt_in_hooks": plan["opt_in_hooks"],
         }
@@ -474,6 +491,8 @@ def apply_install(
         "created_symlinks": created_count,
         "updated_symlinks": updated_count,
         "removed_symlinks": removed_broken,
+        "preexisting_unmanaged_links": plan["preexisting_unmanaged_links"],
+        "drifted_managed_links": plan["drifted_managed_links"],
         "foreign_broken_symlinks": plan["foreign_broken_symlinks"],
         "opt_in_hooks": plan["opt_in_hooks"],
     }
@@ -621,7 +640,7 @@ def run_doctor(
                 "check": "managed-symlink-drift",
                 "detail": (
                     f"Managed symlink {p} points to {actual_target!r}, expected {expected_target!r}. "
-                    "Re-run './install.sh --apply' or reconcile ownership."
+                    "Restore the recorded target, or reconcile ownership, then re-run './install.sh --apply'."
                 ),
             })
             broken_managed += 1
