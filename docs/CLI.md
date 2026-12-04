@@ -53,7 +53,8 @@ failure before relying on the link.
 Ordinary apply refuses colliding non-owned targets. Review skill collisions with
 `agent-kit install --migrate --dry-run`, then authorize replacement with
 `agent-kit install --migrate --apply --review-token TOKEN`, replacing `TOKEN`
-with the preview's `review_token` value. Add `--only HARNESS` to select harnesses.
+with the preview's `review_token` value. Migration replaces colliding skill names
+and also claims already-correct non-owned skill links. Add `--only HARNESS` to select harnesses.
 Apply refuses a missing or stale token; repeat the preview after any change to
 the selected harnesses or collision state.
 The preview reports paths, types, actions, and apparent equivalence; matching
