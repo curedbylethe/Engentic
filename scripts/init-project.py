@@ -1275,57 +1275,81 @@ def apply_proposal(proposal_path: pathlib.Path | str, root: pathlib.Path | str) 
         if prop_identity.get(field) != fresh_identity.get(field):
             return _apply_result("refused", "identity-mismatch", stored_overlay_sha)
 
-    # 6 & 7. Check intermediate .agents component safety before checking destination existence
-    # so a symlinked .agents directory pointing outside root always refuses unsafe-path.
-    agents_dir = repo_root / ".agents"
-    dest = agents_dir / "workflow.md"
-    agents_exists = False
-    try:
-        agents_st = os.lstat(agents_dir)
-        agents_exists = True
-    except FileNotFoundError:
-        agents_st = None
-    except OSError:
-        return _apply_result("refused", "unsafe-path", stored_overlay_sha)
+    # 6 & 7. Open repo_root and .agents with no-follow directory FDs so every
+    # check, temp write, hard-link, and cleanup stays bound to the validated inode.
+    dir_flags = os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | getattr(os, "O_CLOEXEC", 0)
+    nofollow_dir_flags = dir_flags | getattr(os, "O_NOFOLLOW", 0)
 
-    if agents_st is not None:
-        if stat.S_ISLNK(agents_st.st_mode) or not stat.S_ISDIR(agents_st.st_mode):
-            return _apply_result("refused", "unsafe-path", stored_overlay_sha)
-        if os.path.lexists(dest):
-            return _apply_result("refused", "overlay-exists", stored_overlay_sha)
-
-    # 9. no-overlay (checked before touching disk)
-    if data["status"] == "no-overlay-needed" or not isinstance(overlay_obj, dict):
-        return _apply_result("refused", "no-overlay", None)
-
-    overlay_bytes = overlay_obj["text"].encode("utf-8")
-    overlay_sha256 = overlay_obj["sha256"]
-
-    # 8. Atomic create-only write
+    root_fd = -1
+    agents_fd = -1
     created_agents_dir = False
     created_dest = False
-    temp_path: pathlib.Path | None = None
+    temp_name: str | None = None
     try:
-        if not agents_exists:
+        try:
+            root_fd = os.open(repo_root, dir_flags)
+        except OSError:
+            return _apply_result("refused", "unsafe-path", stored_overlay_sha)
+
+        try:
+            agents_fd = os.open(".agents", nofollow_dir_flags, dir_fd=root_fd)
+        except FileNotFoundError:
+            agents_fd = -1
+        except OSError:
+            return _apply_result("refused", "unsafe-path", stored_overlay_sha)
+
+        if agents_fd != -1:
             try:
-                os.mkdir(agents_dir, 0o755)
+                os.lstat("workflow.md", dir_fd=agents_fd)
+                return _apply_result("refused", "overlay-exists", stored_overlay_sha)
+            except FileNotFoundError:
+                pass
+            except OSError:
+                return _apply_result("refused", "unsafe-path", stored_overlay_sha)
+
+        # 9. no-overlay (checked before touching disk)
+        if data["status"] == "no-overlay-needed" or not isinstance(overlay_obj, dict):
+            return _apply_result("refused", "no-overlay", None)
+
+        overlay_bytes = overlay_obj["text"].encode("utf-8")
+        overlay_sha256 = overlay_obj["sha256"]
+
+        # 8. Atomic create-only write bound to validated agents_fd
+        if agents_fd == -1:
+            try:
+                os.mkdir(".agents", 0o755, dir_fd=root_fd)
                 created_agents_dir = True
-                os.chmod(agents_dir, 0o755)
             except FileExistsError:
+                pass
+            except OSError:
+                return _apply_result("refused", "unsafe-path", overlay_sha256)
+
+            try:
+                agents_fd = os.open(".agents", nofollow_dir_flags, dir_fd=root_fd)
+            except OSError:
+                return _apply_result("refused", "unsafe-path", overlay_sha256)
+
+            if created_agents_dir:
+                os.fchmod(agents_fd, 0o755)
+            else:
                 try:
-                    st = os.lstat(agents_dir)
+                    os.lstat("workflow.md", dir_fd=agents_fd)
+                    return _apply_result("refused", "overlay-exists", overlay_sha256)
+                except FileNotFoundError:
+                    pass
                 except OSError:
                     return _apply_result("refused", "unsafe-path", overlay_sha256)
-                if stat.S_ISLNK(st.st_mode) or not stat.S_ISDIR(st.st_mode):
-                    return _apply_result("refused", "unsafe-path", overlay_sha256)
-                if os.path.lexists(dest):
-                    return _apply_result("refused", "overlay-exists", overlay_sha256)
 
-        temp_path = agents_dir / f".workflow.md.tmp.{os.getpid()}.{secrets.token_hex(8)}"
-        flags = os.O_CREAT | os.O_EXCL | os.O_WRONLY
-        if hasattr(os, "O_NOFOLLOW"):
-            flags |= os.O_NOFOLLOW
-        fd = os.open(temp_path, flags, 0o644)
+        candidate_temp = f".workflow.md.tmp.{os.getpid()}.{secrets.token_hex(8)}"
+        file_flags = (
+            os.O_CREAT
+            | os.O_EXCL
+            | os.O_WRONLY
+            | getattr(os, "O_NOFOLLOW", 0)
+            | getattr(os, "O_CLOEXEC", 0)
+        )
+        fd = os.open(candidate_temp, file_flags, 0o644, dir_fd=agents_fd)
+        temp_name = candidate_temp
         try:
             os.fchmod(fd, 0o644)
             with os.fdopen(fd, "wb") as fh:
@@ -1338,21 +1362,25 @@ def apply_proposal(proposal_path: pathlib.Path | str, root: pathlib.Path | str) 
                 os.close(fd)
 
         try:
-            os.link(temp_path, dest)
+            os.link(temp_name, "workflow.md", src_dir_fd=agents_fd, dst_dir_fd=agents_fd)
         except FileExistsError:
             return _apply_result("refused", "destination-created", overlay_sha256)
         created_dest = True
     finally:
-        if temp_path is not None:
+        if temp_name is not None and agents_fd != -1:
             try:
-                os.unlink(temp_path)
+                os.unlink(temp_name, dir_fd=agents_fd)
             except FileNotFoundError:
                 pass
-        if created_agents_dir and not created_dest:
+        if agents_fd != -1:
+            os.close(agents_fd)
+        if created_agents_dir and not created_dest and root_fd != -1:
             try:
-                os.rmdir(agents_dir)
+                os.rmdir(".agents", dir_fd=root_fd)
             except OSError:
                 pass
+        if root_fd != -1:
+            os.close(root_fd)
 
     return _apply_result("created", None, overlay_sha256)
 
