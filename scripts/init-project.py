@@ -15,6 +15,8 @@ import os
 import pathlib
 import posixpath
 import re
+import secrets
+import stat
 import subprocess
 import sys
 import tomllib
@@ -912,7 +914,12 @@ def build_proposal(root: pathlib.Path, verbose: bool = False) -> dict[str, Any]:
     return proposal
 
 
-def validate_proposal(data: Any) -> list[str]:
+def validate_proposal(
+    data: Any,
+    *,
+    check_digests: bool = True,
+    check_evidence_paths: bool = True,
+) -> list[str]:
     """Validate proposal document shape and safety invariants. Returns a list of errors."""
     errors: list[str] = []
     if not isinstance(data, dict):
@@ -1047,8 +1054,12 @@ def validate_proposal(data: Any) -> list[str]:
                 errors.append(f"evidence[{idx}] must be an object.")
                 continue
             path = item.get("path")
-            if not isinstance(path, str) or not _is_safe_rel_posix(path) or _is_forbidden_relpath(path):
-                errors.append(f"evidence[{idx}].path must be a safe non-secret relative POSIX path.")
+            if check_evidence_paths:
+                if not isinstance(path, str) or not _is_safe_rel_posix(path) or _is_forbidden_relpath(path):
+                    errors.append(f"evidence[{idx}].path must be a safe non-secret relative POSIX path.")
+            else:
+                if not isinstance(path, str) or not path:
+                    errors.append(f"evidence[{idx}].path must be a non-empty string.")
             nbytes = item.get("bytes")
             if isinstance(nbytes, bool) or not isinstance(nbytes, int) or nbytes < 0:
                 errors.append(f"evidence[{idx}].bytes must be a non-negative integer.")
@@ -1071,9 +1082,12 @@ def validate_proposal(data: Any) -> list[str]:
             if not isinstance(sha, str) or not SHA256_RE.fullmatch(sha):
                 errors.append("overlay.sha256 must be a 64-character lowercase hex digest.")
             elif isinstance(text, str) and text:
-                expected_sha = hashlib.sha256(text.encode("utf-8")).hexdigest()
-                if sha != expected_sha:
-                    errors.append("overlay.sha256 does not match overlay.text.")
+                if check_digests:
+                    expected_sha = hashlib.sha256(text.encode("utf-8")).hexdigest()
+                    if sha != expected_sha:
+                        errors.append("overlay.sha256 does not match overlay.text.")
+                    else:
+                        overlay_valid = True
                 else:
                     overlay_valid = True
     elif status == "no-overlay-needed":
@@ -1087,7 +1101,7 @@ def validate_proposal(data: Any) -> list[str]:
     proposal_digest = data.get("proposal_digest")
     if not isinstance(proposal_digest, str) or not SHA256_RE.fullmatch(proposal_digest):
         errors.append("proposal_digest must be a 64-character lowercase hex digest.")
-    elif overlay_valid:
+    elif check_digests and overlay_valid:
         expected_digest = compute_digests(data)["proposal_digest"]
         if proposal_digest != expected_digest:
             errors.append("proposal_digest does not match canonical proposal contents.")
@@ -1095,14 +1109,219 @@ def validate_proposal(data: Any) -> list[str]:
     return errors
 
 
+def _apply_result(
+    status: str,
+    reason: str | None,
+    overlay_sha256: str | None = None,
+) -> dict[str, Any]:
+    return {
+        "mode": "apply",
+        "status": status,
+        "reason": reason,
+        "path": OVERLAY_RELPATH,
+        "overlay_sha256": overlay_sha256,
+    }
+
+
+def _verify_evidence_fresh(repo_root: pathlib.Path, evidence: list[dict[str, Any]]) -> bool:
+    for item in evidence:
+        rel_path = item.get("path")
+        expected_sha = item.get("sha256")
+        if not isinstance(rel_path, str) or not _is_safe_rel_posix(rel_path) or _is_forbidden_relpath(rel_path):
+            return False
+        if not isinstance(expected_sha, str) or not SHA256_RE.fullmatch(expected_sha):
+            return False
+
+        parts = pathlib.PurePosixPath(rel_path).parts
+        current = repo_root
+        for idx, part in enumerate(parts):
+            current = current / part
+            try:
+                st = os.lstat(current)
+            except OSError:
+                return False
+            if stat.S_ISLNK(st.st_mode):
+                return False
+            if idx < len(parts) - 1:
+                if not stat.S_ISDIR(st.st_mode):
+                    return False
+            else:
+                if not stat.S_ISREG(st.st_mode):
+                    return False
+                if st.st_size > MAX_FILE_BYTES:
+                    return False
+
+        try:
+            resolved_file = current.resolve()
+        except OSError:
+            return False
+        if resolved_file == repo_root or not resolved_file.is_relative_to(repo_root):
+            return False
+
+        try:
+            flags = os.O_RDONLY
+            if hasattr(os, "O_NOFOLLOW"):
+                flags |= os.O_NOFOLLOW
+            fd = os.open(current, flags)
+            try:
+                with os.fdopen(fd, "rb") as fh:
+                    fd = -1
+                    raw = fh.read(MAX_FILE_BYTES + 1)
+            finally:
+                if fd != -1:
+                    os.close(fd)
+        except OSError:
+            return False
+
+        if len(raw) > MAX_FILE_BYTES:
+            return False
+        if hashlib.sha256(raw).hexdigest() != expected_sha:
+            return False
+
+    return True
+
+
+def apply_proposal(proposal_path: pathlib.Path | str, root: pathlib.Path | str) -> dict[str, Any]:
+    """Re-validate a reviewed proposal and atomically create .agents/workflow.md."""
+    p_path = pathlib.Path(proposal_path)
+    root_path = pathlib.Path(root)
+
+    # 1. parse-error
+    try:
+        raw_text = p_path.read_text(encoding="utf-8")
+        data = json.loads(raw_text)
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError):
+        return _apply_result("refused", "parse-error")
+    if not isinstance(data, dict):
+        return _apply_result("refused", "parse-error")
+
+    overlay_obj = data.get("overlay")
+    stored_overlay_sha = (
+        overlay_obj.get("sha256")
+        if isinstance(overlay_obj, dict) and isinstance(overlay_obj.get("sha256"), str)
+        else None
+    )
+
+    # 2. schema-mismatch
+    if validate_proposal(data, check_digests=False, check_evidence_paths=False):
+        return _apply_result("refused", "schema-mismatch", stored_overlay_sha)
+
+    # 3. digest-mismatch
+    digests = compute_digests(data)
+    if isinstance(overlay_obj, dict):
+        if overlay_obj.get("sha256") != digests["overlay_sha256"]:
+            return _apply_result("refused", "digest-mismatch", stored_overlay_sha)
+    if data.get("proposal_digest") != digests["proposal_digest"]:
+        return _apply_result("refused", "digest-mismatch", stored_overlay_sha)
+
+    # Fresh repository root and identity discovery (never cached across propose/apply).
+    repo_root, _, fresh_identity, _, _ = discover_git_identity(root_path.resolve())
+
+    # 4. evidence-stale
+    if not _verify_evidence_fresh(repo_root, data["evidence"]):
+        return _apply_result("refused", "evidence-stale", stored_overlay_sha)
+
+    # 5. identity-mismatch
+    prop_identity = data["identity"]
+    for field in ("host", "owner", "repo", "canonical_id"):
+        if prop_identity.get(field) != fresh_identity.get(field):
+            return _apply_result("refused", "identity-mismatch", stored_overlay_sha)
+
+    # 6 & 7. Check intermediate .agents component safety before checking destination existence
+    # so a symlinked .agents directory pointing outside root always refuses unsafe-path.
+    agents_dir = repo_root / ".agents"
+    dest = agents_dir / "workflow.md"
+    agents_exists = False
+    try:
+        agents_st = os.lstat(agents_dir)
+        agents_exists = True
+    except FileNotFoundError:
+        agents_st = None
+    except OSError:
+        return _apply_result("refused", "unsafe-path", stored_overlay_sha)
+
+    if agents_st is not None:
+        if stat.S_ISLNK(agents_st.st_mode) or not stat.S_ISDIR(agents_st.st_mode):
+            return _apply_result("refused", "unsafe-path", stored_overlay_sha)
+        if os.path.lexists(dest):
+            return _apply_result("refused", "overlay-exists", stored_overlay_sha)
+
+    # 9. no-overlay (checked before touching disk)
+    if data["status"] == "no-overlay-needed" or not isinstance(overlay_obj, dict):
+        return _apply_result("refused", "no-overlay", None)
+
+    overlay_bytes = overlay_obj["text"].encode("utf-8")
+    overlay_sha256 = overlay_obj["sha256"]
+
+    # 8. Atomic create-only write
+    created_agents_dir = False
+    created_dest = False
+    temp_path: pathlib.Path | None = None
+    try:
+        if not agents_exists:
+            try:
+                os.mkdir(agents_dir, 0o755)
+                created_agents_dir = True
+                os.chmod(agents_dir, 0o755)
+            except FileExistsError:
+                try:
+                    st = os.lstat(agents_dir)
+                except OSError:
+                    return _apply_result("refused", "unsafe-path", overlay_sha256)
+                if stat.S_ISLNK(st.st_mode) or not stat.S_ISDIR(st.st_mode):
+                    return _apply_result("refused", "unsafe-path", overlay_sha256)
+                if os.path.lexists(dest):
+                    return _apply_result("refused", "overlay-exists", overlay_sha256)
+
+        temp_path = agents_dir / f".workflow.md.tmp.{os.getpid()}.{secrets.token_hex(8)}"
+        flags = os.O_CREAT | os.O_EXCL | os.O_WRONLY
+        if hasattr(os, "O_NOFOLLOW"):
+            flags |= os.O_NOFOLLOW
+        fd = os.open(temp_path, flags, 0o644)
+        try:
+            os.fchmod(fd, 0o644)
+            with os.fdopen(fd, "wb") as fh:
+                fd = -1
+                fh.write(overlay_bytes)
+                fh.flush()
+                os.fsync(fh.fileno())
+        finally:
+            if fd != -1:
+                os.close(fd)
+
+        try:
+            os.link(temp_path, dest)
+        except FileExistsError:
+            return _apply_result("refused", "destination-created", overlay_sha256)
+        created_dest = True
+    finally:
+        if temp_path is not None:
+            try:
+                os.unlink(temp_path)
+            except FileNotFoundError:
+                pass
+        if created_agents_dir and not created_dest:
+            try:
+                os.rmdir(agents_dir)
+            except OSError:
+                pass
+
+    return _apply_result("created", None, overlay_sha256)
+
+
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
-        description="Bounded, read-only project discovery for agent-kit."
+        description="Bounded project discovery and atomic overlay apply for agent-kit."
     )
     parser.add_argument(
         "--root",
         default=".",
         help="Target repository directory (default: current working directory).",
+    )
+    parser.add_argument(
+        "--apply",
+        metavar="FILE",
+        help="Apply a reviewed proposal JSON file to create .agents/workflow.md.",
     )
     parser.add_argument(
         "--verbose",
@@ -1121,6 +1340,11 @@ def main(argv: list[str] | None = None) -> int:
     if not root.is_dir():
         print(f"ERROR: Root path is not a directory: {args.root}", file=sys.stderr)
         return 1
+
+    if args.apply is not None:
+        result = apply_proposal(pathlib.Path(args.apply), root)
+        print(json.dumps(result, indent=2))
+        return 0 if result["status"] == "created" else 1
 
     proposal = build_proposal(root, verbose=args.verbose)
     errors = validate_proposal(proposal)
