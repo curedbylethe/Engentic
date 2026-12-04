@@ -1173,15 +1173,27 @@ class TestInitProjectApply(unittest.TestCase):
             # Temp file removed; only the competing destination remains.
             self.assertEqual(sorted(os.listdir(root / ".agents")), ["workflow.md"])
 
-        # Also verify newly created .agents dir is removed when link fails and dir is empty.
+        # Verify failed apply cleans up its temp file via dir_fd and does not rmdir
+        # a replacement .agents directory created by another process.
         with tempfile.TemporaryDirectory() as tmp:
             base = pathlib.Path(tmp)
             root, proposal_file, _ = self._make_proposed_repo(base)
-            with mock.patch.object(os, "link", side_effect=FileExistsError("race")):
+            agents_dir = root / ".agents"
+            moved_dir = base / "moved-created-agents"
+
+            def replace_dir_and_fail(src, dst, *, src_dir_fd=None, dst_dir_fd=None):
+                os.rename(agents_dir, moved_dir)
+                agents_dir.mkdir()
+                raise FileExistsError("race")
+
+            with mock.patch.object(os, "link", side_effect=replace_dir_and_fail):
                 res = ip.apply_proposal(proposal_file, root)
             self.assertEqual(res["status"], "refused")
             self.assertEqual(res["reason"], "destination-created")
-            self.assertFalse((root / ".agents").exists())
+            # Temp file removed from original moved directory; replacement .agents stays intact.
+            self.assertEqual(os.listdir(moved_dir), [])
+            self.assertTrue(agents_dir.is_dir())
+            self.assertEqual(os.listdir(agents_dir), [])
 
     def test_apply_binds_writes_to_validated_parent_dir_fd_across_rename_swap(self):
         with tempfile.TemporaryDirectory() as tmp:

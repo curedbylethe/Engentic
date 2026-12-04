@@ -1256,7 +1256,6 @@ def apply_proposal(proposal_path: pathlib.Path | str, root: pathlib.Path | str) 
     root_fd = -1
     agents_fd = -1
     created_agents_dir = False
-    created_dest = False
     temp_name: str | None = None
     try:
         try:
@@ -1358,8 +1357,6 @@ def apply_proposal(proposal_path: pathlib.Path | str, root: pathlib.Path | str) 
             except OSError:
                 pass
             return _apply_result("refused", "unsafe-path", overlay_sha256)
-
-        created_dest = True
     finally:
         if temp_name is not None and agents_fd != -1:
             try:
@@ -1368,11 +1365,6 @@ def apply_proposal(proposal_path: pathlib.Path | str, root: pathlib.Path | str) 
                 pass
         if agents_fd != -1:
             os.close(agents_fd)
-        if created_agents_dir and not created_dest and root_fd != -1:
-            try:
-                os.rmdir(".agents", dir_fd=root_fd)
-            except OSError:
-                pass
         if root_fd != -1:
             os.close(root_fd)
 
