@@ -375,6 +375,8 @@ def resolve_plan_path(
             raise ValueError("Forge plan resolution requires remote_url")
         ident = remote_ident
 
+    matches_remote = (ident["canonical_id"] == remote_ident["canonical_id"]) if remote_ident is not None else None
+
     repo_root = plan_root.joinpath(ident["host_dir"], *ident["owner_segments"], ident["repo"])
     if lane == "plan":
         canonical = repo_root / f"PR-{issue_num}"
@@ -406,6 +408,7 @@ def resolve_plan_path(
             "source": "legacy",
             "issue": f"#{issue_num}",
             "identity": ident,
+            "matches_remote": matches_remote,
         }
 
     return {
@@ -416,6 +419,7 @@ def resolve_plan_path(
         "source": "canonical",
         "issue": f"#{issue_num}",
         "identity": ident,
+        "matches_remote": matches_remote,
     }
 
 

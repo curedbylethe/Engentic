@@ -46,7 +46,7 @@ The verification surface this review judges against is whatever the repository d
 
 ## Step 1 — Resolve the plan
 
-- Reference given → resolve the canonical namespaced plan directory (or matching legacy flat plan) via `WORKFLOW.md` section 3 (`scripts/validate-workflow.py resolve-plan`). If it does not exist, stop and tell the user to run `/plan-from-issue` first.
+- Reference given → resolve the canonical namespaced plan directory (or matching legacy flat plan) via `WORKFLOW.md` section 3 (`scripts/validate-workflow.py resolve-plan --remote "$(git remote get-url origin)" --issue "<ref>"`). For forge references, verify `matches_remote` is `true` and the plan's `Repo:` matches the current checkout's `origin` remote before reviewing; on mismatch, stop and ask. If the plan directory does not exist, stop and tell the user to run `/plan-from-issue` first.
 - No reference → determine the target branch: `git branch --show-current`, or when `HEAD` is detached (e.g. a revision-pinned review worktree), the explicit `branch <name>` from the prompt/dispatch context (else the head branch of an explicit PR argument via `WORKFLOW.md` section 2). Resolve the plan directory via `scripts/validate-workflow.py resolve-plan --remote "$(git remote get-url origin)" --branch <branch>` (matching each plan directory's `BRANCH` file under the canonical repository namespace and matching legacy flat plans, requiring `Repo:` to normalize to the exact same canonical identity as `origin`). Exactly one match: use it. Zero, several, or detached `HEAD` with no issue, no branch, and no PR: list the plan directories and ask.
 - Target checkout check:
   - On an attached branch: if the plan records a different `BRANCH`, stop and ask — the implementation may live elsewhere.

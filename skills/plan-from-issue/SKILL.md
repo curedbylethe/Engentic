@@ -37,7 +37,7 @@ Record, in your own notes: stated invariants, dependency discipline, any memory 
 - A named Linear project and no key (legacy): take its top unblocked Backlog issue the same way.
 - The plan directory already exists: report it and ask whether to overwrite, amend, or abort. Do not silently overwrite a plan that may have been partially executed.
 
-Record: reference, title, priority, description (the user story), acceptance criteria, labels, blocking and blocked-by relations, and the repository's remote URL. Resolve the canonical namespaced plan directory via `WORKFLOW.md` section 3 (`scripts/validate-workflow.py resolve-plan`). One directory per issue.
+Record: reference, title, priority, description (the user story), acceptance criteria, labels, blocking and blocked-by relations, and the repository's remote URL. Resolve the canonical namespaced plan directory via `WORKFLOW.md` section 3 (`scripts/validate-workflow.py resolve-plan --remote "$(git remote get-url origin)" --issue "<ref>"`). For forge issue references, verify `matches_remote` is `true` (resolved issue repository matches the current checkout's `origin` remote) before planning; if `matches_remote` is `false`, stop and ask instead of planning against the wrong checkout. One directory per issue.
 
 ## Step 2 — Cross-check the issue against the tree
 

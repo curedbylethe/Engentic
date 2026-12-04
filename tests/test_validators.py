@@ -431,6 +431,55 @@ class TestValidateWorkflow(unittest.TestCase):
             with self.assertRaises(ValueError):
                 vw.resolve_plan_path(root, issue_ref="#42", remote_url="git@github.com:curedbylethe/cmux.git")
 
+    def test_resolve_plan_reports_remote_match_while_preserving_cross_repo_resolution(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = pathlib.Path(td)
+
+            same_repo = vw.resolve_plan_path(
+                root,
+                issue_ref="curedbylethe/cmux#42",
+                remote_url="https://github.com/CuredByLethe/cmux.git",
+            )
+            self.assertTrue(same_repo["matches_remote"])
+            self.assertEqual(same_repo["identity"]["canonical_id"], "github.com/curedbylethe/cmux")
+
+            cross_fork = vw.resolve_plan_path(
+                root,
+                issue_ref="another-owner/cmux#42",
+                remote_url="git@github.com:curedbylethe/cmux.git",
+            )
+            self.assertFalse(cross_fork["matches_remote"])
+            self.assertEqual(cross_fork["path"], str(root / "github.com" / "another-owner" / "cmux" / "PR-42"))
+
+            cross_url = vw.resolve_plan_path(
+                root,
+                issue_ref="https://github.com/another-owner/cmux/issues/42",
+                remote_url="git@github.com:curedbylethe/cmux.git",
+            )
+            self.assertFalse(cross_url["matches_remote"])
+            self.assertEqual(cross_url["path"], str(root / "github.com" / "another-owner" / "cmux" / "PR-42"))
+
+            url_no_remote = vw.resolve_plan_path(
+                root,
+                issue_ref="https://github.com/another-owner/cmux/issues/42",
+                remote_url=None,
+            )
+            self.assertIsNone(url_no_remote["matches_remote"])
+            self.assertEqual(url_no_remote["path"], str(root / "github.com" / "another-owner" / "cmux" / "PR-42"))
+
+    def test_lifecycle_skills_require_checkout_repo_verification(self) -> None:
+        required_skills = [
+            "plan-from-issue",
+            "quick-task",
+            "implement-from-plan",
+            "review-plan",
+            "address-review",
+        ]
+        for skill in required_skills:
+            text = (REPO / "skills" / skill / "SKILL.md").read_text(encoding="utf-8").lower()
+            self.assertIn("matches_remote", text, f"{skill} must reference matches_remote checkout verification")
+            self.assertIn("origin", text, f"{skill} must verify against current checkout origin")
+
 
 if __name__ == "__main__":
     unittest.main()
