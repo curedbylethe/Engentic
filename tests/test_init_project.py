@@ -913,10 +913,12 @@ class TestInitProjectApply(unittest.TestCase):
             dest = root / ".agents" / "workflow.md"
             real_link = os.link
 
-            def racing_link(src, dst):
+            def racing_link(src, dst, *, src_dir_fd=None, dst_dir_fd=None):
+                self.assertIsNotNone(src_dir_fd)
+                self.assertEqual(src_dir_fd, dst_dir_fd)
                 # Simulate another process creating the destination after the existence check.
-                pathlib.Path(dst).write_text("# Concurrent winner\n", encoding="utf-8")
-                return real_link(src, dst)
+                dest.write_text("# Concurrent winner\n", encoding="utf-8")
+                return real_link(src, dst, src_dir_fd=src_dir_fd, dst_dir_fd=dst_dir_fd)
 
             with mock.patch.object(os, "link", side_effect=racing_link):
                 res = ip.apply_proposal(proposal_file, root)
@@ -936,6 +938,38 @@ class TestInitProjectApply(unittest.TestCase):
             self.assertEqual(res["status"], "refused")
             self.assertEqual(res["reason"], "destination-created")
             self.assertFalse((root / ".agents").exists())
+
+    def test_apply_binds_writes_to_validated_parent_dir_fd_across_rename_swap(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            base = pathlib.Path(tmp)
+            root, proposal_file, proposal = self._make_proposed_repo(base)
+            agents_dir = root / ".agents"
+            agents_dir.mkdir()
+            moved_dir = base / "moved-agents"
+            outside_dir = base / "outside-target"
+            outside_dir.mkdir()
+
+            real_link = os.link
+
+            def swap_parent_before_link(src, dst, *, src_dir_fd=None, dst_dir_fd=None):
+                self.assertIsNotNone(src_dir_fd)
+                self.assertEqual(src_dir_fd, dst_dir_fd)
+                # Concurrently swap .agents to a symlink pointing outside the repository.
+                os.rename(agents_dir, moved_dir)
+                os.symlink(outside_dir, agents_dir)
+                return real_link(src, dst, src_dir_fd=src_dir_fd, dst_dir_fd=dst_dir_fd)
+
+            with mock.patch.object(os, "link", side_effect=swap_parent_before_link):
+                res = ip.apply_proposal(proposal_file, root)
+
+            self.assertEqual(res["status"], "created")
+            # Symlink target outside root received nothing; validated original dir received the file and cleanup.
+            self.assertEqual(os.listdir(outside_dir), [])
+            self.assertEqual(sorted(os.listdir(moved_dir)), ["workflow.md"])
+            self.assertEqual(
+                (moved_dir / "workflow.md").read_bytes(),
+                proposal["overlay"]["text"].encode("utf-8"),
+            )
 
     def test_refuse_no_overlay(self):
         with tempfile.TemporaryDirectory() as tmp:
