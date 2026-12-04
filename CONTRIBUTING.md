@@ -16,7 +16,7 @@ Thank you for your interest in contributing to `agent-kit`. Contributions are pr
 - `rules/` — Modular global instruction blocks (`core.md`, `style.md`, `tools.md`).
 - `scripts/` — Zero-dependency Python 3 stdlib validators, auditors, exporters, installer, and session sanitizer.
 - `hooks/` and `adapters/` — Opt-in guardrails and thin harness adapters (`claude-code`, `codex`, `opencode`, `cmux`).
-- `schemas/` and `evals/` — Declarative JSON schemas, deterministic fixtures (`F1`–`F6`), and evaluation runner.
+- `schemas/` and `evals/` — Declarative JSON schemas, deterministic fixtures (`F1`–`F7`), and evaluation runner.
 - `tests/` — Standard-library `unittest` suite.
 
 ### Non-Negotiable Invariants
