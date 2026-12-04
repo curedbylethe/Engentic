@@ -60,10 +60,10 @@ python3 evals/runner.py --all --verify-fixtures
 
 | Harness / Integration | Implementation Status | Automated Verification (CI & Unit Tests) | Live Runtime Verification | Notes |
 | :--- | :--- | :--- | :--- | :--- |
-| **Claude Code** | Implemented (`~/.claude/CLAUDE.md`, `~/.claude/skills/`, `PreToolUse` hook snippet) | Verified (installer, sync, rollback, static audit, hook tests) | Manual / local usage | Guardrail hooks are opt-in via `--with-hooks`. |
-| **Codex** | Implemented (`~/.codex/AGENTS.md`, `~/.agents/skills/`, `PreToolUse` `--decision deny` snippet) | Verified (installer, sync, rollback, static audit, hook tests) | Manual / local usage | Codex `PreToolUse` requires `--decision deny` (`docs/SECURITY-MODEL.md`). |
-| **OpenCode** | Implemented (`~/.config/opencode/AGENTS.md`, `~/.config/opencode/skills/`, TypeScript guard plugin) | Verified (installer, sync, rollback, JSONC audit tests) | Manual / local usage | Does not load Claude/Codex `hooks.json`; uses TS plugin hook. |
-| **`cmux` orchestration** | Implemented (opt-in detached worktree review dispatch in `adapters/cmux/dispatch-review.py`) | Verified (mocked `cmux` CLI + real temp git worktree tests) | Optional / local | Requires `cmux` CLI when invoked; not required for core workflows. |
+| **Claude Code** | Implemented (`~/.claude/CLAUDE.md`, `~/.claude/skills/`, `PreToolUse` hook snippet) | Verified (installer, sync, rollback, static audit, hook tests) | No v0.2.0 live run | Guardrail hooks are opt-in via `--with-hooks`. |
+| **Codex** | Implemented (`~/.codex/AGENTS.md`, `~/.agents/skills/`, `PreToolUse` `--decision deny` snippet) | Verified (installer, sync, rollback, static audit, hook tests) | One isolated v0.2.0 live run | Codex `PreToolUse` requires `--decision deny` (`docs/SECURITY-MODEL.md`). |
+| **OpenCode** | Implemented (`~/.config/opencode/AGENTS.md`, `~/.config/opencode/skills/`, TypeScript guard plugin) | Verified (installer, sync, rollback, JSONC audit tests) | No v0.2.0 live run | Does not load Claude/Codex `hooks.json`; uses TS plugin hook. |
+| **`cmux` orchestration** | Implemented (opt-in detached worktree review dispatch in `adapters/cmux/dispatch-review.py`) | Verified (mocked `cmux` CLI + real temp git worktree tests) | No v0.2.0 live run | Requires `cmux` CLI when invoked; not required for core workflows. |
 | **Antigravity** | **Planned (not yet implemented)** | Not applicable | Not applicable | Native Antigravity discovery is intentionally deferred past `v0.1.0`. |
 
 ## Prerequisites
@@ -183,5 +183,6 @@ active checkout, or to uninstall.
 - [Defense-in-Depth Security Model](docs/SECURITY-MODEL.md) — guardrail bypass scenarios, harness permission precedence, and session privacy boundary.
 - [Workflow Contract](contracts/WORKFLOW.md) & [Plan Format](contracts/PLAN-FORMAT.md) — canonical lifecycle rules and plan directory specification.
 - [Evaluation Harness](evals/README.md) — deterministic fixtures, baselines, and matched-control protocol.
+- [v0.2.0 Release Verification](docs/RELEASE-VERIFICATION.md) — gate results, onboarding measurements, and verification limits.
 - [Contributing Guide](CONTRIBUTING.md) — development setup, verification gate, and contribution rules.
 - [Licensing and Third-Party Provenance](docs/LICENSES-AND-ATTRIBUTION.md) — Apache 2.0 root license, `NOTICE`, and upstream MIT / CC BY 4.0 attributions.
