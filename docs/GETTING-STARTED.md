@@ -70,17 +70,16 @@ then run `agent-kit init --root . --apply proposal.json`. Apply creates
 ## Initialize with an agent
 
 Start the harness in the target repository and invoke the installed skill. These
-forms are documented, not run as live harness checks here:
+runtime status records whether the form was run in an isolated harness:
 
 | Harness | Invocation | Runtime status |
 | :------ | :--------- | :------------- |
 | Claude Code | `/project-init` | Documented, not run |
-| Codex | `$project-init` | Documented, not run |
+| Codex | `$project-init` | Tested |
 | OpenCode | Ask the agent to use the `project-init` skill | Documented, not run |
 
 Installer tests check the skill link in all three harness locations. They do not
-prove runtime discovery. The Codex adapter still needs live verification of
-direct discovery from `~/.agents/skills/`.
+prove runtime discovery. Claude Code and OpenCode still need live verification.
 
 The skill shows evidence and proposed policy separately. It asks for missing
 consequential choices and confirmation of the complete verification gate. A
