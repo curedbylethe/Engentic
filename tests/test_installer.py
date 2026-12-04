@@ -1187,6 +1187,24 @@ class TestInstaller(unittest.TestCase):
             self.assertEqual(os.readlink(target), str(REPO / "skills/quick-task"))
             self.assertEqual(result["migrated_skills"], 1)
 
+    def test_migration_refuses_symlinked_ownership_inside_target(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            home = pathlib.Path(td)
+            target = home / ".claude/skills/quick-task"
+            target.mkdir(parents=True)
+            (target / "SKILL.md").write_text("custom")
+            outside = home / "outside-ownership.json"
+            own = target / "ownership.json"
+            own.symlink_to(outside)
+            backups = home / ".agents/backups"
+            token = inst.plan_migrate(home, only=["claude-code"], ownership_path=own)["review_token"]
+            with self.assertRaisesRegex(ValueError, "ownership manifest path is inside target"):
+                inst.apply_install(home, backups, only=["claude-code"], migrate=True,
+                                   review_token=token, ownership_path=own)
+            self.assertFalse(outside.exists())
+            self.assertFalse(backups.exists())
+            self.assertFalse(target.is_symlink())
+
     def test_migration_recovery_skips_concurrently_modified_target(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             home = pathlib.Path(td)
@@ -1306,11 +1324,6 @@ class TestInstaller(unittest.TestCase):
     def test_migration_cross_harness_end_to_end(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             home = pathlib.Path(td)
-            claude_dir = home / ".claude/skills"
-            claude_dir.mkdir(parents=True)
-            relative = os.path.relpath(REPO / "skills/quick-task", claude_dir)
-            claude = claude_dir / "quick-task"
-            claude.symlink_to(relative)
             codex_dir = home / ".agents/skills"
             codex_dir.mkdir(parents=True)
             codex = codex_dir / "quick-task"
@@ -1319,6 +1332,11 @@ class TestInstaller(unittest.TestCase):
             codex_file.write_text("codex original")
             os.chmod(codex_file, 0o640)
             os.chmod(codex, 0o750)
+            claude_dir = home / ".claude/skills"
+            claude_dir.mkdir(parents=True)
+            relative = os.path.relpath(codex, claude_dir)
+            claude = claude_dir / "quick-task"
+            claude.symlink_to(relative)
             claude_extra = claude_dir / "my-claude-skill"
             claude_extra.mkdir()
             (claude_extra / "SKILL.md").write_text("claude extra")
