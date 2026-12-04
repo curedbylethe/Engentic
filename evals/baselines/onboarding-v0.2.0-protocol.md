@@ -34,7 +34,9 @@ Run two separate pairings:
 - **Live comparison.** A against C. A performs no agent-kit install, so only
   `time_to_first_task_seconds` applies; mark the four install metrics not
   applicable and exclude them from this pairing. B is an unmatchable reference
-  for live metrics: report it as a limitation, never as a baseline group.
+  for live metrics: report it as a limitation, never as a baseline group. No
+  live `v0.1.0` observation exists, so this pairing measures a native agent, not
+  a live `v0.1.0` baseline.
 
 ## Controls
 
@@ -49,12 +51,12 @@ Capture these fields for every run record. The matched-control rule is defined i
 | `reasoning_effort` | Run-record field | Identical effort setting across compared groups; `none` only in deterministic install records. |
 | OS | Host identity (for example, Darwin/macOS `arm64`) | Identical across compared groups. |
 | Python version | `python3 --version` | Identical across compared groups. |
-| Target repository commit | `git rev-parse HEAD` in the target project checkout | Identical across compared groups. The agent-kit revision is not a control; select it through `config_id`. |
+| Target repository tree hash | `git rev-parse HEAD^{tree}` in the target project checkout | Identical across compared groups. Materializing the fixed-task fixture creates a fresh commit with a new timestamp, so commit hashes differ while the tree hash stays stable. The agent-kit revision is not a control; select it through `config_id`. |
 | `fixture_version` | Run-record field | Identical across compared groups. |
 
 The runner groups by `fixture_id`, `fixture_version`, `harness`,
 `harness_version`, `model`, and `reasoning_effort`, plus `config_id`. OS, Python
-version, and target repository commit are procedural controls: record them and
+version, and target repository tree hash are procedural controls: record them and
 keep them identical, but the runner does not enforce them, so a mismatch silently
 widens the comparison.
 
@@ -94,9 +96,12 @@ with one harness and expand later, but report which harness was covered.
 3. Doctor: `./install.sh --home <tmp>/home --doctor --only <harness>`
 4. Launcher version and help invocations: `<launcher> --version` and
    `<launcher> --help`
-5. Project initializer in an empty directory: `<initializer> <project-dir>`
-6. Run the fixed first task from `evals/README.md` and record
-   `time_to_first_task_seconds`.
+5. Project initializer on the populated task fixture: copy the materialized
+   fixed-task fixture, run `<initializer> <project-dir>`, and verify the generated
+   workflow overlay names the fixture's language and gate command. Initializing
+   an empty directory does not exercise project awareness.
+6. Run the fixed first task from `evals/README.md` in the initialized copy and
+   record `time_to_first_task_seconds`.
 
 `<launcher>` and `<initializer>` are placeholders.
 The exact verbs, flags, and output semantics come at implementation time; do
@@ -154,15 +159,18 @@ only group matching and a non-zero `compared_metrics` count, so verify the rest
 yourself:
 
 1. No missing, incompatible, or ambiguous groups.
-2. At least three samples per compared group (`N = 3`, `evals/README.md`). Three
-   or four samples is preliminary: the outcome is a preliminary directional
-   conclusion. Five or more is non-preliminary.
+2. At least three observations for every compared metric on each side:
+   `baseline_n >= 3` and `candidate_n >= 3` for every metric in the pairing. A run
+   may omit a metric, so the group run count alone is not enough; check the
+   per-metric counts in each comparison entry. Three or four observations is
+   preliminary: the outcome is a preliminary directional conclusion. Five or more
+   is non-preliminary.
 3. Every metric expected for the pairing is present on both sides: one live metric
    for A against C, four install metrics for B against `v0.2.0`.
 4. For a live pairing, `model` and `harness_version` carry real values, not
    `none` or `n/a`; the deterministic install pairing uses `none` and `n/a` on
    both sides.
-5. OS, Python version, and target repository commit match across the compared
+5. OS, Python version, and target repository tree hash match across the compared
    groups.
 
 Name the specific blocker for any `inconclusive` result. Prefix a preliminary
@@ -179,3 +187,9 @@ procedure, aggregation, and decision rule are specified, but no `v0.2.0`
 observation exists. Do not fabricate values, do not fill metric placeholders
 with estimates, and do not present a comparison result before real run records
 are collected and the matched control set is complete.
+
+No live `v0.1.0` observation exists: the measured record is a deterministic
+install-only run (`model: none`, `harness_version: n/a`). The A-vs-C pairing
+therefore compares a native agent with `v0.2.0` and cannot isolate `v0.2.0`
+improvements over `v0.1.0`. A live `v0.1.0` comparison is deferred to authorized
+live evaluations.
