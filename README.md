@@ -87,7 +87,9 @@ A vanilla Claude Code, Codex, or OpenCode installation works out of the box with
 
 ## Installation (Opt-In, Dry-Run by Default)
 
-The installer manages uniquely delimited rule blocks (`<!-- agent-kit:managed-rules:start/end -->`) inside harness instruction files (preserving all user content outside the block), symlinks skills and shared assets under `~/.agents/agent-kit/`, records ownership in `~/.agents/agent-kit-ownership.json`, and stores owner-only (`0700`/`0600`) SHA-256 backups under `~/.agents/backups/`.
+The installer manages uniquely delimited rule blocks (`<!-- agent-kit:managed-rules:start/end -->`) inside harness instruction files. Apply keeps existing user text and line endings, including CRLF. Uninstall keeps blank lines on both sides of a middle block. If the block ends the file, uninstall leaves one final line break after preceding user text.
+
+The installer symlinks skills and shared assets under `~/.agents/agent-kit/`, records ownership in `~/.agents/agent-kit-ownership.json`, and stores owner-only (`0700`/`0600`) SHA-256 backups under `~/.agents/backups/`.
 
 ```sh
 # 1. Preview proposed diffs and symlinks without modifying disk
