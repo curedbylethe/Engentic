@@ -79,9 +79,9 @@ class TestInitProjectDiscovery(unittest.TestCase):
                 "      - run: npm ci",
                 "      - run: echo ${{ secrets.TOKEN }}",
             ]
-            # Add 25 more run lines to verify the 20-candidate CI cap.
-            for idx in range(25):
-                ci_lines.append(f"      - run: echo step-{idx}")
+            # Add 25 more recognized safe run lines to verify the 20-candidate CI cap.
+            for _ in range(25):
+                ci_lines.append("      - run: npm test")
             (wf_dir / "ci.yml").write_text("\n".join(ci_lines) + "\n", encoding="utf-8")
             (root / "CONTRIBUTING.md").write_text(
                 "Use feat/, fix/, and docs/ branches. Follow Conventional Commits.\n",
@@ -407,6 +407,37 @@ class TestInitProjectDiscovery(unittest.TestCase):
                 sorted(os.listdir(runner_scripts)),
                 ["init-project.py", "validate-workflow.py"],
             )
+
+    def test_ci_unrecognized_commands_and_credentials_omitted(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            _init_git_repo(root, "https://github.com/acme/ci-redact.git")
+            wf_dir = root / ".github" / "workflows"
+            wf_dir.mkdir(parents=True)
+            (wf_dir / "ci.yml").write_text(
+                "name: CI\njobs:\n  test:\n    steps:\n"
+                "      - run: curl -H 'Authorization: Bearer literal-token-999' https://example.com\n"
+                "      - run: API_KEY=secret-abc-123 pytest\n"
+                "      - run: cargo bench\n",
+                encoding="utf-8",
+            )
+
+            proc = _run_cli(root)
+            self.assertEqual(proc.returncode, 0, proc.stderr)
+            self.assertNotIn("literal-token-999", proc.stdout)
+            self.assertNotIn("secret-abc-123", proc.stdout)
+            self.assertNotIn("curl", proc.stdout)
+            self.assertNotIn("API_KEY", proc.stdout)
+
+            data = json.loads(proc.stdout)
+            self.assertEqual(ip.validate_proposal(data), [])
+            ci_cmds = [v["command"] for v in data["candidates"]["verification"]]
+            self.assertEqual(ci_cmds, ["cargo bench"])
+            unknown_ids = [u["id"] for u in data["unknowns"]]
+            self.assertIn("ci-unrecognized-steps", unknown_ids)
+            if data["overlay"]:
+                self.assertNotIn("literal-token-999", data["overlay"]["text"])
+                self.assertNotIn("secret-abc-123", data["overlay"]["text"])
 
 
 class TestInitProjectOverlayRendering(unittest.TestCase):

@@ -71,6 +71,18 @@ BRANCH_PREFIX_ORDER = ("feat/", "fix/", "chore/", "refactor/", "docs/", "test/")
 FAST_LOOP_COMMANDS = frozenset({"pytest", "cargo test", "go test ./..."})
 
 CI_RUN_RE = re.compile(r"^\s*(?:-\s+)?run:\s*(.+)$")
+SAFE_CI_CMD_RE = re.compile(
+    r"^(?:"
+    r"(?:npm|pnpm)\s+(?:ci|test|run\s+(?:test|build|lint|check|bench|benchmark))"
+    r"|yarn\s+(?:test|build|lint|check|bench|benchmark)"
+    r"|pytest"
+    r"|python3?\s+-m\s+(?:unittest|pytest)"
+    r"|ruff\s+check\s+\."
+    r"|cargo\s+(?:test|build|clippy|bench)"
+    r"|go\s+(?:test|vet|build)\s+\./\.\.\."
+    r"|(?:make|just)\s+(?:test|build|lint|check|bench|benchmark)"
+    r")$"
+)
 BENCHMARK_CMD_RE = re.compile(r"\b(?:bench|benchmark)\b", re.IGNORECASE)
 BRANCH_PREFIX_RE = re.compile(r"\b(feat/|fix/|chore/|refactor/|docs/|test/)")
 CONVENTIONAL_COMMITS_RE = re.compile(r"Conventional Commits")
@@ -585,8 +597,10 @@ def _discover_ci_file(
     rel_posix: str,
     text: str,
     verification: list[dict[str, str]],
+    unknowns: list[dict[str, str]],
     ci_count: int,
 ) -> int:
+    omitted_unrecognized = False
     for line in text.splitlines():
         if ci_count >= MAX_CI_CANDIDATES:
             break
@@ -602,12 +616,21 @@ def _discover_ci_file(
             cmd = cmd[1:-1].strip()
         if not cmd or "${{" in cmd:
             continue
+        normalized = " ".join(cmd.split())
+        if not SAFE_CI_CMD_RE.match(normalized):
+            omitted_unrecognized = True
+            continue
         verification.append({
-            "command": cmd,
+            "command": normalized,
             "source": rel_posix,
             "confidence": "candidate",
         })
         ci_count += 1
+    if omitted_unrecognized:
+        unknowns.append({
+            "id": "ci-unrecognized-steps",
+            "detail": f"Unrecognized inline CI step commands omitted; inspect {rel_posix} locally.",
+        })
     return ci_count
 
 
@@ -820,7 +843,7 @@ def build_proposal(root: pathlib.Path, verbose: bool = False) -> dict[str, Any]:
 
         if parent_dir in CI_WORKFLOW_DIRS and name.endswith(".yml"):
             ci_files.append(rel_posix)
-            ci_count = _discover_ci_file(rel_posix, text, verification, ci_count)
+            ci_count = _discover_ci_file(rel_posix, text, verification, unknowns, ci_count)
         elif parent_dir == "" and name in DOC_NAMES:
             docs.append(rel_posix)
             commit_style = _discover_doc(rel_posix, text, branch_prefixes, seen_prefixes, commit_style)
