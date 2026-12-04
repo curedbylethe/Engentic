@@ -68,9 +68,16 @@ All five onboarding metrics are finite numbers, and lower is better for each. Re
 | `manual_config_steps` | count | Number of manual configuration actions a user or agent must perform after automated install (for example, hand-editing config files or running extra setup commands) before onboarding is complete. |
 | `clarifications_required` | count | Number of clarification questions the agent must ask to complete onboarding unambiguously. |
 | `setup_failures` | count | Number of setup steps that fail and require a retry or manual intervention (for example, a failed command or a missing prerequisite). |
-| `time_to_first_task_seconds` | seconds | Elapsed real time from the start of onboarding to the first successful task execution in the newly configured project. |
+| `time_to_first_task_seconds` | seconds | Elapsed real time from the start of onboarding to the first successful completion of the fixed first task defined below. |
 
 All five names are declared in `evals/rubrics/default.json` under both `metrics` and `regression_rules.lower_is_better`.
+
+The first task is fixed so elapsed time reflects onboarding, not task choice:
+resolve the `F1-stale-docs-bugfix` fixture, materialized with
+`python3 evals/runner.py --materialize F1-stale-docs-bugfix <dir>`, until its
+gate passes. Start the timer at the start of onboarding, before the install
+step, and stop it on first successful completion. Every condition uses this same
+task and timer start.
 
 ### Run-record variant
 

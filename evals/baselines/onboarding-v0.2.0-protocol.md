@@ -70,11 +70,7 @@ that were not observed; the runner skips `null` values.
 | `setup_failures` | count |
 | `time_to_first_task_seconds` | seconds |
 
-`time_to_first_task_seconds` must be measured the same way as in
-`evals/baselines/onboarding-v0.1.0.md`: from the start of onboarding in the
-fresh environment to the first successful task execution there, stopping the
-timer on first successful completion. That measurement is still pending in the
-reference record; do not copy a value from elsewhere or estimate one.
+`time_to_first_task_seconds` uses the fixed first task and timer start defined in `evals/README.md`. It is still pending in the reference record; do not copy a value from elsewhere or estimate one.
 
 Use the run-record shape unchanged from `evals/README.md`: `run_id`,
 `fixture_id` set to `onboarding-v0.1.0`, `fixture_version`, `harness`,
@@ -98,10 +94,10 @@ with one harness and expand later, but report which harness was covered.
 4. Launcher version and help invocations: `<launcher> --version` and
    `<launcher> --help`
 5. Project initializer in an empty directory: `<initializer> <project-dir>`
-6. One first-task invocation in the newly configured project, timed as
-   `time_to_first_task_seconds`: `<first-task-command>`
+6. Run the fixed first task from `evals/README.md` and record
+   `time_to_first_task_seconds`.
 
-`<launcher>`, `<initializer>`, and `<first-task-command>` are placeholders.
+`<launcher>` and `<initializer>` are placeholders.
 The exact verbs, flags, and output semantics come at implementation time; do
 not guess a command name or treat a placeholder as a runnable command. Steps 1–3
 use the installer flags already exercised in the reference record. For condition
