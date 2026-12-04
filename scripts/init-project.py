@@ -1238,6 +1238,19 @@ def _verify_evidence_fresh(repo_root: pathlib.Path, evidence: list[dict[str, Any
         if hashlib.sha256(raw).hexdigest() != expected_sha:
             return False
 
+    # Re-scan current allowlisted discovery evidence so newly added relevant files
+    # also invalidate the reviewed proposal.
+    current_paths, _ = _scan_allowlisted_files(repo_root)
+    current_map: dict[str, str] = {}
+    for rel_posix, full_path in current_paths:
+        _, ev, _ = _read_bounded_file(rel_posix, full_path)
+        if ev is not None:
+            current_map[ev["path"]] = ev["sha256"]
+
+    recorded_map = {item["path"]: item["sha256"] for item in evidence}
+    if current_map != recorded_map:
+        return False
+
     return True
 
 
