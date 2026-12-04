@@ -1,0 +1,15 @@
+#!/usr/bin/env sh
+set -eu
+
+SELF="$0"
+while [ -L "$SELF" ]; do
+  SELF_DIR="$(CDPATH= cd -- "$(dirname -- "$SELF")" && pwd)"
+  SELF="$(readlink "$SELF")"
+  case "$SELF" in
+    /*) ;;
+    *) SELF="$SELF_DIR/$SELF" ;;
+  esac
+done
+SCRIPT_DIR="$(CDPATH= cd -- "$(dirname -- "$SELF")" && pwd)"
+ROOT="$(CDPATH= cd -- "$SCRIPT_DIR/.." && pwd)"
+exec python3 "$ROOT/scripts/cli.py" "$@"
