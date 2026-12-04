@@ -292,9 +292,11 @@ def resolve_plan_path(
     free_text_slug: str | None = None,
     discover_legacy: bool = True,
 ) -> dict[str, Any]:
-    """Resolve canonical namespaced plan/fastlane path and safely discover matching legacy flat plans."""
-    if lane not in {"plan", "fastlane"}:
-        raise ValueError(f"Unsupported lane {lane!r}; expected 'plan' or 'fastlane'")
+    """Resolve a namespaced workflow path and safely discover matching legacy plans and notes."""
+    if lane not in {"plan", "fastlane", "research"}:
+        raise ValueError(f"Unsupported lane {lane!r}; expected 'plan', 'fastlane', or 'research'")
+    if lane == "research" and issue_ref is not None:
+        raise ValueError("Issue-specific research belongs in PR-<N>/RESEARCH.md; omit --lane research")
 
     if issue_ref and LINEAR_KEY_RE.fullmatch(issue_ref.strip()):
         key = issue_ref.strip()
@@ -310,19 +312,24 @@ def resolve_plan_path(
 
     remote_ident = parse_remote_identity(remote_url) if remote_url is not None else None
 
-    if lane == "fastlane" and not issue_ref:
+    if lane in {"fastlane", "research"} and not issue_ref:
         if remote_ident is None:
             raise ValueError("Forge plan resolution requires remote_url")
         ident = remote_ident
         repo_root = plan_root.joinpath(ident["host_dir"], *ident["owner_segments"], ident["repo"])
+        fastlane = lane == "fastlane"
+        label = "fast-lane" if fastlane else "research"
         if not free_text_slug:
-            raise ValueError("Fast-lane free-text resolution requires free_text_slug")
-        slug = free_text_slug.strip().lower()
+            raise ValueError(f"{label.capitalize()} free-text resolution requires free_text_slug")
+        slug = free_text_slug.strip()
+        if fastlane:
+            slug = slug.lower()
         if not SAFE_SLUG_RE.fullmatch(slug):
-            raise ValueError(f"Unsafe or invalid fast-lane slug: {free_text_slug!r}")
-        canonical = repo_root / "FASTLANE" / f"{slug}.md"
+            raise ValueError(f"Unsafe or invalid {label} slug: {free_text_slug!r}")
+        directory = "FASTLANE" if fastlane else "RESEARCH"
+        canonical = repo_root / directory / f"{slug}.md"
         legacy = plan_root / "FASTLANE" / f"{ident['repo']}-{slug}.md"
-        if not canonical.exists() and discover_legacy and legacy.is_file():
+        if fastlane and not canonical.exists() and discover_legacy and legacy.is_file():
             rec_repo = _extract_header_field(legacy, "Repo")
             if not rec_repo:
                 raise ValueError(f"Legacy fast-lane note {legacy} is missing 'Repo:' header; refusing ambiguous reuse")
@@ -341,7 +348,7 @@ def resolve_plan_path(
                 "identity": ident,
             }
         return {
-            "kind": "forge-free-text",
+            "kind": "forge-free-text" if fastlane else "forge-research",
             "lane": lane,
             "path": str(canonical),
             "canonical_path": str(canonical),
@@ -883,8 +890,8 @@ def main(argv: list[str] | None = None) -> int:
     p_res.add_argument("--remote", help="Git remote URL (e.g. from git remote get-url origin)")
     p_res.add_argument("--issue", help="Forge issue (#123, owner/repo#123, URL) or legacy Linear key (CUR-42)")
     p_res.add_argument("--branch", help="Resolve an existing plan directory by branch name and --remote")
-    p_res.add_argument("--lane", choices=["plan", "fastlane"], default="plan")
-    p_res.add_argument("--slug", help="Kebab-case slug for free-text fast-lane tasks")
+    p_res.add_argument("--lane", choices=["plan", "fastlane", "research"], default="plan")
+    p_res.add_argument("--slug", help="Kebab-case slug for free-text fast-lane tasks or research reports")
     p_res.add_argument("--plan-root", type=pathlib.Path, help="Override <plan-root>")
     p_res.add_argument("--no-legacy", action="store_true", help="Disable read-only legacy flat plan discovery")
 
@@ -893,6 +900,8 @@ def main(argv: list[str] | None = None) -> int:
     if args.cmd == "resolve-plan":
         try:
             root = args.plan_root or resolve_plan_root()
+            if args.lane == "research" and args.branch is not None:
+                raise ValueError("--branch is unavailable with --lane research")
             if args.branch and not args.issue and not args.slug:
                 if not args.remote:
                     raise ValueError("Branch-based plan resolution requires --remote")

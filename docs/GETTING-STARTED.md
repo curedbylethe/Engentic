@@ -117,8 +117,15 @@ You can ask any harness in plain language. Example questions follow.
 - Where do Git and Mercurial differ in how they detect renames?
 - Would SQLite's approach to incremental vacuum fit this project's storage model?
 
-Findings go in the conversation by default. Markdown reports and visualizations
-are optional. The skill keeps repositories read-only and requires explicit
+Findings go in the conversation by default. To save findings for a target
+repository before issue intake, use the canonical plan namespace's
+`RESEARCH/<kebab-slug>.md` path. For an existing issue, save `RESEARCH.md` in
+its plan directory. Without a target, choose a path if you want a report.
+See the [artifact rules](../contracts/WORKFLOW.md#9-research-optional) for path
+resolution and existing report handling.
+
+Markdown reports and visualizations are optional. The skill keeps
+repositories read-only and requires explicit
 authorization for any behavioral experiment. It checks source authorization,
 revision, and licensing before recommending reuse. The methodology supports
 independently written recommendations. Formal clean-room compliance is outside

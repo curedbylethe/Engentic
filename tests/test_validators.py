@@ -195,6 +195,39 @@ class TestValidateWorkflow(unittest.TestCase):
             lin = vw.resolve_plan_path(root, issue_ref="CUR-42")
             self.assertEqual(lin["path"], str(root / "PR-CUR-42"))
 
+    def test_research_report_path_reuses_canonical_repository_identity(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = pathlib.Path(td)
+            remote = "git@github.com:curedbylethe/cmux.git"
+            legacy = root / "FASTLANE" / "cmux-retry-policy.md"
+            legacy.parent.mkdir()
+            legacy.write_text(f"Repo: {remote}\n", encoding="utf-8")
+            options = {"remote_url": remote, "free_text_slug": "retry-policy"}
+
+            result = vw.resolve_plan_path(root, lane="research", **options)
+
+            expected = root / "github.com" / "curedbylethe" / "cmux" / "RESEARCH" / "retry-policy.md"
+            self.assertEqual(result["path"], str(expected))
+            self.assertEqual(result["canonical_path"], str(expected))
+            self.assertEqual(result["kind"], "forge-research")
+            self.assertEqual(result["lane"], "research")
+            self.assertEqual(result["source"], "canonical")
+            self.assertEqual(result["identity"]["canonical_id"], "github.com/curedbylethe/cmux")
+            self.assertFalse(expected.parent.exists())
+
+            for overrides in (
+                {"free_text_slug": "../x"},
+                {"free_text_slug": "Retry-policy"},
+                {"free_text_slug": None},
+                {"remote_url": None},
+                {"remote_url": "not-a-remote"},
+            ):
+                with self.subTest(overrides=overrides), self.assertRaises(ValueError):
+                    vw.resolve_plan_path(root, lane="research", **(options | overrides))
+            for issue_ref in ("#42", "CUR-42"):
+                with self.subTest(issue_ref=issue_ref), self.assertRaisesRegex(ValueError, r"PR-<N>/RESEARCH\.md"):
+                    vw.resolve_plan_path(root, issue_ref=issue_ref, lane="research", **options)
+
     def test_plan_identity_rejects_malformed_and_traversal_inputs(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             root = pathlib.Path(td)
