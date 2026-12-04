@@ -506,17 +506,37 @@ def _discover_package_json(
     if data.get("workspaces"):
         _register_ecosystem(ecosystems, "javascript", eco_root, rel_posix, marker="workspaces")
 
+    raw_pm = data.get("packageManager")
+    declared_pm: str | None = None
+    if isinstance(raw_pm, str):
+        pm_name = raw_pm.strip().split("@", 1)[0].lower()
+        if pm_name in {"npm", "pnpm", "yarn"}:
+            declared_pm = pm_name
+
     scripts = data.get("scripts")
     if isinstance(scripts, dict):
+        matched_any = False
+        mgr = declared_pm or "npm"
         for script_key in ("test", "build", "lint"):
             val = scripts.get(script_key)
             if isinstance(val, str) and val.strip():
-                cmd = "npm test" if script_key == "test" else f"npm run {script_key}"
+                matched_any = True
+                if script_key == "test":
+                    cmd = f"{mgr} test"
+                elif mgr == "yarn":
+                    cmd = f"yarn {script_key}"
+                else:
+                    cmd = f"{mgr} run {script_key}"
                 verification.append({
                     "command": cmd,
                     "source": f"{rel_posix}:scripts.{script_key}",
                     "confidence": "candidate",
                 })
+        if matched_any and declared_pm is None:
+            unknowns.append({
+                "id": "js-package-manager",
+                "detail": f"No supported packageManager declared in {rel_posix}; confirm package manager before running scripts.",
+            })
 
 
 def _discover_pyproject_toml(
