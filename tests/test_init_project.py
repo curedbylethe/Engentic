@@ -94,7 +94,7 @@ class TestInitProjectDiscovery(unittest.TestCase):
             data = json.loads(proc.stdout)
             self.assertEqual(ip.validate_proposal(data), [])
             self.assertEqual(data["schema_version"], 1)
-            self.assertEqual(data["status"], "discovered")
+            self.assertEqual(data["status"], "proposed")
             self.assertEqual(data["identity"]["forge"], "github")
             self.assertEqual(data["identity"]["canonical_id"], "github.com/acme/web-app")
             self.assertTrue(data["facts"]["is_git"])
@@ -117,8 +117,13 @@ class TestInitProjectDiscovery(unittest.TestCase):
             prefixes = [p["prefix"] for p in data["candidates"]["branch_prefixes"]]
             self.assertEqual(prefixes, ["feat/", "fix/", "docs/"])
             self.assertEqual(data["candidates"]["commit_style"]["value"], "Conventional Commits")
-            self.assertIsNone(data["overlay"])
-            self.assertIsNone(data["proposal_digest"])
+            self.assertIsInstance(data["overlay"], dict)
+            self.assertIn("## Tracker\n\n- Forge: GitHub (`acme/web-app`)", data["overlay"]["text"])
+            self.assertIn("## Verification\n\n- Fast loop: `npm test`", data["overlay"]["text"])
+            self.assertIn("## Conventions\n\n- Branch prefixes: `feat/`, `fix/`, `docs/`\n- Commit style: Conventional Commits", data["overlay"]["text"])
+            self.assertNotIn("- Gate:", data["overlay"]["text"])
+            self.assertIsInstance(data["proposal_digest"], str)
+            self.assertEqual(len(data["proposal_digest"]), 64)
 
     def test_python_pyproject(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -372,6 +377,207 @@ class TestInitProjectDiscovery(unittest.TestCase):
             bad_ver = json.loads(json.dumps(good))
             bad_ver["schema_version"] = 2
             self.assertTrue(ip.validate_proposal(bad_ver))
+
+
+class TestInitProjectOverlayRendering(unittest.TestCase):
+    def test_byte_determinism_across_runs(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            _init_git_repo(root, "https://github.com/acme/det.git")
+            (root / "package.json").write_text(
+                json.dumps({"name": "det", "scripts": {"test": "vitest run"}}),
+                encoding="utf-8",
+            )
+            (root / "CONTRIBUTING.md").write_text(
+                "Branches: docs/, feat/, fix/. Use Conventional Commits.\n",
+                encoding="utf-8",
+            )
+
+            first = ip.build_proposal(root)
+            second = ip.build_proposal(root)
+            self.assertEqual(first["overlay"]["text"].encode("utf-8"), second["overlay"]["text"].encode("utf-8"))
+            self.assertEqual(first["overlay"]["sha256"], second["overlay"]["sha256"])
+            self.assertEqual(first["proposal_digest"], second["proposal_digest"])
+            self.assertEqual(ip.render_overlay(first), ip.render_overlay(second))
+
+            proc1 = _run_cli(root)
+            proc2 = _run_cli(root)
+            self.assertEqual(proc1.returncode, 0, proc1.stderr)
+            self.assertEqual(proc2.returncode, 0, proc2.stderr)
+            self.assertEqual(proc1.stdout.encode("utf-8"), proc2.stdout.encode("utf-8"))
+
+    def test_js_fixture_renders_tracker_and_verification_only(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            _init_git_repo(root, "https://github.com/acme/js-only.git")
+            (root / "package.json").write_text(
+                json.dumps({"name": "js-only", "scripts": {"test": "node --test"}}),
+                encoding="utf-8",
+            )
+
+            data = ip.build_proposal(root)
+            self.assertEqual(ip.validate_proposal(data), [])
+            self.assertEqual(data["status"], "proposed")
+            text = data["overlay"]["text"]
+            expected = (
+                "## Tracker\n\n"
+                "- Forge: GitHub (`acme/js-only`)\n\n"
+                "## Verification\n\n"
+                "- Gate: `npm test`\n"
+            )
+            self.assertEqual(text, expected)
+            self.assertFalse(text.startswith("# "))
+            self.assertNotIn("\r", text)
+            self.assertTrue(text.endswith("\n"))
+            self.assertFalse(text.endswith("\n\n"))
+            for forbidden in (
+                "## Escalate",
+                "## Review rules",
+                "## Docs",
+                "## Design",
+                "## Conventions",
+                "## Outward actions",
+                "## Performance",
+                "Labels:",
+                "Priority mapping:",
+            ):
+                self.assertNotIn(forbidden, text)
+            self.assertFalse((root / ".agents" / "workflow.md").exists())
+
+    def test_python_only_without_test_declaration(self):
+        # With GitHub remote: Tracker only.
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            _init_git_repo(root, "https://github.com/acme/py-bare.git")
+            (root / "pyproject.toml").write_text('[project]\nname = "py-bare"\n', encoding="utf-8")
+
+            data = ip.build_proposal(root)
+            self.assertEqual(ip.validate_proposal(data), [])
+            self.assertEqual(data["status"], "proposed")
+            self.assertEqual(
+                data["overlay"]["text"],
+                "## Tracker\n\n- Forge: GitHub (`acme/py-bare`)\n",
+            )
+
+        # Without git remote: no-overlay-needed.
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            (root / "pyproject.toml").write_text('[project]\nname = "py-bare"\n', encoding="utf-8")
+
+            data = ip.build_proposal(root)
+            self.assertEqual(ip.validate_proposal(data), [])
+            self.assertEqual(data["status"], "no-overlay-needed")
+            self.assertIsNone(data["overlay"])
+            self.assertIsInstance(data["proposal_digest"], str)
+            self.assertEqual(len(data["proposal_digest"]), 64)
+
+    def test_competing_verification_candidates_omit_gate_and_record_conflict(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            _init_git_repo(root, "https://github.com/acme/multi-cmd.git")
+            (root / "package.json").write_text(
+                json.dumps({
+                    "name": "multi-cmd",
+                    "scripts": {"test": "vitest run", "lint": "eslint ."},
+                }),
+                encoding="utf-8",
+            )
+
+            data = ip.build_proposal(root)
+            self.assertEqual(ip.validate_proposal(data), [])
+            conflict_ids = [c["id"] for c in data["conflicts"]]
+            self.assertIn("competing-verification-candidates", conflict_ids)
+            conflict = next(c for c in data["conflicts"] if c["id"] == "competing-verification-candidates")
+            self.assertEqual(conflict["evidence"], ["package.json"])
+
+            text = data["overlay"]["text"]
+            self.assertNotIn("- Gate:", text)
+            self.assertIn("## Verification\n\n- Fast loop: `npm test`", text)
+
+        # Two competing task-runner targets with no fast-loop candidate omit Verification completely.
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            (root / "Makefile").write_text("test:\n\t@true\nlint:\n\t@true\n", encoding="utf-8")
+            data = ip.build_proposal(root)
+            self.assertEqual(ip.validate_proposal(data), [])
+            conflict_ids = [c["id"] for c in data["conflicts"]]
+            self.assertIn("competing-verification-candidates", conflict_ids)
+            self.assertEqual(data["status"], "no-overlay-needed")
+            self.assertIsNone(data["overlay"])
+
+    def test_gitea_and_outside_gate_benchmark_rendering(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            _init_git_repo(root, "https://git.internal.example/team/svc.git")
+            agents_dir = root / ".agents"
+            agents_dir.mkdir()
+            (agents_dir / "workflow.md").write_text(
+                "## Tracker\n\n- Forge: Gitea (team/svc)\n",
+                encoding="utf-8",
+            )
+            (root / "Cargo.toml").write_text('[package]\nname = "svc"\nversion = "0.1.0"\n', encoding="utf-8")
+            wf_dir = root / ".gitea" / "workflows"
+            wf_dir.mkdir(parents=True)
+            (wf_dir / "bench.yml").write_text("steps:\n  - run: cargo bench\n", encoding="utf-8")
+
+            data = ip.build_proposal(root)
+            self.assertEqual(ip.validate_proposal(data), [])
+            conflict_ids = [c["id"] for c in data["conflicts"]]
+            self.assertNotIn("competing-verification-candidates", conflict_ids)
+            expected = (
+                "## Tracker\n\n"
+                "- Forge: Gitea (`https://git.internal.example/team/svc`)\n\n"
+                "## Verification\n\n"
+                "- Gate: `cargo test`\n"
+                "- Outside gate: `cargo bench`\n"
+            )
+            self.assertEqual(data["overlay"]["text"], expected)
+
+    def test_digests_change_on_overlay_byte_or_evidence_hash_change(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            _init_git_repo(root, "https://github.com/acme/digests.git")
+            (root / "package.json").write_text(
+                json.dumps({"name": "digests", "scripts": {"test": "node --test"}}),
+                encoding="utf-8",
+            )
+
+            base = ip.build_proposal(root)
+            self.assertEqual(ip.validate_proposal(base), [])
+
+            # Change one rendered byte in overlay.text.
+            mod_overlay = json.loads(json.dumps(base))
+            mod_overlay["overlay"]["text"] = mod_overlay["overlay"]["text"].replace("npm test", "npm tesT")
+            d_overlay = ip.compute_digests(mod_overlay)
+            self.assertNotEqual(d_overlay["overlay_sha256"], base["overlay"]["sha256"])
+            self.assertNotEqual(d_overlay["proposal_digest"], base["proposal_digest"])
+            # Stale sha256 fails validation.
+            self.assertTrue(ip.validate_proposal(mod_overlay))
+
+            # Change one evidence sha256.
+            mod_ev = json.loads(json.dumps(base))
+            old_sha = mod_ev["evidence"][0]["sha256"]
+            flipped = ("0" if old_sha[0] != "0" else "1") + old_sha[1:]
+            mod_ev["evidence"][0]["sha256"] = flipped
+            d_ev = ip.compute_digests(mod_ev)
+            self.assertEqual(d_ev["overlay_sha256"], base["overlay"]["sha256"])
+            self.assertNotEqual(d_ev["proposal_digest"], base["proposal_digest"])
+            # Stale proposal_digest fails validation.
+            self.assertTrue(ip.validate_proposal(mod_ev))
+
+    def test_empty_non_git_directory_no_overlay_needed_exits_zero(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            proc = _run_cli(root)
+            self.assertEqual(proc.returncode, 0, proc.stderr)
+            self.assertEqual(proc.stderr, "")
+            data = json.loads(proc.stdout)
+            self.assertEqual(ip.validate_proposal(data), [])
+            self.assertEqual(data["status"], "no-overlay-needed")
+            self.assertIsNone(data["overlay"])
+            self.assertIsInstance(data["proposal_digest"], str)
+            self.assertEqual(len(data["proposal_digest"]), 64)
+            self.assertFalse((root / ".agents").exists())
 
 
 if __name__ == "__main__":

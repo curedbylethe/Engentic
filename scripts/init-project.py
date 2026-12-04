@@ -63,9 +63,13 @@ CI_WORKFLOW_DIRS = frozenset({
 
 VALID_FORGES = frozenset({"github", "gitea", "unknown"})
 VALID_LANGUAGES = frozenset({"javascript", "python", "rust", "go"})
-VALID_STATUSES = frozenset({"discovered", "no-overlay-needed", "proposed"})
+VALID_STATUSES = frozenset({"no-overlay-needed", "proposed"})
+
+BRANCH_PREFIX_ORDER = ("feat/", "fix/", "chore/", "refactor/", "docs/", "test/")
+FAST_LOOP_COMMANDS = frozenset({"pytest", "cargo test", "go test ./..."})
 
 CI_RUN_RE = re.compile(r"^\s*(?:-\s+)?run:\s*(.+)$")
+BENCHMARK_CMD_RE = re.compile(r"\b(?:bench|benchmark)\b", re.IGNORECASE)
 BRANCH_PREFIX_RE = re.compile(r"\b(feat/|fix/|chore/|refactor/|docs/|test/)")
 CONVENTIONAL_COMMITS_RE = re.compile(r"Conventional Commits")
 GO_MODULE_RE = re.compile(r"^\s*module\s+\S+")
@@ -624,6 +628,144 @@ def _discover_doc(
     return commit_style
 
 
+def _source_relpath(source: str) -> str:
+    return source.split(":", 1)[0]
+
+
+def _is_fast_loop_candidate(item: dict[str, Any]) -> bool:
+    cmd = item.get("command", "")
+    source = item.get("source", "")
+    if not isinstance(cmd, str) or not isinstance(source, str):
+        return False
+    if source.endswith(":scripts.test") or source.endswith(":tool.pytest.ini_options"):
+        return True
+    return cmd in FAST_LOOP_COMMANDS
+
+
+def _is_outside_gate_candidate(item: dict[str, Any]) -> bool:
+    cmd = item.get("command", "")
+    if not isinstance(cmd, str):
+        return False
+    return bool(BENCHMARK_CMD_RE.search(cmd))
+
+
+def _classify_verification_candidates(
+    verification: list[dict[str, Any]],
+) -> tuple[list[str], list[str], list[str], list[str]]:
+    """Classify verification candidates into (gate_cmds, fast_loop_cmds, outside_gate_cmds, gate_evidence)."""
+    gate_cmds: list[str] = []
+    seen_gate: set[str] = set()
+    gate_evidence: set[str] = set()
+    fast_loop_cmds: list[str] = []
+    seen_fast: set[str] = set()
+    outside_gate_cmds: list[str] = []
+    seen_outside: set[str] = set()
+
+    for item in verification:
+        if not isinstance(item, dict):
+            continue
+        cmd = item.get("command")
+        source = item.get("source")
+        if not isinstance(cmd, str) or not cmd or not isinstance(source, str) or not source:
+            continue
+
+        if _is_outside_gate_candidate(item):
+            if cmd not in seen_outside:
+                seen_outside.add(cmd)
+                outside_gate_cmds.append(cmd)
+            continue
+
+        if cmd not in seen_gate:
+            seen_gate.add(cmd)
+            gate_cmds.append(cmd)
+        rel = _source_relpath(source)
+        if _is_safe_rel_posix(rel):
+            gate_evidence.add(rel)
+
+        if _is_fast_loop_candidate(item) and cmd not in seen_fast:
+            seen_fast.add(cmd)
+            fast_loop_cmds.append(cmd)
+
+    return gate_cmds, fast_loop_cmds, sorted(outside_gate_cmds), sorted(gate_evidence)
+
+
+def render_overlay(proposal: dict[str, Any]) -> str | None:
+    """Render minimal deterministic `.agents/workflow.md` overlay from a proposal, or None."""
+    sections: list[str] = []
+
+    # 1. Tracker
+    identity = proposal.get("identity") or {}
+    forge = identity.get("forge", "unknown")
+    host = identity.get("host", "")
+    owner = identity.get("owner", "")
+    repo = identity.get("repo", "")
+    if forge == "github" and owner and repo:
+        sections.append(f"## Tracker\n\n- Forge: GitHub (`{owner}/{repo}`)")
+    elif forge == "gitea" and host and owner and repo:
+        sections.append(f"## Tracker\n\n- Forge: Gitea (`https://{host}/{owner}/{repo}`)")
+
+    # 2. Verification (omit Performance per G4; omit Escalate/Review rules/Docs/Design/Outward actions)
+    candidates = proposal.get("candidates") or {}
+    verification = candidates.get("verification") or []
+    gate_cmds, fast_loop_cmds, outside_gate_cmds, _ = _classify_verification_candidates(verification)
+
+    verif_lines: list[str] = []
+    gate_cmd = gate_cmds[0] if len(gate_cmds) == 1 else None
+    if gate_cmd:
+        verif_lines.append(f"- Gate: `{gate_cmd}`")
+    if len(fast_loop_cmds) == 1 and fast_loop_cmds[0] != gate_cmd:
+        verif_lines.append(f"- Fast loop: `{fast_loop_cmds[0]}`")
+    if outside_gate_cmds:
+        formatted_outside = ", ".join(f"`{cmd}`" for cmd in outside_gate_cmds)
+        verif_lines.append(f"- Outside gate: {formatted_outside}")
+    if verif_lines:
+        sections.append("## Verification\n\n" + "\n".join(verif_lines))
+
+    # 7. Conventions (Escalate, Review rules, Docs, Design omitted: no discoverable evidence)
+    conv_lines: list[str] = []
+    raw_prefixes = candidates.get("branch_prefixes") or []
+    prefix_set = {
+        item["prefix"]
+        for item in raw_prefixes
+        if isinstance(item, dict) and isinstance(item.get("prefix"), str) and item["prefix"]
+    }
+    if prefix_set:
+        ordered = [p for p in BRANCH_PREFIX_ORDER if p in prefix_set]
+        extras = sorted(p for p in prefix_set if p not in BRANCH_PREFIX_ORDER)
+        formatted_prefixes = ", ".join(f"`{p}`" for p in ordered + extras)
+        conv_lines.append(f"- Branch prefixes: {formatted_prefixes}")
+
+    commit_style = candidates.get("commit_style")
+    if isinstance(commit_style, dict) and commit_style.get("value") == "Conventional Commits":
+        conv_lines.append("- Commit style: Conventional Commits")
+
+    if conv_lines:
+        sections.append("## Conventions\n\n" + "\n".join(conv_lines))
+
+    if not sections:
+        return None
+    return "\n\n".join(sections).replace("\r\n", "\n") + "\n"
+
+
+def compute_digests(proposal: dict[str, Any]) -> dict[str, str | None]:
+    """Compute SHA-256 digests for overlay text and canonical proposal JSON."""
+    overlay = proposal.get("overlay")
+    overlay_sha256: str | None = None
+    if isinstance(overlay, dict) and isinstance(overlay.get("text"), str):
+        overlay_sha256 = hashlib.sha256(overlay["text"].encode("utf-8")).hexdigest()
+
+    body = {k: v for k, v in proposal.items() if k != "proposal_digest"}
+    if isinstance(overlay, dict) and overlay_sha256 is not None:
+        body["overlay"] = {**overlay, "sha256": overlay_sha256}
+
+    canonical = json.dumps(body, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    proposal_digest = hashlib.sha256(canonical).hexdigest()
+    return {
+        "overlay_sha256": overlay_sha256,
+        "proposal_digest": proposal_digest,
+    }
+
+
 def build_proposal(root: pathlib.Path, verbose: bool = False) -> dict[str, Any]:
     """Run bounded read-only discovery on root and return a validated proposal dict."""
     resolved = root.resolve()
@@ -720,9 +862,19 @@ def build_proposal(root: pathlib.Path, verbose: bool = False) -> dict[str, Any]:
                 "evidence": eco_manifests,
             })
 
-    return {
+    gate_cmds, _, _, gate_evidence = _classify_verification_candidates(verification)
+    if len(gate_cmds) >= 2:
+        shown = ", ".join(gate_cmds[:5])
+        suffix = f" (+{len(gate_cmds) - 5} more)" if len(gate_cmds) > 5 else ""
+        conflicts.append({
+            "id": "competing-verification-candidates",
+            "detail": f"Multiple competing verification candidates detected ({shown}{suffix}); Gate omitted.",
+            "evidence": gate_evidence,
+        })
+
+    proposal: dict[str, Any] = {
         "schema_version": SCHEMA_VERSION,
-        "status": "discovered",
+        "status": "no-overlay-needed",
         "identity": identity,
         "facts": {
             "root": ".",
@@ -743,6 +895,21 @@ def build_proposal(root: pathlib.Path, verbose: bool = False) -> dict[str, Any]:
         "overlay": None,
         "proposal_digest": None,
     }
+
+    overlay_text = render_overlay(proposal)
+    if overlay_text:
+        proposal["status"] = "proposed"
+        proposal["overlay"] = {
+            "text": overlay_text,
+            "sha256": hashlib.sha256(overlay_text.encode("utf-8")).hexdigest(),
+        }
+    else:
+        proposal["status"] = "no-overlay-needed"
+        proposal["overlay"] = None
+
+    digests = compute_digests(proposal)
+    proposal["proposal_digest"] = digests["proposal_digest"]
+    return proposal
 
 
 def validate_proposal(data: Any) -> list[str]:
@@ -890,14 +1057,40 @@ def validate_proposal(data: Any) -> list[str]:
                 errors.append(f"evidence[{idx}].sha256 must be a 64-character lowercase hex digest.")
 
     overlay = data.get("overlay")
-    if overlay is not None and not isinstance(overlay, dict):
+    overlay_valid = False
+    if status == "proposed":
+        if not isinstance(overlay, dict):
+            errors.append("overlay must be an object when status is 'proposed'.")
+        else:
+            text = overlay.get("text")
+            sha = overlay.get("sha256")
+            if not isinstance(text, str) or not text:
+                errors.append("overlay.text must be a non-empty string.")
+            elif "\r" in text or not text.endswith("\n") or text.endswith("\n\n"):
+                errors.append("overlay.text must use LF newlines and end with a single trailing newline.")
+            if not isinstance(sha, str) or not SHA256_RE.fullmatch(sha):
+                errors.append("overlay.sha256 must be a 64-character lowercase hex digest.")
+            elif isinstance(text, str) and text:
+                expected_sha = hashlib.sha256(text.encode("utf-8")).hexdigest()
+                if sha != expected_sha:
+                    errors.append("overlay.sha256 does not match overlay.text.")
+                else:
+                    overlay_valid = True
+    elif status == "no-overlay-needed":
+        if overlay is not None:
+            errors.append("overlay must be null when status is 'no-overlay-needed'.")
+        else:
+            overlay_valid = True
+    elif overlay is not None and not isinstance(overlay, dict):
         errors.append("overlay must be null or an object.")
 
     proposal_digest = data.get("proposal_digest")
-    if proposal_digest is not None and (
-        not isinstance(proposal_digest, str) or not SHA256_RE.fullmatch(proposal_digest)
-    ):
-        errors.append("proposal_digest must be null or a 64-character lowercase hex digest.")
+    if not isinstance(proposal_digest, str) or not SHA256_RE.fullmatch(proposal_digest):
+        errors.append("proposal_digest must be a 64-character lowercase hex digest.")
+    elif overlay_valid:
+        expected_digest = compute_digests(data)["proposal_digest"]
+        if proposal_digest != expected_digest:
+            errors.append("proposal_digest does not match canonical proposal contents.")
 
     return errors
 
