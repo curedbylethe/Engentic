@@ -19,37 +19,42 @@ Reference observations:
 | B | `variant-v0.1.0` | `v0.1.0` install-only experience. Data comes from the measured record named above; do not re-measure it. |
 | C | `variant-v0.2.0` | `v0.2.0` command-line launcher plus project initializer. All commands are placeholders until implementation. |
 
-Condition B is the existing reference. Conditions A and C are future live
-trials. Condition A establishes the no-skills reference; C is the candidate.
+Condition B is a deterministic install-only record: `model` and
+`reasoning_effort` are `none`, and `harness_version` is `n/a`, because no live
+harness ran. Conditions A and C are live trials with real control values. The
+runner matches groups by `model` and `harness_version`, so B cannot match A or C.
+Run two separate pairings:
+
+- **Install comparison.** B against a `v0.2.0` install record captured the same
+  deterministic way, with `model: none`, `reasoning_effort: none`, and
+  `harness_version: n/a`. Compare the four install metrics only:
+  `install_wall_clock_seconds`, `manual_config_steps`,
+  `clarifications_required`, and `setup_failures`.
+- **Live comparison.** A against C with real matched controls. Compare all five
+  metrics, including `time_to_first_task_seconds`. B is an unmatchable reference
+  for live metrics: report it as a limitation, never as a baseline group.
 
 ## Controls
 
-Capture these fields for every run record. Keep every field identical across
-compared groups; only `config_id` may differ.
+Capture these fields for every run record. The matched-control rule is defined in
+`evals/README.md`; `config_id` is the only value allowed to differ.
 
 | Control | Capture method | Requirement |
 | :--- | :--- | :--- |
 | `harness` | Run-record field | Identical across compared groups. |
-| `harness_version` | Harness `--version` output | Pin the binary version; do not use `n/a` for a live trial. |
-| `model` | Run-record field | Identical model ID across compared groups. |
-| `reasoning_effort` | Run-record field | Identical effort setting across compared groups. |
+| `harness_version` | Harness `--version` output | Pin the binary version for live trials; `n/a` only in deterministic install records. |
+| `model` | Run-record field | Identical model ID across compared groups; `none` only in deterministic install records. |
+| `reasoning_effort` | Run-record field | Identical effort setting across compared groups; `none` only in deterministic install records. |
 | OS | Host identity (for example, Darwin/macOS `arm64`) | Identical across compared groups. |
 | Python version | `python3 --version` | Identical across compared groups. |
 | Repository commit | `git rev-parse HEAD` | Identical checkout commit across compared groups. |
 | `fixture_version` | Run-record field | Identical across compared groups. |
 
-Condition B's existing record lists `model` and `reasoning_effort` as `none` and
-`harness_version` as `n/a` because no live harness ran. That is why B's existing
-observations are not directly comparable to live trials without an explicit
-limitation note; do not silently treat those fields as matched controls.
-
-No pooled means. The runner groups and compares only by its control fields
-(`fixture_id`, `fixture_version`, `harness`, `harness_version`, `model`,
-`reasoning_effort`) plus `config_id`. OS, Python version, and repository commit are
-procedural controls: record them and keep them identical, but the runner does not
-enforce them, so a mismatch there silently widens the comparison. Aggregate each
-control group independently and compare only matched control groups. Do not combine
-condition results into one overall mean.
+The runner groups by `fixture_id`, `fixture_version`, `harness`,
+`harness_version`, `model`, and `reasoning_effort`, plus `config_id`. OS, Python
+version, and repository commit are procedural controls: record them and keep them
+identical, but the runner does not enforce them, so a mismatch silently widens the
+comparison.
 
 ## Metrics
 
@@ -108,20 +113,24 @@ metric values only; retain no raw logs.
 
 ## Aggregation and comparison
 
-Collect run records in JSON, then aggregate and compare with the existing
-runner:
+`--aggregate` reads run records; `--compare` reads a summary produced by
+`--aggregate`. The files are not interchangeable. The runner treats the
+`--aggregate` file as the candidate and the `--compare` file as the baseline.
 
 ```sh
-python3 evals/runner.py --aggregate evals/baselines/onboarding-runs-v0.1.0.json \
-  --compare <candidate>.json \
-  --baseline-config variant-v0.1.0 \
-  --candidate-config variant-v0.2.0
+# once: turn the v0.1.0 records into a baseline summary
+python3 evals/runner.py --aggregate evals/baselines/onboarding-runs-v0.1.0.json > <baseline-summary>.json
+
+# per comparison: candidate records to --aggregate, baseline summary to --compare
+python3 evals/runner.py --aggregate <candidate-runs>.json --compare <baseline-summary>.json \
+  --baseline-config variant-v0.1.0 --candidate-config variant-v0.2.0
 ```
 
-`<candidate>.json` stands for the candidate run records and becomes a real
-relative path once those records exist. The `--aggregate` half of the command is
-valid today against the existing records. Replace the `--compare` filename and
-candidate `config_id` when evaluating condition A.
+`<candidate-runs>.json` holds the candidate run records. For the live A–C pairing,
+aggregate A's records into the baseline summary and use
+`--baseline-config variant-a-vanilla --candidate-config variant-v0.2.0`. For the
+install B–`v0.2.0` pairing, keep the candidate's `model` and `harness_version`
+identical to B's `none` and `n/a` values, or the groups do not match.
 
 `N = 3` meets `min_repeated_runs` but stays `preliminary`: the runner flags any
 group with `n < 5` as preliminary. Report spread instead of a point estimate,
