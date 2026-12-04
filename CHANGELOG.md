@@ -16,7 +16,7 @@
 ### Fixed
 
 - Preserve user-owned launcher links. Doctor detects drift against the recorded target and retains the installation options needed for recovery.
-- Preserve CRLF line endings and blank lines around managed blocks during install and uninstall.
+- Preserve CRLF line endings in user rules and keep blank lines around middle managed blocks during install and uninstall.
 - Preserve directory contents, permissions, and link text during migration and rollback. Refuse symlinked ownership paths and leave concurrently changed destinations in place during recovery.
 - Keep unverified commands and conventions out of generated policy. Discovery respects manifest scope, package-manager evidence, scan limits, and documented repository policy.
 - Refuse stale, malformed, or foreign-checkout proposals before overlay creation. Report failures as structured refusals and keep apply and cleanup within the checked destination.
