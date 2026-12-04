@@ -138,7 +138,7 @@ the installer never edits startup files:
 export PATH="$HOME/.local/bin:$PATH"
 ```
 
-The optional user-bin link is created only by `agent-kit install --link-bin`
+The optional user-bin link is created only by `agent-kit install --apply --link-bin`
 (or `./install.sh --apply --link-bin`) and points to `<checkout>/bin/agent-kit`.
 If the checkout moves, `doctor` reports it and asks you to re-run apply from the
 active checkout, or to uninstall.
