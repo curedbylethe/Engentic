@@ -474,10 +474,8 @@ def strip_managed_block(existing: str) -> tuple[str, bool]:
     elif after.startswith(("\r", "\n")):
         after = after[1:]
 
-    if after:
+    if after or not before.strip():
         return before + after, True
-    if not before.strip():
-        return "", True
 
     # An appended block and its separator share the trailing blank lines.
     prefix = before.rstrip("\r\n")
@@ -938,7 +936,7 @@ def plan_uninstall(
             continue
         meta = ownership.get("managed_files", {}).get(str(target), {})
         created_by_us = bool(meta.get("created_by_agent_kit", False))
-        delete_file = (remaining == "" and created_by_us)
+        delete_file = created_by_us and not remaining.strip()
         file_actions.append({
             "harness": harness,
             "target": str(target),
