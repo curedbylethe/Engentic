@@ -145,7 +145,10 @@ The body, in this order:
 
 ```
 ## Reported
-<the user's description, verbatim, in a blockquote>
+<a self-contained engineering description of what the user reported: rewrite
+ their words, however informal or fragmentary, so the intent, scope and meaning
+ survive without the original phrasing; add no fact they did not report and
+ widen no requirement>
 
 ## Symptom
 <one sentence: what goes wrong or what is missing>
@@ -199,8 +202,11 @@ End with one line: the user can now run `/plan-from-issue #N` to plan it.
 ## Do not
 
 - Modify the repository, create a branch, or write production code.
-- Paraphrase the user's report in `## Reported` — it is verbatim so it can be
-  checked later.
+- Copy the user's report raw into `## Reported` or quote it. Rewrite it as a
+  self-contained description, and keep every claim traceable to what the user
+  said.
+- Introduce assumptions the user did not report, or silently expand the
+  requirement beyond what they asked for.
 - Guess at the reason if the codebase does not support the guess.
   `unknown — needs triage` is a legitimate answer.
 - Invent labels, priority mappings, or conventions the repository has not
