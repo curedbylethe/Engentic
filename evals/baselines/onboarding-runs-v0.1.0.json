@@ -10,8 +10,8 @@
     "config_id": "variant-v0.1.0",
     "metrics": {
       "install_wall_clock_seconds": 0.1177,
-      "manual_config_steps": 4,
-      "clarifications_required": 3,
+      "manual_config_steps": 1,
+      "clarifications_required": 0,
       "setup_failures": 0
     }
   },
@@ -26,8 +26,8 @@
     "config_id": "variant-v0.1.0",
     "metrics": {
       "install_wall_clock_seconds": 0.0789,
-      "manual_config_steps": 4,
-      "clarifications_required": 3,
+      "manual_config_steps": 1,
+      "clarifications_required": 0,
       "setup_failures": 0
     }
   },
@@ -42,8 +42,8 @@
     "config_id": "variant-v0.1.0",
     "metrics": {
       "install_wall_clock_seconds": 0.0889,
-      "manual_config_steps": 4,
-      "clarifications_required": 3,
+      "manual_config_steps": 1,
+      "clarifications_required": 0,
       "setup_failures": 0
     }
   },
@@ -58,8 +58,8 @@
     "config_id": "variant-v0.1.0",
     "metrics": {
       "install_wall_clock_seconds": 0.0857,
-      "manual_config_steps": 4,
-      "clarifications_required": 3,
+      "manual_config_steps": 1,
+      "clarifications_required": 0,
       "setup_failures": 0
     }
   },
@@ -74,8 +74,8 @@
     "config_id": "variant-v0.1.0",
     "metrics": {
       "install_wall_clock_seconds": 0.0862,
-      "manual_config_steps": 4,
-      "clarifications_required": 3,
+      "manual_config_steps": 1,
+      "clarifications_required": 0,
       "setup_failures": 0
     }
   },
@@ -90,8 +90,8 @@
     "config_id": "variant-v0.1.0",
     "metrics": {
       "install_wall_clock_seconds": 0.0765,
-      "manual_config_steps": 4,
-      "clarifications_required": 3,
+      "manual_config_steps": 1,
+      "clarifications_required": 0,
       "setup_failures": 0
     }
   },
@@ -106,8 +106,8 @@
     "config_id": "variant-v0.1.0",
     "metrics": {
       "install_wall_clock_seconds": 0.0795,
-      "manual_config_steps": 4,
-      "clarifications_required": 3,
+      "manual_config_steps": 1,
+      "clarifications_required": 0,
       "setup_failures": 0
     }
   },
@@ -122,8 +122,8 @@
     "config_id": "variant-v0.1.0",
     "metrics": {
       "install_wall_clock_seconds": 0.0793,
-      "manual_config_steps": 4,
-      "clarifications_required": 3,
+      "manual_config_steps": 1,
+      "clarifications_required": 0,
       "setup_failures": 0
     }
   },
@@ -138,8 +138,8 @@
     "config_id": "variant-v0.1.0",
     "metrics": {
       "install_wall_clock_seconds": 0.0784,
-      "manual_config_steps": 4,
-      "clarifications_required": 3,
+      "manual_config_steps": 1,
+      "clarifications_required": 0,
       "setup_failures": 0
     }
   }

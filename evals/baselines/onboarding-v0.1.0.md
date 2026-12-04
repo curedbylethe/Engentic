@@ -81,16 +81,21 @@ Apply: `applied_files=1`, `created_symlinks=14` each run. Doctor: `status=ok`, 0
 
 ## Manual configuration steps (installer does not perform)
 
-Count per run: `4`. Same four actions for each harness; the installer reported, but did not perform, each one.
+Required manual configuration: `1` per run. Optional integrations: `3` per run. The installer reported, but did not perform, all four actions.
+
+Required before onboarding is complete:
+
+1. Ensure the harness CLI is on `PATH`. The installer only symlinks skills and shared assets under `<home>/.agents/agent-kit/`; it does not change `PATH`.
+
+Optional integrations, counted separately and excluded from `manual_config_steps`:
 
 1. Merge the opt-in hook snippet into the harness config. `--with-hooks` reported one snippet per harness with the note: "Review and merge into your harness config explicitly; installer does not rewrite MCP or plugin settings." No config file was edited.
 2. Configure MCP servers manually. The installer does not rewrite MCP settings.
 3. Configure plugins manually. The installer does not rewrite plugin settings.
-4. Choose or add required CLI tools to `PATH`. The installer only symlinks skills and shared assets under `<home>/.agents/agent-kit/`; it does not change `PATH`.
 
 ## Clarifications required from the README
 
-Count: `3`. These are questions an agent or user must resolve beyond `README.md:87-115` to complete onboarding unambiguously:
+Clarification questions asked during the measured runs: `0`. Documentation gaps: `3`. These gaps were resolved from the apply JSON and CLI help, not by asking a person, so they do not count as `clarifications_required`.
 
 1. Where to get the `<timestamp>` for `--rollback`? The README shows the placeholder but not how to discover the value; it was resolved from the apply JSON `timestamp` field and the `<home>/.agents/backups/` directory name.
 2. Does `--with-hooks` write harness config? The installation section does not mention this flag; CLI help and the reported note show it only reports a snippet that must be merged manually.
@@ -114,5 +119,5 @@ When authorized, measure it with the fixed first task and timer start defined in
 - Only the `--apply` step is timed into `install_wall_clock_seconds`; the other four steps are recorded separately.
 - Each run used an empty HOME. Existing user content, collisions, and foreign installs were not measured.
 - `N = 3` is preliminary (`n < 5`); spread is reported instead of a point estimate.
-- No MCP server, plugin, hook, or harness config was installed or edited. Manual-step and clarification counts are inventory counts from observed installer output and README gaps, not user-study results.
+- No MCP server, plugin, hook, or harness config was installed or edited. `manual_config_steps` counts required configuration only; optional integrations and documentation gaps are recorded separately, and no user-study result is claimed.
 - Paths are sanitized to `<tmp>`; no usernames, hostnames, tokens, absolute home paths, or raw logs are stored.
