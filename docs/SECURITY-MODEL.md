@@ -40,3 +40,9 @@ Locally stored session transcripts (`.jsonl`, `.sqlite`, and agent logs) **leave
 2. **No network, no model, no project script execution:** Discovery executes only `git` (`rev-parse`, `remote get-url`). It never contacts the network, never invokes a model, never executes project scripts, and never validates CI workflows.
 3. **Credential redaction:** Canonical remote identities omit embedded credentials, and unparseable remote URLs are never echoed in proposal output or diagnostics.
 4. **Create-only atomic apply:** `--apply` never overwrites an existing `.agents/workflow.md`. Before writing the exact reviewed `overlay.text` bytes via an atomic hard-link, it verifies `proposal_digest` and `overlay.sha256`, re-checks current git origin identity and evidence file SHA-256 freshness, and refuses symlinked or non-directory `.agents` paths.
+
+## 4. External Source Research
+
+[Source research](../contracts/SOURCE-RESEARCH.md) treats external repositories as untrusted data. Reading grants no execution right. Builds, setup scripts, dependencies, hooks, and binaries never execute automatically. Behavioral checks require explicit authorization and isolated scratch space. Research stays at the source and observable-behavior level.
+
+Record source authorization, revision, and license before recommending reuse. Keep secrets and private source out of reports. Research leaves repositories, branches, and global configuration untouched. Harness permissions and OS isolation enforce execution limits.
