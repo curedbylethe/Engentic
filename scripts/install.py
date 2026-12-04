@@ -14,6 +14,7 @@ import importlib.util
 import json
 import os
 import pathlib
+import shlex
 import shutil
 import sys
 from typing import Any
@@ -551,7 +552,8 @@ def run_doctor(
             meta.get("kind") == "bin" for meta in ownership.get("managed_symlinks", {}).values()
         )
         reinstall = (
-            f"./install.sh --apply{' --link-bin' if bin_linked else ''} --home {home}"
+            f"./install.sh --apply{' --link-bin' if bin_linked else ''} "
+            f"--home {shlex.quote(str(home))}"
         )
         checks.append({
             "severity": "FAIL",
