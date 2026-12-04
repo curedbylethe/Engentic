@@ -164,6 +164,14 @@ class TestCli(unittest.TestCase):
                 ["git", "init", "-q"], cwd=root, capture_output=True, text=True, check=False
             )
             self.assertEqual(git.returncode, 0, git.stderr)
+            remote = subprocess.run(
+                ["git", "remote", "add", "origin", "https://github.com/acme/demo.git"],
+                cwd=root,
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(remote.returncode, 0, remote.stderr)
             (root / "pyproject.toml").write_text(
                 '[project]\nname = "demo"\n', encoding="utf-8"
             )
