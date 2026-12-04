@@ -7,7 +7,7 @@ Local-only evaluation suite for measuring whether changes to `agent-kit` skills,
 - **Individual changes:** Run `python3 -m unittest discover -s tests -v` plus only the relevant fixtures for the modified capability (for example, `F1`–`F4` for lifecycle changes, `F5` for Aporia integration, `F6` for state auditing).
 - **Integration milestones:** Run the full 6-fixture suite (`--all`) and record both improvements and regressions against `evals/baselines/baseline-v0.md`.
 - **Matched-control discipline:** Every run record must specify `run_id`, `fixture_id`, `fixture_version`, `harness`, `harness_version`, `model`, `reasoning_effort`, `config_id` (or `skill_revision`), and finite numeric `metrics`. `evals/runner.py` never pools unlike models, harnesses, efforts, or fixture versions into a single mean; comparisons match identical control tuples while allowing `config_id` (the experimental dimension) to differ.
-- **Preliminary baseline discipline:** Three repeated fresh-session runs (`N = 3`) per condition constitute a **preliminary comparison**, not definitive statistical proof. Always report mean, min, max, spread, stdev, sample count, and limitations; keep unavailable metrics explicitly omitted/null.
+- **Preliminary baseline discipline:** Collect at least `N >= 3` repeated fresh-session runs per condition as the minimum for any comparison (`min_repeated_runs` in `evals/rubrics/default.json`). That minimum is not statistical proof: the runner flags a group `preliminary` whenever `n < 5` (`evals/runner.py:316`), so three runs still report as preliminary. Always report mean, min, max, spread, stdev, sample count, and limitations; keep unavailable metrics explicitly omitted/null.
 
 ## Run Record Format
 
@@ -53,3 +53,55 @@ python3 evals/runner.py --aggregate candidate-runs.json \
   --baseline-config variant-b-baseline \
   --candidate-config variant-c-current
 ```
+
+## Onboarding Evaluation
+
+This section defines an additive metric set for comparing the v0.2.0 CLI and project-init onboarding experience against the current baseline. It supplies vocabulary and a run-record contract only; it does not change `evals/runner.py`, fixtures, or the existing baseline, and it asserts no measured values.
+
+### Metrics
+
+All five onboarding metrics are finite numbers, and lower is better for each. Record only observed values; omit or set `null` metrics that cannot be measured (the runner skips `null` values).
+
+| Metric | Unit | Definition |
+| :--- | :--- | :--- |
+| `install_wall_clock_seconds` | seconds | Elapsed real time to install agent-kit skills and contracts into a fresh environment, from install start to successful completion. |
+| `manual_config_steps` | count | Number of manual configuration actions a user or agent must perform after automated install (for example, hand-editing config files or running extra setup commands) before onboarding is complete. |
+| `clarifications_required` | count | Number of clarification questions the agent must ask to complete onboarding unambiguously. |
+| `setup_failures` | count | Number of setup steps that fail and require a retry or manual intervention (for example, a failed command or a missing prerequisite). |
+| `time_to_first_task_seconds` | seconds | Elapsed real time from the start of onboarding to the first successful task execution in the newly configured project. |
+
+All five names are declared in `evals/rubrics/default.json` under both `metrics` and `regression_rules.lower_is_better`.
+
+### Run-record variant
+
+Reuse the existing [Run Record Format](#run-record-format) unchanged. Set `fixture_id` to `onboarding-v0.1.0` and supply the five onboarding metrics under `metrics`. The example below is a shape template: metric values are `null` placeholders and must be replaced with observed finite numbers before use.
+
+```json
+[
+  {
+    "run_id": "onboarding-codex-v0-run1",
+    "fixture_id": "onboarding-v0.1.0",
+    "fixture_version": "1.0.0",
+    "harness": "codex",
+    "harness_version": "0.1.0",
+    "model": "gpt-5",
+    "reasoning_effort": "high",
+    "config_id": "variant-v0.1.0",
+    "metrics": {
+      "install_wall_clock_seconds": null,
+      "manual_config_steps": null,
+      "clarifications_required": null,
+      "setup_failures": null,
+      "time_to_first_task_seconds": null
+    }
+  }
+]
+```
+
+Field names and control dimensions are unchanged, so `python3 evals/runner.py --aggregate ...` and `--compare ...` work on these records without modification. Apply the same matched-control discipline: never pool unlike `harness`, `model`, `reasoning_effort`, or `fixture_version` into one mean, and let `config_id` (for example, `variant-v0.1.0` versus `variant-v0.2.0`) be the only experimental difference. Collect `N >= 3` repeated runs; groups with `n < 5` still report `preliminary`.
+
+### Record storage
+
+- Sanitized Markdown summaries and JSON run records belong in `evals/baselines/`, alongside the existing `baseline-v0.md` and `environment-v0.md`.
+- Transient intermediate summaries belong in `evals/staging/` (git-ignored) and are not committed.
+- Sanitize records before storage: no raw session transcripts, usernames, or absolute home paths. Follow the privacy rules in `docs/SECURITY-MODEL.md`; natural-language excerpts and redacted error summaries are omitted by default.
