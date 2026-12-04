@@ -539,6 +539,12 @@ def _discover_cargo_toml(
         "source": rel_posix,
         "confidence": "candidate",
     })
+    if data.get("bench"):
+        verification.append({
+            "command": "cargo bench",
+            "source": f"{rel_posix}:bench",
+            "confidence": "candidate",
+        })
 
 
 def _discover_go_mod(
@@ -668,7 +674,11 @@ def _discover_doc(
 
 
 def _source_relpath(source: str) -> str:
-    return source.split(":", 1)[0]
+    last_slash = source.rfind("/")
+    last_colon = source.rfind(":")
+    if last_colon > last_slash:
+        return source[:last_colon]
+    return source
 
 
 def _is_root_manifest_source(source: str) -> bool:
@@ -713,13 +723,13 @@ def _classify_verification_candidates(
         if not isinstance(cmd, str) or not cmd or not isinstance(source, str) or not source:
             continue
 
+        if not _is_root_manifest_source(source):
+            continue
+
         if _is_outside_gate_candidate(item):
             if cmd not in seen_outside:
                 seen_outside.add(cmd)
                 outside_gate_cmds.append(cmd)
-            continue
-
-        if not _is_root_manifest_source(source):
             continue
 
         if cmd not in seen_gate:
