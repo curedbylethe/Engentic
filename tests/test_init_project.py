@@ -380,6 +380,34 @@ class TestInitProjectDiscovery(unittest.TestCase):
             bad_ver["schema_version"] = 2
             self.assertTrue(ip.validate_proposal(bad_ver))
 
+    def test_discovery_from_writable_runner_copy_writes_no_pycache(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            base = pathlib.Path(tmp)
+            runner_scripts = base / "runner" / "scripts"
+            runner_scripts.mkdir(parents=True)
+            for name in ("init-project.py", "validate-workflow.py"):
+                (runner_scripts / name).write_bytes(
+                    (REPO_ROOT / "scripts" / name).read_bytes()
+                )
+            target = base / "target"
+            target.mkdir()
+            (target / "package.json").write_text('{"name":"ro"}', encoding="utf-8")
+
+            env = {k: v for k, v in os.environ.items() if k != "PYTHONDONTWRITEBYTECODE"}
+            proc = subprocess.run(
+                [sys.executable, str(runner_scripts / "init-project.py"), "--root", str(target)],
+                capture_output=True,
+                text=True,
+                check=False,
+                env=env,
+            )
+            self.assertEqual(proc.returncode, 0, proc.stderr)
+            self.assertFalse((runner_scripts / "__pycache__").exists())
+            self.assertEqual(
+                sorted(os.listdir(runner_scripts)),
+                ["init-project.py", "validate-workflow.py"],
+            )
+
 
 class TestInitProjectOverlayRendering(unittest.TestCase):
     def test_byte_determinism_across_runs(self):
