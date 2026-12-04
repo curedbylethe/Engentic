@@ -1,9 +1,11 @@
 import importlib.util
 import os
 import pathlib
+import shutil
 import stat
 import tempfile
 import unittest
+from unittest import mock
 
 REPO = pathlib.Path(__file__).resolve().parent.parent
 
@@ -21,6 +23,85 @@ mhr = _load("measure_harness_runtime", "scripts/measure-harness-runtime.py")
 
 
 class TestSyncAdaptersAndRuntime(unittest.TestCase):
+    def test_restore_cleans_read_only_staging_directory_after_failure(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = pathlib.Path(td)
+            target = root / "skill"
+            (target / "nested").mkdir(parents=True)
+            (target / "nested/file").write_text("custom")
+            os.chmod(target / "nested", 0o500)
+            os.chmod(target, 0o500)
+            record = sa._create_private_backup_directory(target, root / "backup")
+            os.chmod(target, 0o700)
+            os.chmod(target / "nested", 0o700)
+            shutil.rmtree(target)
+            with mock.patch.object(sa.os, "replace", side_effect=OSError("failed")):
+                with self.assertRaises(OSError):
+                    sa._restore_backup_directory(record)
+            self.assertFalse(target.exists())
+            self.assertEqual(list(root.glob(".skill.*")), [])
+            self.assertEqual((root / "backup/nested/file").read_text(), "custom")
+
+    def test_rollback_restores_directory_and_rejects_replaced_link(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = pathlib.Path(td)
+            target = root / "skill"
+            target.mkdir()
+            (target / "SKILL.md").write_text("custom")
+            ts, backup, _ = sa._create_backup_dir(root / "backups")
+            record = sa._create_private_backup_directory(target, backup / "directory")
+            record["after_target"] = "managed"
+            shutil.rmtree(target)
+            target.symlink_to("other")
+            sa._write_manifest(backup / "manifest.json", {
+                "timestamp": ts, "home": str(root), "status": "completed",
+                "files": [], "symlinks": [], "directories": [record],
+            })
+            with self.assertRaises(ValueError):
+                sa.rollback_sync(root / "backups", ts)
+            target.unlink()
+            target.symlink_to("managed")
+            sa.rollback_sync(root / "backups", ts)
+            self.assertEqual((target / "SKILL.md").read_text(), "custom")
+
+    def test_directory_restore_failure_leaves_backup_intact(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = pathlib.Path(td)
+            target = root / "skill"
+            target.mkdir()
+            (target / "file").write_text("custom")
+            record = sa._create_private_backup_directory(target, root / "backup")
+            shutil.rmtree(target)
+            (root / "backup/file").unlink()
+            with self.assertRaises(OSError):
+                sa._restore_backup_directory(record)
+            self.assertFalse(target.exists())
+            self.assertTrue((root / "backup").is_dir())
+
+    def test_private_directory_backup_and_restore(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = pathlib.Path(td)
+            target = root / "skill"
+            (target / "nested").mkdir(parents=True)
+            (target / "nested" / "file").write_text("custom")
+            (target / "link").symlink_to("../../outside")
+            os.chmod(target, 0o751)
+            os.chmod(target / "nested" / "file", 0o640)
+            old_umask = os.umask(0)
+            try:
+                record = sa._create_private_backup_directory(target, root / "backup")
+            finally:
+                os.umask(old_umask)
+            self.assertEqual(stat.S_IMODE((root / "backup").stat().st_mode), 0o700)
+            self.assertEqual(stat.S_IMODE((root / "backup/nested/file").stat().st_mode), 0o600)
+            shutil.rmtree(target)
+            target.symlink_to("managed")
+            sa._restore_backup_directory(record)
+            self.assertEqual((target / "nested/file").read_text(), "custom")
+            self.assertEqual(os.readlink(target / "link"), "../../outside")
+            self.assertEqual(stat.S_IMODE(target.stat().st_mode), 0o751)
+            self.assertEqual(stat.S_IMODE((target / "nested/file").stat().st_mode), 0o640)
+
     def test_preserves_user_content_across_install_repeat_sync_and_uninstall(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             home = pathlib.Path(td)
