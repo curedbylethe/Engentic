@@ -114,8 +114,38 @@ Inspect local harness configuration read-only without changing any files:
 python3 scripts/audit-harness.py
 ```
 
+### CLI
+
+The bounded `agent-kit` CLI delegates to those same scripts; `install.sh` stays
+the bootstrap entry point. See [agent-kit CLI](docs/CLI.md) for the full command
+map, exit codes, PATH setup, and moved-checkout recovery.
+
+```sh
+agent-kit --help
+agent-kit --version
+agent-kit install --dry-run
+agent-kit uninstall --home "$HOME"
+agent-kit rollback <timestamp>
+agent-kit doctor
+agent-kit audit --json
+agent-kit validate check-skills skills/
+```
+
+To run `agent-kit` by name, add this line to your shell startup file yourself;
+the installer never edits startup files:
+
+```sh
+export PATH="$HOME/.local/bin:$PATH"
+```
+
+The optional user-bin link is created only by `agent-kit install --link-bin`
+(or `./install.sh --apply --link-bin`) and points to `<checkout>/bin/agent-kit`.
+If the checkout moves, `doctor` reports it and asks you to re-run apply from the
+active checkout, or to uninstall.
+
 ## Documentation
 
+- [agent-kit CLI](docs/CLI.md) — command map, exit codes, bootstrap, PATH setup, and moved-checkout recovery.
 - [Security Policy](SECURITY.md) — supported versions, vulnerability reporting, and filesystem/privacy guarantees.
 - [Defense-in-Depth Security Model](docs/SECURITY-MODEL.md) — guardrail bypass scenarios, harness permission precedence, and session privacy boundary.
 - [Workflow Contract](contracts/WORKFLOW.md) & [Plan Format](contracts/PLAN-FORMAT.md) — canonical lifecycle rules and plan directory specification.
