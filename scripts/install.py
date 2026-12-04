@@ -149,7 +149,7 @@ def plan_install(
                     already_linked.append(item["path"])
             elif item["path"] in owned_links:
                 recorded = owned_links[item["path"]].get("link_target")
-                if item["kind"] == "bin" and recorded == target:
+                if item["kind"] == "bin" and cur != recorded:
                     drifted_managed.append({**item, "previous_target": cur})
                 else:
                     update_symlinks.append({**item, "previous_target": cur})
