@@ -173,6 +173,7 @@ active checkout, or to uninstall.
 
 ## Documentation
 
+- [Getting started](docs/GETTING-STARTED.md) — installation, project initialization, and a first verified task.
 - [agent-kit CLI](docs/CLI.md) — command map, exit codes, bootstrap, PATH setup, and moved-checkout recovery.
 - [Security Policy](SECURITY.md) — supported versions, vulnerability reporting, and filesystem/privacy guarantees.
 - [Defense-in-Depth Security Model](docs/SECURITY-MODEL.md) — guardrail bypass scenarios, harness permission precedence, and session privacy boundary.
