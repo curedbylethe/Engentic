@@ -982,6 +982,45 @@ class TestInitProjectApply(unittest.TestCase):
         proposal_file.write_text(json.dumps(proposal, indent=2), encoding="utf-8")
         return root, proposal_file, proposal
 
+    def test_apply_refuses_undecodable_proposal(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root, proposal_file, _ = self._make_proposed_repo(pathlib.Path(tmp))
+            proposal_file.write_bytes(b"\xff")
+
+            proc = _run_cli(root, "--apply", str(proposal_file))
+            self.assertEqual(proc.returncode, 1)
+            self.assertEqual(proc.stderr, "")
+            self.assertEqual(json.loads(proc.stdout)["reason"], "parse-error")
+            self.assertFalse((root / ".agents").exists())
+
+    def test_apply_refuses_evidence_that_now_exceeds_size_limit(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root, proposal_file, _ = self._make_proposed_repo(pathlib.Path(tmp))
+            with (root / "package.json").open("ab") as evidence:
+                evidence.truncate(ip.MAX_FILE_BYTES + 1)
+
+            with mock.patch.object(ip.os, "open", wraps=os.open) as open_file:
+                result = ip.apply_proposal(proposal_file, root)
+            self.assertEqual(result["status"], "refused")
+            self.assertEqual(result["reason"], "evidence-stale")
+            open_file.assert_not_called()
+            self.assertFalse((root / ".agents").exists())
+
+    def test_apply_refuses_same_evidence_and_remote_in_a_different_checkout(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            base = pathlib.Path(tmp)
+            root, proposal_file, proposal = self._make_proposed_repo(base)
+            moved = root.rename(base / "moved")
+            moved_proposal = ip.build_proposal(moved)
+            self.assertEqual(moved_proposal["evidence"], proposal["evidence"])
+            self.assertNotEqual(moved_proposal["identity"]["checkout_id"], proposal["identity"]["checkout_id"])
+
+            proc = _run_cli(moved, "--apply", str(proposal_file))
+            self.assertEqual(proc.returncode, 1)
+            self.assertEqual(proc.stderr, "")
+            self.assertEqual(json.loads(proc.stdout)["reason"], "identity-mismatch")
+            self.assertFalse((moved / ".agents").exists())
+
     def test_apply_creates_exact_bytes_mode_0644_under_umask_0000_and_cleans_temp(self):
         with tempfile.TemporaryDirectory() as tmp:
             base = pathlib.Path(tmp)

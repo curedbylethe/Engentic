@@ -38,6 +38,207 @@ def _run_installer(*args: str) -> subprocess.CompletedProcess[str]:
 
 
 class TestInstaller(unittest.TestCase):
+    def test_invalid_migration_options_fail_before_writing(self) -> None:
+        cases = [
+            (("--migrate", "--doctor"), "--migrate requires --dry-run or --apply"),
+            (("--migrate", "--uninstall"), "--migrate requires --dry-run or --apply"),
+            (("--migrate", "--rollback", "unused"), "--migrate requires --dry-run or --apply"),
+            (("--apply", "--review-token", "unused"), "--review-token requires --migrate --apply"),
+            (("--migrate", "--dry-run", "--review-token", "unused"), "--review-token requires --migrate --apply"),
+        ]
+        with tempfile.TemporaryDirectory() as td:
+            home = pathlib.Path(td)
+            for arguments, diagnostic in cases:
+                with self.subTest(arguments=arguments):
+                    result = _run_installer("--home", str(home), *arguments)
+                    self.assertEqual(result.returncode, 1)
+                    self.assertEqual(result.stdout, "")
+                    self.assertIn(diagnostic, result.stderr)
+                    self.assertEqual(list(home.iterdir()), [])
+
+    def test_doctor_reports_missing_and_malformed_ownership_manifest(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            home = pathlib.Path(td)
+            manifest = sa.default_ownership_path(home)
+            for content, detail in (
+                (None, "Ownership manifest not found"),
+                ("{bad json", "Expecting property name"),
+            ):
+                with self.subTest(detail=detail):
+                    if content is not None:
+                        manifest.parent.mkdir(parents=True)
+                        manifest.write_text(content)
+                    result = _run_installer("--home", str(home), "--doctor")
+                    self.assertEqual(result.returncode, 1)
+                    report = json.loads(result.stdout)
+                    self.assertEqual(report["status"], "fail")
+                    self.assertEqual(len(report["checks"]), 1)
+                    self.assertEqual(report["checks"][0]["check"], "ownership-manifest")
+                    self.assertEqual(report["checks"][0]["severity"], "FAIL")
+                    self.assertIn(detail, report["checks"][0]["detail"])
+
+    def test_doctor_reports_rule_file_and_block_failures(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            home = pathlib.Path(td)
+            inst.apply_install(home, home / ".agents/backups", only=["codex"])
+            rule = home / ".codex/AGENTS.md"
+            original = rule.rename(home / "user-file")
+            for diagnostic, replacement in (
+                ("managed-rule-file", None),
+                ("managed-rule-file", original),
+                ("managed-rule-delimiters", sa.MANAGED_START + "\n"),
+                ("managed-rule-block", "# user rules\n"),
+            ):
+                with self.subTest(diagnostic=diagnostic, replacement=replacement):
+                    if isinstance(replacement, pathlib.Path):
+                        rule.symlink_to(replacement)
+                    elif replacement is not None:
+                        rule.write_text(replacement)
+                    report = inst.run_doctor(home, only=["codex"])
+                    self.assertEqual(report["status"], "fail")
+                    self.assertIn((diagnostic, "FAIL"), [(c["check"], c["severity"]) for c in report["checks"]])
+                    rule.unlink(missing_ok=True)
+
+    def test_doctor_reports_broken_assets_and_skill_integrity(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = pathlib.Path(td)
+            checkout = root / "checkout"
+            for name in ("rules", "contracts", "scripts", "schemas"):
+                shutil.copytree(REPO / name, checkout / name)
+            skill_file = checkout / "skills/quick-task/SKILL.md"
+            skill_file.parent.mkdir(parents=True)
+            shutil.copy2(REPO / "skills/quick-task/SKILL.md", skill_file)
+            home = root / "home"
+            inst.apply_install(home, home / ".agents/backups", repo_root=checkout, only=["codex"])
+            skill_file.unlink()
+            (checkout / "contracts").rename(checkout / "moved-contracts")
+
+            report = inst.run_doctor(home, repo_root=checkout, only=["codex"])
+            self.assertEqual(report["status"], "fail")
+            self.assertEqual(
+                {c["check"] for c in report["checks"] if c["severity"] == "FAIL"},
+                {"broken-managed-symlink", "skill-integrity", "shared-contracts"},
+            )
+
+    def test_doctor_warns_about_duplicate_skills_and_preserves_foreign_broken_links(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            home = pathlib.Path(td)
+            inst.apply_install(home, home / ".agents/backups", only=["codex"])
+            (home / ".codex/skills/quick-task").mkdir(parents=True)
+            broken = home / ".agents/skills/foreign-skill"
+            broken.symlink_to("missing-target")
+
+            report = inst.run_doctor(home, only=["codex"])
+            self.assertEqual(report["status"], "ok")
+            warnings = {c["check"]: c["detail"] for c in report["checks"] if c["severity"] == "WARN"}
+            self.assertIn("quick-task", warnings["duplicate-skill-discovery"])
+            self.assertIn(str(broken), warnings["foreign-broken-symlinks"])
+            self.assertEqual(os.readlink(broken), "missing-target")
+
+    def test_uninstall_refuses_bad_rule_before_mutating_owned_state(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            home = pathlib.Path(td)
+            backups = home / ".agents/backups"
+            inst.apply_install(home, backups, only=["codex"])
+            rule = home / ".codex/AGENTS.md"
+            rule.write_text(sa.MANAGED_START + "\n")
+            skill = home / ".agents/skills/quick-task"
+            link_text = os.readlink(skill)
+            manifest = sa.default_ownership_path(home)
+            ownership = manifest.read_bytes()
+            backup_names = sorted(backups.iterdir())
+
+            result = _run_installer("--home", str(home), "--uninstall", "--only", "codex")
+            self.assertEqual(result.returncode, 1)
+            self.assertIn("Uninstall preflight failed", result.stderr)
+            self.assertIn("Malformed or duplicate agent-kit delimiters", result.stderr)
+            self.assertEqual(rule.read_text(), sa.MANAGED_START + "\n")
+            self.assertEqual(os.readlink(skill), link_text)
+            self.assertEqual(manifest.read_bytes(), ownership)
+            self.assertEqual(sorted(backups.iterdir()), backup_names)
+
+    def test_rollback_preflights_backup_checksums_and_modified_rule(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            home = pathlib.Path(td)
+            backups = home / ".agents/backups"
+            inst.apply_install(home, backups, only=["claude-code"])
+            rule = home / ".codex/AGENTS.md"
+            rule.parent.mkdir(parents=True)
+            rule.write_text("# User rules\n")
+            install = inst.apply_install(home, backups, only=["codex"])
+            install_manifest = pathlib.Path(install["manifest_path"])
+            manifest_bytes = install_manifest.read_bytes()
+            backup = json.loads(manifest_bytes)
+            ownership = sa.default_ownership_path(home)
+            ownership_bytes = ownership.read_bytes()
+            installed_rule = rule.read_bytes()
+            skill = home / ".agents/skills/quick-task"
+            link_text = os.readlink(skill)
+
+            for record, label in (
+                (backup["ownership_backup"], "ownership backup "),
+                (backup["files"][0], ""),
+            ):
+                with self.subTest(backup=record["backup_file"]):
+                    backup_file = pathlib.Path(record["backup_file"])
+                    original = backup_file.read_bytes()
+                    backup_file.write_bytes(b"tampered")
+                    with self.assertRaises(ValueError) as refusal:
+                        sa.rollback_sync(backups, install["timestamp"])
+                    self.assertEqual(str(refusal.exception), f"Backup checksum mismatch for {label}{backup_file}")
+                    self.assertEqual(rule.read_bytes(), installed_rule)
+                    self.assertEqual(ownership.read_bytes(), ownership_bytes)
+                    self.assertEqual(os.readlink(skill), link_text)
+                    self.assertEqual(install_manifest.read_bytes(), manifest_bytes)
+                    backup_file.write_bytes(original)
+
+            rule.write_text("# Changed after install\n")
+            with self.assertRaisesRegex(ValueError, "was modified after install"):
+                sa.rollback_sync(backups, install["timestamp"])
+            self.assertEqual(rule.read_text(), "# Changed after install\n")
+
+            rule.unlink()
+            with self.assertRaisesRegex(ValueError, "was removed or replaced after install"):
+                sa.rollback_sync(backups, install["timestamp"])
+            self.assertFalse(rule.exists())
+            self.assertEqual(ownership.read_bytes(), ownership_bytes)
+            self.assertEqual(os.readlink(skill), link_text)
+            self.assertEqual(install_manifest.read_bytes(), manifest_bytes)
+
+    def test_migration_rollback_refuses_missing_or_invalid_directory_backup(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            home = pathlib.Path(td)
+            backups = home / ".agents/backups"
+            target = home / ".claude/skills/quick-task"
+            (target / "nested").mkdir(parents=True)
+            (target / "nested/local.txt").write_text("local data")
+            (target / "SKILL.md").write_text("# User skill")
+            token = inst.plan_migrate(home, only=["claude-code"])["review_token"]
+            install = inst.apply_install(
+                home, backups, only=["claude-code"], migrate=True, review_token=token
+            )
+            manifest_path = pathlib.Path(install["manifest_path"])
+            manifest_bytes = manifest_path.read_bytes()
+            record = json.loads(manifest_bytes)["directories"][0]
+            backup_dir = pathlib.Path(record["backup_dir"])
+            ownership = sa.default_ownership_path(home)
+            ownership_bytes = ownership.read_bytes()
+            link_text = os.readlink(target)
+
+            moved = backup_dir.rename(backup_dir.with_name("moved-backup"))
+            with self.assertRaisesRegex(ValueError, "Directory backup missing"):
+                sa.rollback_sync(backups, install["timestamp"])
+            moved.rename(backup_dir)
+
+            nested = backup_dir / "nested"
+            moved = nested.rename(nested.with_name("moved-nested"))
+            nested.symlink_to(moved)
+            with self.assertRaisesRegex(ValueError, "Invalid backup directory"):
+                sa.rollback_sync(backups, install["timestamp"])
+            self.assertEqual(os.readlink(target), link_text)
+            self.assertEqual(ownership.read_bytes(), ownership_bytes)
+            self.assertEqual(manifest_path.read_bytes(), manifest_bytes)
+
     def test_migration_rollback_restores_modes_link_text_and_ownership(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             home = pathlib.Path(td)
