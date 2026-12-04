@@ -76,10 +76,10 @@ runtime status records whether the form was run in an isolated harness:
 | :------ | :--------- | :------------- |
 | Claude Code | `/project-init` | Tested |
 | Codex | `$project-init` | Tested |
-| OpenCode | Ask the agent to use the `project-init` skill | Documented, not run |
+| OpenCode | Ask the agent to use the `project-init` skill | Tested |
 
 Installer tests check the skill link in all three harness locations. They do not
-prove runtime discovery. OpenCode still needs live verification.
+prove runtime discovery.
 
 The skill shows evidence and proposed policy separately. It asks for missing
 consequential choices and confirmation of the complete verification gate. A
