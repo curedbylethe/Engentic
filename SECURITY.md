@@ -1,0 +1,51 @@
+# Security Policy
+
+## Supported Versions
+
+`agent-kit` is currently pre-1.0 (`v0.x`). Security fixes are applied to the `main` branch and included in the next `v0.x` release. Earlier pre-release commits are not backported.
+
+| Version | Supported |
+| :--- | :--- |
+| `main` / latest `v0.1.x` | Yes |
+| Earlier pre-release commits | No |
+
+## Reporting a Vulnerability
+
+Please report security vulnerabilities privately using **GitHub Private Vulnerability Reporting** on this repository (`Security` -> `Advisories` -> `Report a vulnerability`) once enabled for public visibility.
+
+Do **not** open public GitHub issues, pull requests, or discussion threads containing exploit details, unpatched security bugs, or sensitive local data.
+
+When reporting, include:
+- The affected script, hook, adapter, or workflow contract.
+- Minimal reproduction steps (using synthetic data, never real credentials or private transcripts).
+- Expected vs. actual behavior and potential impact.
+
+Please allow reasonable time for investigation and coordinated remediation before public disclosure.
+
+## Security Model and Guarantees
+
+### 1. Defense-in-Depth Guardrails Are Not a Security Boundary
+
+Optional command-matching hooks (`hooks/one-way-door-guard.sh`, `adapters/opencode/one-way-door-guard.ts`) are ergonomic speedbumps to interrupt accidental destructive actions. They can be bypassed via wrapper scripts, git aliases, indirect shell execution, symlinks, or non-shell MCP tools.
+
+Always rely on primary enforcement layers first:
+- Native harness deny rules and approval policies.
+- OS-level sandboxing and filesystem permissions.
+- Remote Git branch protection and required CI checks.
+
+See [`docs/SECURITY-MODEL.md`](docs/SECURITY-MODEL.md) for harness-specific limitations and bypass scenarios.
+
+### 2. Installer and Filesystem Safety
+
+- **Dry-run by default:** `install.sh`, `scripts/install.py`, and `scripts/sync-adapters.py` never modify disk unless `--apply`, `--uninstall`, or `--rollback` is explicitly passed.
+- **Backup confidentiality:** Backup directories (`~/.agents/backups/<timestamp>/`) are created with owner-only `0700` permissions, and backup files, manifests, and `agent-kit-ownership.json` are stored with owner-only `0600` permissions independent of the caller's `umask`. Original file permission bits are recorded separately and restored during `--rollback`.
+- **Symlink and TOCTOU protection:** Live and dangling symlinked rule targets are refused during preflight; concurrent modifications between planning and writing abort cleanly; rollbacks enforce reverse-chronological order and SHA-256 verification.
+- **Temporary-file safety:** `scripts/export-repo-map.py` and `scripts/extract-session-signals.py` use exclusive `tempfile.mkstemp` creation (`0600`), refuse symlink targets, and clean up temporary files on failure. Explicit `--output` overwrites in `export-repo-map.py` require `--force`.
+
+### 3. Session-Data Privacy Boundary
+
+Raw local agent session transcripts (`.jsonl`, `.sqlite`) may contain secrets, private paths, or proprietary code and leave the machine the moment a hosted model reads them:
+
+- `scripts/extract-session-signals.py` runs completely offline and emits bounded structural counts only by default (excerpts require explicit `--include-excerpts`).
+- Managed private staging directories (`evals/staging/`) use `0700` permissions and staged digests/manifests use `0600` permissions.
+- Automated redaction is defense in depth, **not** a guarantee against disclosure. Every staged digest requires manual review and SHA-256-bound approval in a separate `<digest>.approval.json` manifest before hosted-model access.

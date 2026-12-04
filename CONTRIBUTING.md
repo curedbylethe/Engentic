@@ -1,0 +1,76 @@
+# Contributing to `agent-kit`
+
+Thank you for your interest in contributing to `agent-kit`. Contributions are proportionate to an early-stage open-source developer tool: keep changes small, verifiable, and aligned with the repository's zero-dependency architecture.
+
+## Development Environment
+
+- **Python:** 3.11+ (standard library only; CI tests Python 3.11 and 3.12).
+- **OS:** POSIX environment supporting symlinks (macOS or Linux).
+- **Tools:** `git` (required), `gh` CLI (optional, for GitHub issue/PR workflows).
+
+## Repository Structure and Architectural Boundaries
+
+- `contracts/` — Canonical workflow contracts (`WORKFLOW.md`, `PLAN-FORMAT.md`, `OVERLAY-TEMPLATE.md`, `APORIA-BRIDGE.md`).
+- `skills/` — Role-separated skills that reference `contracts/` instead of duplicating lifecycle rules.
+- `rules/` — Modular global instruction blocks (`core.md`, `style.md`, `tools.md`).
+- `scripts/` — Zero-dependency Python 3 stdlib validators, auditors, exporters, installer, and session sanitizer.
+- `hooks/` and `adapters/` — Opt-in guardrails and thin harness adapters (`claude-code`, `codex`, `opencode`, `cmux`).
+- `schemas/` and `evals/` — Declarative JSON schemas, deterministic fixtures (`F1`–`F6`), and evaluation runner.
+- `tests/` — Standard-library `unittest` suite.
+
+### Non-Negotiable Invariants
+
+1. **Zero external Python dependencies:** Scripts under `scripts/` and `evals/` must import Python 3.11+ standard library modules only.
+2. **Never mutate live global configs by default:** Config-touching scripts must default to read-only / `--dry-run`, require explicit `--apply`, and support reversible `--rollback`.
+3. **Never mutate upstream repositories:** Do not modify external upstream checkouts (such as `Aporia` or `watch-out-kitty`).
+4. **Privacy before hosted models:** Never commit real credentials, local absolute home paths, or raw session histories.
+5. **Docs stay aligned with code:** Update `README.md`, `docs/`, and tests in the same commit when behavior or contracts change.
+
+## Verification Gate
+
+Run the complete local verification gate before committing or opening a pull request:
+
+```sh
+python3 -m unittest discover -s tests -v
+python3 scripts/validate-workflow.py check-skills skills/
+python3 evals/runner.py --all --verify-fixtures
+```
+
+For installer or adapter changes, also run the isolated lifecycle smoke test:
+
+```sh
+TMP_HOME="$(mktemp -d)"
+trap 'rm -rf "$TMP_HOME"' EXIT
+./install.sh --dry-run --home "$TMP_HOME"
+./install.sh --apply --home "$TMP_HOME"
+./install.sh --doctor --home "$TMP_HOME"
+./install.sh --uninstall --home "$TMP_HOME"
+```
+
+## Proposing Changes and Workflow
+
+1. **Open an issue** describing the problem, root cause, and acceptance criteria (or comment on an existing issue).
+2. **Branch from `main`** using a conventional prefix (`feat/`, `fix/`, `chore/`, `refactor/`, `docs/`, `test/`).
+3. **Write coherent commits** following Conventional Commits (`feat:`, `fix:`, `chore:`, `docs:`, `test:`), imperative mood, with no issue numbers in commit messages.
+4. **Open a pull request** referencing the issue (`Closes #N`) with verification commands and outputs.
+5. **Address review feedback** with focused commits and updated regression tests.
+
+## Adding or Modifying Skills
+
+- Define YAML frontmatter (`name`, `description`) matching `scripts/validate-workflow.py check-skills skills/`.
+- Reference `contracts/WORKFLOW.md` and `contracts/PLAN-FORMAT.md` instead of restating forge commands, plan-root resolution, or upstream hygiene rules inside individual skills.
+- Keep optional third-party tools strictly opt-in with clean fallback behavior on vanilla harnesses.
+
+## Security-Sensitive Changes
+
+Changes touching `scripts/install.py`, `scripts/sync-adapters.py`, `scripts/export-repo-map.py`, `scripts/extract-session-signals.py`, or `hooks/` must include regression tests covering:
+- Restrictive file/directory permissions (`0600` / `0700`) under a permissive `umask`.
+- Symlink refusal and atomic temp-file cleanup on failure.
+- Preservation of unrelated user-owned files and exact permission restoration on rollback.
+
+## Third-Party Attribution
+
+If a contribution adapts external concepts, prompts, or code:
+- Verify the upstream license and exact revision before incorporating anything.
+- Include verbatim upstream license text under `LICENSES/` when required.
+- Update `NOTICE` and the file-level provenance table in `docs/LICENSES-AND-ATTRIBUTION.md` in the same commit.

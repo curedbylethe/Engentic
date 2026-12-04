@@ -1,54 +1,53 @@
 # agent-kit
 
-Model-agnostic engineering workflow, shared lifecycle contracts, deterministic validators, and harness adapters for Claude Code, Codex, and OpenCode.
+[![CI](https://github.com/curedbylethe/agent-kit/actions/workflows/ci.yml/badge.svg)](https://github.com/curedbylethe/agent-kit/actions/workflows/ci.yml)
+[![License: Apache-2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
 
-## What this repository owns
+A model-agnostic engineering harness for AI coding agents.
 
-- `contracts/` — Shared workflow contracts (`WORKFLOW.md`, `PLAN-FORMAT.md`, `OVERLAY-TEMPLATE.md`, `APORIA-BRIDGE.md`).
-- `skills/` — Atomic, role-separated engineering skills covering issue intake, planning, wave execution, review, remediation, fast-lane tasks, documentation, design taste, state auditing, and session evaluation.
-- `rules/` — Modular global instruction files (prepared for opt-in sync; never applied automatically).
-- `scripts/` — Zero-dependency Python 3 standard-library validators, auditors, exporters, and offline session sanitisers.
-- `hooks/` and `adapters/` — Defense-in-depth guardrails and thin harness adapters for Claude Code, Codex, OpenCode, and `cmux`.
-- `schemas/` — Declarative JSON schemas paired with typed Python standard-library validators.
-- `evals/` — Local fresh-session fixtures, baseline snapshots, rubrics, and failure ledger (`impossible.md`).
+AI coding agents can generate complex code quickly, but raw code generation is not a reliable engineering process. Without explicit stage boundaries, agents skip verification, silently alter unrelated files, loop on failing fixes, or leak local session data into hosted prompts.
 
-## Installation (opt-in, dry-run by default)
+`agent-kit` separates issue definition, planning, implementation, independent review, and remediation into governed, reproducible stages—backed by zero-dependency Python validators, reversible harness configuration management, and privacy-conscious evaluation.
 
-Requires Python 3.11+ (zero external dependencies) and POSIX symlinks. The installer manages uniquely delimited rule blocks inside existing harness instruction files (preserving all user-owned instructions outside the block), links skills without duplicate discovery, links shared contracts/scripts under `~/.agents/agent-kit/`, and records ownership in `~/.agents/agent-kit-ownership.json`.
+## Engineering Lifecycle
 
-```sh
-# Preview proposed rule-block diffs and symlinks (modifies nothing)
-./install.sh --dry-run
-
-# Apply to all supported harnesses (claude-code, codex, opencode) with SHA-256 backup
-./install.sh --apply
-
-# Target a single harness
-./install.sh --apply --only codex
-
-# Validate managed blocks, skill symlinks, and shared contract resolvability
-./install.sh --doctor
-
-# Remove only agent-kit managed blocks and owned symlinks
-./install.sh --uninstall
-
-# Restore exact prior state from a timestamped backup under ~/.agents/backups/
-./install.sh --rollback <timestamp>
+```mermaid
+flowchart LR
+    I["1. Issue Intake<br/>/file-issue"] --> P["2. Planning<br/>/plan-from-issue"]
+    P --> V1["Deterministic Check<br/>validate-workflow.py check-plan"]
+    V1 --> IM["3. Implementation<br/>/implement-from-plan"]
+    IM --> R["4. Independent Review<br/>/review-plan"]
+    R --> A["5. Remediation<br/>/address-review"]
+    A --> R
+    R --> H["6. Human-Approved Merge<br/>(never automated)"]
 ```
 
-| Harness | Managed Rule Block | Managed Skills Root |
-| :--- | :--- | :--- |
-| `claude-code` | `~/.claude/CLAUDE.md` | `~/.claude/skills/<skill>` |
-| `codex` | `~/.codex/AGENTS.md` | `~/.agents/skills/<skill>` |
-| `opencode` | `~/.config/opencode/AGENTS.md` | `~/.config/opencode/skills/<skill>` |
-| Shared assets | — | `~/.agents/agent-kit/{contracts,scripts,rules,schemas}` |
+For small, single-PR changes, `/quick-task` runs a bounded fast lane and escalates to `/plan-from-issue` if scope grows.
 
-- Guardrail hooks are strictly opt-in (`--with-hooks` reports snippet paths without silently modifying harness hook/MCP/plugin configs).
-- Antigravity native discovery support is tracked as a follow-up.
+## Architectural Layers
 
-## Quick start
+`agent-kit` keeps four distinct layers separate so prompt instructions are never confused with hard enforcement:
 
-Run the exact verification gate enforced by `.github/workflows/ci.yml` (Python 3.11+, zero external dependencies, no credentials or live LLM calls):
+| Layer | Repository Location | Role | Enforcement Model |
+| :--- | :--- | :--- | :--- |
+| **Agent instructions** | `contracts/`, `skills/`, `rules/` | Shared lifecycle contracts (`WORKFLOW.md`, `PLAN-FORMAT.md`) and role-separated skills. | Soft guidance read by the model; contracts live in one place rather than duplicated per skill. |
+| **Deterministic validators & tools** | `scripts/`, `schemas/`, `evals/` | Python 3.11+ stdlib validators (`check-plan`, `check-skills`, `lint-upstream`, `resolve-plan`), static config auditor, repo-map exporter, and offline session sanitizer. | Hard, reproducible local checks run by humans, agents, and CI with zero external dependencies. |
+| **Harness adapters & installer** | `install.sh`, `scripts/install.py`, `scripts/sync-adapters.py`, `adapters/` | Dry-run-by-default installer managing delimited rule blocks, skill symlinks, ownership tracking, private SHA-256 backups, and reverse-chronological rollback. | Reversible local file management; never silently edits MCP, plugin, or hook settings. |
+| **Defense-in-depth guardrails vs. security boundaries** | `hooks/`, `adapters/*/`, `docs/SECURITY-MODEL.md` | Optional `PreToolUse` / plugin hooks interrupting accidental irreversible commands. | **Ergonomic speedbump only.** Real enforcement lives in native harness deny rules, OS sandboxes, and GitHub branch protection. |
+
+## Real-World Example (from `agent-kit` History)
+
+During hardening prior to `v0.1.0`, **PR #14** (`fix: harden config ownership, privacy gates, plan validation, evals, installer, and CI`) exercised this lifecycle end to end on `agent-kit` itself:
+
+1. **Scoped hardening commits (historical, rewritten `main`):**
+   - Delimited rule-block ownership and backup tracking ([`a37d848`](https://github.com/curedbylethe/agent-kit/commit/a37d848))
+   - Separate SHA-256-bound approval manifest and structural-stats default for session digests ([`573fc76`](https://github.com/curedbylethe/agent-kit/commit/573fc76))
+   - Canonical repository-identity plan namespacing and graph-drift rejection ([`98a6458`](https://github.com/curedbylethe/agent-kit/commit/98a6458), [`654dafe`](https://github.com/curedbylethe/agent-kit/commit/654dafe))
+   - Reversible daily-driver installer, `doctor`, and GitHub Actions verification gate ([`ba278ed`](https://github.com/curedbylethe/agent-kit/commit/ba278ed), [`a385041`](https://github.com/curedbylethe/agent-kit/commit/a385041))
+2. **Independent review and remediation commits (historical, rewritten `main`):**
+   - Review findings uncovered partial-uninstall ownership edge cases, detached worktree review resolution, and out-of-order rollback risks, which were fixed in follow-up commits ([`1db60c7`](https://github.com/curedbylethe/agent-kit/commit/1db60c7), [`36e9ed9`](https://github.com/curedbylethe/agent-kit/commit/36e9ed9), [`5a6c449`](https://github.com/curedbylethe/agent-kit/commit/5a6c449), [`5887131`](https://github.com/curedbylethe/agent-kit/commit/5887131)) before human merge.
+
+Illustrative commands for running the same deterministic checks locally:
 
 ```sh
 python3 -m unittest discover -s tests -v
@@ -56,24 +55,70 @@ python3 scripts/validate-workflow.py check-skills skills/
 python3 evals/runner.py --all --verify-fixtures
 ```
 
-Inspect local harness configuration read-only without modifying any files:
+## Harness Compatibility Matrix
+
+| Harness / Integration | Implementation Status | Automated Verification (CI & Unit Tests) | Live Runtime Verification | Notes |
+| :--- | :--- | :--- | :--- | :--- |
+| **Claude Code** | Implemented (`~/.claude/CLAUDE.md`, `~/.claude/skills/`, `PreToolUse` hook snippet) | Verified (installer, sync, rollback, static audit, hook tests) | Manual / local usage | Guardrail hooks are opt-in via `--with-hooks`. |
+| **Codex** | Implemented (`~/.codex/AGENTS.md`, `~/.agents/skills/`, `PreToolUse` `--decision deny` snippet) | Verified (installer, sync, rollback, static audit, hook tests) | Manual / local usage | Codex `PreToolUse` requires `--decision deny` (`docs/SECURITY-MODEL.md`). |
+| **OpenCode** | Implemented (`~/.config/opencode/AGENTS.md`, `~/.config/opencode/skills/`, TypeScript guard plugin) | Verified (installer, sync, rollback, JSONC audit tests) | Manual / local usage | Does not load Claude/Codex `hooks.json`; uses TS plugin hook. |
+| **`cmux` orchestration** | Implemented (opt-in detached worktree review dispatch in `adapters/cmux/dispatch-review.py`) | Verified (mocked `cmux` CLI + real temp git worktree tests) | Optional / local | Requires `cmux` CLI when invoked; not required for core workflows. |
+| **Antigravity** | **Planned (not yet implemented)** | Not applicable | Not applicable | Native Antigravity discovery is intentionally deferred past `v0.1.0`. |
+
+## Prerequisites
+
+- **Required:** Python **3.11+** (zero external Python dependencies; standard library only), `git`, and a POSIX filesystem supporting symlinks (macOS or Linux).
+- **Recommended for forge workflows:** `gh` (GitHub CLI) or `tea` (Gitea CLI), authenticated for the target repository.
+
+### Optional Integrations
+
+A vanilla Claude Code, Codex, or OpenCode installation works out of the box without any of the tools below. `agent-kit` **never** installs additional tools, MCP servers, plugins, or hooks automatically.
+
+| Tool / Integration | Purpose | Required? | Detection | Fallback When Unavailable |
+| :--- | :--- | :--- | :--- | :--- |
+| **CodeGraph** (`codegraph_explore`, `codegraph`) | Call-graph queries and `.codegraph/codegraph.db` export (`scripts/export-repo-map.py`). | No | Checks `.codegraph/codegraph.db` or MCP availability. | Standard file search/read tools; `export-repo-map.py` exits cleanly with a missing-index message. |
+| **Context Mode** (`ctx_*`) | Sandbox execution and indexing for large logs or multi-source analysis. | No | MCP tool presence in harness. | Standard host read/search commands. |
+| **Project Memory** (`projectmem`) | Cross-session issue, attempt, fix, and decision log. | No | MCP tool presence in harness. | Plan directory artifacts (`DECISIONS.md`, `HANDOFF.md`) and git history. |
+| **Ponytail** (`ponytail-review`) | On-demand simplicity/bloat review discipline. | No | Skill/plugin presence in harness. | Built-in `review-plan` and `rules/core.md` simplicity principles. |
+| **Tokless** (`tokless`) | Optional CodeGraph indexing helper (`tokless index`) and Codex hook helper. | No | CLI presence on `PATH`. | Skip indexing or run `codegraph init` manually. |
+| **Watch Out Kitty** (`wok`) | Read-only host process and stale dev-service telemetry (`scripts/audit-agent-env.py`). | No | `wok` CLI lookup on `PATH`. | `audit-agent-env.py` reports `wok` unavailable and still runs git worktree and lock checks. |
+| **Aporia** (`curedbylethe/Aporia`) | Opt-in upstream design system pinned by commit SHA (`contracts/APORIA-BRIDGE.md`). | No | Explicit `Design: Aporia` in `.agents/workflow.md`. | Neutral styling and standard project design rules; Aporia is never applied unless opted in. |
+
+## Installation (Opt-In, Dry-Run by Default)
+
+The installer manages uniquely delimited rule blocks (`<!-- agent-kit:managed-rules:start/end -->`) inside harness instruction files (preserving all user content outside the block), symlinks skills and shared assets under `~/.agents/agent-kit/`, records ownership in `~/.agents/agent-kit-ownership.json`, and stores owner-only (`0700`/`0600`) SHA-256 backups under `~/.agents/backups/`.
+
+```sh
+# 1. Preview proposed diffs and symlinks without modifying disk
+./install.sh --dry-run
+
+# 2. Apply to all supported harnesses (claude-code, codex, opencode)
+./install.sh --apply
+
+# Or target a single harness
+./install.sh --apply --only codex
+
+# 3. Validate managed blocks, symlinks, and shared contract resolution
+./install.sh --doctor
+
+# 4. Remove only agent-kit managed blocks and owned symlinks
+./install.sh --uninstall
+
+# 5. Restore exact prior files, permissions, and symlinks from a backup timestamp
+./install.sh --rollback <timestamp>
+```
+
+Inspect local harness configuration read-only without changing any files:
 
 ```sh
 python3 scripts/audit-harness.py
 ```
 
-## Plan directory resolution
+## Documentation
 
-Lifecycle skills resolve `<plan-root>` in this order:
-
-1. `AGENT_KIT_PLAN_DIR` environment variable when set.
-2. Legacy OpenCode plan directory (`$HOME/.opencode/plan/`) when present (backward-compatible default).
-3. `$HOME/.agents/plans/` when initializing fresh on a new machine.
-
-New forge plans and fast-lane notes are namespaced by canonical repository identity (`<plan-root>/<host>/<owner>/<repo>/PR-<N>/` and `<plan-root>/<host>/<owner>/<repo>/FASTLANE/`), resolved via `python3 scripts/validate-workflow.py resolve-plan`. Legacy flat plans (`PR-<repo>-<N>/`) are discovered read-only when `Repo:` and `Issue:` match, and legacy Linear keys retain `PR-<KEY>/`.
-
-## Documentation and licensing
-
-- [Upstream licenses and attribution](docs/LICENSES-AND-ATTRIBUTION.md)
-- [Defense-in-depth security model](docs/SECURITY-MODEL.md)
-- [Evaluation harness](evals/README.md)
+- [Security Policy](SECURITY.md) — supported versions, vulnerability reporting, and filesystem/privacy guarantees.
+- [Defense-in-Depth Security Model](docs/SECURITY-MODEL.md) — guardrail bypass scenarios, harness permission precedence, and session privacy boundary.
+- [Workflow Contract](contracts/WORKFLOW.md) & [Plan Format](contracts/PLAN-FORMAT.md) — canonical lifecycle rules and plan directory specification.
+- [Evaluation Harness](evals/README.md) — deterministic fixtures, baselines, and matched-control protocol.
+- [Contributing Guide](CONTRIBUTING.md) — development setup, verification gate, and contribution rules.
+- [Licensing and Third-Party Provenance](docs/LICENSES-AND-ATTRIBUTION.md) — Apache 2.0 root license, `NOTICE`, and upstream MIT / CC BY 4.0 attributions.
