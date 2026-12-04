@@ -183,6 +183,7 @@ active checkout, or to uninstall.
 - [Security Policy](SECURITY.md) — supported versions, vulnerability reporting, and filesystem/privacy guarantees.
 - [Defense-in-Depth Security Model](docs/SECURITY-MODEL.md) — guardrail bypass scenarios, harness permission precedence, and session privacy boundary.
 - [Workflow Contract](contracts/WORKFLOW.md) & [Plan Format](contracts/PLAN-FORMAT.md) — canonical lifecycle rules and plan directory specification.
+- [Source Research](contracts/SOURCE-RESEARCH.md) — evidence, authorization, and applicability for external feature research.
 - [Evaluation Harness](evals/README.md) — deterministic fixtures, baselines, and matched-control protocol.
 - [v0.2.0 Release Verification](docs/RELEASE-VERIFICATION.md) — gate results, onboarding measurements, and verification limits.
 - [Contributing Guide](CONTRIBUTING.md) — development setup, verification gate, and contribution rules.
