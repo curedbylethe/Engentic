@@ -1,5 +1,5 @@
 {
-  "version": "1.0.0",
+  "version": "1.1.0",
   "min_repeated_runs": 3,
   "preliminary_baseline_note": "Three repeated fresh-session runs establish a preliminary baseline only; report spread (min..max) and regressions explicitly.",
   "metrics": [
@@ -12,7 +12,12 @@
     "out_of_scope_files",
     "handoff_resume_success",
     "wall_clock_seconds",
-    "cache_read_ratio"
+    "cache_read_ratio",
+    "install_wall_clock_seconds",
+    "manual_config_steps",
+    "clarifications_required",
+    "setup_failures",
+    "time_to_first_task_seconds"
   ],
   "regression_rules": {
     "higher_is_better": [
@@ -27,7 +32,12 @@
       "review_rounds",
       "unnecessary_interventions",
       "out_of_scope_files",
-      "wall_clock_seconds"
+      "wall_clock_seconds",
+      "install_wall_clock_seconds",
+      "manual_config_steps",
+      "clarifications_required",
+      "setup_failures",
+      "time_to_first_task_seconds"
     ]
   }
 }
