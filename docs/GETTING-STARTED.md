@@ -84,11 +84,12 @@ Start the harness in the target repository and invoke the installed skill.
 
 | Harness | Invocation | Runtime verification |
 | :------ | :--------- | :------------------- |
-| Claude Code | `/project-init` | User-confirmed live session |
-| Codex | `$project-init` | Isolated live session |
-| OpenCode | Ask the agent to use the `project-init` skill | User-confirmed live session |
+| Claude Code | `/project-init` | No v0.2.0 live run |
+| Codex | `$project-init` | One isolated v0.2.0 live run |
+| OpenCode | Ask the agent to use the `project-init` skill | No v0.2.0 live run |
 
 Deterministic installer tests verify skill links in all three harness locations.
+See the [v0.2.0 release verification record](RELEASE-VERIFICATION.md) for runtime evidence.
 
 The skill stops if the repository already has an overlay. It uses discovery as
 the baseline and reads relevant repository docs and referenced configuration
