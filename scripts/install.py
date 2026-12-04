@@ -153,6 +153,28 @@ def plan_install(
         sym for sym in rule_plan["managed_broken_symlinks"] if sym["path"] not in desired_paths
     ]
 
+    # Automatically prune obsolete managed logo-generator symlinks left by earlier installs
+    # while never touching unrelated user-owned installations of the same skill.
+    seen_remove_paths = {sym["path"] for sym in remove_broken_symlinks}
+    for raw_path, meta in sorted(owned_links.items()):
+        harness = meta.get("harness")
+        if harness and harness in sa.HARNESS_RULE_RELPATHS and harness not in harnesses:
+            continue
+        if raw_path in desired_paths or raw_path in seen_remove_paths:
+            continue
+        p = pathlib.Path(raw_path)
+        if meta.get("kind") == "skill" and p.name == "logo-generator" and p.is_symlink():
+            actual_target = os.readlink(p)
+            expected_target = meta.get("link_target")
+            if expected_target is None or actual_target == expected_target:
+                remove_broken_symlinks.append({
+                    "path": raw_path,
+                    "link_target": actual_target,
+                    "owned": "true",
+                    "obsolete": "true",
+                })
+                seen_remove_paths.add(raw_path)
+
     opt_in_hooks: list[dict[str, str]] = []
     if with_hooks:
         resolved_repo = repo_root.resolve()
@@ -288,12 +310,13 @@ def apply_install(
     }
     if own_path.is_file():
         own_bak = files_dir / "ownership.json"
-        shutil.copy2(own_path, own_bak)
+        own_mode = sa._create_private_backup_file(own_path, own_bak)
         manifest["ownership_backup"] = {
             "target": str(own_path),
             "existed": True,
             "backup_file": str(own_bak),
             "sha256_before": sa._sha256_file(own_path),
+            "mode_before": own_mode,
         }
     else:
         manifest["ownership_backup"] = {
@@ -312,9 +335,10 @@ def apply_install(
         }
         if item["existed"]:
             backup_file = files_dir / f"{idx:03d}_{target.name}"
-            shutil.copy2(target, backup_file)
+            orig_mode = sa._create_private_backup_file(target, backup_file)
             rec["backup_file"] = str(backup_file)
             rec["sha256_before"] = sa._sha256_file(target)
+            rec["mode_before"] = orig_mode
         manifest["files"].append(rec)
 
     update_records: list[tuple[dict[str, Any], dict[str, str]]] = []
@@ -403,13 +427,14 @@ def apply_install(
         }
         created_count += 1
 
-    # 4. Prune explicitly requested managed broken symlinks not covered by desired links
+    # 4. Prune explicitly requested managed broken symlinks and obsolete managed skill links
     removed_broken = 0
     for srec, sym in remove_records:
         p = pathlib.Path(sym["path"])
-        if p.is_symlink() and not p.exists():
-            p.unlink()
-            removed_broken += 1
+        if p.is_symlink() and (not p.exists() or sym.get("obsolete") == "true"):
+            if os.readlink(p) == sym["link_target"]:
+                p.unlink()
+                removed_broken += 1
         srec["applied"] = True
         ownership["managed_symlinks"].pop(str(p), None)
         sa._write_manifest(manifest_path, manifest)

@@ -253,10 +253,10 @@ class TestSyncAdaptersAndRuntime(unittest.TestCase):
 
             orig_atomic = sa._atomic_write_bytes
 
-            def fail_on_second(target, data, mode_source=None):
+            def fail_on_second(target, data, mode_source=None, **kwargs):
                 if target == x_md:
                     raise OSError("simulated disk error on second target")
-                return orig_atomic(target, data, mode_source=mode_source)
+                return orig_atomic(target, data, mode_source=mode_source, **kwargs)
 
             sa._atomic_write_bytes = fail_on_second
             try:
@@ -448,6 +448,54 @@ class TestSyncAdaptersAndRuntime(unittest.TestCase):
         o_cache_read = mhr.summarize_opencode_usage([{"prompt_tokens": 1000, "cache_read": 600}])
         self.assertEqual(o_cache_read["cache_read_ratio"], 0.6)
         self.assertEqual(o_cache_read["status"], "measured")
+
+    def test_backup_confidentiality_under_permissive_umask_and_exact_mode_restore(self) -> None:
+        import json as json_mod
+        import stat as stat_mod
+
+        with tempfile.TemporaryDirectory() as td:
+            home = pathlib.Path(td)
+            backups = home / ".agents" / "backups"
+            claude_md = home / ".claude" / "CLAUDE.md"
+            codex_md = home / ".codex" / "AGENTS.md"
+            claude_md.parent.mkdir(parents=True)
+            codex_md.parent.mkdir(parents=True)
+            claude_md.write_text("# Claude private\n", encoding="utf-8")
+            codex_md.write_text("# Codex private\n", encoding="utf-8")
+            os.chmod(claude_md, 0o644)
+            os.chmod(codex_md, 0o640)
+
+            old_umask = os.umask(0o000)
+            try:
+                res = sa.apply_sync(home, backups, repo_root=REPO, only=["claude-code", "codex"])
+                ts = res["timestamp"]
+                bdir = backups / ts
+                files_dir = bdir / "files"
+                manifest_path = pathlib.Path(res["manifest_path"])
+                own_path = sa.default_ownership_path(home)
+
+                # Backup directories must be 0700 independent of umask
+                self.assertEqual(stat_mod.S_IMODE(backups.stat().st_mode), 0o700)
+                self.assertEqual(stat_mod.S_IMODE(bdir.stat().st_mode), 0o700)
+                self.assertEqual(stat_mod.S_IMODE(files_dir.stat().st_mode), 0o700)
+
+                # Manifest, ownership file, and every backup file must be 0600
+                self.assertEqual(stat_mod.S_IMODE(manifest_path.stat().st_mode), 0o600)
+                self.assertEqual(stat_mod.S_IMODE(own_path.stat().st_mode), 0o600)
+                manifest = json_mod.loads(manifest_path.read_text(encoding="utf-8"))
+                for rec in manifest["files"]:
+                    bf = pathlib.Path(rec["backup_file"])
+                    self.assertEqual(stat_mod.S_IMODE(bf.stat().st_mode), 0o600)
+                    self.assertIn("mode_before", rec)
+
+                # Mutate modes before rollback to prove rollback restores recorded mode_before
+                os.chmod(claude_md, 0o600)
+                os.chmod(codex_md, 0o600)
+                sa.rollback_sync(backups, ts)
+                self.assertEqual(stat_mod.S_IMODE(claude_md.stat().st_mode), 0o644)
+                self.assertEqual(stat_mod.S_IMODE(codex_md.stat().st_mode), 0o640)
+            finally:
+                os.umask(old_umask)
 
 
 if __name__ == "__main__":

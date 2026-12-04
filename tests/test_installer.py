@@ -369,6 +369,81 @@ class TestInstaller(unittest.TestCase):
             self.assertFalse(shared_contracts.is_symlink())
             self.assertFalse(own_path.exists())
 
+    def test_installer_backup_confidentiality_and_mode_restore_under_permissive_umask(self) -> None:
+        import stat as stat_mod
+
+        with tempfile.TemporaryDirectory() as td:
+            home = pathlib.Path(td)
+            backups = home / ".agents" / "backups"
+            claude_md = home / ".claude" / "CLAUDE.md"
+            claude_md.parent.mkdir(parents=True)
+            claude_md.write_text("# User rules\n", encoding="utf-8")
+            os.chmod(claude_md, 0o644)
+
+            old_umask = os.umask(0o000)
+            try:
+                res = inst.apply_install(home, backups, repo_root=REPO, only=["claude-code"])
+                bdir = backups / res["timestamp"]
+                self.assertEqual(stat_mod.S_IMODE(backups.stat().st_mode), 0o700)
+                self.assertEqual(stat_mod.S_IMODE(bdir.stat().st_mode), 0o700)
+                self.assertEqual(stat_mod.S_IMODE((bdir / "files").stat().st_mode), 0o700)
+                manifest_path = pathlib.Path(res["manifest_path"])
+                self.assertEqual(stat_mod.S_IMODE(manifest_path.stat().st_mode), 0o600)
+                manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+                for rec in manifest["files"]:
+                    self.assertEqual(stat_mod.S_IMODE(pathlib.Path(rec["backup_file"]).stat().st_mode), 0o600)
+
+                os.chmod(claude_md, 0o600)
+                sa.rollback_sync(backups, res["timestamp"])
+                self.assertEqual(stat_mod.S_IMODE(claude_md.stat().st_mode), 0o644)
+            finally:
+                os.umask(old_umask)
+
+    def test_installer_prunes_obsolete_managed_logo_generator_but_preserves_foreign_copy(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            home = pathlib.Path(td)
+            backups = home / ".agents" / "backups"
+            own_path = sa.default_ownership_path(home)
+
+            # Simulate an older managed logo-generator symlink on codex (now broken/obsolete)
+            codex_lg = home / ".agents" / "skills" / "logo-generator"
+            codex_lg.parent.mkdir(parents=True, exist_ok=True)
+            old_target = str(REPO / "skills" / "logo-generator")
+            codex_lg.symlink_to(old_target)
+
+            # Simulate an unrelated user-owned logo-generator installation on claude-code
+            foreign_src = home / "my-custom-logo-skill"
+            foreign_src.mkdir(parents=True)
+            (foreign_src / "SKILL.md").write_text("---\nname: logo-generator\ndescription: custom\n---\n", encoding="utf-8")
+            claude_lg = home / ".claude" / "skills" / "logo-generator"
+            claude_lg.parent.mkdir(parents=True, exist_ok=True)
+            claude_lg.symlink_to(foreign_src)
+
+            sa.save_ownership_manifest(
+                own_path,
+                {
+                    "version": 1,
+                    "repo_root": str(REPO),
+                    "managed_files": {},
+                    "managed_symlinks": {
+                        str(codex_lg): {
+                            "harness": "codex",
+                            "kind": "skill",
+                            "link_target": old_target,
+                        }
+                    },
+                },
+            )
+
+            res = inst.apply_install(home, backups, repo_root=REPO, only=["codex", "claude-code"])
+            # Managed obsolete logo-generator symlink removed; foreign user-owned symlink preserved
+            self.assertEqual(res["removed_symlinks"], 1)
+            self.assertFalse(codex_lg.is_symlink())
+            self.assertTrue(claude_lg.is_symlink())
+            self.assertEqual(os.readlink(claude_lg), str(foreign_src))
+            # Installer never installs logo-generator
+            self.assertFalse(any(p.name == "logo-generator" for p in inst.discover_repo_skills(REPO)))
+
 
 if __name__ == "__main__":
     unittest.main()

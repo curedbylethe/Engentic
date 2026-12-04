@@ -22,6 +22,7 @@ import json
 import os
 import pathlib
 import shutil
+import stat
 import sys
 import tempfile
 import uuid
@@ -79,7 +80,47 @@ def _sha256_bytes(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
-def _atomic_write_bytes(target: pathlib.Path, data: bytes, mode_source: pathlib.Path | None = None) -> None:
+def _chmod_best_effort(path: pathlib.Path, mode: int) -> None:
+    try:
+        os.chmod(path, mode)
+    except OSError:
+        pass
+
+
+def _create_private_backup_file(src: pathlib.Path, dst: pathlib.Path) -> int:
+    """Copy src bytes into a newly created owner-only (0600) backup file; return src permission bits."""
+    orig_mode = stat.S_IMODE(src.stat().st_mode)
+    data = src.read_bytes()
+    flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL
+    if hasattr(os, "O_NOFOLLOW"):
+        flags |= os.O_NOFOLLOW
+    fd = os.open(dst, flags, 0o600)
+    try:
+        try:
+            os.fchmod(fd, 0o600)
+        except (AttributeError, OSError):
+            pass
+        with os.fdopen(fd, "wb") as fh:
+            fh.write(data)
+            fh.flush()
+            os.fsync(fh.fileno())
+        _chmod_best_effort(dst, 0o600)
+    except BaseException:
+        if dst.exists() or dst.is_symlink():
+            try:
+                dst.unlink()
+            except OSError:
+                pass
+        raise
+    return orig_mode
+
+
+def _atomic_write_bytes(
+    target: pathlib.Path,
+    data: bytes,
+    mode_source: pathlib.Path | None = None,
+    mode: int | None = None,
+) -> None:
     """Atomically write bytes to target using a sibling temp file and os.replace."""
     target.parent.mkdir(parents=True, exist_ok=True)
     fd, tmp_name = tempfile.mkstemp(dir=target.parent, prefix=f".{target.name}.", suffix=".tmp")
@@ -89,7 +130,9 @@ def _atomic_write_bytes(target: pathlib.Path, data: bytes, mode_source: pathlib.
             fh.write(data)
             fh.flush()
             os.fsync(fh.fileno())
-        if mode_source is not None and mode_source.is_file():
+        if mode is not None:
+            _chmod_best_effort(tmp_path, stat.S_IMODE(mode))
+        elif mode_source is not None and mode_source.is_file():
             shutil.copystat(mode_source, tmp_path)
         elif target.is_file() and not target.is_symlink():
             shutil.copystat(target, tmp_path)
@@ -282,7 +325,7 @@ def load_ownership_manifest(path: pathlib.Path) -> dict[str, Any]:
 
 
 def save_ownership_manifest(path: pathlib.Path, manifest: dict[str, Any]) -> None:
-    _atomic_write_bytes(path, (json.dumps(manifest, indent=2, sort_keys=True) + "\n").encode("utf-8"))
+    _atomic_write_bytes(path, (json.dumps(manifest, indent=2, sort_keys=True) + "\n").encode("utf-8"), mode=0o600)
 
 
 def _preflight_write_target(target: pathlib.Path, allow_create_parent: bool = False) -> None:
@@ -449,7 +492,7 @@ def plan_sync(
 
 
 def _write_manifest(manifest_path: pathlib.Path, manifest: dict[str, Any]) -> None:
-    _atomic_write_bytes(manifest_path, (json.dumps(manifest, indent=2) + "\n").encode("utf-8"))
+    _atomic_write_bytes(manifest_path, (json.dumps(manifest, indent=2) + "\n").encode("utf-8"), mode=0o600)
 
 
 def _create_backup_dir(backup_root: pathlib.Path) -> tuple[str, pathlib.Path, pathlib.Path]:
@@ -457,17 +500,20 @@ def _create_backup_dir(backup_root: pathlib.Path) -> tuple[str, pathlib.Path, pa
     ts = base_ts
     bdir = backup_root / ts
     backup_root.mkdir(parents=True, exist_ok=True)
+    _chmod_best_effort(backup_root, 0o700)
     suffix = 0
     while True:
         try:
-            bdir.mkdir(exist_ok=False)
+            bdir.mkdir(mode=0o700, exist_ok=False)
+            _chmod_best_effort(bdir, 0o700)
             break
         except FileExistsError:
             suffix += 1
             ts = f"{base_ts}_{suffix}"
             bdir = backup_root / ts
     files_dir = bdir / "files"
-    files_dir.mkdir(exist_ok=False)
+    files_dir.mkdir(mode=0o700, exist_ok=False)
+    _chmod_best_effort(files_dir, 0o700)
     return ts, bdir, files_dir
 
 
@@ -563,12 +609,13 @@ def apply_sync(
     # Back up ownership manifest if present so rollback restores ownership state too
     if own_path.is_file():
         own_bak = files_dir / "ownership.json"
-        shutil.copy2(own_path, own_bak)
+        own_mode = _create_private_backup_file(own_path, own_bak)
         manifest["ownership_backup"] = {
             "target": str(own_path),
             "existed": True,
             "backup_file": str(own_bak),
             "sha256_before": _sha256_file(own_path),
+            "mode_before": own_mode,
         }
     else:
         manifest["ownership_backup"] = {
@@ -588,9 +635,10 @@ def apply_sync(
         }
         if item["existed"]:
             backup_file = files_dir / f"{idx:03d}_{target.name}"
-            shutil.copy2(target, backup_file)
+            orig_mode = _create_private_backup_file(target, backup_file)
             rec["backup_file"] = str(backup_file)
             rec["sha256_before"] = _sha256_file(target)
+            rec["mode_before"] = orig_mode
         manifest["files"].append(rec)
 
     for sym in plan["remove_broken_symlinks"]:
@@ -801,12 +849,13 @@ def apply_uninstall(
     }
     if own_path.is_file():
         own_bak = files_dir / "ownership.json"
-        shutil.copy2(own_path, own_bak)
+        own_mode = _create_private_backup_file(own_path, own_bak)
         manifest["ownership_backup"] = {
             "target": str(own_path),
             "existed": True,
             "backup_file": str(own_bak),
             "sha256_before": _sha256_file(own_path),
+            "mode_before": own_mode,
         }
     else:
         manifest["ownership_backup"] = {
@@ -817,7 +866,7 @@ def apply_uninstall(
     for idx, act in enumerate(plan["file_actions"]):
         target = pathlib.Path(act["target"])
         backup_file = files_dir / f"{idx:03d}_{target.name}"
-        shutil.copy2(target, backup_file)
+        orig_mode = _create_private_backup_file(target, backup_file)
         manifest["files"].append({
             "target": str(target),
             "existed": True,
@@ -826,6 +875,7 @@ def apply_uninstall(
             "backup_file": str(backup_file),
             "sha256_before": _sha256_file(target),
             "sha256_after": act["after_sha256"],
+            "mode_before": orig_mode,
         })
 
     for sym in plan["remove_symlinks"]:
@@ -1114,7 +1164,11 @@ def rollback_sync(
         target = pathlib.Path(rec["target"])
         if rec["existed"]:
             bf = pathlib.Path(rec["backup_file"])
-            _atomic_write_bytes(target, bf.read_bytes(), mode_source=bf)
+            mode_before = rec.get("mode_before")
+            if mode_before is not None:
+                _atomic_write_bytes(target, bf.read_bytes(), mode=int(mode_before))
+            else:
+                _atomic_write_bytes(target, bf.read_bytes(), mode_source=bf)
             if _sha256_file(target) != rec["sha256_before"]:
                 raise ValueError(f"Post-restore checksum mismatch for {target}")
             restored_files += 1
@@ -1138,7 +1192,11 @@ def rollback_sync(
         own_target = pathlib.Path(own_bak["target"])
         if own_bak.get("existed"):
             bf = pathlib.Path(own_bak["backup_file"])
-            _atomic_write_bytes(own_target, bf.read_bytes(), mode_source=bf)
+            own_mode_before = own_bak.get("mode_before")
+            if own_mode_before is not None:
+                _atomic_write_bytes(own_target, bf.read_bytes(), mode=int(own_mode_before))
+            else:
+                _atomic_write_bytes(own_target, bf.read_bytes(), mode_source=bf)
         elif own_target.is_file():
             own_target.unlink()
 
