@@ -905,6 +905,13 @@ class TestInitProjectApply(unittest.TestCase):
             base = pathlib.Path(tmp)
             root, proposal_file, proposal = self._make_proposed_repo(base)
 
+            # Adding a new allowlisted evidence file (e.g. root Makefile) makes the proposal stale.
+            (root / "Makefile").write_text("test:\n\t@true\n", encoding="utf-8")
+            res_added = ip.apply_proposal(proposal_file, root)
+            self.assertEqual(res_added["status"], "refused")
+            self.assertEqual(res_added["reason"], "evidence-stale")
+            (root / "Makefile").unlink()
+
             # Modified evidence file.
             (root / "package.json").write_text('{"name": "changed"}', encoding="utf-8")
             res_mod = ip.apply_proposal(proposal_file, root)

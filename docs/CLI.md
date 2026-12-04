@@ -173,7 +173,7 @@ on stdout. It refuses with exit code `1` and one of nine `reason` values:
 | `parse-error` | Proposal file cannot be read, is invalid UTF-8/JSON, or is not a JSON object. |
 | `schema-mismatch` | Proposal fails schema or field validation. |
 | `digest-mismatch` | `overlay.sha256` or `proposal_digest` does not match the proposal contents. |
-| `evidence-stale` | An evidence file changed, disappeared, became a symlink, exceeded the size limit, or failed path safety checks. |
+| `evidence-stale` | An allowlisted evidence file was added, changed, disappeared, became a symlink, exceeded the size limit, or failed path safety checks. |
 | `identity-mismatch` | Current git origin or local checkout identity (`host`, `owner`, `repo`, `canonical_id`, `checkout_id`) no longer matches the proposal. |
 | `overlay-exists` | `.agents/workflow.md` already exists. |
 | `unsafe-path` | `.agents` is a symlink, is not a directory, or cannot be checked safely. |
