@@ -6,7 +6,7 @@
 
 | Version | Supported |
 | :--- | :--- |
-| `main` / latest `v0.1.x` | Yes |
+| `main` / latest `v0.2.x` | Yes |
 | Earlier pre-release commits | No |
 
 ## Reporting a Vulnerability
