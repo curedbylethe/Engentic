@@ -138,12 +138,20 @@ executes project scripts, and never reads secret-bearing files. Discovery does
 not validate CI workflows. Diagnostics (`--verbose`) and errors go to stderr so
 stdout stays pure JSON.
 
-```sh
-# 1. Inspect the repository read-only and write the proposal JSON to a file
-agent-kit init --root . > proposal.json
+Run these examples from the target repository in the same shell. If temporary
+directory creation or discovery fails, stop and clean up any directory created.
 
-# 2. Review proposal.json (including overlay.text), then create .agents/workflow.md
-agent-kit init --root . --apply proposal.json
+```sh
+proposal_dir="$(mktemp -d /tmp/agent-kit-init.XXXXXXXXXX)" &&
+  agent-kit init --root . > "$proposal_dir/original.json" &&
+  cat "$proposal_dir/original.json"
+```
+
+Review the original proposal, including its text and digests, before applying
+it to create `.agents/workflow.md`.
+
+```sh
+agent-kit init --root . --apply "$proposal_dir/original.json"
 ```
 
 ### Proposal JSON shape
@@ -163,11 +171,13 @@ agent-kit init --root . --apply proposal.json
 
 ### Prepare an edited overlay proposal
 
-To include user-confirmed policy in a proposal, write the intended UTF-8
-`overlay.text` to a separate file, then prepare a new proposal for review:
+To include confirmed policy in the original proposal before applying it, write
+the intended UTF-8 text to `"$proposal_dir/overlay.md"`, then prepare a new
+proposal for review.
 
 ```sh
-agent-kit init --root . --prepare proposal.json --overlay-file overlay.md > prepared.json
+agent-kit init --root . --prepare "$proposal_dir/original.json" \
+  --overlay-file "$proposal_dir/overlay.md" > "$proposal_dir/prepared.json"
 ```
 
 Use a different output file: shell redirection truncates its destination before
@@ -176,10 +186,19 @@ preserves its evidence and checkout identity, validates the supplied text, and
 emits a new proposal with updated digests. It also accepts a
 `no-overlay-needed` proposal. Preparation does not refresh discovery or create
 an overlay. Review the final `overlay.text`, `overlay.sha256`, and
-`proposal_digest` before approving and applying `prepared.json` with the
-existing `--apply` command. Apply still checks evidence freshness, identity,
-and the destination. Preparation errors go to stderr and exit with code 1;
-invalid flag combinations exit with code 2.
+`proposal_digest` before approving and applying it with
+`agent-kit init --root . --apply "$proposal_dir/prepared.json"`. Apply still checks
+evidence freshness, identity, and the destination. Preparation errors go to
+stderr and exit with code 1.
+Invalid flag combinations exit with code 2.
+
+When finished or abandoning either proposal, remove the temporary directory if
+creation succeeded.
+
+```sh
+rm -rf -- "${proposal_dir:?}"
+unset proposal_dir
+```
 
 ### Create-only apply and refusal reasons
 

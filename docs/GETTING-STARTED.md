@@ -34,12 +34,14 @@ This changes only the current shell. For a persistent launcher, see
 
 ## Initialize a repository with the CLI
 
-Change to the target repository. Discovery is read-only and writes its JSON
-proposal to the file you choose:
+Change to the target repository. Keep the same shell for this workflow. Create
+a private directory outside the repository and save the read-only discovery
+proposal there. If either command fails, stop and clean up any directory created.
 
 ```sh
-agent-kit init --root . > proposal.json
-cat proposal.json
+proposal_dir="$(mktemp -d /tmp/agent-kit-init.XXXXXXXXXX)" &&
+  agent-kit init --root . > "$proposal_dir/original.json" &&
+  cat "$proposal_dir/original.json"
 ```
 
 Review `facts`, `candidates`, `unknowns`, `conflicts`, and `overlay.text`.
@@ -47,45 +49,54 @@ Candidates are not verified policy. If `status` is `no-overlay-needed`, no
 overlay was proposed; do not apply that proposal directly.
 
 If you want to add confirmed policy, write the intended UTF-8 overlay text to
-`overlay.md`, then prepare a new proposal without refreshing the evidence:
+`"$proposal_dir/overlay.md"`, then prepare a new proposal from the original evidence.
 
 ```sh
-agent-kit init --root . --prepare proposal.json --overlay-file overlay.md > prepared.json
-cat prepared.json
+agent-kit init --root . --prepare "$proposal_dir/original.json" \
+  --overlay-file "$proposal_dir/overlay.md" > "$proposal_dir/prepared.json" &&
+  cat "$proposal_dir/prepared.json"
 ```
 
 Review the final `overlay.text`, `overlay.sha256`, and `proposal_digest`. After
 you approve those exact bytes and digests, apply the reviewed proposal:
 
 ```sh
-agent-kit init --root . --apply prepared.json
+agent-kit init --root . --apply "$proposal_dir/prepared.json"
 ```
 
 To apply an unchanged discovery proposal instead, review its text and digests,
-then run `agent-kit init --root . --apply proposal.json`. Apply creates
+then run `agent-kit init --root . --apply "$proposal_dir/original.json"`. Apply creates
 `.agents/workflow.md` only if it does not already exist. A refusal reports a
 `reason`; inspect it before proceeding. The full contract is in
 [project discovery](CLI.md#project-discovery-and-overlay-initialization-init).
 
+When finished or abandoning the proposal, remove the temporary directory if
+creation succeeded.
+
+```sh
+rm -rf -- "${proposal_dir:?}"
+unset proposal_dir
+```
+
 ## Initialize with an agent
 
-Start the harness in the target repository and invoke the installed skill. These
-runtime status records whether the form was run in an isolated harness:
+Start the harness in the target repository and invoke the installed skill.
 
-| Harness | Invocation | Runtime status |
-| :------ | :--------- | :------------- |
-| Claude Code | `/project-init` | Tested |
-| Codex | `$project-init` | Tested |
-| OpenCode | Ask the agent to use the `project-init` skill | Tested |
+| Harness | Invocation | Runtime verification |
+| :------ | :--------- | :------------------- |
+| Claude Code | `/project-init` | User-confirmed live session |
+| Codex | `$project-init` | Isolated live session |
+| OpenCode | Ask the agent to use the `project-init` skill | User-confirmed live session |
 
-Installer tests check the skill link in all three harness locations. They do not
-prove runtime discovery.
+Deterministic installer tests verify skill links in all three harness locations.
 
-The skill shows evidence and proposed policy separately. It asks for missing
-consequential choices and confirmation of the complete verification gate. A
-candidate test command alone does not establish that gate. The skill shows the
-final overlay and digests for approval before using the shared create-only
-writer. It performs no remote action or global configuration change.
+The skill stops if the repository already has an overlay. It uses discovery as
+the baseline and reads relevant repository docs and referenced configuration
+for additional context. It labels supplemental sources and asks about
+consequential choices that remain unresolved, including an unclear verification
+gate. The skill shows the final overlay and digests for approval before using
+the shared create-only writer. It performs no remote action or global
+configuration change.
 
 ## First verified task
 

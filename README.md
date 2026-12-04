@@ -152,9 +152,11 @@ agent-kit rollback <timestamp>
 agent-kit doctor
 agent-kit audit --json
 agent-kit validate check-skills skills/
-agent-kit init --root . > proposal.json
-agent-kit init --root . --apply proposal.json
+agent-kit init --root .
 ```
+
+See [Getting started](docs/GETTING-STARTED.md#initialize-a-repository-with-the-cli)
+to save, review, and apply an initialization proposal.
 
 `VERSION` at the repository root is the only version source; `agent-kit --version`
 prints that line unchanged.
