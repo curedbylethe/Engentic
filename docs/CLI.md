@@ -28,7 +28,7 @@ checkout entry points directly as `./bin/agent-kit` and `./install.sh`.
 
 ### Optional user-bin link
 
-`install --link-bin` (or `install.sh --apply --link-bin`) creates an owned
+`install --apply --link-bin` (or `install.sh --apply --link-bin`) creates an owned
 symlink at `$HOME/.local/bin/agent-kit` pointing to `<checkout>/bin/agent-kit`.
 The link is off by default and recorded in the ownership manifest, so a default
 `uninstall` removes it. The launcher resolves symlinks before deriving the
