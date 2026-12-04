@@ -576,7 +576,10 @@ class TestInitProjectOverlayRendering(unittest.TestCase):
                 "## Tracker\n\n- Forge: Gitea (team/svc)\n",
                 encoding="utf-8",
             )
-            (root / "Cargo.toml").write_text('[package]\nname = "svc"\nversion = "0.1.0"\n', encoding="utf-8")
+            (root / "Cargo.toml").write_text(
+                '[package]\nname = "svc"\nversion = "0.1.0"\n\n[[bench]]\nname = "perf"\n',
+                encoding="utf-8",
+            )
             wf_dir = root / ".gitea" / "workflows"
             wf_dir.mkdir(parents=True)
             (wf_dir / "bench.yml").write_text("steps:\n  - run: cargo bench\n", encoding="utf-8")
@@ -688,6 +691,53 @@ class TestInitProjectOverlayRendering(unittest.TestCase):
             self.assertEqual(text, "## Tracker\n\n- Forge: GitHub (`acme/ci-only`)\n")
             self.assertNotIn("## Verification", text)
             self.assertNotIn("- Gate:", text)
+
+        # Nested directory with a colon in its name must not fool root-scope detection.
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            _init_git_repo(root, "https://github.com/acme/colon-dir.git")
+            colon_dir = root / "package:v2"
+            colon_dir.mkdir()
+            (colon_dir / "package.json").write_text(
+                json.dumps({"name": "v2", "scripts": {"test": "vitest run"}}),
+                encoding="utf-8",
+            )
+
+            data = ip.build_proposal(root)
+            self.assertEqual(ip.validate_proposal(data), [])
+            self.assertEqual(
+                [c["source"] for c in data["candidates"]["verification"]],
+                ["package:v2/package.json:scripts.test"],
+            )
+            text = data["overlay"]["text"]
+            self.assertEqual(text, "## Tracker\n\n- Forge: GitHub (`acme/colon-dir`)\n")
+            self.assertNotIn("## Verification", text)
+            self.assertNotIn("- Gate:", text)
+
+        # CI benchmark with working-directory stays a candidate and is not promoted to Outside gate.
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            _init_git_repo(root, "https://github.com/acme/ci-bench.git")
+            wf_dir = root / ".github" / "workflows"
+            wf_dir.mkdir(parents=True)
+            (wf_dir / "bench.yml").write_text(
+                "name: Bench\njobs:\n  bench:\n    defaults:\n      run:\n"
+                "        working-directory: crates/bench\n"
+                "    steps:\n"
+                "      - run: cargo bench\n",
+                encoding="utf-8",
+            )
+
+            data = ip.build_proposal(root)
+            self.assertEqual(ip.validate_proposal(data), [])
+            self.assertEqual(
+                [c["command"] for c in data["candidates"]["verification"]],
+                ["cargo bench"],
+            )
+            text = data["overlay"]["text"]
+            self.assertEqual(text, "## Tracker\n\n- Forge: GitHub (`acme/ci-bench`)\n")
+            self.assertNotIn("## Verification", text)
+            self.assertNotIn("- Outside gate:", text)
 
 
 class TestInitProjectApply(unittest.TestCase):
