@@ -117,6 +117,7 @@ prints that line unchanged.
 | `agent-kit doctor [--home H] [--only HARNESS] [--ownership-file PATH]` | `scripts/install.py --doctor [--home H] [--only HARNESS] [--ownership-file PATH]` |
 | `agent-kit audit [--home H] [--json]` | `scripts/audit-harness.py [--home H] [--json]` |
 | `agent-kit validate <sub> [...]` | `scripts/validate-workflow.py <sub> [...]` |
+| `agent-kit init [--root PATH] [--apply FILE] [--verbose]` | `scripts/init-project.py [--root PATH] [--apply FILE] [--verbose]` |
 
 `install` forwards its flags verbatim: `--apply`, `--only`, `--with-hooks`,
 `--home`, `--backup-root`, `--ownership-file`, `--prune-managed-broken`,
@@ -128,6 +129,62 @@ CLI adds no second interpretation of those flags.
 `validate` forwards all five operations verbatim: `lint-upstream`, `check-plan`,
 `check-skills`, `validate-artifact`, and `resolve-plan`.
 
+## Project discovery and overlay initialization (`init`)
+
+`agent-kit init` runs read-only by default. It inspects allowlisted manifests,
+root documentation, and workflow YAML text lines, executes only `git`
+(`rev-parse` and `remote get-url`), never accesses the network or a model, never
+executes project scripts, and never reads secret-bearing files. Discovery does
+not validate CI workflows. Diagnostics (`--verbose`) and errors go to stderr so
+stdout stays pure JSON.
+
+```sh
+# 1. Inspect the repository read-only and write the proposal JSON to a file
+agent-kit init --root . > proposal.json
+
+# 2. Review proposal.json (including overlay.text), then create .agents/workflow.md
+agent-kit init --root . --apply proposal.json
+```
+
+### Proposal JSON shape
+
+| Key | Description |
+| :-- | :---------- |
+| `schema_version` | Integer proposal schema version (`1`). |
+| `status` | `"proposed"` when an overlay was rendered, or `"no-overlay-needed"` when no sections had evidence. |
+| `identity` | Canonical git origin identity (`forge`, `host`, `owner`, `repo`, `canonical_id`). |
+| `facts` | Observed repository facts (`root` always `"."`, `is_git`, `has_overlay`, `ecosystems`, `ci_files`, `docs`). |
+| `candidates` | Unverified candidate commands and conventions (`verification`, `branch_prefixes`, `commit_style`) extracted with `confidence: "candidate"`. |
+| `unknowns` | Gaps discovery cannot resolve offline (each `{id, detail}`, such as `labels`, `monorepo`, `unsupported-project`, or `scan-cap`). |
+| `conflicts` | Contradictory signals requiring human review (each `{id, detail, evidence}`, such as `multiple-ecosystems`, `competing-verification-candidates`, or `forge-mismatch`). |
+| `evidence` | Sorted list of allowlisted files read (`path`, `bytes`, `sha256`), re-verified for freshness on `--apply`. |
+| `overlay` | `null` when `status` is `"no-overlay-needed"`, or `{text, sha256}` when `"proposed"`. `overlay.text` is the exact reviewed UTF-8 bytes written on `--apply`. |
+| `proposal_digest` | Lowercase SHA-256 hex digest of the canonical proposal JSON (excluding `proposal_digest`), checked on `--apply`. |
+
+### Create-only apply and refusal reasons
+
+`agent-kit init --apply FILE` is create-only and atomic: it never overwrites an
+existing `.agents/workflow.md`, writes the exact reviewed `overlay.text` bytes,
+and emits a JSON result (`mode`, `status`, `reason`, `path`, `overlay_sha256`)
+on stdout. It refuses with exit code `1` and one of nine `reason` values:
+
+| Refusal `reason` | Cause |
+| :--------------- | :---- |
+| `parse-error` | Proposal file cannot be read, is invalid UTF-8/JSON, or is not a JSON object. |
+| `schema-mismatch` | Proposal fails schema or field validation. |
+| `digest-mismatch` | `overlay.sha256` or `proposal_digest` does not match the proposal contents. |
+| `evidence-stale` | An evidence file changed, disappeared, became a symlink, exceeded the size limit, or failed path safety checks. |
+| `identity-mismatch` | Current git origin identity (`host`, `owner`, `repo`, `canonical_id`) no longer matches the proposal. |
+| `overlay-exists` | `.agents/workflow.md` already exists. |
+| `unsafe-path` | `.agents` is a symlink, is not a directory, or cannot be checked safely. |
+| `destination-created` | `.agents/workflow.md` appeared concurrently before the atomic hard-link completed. |
+| `no-overlay` | Proposal has `status: "no-overlay-needed"` or no `overlay` object to write. |
+
+### Known limitations
+
+- The overlay renderer targets the 8 sections defined in `contracts/OVERLAY-TEMPLATE.md` and never invents the `Performance` section listed in `contracts/WORKFLOW.md`.
+- Canonical remote identity lowercases `owner` and `repo` segments (matching `scripts/validate-workflow.py`).
+
 ## Output and exit codes
 
 Standard input, output, and error are inherited. Delegated stdout and stderr
@@ -136,15 +193,16 @@ CLI prints nothing of its own on a successful delegation.
 
 | Exit code | Meaning |
 | :-------- | :------ |
-| `0` | Success, including native `--help` and `--version` |
-| `2` | Argparse usage error, such as an unknown subcommand |
-| delegated nonzero | Returned unchanged from the delegated script |
-| `1` | CLI precondition failure: repo root resolvable but required files missing |
+| `0` | Success: native `--help`/`--version`, delegated success, or `init` proposal emitted / overlay created |
+| `1` | CLI precondition failure (required files missing) or delegated error / `init --apply` refusal |
+| `2` | Argparse usage error, such as an unknown subcommand or invalid flag |
+| other nonzero | Returned unchanged from the delegated script |
 
 ## Initializer integration seam
 
-A future initializer or bootstrap script may hand off to `scripts/cli.py`
-instead of calling a worker script directly. The handoff contract is the
-command map above plus the exit-code table. The CLI assumes only `python3` and
-a complete checkout. It needs no model credentials and no optional MCP
-integrations, and it never edits global configuration on its own.
+`agent-kit init` fulfills this seam by delegating to `scripts/init-project.py`
+through `scripts/cli.py`. External bootstrap wrappers may hand off to
+`scripts/cli.py` instead of calling worker scripts directly. The handoff
+contract is the command map above plus the exit-code table. The CLI assumes
+only `python3` and a complete checkout. It needs no model credentials and no
+optional MCP integrations, and it never edits global configuration on its own.
