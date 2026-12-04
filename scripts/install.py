@@ -230,6 +230,7 @@ def plan_install(
 
 
 def _migration_snapshot(path: pathlib.Path) -> list[tuple[Any, ...]]:
+    """Mirror _directory_matches_backup's entry set; keep the two aligned."""
     entries: list[tuple[Any, ...]] = []
     flags = os.O_RDONLY | os.O_DIRECTORY | getattr(os, "O_NOFOLLOW", 0)
     def scan(fd: int, relative: pathlib.Path) -> None:
@@ -323,7 +324,7 @@ def plan_migrate(home: pathlib.Path, repo_root: pathlib.Path = REPO_ROOT, **kwar
                     before = _migration_snapshot(path)
                     source = _migration_snapshot(pathlib.Path(item["link_target"]))
                     state.update(type="directory", entries=before, source_entries=source)
-                    content = lambda rows: [(p, kind, value) for p, kind, _, value in rows]
+                    content = lambda rows: [(p, kind, mode, value) for p, kind, mode, value in rows]
                     result["equivalence"] = "equivalent" if content(before) == content(source) else "different"
                     result["action"] = "replace"
                 elif stat.S_ISREG(info.st_mode):
