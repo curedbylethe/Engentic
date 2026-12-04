@@ -8,6 +8,7 @@
 - Add an optional launcher link at `$HOME/.local/bin/agent-kit` with `install --apply --link-bin`. Doctor reports a moved checkout and prints a recovery command with the original installation options.
 - Preview existing skill collisions and apply a migration with the preview's review token. The installer backs up replaced directories and links for rollback and can take ownership of already-correct skill links during reviewed migration.
 - Inspect project evidence with `agent-kit init`. Prepare a reviewed overlay from that evidence and create `.agents/workflow.md` atomically. Use the `project-init` skill for guided onboarding and approval in Claude Code, Codex, or OpenCode.
+- Use `research-feature` for standalone, read-only investigation of external implementations. It follows the shared source research contract and can produce an optional Markdown report.
 
 ### Changed
 
