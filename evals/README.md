@@ -105,7 +105,7 @@ Reuse the existing [Run Record Format](#run-record-format) unchanged. Set `fixtu
 ]
 ```
 
-Field names and control dimensions are unchanged, so `python3 evals/runner.py --aggregate ...` and `--compare ...` work on these records without modification. Apply the same matched-control discipline: never pool unlike `harness`, `model`, `reasoning_effort`, or `fixture_version` into one mean, and let `config_id` (for example, `variant-v0.1.0` versus `variant-v0.2.0`) be the only experimental difference. Collect `N >= 3` repeated runs; groups with `n < 5` still report `preliminary`.
+Field names and control dimensions are unchanged, so `python3 evals/runner.py --aggregate ...` and `--compare ...` work on these records without modification. Apply the matched-control and preliminary-run disciplines above.
 
 ### Record storage
 

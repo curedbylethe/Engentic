@@ -14,7 +14,7 @@ Preliminary baseline of the `v0.1.0` installation experience. All values below w
 | Repeated runs | `N = 3` fresh temporary HOMEs per harness (9 runs, 45 step invocations) |
 | Harness binaries | `claude`, `codex`, `opencode` resolve on `PATH` but were not invoked; their version strings were not captured |
 
-`evals/rubrics/default.json` version `1.1.0` flags groups with `n < 5` as preliminary; `N = 3` meets `min_repeated_runs` but stays preliminary. Report spread, not a point estimate.
+`N = 3` meets `min_repeated_runs` but is preliminary under the `n < 5` rule in `evals/README.md`. Report spread, not a point estimate.
 
 ## Methodology
 
@@ -118,6 +118,6 @@ When authorized, measure it with the fixed first task and timer start defined in
 - No live model session ran. No harness CLI was invoked; binaries were only checked for presence on `PATH`. `model` and `reasoning_effort` are `none`, and `harness_version` is `n/a` because no version string was captured.
 - Only the `--apply` step is timed into `install_wall_clock_seconds`; the other four steps are recorded separately.
 - Each run used an empty HOME. Existing user content, collisions, and foreign installs were not measured.
-- `N = 3` is preliminary (`n < 5`); spread is reported instead of a point estimate.
+- The sample size is preliminary (`evals/README.md`); spread is reported instead of a point estimate.
 - No MCP server, plugin, hook, or harness config was installed or edited. `manual_config_steps` counts required configuration only; optional integrations and documentation gaps are recorded separately, and no user-study result is claimed.
-- Paths are sanitized to `<tmp>`; no usernames, hostnames, tokens, absolute home paths, or raw logs are stored.
+- Paths are sanitized to `<tmp>`; storage and privacy rules are in `evals/README.md`.

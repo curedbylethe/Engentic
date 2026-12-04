@@ -70,21 +70,13 @@ python3 evals/runner.py --aggregate evals/staging/candidate-runs.json \
 
 Run records use the shape in `evals/README.md` (run record format). Metric names and directions live in `evals/rubrics/default.json`. Failures or exhausted reassessment checkpoints from a live run populate `evals/impossible.md`.
 
-## 5. Preliminary limitation (`N >= 3`, `n < 5`)
+## 5. Preliminary limitation
 
-- `N = 3` repeated fresh-session runs per condition establish a **preliminary comparison, not definitive statistical proof** (`baseline-v0.md`, `evals/README.md`, and `min_repeated_runs: 3` in `evals/rubrics/default.json`).
-- With `n < 5` samples, report mean, min, max, spread, stdev, sample count, and limitations. Treat the result as preliminary; do not claim statistical significance or definitive proof.
-- Keep unavailable metrics explicitly omitted or null. Never fabricate token or cache numbers.
+`N = 3` repeated fresh-session runs per condition establish a **preliminary comparison, not definitive statistical proof**; the `n < 5` rule and the required reporting are in `evals/README.md`. Do not claim statistical significance. Keep unavailable metrics explicitly omitted or null; never fabricate token or cache numbers.
 
 ## 6. Privacy constraints for recorded session data
 
-From `docs/SECURITY-MODEL.md` (historical session privacy boundary) and `evals/impossible.md`:
-
-- Locally stored session transcripts (`.jsonl`, `.sqlite`, agent logs) leave the local machine the moment a remotely hosted model reads them.
-- Mandatory offline pre-processing: `scripts/extract-session-signals.py` runs locally and emits bounded structural counts (sanitized tool labels, integer exit codes, anonymous session counts) into git-ignored `evals/staging/` with `0600` permissions. Natural-language excerpts and redacted error summaries are omitted unless `--include-excerpts` is explicitly passed.
-- Redaction tests are **not** a disclosure guarantee.
-- Approval metadata lives in a separate SHA-256-bound sidecar manifest (`<digest>.approval.json`), never inside the digest itself. Before any hosted model reads a staged digest, run `scripts/extract-session-signals.py check-approval <digest>` and stop on any missing, unapproved, revoked, or stale (`SHA-mismatched`) status without printing or reading digest contents.
-- Any failure-ledger entry keeps only the failed check's decisive output and replaces secrets, tokens, customer data, usernames, and private repository URLs with placeholders. No local absolute paths, usernames, or machine-specific values go into tracked files.
+Session-derived data follows the privacy boundary in `docs/SECURITY-MODEL.md`: offline pre-processing with `scripts/extract-session-signals.py`, the SHA-256-bound approval manifest checked with `check-approval` before any hosted model reads a digest, and sanitized failure-ledger entries. Redaction tests are **not** a disclosure guarantee. Never store raw transcripts, secrets, tokens, customer data, usernames, private repository URLs, or absolute local paths in tracked files.
 
 ## 7. Boundary: v0.2.0 onboarding baseline vs v0.3.0 live evaluations
 
