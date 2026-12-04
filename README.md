@@ -124,8 +124,9 @@ before applying. The installer refuses a missing or stale token; run the preview
 again if the selected harnesses or collision state changes. Migration refuses other collisions and regular
 files at skill paths. Move those paths manually, then run ordinary apply.
 
-Migration stores private backups before replacement. Use the returned timestamp
-with `--rollback` to restore the originals and prior ownership. If apply reports
+Migration stores private backups before replacement. Apply reports the number of
+migrated skills in `migrated_skills`. Use the returned timestamp with `--rollback`
+to restore the originals and prior ownership. If apply reports
 `retained_migration_directories`, inspect those paths before removing them; they
 contain staged originals that could not be cleaned up safely. After an interrupted
 migration, use the backup timestamp with `--rollback` to recover.

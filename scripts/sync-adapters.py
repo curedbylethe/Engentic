@@ -17,6 +17,7 @@ from __future__ import annotations
 import argparse
 import datetime
 import difflib
+import errno
 import hashlib
 import json
 import os
@@ -151,6 +152,26 @@ def _is_real_dir(path: pathlib.Path) -> bool:
     return path.is_dir() and not path.is_symlink()
 
 
+def _replace_directory(source: pathlib.Path, target: pathlib.Path) -> None:
+    """Replace a directory entry, including a symlink entry."""
+    try:
+        os.replace(source, target)
+    except OSError as exc:
+        # macOS rejects rename of a directory over a symlink with ENOTDIR.
+        # shortcut: rename the symlink aside so a failed second replace can put it back;
+        # upgrade when the platform supports an atomic swap.
+        if exc.errno != errno.ENOTDIR or not target.is_symlink():
+            raise
+        aside = target.with_name(f".{target.name}.agent-kit-replace-{uuid.uuid4().hex}")
+        os.rename(target, aside)
+        try:
+            os.replace(source, target)
+        except BaseException:
+            os.rename(aside, target)
+            raise
+        aside.unlink()
+
+
 def _create_private_backup_directory(target: pathlib.Path, backup: pathlib.Path) -> dict[str, Any]:
     """Copy a directory without following links and preserve its entry metadata."""
     entries: list[dict[str, Any]] = []
@@ -219,9 +240,7 @@ def _restore_backup_directory(rec: dict[str, Any]) -> None:
     if staged_path:
         original = pathlib.Path(staged_path)
         if _directory_matches_backup(original, rec) and (target.is_symlink() or not target.exists()):
-            if target.is_symlink():
-                target.unlink()
-            os.rename(original, target)
+            _replace_directory(original, target)
             return
     stage = pathlib.Path(tempfile.mkdtemp(prefix=f".{target.name}.", dir=target.parent))
     try:
@@ -247,13 +266,11 @@ def _restore_backup_directory(rec: dict[str, Any]) -> None:
             if item["type"] == "directory":
                 os.chmod(stage / item["path"], item["mode"])
         os.chmod(stage, rec["mode_before"])
-        if target.is_symlink() or target.is_file():
-            target.unlink()
-        elif _is_real_dir(target):
+        if _is_real_dir(target):
             shutil.rmtree(target)
-        elif target.exists():
-            raise OSError(f"Unsupported restore target: {target}")
-        os.replace(stage, target)
+        elif target.is_file() and not target.is_symlink():
+            target.unlink()
+        _replace_directory(stage, target)
     finally:
         if stage.exists():
             os.chmod(stage, 0o700)
@@ -1175,7 +1192,9 @@ def rollback_sync(
     backup_root: pathlib.Path,
     timestamp: str,
     force: bool = False,
+    recover: bool = False,
 ) -> dict[str, Any]:
+    skipped: list[str] = []
     manifest_path = backup_root / timestamp / "manifest.json"
     if not manifest_path.is_file():
         raise FileNotFoundError(f"Backup manifest not found: {manifest_path}")
@@ -1277,6 +1296,9 @@ def rollback_sync(
         elif force:
             directories_to_restore.append(rec)
         else:
+            if recover:
+                skipped.append(str(target))
+                continue
             raise ValueError(f"Refusing rollback: {target} was modified after {op_label} (pass --force to overwrite)")
 
     # Reconcile every planned file entry against saved before/after hashes so an
@@ -1299,6 +1321,9 @@ def rollback_sync(
                 if current_sha == after_sha or force:
                     files_to_restore.append(rec)
                     continue
+                if recover:
+                    skipped.append(str(target))
+                    continue
                 raise ValueError(
                     f"Refusing rollback: {target} was modified after {op_label} (pass --force to overwrite)"
                 )
@@ -1308,6 +1333,9 @@ def rollback_sync(
                 continue
             if force and not _is_real_dir(target):
                 files_to_restore.append(rec)
+                continue
+            if recover:
+                skipped.append(str(target))
                 continue
             raise ValueError(
                 f"Refusing rollback: {target} was removed or replaced after {op_label} (pass --force to overwrite)"
@@ -1322,6 +1350,9 @@ def rollback_sync(
                     continue
             if force and not _is_real_dir(target):
                 files_to_restore.append(rec)
+                continue
+            if recover:
+                skipped.append(str(target))
                 continue
             raise ValueError(
                 f"Refusing rollback: {target} was modified after {op_label} (pass --force to overwrite)"
@@ -1349,6 +1380,9 @@ def rollback_sync(
             if force and not real_dir:
                 symlink_actions.append((sym, "remove"))
                 continue
+            if recover:
+                skipped.append(str(p))
+                continue
             raise ValueError(
                 f"Refusing rollback: {p} was modified after {op_label} (pass --force to overwrite)"
             )
@@ -1361,6 +1395,9 @@ def rollback_sync(
                 continue
             if force and not real_dir:
                 symlink_actions.append((sym, "restore"))
+                continue
+            if recover:
+                skipped.append(str(p))
                 continue
             raise ValueError(
                 f"Refusing rollback: {p} was replaced after {op_label} (pass --force to overwrite)"
@@ -1378,9 +1415,15 @@ def rollback_sync(
             if force and not real_dir:
                 symlink_actions.append((sym, "restore"))
                 continue
+            if recover:
+                skipped.append(str(p))
+                continue
             raise ValueError(
                 f"Refusing rollback: {p} was modified after {op_label} (pass --force to overwrite)"
             )
+
+    manifest["status"] = "rolling_back"
+    _write_manifest(manifest_path, manifest)
 
     for rec in directories_to_restore:
         _restore_backup_directory(rec)
@@ -1430,13 +1473,16 @@ def rollback_sync(
     manifest["rolled_back_at"] = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     _write_manifest(manifest_path, manifest)
 
-    return {
+    result = {
         "timestamp": timestamp,
         "restored_files": restored_files,
         "restored_directories": len(directories_to_restore),
         "restored_symlinks": restored_symlinks,
         "removed_created_symlinks": removed_created_symlinks,
     }
+    if skipped:
+        result["skipped"] = skipped
+    return result
 
 
 def main(argv: list[str] | None = None) -> int:

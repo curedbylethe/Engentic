@@ -1,3 +1,4 @@
+import errno
 import importlib.util
 import io
 import json
@@ -361,6 +362,7 @@ class TestInstaller(unittest.TestCase):
             second = inst.apply_install(home, backups, repo_root=REPO)
             self.assertEqual(second["applied_files"], 0)
             self.assertEqual(second["created_symlinks"], 0)
+            self.assertEqual(second["migrated_skills"], 0)
             self.assertIsNone(second["timestamp"])
 
             # Uninstall removes owned entries and created rule files cleanly
@@ -1138,6 +1140,219 @@ class TestInstaller(unittest.TestCase):
                 str(bin_link), [item["path"] for item in preserved_data["drifted_managed_links"]]
             )
             self.assertEqual(os.readlink(bin_link), str(wrapper))
+
+    def test_migration_overlap_predicate(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = pathlib.Path(td).resolve()
+            target = root / ".claude/skills/quick-task"
+            identity = inst._target_identity(target)
+            self.assertEqual(identity, target)
+            for protected in (identity / "agent-kit-ownership.json",
+                              identity / "backups/2026T000000Z",
+                              identity / "checkout/rules"):
+                self.assertTrue(inst._within(identity, inst._target_identity(protected)))
+            self.assertFalse(inst._within(identity, pathlib.Path("/srv/agent-kit")))
+            self.assertFalse(inst._within(identity, identity.parent))
+
+            link = root / "quick-task"
+            link.symlink_to(REPO / "skills/quick-task")
+            linked_identity = inst._target_identity(link)
+            self.assertEqual(linked_identity, link)
+            self.assertFalse(inst._within(REPO.resolve(), linked_identity))
+
+    def test_migration_refuses_protected_path_inside_target(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            home = pathlib.Path(td)
+            target = home / ".claude/skills/quick-task"
+            target.mkdir(parents=True)
+            (target / "SKILL.md").write_text("custom")
+            own = target / "ownership.json"
+            backups = home / ".agents/backups"
+            token = inst.plan_migrate(home, only=["claude-code"], ownership_path=own)["review_token"]
+            with self.assertRaisesRegex(ValueError, "ownership manifest.*quick-task"):
+                inst.apply_install(home, backups, only=["claude-code"], migrate=True,
+                                   review_token=token, ownership_path=own)
+            self.assertFalse(backups.exists())
+            self.assertEqual((target / "SKILL.md").read_text(), "custom")
+            self.assertFalse(target.is_symlink())
+
+            # A target that is itself a symlink into the repo is not an overlap.
+            shutil.rmtree(target)
+            relative = os.path.relpath(REPO / "skills/quick-task", target.parent)
+            target.symlink_to(relative)
+            token = inst.plan_migrate(home, only=["claude-code"])["review_token"]
+            result = inst.apply_install(home, backups, only=["claude-code"], migrate=True,
+                                        review_token=token)
+            self.assertTrue(target.is_symlink())
+            self.assertEqual(os.readlink(target), str(REPO / "skills/quick-task"))
+            self.assertEqual(result["migrated_skills"], 1)
+
+    def test_migration_recovery_skips_concurrently_modified_target(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            home = pathlib.Path(td)
+            claude = home / ".claude/skills/quick-task"
+            codex = home / ".agents/skills/quick-task"
+            for path, content in ((claude, "claude original"), (codex, "codex original")):
+                path.mkdir(parents=True)
+                (path / "SKILL.md").write_text(content)
+            foreign = home / "foreign-skill"
+            foreign.mkdir()
+            (foreign / "SKILL.md").write_text("foreign")
+            backups = home / ".agents/backups"
+            token = inst.plan_migrate(home, only=["claude-code", "codex"])["review_token"]
+            write = inst.sa._atomic_write_bytes
+
+            def fail_rule(path, *args, **kwargs):
+                if pathlib.Path(path) == home / ".claude/CLAUDE.md":
+                    codex.unlink()
+                    codex.symlink_to(foreign)
+                    raise OSError("simulated rule write failure")
+                return write(path, *args, **kwargs)
+
+            with mock.patch.object(inst.sa, "_atomic_write_bytes", side_effect=fail_rule):
+                with self.assertRaisesRegex(RuntimeError, "left concurrently modified targets") as caught:
+                    inst.apply_install(home, backups, only=["claude-code", "codex"],
+                                       migrate=True, review_token=token)
+            message = str(caught.exception)
+            self.assertIn(str(codex), message)
+            self.assertIn(str(backups), message)
+            self.assertTrue(claude.is_dir())
+            self.assertEqual((claude / "SKILL.md").read_text(), "claude original")
+            self.assertTrue(codex.is_symlink())
+            self.assertEqual(os.readlink(codex), str(foreign))
+
+    def test_migration_interrupt_during_cleanup_keeps_completed_status(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            home = pathlib.Path(td)
+            target = home / ".claude/skills/quick-task"
+            target.mkdir(parents=True)
+            skill_file = target / "SKILL.md"
+            skill_file.write_text("original")
+            backups = home / ".agents/backups"
+            token = inst.plan_migrate(home, only=["claude-code"])["review_token"]
+            rmtree = shutil.rmtree
+
+            def interrupt(path, *args, **kwargs):
+                staged = pathlib.Path(path)
+                if staged.name.startswith(".agent-kit-migration-"):
+                    (staged / "SKILL.md").unlink()
+                    raise KeyboardInterrupt("simulated interrupt")
+                return rmtree(path, *args, **kwargs)
+
+            with mock.patch.object(inst.shutil, "rmtree", side_effect=interrupt):
+                with self.assertRaises(KeyboardInterrupt):
+                    inst.apply_install(home, backups, only=["claude-code"],
+                                       migrate=True, review_token=token)
+            self.assertTrue(target.is_symlink())
+            backup_dir = next(p for p in backups.iterdir() if p.is_dir())
+            manifest = json.loads((backup_dir / "manifest.json").read_text())
+            self.assertEqual(manifest["status"], "completed")
+            sa.rollback_sync(backups, manifest["timestamp"])
+            self.assertFalse(target.is_symlink())
+            self.assertEqual(skill_file.read_text(), "original")
+
+    def test_migration_rollback_retry_after_failed_directory_rename(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            home = pathlib.Path(td)
+            target = home / ".claude/skills/quick-task"
+            target.mkdir(parents=True)
+            skill_file = target / "SKILL.md"
+            skill_file.write_text("original")
+            backups = home / ".agents/backups"
+            result = inst.apply_install(home, backups, only=["claude-code"], migrate=True,
+                                        review_token=inst.plan_migrate(home, only=["claude-code"])["review_token"])
+            manifest_path = pathlib.Path(result["manifest_path"])
+            replace = sa.os.replace
+
+            def fail_target(src, dst, *args, **kwargs):
+                if pathlib.Path(dst) == target:
+                    raise OSError("simulated rename failure")
+                return replace(src, dst, *args, **kwargs)
+
+            with mock.patch.object(sa.os, "replace", side_effect=fail_target):
+                with self.assertRaisesRegex(OSError, "simulated rename failure"):
+                    sa.rollback_sync(backups, result["timestamp"])
+            self.assertTrue(target.is_symlink())
+            self.assertEqual(json.loads(manifest_path.read_text())["status"], "rolling_back")
+            sa.rollback_sync(backups, result["timestamp"])
+            self.assertFalse(target.is_symlink())
+            self.assertEqual(skill_file.read_text(), "original")
+
+    def test_directory_restore_preserves_symlink_when_replace_is_rejected(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            home = pathlib.Path(td)
+            target = home / ".claude/skills/quick-task"
+            target.mkdir(parents=True)
+            (target / "SKILL.md").write_text("original")
+            backups = home / ".agents/backups"
+            result = inst.apply_install(home, backups, only=["claude-code"], migrate=True,
+                                        review_token=inst.plan_migrate(home, only=["claude-code"])["review_token"])
+            replace = sa.os.replace
+
+            def reject(src, dst, *args, **kwargs):
+                if pathlib.Path(dst) == target:
+                    raise OSError(errno.ENOTDIR, "simulated macOS rejection")
+                return replace(src, dst, *args, **kwargs)
+
+            with mock.patch.object(sa.os, "replace", side_effect=reject):
+                with self.assertRaises(OSError):
+                    sa.rollback_sync(backups, result["timestamp"])
+            self.assertTrue(target.is_symlink())
+            self.assertEqual(os.readlink(target), str(REPO / "skills/quick-task"))
+            self.assertFalse(list(target.parent.glob(".quick-task.agent-kit-replace-*")))
+            sa.rollback_sync(backups, result["timestamp"])
+            self.assertEqual((target / "SKILL.md").read_text(), "original")
+
+    def test_migration_cross_harness_end_to_end(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            home = pathlib.Path(td)
+            claude_dir = home / ".claude/skills"
+            claude_dir.mkdir(parents=True)
+            relative = os.path.relpath(REPO / "skills/quick-task", claude_dir)
+            claude = claude_dir / "quick-task"
+            claude.symlink_to(relative)
+            codex_dir = home / ".agents/skills"
+            codex_dir.mkdir(parents=True)
+            codex = codex_dir / "quick-task"
+            codex.mkdir()
+            codex_file = codex / "SKILL.md"
+            codex_file.write_text("codex original")
+            os.chmod(codex_file, 0o640)
+            os.chmod(codex, 0o750)
+            claude_extra = claude_dir / "my-claude-skill"
+            claude_extra.mkdir()
+            (claude_extra / "SKILL.md").write_text("claude extra")
+            codex_extra = codex_dir / "my-codex-skill"
+            codex_extra.mkdir()
+            (codex_extra / "SKILL.md").write_text("codex extra")
+
+            args = ("--home", str(home), "--migrate", "--only", "claude-code", "--only", "codex")
+            preview = _run_installer(*args, "--dry-run")
+            self.assertEqual(preview.returncode, 0, preview.stderr)
+            applied = _run_installer(*args, "--apply",
+                                     "--review-token", json.loads(preview.stdout)["review_token"])
+            self.assertEqual(applied.returncode, 0, applied.stderr)
+            data = json.loads(applied.stdout)
+            self.assertEqual(data["migrated_skills"], 2)
+            self.assertTrue(claude.is_symlink())
+            self.assertEqual(os.readlink(claude), str(REPO / "skills/quick-task"))
+            self.assertTrue(codex.is_symlink())
+            self.assertEqual(os.readlink(codex), str(REPO / "skills/quick-task"))
+            self.assertEqual((claude_extra / "SKILL.md").read_text(), "claude extra")
+            self.assertEqual((codex_extra / "SKILL.md").read_text(), "codex extra")
+            owned = json.loads((home / ".agents/agent-kit-ownership.json").read_text())
+            self.assertIn(str(claude), owned["managed_symlinks"])
+            self.assertIn(str(codex), owned["managed_symlinks"])
+
+            rolled = _run_installer("--home", str(home), "--rollback", data["timestamp"])
+            self.assertEqual(rolled.returncode, 0, rolled.stderr)
+            self.assertEqual(os.readlink(claude), relative)
+            self.assertTrue(codex.is_dir())
+            self.assertEqual(codex_file.read_text(), "codex original")
+            self.assertEqual(codex_file.stat().st_mode & 0o777, 0o640)
+            self.assertEqual(codex.stat().st_mode & 0o777, 0o750)
+            self.assertEqual((claude_extra / "SKILL.md").read_text(), "claude extra")
+            self.assertEqual((codex_extra / "SKILL.md").read_text(), "codex extra")
 
 
 if __name__ == "__main__":
