@@ -1,7 +1,7 @@
 # Preliminary Evaluation Baseline (`baseline-v0`)
 
 - **Date:** `2026-12-03`
-- **Repository Baseline:** `v0.0.0-baseline` (`df3e988`, unmodified `skills/`)
+- **Repository Baseline:** `v0.0.0-baseline` (`7a8b90f`, unmodified `skills/`)
 - **Environment Snapshot:** [`environment-v0.md`](environment-v0.md)
 - **Status:** Deterministic fixture harness verified (manifests, versions, and planted failure signatures); live multi-model trials are **not fabricated** and remain **pending explicit authorization** before spending model credits.
 
@@ -18,7 +18,7 @@
 | Variant | Configuration (`config_id`) |
 | :--- | :--- |
 | A | `variant-a-vanilla` — Vanilla agent without `agent-kit` skills |
-| B | `variant-b-baseline` — Original lifecycle skills pinned to `v0.0.0-baseline` (`df3e988`) |
+| B | `variant-b-baseline` — Original lifecycle skills pinned to `v0.0.0-baseline` (`7a8b90f`) |
 | C | `variant-c-current` — Current `agent-kit` commit SHA |
 | D | `variant-d-streamlined` — Streamlined candidate (gated on Variant A–C evidence before retaining simplifications) |
 
