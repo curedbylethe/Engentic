@@ -120,10 +120,12 @@ class TestInitProjectDiscovery(unittest.TestCase):
             self.assertEqual(prefixes, ["feat/", "fix/", "docs/"])
             self.assertEqual(data["candidates"]["commit_style"]["value"], "Conventional Commits")
             self.assertIsInstance(data["overlay"], dict)
-            self.assertIn("## Tracker\n\n- Forge: GitHub (`acme/web-app`)", data["overlay"]["text"])
-            self.assertIn("## Verification\n\n- Fast loop: `npm test`", data["overlay"]["text"])
-            self.assertIn("## Conventions\n\n- Branch prefixes: `feat/`, `fix/`, `docs/`\n- Commit style: Conventional Commits", data["overlay"]["text"])
-            self.assertNotIn("- Gate:", data["overlay"]["text"])
+            self.assertEqual(
+                data["overlay"]["text"],
+                "## Tracker\n\n- Forge: GitHub (`acme/web-app`)\n",
+            )
+            self.assertNotIn("## Verification", data["overlay"]["text"])
+            self.assertNotIn("## Conventions", data["overlay"]["text"])
             self.assertIsInstance(data["proposal_digest"], str)
             self.assertEqual(len(data["proposal_digest"]), 64)
 
@@ -467,7 +469,8 @@ class TestInitProjectOverlayRendering(unittest.TestCase):
             self.assertEqual(proc2.returncode, 0, proc2.stderr)
             self.assertEqual(proc1.stdout.encode("utf-8"), proc2.stdout.encode("utf-8"))
 
-    def test_js_fixture_renders_tracker_and_verification_only(self):
+    def test_candidate_only_evidence_does_not_promote_verification_or_conventions(self):
+        # Root package.json alongside broader CI make check: stays candidate-only, Tracker only in overlay.
         with tempfile.TemporaryDirectory() as tmp:
             root = pathlib.Path(tmp)
             _init_git_repo(root, "https://github.com/acme/js-only.git")
@@ -475,23 +478,27 @@ class TestInitProjectOverlayRendering(unittest.TestCase):
                 json.dumps({"name": "js-only", "scripts": {"test": "node --test"}}),
                 encoding="utf-8",
             )
+            wf_dir = root / ".github" / "workflows"
+            wf_dir.mkdir(parents=True)
+            (wf_dir / "ci.yml").write_text("steps:\n  - run: make check\n", encoding="utf-8")
 
             data = ip.build_proposal(root)
             self.assertEqual(ip.validate_proposal(data), [])
             self.assertEqual(data["status"], "proposed")
+            cmds = [c["command"] for c in data["candidates"]["verification"]]
+            self.assertIn("npm test", cmds)
+            self.assertIn("make check", cmds)
             text = data["overlay"]["text"]
-            expected = (
-                "## Tracker\n\n"
-                "- Forge: GitHub (`acme/js-only`)\n\n"
-                "## Verification\n\n"
-                "- Gate: `npm test`\n"
-            )
-            self.assertEqual(text, expected)
+            self.assertEqual(text, "## Tracker\n\n- Forge: GitHub (`acme/js-only`)\n")
             self.assertFalse(text.startswith("# "))
             self.assertNotIn("\r", text)
             self.assertTrue(text.endswith("\n"))
             self.assertFalse(text.endswith("\n\n"))
             for forbidden in (
+                "## Verification",
+                "- Gate:",
+                "- Fast loop:",
+                "- Outside gate:",
                 "## Escalate",
                 "## Review rules",
                 "## Docs",
@@ -504,6 +511,31 @@ class TestInitProjectOverlayRendering(unittest.TestCase):
             ):
                 self.assertNotIn(forbidden, text)
             self.assertFalse((root / ".agents" / "workflow.md").exists())
+
+    def test_negated_convention_prose_does_not_render_conventions_policy(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            _init_git_repo(root, "https://github.com/acme/negated-rules.git")
+            (root / "AGENTS.md").write_text(
+                "Never use feat/ or Conventional Commits in this repository.\n",
+                encoding="utf-8",
+            )
+
+            data = ip.build_proposal(root)
+            self.assertEqual(ip.validate_proposal(data), [])
+            self.assertEqual(
+                [p["prefix"] for p in data["candidates"]["branch_prefixes"]],
+                ["feat/"],
+            )
+            self.assertEqual(
+                data["candidates"]["commit_style"]["value"],
+                "Conventional Commits",
+            )
+            text = data["overlay"]["text"]
+            self.assertEqual(text, "## Tracker\n\n- Forge: GitHub (`acme/negated-rules`)\n")
+            self.assertNotIn("## Conventions", text)
+            self.assertNotIn("- Branch prefixes:", text)
+            self.assertNotIn("- Commit style:", text)
 
     def test_python_only_without_test_declaration(self):
         # With GitHub remote: Tracker only.
@@ -532,7 +564,7 @@ class TestInitProjectOverlayRendering(unittest.TestCase):
             self.assertIsInstance(data["proposal_digest"], str)
             self.assertEqual(len(data["proposal_digest"]), 64)
 
-    def test_competing_verification_candidates_omit_gate_and_record_conflict(self):
+    def test_multiple_verification_candidates_remain_candidates_without_gate(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = pathlib.Path(tmp)
             _init_git_repo(root, "https://github.com/acme/multi-cmd.git")
@@ -546,27 +578,23 @@ class TestInitProjectOverlayRendering(unittest.TestCase):
 
             data = ip.build_proposal(root)
             self.assertEqual(ip.validate_proposal(data), [])
-            conflict_ids = [c["id"] for c in data["conflicts"]]
-            self.assertIn("competing-verification-candidates", conflict_ids)
-            conflict = next(c for c in data["conflicts"] if c["id"] == "competing-verification-candidates")
-            self.assertEqual(conflict["evidence"], ["package.json"])
+            cmds = [c["command"] for c in data["candidates"]["verification"]]
+            self.assertEqual(cmds, ["npm test", "npm run lint"])
 
             text = data["overlay"]["text"]
-            self.assertNotIn("- Gate:", text)
-            self.assertIn("## Verification\n\n- Fast loop: `npm test`", text)
+            self.assertEqual(text, "## Tracker\n\n- Forge: GitHub (`acme/multi-cmd`)\n")
+            self.assertNotIn("## Verification", text)
 
-        # Two competing task-runner targets with no fast-loop candidate omit Verification completely.
+        # Non-git repo with only task-runner targets produces no-overlay-needed.
         with tempfile.TemporaryDirectory() as tmp:
             root = pathlib.Path(tmp)
             (root / "Makefile").write_text("test:\n\t@true\nlint:\n\t@true\n", encoding="utf-8")
             data = ip.build_proposal(root)
             self.assertEqual(ip.validate_proposal(data), [])
-            conflict_ids = [c["id"] for c in data["conflicts"]]
-            self.assertIn("competing-verification-candidates", conflict_ids)
             self.assertEqual(data["status"], "no-overlay-needed")
             self.assertIsNone(data["overlay"])
 
-    def test_gitea_and_outside_gate_benchmark_rendering(self):
+    def test_gitea_tracker_rendering_keeps_benchmarks_as_candidates(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = pathlib.Path(tmp)
             _init_git_repo(root, "https://git.internal.example/team/svc.git")
@@ -586,16 +614,13 @@ class TestInitProjectOverlayRendering(unittest.TestCase):
 
             data = ip.build_proposal(root)
             self.assertEqual(ip.validate_proposal(data), [])
-            conflict_ids = [c["id"] for c in data["conflicts"]]
-            self.assertNotIn("competing-verification-candidates", conflict_ids)
-            expected = (
-                "## Tracker\n\n"
-                "- Forge: Gitea (`https://git.internal.example/team/svc`)\n\n"
-                "## Verification\n\n"
-                "- Gate: `cargo test`\n"
-                "- Outside gate: `cargo bench`\n"
+            cmds = [c["command"] for c in data["candidates"]["verification"]]
+            self.assertIn("cargo test", cmds)
+            self.assertIn("cargo bench", cmds)
+            self.assertEqual(
+                data["overlay"]["text"],
+                "## Tracker\n\n- Forge: Gitea (`https://git.internal.example/team/svc`)\n",
             )
-            self.assertEqual(data["overlay"]["text"], expected)
 
     def test_digests_change_on_overlay_byte_or_evidence_hash_change(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -611,7 +636,7 @@ class TestInitProjectOverlayRendering(unittest.TestCase):
 
             # Change one rendered byte in overlay.text.
             mod_overlay = json.loads(json.dumps(base))
-            mod_overlay["overlay"]["text"] = mod_overlay["overlay"]["text"].replace("npm test", "npm tesT")
+            mod_overlay["overlay"]["text"] = mod_overlay["overlay"]["text"].replace("GitHub", "GitHuB")
             d_overlay = ip.compute_digests(mod_overlay)
             self.assertNotEqual(d_overlay["overlay_sha256"], base["overlay"]["sha256"])
             self.assertNotEqual(d_overlay["proposal_digest"], base["proposal_digest"])
@@ -884,7 +909,7 @@ class TestInitProjectApply(unittest.TestCase):
 
             # Mutated overlay.text (overlay.sha256 mismatch).
             mod_text = json.loads(json.dumps(proposal))
-            mod_text["overlay"]["text"] = mod_text["overlay"]["text"].replace("npm test", "npm tesT")
+            mod_text["overlay"]["text"] = mod_text["overlay"]["text"].replace("GitHub", "GitHuB")
             proposal_file.write_text(json.dumps(mod_text), encoding="utf-8")
             res1 = ip.apply_proposal(proposal_file, root)
             self.assertEqual(res1["status"], "refused")
