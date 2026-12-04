@@ -800,6 +800,33 @@ class TestInitProjectApply(unittest.TestCase):
             self.assertEqual(res["reason"], "schema-mismatch")
             self.assertFalse((root / ".agents").exists())
 
+            # Unhashable enum values (array / object) must refuse as JSON, never raise TypeError.
+            unhashable_cases = [
+                ("status", []),
+                ("status", {"nested": True}),
+                (("identity", "forge"), []),
+                (("identity", "forge"), {"kind": "github"}),
+                (("facts", "ecosystems", 0, "language"), []),
+                (("facts", "ecosystems", 0, "language"), {"lang": "javascript"}),
+            ]
+            for path_spec, bad_val in unhashable_cases:
+                mutated = json.loads(json.dumps(proposal))
+                if isinstance(path_spec, str):
+                    mutated[path_spec] = bad_val
+                else:
+                    cursor = mutated
+                    for key in path_spec[:-1]:
+                        cursor = cursor[key]
+                    cursor[path_spec[-1]] = bad_val
+                proposal_file.write_text(json.dumps(mutated), encoding="utf-8")
+                proc_bad = _run_cli(root, "--apply", str(proposal_file))
+                self.assertEqual(proc_bad.returncode, 1)
+                self.assertEqual(proc_bad.stderr, "")
+                res_bad = json.loads(proc_bad.stdout)
+                self.assertEqual(res_bad["status"], "refused")
+                self.assertEqual(res_bad["reason"], "schema-mismatch")
+            self.assertFalse((root / ".agents").exists())
+
     def test_refuse_digest_mismatch(self):
         with tempfile.TemporaryDirectory() as tmp:
             base = pathlib.Path(tmp)
