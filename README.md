@@ -50,6 +50,7 @@ During hardening prior to `v0.1.0`, **PR #14** (`fix: harden config ownership, p
 Fast loop for local iteration. The complete gate, including the isolated-HOME installer smoke test, is in [`CONTRIBUTING.md`](CONTRIBUTING.md#verification-gate):
 
 ```sh
+set -e
 python3 -m unittest discover -s tests -v
 python3 scripts/validate-workflow.py check-skills skills/
 python3 evals/runner.py --all --verify-fixtures
