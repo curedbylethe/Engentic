@@ -99,6 +99,32 @@ gate. The skill shows the final overlay and digests for approval before using
 the shared create-only writer. It performs no remote action or global
 configuration change.
 
+## Research a feature
+
+Use the installed `research-feature` skill to understand an external
+implementation before deciding if its mechanism fits your project. You can
+start without an issue, plan, workflow overlay, or target repository.
+
+| Harness | Invocation | Runtime verification |
+| :------ | :--------- | :------------------- |
+| Claude Code | `/research-feature` | No v0.2.0 live run |
+| Codex | `$research-feature` | No v0.2.0 live run |
+| OpenCode | Ask the agent to use the `research-feature` skill | No v0.2.0 live run |
+
+You can ask any harness in plain language. Example questions follow.
+
+- How does ripgrep decide which files to ignore?
+- Where do Git and Mercurial differ in how they detect renames?
+- Would SQLite's approach to incremental vacuum fit this project's storage model?
+
+Findings go in the conversation by default. Markdown reports and visualizations
+are optional. The skill keeps repositories read-only and requires explicit
+authorization for any behavioral experiment. It checks source authorization,
+revision, and licensing before recommending reuse. The methodology supports
+independently written recommendations. Formal clean-room compliance is outside
+its scope. See the [source research contract](../contracts/SOURCE-RESEARCH.md)
+and [optional integration fallbacks](../README.md#optional-integrations).
+
 ## First verified task
 
 Ask the agent to make a small, specific change in the target repository. Confirm

@@ -14,6 +14,7 @@ AI coding agents can generate complex code quickly, but raw code generation is n
 ```mermaid
 flowchart LR
     I["1. Issue Intake<br/>/file-issue"] --> P["2. Planning<br/>/plan-from-issue"]
+    F["Optional read-only research<br/>/research-feature"] -.-> P
     P --> V1["Deterministic Check<br/>validate-workflow.py check-plan"]
     V1 --> IM["3. Implementation<br/>/implement-from-plan"]
     IM --> R["4. Independent Review<br/>/review-plan"]

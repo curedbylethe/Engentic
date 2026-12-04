@@ -17,6 +17,36 @@ def _load(name: str, rel: str):
 vw = _load("validate_workflow", "scripts/validate-workflow.py")
 
 
+class TestResearchContract(unittest.TestCase):
+    def test_feature_research_shares_attributed_methodology(self) -> None:
+        contract_path = "contracts/SOURCE-RESEARCH.md"
+        for skill in ("research-feature", "plan-from-issue"):
+            with self.subTest(skill=skill):
+                skill_text = (REPO / "skills" / skill / "SKILL.md").read_text(
+                    encoding="utf-8"
+                )
+                self.assertIn("SOURCE-RESEARCH.md", skill_text)
+
+        contract = (REPO / contract_path).read_text(encoding="utf-8")
+        for expected in (
+            "https://copybook.page/t/reverse-engineer-a-feature-with-rea",
+            "CC BY 4.0",
+            "owner/repo@<sha>:<path>#L<a>-L<b>",
+            "**Verified**",
+            "**Observed**",
+            "**Inferred**",
+            "**Unknown**",
+        ):
+            self.assertIn(expected, contract)
+        provenance = (REPO / "docs/LICENSES-AND-ATTRIBUTION.md").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn(contract_path, provenance)
+        self.assertFalse(
+            (REPO / "skills/plan-from-issue/references/source-research.md").exists()
+        )
+
+
 class TestValidateWorkflow(unittest.TestCase):
     def test_lint_upstream_flags_local_paths_and_allows_public_tokens(self) -> None:
         clean = "Verified SHA-256 and UTF-8 handling in PR #12.\n"
