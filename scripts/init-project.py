@@ -67,9 +67,6 @@ VALID_FORGES = frozenset({"github", "gitea", "unknown"})
 VALID_LANGUAGES = frozenset({"javascript", "python", "rust", "go"})
 VALID_STATUSES = frozenset({"no-overlay-needed", "proposed"})
 
-BRANCH_PREFIX_ORDER = ("feat/", "fix/", "chore/", "refactor/", "docs/", "test/")
-FAST_LOOP_COMMANDS = frozenset({"pytest", "cargo test", "go test ./..."})
-
 CI_RUN_RE = re.compile(r"^\s*(?:-\s+)?run:\s*(.+)$")
 SAFE_CI_CMD_RE = re.compile(
     r"^(?:"
@@ -83,7 +80,6 @@ SAFE_CI_CMD_RE = re.compile(
     r"|(?:make|just)\s+(?:test|build|lint|check|bench|benchmark)"
     r")$"
 )
-BENCHMARK_CMD_RE = re.compile(r"\b(?:bench|benchmark)\b", re.IGNORECASE)
 BRANCH_PREFIX_RE = re.compile(r"\b(feat/|fix/|chore/|refactor/|docs/|test/)")
 CONVENTIONAL_COMMITS_RE = re.compile(r"Conventional Commits")
 GO_MODULE_RE = re.compile(r"^\s*module\s+\S+")
@@ -673,84 +669,15 @@ def _discover_doc(
     return commit_style
 
 
-def _source_relpath(source: str) -> str:
-    last_slash = source.rfind("/")
-    last_colon = source.rfind(":")
-    if last_colon > last_slash:
-        return source[:last_colon]
-    return source
-
-
-def _is_root_manifest_source(source: str) -> bool:
-    rel = _source_relpath(source)
-    return bool(rel) and "/" not in rel and _is_safe_rel_posix(rel)
-
-
-def _is_fast_loop_candidate(item: dict[str, Any]) -> bool:
-    cmd = item.get("command", "")
-    source = item.get("source", "")
-    if not isinstance(cmd, str) or not isinstance(source, str):
-        return False
-    if source.endswith(":scripts.test") or source.endswith(":tool.pytest.ini_options"):
-        return True
-    return cmd in FAST_LOOP_COMMANDS
-
-
-def _is_outside_gate_candidate(item: dict[str, Any]) -> bool:
-    cmd = item.get("command", "")
-    if not isinstance(cmd, str):
-        return False
-    return bool(BENCHMARK_CMD_RE.search(cmd))
-
-
-def _classify_verification_candidates(
-    verification: list[dict[str, Any]],
-) -> tuple[list[str], list[str], list[str], list[str]]:
-    """Classify verification candidates into (gate_cmds, fast_loop_cmds, outside_gate_cmds, gate_evidence)."""
-    gate_cmds: list[str] = []
-    seen_gate: set[str] = set()
-    gate_evidence: set[str] = set()
-    fast_loop_cmds: list[str] = []
-    seen_fast: set[str] = set()
-    outside_gate_cmds: list[str] = []
-    seen_outside: set[str] = set()
-
-    for item in verification:
-        if not isinstance(item, dict):
-            continue
-        cmd = item.get("command")
-        source = item.get("source")
-        if not isinstance(cmd, str) or not cmd or not isinstance(source, str) or not source:
-            continue
-
-        if not _is_root_manifest_source(source):
-            continue
-
-        if _is_outside_gate_candidate(item):
-            if cmd not in seen_outside:
-                seen_outside.add(cmd)
-                outside_gate_cmds.append(cmd)
-            continue
-
-        if cmd not in seen_gate:
-            seen_gate.add(cmd)
-            gate_cmds.append(cmd)
-        rel = _source_relpath(source)
-        if _is_safe_rel_posix(rel):
-            gate_evidence.add(rel)
-
-        if _is_fast_loop_candidate(item) and cmd not in seen_fast:
-            seen_fast.add(cmd)
-            fast_loop_cmds.append(cmd)
-
-    return gate_cmds, fast_loop_cmds, sorted(outside_gate_cmds), sorted(gate_evidence)
-
-
 def render_overlay(proposal: dict[str, Any]) -> str | None:
-    """Render minimal deterministic `.agents/workflow.md` overlay from a proposal, or None."""
+    """Render minimal deterministic `.agents/workflow.md` overlay from authoritative facts only.
+
+    Candidate verification commands and prose convention matches stay in `proposal["candidates"]`
+    and are never promoted into overlay policy without an authoritative declaration or user choice.
+    """
     sections: list[str] = []
 
-    # 1. Tracker
+    # 1. Tracker (only authoritative section discoverable offline)
     identity = proposal.get("identity") or {}
     forge = identity.get("forge", "unknown")
     host = identity.get("host", "")
@@ -760,44 +687,6 @@ def render_overlay(proposal: dict[str, Any]) -> str | None:
         sections.append(f"## Tracker\n\n- Forge: GitHub (`{owner}/{repo}`)")
     elif forge == "gitea" and host and owner and repo:
         sections.append(f"## Tracker\n\n- Forge: Gitea (`https://{host}/{owner}/{repo}`)")
-
-    # 2. Verification (omit Performance per G4; omit Escalate/Review rules/Docs/Design/Outward actions)
-    candidates = proposal.get("candidates") or {}
-    verification = candidates.get("verification") or []
-    gate_cmds, fast_loop_cmds, outside_gate_cmds, _ = _classify_verification_candidates(verification)
-
-    verif_lines: list[str] = []
-    gate_cmd = gate_cmds[0] if len(gate_cmds) == 1 else None
-    if gate_cmd:
-        verif_lines.append(f"- Gate: `{gate_cmd}`")
-    if len(fast_loop_cmds) == 1 and fast_loop_cmds[0] != gate_cmd:
-        verif_lines.append(f"- Fast loop: `{fast_loop_cmds[0]}`")
-    if outside_gate_cmds:
-        formatted_outside = ", ".join(f"`{cmd}`" for cmd in outside_gate_cmds)
-        verif_lines.append(f"- Outside gate: {formatted_outside}")
-    if verif_lines:
-        sections.append("## Verification\n\n" + "\n".join(verif_lines))
-
-    # 7. Conventions (Escalate, Review rules, Docs, Design omitted: no discoverable evidence)
-    conv_lines: list[str] = []
-    raw_prefixes = candidates.get("branch_prefixes") or []
-    prefix_set = {
-        item["prefix"]
-        for item in raw_prefixes
-        if isinstance(item, dict) and isinstance(item.get("prefix"), str) and item["prefix"]
-    }
-    if prefix_set:
-        ordered = [p for p in BRANCH_PREFIX_ORDER if p in prefix_set]
-        extras = sorted(p for p in prefix_set if p not in BRANCH_PREFIX_ORDER)
-        formatted_prefixes = ", ".join(f"`{p}`" for p in ordered + extras)
-        conv_lines.append(f"- Branch prefixes: {formatted_prefixes}")
-
-    commit_style = candidates.get("commit_style")
-    if isinstance(commit_style, dict) and commit_style.get("value") == "Conventional Commits":
-        conv_lines.append("- Commit style: Conventional Commits")
-
-    if conv_lines:
-        sections.append("## Conventions\n\n" + "\n".join(conv_lines))
 
     if not sections:
         return None
@@ -918,16 +807,6 @@ def build_proposal(root: pathlib.Path, verbose: bool = False) -> dict[str, Any]:
                 "detail": f"Multiple ecosystems detected ({', '.join(languages)}).",
                 "evidence": eco_manifests,
             })
-
-    gate_cmds, _, _, gate_evidence = _classify_verification_candidates(verification)
-    if len(gate_cmds) >= 2:
-        shown = ", ".join(gate_cmds[:5])
-        suffix = f" (+{len(gate_cmds) - 5} more)" if len(gate_cmds) > 5 else ""
-        conflicts.append({
-            "id": "competing-verification-candidates",
-            "detail": f"Multiple competing verification candidates detected ({shown}{suffix}); Gate omitted.",
-            "evidence": gate_evidence,
-        })
 
     proposal: dict[str, Any] = {
         "schema_version": SCHEMA_VERSION,
