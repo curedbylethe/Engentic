@@ -151,6 +151,138 @@ def _is_real_dir(path: pathlib.Path) -> bool:
     return path.is_dir() and not path.is_symlink()
 
 
+def _create_private_backup_directory(target: pathlib.Path, backup: pathlib.Path) -> dict[str, Any]:
+    """Copy a directory without following links and preserve its entry metadata."""
+    entries: list[dict[str, Any]] = []
+    flags = os.O_RDONLY | os.O_DIRECTORY | getattr(os, "O_NOFOLLOW", 0)
+    root_fd = os.open(target, flags)
+    try:
+        backup.mkdir(mode=0o700)
+        os.chmod(backup, 0o700)
+
+        def copy_dir(fd: int, relative: pathlib.Path) -> None:
+            for name in sorted(os.listdir(fd)):
+                path = relative / name
+                info = os.stat(name, dir_fd=fd, follow_symlinks=False)
+                mode = stat.S_IMODE(info.st_mode)
+                dest = backup / path
+                rec: dict[str, Any] = {"path": str(path), "mode": mode}
+                if stat.S_ISDIR(info.st_mode):
+                    child = os.open(name, flags, dir_fd=fd)
+                    try:
+                        current = os.fstat(child)
+                        if (current.st_dev, current.st_ino) != (info.st_dev, info.st_ino):
+                            raise OSError(f"Backup source changed: {target / path}")
+                        dest.mkdir(mode=0o700)
+                        os.chmod(dest, 0o700)
+                        rec["type"] = "directory"
+                        entries.append(rec)
+                        copy_dir(child, path)
+                    finally:
+                        os.close(child)
+                elif stat.S_ISREG(info.st_mode):
+                    source = os.open(name, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0), dir_fd=fd)
+                    try:
+                        current = os.fstat(source)
+                        if not stat.S_ISREG(current.st_mode) or (current.st_dev, current.st_ino) != (info.st_dev, info.st_ino):
+                            raise OSError(f"Backup source changed type: {target / path}")
+                        out = os.open(dest, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0), 0o600)
+                        with os.fdopen(out, "wb") as writer, os.fdopen(source, "rb", closefd=False) as reader:
+                            os.fchmod(writer.fileno(), 0o600)
+                            shutil.copyfileobj(reader, writer)
+                            writer.flush()
+                            os.fsync(writer.fileno())
+                    finally:
+                        os.close(source)
+                    rec["type"] = "file"
+                    rec["sha256"] = _sha256_file(dest)
+                    entries.append(rec)
+                elif stat.S_ISLNK(info.st_mode):
+                    rec.update(type="symlink", link_target=os.readlink(name, dir_fd=fd))
+                    os.symlink(rec["link_target"], dest)
+                    entries.append(rec)
+                else:
+                    raise OSError(f"Unsupported backup entry: {target / path}")
+
+        copy_dir(root_fd, pathlib.Path())
+        return {"target": str(target), "backup_dir": str(backup),
+                "mode_before": stat.S_IMODE(os.fstat(root_fd).st_mode), "entries": entries}
+    finally:
+        os.close(root_fd)
+
+
+def _restore_backup_directory(rec: dict[str, Any]) -> None:
+    """Stage a complete directory before replacing the current target."""
+    target = pathlib.Path(rec["target"])
+    backup = pathlib.Path(rec["backup_dir"])
+    stage = pathlib.Path(tempfile.mkdtemp(prefix=f".{target.name}.", dir=target.parent))
+    try:
+        for item in rec["entries"]:
+            relative = pathlib.Path(item["path"])
+            if relative.is_absolute() or ".." in relative.parts or not relative.parts:
+                raise ValueError(f"Invalid backup entry: {relative}")
+            dest = stage / relative
+            if item["type"] == "directory":
+                dest.mkdir(mode=0o700)
+            elif item["type"] == "file":
+                fd = os.open(backup / relative, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
+                with os.fdopen(fd, "rb") as source, dest.open("xb") as out:
+                    shutil.copyfileobj(source, out)
+                    out.flush()
+                    os.fsync(out.fileno())
+                os.chmod(dest, item["mode"])
+            elif item["type"] == "symlink":
+                os.symlink(item["link_target"], dest)
+            else:
+                raise ValueError(f"Invalid backup entry type: {item['type']}")
+        for item in reversed(rec["entries"]):
+            if item["type"] == "directory":
+                os.chmod(stage / item["path"], item["mode"])
+        os.chmod(stage, rec["mode_before"])
+        if target.is_symlink() or target.is_file():
+            target.unlink()
+        elif _is_real_dir(target):
+            shutil.rmtree(target)
+        elif target.exists():
+            raise OSError(f"Unsupported restore target: {target}")
+        os.replace(stage, target)
+    finally:
+        if stage.exists():
+            os.chmod(stage, 0o700)
+            for root, dirs, _ in os.walk(stage, followlinks=False):
+                for name in dirs:
+                    child = pathlib.Path(root) / name
+                    if not child.is_symlink():
+                        os.chmod(child, 0o700)
+            shutil.rmtree(stage)
+
+
+def _directory_matches_backup(target: pathlib.Path, rec: dict[str, Any]) -> bool:
+    if not _is_real_dir(target) or stat.S_IMODE(target.stat().st_mode) != rec["mode_before"]:
+        return False
+    found = set()
+    for root, dirs, files in os.walk(target, followlinks=False):
+        for name in dirs + files:
+            found.add(str((pathlib.Path(root) / name).relative_to(target)))
+    if found != {entry["path"] for entry in rec["entries"]}:
+        return False
+    for entry in rec["entries"]:
+        path = target / entry["path"]
+        info = path.lstat()
+        if entry["type"] == "symlink":
+            if not stat.S_ISLNK(info.st_mode) or os.readlink(path) != entry["link_target"]:
+                return False
+        elif entry["type"] == "directory":
+            if not stat.S_ISDIR(info.st_mode) or stat.S_IMODE(info.st_mode) != entry["mode"]:
+                return False
+        elif entry["type"] == "file":
+            if not stat.S_ISREG(info.st_mode) or stat.S_IMODE(info.st_mode) != entry["mode"] or _sha256_file(path) != entry["sha256"]:
+                return False
+        else:
+            return False
+    return True
+
+
 def _atomic_symlink_replace(target: pathlib.Path, link_target: str) -> None:
     """Atomically create or replace a symlink using a sibling temp symlink and os.replace."""
     target.parent.mkdir(parents=True, exist_ok=True)
@@ -1056,6 +1188,44 @@ def rollback_sync(
         if not own_bf.is_file() or _sha256_file(own_bf) != own_bak.get("sha256_before"):
             raise ValueError(f"Backup checksum mismatch for ownership backup {own_bf}")
 
+    directories_to_restore = []
+    for rec in manifest.get("directories", []):
+        target = pathlib.Path(rec["target"])
+        backup = pathlib.Path(rec["backup_dir"])
+        if not _is_real_dir(backup):
+            raise ValueError(f"Directory backup missing: {backup}")
+        for item in rec["entries"]:
+            rel = pathlib.Path(item["path"])
+            if rel.is_absolute() or ".." in rel.parts or not rel.parts:
+                raise ValueError(f"Invalid backup entry: {rel}")
+            parent = backup
+            for part in rel.parts[:-1]:
+                parent = parent / part
+                if not _is_real_dir(parent):
+                    raise ValueError(f"Invalid backup directory: {parent}")
+            path = backup / rel
+            if item["type"] == "file":
+                if path.is_symlink() or not path.is_file() or _sha256_file(path) != item["sha256"]:
+                    raise ValueError(f"Backup checksum mismatch for {path}")
+            elif item["type"] == "directory":
+                if not _is_real_dir(path):
+                    raise ValueError(f"Invalid backup directory: {path}")
+            elif item["type"] == "symlink":
+                if not path.is_symlink() or os.readlink(path) != item["link_target"]:
+                    raise ValueError(f"Invalid backup symlink: {path}")
+            else:
+                raise ValueError(f"Invalid backup entry type: {item['type']}")
+        if _directory_matches_backup(target, rec):
+            continue
+        if target.is_symlink() and os.readlink(target) == rec.get("after_target"):
+            directories_to_restore.append(rec)
+        elif not target.exists() and not target.is_symlink() and not completed:
+            directories_to_restore.append(rec)
+        elif force:
+            directories_to_restore.append(rec)
+        else:
+            raise ValueError(f"Refusing rollback: {target} was modified after {op_label} (pass --force to overwrite)")
+
     # Reconcile every planned file entry against saved before/after hashes so an
     # interruption right after os.replace (before applied=true persisted) still rolls back.
     files_to_restore: list[dict[str, Any]] = []
@@ -1159,6 +1329,9 @@ def rollback_sync(
                 f"Refusing rollback: {p} was modified after {op_label} (pass --force to overwrite)"
             )
 
+    for rec in directories_to_restore:
+        _restore_backup_directory(rec)
+
     restored_files = 0
     for rec in files_to_restore:
         target = pathlib.Path(rec["target"])
@@ -1207,6 +1380,7 @@ def rollback_sync(
     return {
         "timestamp": timestamp,
         "restored_files": restored_files,
+        "restored_directories": len(directories_to_restore),
         "restored_symlinks": restored_symlinks,
         "removed_created_symlinks": removed_created_symlinks,
     }
