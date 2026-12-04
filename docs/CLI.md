@@ -117,7 +117,7 @@ prints that line unchanged.
 | `agent-kit doctor [--home H] [--only HARNESS] [--ownership-file PATH]` | `scripts/install.py --doctor [--home H] [--only HARNESS] [--ownership-file PATH]` |
 | `agent-kit audit [--home H] [--json]` | `scripts/audit-harness.py [--home H] [--json]` |
 | `agent-kit validate <sub> [...]` | `scripts/validate-workflow.py <sub> [...]` |
-| `agent-kit init [--root PATH] [--apply FILE] [--verbose]` | `scripts/init-project.py [--root PATH] [--apply FILE] [--verbose]` |
+| `agent-kit init [--root PATH] [--apply FILE \| --prepare FILE --overlay-file FILE] [--verbose]` | `scripts/init-project.py [--root PATH] [--apply FILE \| --prepare FILE --overlay-file FILE] [--verbose]` |
 
 `install` forwards its flags verbatim: `--apply`, `--only`, `--with-hooks`,
 `--home`, `--backup-root`, `--ownership-file`, `--prune-managed-broken`,
