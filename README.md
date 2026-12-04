@@ -115,8 +115,9 @@ The installer manages uniquely delimited rule blocks (`<!-- agent-kit:managed-ru
 ```
 
 An ordinary apply refuses non-owned targets that collide with managed paths.
-Migration replaces only colliding agent-kit skill names in the selected
-harnesses. The preview reports each collision's type, proposed action, and
+Migration replaces colliding agent-kit skill names in the selected harnesses and
+also claims already-correct non-owned skill links into the ownership manifest.
+The preview reports each collision's type, proposed action, and
 whether its contents or link destination appear equivalent. Equivalence does
 not authorize replacement. Copy the preview's `review_token` into `REVIEW_TOKEN`
 before applying. The installer refuses a missing or stale token; run the preview
