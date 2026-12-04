@@ -271,6 +271,73 @@ class TestSessionSanitizer(unittest.TestCase):
             self.assertEqual(digest["skill_invocations"]["review-plan"]["sessions"], 1)
             self.assertEqual(digest["recurring_skills"], [])
 
+    def test_private_staging_permissions_symlink_refusal_and_interrupted_write_cleanup(self) -> None:
+        import os
+        import stat
+
+        with tempfile.TemporaryDirectory() as td:
+            root = pathlib.Path(td)
+            staging_root = root / "evals" / "staging"
+            nested_out = staging_root / "sub" / "digest.json"
+            outside_dir = root / "user-owned-dir"
+            outside_dir.mkdir()
+            os.chmod(outside_dir, 0o755)
+
+            old_umask = os.umask(0o000)
+            try:
+                digest = {"schema_version": 2, "include_excerpts": False, "sessions_scanned": 0}
+                out_p, man_p, _ = ess.write_digest_and_manifest(
+                    digest, nested_out, staging_root=staging_root, allow_outside_staging=False
+                )
+                # Staging dir + subdirs enforced 0700; digest + approval manifest enforced 0600
+                self.assertEqual(stat.S_IMODE(staging_root.stat().st_mode), 0o700)
+                self.assertEqual(stat.S_IMODE((staging_root / "sub").stat().st_mode), 0o700)
+                self.assertEqual(stat.S_IMODE(out_p.stat().st_mode), 0o600)
+                self.assertEqual(stat.S_IMODE(man_p.stat().st_mode), 0o600)
+
+                # Outside staging must NOT silently chmod unrelated user-owned directory
+                outside_file = outside_dir / "out.json"
+                ess.write_digest_and_manifest(
+                    digest, outside_file, staging_root=staging_root, allow_outside_staging=True
+                )
+                self.assertEqual(stat.S_IMODE(outside_dir.stat().st_mode), 0o755)
+                self.assertEqual(stat.S_IMODE(outside_file.stat().st_mode), 0o600)
+
+                # Pre-created predictable PID temp symlink cannot redirect writes
+                victim = root / "victim.txt"
+                victim.write_text("untouched", encoding="utf-8")
+                pred_tmp = staging_root / f".safe.json.{os.getpid()}.tmp"
+                pred_tmp.symlink_to(victim)
+                safe_out = staging_root / "safe.json"
+                ess._write_private_bytes(safe_out, b'{"ok":true}\n')
+                self.assertEqual(victim.read_text(encoding="utf-8"), "untouched")
+                self.assertEqual(safe_out.read_text(encoding="utf-8"), '{"ok":true}\n')
+
+                # Direct symlink target is refused
+                sym_target = staging_root / "sym.json"
+                sym_target.symlink_to(victim)
+                with self.assertRaises(OSError):
+                    ess._write_private_bytes(sym_target, b"bad")
+                self.assertEqual(victim.read_text(encoding="utf-8"), "untouched")
+
+                # Interrupted write cleans up its temp file
+                fail_target = staging_root / "interrupted.json"
+                before_entries = set(os.listdir(staging_root))
+                orig_replace = ess.os.replace
+
+                def boom(src, dst):
+                    raise OSError("simulated interruption")
+
+                ess.os.replace = boom
+                try:
+                    with self.assertRaises(OSError):
+                        ess._write_private_bytes(fail_target, b"partial")
+                finally:
+                    ess.os.replace = orig_replace
+                self.assertEqual(set(os.listdir(staging_root)), before_entries)
+            finally:
+                os.umask(old_umask)
+
 
 if __name__ == "__main__":
     unittest.main()

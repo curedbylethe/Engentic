@@ -104,6 +104,58 @@ class TestExportRepoMap(unittest.TestCase):
         self.assertNotIn("<script>alert(1)</script>", html)
         self.assertIn("&lt;script&gt;alert(1)&lt;/script&gt;", html)
 
+    def test_default_output_is_unique_private_and_never_clobbers(self) -> None:
+        import os
+        import stat
+
+        old_umask = os.umask(0o000)
+        p1 = p2 = None
+        try:
+            p1 = erm.write_html_output("<html>one</html>", "demo-repo")
+            p2 = erm.write_html_output("<html>two</html>", "demo-repo")
+            self.assertNotEqual(p1, p2)
+            self.assertEqual(stat.S_IMODE(p1.stat().st_mode), 0o600)
+            self.assertEqual(stat.S_IMODE(p2.stat().st_mode), 0o600)
+            self.assertEqual(p1.read_text(encoding="utf-8"), "<html>one</html>")
+            self.assertEqual(p2.read_text(encoding="utf-8"), "<html>two</html>")
+        finally:
+            os.umask(old_umask)
+            for p in (p1, p2):
+                if p and p.exists():
+                    p.unlink()
+
+    def test_explicit_output_refuses_symlinks_and_requires_force_to_overwrite(self) -> None:
+        import os
+        import stat
+
+        with tempfile.TemporaryDirectory() as td:
+            root = pathlib.Path(td)
+            existing = root / "map.html"
+            existing.write_text("original", encoding="utf-8")
+
+            # Refuses overwrite without --force
+            with self.assertRaises(FileExistsError):
+                erm.write_html_output("updated", "demo", output=existing, force=False)
+            self.assertEqual(existing.read_text(encoding="utf-8"), "original")
+
+            # Overwrites with --force and enforces 0600
+            old_umask = os.umask(0o000)
+            try:
+                erm.write_html_output("updated", "demo", output=existing, force=True)
+                self.assertEqual(existing.read_text(encoding="utf-8"), "updated")
+                self.assertEqual(stat.S_IMODE(existing.stat().st_mode), 0o600)
+            finally:
+                os.umask(old_umask)
+
+            # Refuses symlink even with --force
+            victim = root / "victim.txt"
+            victim.write_text("keep-me", encoding="utf-8")
+            link = root / "link.html"
+            link.symlink_to(victim)
+            with self.assertRaises(OSError):
+                erm.write_html_output("hijack", "demo", output=link, force=True)
+            self.assertEqual(victim.read_text(encoding="utf-8"), "keep-me")
+
 
 if __name__ == "__main__":
     unittest.main()

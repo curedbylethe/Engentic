@@ -15,7 +15,9 @@ from __future__ import annotations
 import argparse
 import html as html_lib
 import json
+import os
 import pathlib
+import re
 import sqlite3
 import subprocess
 import sys
@@ -206,10 +208,96 @@ renderDetail();
 """
 
 
+def _safe_prefix(repo_name: str) -> str:
+    cleaned = re.sub(r"[^A-Za-z0-9._-]+", "-", repo_name).strip(".-")
+    return cleaned or "repo"
+
+
+def write_html_output(
+    html_text: str,
+    repo_name: str,
+    output: pathlib.Path | None = None,
+    force: bool = False,
+) -> pathlib.Path:
+    """Write HTML output safely with restrictive permissions (0600) and symlink/clobber protection."""
+    data = html_text.encode("utf-8")
+    if output is None:
+        fd, tmp_name = tempfile.mkstemp(prefix=f"{_safe_prefix(repo_name)}-arch-map-", suffix=".html")
+        out_path = pathlib.Path(tmp_name)
+        try:
+            try:
+                os.fchmod(fd, 0o600)
+            except (AttributeError, OSError):
+                pass
+            with os.fdopen(fd, "wb") as fh:
+                fh.write(data)
+                fh.flush()
+                os.fsync(fh.fileno())
+            try:
+                os.chmod(out_path, 0o600)
+            except OSError:
+                pass
+            return out_path
+        except BaseException:
+            if out_path.exists() or out_path.is_symlink():
+                try:
+                    out_path.unlink()
+                except OSError:
+                    pass
+            raise
+
+    out_path = output
+    if out_path.is_symlink():
+        raise OSError(f"Refusing to write to symlink output path: {out_path}")
+    if out_path.is_dir():
+        raise IsADirectoryError(f"Output path is a directory: {out_path}")
+    if out_path.exists() and not force:
+        raise FileExistsError(
+            f"Refusing to overwrite existing output file: {out_path} (pass --force to overwrite)"
+        )
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp_name = tempfile.mkstemp(dir=out_path.parent, prefix=f".{out_path.name}.", suffix=".tmp")
+    tmp_path = pathlib.Path(tmp_name)
+    try:
+        try:
+            os.fchmod(fd, 0o600)
+        except (AttributeError, OSError):
+            pass
+        with os.fdopen(fd, "wb") as fh:
+            fh.write(data)
+            fh.flush()
+            os.fsync(fh.fileno())
+        if out_path.is_symlink():
+            raise OSError(f"Refusing to write to symlink output path: {out_path}")
+        if not force:
+            try:
+                os.link(tmp_path, out_path)
+            except FileExistsError:
+                raise FileExistsError(
+                    f"Refusing to overwrite existing output file: {out_path} (pass --force to overwrite)"
+                ) from None
+            tmp_path.unlink()
+        else:
+            os.replace(tmp_path, out_path)
+        try:
+            os.chmod(out_path, 0o600)
+        except OSError:
+            pass
+        return out_path
+    except BaseException:
+        if tmp_path.exists() or tmp_path.is_symlink():
+            try:
+                tmp_path.unlink()
+            except OSError:
+                pass
+        raise
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Export on-demand untracked HTML architecture map from Codegraph SQLite.")
     parser.add_argument("repo", nargs="?", type=pathlib.Path, default=pathlib.Path.cwd(), help="Target repository directory")
-    parser.add_argument("-o", "--output", type=pathlib.Path, help="Output HTML path (default: temp untracked path)")
+    parser.add_argument("-o", "--output", type=pathlib.Path, help="Output HTML path (default: unique private temp file)")
+    parser.add_argument("--force", action="store_true", help="Allow overwriting an existing explicit --output file")
     parser.add_argument("--theme", choices=["auto", "aporia", "neutral"], default="auto", help="Styling theme")
     args = parser.parse_args(argv)
 
@@ -224,9 +312,17 @@ def main(argv: list[str] | None = None) -> int:
     if theme == "auto":
         theme = "aporia" if _repo_opts_into_aporia(repo_dir) else "neutral"
 
-    out_path = args.output or pathlib.Path(tempfile.gettempdir()) / f"{repo_dir.name}-arch-map.html"
-    out_path.parent.mkdir(parents=True, exist_ok=True)
-    out_path.write_text(render_html(summary, theme=theme), encoding="utf-8")
+    try:
+        out_path = write_html_output(
+            render_html(summary, theme=theme),
+            repo_dir.name,
+            output=args.output,
+            force=args.force,
+        )
+    except (OSError, ValueError) as exc:
+        print(f"ERROR: {exc}", file=sys.stderr)
+        return 1
+
     print(f"Exported on-demand map -> {out_path} ({len(summary['nodes'])} modules, {len(summary['edges'])} edges, theme={theme})")
     return 0
 

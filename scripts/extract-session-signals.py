@@ -21,6 +21,7 @@ import os
 import pathlib
 import re
 import sys
+import tempfile
 from typing import Any
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -66,12 +67,36 @@ def _utc_now() -> str:
     return datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
+def _ensure_private_staging_dir(target_dir: pathlib.Path, staging_root: pathlib.Path) -> None:
+    """Create and enforce 0700 on agent-kit-managed staging_root and subdirs inside it only."""
+    resolved_root = staging_root.resolve()
+    staging_root.mkdir(parents=True, exist_ok=True)
+    try:
+        os.chmod(staging_root, 0o700)
+    except OSError:
+        pass
+    resolved_dir = target_dir.resolve()
+    try:
+        rel = resolved_dir.relative_to(resolved_root)
+    except ValueError:
+        return
+    cur = resolved_root
+    for part in rel.parts:
+        cur = cur / part
+        cur.mkdir(exist_ok=True)
+        try:
+            os.chmod(cur, 0o700)
+        except OSError:
+            pass
+
+
 def _write_private_bytes(path: pathlib.Path, data: bytes) -> None:
-    """Write bytes atomically with owner-only (0600) permissions where supported."""
+    """Write bytes atomically with exclusive mkstemp and owner-only (0600) permissions."""
+    if path.is_symlink():
+        raise OSError(f"Refusing to write to symlink path: {path}")
     path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.parent / f".{path.name}.{os.getpid()}.tmp"
-    flags = os.O_WRONLY | os.O_CREAT | os.O_TRUNC
-    fd = os.open(tmp, flags, 0o600)
+    fd, tmp_name = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}.", suffix=".tmp")
+    tmp_path = pathlib.Path(tmp_name)
     try:
         try:
             os.fchmod(fd, 0o600)
@@ -81,15 +106,17 @@ def _write_private_bytes(path: pathlib.Path, data: bytes) -> None:
             fh.write(data)
             fh.flush()
             os.fsync(fh.fileno())
-        os.replace(tmp, path)
+        if path.is_symlink():
+            raise OSError(f"Refusing to write to symlink path: {path}")
+        os.replace(tmp_path, path)
         try:
             os.chmod(path, 0o600)
         except OSError:
             pass
     except BaseException:
-        if tmp.exists():
+        if tmp_path.exists() or tmp_path.is_symlink():
             try:
-                tmp.unlink()
+                tmp_path.unlink()
             except OSError:
                 pass
         raise
@@ -264,6 +291,8 @@ def write_digest_and_manifest(
             f"Refusing to write digest outside private git-ignored staging directory ({staging_root}). "
             "Write under evals/staging/ or pass --allow-outside-staging explicitly."
         )
+    if _is_within_dir(output_path, staging_root):
+        _ensure_private_staging_dir(output_path.parent, staging_root)
     digest_bytes = (json.dumps(digest, indent=2) + "\n").encode("utf-8")
     _write_private_bytes(output_path, digest_bytes)
 
