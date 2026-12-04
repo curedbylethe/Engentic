@@ -215,6 +215,14 @@ def _restore_backup_directory(rec: dict[str, Any]) -> None:
     """Stage a complete directory before replacing the current target."""
     target = pathlib.Path(rec["target"])
     backup = pathlib.Path(rec["backup_dir"])
+    staged_path = rec.get("staged_directory")
+    if staged_path:
+        original = pathlib.Path(staged_path)
+        if _directory_matches_backup(original, rec) and (target.is_symlink() or not target.exists()):
+            if target.is_symlink():
+                target.unlink()
+            os.rename(original, target)
+            return
     stage = pathlib.Path(tempfile.mkdtemp(prefix=f".{target.name}.", dir=target.parent))
     try:
         for item in rec["entries"]:
@@ -258,29 +266,58 @@ def _restore_backup_directory(rec: dict[str, Any]) -> None:
 
 
 def _directory_matches_backup(target: pathlib.Path, rec: dict[str, Any]) -> bool:
-    if not _is_real_dir(target) or stat.S_IMODE(target.stat().st_mode) != rec["mode_before"]:
+    expected = {entry["path"]: entry for entry in rec["entries"]}
+    found: set[str] = set()
+    flags = os.O_RDONLY | os.O_DIRECTORY | getattr(os, "O_NOFOLLOW", 0)
+
+    def scan(fd: int, relative: pathlib.Path) -> bool:
+        for name in os.listdir(fd):
+            rel = relative / name
+            key = str(rel)
+            item = expected.get(key)
+            if item is None:
+                return False
+            found.add(key)
+            info = os.stat(name, dir_fd=fd, follow_symlinks=False)
+            if item["type"] == "symlink":
+                if not stat.S_ISLNK(info.st_mode) or os.readlink(name, dir_fd=fd) != item["link_target"]:
+                    return False
+                continue
+            if stat.S_IMODE(info.st_mode) != item["mode"]:
+                return False
+            if item["type"] == "directory" and stat.S_ISDIR(info.st_mode):
+                child = os.open(name, flags, dir_fd=fd)
+                try:
+                    current = os.fstat(child)
+                    if (current.st_dev, current.st_ino) != (info.st_dev, info.st_ino) or not scan(child, rel):
+                        return False
+                finally:
+                    os.close(child)
+            elif item["type"] == "file" and stat.S_ISREG(info.st_mode):
+                child = os.open(name, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0), dir_fd=fd)
+                try:
+                    current = os.fstat(child)
+                    if not stat.S_ISREG(current.st_mode) or (current.st_dev, current.st_ino) != (info.st_dev, info.st_ino):
+                        return False
+                    with os.fdopen(child, "rb", closefd=False) as reader:
+                        digest = hashlib.file_digest(reader, "sha256").hexdigest()
+                    if digest != item["sha256"] or os.fstat(child).st_mtime_ns != current.st_mtime_ns:
+                        return False
+                finally:
+                    os.close(child)
+            else:
+                return False
+        return True
+
+    try:
+        fd = os.open(target, flags)
+        try:
+            return (stat.S_IMODE(os.fstat(fd).st_mode) == rec["mode_before"]
+                    and scan(fd, pathlib.Path()) and found == set(expected))
+        finally:
+            os.close(fd)
+    except OSError:
         return False
-    found = set()
-    for root, dirs, files in os.walk(target, followlinks=False):
-        for name in dirs + files:
-            found.add(str((pathlib.Path(root) / name).relative_to(target)))
-    if found != {entry["path"] for entry in rec["entries"]}:
-        return False
-    for entry in rec["entries"]:
-        path = target / entry["path"]
-        info = path.lstat()
-        if entry["type"] == "symlink":
-            if not stat.S_ISLNK(info.st_mode) or os.readlink(path) != entry["link_target"]:
-                return False
-        elif entry["type"] == "directory":
-            if not stat.S_ISDIR(info.st_mode) or stat.S_IMODE(info.st_mode) != entry["mode"]:
-                return False
-        elif entry["type"] == "file":
-            if not stat.S_ISREG(info.st_mode) or stat.S_IMODE(info.st_mode) != entry["mode"] or _sha256_file(path) != entry["sha256"]:
-                return False
-        else:
-            return False
-    return True
 
 
 def _atomic_symlink_replace(target: pathlib.Path, link_target: str) -> None:
@@ -1154,6 +1191,22 @@ def rollback_sync(
     target_ts = str(manifest.get("timestamp") or timestamp)
     target_key = _parse_backup_timestamp(target_ts)
     target_home = manifest.get("home")
+    if op_label == "migrate" and target_home:
+        home_path = pathlib.Path(target_home)
+        paths = ([rec["target"] for rec in manifest.get("files", [])]
+                 + [rec["target"] for rec in manifest.get("directories", [])]
+                 + [rec["path"] for rec in _normalize_manifest_symlinks(manifest)])
+        own = manifest.get("ownership_backup") or {}
+        if own.get("target"):
+            paths.append(own["target"])
+        for raw in paths:
+            parent = pathlib.Path(raw).parent
+            while True:
+                if parent.is_symlink():
+                    raise ValueError(f"Refusing rollback through symlinked ancestor: {parent}")
+                if parent == home_path or parent == parent.parent:
+                    break
+                parent = parent.parent
     newer_pending: list[tuple[tuple[str, int], str]] = []
     if backup_root.is_dir():
         for entry in backup_root.iterdir():

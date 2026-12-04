@@ -23,6 +23,27 @@ mhr = _load("measure_harness_runtime", "scripts/measure-harness-runtime.py")
 
 
 class TestSyncAdaptersAndRuntime(unittest.TestCase):
+    def test_interrupted_directory_move_rollback_restores_staged_original(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = pathlib.Path(td)
+            target = root / "skill"
+            target.mkdir()
+            (target / "SKILL.md").write_text("custom")
+            os.chmod(target, 0o751)
+            ts, backup, _ = sa._create_backup_dir(root / "backups")
+            record = sa._create_private_backup_directory(target, backup / "directory")
+            record.update(after_target="managed", staged_directory=str(root / ".staged"))
+            sa._write_manifest(backup / "manifest.json", {
+                "timestamp": ts, "home": str(root), "status": "in_progress",
+                "files": [], "symlinks": [], "directories": [record],
+            })
+            target.rename(root / ".staged")
+            target.symlink_to("managed")
+            sa.rollback_sync(root / "backups", ts)
+            self.assertEqual((target / "SKILL.md").read_text(), "custom")
+            self.assertEqual(stat.S_IMODE(target.stat().st_mode), 0o751)
+            self.assertFalse((root / ".staged").exists())
+
     def test_restore_cleans_read_only_staging_directory_after_failure(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             root = pathlib.Path(td)

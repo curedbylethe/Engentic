@@ -99,6 +99,11 @@ The installer manages uniquely delimited rule blocks (`<!-- agent-kit:managed-ru
 # Or target a single harness
 ./install.sh --apply --only codex
 
+# Preview and explicitly migrate colliding skill installations
+./install.sh --migrate --dry-run
+# Set REVIEW_TOKEN to the review_token value printed by the preview
+./install.sh --migrate --apply --review-token "$REVIEW_TOKEN"
+
 # 3. Validate managed blocks, symlinks, and shared contract resolution
 ./install.sh --doctor
 
@@ -108,6 +113,21 @@ The installer manages uniquely delimited rule blocks (`<!-- agent-kit:managed-ru
 # 5. Restore exact prior files, permissions, and symlinks from a backup timestamp
 ./install.sh --rollback <timestamp>
 ```
+
+An ordinary apply refuses non-owned targets that collide with managed paths.
+Migration replaces only colliding agent-kit skill names in the selected
+harnesses. The preview reports each collision's type, proposed action, and
+whether its contents or link destination appear equivalent. Equivalence does
+not authorize replacement. Copy the preview's `review_token` into `REVIEW_TOKEN`
+before applying. The installer refuses a missing or stale token; run the preview
+again if the selected harnesses or collision state changes. Migration refuses other collisions and regular
+files at skill paths. Move those paths manually, then run ordinary apply.
+
+Migration stores private backups before replacement. Use the returned timestamp
+with `--rollback` to restore the originals and prior ownership. If apply reports
+`retained_migration_directories`, inspect those paths before removing them; they
+contain staged originals that could not be cleaned up safely. After an interrupted
+migration, use the backup timestamp with `--rollback` to recover.
 
 Inspect local harness configuration read-only without changing any files:
 

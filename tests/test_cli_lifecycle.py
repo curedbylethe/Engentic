@@ -44,6 +44,24 @@ def _apply(home: pathlib.Path, *extra: str) -> dict:
 
 
 class TestCliLifecycle(unittest.TestCase):
+    def test_migration_lifecycle_via_cli_and_launcher(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            for name, run in (("cli", _run), ("launcher", _launch)):
+                home = pathlib.Path(td) / name
+                target = home / ".claude/skills/quick-task"
+                target.mkdir(parents=True)
+                (target / "SKILL.md").write_text("custom")
+                args = ("install", "--home", str(home), "--only", "claude-code")
+                preview = run(*args, "--migrate", "--dry-run")
+                self.assertEqual(preview.returncode, 0, preview.stderr)
+                self.assertEqual(json.loads(preview.stdout)["migrations"][0]["equivalence"], "different")
+                applied = run(*args, "--migrate", "--apply", "--review-token", json.loads(preview.stdout)["review_token"])
+                self.assertEqual(applied.returncode, 0, applied.stderr)
+                self.assertTrue(target.is_symlink())
+                rolled = run(*args, "--rollback", json.loads(applied.stdout)["timestamp"])
+                self.assertEqual(rolled.returncode, 0, rolled.stderr)
+                self.assertEqual((target / "SKILL.md").read_text(), "custom")
+
     def test_fresh_install_creates_managed_state_via_cli_and_launcher(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             root = pathlib.Path(td)
