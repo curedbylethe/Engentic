@@ -48,6 +48,24 @@ two JSON fields:
 Run `doctor` after `apply` when either list is non-empty, and resolve its
 failure before relying on the link.
 
+### Existing skill migration
+
+Ordinary apply refuses colliding non-owned targets. Review skill collisions with
+`agent-kit install --migrate --dry-run`, then authorize replacement with
+`agent-kit install --migrate --apply --review-token TOKEN`, replacing `TOKEN`
+with the preview's `review_token` value. Add `--only HARNESS` to select harnesses.
+Apply refuses a missing or stale token; repeat the preview after any change to
+the selected harnesses or collision state.
+The preview reports paths, types, actions, and apparent equivalence; matching
+content alone does not authorize replacement. Migration refuses regular files
+at skill paths and collisions outside the selected skill names. Move those paths
+manually before ordinary apply.
+
+Apply returns a backup timestamp. Run `agent-kit rollback <timestamp>` to restore
+the previous files, directories, symlink text, and ownership. If apply reports
+`retained_migration_directories`, inspect those staged originals before removing
+them. After interruption, use the backup timestamp to roll back.
+
 ## Moved-checkout diagnostic and recovery
 
 `doctor` compares the repo root recorded in the ownership manifest with the
@@ -100,7 +118,7 @@ prints that line unchanged.
 
 `install` forwards its flags verbatim: `--apply`, `--only`, `--with-hooks`,
 `--home`, `--backup-root`, `--ownership-file`, `--prune-managed-broken`,
-`--full-diff`, and `--link-bin`. `rollback` forwards `--force`. The default
+`--full-diff`, `--link-bin`, `--migrate`, and `--review-token`. `rollback` forwards `--force`. The default
 dry-run behavior belongs to `scripts/install.py`, not
 to the CLI. Every delegated script parses and validates its own arguments; the
 CLI adds no second interpretation of those flags.

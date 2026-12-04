@@ -10,6 +10,7 @@ import sys
 import tarfile
 import tempfile
 import unittest
+from unittest import mock
 
 REPO = pathlib.Path(__file__).resolve().parent.parent
 
@@ -36,6 +37,281 @@ def _run_installer(*args: str) -> subprocess.CompletedProcess[str]:
 
 
 class TestInstaller(unittest.TestCase):
+    def test_migration_rollback_restores_modes_link_text_and_ownership(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            home = pathlib.Path(td)
+            target = home / ".claude/skills/quick-task"
+            target.mkdir(parents=True)
+            skill_file = target / "SKILL.md"
+            skill_file.write_text("custom")
+            os.chmod(skill_file, 0o640)
+            (target / "relative-link").symlink_to("../../outside")
+            own = home / ".agents/agent-kit-ownership.json"
+            own.parent.mkdir(parents=True)
+            original_ownership = b'{"version":1,"managed_files":{},"managed_symlinks":{}}\n'
+            own.write_bytes(original_ownership)
+            token = inst.plan_migrate(home, only=["claude-code"])["review_token"]
+            result = inst.apply_install(home, home / ".agents/backups", only=["claude-code"],
+                                        migrate=True, review_token=token)
+            inst.sa.rollback_sync(home / ".agents/backups", result["timestamp"])
+            self.assertEqual(own.read_bytes(), original_ownership)
+            self.assertEqual(skill_file.read_text(), "custom")
+            self.assertEqual(skill_file.stat().st_mode & 0o777, 0o640)
+            self.assertEqual(os.readlink(target / "relative-link"), "../../outside")
+
+    def test_review_token_binds_modes_harnesses_and_link_text(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            home = pathlib.Path(td)
+            skills = home / ".claude/skills"
+            skills.mkdir(parents=True)
+            target = skills / "quick-task"
+            target.mkdir()
+            (target / "SKILL.md").write_text("private user content")
+            os.chmod(target / "SKILL.md", 0o644)
+            first = inst.plan_migrate(home, only=["claude-code"])
+            self.assertNotIn("private user content", json.dumps(first))
+            self.assertNotEqual(first["review_token"], inst.plan_migrate(home, only=["claude-code", "codex"])["review_token"])
+            os.chmod(target / "SKILL.md", 0o600)
+            self.assertNotEqual(first["review_token"], inst.plan_migrate(home, only=["claude-code"])["review_token"])
+            shutil.rmtree(target)
+            target.symlink_to("missing-one")
+            first_link = inst.plan_migrate(home, only=["claude-code"])["review_token"]
+            target.unlink()
+            target.symlink_to("missing-two")
+            self.assertNotEqual(first_link, inst.plan_migrate(home, only=["claude-code"])["review_token"])
+
+    def test_migration_rechecks_review_token_after_backups(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            home = pathlib.Path(td)
+            target = home / ".claude/skills/quick-task"
+            target.mkdir(parents=True)
+            skill_file = target / "SKILL.md"
+            skill_file.write_text("original")
+            token = inst.plan_migrate(home, only=["claude-code"])["review_token"]
+            write_manifest = inst.sa._write_manifest
+            def change_after_manifest(path, manifest):
+                write_manifest(path, manifest)
+                skill_file.write_text("changed during backup")
+            with mock.patch.object(inst.sa, "_write_manifest", side_effect=change_after_manifest):
+                with self.assertRaisesRegex(RuntimeError, "changed after preview"):
+                    inst.apply_install(home, home / ".agents/backups", only=["claude-code"],
+                                       migrate=True, review_token=token)
+            self.assertFalse(target.is_symlink())
+            self.assertEqual(skill_file.read_text(), "changed during backup")
+            self.assertFalse((home / ".claude/CLAUDE.md").exists())
+
+    def test_migration_requires_matching_preview_token(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            home = pathlib.Path(td)
+            target = home / ".claude/skills/quick-task"
+            target.mkdir(parents=True)
+            skill_file = target / "SKILL.md"
+            skill_file.write_text("original")
+            args = ("--home", str(home), "--only", "claude-code", "--migrate")
+            preview = _run_installer(*args, "--dry-run")
+            self.assertEqual(preview.returncode, 0, preview.stderr)
+            token = json.loads(preview.stdout)["review_token"]
+            self.assertEqual(token, json.loads(_run_installer(*args, "--dry-run").stdout)["review_token"])
+            for extra in ((), ("--review-token", "wrong")):
+                result = _run_installer(*args, "--apply", *extra)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertFalse((home / ".agents/backups").exists())
+            skill_file.write_text("changed")
+            result = _run_installer(*args, "--apply", "--review-token", token)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertEqual(skill_file.read_text(), "changed")
+            self.assertFalse((home / ".agents/backups").exists())
+            new_token = json.loads(_run_installer(*args, "--dry-run").stdout)["review_token"]
+            result = _run_installer(*args, "--apply", "--review-token", new_token)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertTrue(target.is_symlink())
+
+    def test_migration_rollback_refuses_new_symlinked_ancestor(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            home = pathlib.Path(td)
+            skills = home / ".claude/skills"
+            target = skills / "quick-task"
+            target.mkdir(parents=True)
+            (target / "SKILL.md").write_text("custom")
+            result = inst.apply_install(home, home / ".agents/backups", only=["claude-code"], migrate=True,
+                                       review_token=inst.plan_migrate(home, only=["claude-code"])["review_token"])
+            moved = home / "moved"
+            skills.rename(moved)
+            skills.symlink_to(moved)
+            with self.assertRaisesRegex(ValueError, "symlinked ancestor"):
+                inst.sa.rollback_sync(home / ".agents/backups", result["timestamp"])
+            self.assertTrue((moved / "quick-task").is_symlink())
+
+    def test_migration_reports_retained_original_if_cleanup_fails(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            home = pathlib.Path(td)
+            target = home / ".claude/skills/quick-task"
+            target.mkdir(parents=True)
+            (target / "SKILL.md").write_text("custom")
+            original = shutil.rmtree
+            def fail_staged(path, *args, **kwargs):
+                if pathlib.Path(path).name.startswith(".agent-kit-migration-"):
+                    raise PermissionError("simulated cleanup failure")
+                return original(path, *args, **kwargs)
+            with mock.patch.object(inst.shutil, "rmtree", side_effect=fail_staged):
+                result = inst.apply_install(home, home / ".agents/backups", only=["claude-code"], migrate=True,
+                                       review_token=inst.plan_migrate(home, only=["claude-code"])["review_token"])
+            staged = pathlib.Path(result["retained_migration_directories"][0])
+            self.assertEqual((staged / "SKILL.md").read_text(), "custom")
+            inst.sa.rollback_sync(home / ".agents/backups", result["timestamp"])
+            self.assertEqual((target / "SKILL.md").read_text(), "custom")
+            self.assertFalse(staged.exists())
+
+    def test_migration_restores_original_when_symlink_creation_fails(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            home = pathlib.Path(td)
+            target = home / ".claude/skills/quick-task"
+            target.mkdir(parents=True)
+            (target / "SKILL.md").write_text("custom")
+            original = pathlib.Path.symlink_to
+            def fail_target(path, *args, **kwargs):
+                if path == target:
+                    raise OSError("simulated link failure")
+                return original(path, *args, **kwargs)
+            with mock.patch.object(pathlib.Path, "symlink_to", fail_target):
+                with self.assertRaisesRegex(OSError, "simulated link failure"):
+                    inst.apply_install(home, home / ".agents/backups", only=["claude-code"], migrate=True,
+                                       review_token=inst.plan_migrate(home, only=["claude-code"])["review_token"])
+            self.assertEqual((target / "SKILL.md").read_text(), "custom")
+            self.assertEqual(list(target.parent.glob(".agent-kit-migration-*")), [])
+
+    def test_migration_aborts_when_directory_changes_during_backup(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            home = pathlib.Path(td)
+            target = home / ".claude/skills/quick-task"
+            target.mkdir(parents=True)
+            skill_file = target / "SKILL.md"
+            skill_file.write_text("original")
+            backup = inst.sa._create_private_backup_directory
+            def change_after_backup(path, dest):
+                result = backup(path, dest)
+                skill_file.write_text("changed during backup")
+                return result
+            with mock.patch.object(inst.sa, "_create_private_backup_directory", side_effect=change_after_backup):
+                with self.assertRaisesRegex(RuntimeError, "changed during backup"):
+                    inst.apply_install(home, home / ".agents/backups", only=["claude-code"], migrate=True,
+                                       review_token=inst.plan_migrate(home, only=["claude-code"])["review_token"])
+            self.assertFalse(target.is_symlink())
+            self.assertEqual(skill_file.read_text(), "changed during backup")
+            self.assertFalse((home / ".claude/CLAUDE.md").exists())
+
+    def test_migration_scope_equivalence_and_preview_immutability(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            home = pathlib.Path(td)
+            codex = home / ".agents/skills/quick-task"
+            codex.parent.mkdir(parents=True)
+            shutil.copytree(REPO / "skills/quick-task", codex, symlinks=True)
+            claude = home / ".claude/skills/quick-task"
+            claude.mkdir(parents=True)
+            (claude / "SKILL.md").write_text("claude customization")
+            extra = codex.parent / "my-custom-skill"
+            extra.mkdir()
+            (extra / "SKILL.md").write_text("unrelated")
+            def snapshot():
+                return {str(p.relative_to(home)): (p.lstat().st_mode, os.readlink(p) if p.is_symlink()
+                                                   else p.read_bytes() if p.is_file() else None)
+                        for p in home.rglob("*")}
+            before = snapshot()
+            preview = _run_installer("--home", str(home), "--only", "codex", "--migrate", "--dry-run")
+            self.assertEqual(preview.returncode, 0, preview.stderr)
+            self.assertEqual(json.loads(preview.stdout)["migrations"][0]["equivalence"], "equivalent")
+            self.assertEqual(before, snapshot())
+            applied = _run_installer("--home", str(home), "--only", "codex", "--migrate", "--apply",
+                                     "--review-token", json.loads(preview.stdout)["review_token"])
+            self.assertEqual(applied.returncode, 0, applied.stderr)
+            self.assertTrue(codex.is_symlink())
+            self.assertEqual((claude / "SKILL.md").read_text(), "claude customization")
+            self.assertEqual((extra / "SKILL.md").read_text(), "unrelated")
+
+    def test_migration_refuses_symlinked_skill_parent(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            home = pathlib.Path(td)
+            outside = home / "outside"
+            (outside / "quick-task").mkdir(parents=True)
+            (outside / "quick-task/SKILL.md").write_text("outside")
+            (home / ".claude").mkdir()
+            (home / ".claude/skills").symlink_to(outside)
+            result = _run_installer("--home", str(home), "--only", "claude-code", "--migrate", "--apply")
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("symlinked ancestor", result.stderr)
+            self.assertEqual((outside / "quick-task/SKILL.md").read_text(), "outside")
+
+    def test_migration_preview_identifies_links_and_refuses_unsafe_targets(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            home = pathlib.Path(td)
+            skills = home / ".claude/skills"
+            skills.mkdir(parents=True)
+            link = skills / "quick-task"
+            link.symlink_to(os.path.relpath(REPO / "skills/quick-task", skills.resolve()))
+            result = inst.plan_migrate(home, only=["claude-code"])
+            self.assertEqual(result["migrations"][0]["type"], "relative-symlink")
+            self.assertEqual(result["migrations"][0]["equivalence"], "equivalent")
+            result = inst.apply_install(home, home / ".agents/backups", only=["claude-code"], migrate=True,
+                                       review_token=inst.plan_migrate(home, only=["claude-code"])["review_token"])
+            self.assertEqual(os.readlink(link), str(REPO / "skills/quick-task"))
+            inst.sa.rollback_sync(home / ".agents/backups", result["timestamp"])
+            self.assertFalse(os.path.isabs(os.readlink(link)))
+
+        with tempfile.TemporaryDirectory() as td:
+            home = pathlib.Path(td)
+            target = home / ".claude/skills/quick-task"
+            target.parent.mkdir(parents=True)
+            target.write_text("foreign file")
+            plan = inst.plan_migrate(home, only=["claude-code"])
+            self.assertEqual(plan["migrations"][0]["type"], "file")
+            with self.assertRaises(FileExistsError):
+                inst.apply_install(home, home / ".agents/backups", only=["claude-code"], migrate=True,
+                                       review_token=inst.plan_migrate(home, only=["claude-code"])["review_token"])
+            self.assertEqual(target.read_text(), "foreign file")
+
+    def test_migration_failure_restores_all_prior_install_changes(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            home = pathlib.Path(td)
+            target = home / ".claude/skills/quick-task"
+            target.mkdir(parents=True)
+            (target / "SKILL.md").write_text("custom")
+            original = inst.sa._atomic_write_bytes
+            def fail_rule(path, *args, **kwargs):
+                if path == home / ".claude/CLAUDE.md":
+                    raise OSError("simulated failure")
+                return original(path, *args, **kwargs)
+            with mock.patch.object(inst.sa, "_atomic_write_bytes", side_effect=fail_rule):
+                with self.assertRaisesRegex(OSError, "simulated failure"):
+                    inst.apply_install(home, home / ".agents/backups", only=["claude-code"], migrate=True,
+                                       review_token=inst.plan_migrate(home, only=["claude-code"])["review_token"])
+            self.assertFalse(target.is_symlink())
+            self.assertEqual((target / "SKILL.md").read_text(), "custom")
+            self.assertFalse((home / ".agents/agent-kit-ownership.json").exists())
+
+    def test_migration_preview_apply_and_rollback_preserve_custom_skill(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            home = pathlib.Path(td)
+            target = home / ".claude/skills/quick-task"
+            target.mkdir(parents=True)
+            (target / "SKILL.md").write_text("custom content")
+            preview = _run_installer("--home", str(home), "--only", "claude-code", "--migrate", "--dry-run")
+            self.assertEqual(preview.returncode, 0, preview.stderr)
+            migration = json.loads(preview.stdout)["migrations"][0]
+            self.assertEqual((migration["path"], migration["type"], migration["equivalence"]),
+                             (str(target), "directory", "different"))
+            self.assertEqual((target / "SKILL.md").read_text(), "custom content")
+            applied = _run_installer("--home", str(home), "--only", "claude-code", "--migrate", "--apply",
+                                     "--review-token", json.loads(preview.stdout)["review_token"])
+            self.assertEqual(applied.returncode, 0, applied.stderr)
+            self.assertTrue(target.is_symlink())
+            owned = json.loads((home / ".agents/agent-kit-ownership.json").read_text())
+            self.assertIn(str(target), owned["managed_symlinks"])
+            timestamp = json.loads(applied.stdout)["timestamp"]
+            rolled = _run_installer("--home", str(home), "--rollback", timestamp)
+            self.assertEqual(rolled.returncode, 0, rolled.stderr)
+            self.assertEqual((target / "SKILL.md").read_text(), "custom content")
+            self.assertFalse(target.is_symlink())
+
     def test_fresh_home_install_doctor_idempotency_uninstall_and_rollback(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             home = pathlib.Path(td)
@@ -102,8 +378,10 @@ class TestInstaller(unittest.TestCase):
             colliding.mkdir(parents=True)
             (colliding / "SKILL.md").write_text("# foreign quick-task\n", encoding="utf-8")
 
-            with self.assertRaises(FileExistsError):
+            with self.assertRaises(FileExistsError) as refusal:
                 inst.apply_install(home, backups, repo_root=REPO, only=["claude-code"])
+            self.assertIn("--migrate --dry-run", str(refusal.exception))
+            self.assertIn("move the existing target manually", str(refusal.exception))
             self.assertEqual((home / ".claude" / "CLAUDE.md").read_text(encoding="utf-8"), "# My Personal Claude Instructions\n")
             self.assertFalse(backups.exists())
 
