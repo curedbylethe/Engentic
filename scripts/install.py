@@ -57,6 +57,7 @@ def _desired_symlinks(
     home: pathlib.Path,
     harnesses: list[str],
     repo_root: pathlib.Path,
+    link_bin: bool = False,
 ) -> list[dict[str, str]]:
     resolved_repo = repo_root.resolve()
     desired: list[dict[str, str]] = []
@@ -89,6 +90,15 @@ def _desired_symlinks(
                 "harness": harness,
                 "kind": "skill",
             })
+
+    # Optional harness-independent user-bin link to the repository-local launcher
+    if link_bin:
+        desired.append({
+            "path": str(home / ".local" / "bin" / "agent-kit"),
+            "link_target": str(resolved_repo / "bin" / "agent-kit"),
+            "harness": "shared",
+            "kind": "bin",
+        })
     return desired
 
 
@@ -100,6 +110,7 @@ def plan_install(
     prune_managed_broken: bool = False,
     with_hooks: bool = False,
     full_diff: bool = False,
+    link_bin: bool = False,
 ) -> dict[str, Any]:
     harnesses = sa.normalize_harnesses(only)
     own_path = ownership_path or sa.default_ownership_path(home)
@@ -116,7 +127,7 @@ def plan_install(
         create_missing_parents=True,
     )
 
-    desired = _desired_symlinks(home, harnesses, repo_root)
+    desired = _desired_symlinks(home, harnesses, repo_root, link_bin=link_bin)
     desired_paths = {item["path"] for item in desired}
     create_symlinks: list[dict[str, str]] = []
     update_symlinks: list[dict[str, str]] = []
@@ -211,6 +222,7 @@ def apply_install(
     ownership_path: pathlib.Path | None = None,
     prune_managed_broken: bool = False,
     with_hooks: bool = False,
+    link_bin: bool = False,
 ) -> dict[str, Any]:
     own_path = ownership_path or sa.default_ownership_path(home)
     plan = plan_install(
@@ -220,6 +232,7 @@ def apply_install(
         ownership_path=own_path,
         prune_managed_broken=prune_managed_broken,
         with_hooks=with_hooks,
+        link_bin=link_bin,
     )
 
     if plan["collisions"]:
@@ -263,7 +276,7 @@ def apply_install(
 
     ownership = sa.load_ownership_manifest(own_path)
     # Check if ownership manifest needs recording for already-linked entries
-    desired = _desired_symlinks(home, plan["harnesses"], repo_root)
+    desired = _desired_symlinks(home, plan["harnesses"], repo_root, link_bin=link_bin)
     missing_ownership_links = [
         item for item in desired if item["path"] not in ownership.get("managed_symlinks", {})
     ]
@@ -512,6 +525,24 @@ def run_doctor(
             "foreign_broken_symlinks": [],
         }
 
+    recorded_root = ownership.get("repo_root")
+    current_root = str(repo_root.resolve())
+    if recorded_root and recorded_root != current_root:
+        bin_linked = any(
+            meta.get("kind") == "bin" for meta in ownership.get("managed_symlinks", {}).values()
+        )
+        reinstall = (
+            f"./install.sh --apply{' --link-bin' if bin_linked else ''} --home {home}"
+        )
+        checks.append({
+            "severity": "FAIL",
+            "check": "checkout-moved",
+            "detail": (
+                f"checkout moved: run {reinstall} from the active checkout "
+                f"(recorded repo root {recorded_root}, current repo root {current_root})."
+            ),
+        })
+
     # 1. Check managed rule blocks
     managed_files = ownership.get("managed_files", {})
     checked_managed_files = 0
@@ -680,6 +711,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--with-hooks", action="store_true", help="Report opt-in guardrail hook snippets without auto-editing configs")
     parser.add_argument("--prune-managed-broken", action="store_true", help="Remove broken symlinks owned by agent-kit")
     parser.add_argument("--full-diff", action="store_true", help="Include surrounding lines in dry-run diffs")
+    parser.add_argument(
+        "--link-bin",
+        action="store_true",
+        help="Create an owned symlink at <home>/.local/bin/agent-kit (default: off)",
+    )
     parser.add_argument("--force", action="store_true", help="Allow --rollback to overwrite post-install edits")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--dry-run", action="store_true", help="Preview install plan without modifying disk (default)")
@@ -713,6 +749,7 @@ def main(argv: list[str] | None = None) -> int:
                 ownership_path=args.ownership_file,
                 prune_managed_broken=args.prune_managed_broken,
                 with_hooks=args.with_hooks,
+                link_bin=args.link_bin,
             )
             print(json.dumps(res, indent=2))
             return 0
@@ -724,6 +761,7 @@ def main(argv: list[str] | None = None) -> int:
             prune_managed_broken=args.prune_managed_broken,
             with_hooks=args.with_hooks,
             full_diff=args.full_diff,
+            link_bin=args.link_bin,
         )
         print(json.dumps({"mode": "dry-run", **plan}, indent=2))
         return 0
