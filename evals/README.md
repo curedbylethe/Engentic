@@ -110,5 +110,6 @@ Field names and control dimensions are unchanged, so `python3 evals/runner.py --
 ### Record storage
 
 - Sanitized Markdown summaries and JSON run records belong in `evals/baselines/`, alongside the existing `baseline-v0.md` and `environment-v0.md`.
+- The v0.2.0 live onboarding smoke has a [summary](baselines/onboarding-live-v0.2.0.md) and a [run record](baselines/onboarding-runs-live-v0.2.0.json).
 - Transient intermediate summaries belong in `evals/staging/` (git-ignored) and are not committed.
 - Sanitize records before storage: no raw session transcripts, usernames, or absolute home paths. Follow the privacy rules in `docs/SECURITY-MODEL.md`; natural-language excerpts and redacted error summaries are omitted by default.
