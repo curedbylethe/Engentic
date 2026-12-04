@@ -9,6 +9,12 @@ The CLI itself depends only on Python 3.11+ and the checkout.
 `install.sh` remains the bootstrap entry point and is unchanged. It executes
 `scripts/install.py` directly.
 
+Install and sync keep user text and line endings outside managed rules blocks.
+The preview hashes the original file bytes, including CRLF. Uninstall removes
+a middle block and its closing line break while preserving the original blank
+lines around it. If the block ends the file, uninstall leaves one final line
+break after preceding user text. Rollback restores the backed-up bytes.
+
 `bin/agent-kit` is a convenience launcher. It resolves its own directory,
 derives the repository root, and executes `scripts/cli.py` with `python3`.
 Running `python3 scripts/cli.py ...` directly has the same effect. Neither the

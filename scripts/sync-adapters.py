@@ -22,6 +22,7 @@ import hashlib
 import json
 import os
 import pathlib
+import re
 import shutil
 import stat
 import sys
@@ -387,6 +388,11 @@ def render_managed_block(assembled_rules: str) -> str:
     return f"{MANAGED_START}\n{body}\n{MANAGED_END}"
 
 
+def _first_line_ending(text: str) -> str:
+    match = re.search(r"\r\n?|\n", text)
+    return match[0] if match else "\n"
+
+
 def _locate_managed_block(text: str) -> tuple[int, int] | None:
     """Return (start_offset, end_offset) of the managed block or None if absent.
 
@@ -428,7 +434,7 @@ def _locate_managed_block(text: str) -> tuple[int, int] | None:
     end_off = offsets[end_line_idx][1]
     if end_line.endswith("\r\n"):
         end_off -= 2
-    elif end_line.endswith("\n"):
+    elif end_line.endswith(("\r", "\n")):
         end_off -= 1
     return (start_off, end_off)
 
@@ -440,17 +446,19 @@ def merge_managed_block(existing: str | None, assembled_rules: str) -> str:
         return block + "\n"
 
     span = _locate_managed_block(existing)
+    start_off, end_off = span or (0, len(existing))
+    line_ending = _first_line_ending(existing[start_off:end_off])
+    block = block.replace("\n", line_ending)
     if span is not None:
-        start_off, end_off = span
         return existing[:start_off] + block + existing[end_off:]
 
-    if existing.endswith("\n\n"):
+    if existing.endswith(line_ending * 2):
         sep = ""
-    elif existing.endswith("\n"):
-        sep = "\n"
+    elif existing.endswith(line_ending):
+        sep = line_ending
     else:
-        sep = "\n\n"
-    return existing + sep + block + "\n"
+        sep = line_ending * 2
+    return existing + sep + block + line_ending
 
 
 def strip_managed_block(existing: str) -> tuple[str, bool]:
@@ -463,19 +471,17 @@ def strip_managed_block(existing: str) -> tuple[str, bool]:
     after = existing[end_off:]
     if after.startswith("\r\n"):
         after = after[2:]
-    elif after.startswith("\n"):
+    elif after.startswith(("\r", "\n")):
         after = after[1:]
 
-    if not before.strip() and not after.strip():
-        return "", True
+    if after:
+        return before + after, True
     if not before.strip():
-        return after.lstrip("\r\n"), True
-    if not after.strip():
-        return before.rstrip("\r\n") + "\n", True
+        return "", True
 
-    left = before.rstrip("\r\n")
-    right = after.lstrip("\r\n")
-    return f"{left}\n\n{right}", True
+    # An appended block and its separator share the trailing blank lines.
+    prefix = before.rstrip("\r\n")
+    return prefix + _first_line_ending(before[len(prefix):]), True
 
 
 def build_unified_diff(target: pathlib.Path, before: str, after: str, full_diff: bool = False) -> str:
@@ -632,7 +638,7 @@ def plan_sync(
             })
             continue
 
-        current = t.read_text(encoding="utf-8") if t.is_file() else None
+        current = t.read_bytes().decode("utf-8") if t.is_file() else None
         try:
             merged = merge_managed_block(current, assembled)
         except ValueError as exc:
@@ -743,7 +749,7 @@ def apply_sync(
         _preflight_write_target(target, allow_create_parent=create_missing_parents)
         if w.get("error"):
             raise ValueError(f"Preflight failed for {target}: {w['error']}")
-        current = target.read_text(encoding="utf-8") if target.is_file() else None
+        current = target.read_bytes().decode("utf-8") if target.is_file() else None
         merged = merge_managed_block(current, assembled)
         merged_bytes = merged.encode("utf-8")
         expected_before = (
@@ -917,7 +923,7 @@ def plan_uninstall(
             continue
         if not target.is_file():
             continue
-        current = target.read_text(encoding="utf-8")
+        current = target.read_bytes().decode("utf-8")
         try:
             remaining, had_block = strip_managed_block(current)
         except ValueError as exc:
@@ -1080,7 +1086,7 @@ def apply_uninstall(
     for rec in manifest["files"]:
         target = pathlib.Path(rec["target"])
         _verify_unchanged_before_write(target, True, rec["sha256_before"])
-        current = target.read_text(encoding="utf-8")
+        current = target.read_bytes().decode("utf-8")
         remaining, _ = strip_managed_block(current)
         if rec["action"] == "delete":
             target.unlink()

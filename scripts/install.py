@@ -424,7 +424,7 @@ def apply_install(
         sa._preflight_write_target(target, allow_create_parent=True)
         if w.get("error"):
             raise ValueError(f"Preflight failed for {target}: {w['error']}")
-        current = target.read_text(encoding="utf-8") if target.is_file() else None
+        current = target.read_bytes().decode("utf-8") if target.is_file() else None
         merged = sa.merge_managed_block(current, assembled)
         merged_bytes = merged.encode("utf-8")
         staged_writes.append({
@@ -835,7 +835,7 @@ def run_doctor(
             })
             continue
         try:
-            span = sa._locate_managed_block(p.read_text(encoding="utf-8"))
+            span = sa._locate_managed_block(p.read_bytes().decode("utf-8"))
         except ValueError as exc:
             checks.append({
                 "severity": "FAIL",

@@ -1,8 +1,10 @@
+import hashlib
 import json
 import os
 import pathlib
 import stat
 import subprocess
+import sys
 import tempfile
 import unittest
 
@@ -13,6 +15,65 @@ END = b"<!-- agent-kit:managed-rules:end -->"
 
 
 class TestPreservation(unittest.TestCase):
+    def run_rules(self, home, *args, command=(str(REPO / "install.sh"),)):
+        result = subprocess.run(
+            [*command, "--home", str(home), "--only", "codex", *args],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        return json.loads(result.stdout)
+
+    def test_crlf_rules_survive_apply_and_rollback(self) -> None:
+        for command in ((str(REPO / "install.sh"),), (sys.executable, str(REPO / "scripts/sync-adapters.py"))):
+            with self.subTest(command=command), tempfile.TemporaryDirectory() as td:
+                home = pathlib.Path(td)
+                rule = home / ".codex/AGENTS.md"
+                rule.parent.mkdir()
+                original = b"# Personal instructions\r\n\r\nKeep this text.  \r\n"
+                rule.write_bytes(original)
+
+                preview = self.run_rules(home, "--dry-run", command=command)
+                self.assertEqual(preview["writes"][0]["before_sha256"], hashlib.sha256(original).hexdigest())
+                self.assertEqual(rule.read_bytes(), original)
+                applied = self.run_rules(home, "--apply", command=command)
+                installed = rule.read_bytes()
+                self.assertTrue(installed.startswith(original))
+                self.assertIn(START + b"\r\n", installed)
+                self.assertNotIn(b"\n", installed.replace(b"\r\n", b""))
+                self.assertIsNone(self.run_rules(home, "--apply", command=command)["timestamp"])
+                removed = self.run_rules(home, "--uninstall", command=command)
+                self.assertEqual(rule.read_bytes(), original)
+                self.run_rules(home, "--rollback", removed["timestamp"], command=command)
+                self.assertEqual(rule.read_bytes(), installed)
+                self.run_rules(home, "--rollback", applied["timestamp"], command=command)
+                self.assertEqual(rule.read_bytes(), original)
+
+    def test_crlf_rules_survive_middle_block_uninstall_and_upgrade(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            home = pathlib.Path(td)
+            rule = home / ".codex/AGENTS.md"
+            rule.parent.mkdir()
+            before = b"# Personal instructions\r\n\r\n\r\n"
+            after = b"\r\n\r\nKeep this paragraph.  \r\n"
+            legacy = before + START + b"\r\n# Old managed rules\r\n" + END + b"\r\n" + after
+            rule.write_bytes(legacy)
+
+            removed = self.run_rules(home, "--uninstall")
+            self.assertEqual(rule.read_bytes(), before + after)
+            self.run_rules(home, "--rollback", removed["timestamp"])
+            self.assertEqual(rule.read_bytes(), legacy)
+
+            self.run_rules(home, "--apply")
+            installed = rule.read_bytes()
+            self.assertTrue(installed.startswith(before + START + b"\r\n"))
+            self.assertTrue(installed.endswith(END + b"\r\n" + after))
+            self.assertNotIn(b"# Old managed rules", installed)
+            self.assertEqual(self.run_rules(home, "--doctor")["status"], "ok")
+            self.run_rules(home, "--uninstall")
+            self.assertEqual(rule.read_bytes(), before + after)
+
     def test_codex_upgrade_uninstall_and_rollback_preserve_user_content(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             home = pathlib.Path(td) / "home"
@@ -20,7 +81,7 @@ class TestPreservation(unittest.TestCase):
             rule.parent.mkdir(parents=True)
             before = b"# Personal instructions\n\n"
             after = b"\nKeep this paragraph.  \n"
-            uninstalled = before + after[1:]
+            uninstalled = before + after
             rule.write_bytes(uninstalled)
             rule.chmod(0o640)
             settings = home / ".codex/config.toml"
@@ -51,33 +112,27 @@ class TestPreservation(unittest.TestCase):
             original_user_state = snapshot()
 
             def run(*args):
-                result = subprocess.run(
-                    [str(REPO / "install.sh"), "--home", str(home), *args],
-                    capture_output=True,
-                    text=True,
-                    check=False,
-                )
-                self.assertEqual(result.returncode, 0, result.stderr)
+                result = self.run_rules(home, *args)
                 self.assertEqual(snapshot(), original_user_state)
                 self.assertEqual(stat.S_IMODE(rule.stat().st_mode), 0o640)
-                return json.loads(result.stdout)
+                return result
 
-            first = run("--apply", "--only", "codex")
+            first = run("--apply")
             self.assertTrue(rule.read_bytes().startswith(uninstalled))
 
             # Model a v0.1.0-style managed block between two user paragraphs.
             legacy = before + START + b"\n# Old managed rules\n" + END + b"\n" + after
             rule.write_bytes(legacy)
-            upgraded = run("--apply", "--only", "codex")
+            upgraded = run("--apply")
             self.assertNotEqual(upgraded["timestamp"], first["timestamp"])
             installed_rule = rule.read_bytes()
             self.assertTrue(installed_rule.startswith(before + START + b"\n"))
             self.assertTrue(installed_rule.endswith(END + b"\n" + after))
             self.assertNotIn(b"# Old managed rules", installed_rule)
-            self.assertEqual(run("--doctor", "--only", "codex")["status"], "ok")
+            self.assertEqual(run("--doctor")["status"], "ok")
             self.assertEqual(rule.read_bytes(), installed_rule)
 
-            un = run("--uninstall", "--only", "codex")
+            un = run("--uninstall")
             self.assertEqual(rule.read_bytes(), uninstalled)
             run("--rollback", un["timestamp"])
             self.assertEqual(rule.read_bytes(), installed_rule)
