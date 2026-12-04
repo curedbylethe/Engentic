@@ -129,6 +129,49 @@ class TestCli(unittest.TestCase):
         expected = (REPO / "VERSION").read_text(encoding="utf-8").strip()
         self.assertEqual(p.stdout.strip(), expected)
 
+    def test_launcher_reports_missing_cli_and_unreadable_version(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            checkout = pathlib.Path(td) / "checkout"
+            launcher = checkout / "bin" / "agent-kit"
+            scripts = checkout / "scripts"
+            launcher.parent.mkdir(parents=True)
+            scripts.mkdir()
+            shutil.copy2(REPO / "bin" / "agent-kit", launcher)
+
+            p = subprocess.run([str(launcher), "--version"], capture_output=True, text=True)
+            self.assertNotEqual(p.returncode, 0)
+            self.assertEqual(p.stdout, "")
+            self.assertIn("scripts/cli.py", p.stderr)
+
+            shutil.copy2(CLI, scripts / "cli.py")
+            (scripts / "install.py").touch()
+            (checkout / "VERSION").mkdir()
+            p = subprocess.run([str(launcher), "--version"], capture_output=True, text=True)
+            self.assertEqual(p.returncode, 1)
+            self.assertEqual(p.stdout, "")
+            self.assertIn("agent-kit: cannot read VERSION at repo root", p.stderr)
+
+    def test_launcher_link_fails_after_checkout_moves_and_can_be_relinked(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = pathlib.Path(td)
+            checkout = root / "checkout"
+            for name in ("bin/agent-kit", "scripts/cli.py", "scripts/install.py", "VERSION"):
+                destination = checkout / name
+                destination.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(REPO / name, destination)
+            link = root / "agent-kit"
+            link.symlink_to(checkout / "bin" / "agent-kit")
+            moved = checkout.rename(root / "moved")
+
+            with self.assertRaises(FileNotFoundError):
+                subprocess.run([str(link), "--version"], capture_output=True, text=True)
+
+            link.unlink()
+            link.symlink_to(moved / "bin" / "agent-kit")
+            p = subprocess.run([str(link), "--version"], capture_output=True, text=True)
+            self.assertEqual(p.returncode, 0, p.stderr)
+            self.assertEqual(p.stdout.strip(), (moved / "VERSION").read_text().strip())
+
     def test_unknown_subcommand_exits_two(self) -> None:
         p = _run("bogus")
         self.assertEqual(p.returncode, 2)
