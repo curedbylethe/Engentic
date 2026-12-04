@@ -551,10 +551,21 @@ def run_doctor(
         bin_linked = any(
             meta.get("kind") == "bin" for meta in ownership.get("managed_symlinks", {}).values()
         )
-        reinstall = (
-            f"./install.sh --apply{' --link-bin' if bin_linked else ''} "
-            f"--home {shlex.quote(str(home))}"
-        )
+        recovery_harnesses = sorted({
+            meta.get("harness")
+            for group in ("managed_files", "managed_symlinks")
+            for meta in ownership.get(group, {}).values()
+            if meta.get("harness") in sa.HARNESS_RULE_RELPATHS
+        })
+        reinstall = "./install.sh --apply"
+        if bin_linked:
+            reinstall += " --link-bin"
+        if recovery_harnesses != sorted(sa.HARNESS_RULE_RELPATHS):
+            for harness in recovery_harnesses:
+                reinstall += f" --only {harness}"
+        if ownership_path is not None:
+            reinstall += f" --ownership-file {shlex.quote(str(ownership_path))}"
+        reinstall += f" --home {shlex.quote(str(home))}"
         checks.append({
             "severity": "FAIL",
             "check": "checkout-moved",

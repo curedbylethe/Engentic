@@ -682,6 +682,54 @@ class TestInstaller(unittest.TestCase):
             self.assertIn(f"--home {shlex.quote(str(home))}", detail)
             self.assertNotIn(f"--home {home} ", detail)
 
+    def test_doctor_recovery_preserves_only_selection(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = pathlib.Path(td)
+            home = root / "home"
+            applied = _run_installer("--apply", "--only", "codex", "--home", str(home))
+            self.assertEqual(applied.returncode, 0, applied.stderr)
+            own_path = sa.default_ownership_path(home)
+            own = sa.load_ownership_manifest(own_path)
+            own["repo_root"] = str(root / "gone-checkout")
+            sa.save_ownership_manifest(own_path, own)
+
+            moved = _run_installer("--doctor", "--home", str(home))
+            self.assertNotEqual(moved.returncode, 0)
+            detail = next(
+                c["detail"]
+                for c in json.loads(moved.stdout)["checks"]
+                if c["check"] == "checkout-moved"
+            )
+            self.assertIn("--only codex", detail)
+            self.assertNotIn("--only claude-code", detail)
+            self.assertNotIn("--only opencode", detail)
+
+    def test_doctor_recovery_preserves_custom_ownership_file(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = pathlib.Path(td)
+            home = root / "home"
+            own_path = root / "custom ownership.json"
+            applied = _run_installer(
+                "--apply", "--ownership-file", str(own_path), "--home", str(home)
+            )
+            self.assertEqual(applied.returncode, 0, applied.stderr)
+            own = sa.load_ownership_manifest(own_path)
+            own["repo_root"] = str(root / "gone-checkout")
+            sa.save_ownership_manifest(own_path, own)
+
+            moved = _run_installer(
+                "--doctor", "--ownership-file", str(own_path), "--home", str(home)
+            )
+            self.assertNotEqual(moved.returncode, 0)
+            detail = next(
+                c["detail"]
+                for c in json.loads(moved.stdout)["checks"]
+                if c["check"] == "checkout-moved"
+            )
+            self.assertIn(
+                f"--ownership-file {shlex.quote(str(own_path))}", detail
+            )
+
     def test_link_bin_uninstall_removes_owned_link_but_preserves_foreign(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             root = pathlib.Path(td)

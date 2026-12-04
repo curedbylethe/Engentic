@@ -34,23 +34,41 @@ The link is off by default and recorded in the ownership manifest, so a default
 `uninstall` removes it. The launcher resolves symlinks before deriving the
 repository root, so the user-bin link works from any current directory.
 
+### Partial success
+
+`install --apply` exits zero even when it leaves launcher links alone. Check
+two JSON fields:
+
+- `preexisting_unmanaged_links`: an existing link already matched the desired
+  target but agent-kit does not own it. It stays unowned, so `uninstall` leaves
+  it in place.
+- `drifted_managed_links`: an owned link's current target no longer matches the
+  ownership record. It is reported and left unchanged.
+
+Run `doctor` after `apply` when either list is non-empty, and resolve its
+failure before relying on the link.
+
 ## Moved-checkout diagnostic and recovery
 
 `doctor` compares the repo root recorded in the ownership manifest with the
 active checkout. When they differ it fails with:
 
 ```
-checkout moved: run ./install.sh --apply [--link-bin] --home <home>
+checkout moved: run ./install.sh --apply [--link-bin] [--only HARNESS]... [--ownership-file PATH] --home <home>
 ```
 
-The full message includes the recorded and current repo roots, and includes
-`--link-bin` when the manifest records a user-bin link. Brackets mark the
-optional flag; `<home>` is the home directory passed to `--home`. `doctor` also
-fails on managed symlinks that are broken or whose target drifted, for example
-after a checkout is moved or deleted.
+The full message includes the recorded and current repo roots. It repeats the
+harness selection recorded in the ownership manifest and omits `--only` when
+all default harnesses are installed. It includes `--ownership-file` when one
+was passed to `doctor`, and `--link-bin` when the manifest records a user-bin
+link. Brackets mark optional flags; `<home>` is the home directory passed to
+`--home`. Paths are shell-quoted. `doctor` also fails on managed symlinks that
+are broken or whose target drifted, for example after a checkout is moved or
+deleted.
 
 Recover by re-running apply from the active checkout with the same `--home`
-(and `--link-bin` if you use the user-bin link):
+plus the `--link-bin`, `--only`, and `--ownership-file` values shown in the
+doctor message:
 
 ```sh
 ./install.sh --apply --home "$HOME"
@@ -76,7 +94,7 @@ prints that line unchanged.
 | `agent-kit install [...]` | `scripts/install.py [...]` |
 | `agent-kit uninstall [...]` | `scripts/install.py --uninstall [...]` |
 | `agent-kit rollback <ts> [--force]` | `scripts/install.py --rollback <ts> [--force]` |
-| `agent-kit doctor [--home H]` | `scripts/install.py --doctor [--home H]` |
+| `agent-kit doctor [--home H] [--only HARNESS] [--ownership-file PATH]` | `scripts/install.py --doctor [--home H] [--only HARNESS] [--ownership-file PATH]` |
 | `agent-kit audit [--home H] [--json]` | `scripts/audit-harness.py [--home H] [--json]` |
 | `agent-kit validate <sub> [...]` | `scripts/validate-workflow.py <sub> [...]` |
 
