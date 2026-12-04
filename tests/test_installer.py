@@ -594,23 +594,39 @@ class TestInstaller(unittest.TestCase):
         with tempfile.TemporaryDirectory() as td:
             root = pathlib.Path(td)
             home = root / "home"
-            copy = root / "copy"
-            copy.mkdir()
+            old = root / "old"
+            new = root / "new"
+            bin_link = home / ".local" / "bin" / "agent-kit"
+            old.mkdir()
             archive = subprocess.run(
                 ["git", "archive", "HEAD"], cwd=REPO, capture_output=True, check=True
             ).stdout
             with tarfile.open(fileobj=io.BytesIO(archive)) as tf:
-                tf.extractall(copy)
+                tf.extractall(old)
 
-            installed = _run_installer("--apply", "--link-bin", "--home", str(home))
+            installed = subprocess.run(
+                [str(old / "install.sh"), "--apply", "--link-bin", "--home", str(home)],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
             self.assertEqual(installed.returncode, 0, installed.stderr)
+            old_launcher = str(old.resolve() / "bin" / "agent-kit")
+            self.assertEqual(os.readlink(bin_link), old_launcher)
 
-            def run_copy(*args: str) -> subprocess.CompletedProcess[str]:
+            old.rename(new)
+            new_launcher = str(new.resolve() / "bin" / "agent-kit")
+            broken = subprocess.run(
+                ["/bin/sh", str(bin_link), "--version"], capture_output=True, text=True, check=False
+            )
+            self.assertNotEqual(broken.returncode, 0)
+
+            def run_new(*args: str) -> subprocess.CompletedProcess[str]:
                 return subprocess.run(
-                    [str(copy / "install.sh"), *args], capture_output=True, text=True, check=False
+                    [str(new / "install.sh"), *args], capture_output=True, text=True, check=False
                 )
 
-            moved = run_copy("--doctor", "--home", str(home))
+            moved = run_new("--doctor", "--home", str(home))
             self.assertNotEqual(moved.returncode, 0)
             self.assertTrue(
                 any(
@@ -619,16 +635,31 @@ class TestInstaller(unittest.TestCase):
                 )
             )
 
-            recovered = run_copy("--apply", "--link-bin", "--home", str(home))
+            recovered = run_new("--apply", "--link-bin", "--home", str(home))
             self.assertEqual(recovered.returncode, 0, recovered.stderr)
-            own = sa.load_ownership_manifest(sa.default_ownership_path(home))
-            self.assertEqual(own["repo_root"], str(copy.resolve()))
-            self.assertEqual(run_copy("--doctor", "--home", str(home)).returncode, 0)
+            self.assertEqual(os.readlink(bin_link), new_launcher)
+            repaired = subprocess.run(
+                [str(bin_link), "--version"], capture_output=True, text=True, check=False
+            )
+            self.assertEqual(repaired.returncode, 0, repaired.stderr)
+            self.assertEqual(repaired.stdout.strip(), (new / "VERSION").read_text().strip())
+            self.assertEqual(run_new("--doctor", "--home", str(home)).returncode, 0)
 
-            rolled_back = run_copy(
+            rolled_back = run_new(
                 "--rollback", json.loads(recovered.stdout)["timestamp"], "--home", str(home)
             )
             self.assertEqual(rolled_back.returncode, 0, rolled_back.stderr)
+            self.assertEqual(os.readlink(bin_link), old_launcher)
+            own = sa.load_ownership_manifest(sa.default_ownership_path(home))
+            self.assertEqual(own["repo_root"], str(old.resolve()))
+            still_moved = run_new("--doctor", "--home", str(home))
+            self.assertNotEqual(still_moved.returncode, 0)
+            self.assertTrue(
+                any(
+                    c["check"] == "checkout-moved"
+                    for c in json.loads(still_moved.stdout)["checks"]
+                )
+            )
 
     def test_doctor_quotes_home_in_moved_checkout_recovery_command(self) -> None:
         with tempfile.TemporaryDirectory() as td:
@@ -750,14 +781,18 @@ class TestInstaller(unittest.TestCase):
                 )
             )
 
-            # A stale recorded target is still rewritten: that is the moved-checkout recovery.
+            # A stale recorded target does not license rewriting a redirected launcher.
             own_path = sa.default_ownership_path(home)
             own = sa.load_ownership_manifest(own_path)
             own["managed_symlinks"][str(bin_link)]["link_target"] = str(root / "old" / "bin" / "agent-kit")
             sa.save_ownership_manifest(own_path, own)
-            recovered = _run_installer("--apply", "--link-bin", "--home", str(home))
-            self.assertEqual(recovered.returncode, 0, recovered.stderr)
-            self.assertEqual(os.readlink(bin_link), str(REPO / "bin" / "agent-kit"))
+            preserved = _run_installer("--apply", "--link-bin", "--home", str(home))
+            self.assertEqual(preserved.returncode, 0, preserved.stderr)
+            preserved_data = json.loads(preserved.stdout)
+            self.assertIn(
+                str(bin_link), [item["path"] for item in preserved_data["drifted_managed_links"]]
+            )
+            self.assertEqual(os.readlink(bin_link), str(wrapper))
 
 
 if __name__ == "__main__":
