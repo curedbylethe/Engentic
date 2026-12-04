@@ -40,12 +40,12 @@ For small, single-PR changes, `/quick-task` runs a bounded fast lane and escalat
 During hardening prior to `v0.1.0`, **PR #14** (`fix: harden config ownership, privacy gates, plan validation, evals, installer, and CI`) exercised this lifecycle end to end on `agent-kit` itself:
 
 1. **Scoped hardening commits (historical, rewritten `main`):**
-   - Delimited rule-block ownership and backup tracking ([`a37d848`](https://github.com/curedbylethe/agent-kit/commit/a37d848))
-   - Separate SHA-256-bound approval manifest and structural-stats default for session digests ([`573fc76`](https://github.com/curedbylethe/agent-kit/commit/573fc76))
-   - Canonical repository-identity plan namespacing and graph-drift rejection ([`98a6458`](https://github.com/curedbylethe/agent-kit/commit/98a6458), [`654dafe`](https://github.com/curedbylethe/agent-kit/commit/654dafe))
-   - Reversible daily-driver installer, `doctor`, and GitHub Actions verification gate ([`ba278ed`](https://github.com/curedbylethe/agent-kit/commit/ba278ed), [`a385041`](https://github.com/curedbylethe/agent-kit/commit/a385041))
+   - Delimited rule-block ownership and backup tracking ([`de096f8`](https://github.com/curedbylethe/agent-kit/commit/de096f8))
+   - Separate SHA-256-bound approval manifest and structural-stats default for session digests ([`e35487b`](https://github.com/curedbylethe/agent-kit/commit/e35487b))
+   - Canonical repository-identity plan namespacing and graph-drift rejection ([`020156d`](https://github.com/curedbylethe/agent-kit/commit/020156d), [`2f1c56f`](https://github.com/curedbylethe/agent-kit/commit/2f1c56f))
+   - Reversible daily-driver installer, `doctor`, and GitHub Actions verification gate ([`b31cf6d`](https://github.com/curedbylethe/agent-kit/commit/b31cf6d), [`bb33182`](https://github.com/curedbylethe/agent-kit/commit/bb33182))
 2. **Independent review and remediation commits (historical, rewritten `main`):**
-   - Review findings uncovered partial-uninstall ownership edge cases, detached worktree review resolution, and out-of-order rollback risks, which were fixed in follow-up commits ([`1db60c7`](https://github.com/curedbylethe/agent-kit/commit/1db60c7), [`36e9ed9`](https://github.com/curedbylethe/agent-kit/commit/36e9ed9), [`5a6c449`](https://github.com/curedbylethe/agent-kit/commit/5a6c449), [`5887131`](https://github.com/curedbylethe/agent-kit/commit/5887131)) before human merge.
+   - Review findings uncovered partial-uninstall ownership edge cases, detached worktree review resolution, and out-of-order rollback risks, which were fixed in follow-up commits ([`3918a95`](https://github.com/curedbylethe/agent-kit/commit/3918a95), [`7877d4b`](https://github.com/curedbylethe/agent-kit/commit/7877d4b), [`bace521`](https://github.com/curedbylethe/agent-kit/commit/bace521), [`bf8640f`](https://github.com/curedbylethe/agent-kit/commit/bf8640f)) before human merge.
 
 Illustrative commands for running the same deterministic checks locally:
 
