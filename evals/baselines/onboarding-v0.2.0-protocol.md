@@ -75,8 +75,7 @@ that were not observed; the runner skips `null` values.
 Use the run-record shape unchanged from `evals/README.md`: `run_id`,
 `fixture_id` set to `onboarding-v0.1.0`, `fixture_version`, `harness`,
 `harness_version`, `model`, `reasoning_effort`, `config_id`, and `metrics`.
-Sanitize records before storage: no raw transcripts, usernames, absolute home
-paths, or local machine paths.
+Sanitize records before storage per `evals/README.md`.
 
 ## Procedure
 
@@ -128,17 +127,9 @@ aggregate A's records into the baseline summary and use
 install B–`v0.2.0` pairing, keep the candidate's `model` and `harness_version`
 identical to B's `none` and `n/a` values, or the groups do not match.
 
-`N = 3` meets `min_repeated_runs` but stays `preliminary`: the runner flags any
-group with `n < 5` as preliminary. Report spread instead of a point estimate,
-and report mean, min, max, spread, standard deviation, sample count, and
-limitations for every group. Unobserved metrics stay omitted or `null`; they
-are not zeros.
+`N = 3` meets `min_repeated_runs` but is preliminary; see `evals/README.md`. Report mean, min, max, spread, standard deviation, sample count, and limitations for every group. Unobserved metrics stay omitted or `null`; they are not zeros.
 
-Comparison is matched-control only. `--baseline-config` and `--candidate-config`
-select one `config_id` per side; the runner then matches groups by control tuple.
-It never pools unlike controls into a single mean. A missing group, an
-incompatible control tuple, an ambiguous group, or a missing metric makes the
-comparison incomplete.
+`--baseline-config` and `--candidate-config` select one `config_id` per side; the runner then matches groups by control tuple (`evals/README.md`). A missing group, an incompatible control tuple, an ambiguous group, or a missing metric makes the comparison incomplete.
 
 ## Decision rule
 
