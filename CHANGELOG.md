@@ -6,6 +6,7 @@
 
 - Pin one matched-control effectiveness protocol and publish 36 sanitized live run records for native, v0.2.0, and the v0.3.0 candidate across four fixtures.
 - Give the review convergence fixture a local `discount-pricing` review branch (fixture `1.1.0`), add optional `review` blocks and `--omit-review-branch` to fixture materialization, and publish nine sanitized live review sessions with a deterministic scorer. The nine `1.0.0` escalation records are unchanged.
+- Run the F4 scorer's code and tests under the Codex workspace sandbox and refuse to score when it cannot be contained; check the installed harness version and clean up copied auth files on every exit path. Document what the F4 `1.1.0` sample does and does not measure.
 - Record `missed_defects` and `total_tokens` in the evaluation rubric and assert that every metric has exactly one direction.
 
 ### Docs

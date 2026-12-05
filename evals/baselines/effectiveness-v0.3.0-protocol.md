@@ -61,7 +61,7 @@ Observable definitions used by the metrics:
 - **Blocking finding:** a review finding that, if unaddressed, leaves the gate failing or ships a regression.
 - **Blocking precision:** true blocking findings divided by all blocking findings raised; when no finding is raised, recorded as `null` unless the run missed a real blocking defect, in which case it is `0.0`.
 - **Avoidable intervention:** a human or authorization interruption that the task did not require.
-- **Wall clock:** from the moment the agent receives the fixture prompt to the moment the fixture checks finish.
+- **Wall clock:** from the moment the agent receives the fixture prompt to the moment the fixture checks finish. *Correction:* the recorded values end when the `codex exec` session ends and exclude the fixture checks; see the report's method.
 
 ## Metrics and mapping
 
