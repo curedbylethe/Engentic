@@ -143,6 +143,24 @@ The proposed deferral of both items to v0.3.0 requires maintainer approval.
 [Onboarding protocol](../evals/baselines/onboarding-v0.2.0-protocol.md) ·
 [Issue #1](https://github.com/curedbylethe/agent-kit/issues/1)
 
+## Matched-control effectiveness comparison
+
+Thirty-six live Codex CLI 0.174.0 sessions used `gpt-6.2-sol` at low reasoning
+effort: a native agent, the pinned `v0.2.0` install, and the `v0.3.0`
+candidate, three repeats on each of four fixtures. All three installed
+conditions passed every scored fixture check. Quality metrics were identical
+between `v0.2.0` and the candidate. The candidate cost 22% more tokens on F1
+and 7% fewer on F3, where the installed workflow still spends 3.15 times the
+native token budget for equal correctness. F4 could not be scored because its
+materialized repository has no review branch; all nine sessions escalated
+without changing code. With three repeats per group, the comparison is
+preliminary and does not verify the effectiveness claim.
+
+Decision: retain the measured changes, simplify the inherited instruction
+volume as separate work, and treat no quality regression as found. The
+research chain and review convergence remain unmeasured.
+[Report and run records](../evals/baselines/effectiveness-v0.3.0.md)
+
 ## Acceptance criteria
 
 | Criterion | Evidence or status |
