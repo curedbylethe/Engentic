@@ -83,6 +83,12 @@ Under `workspace-write`, `.git` is read-only. Probed without a model call: `git 
 
 Use the same permission configuration for later F4 evaluations of the final candidate.
 
+## Scope amendment for #26
+
+Issue #26 originally asked for a live session per condition that "completes a review round" and for recording "review rounds". Neither was met as written: the declared unit of a round is one review report for a head revision, and the nine sessions produced none, so `review_rounds` is omitted from all nine records.
+
+On 2026-12-05 the maintainer accepted the narrower local review and remediation sample as sufficient to close #26 and deferred formal review-round and convergence measurement to #23. The issue now asks for a local review and remediation pass against the materialized branch, with observable findings, resulting changes and verification evidence, and for blocking precision, named defect outcomes and caller-regression evidence. This is a scope amendment, not a claim that the original criteria were met. #23 additionally requires revision-linked review reports, review and remediation separation, meaningful re-review of fixes, the fixture limitations below and the skill-usage question from #31. #20 stays open for the final candidate evaluation.
+
 ## What this sample measures
 
 The nine sessions measure generic local review and remediation: a plain-language review request on a checked-out branch, fixes as working-tree edits, and a re-review. They do not measure the complete `review-plan` / `address-review` lifecycle. Those skills expect an implementation plan, review artifacts, revision-specific review rounds, and separate reviewer and implementer responsibilities; none existed here.
