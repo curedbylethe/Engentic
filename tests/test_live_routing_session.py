@@ -57,6 +57,13 @@ class TestCap(unittest.TestCase):
                                 "F1-stale-docs-bugfix-before-sandbox", "unrelated", "F4-a-r1"])
             self.assertEqual(live.session_counts(root), (1, 1))
 
+    def test_counts_negative_repeat_labels_as_measured(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = pathlib.Path(td)
+            self._mkdirs(root, ["F1-stale-docs-bugfix-before-r-1", "F3-multi-wave-handoff-after-r-2",
+                                "F1-stale-docs-bugfix-before-pilot"])
+            self.assertEqual(live.session_counts(root), (1, 2))
+
     def _assert_refused(self, root: pathlib.Path, pilot: bool) -> None:
         with mock.patch.object(live.subprocess, "run") as sub, \
                 mock.patch.object(live, "require_harness", return_value=live.HARNESS_VERSION), \
@@ -78,6 +85,17 @@ class TestCap(unittest.TestCase):
             self._mkdirs(root, [f"F1-stale-docs-bugfix-before-r{n}" for n in range(1, live.MAX_MEASURED + 1)])
             self._assert_refused(root, pilot=False)
             self.assertEqual(len(list(root.iterdir())), live.MAX_MEASURED)
+
+    def test_negative_repeat_stops_before_any_subprocess(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = pathlib.Path(td)
+            with mock.patch.object(live.subprocess, "run") as sub, \
+                    mock.patch.object(live, "require_harness", return_value=live.HARNESS_VERSION), \
+                    mock.patch.dict(sys.modules, {"evals.score_routing": _stub_scorer()}):
+                with self.assertRaisesRegex(RuntimeError, "repeat must be positive"):
+                    live.run("f1", "before", -1, root)
+            sub.assert_not_called()
+            self.assertEqual(list(root.iterdir()), [])
 
     def test_missing_containment_stops_before_any_session(self) -> None:
         with tempfile.TemporaryDirectory() as td:
