@@ -187,6 +187,16 @@ class TestAttribution(unittest.TestCase):
         self.assertEqual((result["turns"], result["agent_messages"]), (2, 1))
         self.assertNotIn("sed", json.dumps(result))
 
+    def test_brace_lists_expand_to_each_path(self) -> None:
+        event = {"type": "item.completed", "item": {
+            "type": "command_execution", "aggregated_output": "x",
+            "command": "bash -lc 'cat /h/.agents/agent-kit/contracts/{WORKFLOW,PLAN-FORMAT}.md'"}}
+        with tempfile.TemporaryDirectory() as td:
+            log = pathlib.Path(td) / "events.jsonl"
+            log.write_text(json.dumps(event), encoding="utf-8")
+            paths = [r["path"] for r in score_routing.attribution(log)["installed_files_read"]]
+        self.assertEqual(paths, ["contracts/PLAN-FORMAT.md", "contracts/WORKFLOW.md"])
+
     def test_without_plan_dir(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             log = pathlib.Path(td) / "events.jsonl"
