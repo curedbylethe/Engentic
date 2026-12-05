@@ -4,7 +4,7 @@
 
 ### Changed
 
-- Route lifecycle work on complexity, uncertainty, coupling, risk and reversibility instead of file count. The fast lane replaces its file cap with a bounded-scope test and escalates security-sensitive and irreversible work; planning sizes reconnaissance to the unknowns; implementation runs single-writer stages directly and delegates only independent writers. Plans may omit an empty `GAPS.md` or `OPEN-QUESTIONS.md` when the README declares `Gaps: none` or `Open questions: none`.
+- Route lifecycle work on complexity, uncertainty, coupling, risk and reversibility instead of file count. The fast lane replaces its file cap with a bounded-scope test and escalates security-sensitive and irreversible work; the shared hard stops outrank every lane exception; planning sizes reconnaissance to the unknowns; implementation runs single-writer stages directly and delegates only independent writers. Plans may omit an empty `GAPS.md` or `OPEN-QUESTIONS.md` when the README carries a standalone `Gaps: none` or `Open questions: none` line.
 
 ### Tests
 
