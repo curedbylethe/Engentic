@@ -107,6 +107,13 @@ class TestValidateWorkflow(unittest.TestCase):
             self.assertEqual(len(errs), 1)
             self.assertIn("OPEN-QUESTIONS.md", errs[0])
 
+            # A paragraph after the heading is not a declaration.
+            (p / "README.md").write_text(header + "Open questions:\n\nNone of the migration decisions are resolved.\n")
+            errs = vw.check_plan_dir(p)
+            self.assertEqual(len(errs), 2)
+            self.assertTrue(any("GAPS.md" in e for e in errs))
+            self.assertTrue(any("OPEN-QUESTIONS.md" in e for e in errs))
+
             # Files present: no marker needed (plans written before the markers).
             (p / "README.md").write_text(header)
             (p / "GAPS.md").write_text("# Gaps\n")

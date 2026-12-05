@@ -12,7 +12,7 @@ Forge issue 107 in `github.com/acme/widgets` gives `<plan-root>/github.com/acme/
 
 ## Required files
 
-- `README.md` — index. Header lines first: `Repo: <remote URL>`, `Issue: <reference>`, then goals, stage list with statuses and dependencies, design artifact identifier if one was commissioned. `implement-from-plan` adds `PR: #N` when it opens the pull request. A plan with no gaps writes a line starting `Gaps: none`; a plan with no open questions writes a line starting `Open questions: none` (case-insensitive).
+- `README.md` — index. Header lines first: `Repo: <remote URL>`, `Issue: <reference>`, then goals, stage list with statuses and dependencies, design artifact identifier if one was commissioned. `implement-from-plan` adds `PR: #N` when it opens the pull request. A plan with no gaps writes a line that is exactly `Gaps: none`; a plan with no open questions writes a line that is exactly `Open questions: none` (case-insensitive; an optional trailing period is allowed). A paragraph or any other text on the line does not count.
 - `GAPS.md` *(required unless the README says `Gaps: none`)* — gaps between the issue as written and the tree as it exists, with the resolution each stage applies.
 - `OPEN-QUESTIONS.md` *(required unless the README says `Open questions: none`)* — questions the plan could not resolve from the tree alone, each with a recommended answer, marked `blocking` or `non-blocking`.
 
