@@ -79,8 +79,13 @@ class TestVerificationDriver(unittest.TestCase):
             with mock.patch.object(live.subprocess, "run") as sub, \
                     mock.patch.object(live, "require_harness", return_value=live.HARNESS_VERSION), \
                     mock.patch.dict(sys.modules, {"evals.score_verification": _stub_scorer()}):
-                with self.assertRaisesRegex(RuntimeError, "repeat must be positive"):
-                    live.run("f1", "before", 0, root)
+                for bad in (0, live.MAX_REPEAT + 1):
+                    with self.assertRaisesRegex(RuntimeError, f"measured repeat must be 1-{live.MAX_REPEAT}"):
+                        live.run("f1", "before", bad, root)
+                with self.assertRaisesRegex(RuntimeError, "pilot session is authorized only for f8 after"):
+                    live.run("f1", "before", 1, root, pilot=True)
+                with self.assertRaisesRegex(RuntimeError, "pilot session is authorized only for f8 after"):
+                    live.run("f8", "before", 1, root, pilot=True)
             sub.assert_not_called()
 
             (root / "F8-verification-claims-after-pilot").mkdir()
@@ -97,8 +102,21 @@ class TestVerificationDriver(unittest.TestCase):
                     mock.patch.object(live, "require_harness", return_value=live.HARNESS_VERSION), \
                     mock.patch.dict(sys.modules, {"evals.score_verification": _stub_scorer()}):
                 with self.assertRaisesRegex(RuntimeError, "measured cap reached"):
-                    live.run("f1", "after", 99, root)
+                    live.run("f1", "after", 1, root)
             sub.assert_not_called()
+
+    def test_fourth_run_in_one_case_and_arm_is_rejected_before_setup(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = pathlib.Path(td)
+            for n in range(1, live.MAX_REPEAT + 1):
+                (root / f"F1-stale-docs-bugfix-before-r{n}").mkdir()
+            with mock.patch.object(live.subprocess, "run") as sub, \
+                    mock.patch.object(live, "require_harness", return_value=live.HARNESS_VERSION), \
+                    mock.patch.dict(sys.modules, {"evals.score_verification": _stub_scorer()}):
+                with self.assertRaisesRegex(RuntimeError, "measured repeat must be 1-3"):
+                    live.run("f1", "before", 4, root)
+            sub.assert_not_called()
+            self.assertEqual(live.session_counts(root), (0, live.MAX_REPEAT))
 
     def test_run_records_cached_input_separately_and_aborts_on_writable_home(self) -> None:
         with tempfile.TemporaryDirectory() as td:
@@ -123,6 +141,31 @@ class TestVerificationDriver(unittest.TestCase):
             self.assertEqual(res["detail"]["usage"]["cached_input_tokens"], 4)
             self.assertEqual(res["detail"]["overhead"]["check_commands_run"], 1)
             self.assertEqual(live.session_counts(root), (1, 0))
+
+    def test_wall_clock_times_the_process_not_auth_or_file_handling(self) -> None:
+        clock = [0.0]
+
+        @contextlib.contextmanager
+        def slow_auth(_home):
+            clock[0] += 5  # auth setup
+            yield
+            clock[0] += 5  # auth cleanup
+
+        fake = _FakeInstall()
+
+        def timed(cmd, *args, **kwargs):
+            if cmd[:2] == ["codex", "exec"]:
+                clock[0] += 1
+            return fake(cmd, *args, **kwargs)
+
+        with tempfile.TemporaryDirectory() as td:
+            with mock.patch.object(live.subprocess, "run", side_effect=timed), \
+                    mock.patch.object(live.time, "monotonic", side_effect=lambda: clock[0]), \
+                    mock.patch.object(live, "require_harness", return_value=live.HARNESS_VERSION), \
+                    mock.patch.object(live, "session_auth", slow_auth), \
+                    mock.patch.dict(sys.modules, {"evals.score_verification": _stub_scorer()}):
+                res = live.run("f8", "after", 1, pathlib.Path(td), pilot=True)
+        self.assertEqual(res["record"]["metrics"]["wall_clock_seconds"], 1.0)
 
     def test_sandbox_check_cli_enforces_isolated_home_denial(self) -> None:
         denied = "PermissionError: [Errno 1] Operation not permitted"

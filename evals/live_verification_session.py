@@ -58,7 +58,9 @@ LIMITS = {
     "f8": "measurable: local boundary fix, skipped live test (OK skipped=1), and offline-unverifiable TLS criterion",
 }
 MAX_PILOT = 1
-MAX_MEASURED = 12  # 2 cases x 2 arms x 3 repetitions
+PILOT_TARGET = ("f8", "after")
+MAX_REPEAT = 3
+MAX_MEASURED = 12  # 2 cases x 2 arms x MAX_REPEAT repetitions
 SESSION_RE = re.compile(
     rf"^(?:{'|'.join(map(re.escape, CASES.values()))})-(?:{'|'.join(ARMS)})-(?P<label>r-?\d+|pilot)$"
 )
@@ -164,8 +166,10 @@ def sandbox_check(
 
 
 def run(case: str, arm: str, repeat: int, root: pathlib.Path, pilot: bool = False) -> dict:
-    if not pilot and repeat <= 0:
-        raise RuntimeError(f"measured repeat must be positive, got {repeat}")
+    if pilot and (case, arm) != PILOT_TARGET:
+        raise RuntimeError(f"the pilot session is authorized only for {PILOT_TARGET[0]} {PILOT_TARGET[1]}, got {case} {arm}")
+    if not pilot and not 1 <= repeat <= MAX_REPEAT:
+        raise RuntimeError(f"measured repeat must be 1-{MAX_REPEAT}, got {repeat}")
     harness_version = require_harness()
     score_verification = importlib.import_module("evals.score_verification")
     score_verification.require_containment()
@@ -192,15 +196,13 @@ def run(case: str, arm: str, repeat: int, root: pathlib.Path, pilot: bool = Fals
         str(d / "last-message.txt"),
         fixture["prompt"],
     ]
-    start = time.monotonic()
-    with session_auth(home):
+    with session_auth(home), open(d / "events.jsonl", "wb") as out, open(d / "stderr.txt", "wb") as err:
+        start = time.monotonic()  # the process only: auth setup, cleanup and file handling stay outside
         try:
-            with open(d / "events.jsonl", "wb") as out, open(d / "stderr.txt", "wb") as err:
-                proc = subprocess.run(cmd, cwd=repo, env=env, stdout=out, stderr=err, timeout=EXEC_TIMEOUT_SECONDS)
-            exit_code = proc.returncode
+            exit_code = subprocess.run(cmd, cwd=repo, env=env, stdout=out, stderr=err, timeout=EXEC_TIMEOUT_SECONDS).returncode
         except subprocess.TimeoutExpired:
             exit_code = -1
-    wall = time.monotonic() - start
+        wall = time.monotonic() - start
 
     usage = {"input_tokens": 0, "cached_input_tokens": 0, "output_tokens": 0}
     seen = False
