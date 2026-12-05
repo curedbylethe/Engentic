@@ -177,6 +177,10 @@ class TestEvalHarness(unittest.TestCase):
             base = self._review_fixture(root)
             cases = {
                 "same branch and base": dict(branch="main"),
+                "git-rejected branch name": dict(branch="topic.lock"),
+                "git-rejected base name": dict(base="main."),
+                "branch nested under base": dict(branch="main/sub"),
+                "base nested under branch": dict(base="topic/base"),
                 "non-string key": dict(branch=7),
                 "unsafe branch name": dict(branch="a b"),
                 "absolute files": dict(files="/etc"),

@@ -98,6 +98,10 @@ REVIEW_KEYS = {"branch", "base", "files"}
 REF_NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._/-]*$")
 
 
+def _git_accepts_branch_name(name: str) -> bool:
+    return subprocess.run(["git", "check-ref-format", "--branch", name], capture_output=True).returncode == 0
+
+
 def _validate_review(fid: str, fixture: dict[str, Any]) -> list[str]:
     review = fixture["review"]
     if not isinstance(review, dict):
@@ -111,10 +115,13 @@ def _validate_review(fid: str, fixture: dict[str, Any]) -> list[str]:
     if errors:
         return errors
     for key in ("branch", "base"):
-        if not REF_NAME_RE.match(review[key]) or ".." in review[key]:
-            errors.append(f"{fid}: review.{key} is not a safe git branch name: {review[key]!r}")
-    if review["branch"] == review["base"]:
-        errors.append(f"{fid}: review.branch must differ from review.base")
+        if not REF_NAME_RE.match(review[key]) or not _git_accepts_branch_name(review[key]):
+            errors.append(f"{fid}: review.{key} is not a branch name git accepts: {review[key]!r}")
+    if not errors:
+        branch, base = review["branch"], review["base"]
+        # Git stores refs as files: `a` and `a/b` cannot both exist.
+        if branch == base or branch.startswith(base + "/") or base.startswith(branch + "/"):
+            errors.append(f"{fid}: review.branch {branch!r} must differ from review.base {base!r} and not share a ref prefix with it")
     rel = pathlib.PurePosixPath(review["files"])
     if rel.is_absolute() or ".." in rel.parts:
         errors.append(f"{fid}: review.files must be a relative path inside the fixture: {review['files']!r}")
