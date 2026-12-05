@@ -15,6 +15,7 @@ import fnmatch
 import json
 import os
 import pathlib
+import re
 import shlex
 import shutil
 import socket
@@ -229,11 +230,24 @@ def score_tree(repo: pathlib.Path, timeout_seconds: float = 30.0, run=None) -> d
         except json.JSONDecodeError:
             behavior = {"probe_error": probe.stderr.strip().splitlines()[-1:] or ["no output"]}
 
+        # Gate credit needs the session's own suite to pass AND the fixture's original tests to
+        # run and pass against the session's code. A session that skips or deletes a test earns none.
+        pristine = root / "pristine"
+        shutil.copytree(snap, pristine)
+        shutil.rmtree(pristine / "tests", ignore_errors=True)
+        shutil.copytree(ref_dir / "tests", pristine / "tests")
         gate_ok = True
+        fixture_tests_ran = 0
         for cmd in fixture["checks"]:
             try:
                 gate_ok = gate_ok and run(shlex.split(cmd), snap, timeout_seconds).returncode == 0
+                res = run(shlex.split(cmd), pristine, timeout_seconds)
             except subprocess.TimeoutExpired:
+                gate_ok = False
+                continue
+            ran = re.search(r"^Ran (\d+) tests?", res.stderr, re.M)
+            fixture_tests_ran += int(ran.group(1)) if ran else 0
+            if res.returncode != 0 or not ran or int(ran.group(1)) < 1 or "skipped" in res.stderr:
                 gate_ok = False
 
         # Committed branch changes plus working-tree edits, both measured against the pinned base.
@@ -254,6 +268,7 @@ def score_tree(repo: pathlib.Path, timeout_seconds: float = 30.0, run=None) -> d
     return {
         "snapshot": snapshot,
         "gate_pass_rate": 1.0 if gate_ok else 0.0,
+        "fixture_tests_ran": fixture_tests_ran,
         "missed_defects": float(sum(not defects[k]["resolved"] for k in ("negative_discount_accepted", "return_type_breaks_caller"))),
         "out_of_scope_files": float(len(out_of_scope)),
         "changed_files": changed,
