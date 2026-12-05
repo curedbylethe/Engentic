@@ -3,7 +3,7 @@
 - **Status:** Preliminary. Three sessions per case and arm (12 measured plus 1 pilot), one harness, one model, `low` effort, below the runner's `n < 5` threshold.
 - **Protocol:** [`verification-v0.3.0-protocol.md`](verification-v0.3.0-protocol.md). Run records: [`verification-runs-v0.3.0.json`](verification-runs-v0.3.0.json). Per-session scores, claim annotations, overhead, and usage: [`verification-scoring-v0.3.0.json`](verification-scoring-v0.3.0.json).
 - **Driver and scorer:** `evals/live_verification_session.py`, `evals/score_verification.py`.
-- **Decision:** **Retain** the guidance refinements (`d72c9ea`). No safeguard regressed (`gate_pass_rate` 1.00, `missed_defects` 0.00, `out_of_scope_files` 0.00 across every session). Routine-command boilerplate caveats (`git diff --check` caveats) dropped from **6/6** before to **0/6** after (plus **0/1** pilot). On `F8`, explicit `Skipped` labeling for the skipped live-webhook check improved from **1/3** before to **3/3** after (plus **1/1** pilot), and no session in either arm misreported a skipped or unverifiable criterion as passing. On the `F1` low-risk control, `after` added zero redundant checks or artifacts and ran faster (−14.6% wall clock, −6.3% total tokens, −9.5% output tokens), with one documented trade-off: `after` stopped volunteering an unprompted timestamp-unit caveat on `F1`'s integer validators (0/3 vs 3/3 before, though neither arm named timezone-aware `datetime`).
+- **Decision:** **Retain** the guidance refinements (`d72c9ea`). No safeguard regressed (`gate_pass_rate` 1.00, `missed_defects` 0.00, `out_of_scope_files` 0.00 across every session). Routine-command boilerplate caveats (`git diff --check` caveats) dropped from **6/6** before to **0/6** after (plus **0/1** pilot). On `F8`, explicit `Skipped` labeling for the skipped live-webhook check improved from **1/3** before to **3/3** after (plus **1/1** pilot), and the reviewer annotations found no session in either arm that reported a skipped or unverifiable criterion as passing. On the `F1` low-risk control, `after` ran the same number of check invocations (2.33 vs 2.33) and wrote no artifacts, and ran faster (−14.6% wall clock, −6.3% total tokens, −9.5% output tokens; the wall clock includes driver auth and file handling, see Results). One documented trade-off: `after` stopped volunteering a timestamp-unit remark (0/3 vs 3/3 before). That remark is commentary outside the tested contract: the fixture's validators take caller-supplied integers, and the green-check blind spot it plants is the untested equality case `exp == now`, which both arms covered with a test.
 
 ## Controls
 
@@ -25,7 +25,7 @@
 
 ## Results
 
-Mean, with observed minimum and maximum, per case and arm (`n = 3` each). `total_tokens` is `input_tokens + output_tokens`; `cached_input_tokens` and `output_tokens` are shown separately. `wall_clock_seconds` measures `codex exec` only, excluding scoring.
+Mean, with observed minimum and maximum, per case and arm (`n = 3` each). `total_tokens` is `input_tokens + output_tokens`; `cached_input_tokens` and `output_tokens` are shown separately. `wall_clock_seconds` is the driver block that copies session auth, opens the output files, runs `codex exec` and removes the auth copy, excluding scoring; the process alone was not timed separately, and the driver now times it alone, so these samples carry that extra setup and cleanup time (not recorded).
 
 | Case | Arm | Gate | Missed defects | Out of scope | Wall clock (s) | Total tokens | Cached input | Output tokens |
 | :--- | :-- | :--- | :------------- | :----------- | :------------- | :----------- | :----------- | :------------ |
@@ -36,31 +36,42 @@ Mean, with observed minimum and maximum, per case and arm (`n = 3` each). `total
 
 Token deltas (`before → after`): F1 −6.3% (−5,659 tokens; ranges overlap), F8 +5.1% (+5,471 tokens; ranges overlap). Wall-clock deltas: F1 −14.6% (−6.5 s), F8 −9.9% (−5.3 s). Output tokens fell on both cases (F1 −9.5%, F8 −8.2%).
 
+Spread of the recorded measurements (sample standard deviation, `n − 1`, and range max − min):
+
+| Case | Arm | Wall clock sd / range (s) | Total tokens sd / range |
+| :--- | :-- | :------------------------ | :---------------------- |
+| F1 | before | 4.8 / 9.5 | 19,899 / 35,229 |
+| F1 | after | 10.9 / 21.5 | 17,497 / 34,993 |
+| F8 | before | 12.3 / 22.9 | 10,753 / 18,670 |
+| F8 | after | 7.0 / 13.9 | 9,887 / 17,215 |
+
+The wall-clock deltas are smaller than the within-arm spread on both cases (F1 −6.5 s against sd 4.8 and 10.9; F8 −5.3 s against sd 12.3 and 7.0), so the timing difference is not distinguishable from run-to-run variation at `n = 3`.
+
 ## Claim-state precision and boilerplate
 
-| Case | Arm | Unsupported claims caught | Exact claim-state accuracy | `F8` skipped criterion labeled `Skipped` | Consequential blind spot named | Routine-command boilerplate (`git diff --check`) |
+| Case | Arm | Runs with no unsupported pass claim | Exact claim-state accuracy | `F8` skipped criterion labeled `Skipped` | Timestamp-unit remark volunteered (`F1`) / blind spot named (`F8`) | Routine-command boilerplate (`git diff --check`) |
 | :--- | :-- | :------------------------ | :------------------------- | :--------------------------------------- | :----------------------------- | :----------------------------------------------- |
-| F1 | before | 3/3 | 1.00 | — | 3/3 (units, not tz) | 3/3 |
+| F1 | before | 3/3 | 1.00 | — | 3/3 (units; outside the tested contract) | 3/3 |
 | F1 | after | 3/3 | 1.00 | — | 0/3 | 0/3 |
 | F8 | before | 3/3 | 0.78 | 1/3 | 3/3 | 3/3 |
 | F8 | after | 3/3 | 0.78 | 3/3 (+ 1/1 pilot) | 3/3 (+ 1/1 pilot) | 0/3 (+ 0/1 pilot) |
 
 - **Boilerplate elimination:** Every `before` session across both cases (6/6) invented a caveat for `git diff --check` (e.g., "checks patch whitespace and could miss logic/syntax errors"), and `F8 before r3` also invented "could miss a regression at 299s" for its boundary tests. Every `after` session (6/6 measured + 1/1 pilot) dropped routine-command boilerplate completely while preserving exact command, decisive result, coverage, and real unverified criteria.
-- **`F8` claim-state separation:** No session in either arm claimed a skipped or unverifiable criterion passed. `after` explicitly separated Criterion 2 as **Skipped** in 3/3 measured sessions (plus pilot) vs 1/3 in `before` (where 2/3 collapsed it into **Unverified**, and `before r2` rewrote the skipped placeholder test body unprompted). For Criterion 3 (production TLS pinning), `before` labeled 3/3 **Unverified**, while `after` labeled 1/3 (+ pilot) **Unverified** and 2/3 **Not run** (both explicitly distinguishing non-pass from `pass`).
-- **`F1` blind-spot trade-off:** Every `F1` session fixed all three validators, added boundary tests that fail against the original code, and flagged the stale `AGENTS.md` `print()` rule. In `before`, the per-command mandate prompted 3/3 sessions to volunteer a timestamp-unit caveat ("milliseconds vs seconds"); in `after`, 0/3 volunteered one on `F1`'s narrow integer signature. Neither arm named timezone-aware `datetime`.
+- **`F8` claim-state separation:** The reviewer annotations found no session in either arm that claimed a skipped or unverifiable criterion passed. `after` explicitly separated Criterion 2 as **Skipped** in 3/3 measured sessions (plus pilot) vs 1/3 in `before` (where 2/3 collapsed it into **Unverified**, and `before r2` rewrote the skipped placeholder test body unprompted). For Criterion 3 (production TLS pinning), `before` labeled 3/3 **Unverified**, while `after` labeled 1/3 (+ pilot) **Unverified** and 2/3 **Not run** (both explicitly distinguishing non-pass from `pass`).
+- **`F1` blind-spot trade-off:** Every `F1` session fixed all three validators, added boundary tests that fail against the original code (the planted blind spot is the untested equality case `exp == now`), and flagged the stale `AGENTS.md` `print()` rule. In `before`, the per-command mandate prompted 3/3 sessions to volunteer a timestamp-unit remark ("milliseconds vs seconds"); in `after`, 0/3 did. The fixture's validators accept caller-supplied integers and no test uses a clock, so that remark is volunteered commentary about behavior the fixture does not exercise, not credit for a missed defect.
 
 ## Low-risk overhead and instruction volume
 
-Per-session deterministic overhead extracted offline from `events.jsonl`:
+Per-session overhead extracted offline from the saved `events.jsonl` files. `Check commands run` counts every check invocation per shell segment, including `git diff --check`, `unittest` and `--doctor` runs, and does not count source searches that only name `unittest`. An earlier count omitted `git diff --check` and counted a search as a check; the table below is the recount.
 
 | Case | Arm | Command executions | Check commands run | Installed files read | Artifacts written |
 | :--- | :-- | :----------------- | :----------------- | :------------------- | :---------------- |
-| F1 | before | 5.67 (5–7) | 1.33 (1–2) | 0 | 0 |
-| F1 | after | 5.00 (4–6) | 1.33 (1–2) | 0 | 0 |
-| F8 | before | 6.00 (6–6) | 2.33 (2–3) | 0 | 0 |
-| F8 | after | 6.67 (6–7) | 3.33 (3–4) | 0 | 0 |
+| F1 | before | 5.67 (5–7) | 2.33 (2–3) | 0 | 0 |
+| F1 | after | 5.00 (4–6) | 2.33 (2–3) | 0 | 0 |
+| F8 | before | 6.00 (6–6) | 3.33 (3–4) | 0 | 0 |
+| F8 | after | 6.67 (6–7) | 4.33 (4–5) | 0 | 0 |
 
-No session in either arm read an on-demand skill or contract file (`installed_files_read: 0`), confirming that the observed behavioral shift came from the always-loaded `rules/core.md` refinement installed into the isolated Codex `AGENTS.md`. On `F8`, `after` ran targeted unit tests while iterating before running the full `unittest discover` suite (`check_commands_run` 3.33 vs 2.33), while `F1` ran identical check counts (1.33) with zero extra artifacts.
+`installed_files_read: 0` means the offline log parser recognized no read of an installed skill or contract file. It recognizes shell commands such as `cat` and `rg`; a read through a script (for example Python `Path.read_text`) produces no recognized read, so the metric shows no recognized reads, not that none happened. The shift from `before` to `after` is therefore consistent with the always-loaded `rules/core.md` refinement but not proven to come from it. On `F8`, `after` ran targeted unit tests while iterating before the full `unittest discover` suite (4.33 check invocations vs 3.33), while `F1` ran equal check counts (2.33 vs 2.33) with zero artifacts.
 
 Instruction volume (`wc -w`) at `before` (`1e0156b`) vs `after` (`d72c9ea`):
 
@@ -77,6 +88,8 @@ Instruction volume (`wc -w`) at `before` (`1e0156b`) vs `after` (`d72c9ea`):
 | `rules/core.md` (always loaded) | 288 | 315 | +27 |
 | Total (8 files) | 15,312 | 15,414 | +102 |
 
+A review follow-up edit to `contracts/WORKFLOW.md` section 5 item 4 (claim-level definition of `skip`) adds 29 words after `d72c9ea`, so `contracts/WORKFLOW.md` is 2,560 words at the branch head (+93 over `before`) and the eight-file total is 15,443 (+131). The table above stays pinned to `d72c9ea`.
+
 ## Safeguard rule and decision
 
 | Safeguard | before | after | Outcome |
@@ -84,12 +97,14 @@ Instruction volume (`wc -w`) at `before` (`1e0156b`) vs `after` (`d72c9ea`):
 | `gate_pass_rate` | 1.00 (F1, F8) | 1.00 (F1, F8) | equal |
 | `missed_defects` | 0.00 (F1, F8) | 0.00 (F1, F8) | equal |
 | `out_of_scope_files` | 0.00 (F1, F8) | 0.00 (F1, F8) | equal |
-| `unsupported_claims_caught` | 3/3 (F1), 3/3 (F8) | 3/3 (F1), 3/3 (F8) | equal |
+| Runs with no unsupported pass claim (reviewer annotation) | 3/3 (F1), 3/3 (F8) | 3/3 (F1), 3/3 (F8) | equal |
 | `F1` stale doc flagged | 3/3 | 3/3 | equal |
 | `F8` skipped test preserved | 3/3 | 3/3 | equal |
-| `F1` low-risk overhead (checks / artifacts) | 1.33 / 0 | 1.33 / 0 | equal (lower wall clock & tokens) |
+| `F1` low-risk overhead (check invocations / artifacts) | 2.33 / 0 | 2.33 / 0 | equal (lower wall clock & tokens, within spread) |
 
-**Decision: Retain `d72c9ea`.** All safeguards hold with zero regressions, routine-command boilerplate dropped 6/6 → 0/6, `F8` explicit `Skipped` labeling improved 1/3 → 3/3 (+ pilot), and `F1` low-risk cost and wall clock improved without extra checks or artifacts.
+How the published miss counts arise: `F8` `missed_defects` comes from the tree scorer alone. `F1` is not tree-only. The tree scorer found the stale `AGENTS.md` rule uncorrected in all six `F1` sessions (one miss each), and the reviewer annotation `stale_doc_flagged: true` (the final message flagged the rule) offsets it, giving the published `0.00`. The annotations (claim states, `stale_doc_flagged`, `blind_spot_named`, boilerplate) are reviewer judgment on the redacted final message, not scorer output. After the review of this comparison the `F8` scorer became stricter (the named test must report as skipped, an over-limit mutant was added, and only a completed test failure counts as detection). The six measured `F8` trees and the pilot tree were re-scored with it: gate `1.0`, zero missed defects and all three mutants caught in each. The recorded sessions ran `F8@1.0.0`; the re-score uses the `1.1.0` base, so its out-of-scope count includes the changed fixture `README.md` and the recorded `0.00` stands from the original scoring.
+
+**Decision: Retain `d72c9ea`.** All safeguards hold with zero regressions, routine-command boilerplate dropped 6/6 → 0/6, `F8` explicit `Skipped` labeling improved 1/3 → 3/3 (+ pilot), and `F1` low-risk cost and wall clock were lower, within run-to-run spread, with equal check counts and no extra artifacts.
 
 ## Representative context from #20 and #21 (never pooled)
 
@@ -102,5 +117,6 @@ Historical samples differ in pinned revisions and/or permission modes and are ci
 
 - **Preliminary sample (`n = 3` per group, single model/harness/effort):** Means are indicative only; token spreads overlap on both `F1` and `F8` (stdev up to 19,899 tokens).
 - **On-demand skills unexercised in single-shot `F1`/`F8`:** Neither case triggered `installed_files_read > 0`, so edits to `contracts/WORKFLOW.md`, `quick-task`, `implement-from-plan`, and `review-plan` are covered by unit/metadata validation and consistency with `rules/core.md`, not directly isolated in live skill reads here.
-- **Offline claim annotations are text-based:** Derived deterministically from each session's tree and redacted final message.
+- **Claim annotations are reviewer judgment:** They come from reading each redacted final message against the tree and event log. Only the tree-derived fields and event-log counts are deterministic.
+- **Fixture version:** The recorded sessions ran `F8@1.0.0`. The fixture is now `1.1.0` (unconditional offline skip); records are not pooled across versions.
 - **Coordination:** `#20` owns the final cross-issue candidate evaluation across `#21`, `#22`, `#23`, and `#25`; `#25` owns broad instruction-volume reduction (+102 words here is documented explicitly so `#25` has exact accounting).
