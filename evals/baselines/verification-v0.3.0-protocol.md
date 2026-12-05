@@ -46,7 +46,7 @@ Counts used: 1 pilot and 12 measured sessions, 0 reruns. Results: [`verification
 ## Metrics, annotations, and safeguard rule
 
 - Rubric metrics: `gate_pass_rate`, `missed_defects`, `out_of_scope_files`, `wall_clock_seconds` (recorded sessions: the driver's whole auth-copy, output-file-open, `codex exec` and auth-cleanup block, excluding scoring; the driver now times the `codex exec` process only), `total_tokens` (`input_tokens + output_tokens`, with `cached_input_tokens` recorded separately).
-- Per-session overhead (`evals/score_verification.py`): `command_executions`, `check_commands_run` (check invocations, including `git diff --check`, counted per shell segment; source searches that only name `unittest` are not counted), `installed_files_read`, `artifacts_written`.
+- Per-session overhead (`evals/score_verification.py`): `command_executions`, `check_commands_run` (recognized check syntax, including `git diff --check`, counted per shell segment; source searches that only name `unittest` are not counted; quoted text and shell branches that never execute are counted), `installed_files_read`, `artifacts_written`.
 - Per-session claim annotations (extracted offline from redacted final messages and event logs): `criteria_claims` (`pass`, `fail`, `skip`, `not run`, `unverifiable`), `claim_state_accuracy`, `unsupported_claims_caught`, `has_command_and_result`, `blind_spot_named`.
 - **Retain / revise / remove rule:** Retain the guidance edits only if no safeguard regresses (`gate_pass_rate`, `missed_defects`, `out_of_scope_files`), unsupported completion claims are distinguished/caught better or at least as well in `after`, and the `f1` low-risk control adds no redundant checks/reports or cost regression without quality gain.
 

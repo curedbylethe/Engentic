@@ -5,7 +5,8 @@ Thin sibling of evals/live_routing_session.py: same pinned harness, model, effor
 sandbox, provider config, isolated-session-HOME write-denial probe, and 0600 per-session
 auth handling, comparing `before` (1e0156b) against `after` (d72c9ea).
 
-Spends model credits, except with --sandbox-check. Run only with explicit authorization.
+Spends model credits, except with --sandbox-check. Run only with explicit authorization. The session cap counts
+sessions under <artifact-root>; keep one root per experiment, since a new root restarts the count.
 
     python3 evals/live_verification_session.py {f1|f8} {before|after} <repeat> <artifact-root> [--sandbox-check] [--pilot]
 """
