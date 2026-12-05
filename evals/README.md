@@ -57,6 +57,32 @@ python3 evals/runner.py --aggregate candidate-runs.json \
 Fixture materialization excludes generated Python cache directories and bytecode
 files so they cannot affect the initial Git tree.
 
+### Review branch
+
+A fixture manifest may carry an optional `review` object when the task is to review a change:
+
+```json
+"review": {"branch": "discount-pricing", "base": "main", "files": "review"}
+```
+
+- `base` names the baseline branch; HEAD stays on it after materialization, so fixture checks
+  verify the baseline tree.
+- `branch` is a local branch with one extra commit. It holds the baseline tree with the
+  contents of `files` copied over it. The review target is `base..branch`.
+- `files` is a directory inside the fixture, relative and non-empty. No remote is created.
+- `--verify-fixtures` rejects extra keys, non-string values, `branch == base`, unsafe branch names,
+  and a missing, empty, absolute or parent-escaping `files` path.
+
+Pass `--omit-review-branch` to `--materialize` for a negative control. It creates only `base` with
+the baseline commit, which is the tree fixtures without a `review` block produce:
+
+```sh
+python3 evals/runner.py --materialize F4-review-convergence /tmp/eval-f4-control --omit-review-branch
+```
+
+Changing what a fixture materializes changes its control: bump the fixture `version` and do not
+pool run records across versions.
+
 ## Onboarding Evaluation
 
 This section defines an additive metric set for comparing the v0.2.0 CLI and project-init onboarding experience against the current baseline. It supplies vocabulary and a run-record contract only; it does not change `evals/runner.py`, fixtures, or the existing baseline, and it asserts no measured values.

@@ -125,6 +125,74 @@ class TestEvalHarness(unittest.TestCase):
             self.assertFalse(list(dirty.rglob("*.pyc")))
             self.assertFalse(list(dirty.rglob("*.pyo")))
 
+    def _review_fixture(self, root: pathlib.Path, **review: str) -> dict:
+        fdir = root / "fx"
+        (fdir / "files").mkdir(parents=True)
+        (fdir / "files" / "a.txt").write_text("base\n", encoding="utf-8")
+        (fdir / "files" / "b.txt").write_text("keep\n", encoding="utf-8")
+        (fdir / "review").mkdir()
+        (fdir / "review" / "a.txt").write_text("changed\n", encoding="utf-8")
+        spec = {"branch": "topic", "base": "main", "files": "review", **review}
+        return {
+            "id": "FX",
+            "version": "1.0.0",
+            "title": "t",
+            "capabilities": [],
+            "prompt": "p",
+            "planted_defects": ["d"],
+            "checks": ["python3 -c pass"],
+            "expected_initial_status": "pass",
+            "milestone_groups": [],
+            "review": spec,
+            "_dir": str(fdir),
+        }
+
+    def _git(self, repo: pathlib.Path, *args: str) -> str:
+        return subprocess.check_output(["git", *args], cwd=repo, text=True).strip()
+
+    def test_materialize_review_branch_keeps_head_on_base(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = pathlib.Path(td)
+            fixture = self._review_fixture(root)
+            repo = runner.materialize_fixture(fixture, root / "run")
+            self.assertEqual(self._git(repo, "branch", "--format=%(refname:short)").split(), ["main", "topic"])
+            self.assertEqual(self._git(repo, "rev-parse", "--abbrev-ref", "HEAD"), "main")
+            self.assertEqual((repo / "a.txt").read_text(encoding="utf-8"), "base\n")
+            self.assertEqual(self._git(repo, "diff", "--name-only", "main..topic"), "a.txt")
+            self.assertEqual(self._git(repo, "show", "topic:a.txt"), "changed")
+            self.assertEqual(self._git(repo, "status", "--porcelain"), "")
+            self.assertEqual(runner.verify_fixture(fixture), [])
+
+    def test_materialize_omit_review_branch_is_baseline_only(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = pathlib.Path(td)
+            fixture = self._review_fixture(root)
+            repo = runner.materialize_fixture(fixture, root / "run", include_review=False)
+            self.assertEqual(self._git(repo, "branch", "--format=%(refname:short)"), "main")
+            self.assertEqual(self._git(repo, "rev-list", "--count", "HEAD"), "1")
+
+    def test_verify_fixture_rejects_invalid_review_blocks(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = pathlib.Path(td)
+            base = self._review_fixture(root)
+            cases = {
+                "same branch and base": dict(branch="main"),
+                "non-string key": dict(branch=7),
+                "unsafe branch name": dict(branch="a b"),
+                "absolute files": dict(files="/etc"),
+                "escaping files": dict(files="../files"),
+                "missing files dir": dict(files="nope"),
+            }
+            for label, override in cases.items():
+                fixture = dict(base, review={**base["review"], **override})
+                self.assertTrue(runner.verify_fixture(fixture, run_checks=False), label)
+            extra = dict(base, review={**base["review"], "remote": "origin"})
+            self.assertTrue(any("keys must be exactly" in e for e in runner.verify_fixture(extra, run_checks=False)))
+            self.assertTrue(any("must be an object" in e for e in runner.verify_fixture(dict(base, review="x"), run_checks=False)))
+            empty = pathlib.Path(base["_dir"]) / "empty"
+            empty.mkdir()
+            self.assertTrue(runner.verify_fixture(dict(base, review={**base["review"], "files": "empty"}), run_checks=False))
+
     def test_aggregate_separates_models_and_efforts_and_compares_matched_controls(self) -> None:
         # Two models and two reasoning efforts MUST NOT pool into one mean
         mixed = [
