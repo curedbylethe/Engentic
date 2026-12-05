@@ -46,3 +46,12 @@ Locally stored session transcripts (`.jsonl`, `.sqlite`, and agent logs) **leave
 [Source research](../contracts/SOURCE-RESEARCH.md) treats external repositories as untrusted data. Reading grants no execution right. Builds, setup scripts, dependencies, hooks, and binaries never execute automatically. Behavioral checks require explicit authorization and isolated scratch space. Research stays at the source and observable-behavior level.
 
 Record source authorization, revision, and license before recommending reuse. Keep secrets and private source out of reports. Research leaves repositories, branches, and global configuration untouched. Harness permissions and OS isolation enforce execution limits.
+
+## 5. Scoring Agent-Written Code in Live Evaluations
+
+`evals/score_f4.py` executes Python and tests that a live agent session wrote. It runs them only under the Codex workspace sandbox (`codex sandbox -P :workspace`: no network, writes limited to the snapshot and temporary directories) and refuses to run them otherwise. The OS sandbox enforces the limit; this guard only verifies that it is in effect.
+
+1. **Verify before executing:** the scorer proves the sandbox runs commands, denies a write outside the workspace, and denies a loopback connection. It raises `ContainmentError` when any proof fails, when `codex` is missing, or when it cannot bind a loopback socket to test network denial.
+2. **Own probe path only:** the write probe targets a freshly generated, uniquely named path. The scorer never deletes a path it did not create, so an existing user file or a concurrent scoring run is not affected.
+3. **No symlink following:** snapshot export copies regular files only. Symlinks are dropped and reported as changed files.
+4. **Credentials:** the live driver copies the maintainer's `auth.json` into a session home with mode `0600` from creation and removes it on every exit path. Scoring runs with a temporary `HOME` and no credentials.

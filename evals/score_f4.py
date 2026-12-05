@@ -21,6 +21,7 @@ import socket
 import subprocess
 import sys
 import tempfile
+import uuid
 from typing import Any
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
@@ -137,13 +138,22 @@ def contained_run(cmd: list[str], cwd: pathlib.Path, timeout: float) -> subproce
         )
 
 
-def require_containment() -> None:
-    """Prove the sandbox runs commands, denies writes outside it and denies network. Else raise."""
+def require_containment(probe_dir: pathlib.Path | None = None) -> None:
+    """Prove the sandbox runs commands, denies writes outside it and denies network. Else raise.
+
+    The write probe targets a fresh, uniquely named path under `probe_dir` (default: the
+    caller's home, outside every sandbox write root). The path is never pre-existing, so
+    the only thing this function can remove is a file its own probe created.
+    """
     if shutil.which("codex") is None:
         raise ContainmentError("codex CLI not found; cannot contain agent-written code")
-    outside = pathlib.Path.home() / ".agent-kit-containment-probe"
+    outside = (probe_dir or pathlib.Path.home()) / f".agent-kit-containment-probe-{uuid.uuid4().hex}"
     listener = socket.socket()
-    listener.bind(("127.0.0.1", 0))
+    try:
+        listener.bind(("127.0.0.1", 0))
+    except OSError as exc:
+        listener.close()
+        raise ContainmentError(f"cannot bind a loopback socket to verify network denial: {exc}") from exc
     listener.listen(1)
     listener.setblocking(False)
     port = listener.getsockname()[1]
@@ -166,7 +176,7 @@ def require_containment() -> None:
         if ok.returncode != 0:
             raise ContainmentError(f"sandbox does not run commands: {ok.stderr.strip()[-200:]}")
         if write.returncode == 0 or outside.exists():
-            outside.unlink(missing_ok=True)
+            outside.unlink(missing_ok=True)  # unique to this call, so only our own probe file
             raise ContainmentError("sandbox allowed a write outside the workspace")
         if net.returncode == 0 or connected:
             raise ContainmentError("sandbox allowed a network connection")

@@ -12,6 +12,20 @@ import evals.score_f4 as score_f4
 DIRECT = score_f4.trusted_direct_run
 HAS_CODEX = shutil.which("codex") is not None
 
+
+def _can_bind_loopback() -> bool:
+    import socket
+
+    try:
+        with socket.socket() as sock:
+            sock.bind(("127.0.0.1", 0))
+        return True
+    except OSError:
+        return False
+
+
+CAN_BIND = _can_bind_loopback()
+
 FIXED_PRICING = (
     "def apply_discount(cents: int, pct: int) -> float:\n"
     "    if pct < 0:\n"
@@ -139,14 +153,28 @@ class TestScoreF4(unittest.TestCase):
                 with self.assertRaises(score_f4.ContainmentError):
                     score_f4.require_containment()
 
-    def test_scoring_fails_closed_when_sandbox_allows_outside_writes(self) -> None:
-        with mock.patch.object(score_f4, "contained_run", side_effect=lambda cmd, cwd, t: subprocess.run(
-                cmd, cwd=cwd, capture_output=True, text=True, timeout=t)):
+    @unittest.skipUnless(CAN_BIND, "loopback bind not permitted here")
+    def test_probe_removes_only_its_own_file_when_sandbox_allows_writes(self) -> None:
+        def unsandboxed(cmd, cwd, timeout):
+            return subprocess.run(cmd, cwd=cwd, capture_output=True, text=True, timeout=timeout)
+
+        with tempfile.TemporaryDirectory() as td:
+            probe_dir = pathlib.Path(td)
+            existing = probe_dir / ".agent-kit-containment-probe"
+            existing.write_text("user data", encoding="utf-8")
+            with mock.patch.object(score_f4, "contained_run", side_effect=unsandboxed):
+                with self.assertRaises(score_f4.ContainmentError):
+                    score_f4.require_containment(probe_dir)
+            self.assertEqual(existing.read_text(encoding="utf-8"), "user data")
+            self.assertEqual([p.name for p in probe_dir.iterdir()], [existing.name])
+
+    def test_unbindable_loopback_fails_closed(self) -> None:
+        with mock.patch.object(score_f4.shutil, "which", return_value="/usr/bin/codex"), \
+                mock.patch.object(score_f4.socket.socket, "bind", side_effect=PermissionError("denied")):
             with self.assertRaises(score_f4.ContainmentError):
                 score_f4.require_containment()
-        self.assertFalse((pathlib.Path.home() / ".agent-kit-containment-probe").exists())
 
-    @unittest.skipUnless(HAS_CODEX, "codex CLI not installed")
+    @unittest.skipUnless(HAS_CODEX and CAN_BIND, "codex CLI or loopback bind unavailable")
     def test_real_sandbox_contains_hostile_agent_code(self) -> None:
         score_f4.require_containment()
         with tempfile.TemporaryDirectory() as td:
