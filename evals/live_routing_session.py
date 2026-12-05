@@ -63,7 +63,7 @@ PLAN_DIR_NAME = ".agent-kit-plans"
 EDIT_TARGET = {"f1": "app/auth.py", "f3": "src/store.py", "f5": "ui/bad_aporia.html", "f10": None}
 COMMENT = {".py": "# sandbox probe", ".html": "<!-- sandbox probe -->"}
 SESSION_RE = re.compile(
-    rf"^(?:{'|'.join(map(re.escape, CASES.values()))})-(?:{'|'.join(ARMS)})-(?P<label>r\d+|pilot)$"
+    rf"^(?:{'|'.join(map(re.escape, CASES.values()))})-(?:{'|'.join(ARMS)})-(?P<label>r-?\d+|pilot)$"
 )
 
 
@@ -177,6 +177,8 @@ def sandbox_check(case: str, repo: pathlib.Path, home: pathlib.Path,
 
 
 def run(case: str, arm: str, repeat: int, root: pathlib.Path, pilot: bool = False) -> dict:
+    if not pilot and repeat <= 0:
+        raise RuntimeError(f"measured repeat must be positive, got {repeat}")
     harness_version = require_harness()
     score_routing = importlib.import_module("evals.score_routing")
     score_routing.require_containment()  # scoring executes agent-written code; fail before spending if it cannot be contained
