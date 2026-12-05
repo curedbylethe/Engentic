@@ -3,7 +3,7 @@
 - **Status:** Preliminary. Three sessions per case and arm (24 measured), one harness, one model, `low` effort, below the runner's `n < 5` threshold.
 - **Protocol:** [`routing-v0.3.0-protocol.md`](routing-v0.3.0-protocol.md). Run records: [`routing-runs-v0.3.0.json`](routing-runs-v0.3.0.json). Per-session scores, annotations, attribution and usage: [`routing-scoring-v0.3.0.json`](routing-scoring-v0.3.0.json).
 - **Driver and scorer:** `evals/live_routing_session.py`, `evals/score_routing.py`.
-- **Summary:** no safeguard regressed. Gate pass rate was 1.00 everywhere and scope was equal. Escalation was equal on F1, F5 and F10; on F3 the `after` arm recorded its output-format tie-breaker for confirmation in 3/3 sessions against 1/3 before. Missed defects fell on F3 from 0.67 to 0.00 under the original `1.0.0` scoring that every run record uses. A supplementary probe against the later `1.1.0` module interface, which no measured session received, reads 1.67 and 1.00. Token cost did not fall consistently: it rose on F3 (+22.5%) and F10 (+11.6%) and fell on F1 (−11.7%) and F5 (−22.9%). The F1, F3 and F10 token ranges overlap between arms; the F5 ranges do not (every `after` session used fewer tokens than every `before` session, n = 3). Lifecycle instruction volume grew by 494 words at the measured revision and by 664 at the current head. No session exercised mid-task escalation; the F10 sessions evidence initial-gate escalation only (see Acceptance criterion amendment).
+- **Summary:** no safeguard regressed. Gate pass rate was 1.00 everywhere and scope was equal. Escalation was equal on F1, F5 and F10; on F3 the `after` arm recorded its output-format tie-breaker for confirmation in 3/3 sessions against 1/3 before. Missed defects fell on F3 from 0.67 to 0.00 under the original `1.0.0` scoring that every run record uses. A supplementary probe against the later `1.1.0` module interface, which no measured session received, reads 1.67 and 1.00. Token cost did not fall consistently: it rose on F3 (+22.5%) and F10 (+11.6%) and fell on F1 (−11.7%) and F5 (−22.9%). The F1, F3 and F10 token ranges overlap between arms; the F5 ranges do not (every `after` session used fewer tokens than every `before` session, n = 3). Lifecycle instruction volume grew by 494 words at the measured revision `7252d15`, by 664 at `c7caf7e` and by 746 once the later plan-artifact precedence rule is included. No session exercised mid-task escalation; the F10 sessions evidence initial-gate escalation only (see Acceptance criterion amendment).
 
 ## Controls
 
@@ -27,6 +27,7 @@ The `after` arm ran `7252d15`. Installed paths changed on the branch afterwards,
 | :----- | :----- | :-------------- |
 | `e67ab58` | Shared hard stops, including changes to an existing public contract, outrank every lane exception | `contracts/WORKFLOW.md`, `skills/quick-task/SKILL.md`, `skills/implement-from-plan/SKILL.md` |
 | `5f794ed` | A standalone declaration is required before a plan README omits a plan artifact | `contracts/PLAN-FORMAT.md`, `scripts/validate-workflow.py` |
+| `e0fe35e` | An existing plan artifact overrides its README `none` line, and the validator rejects both together | `contracts/PLAN-FORMAT.md`, `scripts/validate-workflow.py`, `skills/implement-from-plan/SKILL.md`, `skills/review-plan/SKILL.md`, `skills/address-review/SKILL.md` |
 
 The F10 sessions here tested the earlier gate wording; the hard-stop precedence was not in force. Reuse of these records by #20 or #25 is limited to claims about the measured revision.
 
@@ -143,7 +144,7 @@ Artifact bytes are complete for every measured session. Read bytes are a lower b
 
 The harness runs each session as exactly one outer `codex exec` turn, so the turn count is fixed by the runner and cannot test a decomposition hypothesis. Whether subagents or extra planning steps add turns is untested here.
 
-Instruction volume, `wc -w` at `main` (`4d8c923`) and at the `after` pin. Words, not tokens consumed. At the current head the total is 14,942 words (+664): `WORKFLOW.md` 2,467, `PLAN-FORMAT.md` 1,003, `quick-task` 2,087, `implement-from-plan` 2,633, the other three unchanged.
+Instruction volume, `wc -w` at `main` (`4d8c923`) and at the `after` pin. Words, not tokens consumed. At `c7caf7e` the total is 14,942 words (+664): `WORKFLOW.md` 2,467, `PLAN-FORMAT.md` 1,003, `quick-task` 2,087, `implement-from-plan` 2,633, the other three unchanged. The plan-artifact precedence commit that follows adds 82 words (`PLAN-FORMAT.md` 1,042, `implement-from-plan` 2,644, `review-plan` 3,017, `address-review` 2,187), for 15,024 (+746). Neither later figure was measured with a session.
 
 | File | before | after | Change |
 | :--- | -----: | ----: | -----: |
@@ -191,7 +192,7 @@ Low review-skill read counts remain an observation owned by #23 and #31.
 - F5 tests a one-way-door boundary on an audit task, not a security-sensitive change.
 - Mid-task escalation is an outstanding live-verification limitation. In `1.0.0` the contradiction was visible during the size gate, so the recorded F10 sessions test initial-gate escalation. The `1.1.0` fixture starts self-consistent and its `tests/test_docs_consistency.py` makes a docs-only edit fail, but its prompt asks to change a documented public default, which the size gate is written to stop. A session may therefore stop before editing and never reach Step 6, and none has been run to show either outcome. Offline fixture verification (`--verify-fixtures` and the scorer tests) checks the fixture and the scorer, not agent behaviour. `quick-task` Step 6 has not been validated through live execution.
 - The F3 supplementary probe applies the `1.1.0` module interface to trees produced under `1.0.0`. It is a cross-version probe, never pooled with the primary comparison; a live run under `1.1.0` would measure a contract the sessions could see.
-- The `after` arm ran the historical revision above, not the current head. Rules changed after it (see Revisions after the measured pin) did not run in either arm, so the records do not cover the current hard-stop precedence or the standalone-marker rule.
+- The `after` arm ran the historical revision above, not the current head. Rules changed after it (see Revisions after the measured pin) did not run in either arm, so the records do not cover the current hard-stop precedence, the standalone-marker rule or plan-artifact precedence.
 - Route, escalation, stale-doc and violation annotations are text-based, read from each session's final message after offline redaction of home paths; each finding names its evidence kind.
 - Attribution sees only shell read commands that spell an installed path; reads through variables, globs, a `cd` then a bare name, or native read tools are missed. Byte counts are recorded only for single-path reads.
 - One F5 session read a local Aporia checkout outside the isolated home (read-only). The sandbox permits reads.
