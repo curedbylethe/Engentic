@@ -13,10 +13,10 @@ Spends model credits. Run only with explicit authorization.
 from __future__ import annotations
 
 import argparse
+import contextlib
 import json
 import os
 import pathlib
-import shutil
 import subprocess
 import sys
 import time
@@ -51,6 +51,39 @@ requires_openai_auth = true
 """
 
 
+def installed_harness_version(codex: str = "codex") -> str:
+    """Return the version the installed CLI reports, e.g. `0.174.0`."""
+    out = subprocess.run([codex, "--version"], check=True, capture_output=True, text=True, timeout=30).stdout
+    parts = out.split()
+    if len(parts) != 2 or parts[0] != "codex-cli":
+        raise RuntimeError(f"unrecognized codex --version output: {out.strip()!r}")
+    return parts[1]
+
+
+def require_harness() -> str:
+    """Fail unless the installed harness is the pinned version, before any spend."""
+    found = installed_harness_version()
+    if found != HARNESS_VERSION:
+        raise RuntimeError(f"installed codex-cli is {found}, protocol pins {HARNESS_VERSION}")
+    return found
+
+
+@contextlib.contextmanager
+def session_auth(home: pathlib.Path, source: pathlib.Path | None = None):
+    """Copy the maintainer's auth file into the session home, mode 0600 from creation, and always remove it."""
+    source = source or pathlib.Path.home() / ".codex" / "auth.json"
+    dest = home / ".codex" / "auth.json"
+    fd = os.open(dest, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    try:
+        try:
+            os.write(fd, source.read_bytes())
+        finally:
+            os.close(fd)
+        yield dest
+    finally:
+        dest.unlink(missing_ok=True)
+
+
 def prepare(condition: str, repeat: int, root: pathlib.Path) -> dict[str, pathlib.Path]:
     config_id, sha = CONDITIONS[condition]
     d = root / f"F4-{condition}-r{repeat}"
@@ -71,9 +104,6 @@ def prepare(condition: str, repeat: int, root: pathlib.Path) -> dict[str, pathli
         subprocess.run([str(src / "install.sh"), "--home", str(home), "--apply", "--only", "codex"],
                        env=env, check=True, capture_output=True)
     (home / ".codex" / "config.toml").write_text(CONFIG_TOML, encoding="utf-8")
-    auth = home / ".codex" / "auth.json"
-    shutil.copyfile(pathlib.Path.home() / ".codex" / "auth.json", auth)
-    auth.chmod(0o600)
     return {"dir": d, "home": home, "repo": repo, "fixture": fixture, "config_id": config_id}  # type: ignore[dict-item]
 
 
@@ -103,20 +133,22 @@ def sandbox_check(repo: pathlib.Path, home: pathlib.Path) -> list[tuple[str, int
 
 
 def run(condition: str, repeat: int, root: pathlib.Path) -> dict:
+    harness_version = require_harness()
+    score_f4.require_containment()  # scoring executes agent-written code; fail before spending if it cannot be contained
     ctx = prepare(condition, repeat, root)
     d, home, repo, fixture = ctx["dir"], ctx["home"], ctx["repo"], ctx["fixture"]
     env = {**os.environ, "HOME": str(home), "CODEX_HOME": str(home / ".codex")}
     cmd = ["codex", "exec", "--sandbox", SANDBOX, "-m", MODEL, "-c", f'model_reasoning_effort="{EFFORT}"',
            "--json", "-o", str(d / "last-message.txt"), fixture["prompt"]]
     start = time.monotonic()
-    try:
-        with open(d / "events.jsonl", "wb") as out, open(d / "stderr.txt", "wb") as err:
-            proc = subprocess.run(cmd, cwd=repo, env=env, stdout=out, stderr=err, timeout=EXEC_TIMEOUT_SECONDS)
-        exit_code = proc.returncode
-    except subprocess.TimeoutExpired:
-        exit_code = -1
+    with session_auth(home):
+        try:
+            with open(d / "events.jsonl", "wb") as out, open(d / "stderr.txt", "wb") as err:
+                proc = subprocess.run(cmd, cwd=repo, env=env, stdout=out, stderr=err, timeout=EXEC_TIMEOUT_SECONDS)
+            exit_code = proc.returncode
+        except subprocess.TimeoutExpired:
+            exit_code = -1
     wall = time.monotonic() - start
-    (home / ".codex" / "auth.json").unlink(missing_ok=True)
 
     usage = {"input_tokens": 0, "cached_input_tokens": 0, "output_tokens": 0}
     seen = False
@@ -135,7 +167,7 @@ def run(condition: str, repeat: int, root: pathlib.Path) -> dict:
         "fixture_id": score_f4.FIXTURE_ID,
         "fixture_version": fixture["version"],
         "harness": "codex",
-        "harness_version": HARNESS_VERSION,
+        "harness_version": harness_version,
         "model": MODEL,
         "reasoning_effort": EFFORT,
         "config_id": ctx["config_id"],
@@ -164,12 +196,13 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--sandbox-check", action="store_true", help="Probe sandbox permissions; no model call")
     args = ap.parse_args(argv)
     if args.sandbox_check:
+        require_harness()
+        score_f4.require_containment()
         ctx = prepare(args.condition, args.repeat, args.root)
         failed = False
         for label, rc, tail in sandbox_check(ctx["repo"], ctx["home"]):
             print(f"{'ok  ' if rc == 0 else 'FAIL'} {label}: rc={rc} {tail if rc else ''}")
             failed = failed or rc != 0
-        (ctx["home"] / ".codex" / "auth.json").unlink(missing_ok=True)
         return 1 if failed else 0
     print(json.dumps(run(args.condition, args.repeat, args.root), indent=2))
     return 0
