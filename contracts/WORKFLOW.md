@@ -121,15 +121,23 @@ say so.
    (`.github/workflows`, `.gitea/workflows`) and the build file (`Makefile`,
    `justfile`, `package.json` scripts, `Cargo.toml`, `pyproject.toml`). None
    found: ask once.
-4. A gate step that skips (a tool not installed, a service not reachable, a
-   credential missing) is a skip, not a pass. Report it as skipped.
-5. A check that exits zero because it has nothing to compare against is a
-   recording, not evidence.
-6. **Passing-check blind spots:** Before claiming completion on any mutating or
-   review stage, report each executed check's command, decisive tail output,
-   what it covers, and **one concrete bug or blind spot that could still slip
-   past that passing check** (or state what requires manual inspection and leave
-   that item open).
+4. **Verification states:** Distinguish five states rather than treating any
+   exit-zero command as proof: `pass` (ran and exercised the claim), `fail`
+   (ran and failed), `skip` (exited zero without executing assertions: skipped
+   test such as `OK (skipped=N)`, missing tool/service/credential, or empty
+   comparison), `not run` (available check not executed), and `unverifiable`
+   (cannot be verified in this environment or without external state). Never
+   report `skip`, `not run`, or `unverifiable` as `pass`.
+5. **Proportional tests and gates:** Favor targeted regression tests at the
+   appropriate layer (including boundary and failure cases). Iterate with the
+   fast loop; run the full declared gate where required. Do not add redundant
+   checks or extra reports for bounded low-risk changes.
+6. **Evidence and blind spots:** For consequential completion claims, report
+   command, decisive output, relevant coverage, state, and any consequential
+   unverified behavior (untested boundary, mocked dependency, skipped check, or
+   unverified acceptance criterion). Leave unverified items open instead of
+   inventing caveats for routine commands. Stricter repository or user rules
+   still apply.
 7. **Reassessment checkpoint (bounded debugging):** After two unsuccessful fix
    attempts on the same bug or finding, pause before trying a third. Summarize
    what was tried and what failed, then either (a) continue with a **materially

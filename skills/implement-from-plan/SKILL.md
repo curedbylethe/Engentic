@@ -89,7 +89,7 @@ Run waves in dependency order. Execute a single-writer wave directly. Spawn suba
 
 **Commit as changes land.** A subagent's completion, or a change you made directly, is a candidate commit. Commit a completed logical change as soon as the tree is green with it applied and no other in-flight subagent's work is required for the green. If a change cannot stand alone — its build depends on a wave-mate still in flight — hold it and commit the pair at the wave boundary, or serialize the two subagents in a later wave. A wave boundary is a commit point, not a checkpoint.
 
-**Verify at the wave boundary.** Run the verification method the wave's stage files name. If verification fails, apply `WORKFLOW.md` section 5's reassessment checkpoint after two unsuccessful attempts (form a materially different evidence-backed hypothesis or escalate cleanly) and fix all sibling copies of a confirmed bug pattern in one pass.
+**Verify at the wave boundary.** Use targeted regression tests and the fast loop while iterating, then run the verification method the wave's stage files name. If verification fails, apply `WORKFLOW.md` section 5's reassessment checkpoint after two unsuccessful attempts (form a materially different evidence-backed hypothesis or escalate cleanly) and fix all sibling copies of a confirmed bug pattern in one pass.
 
 **Conditional persistence.** Write or update `HANDOFF.md` only when persistence provides real value (multi-wave plans, mid-wave pause/interruption, approaching compaction, or cross-agent handoff). Write `DECISIONS.md` (with `[confirm]` items first) only when non-trivial autonomous defaults or trade-offs occurred; omit both for straightforward single-pass plans.
 
@@ -131,7 +131,7 @@ If the plan is wrong or incomplete, you may amend it. Amendments must be:
 
 ## Step 7 — Final verification, before opening the PR
 
-- Run the project's gate (`WORKFLOW.md` section 5). A step that skips is reported as skipped, not as a pass. For each passing check, report the command, decisive output, coverage, and one concrete bug that could still slip past it.
+- Run the project's gate and report evidence per `WORKFLOW.md` section 5: command, decisive result, relevant coverage, state (`pass`, `fail`, `skip`, `not run`, `unverifiable`), and any consequential unverified behavior.
 - Check every acceptance criterion from the issue against the tree.
 - Check every "Definition of done" in the stage files.
 - **Design reconciliation.** If the issue touched UI and the plan recorded a design source or artifact, compare the implementation against it. Resolve a discrepancy in the implementation and note it in the pull request as "design reconciliation," or raise it with the user as a blocking question when the plan did not anticipate the decision.
