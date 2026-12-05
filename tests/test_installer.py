@@ -611,7 +611,8 @@ class TestInstaller(unittest.TestCase):
             self.assertTrue((home / ".agents" / "skills" / "quick-task" / "SKILL.md").is_file())
             self.assertTrue((home / ".config" / "opencode" / "skills" / "quick-task" / "SKILL.md").is_file())
             for skills_dir in (".claude/skills", ".agents/skills", ".config/opencode/skills"):
-                self.assertTrue((home / skills_dir / "project-init" / "SKILL.md").is_file())
+                for skill in ("project-init", "research-feature"):
+                    self.assertTrue((home / skills_dir / skill / "SKILL.md").is_file())
 
             doc = inst.run_doctor(home, repo_root=REPO)
             self.assertEqual(doc["status"], "ok", doc)
