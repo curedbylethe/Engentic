@@ -147,9 +147,9 @@ The proposed deferral of both items to v0.3.0 requires maintainer approval.
 
 Thirty-six live Codex CLI 0.174.0 sessions used `gpt-6.2-sol` at low reasoning
 effort: a native agent, the pinned `v0.2.0` install, and the `v0.3.0`
-candidate, three repeats on each of four fixtures. All three installed
-conditions passed every scored fixture check. Quality metrics were identical
-between `v0.2.0` and the candidate. The candidate cost 22% more tokens on F1
+candidate, three repeats on each of four fixtures. All three
+conditions passed every scored fixture check. Gate, defect, and scope metrics were identical
+between `v0.2.0` and the candidate; F1 blind-spot naming differed. The candidate cost 22% more tokens on F1
 and 7% fewer on F3, where the installed workflow still spends 3.15 times the
 native token budget for equal correctness. F4 could not be scored because its
 materialized repository has no review branch; all nine sessions escalated
