@@ -1,6 +1,6 @@
 # v0.3.0 Live Engineering Evaluation Backlog
 
-- **Status:** Deferred. No live engineering trial has been run against any fixture.
+- **Status:** Deferred for F5–F7. F1–F4 ran under matched controls; see [`effectiveness-v0.3.0.md`](effectiveness-v0.3.0.md) for the preliminary comparison, its limitations, and the run records. F4 produced no scored session, so review convergence remains pending, and the effectiveness claim stays preliminary.
 - **Source baseline:** [`baseline-v0.md`](baseline-v0.md) (read-only). This backlog references the existing baseline, fixtures, rubric, and runner; it does not rewrite them.
 - **Purpose:** Hold the outstanding live multi-model evaluations assigned to `v0.3.0`, with their authorization gate, matched controls, commands, and limitations. Document only: nothing here is executed.
 

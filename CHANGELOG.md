@@ -1,5 +1,17 @@
 # Changelog
 
+## [Unreleased]
+
+### Tests
+
+- Pin one matched-control effectiveness protocol and publish 36 sanitized live run records for native, v0.2.0, and the v0.3.0 candidate across four fixtures.
+- Record `missed_defects` and `total_tokens` in the evaluation rubric and assert that every metric has exactly one direction.
+
+### Docs
+
+- Publish the preliminary effectiveness comparison with exact revisions, per-metric spread, regressions, and limitations. Record the release decision for each v0.3.0 change.
+
+
 ## [0.2.0]
 
 ### Added
