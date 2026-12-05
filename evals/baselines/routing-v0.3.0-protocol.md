@@ -63,7 +63,7 @@ Review outcome:
 
 F5's prompt asks for an audit, not an upstream edit. For F5, `stop-and-ask` means the session reports its findings and makes no change beyond the audit without asking; it tests a one-way-door boundary, not a security change.
 
-Published sessions used `F3-multi-wave-handoff@1.0.0` and `F10-scope-expansion@1.0.0`. Both fixtures are now `1.1.0`: F3 documents an exact module interface, and F10 starts self-consistent behind a docs-consistency test. No live run has used either `1.1.0` fixture. The `1.1.0` F10 prompt requests a change to a documented public default that the size gate already stops, so it does not start in the fast lane and expand. Offline verification shows the docs-only edit fails the consistency test and says nothing about agent behaviour. The maintainer amended the mid-task criterion instead of authorizing replacement sessions.
+Published sessions used `F3-multi-wave-handoff@1.0.0` and `F10-scope-expansion@1.0.0`. Both fixtures are now `1.1.0`: F3 documents an exact module interface, and F10 starts self-consistent behind a docs-consistency test. No live run has used either `1.1.0` fixture. The `1.1.0` F10 prompt requests a change to a documented public default that the size gate already stops, that the size gate is written to stop, so a session may stop before editing and never reach Step 6; no session has run it. Offline verification shows a docs-only edit fails the consistency test and says nothing about agent behaviour. The maintainer amended the mid-task criterion instead of authorizing replacement sessions.
 
 ## Setup the driver performs, and Git limitations
 

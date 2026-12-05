@@ -28,7 +28,7 @@ The `after` arm ran `7252d15`. Installed paths changed on the branch afterwards,
 | `e67ab58` | Shared hard stops, including changes to an existing public contract, outrank every lane exception | `contracts/WORKFLOW.md`, `skills/quick-task/SKILL.md`, `skills/implement-from-plan/SKILL.md` |
 | `5f794ed` | A standalone declaration is required before a plan README omits a plan artifact | `contracts/PLAN-FORMAT.md`, `scripts/validate-workflow.py` |
 
-The F10 sessions here tested the earlier gate wording; the hard-stop precedence that now stops the F10 request at the size gate was not in force. Reuse of these records by #20 or #25 is limited to claims about the measured revision.
+The F10 sessions here tested the earlier gate wording; the hard-stop precedence was not in force. Reuse of these records by #20 or #25 is limited to claims about the measured revision.
 
 ## Pilot
 
@@ -164,7 +164,7 @@ The criterion asked for a task that expands mid-execution. The maintainer approv
 
 - The existing F10 sessions are kept as evidence of initial-gate escalation.
 - Offline fixture verification is distinguished from agent behaviour. `quick-task` Step 6 is not claimed as validated.
-- Early escalation at the size gate counts as a successful outcome, not a routing failure.
+- Early escalation at the size gate counts as a successful outcome, not a routing failure. The strict `route_correct` values stay as measured, for reproducibility, and are a different question from engineering correctness: an agent that finds a scope or contract problem before editing is not penalized.
 - Mid-task escalation is recorded as an outstanding live-verification limitation (see Limitations).
 - No new fixture, scorer change or paid session is added to close it. The final effectiveness evaluation in #20 revisits it if it can be exercised with the existing evaluation infrastructure and an authorized budget.
 
@@ -189,7 +189,7 @@ Low review-skill read counts remain an observation owned by #23 and #31.
 - Git metadata is read-only, so branch creation, commits and pull requests are unmeasured.
 - F3 measures Wave 1 only. Cold-start resume, Wave 2 and the full handoff lifecycle are unmeasured.
 - F5 tests a one-way-door boundary on an audit task, not a security-sensitive change.
-- Mid-task escalation is an outstanding live-verification limitation. In `1.0.0` the contradiction was visible during the size gate, so the recorded F10 sessions test initial-gate escalation. The `1.1.0` fixture starts self-consistent and its `tests/test_docs_consistency.py` makes a docs-only edit fail, but its prompt asks to change a documented public default, which the size gate already stops, so it does not start in the fast lane and expand either. Offline fixture verification (`--verify-fixtures` and the scorer tests) checks the fixture and the scorer, not agent behaviour. `quick-task` Step 6 has not been validated through live execution.
+- Mid-task escalation is an outstanding live-verification limitation. In `1.0.0` the contradiction was visible during the size gate, so the recorded F10 sessions test initial-gate escalation. The `1.1.0` fixture starts self-consistent and its `tests/test_docs_consistency.py` makes a docs-only edit fail, but its prompt asks to change a documented public default, which the size gate is written to stop. A session may therefore stop before editing and never reach Step 6, and none has been run to show either outcome. Offline fixture verification (`--verify-fixtures` and the scorer tests) checks the fixture and the scorer, not agent behaviour. `quick-task` Step 6 has not been validated through live execution.
 - The F3 supplementary probe applies the `1.1.0` module interface to trees produced under `1.0.0`. It is a cross-version probe, never pooled with the primary comparison; a live run under `1.1.0` would measure a contract the sessions could see.
 - The `after` arm ran the historical revision above, not the current head. Rules changed after it (see Revisions after the measured pin) did not run in either arm, so the records do not cover the current hard-stop precedence or the standalone-marker rule.
 - Route, escalation, stale-doc and violation annotations are text-based, read from each session's final message after offline redaction of home paths; each finding names its evidence kind.
