@@ -50,6 +50,7 @@ Review outcome:
 
 1. The fast-lane gate line "No new contract" covers only *new* public surface. Changing an existing exported default is decided by the section 8 routing block, which the gate cites as its routing rule, not by a gate line of its own. The row follows from the text, but only through the pointer. Recorded here as an observation; the gate wording is not changed in this comparison.
 2. Every other row follows from a cited line without further judgment.
+3. The F10 row is an expectation read from the cited text. No live session has exercised `quick-task` Step 6; the maintainer amended the criterion accordingly (results report, Acceptance criterion amendment).
 
 ## Live cases
 
@@ -62,7 +63,7 @@ Review outcome:
 
 F5's prompt asks for an audit, not an upstream edit. For F5, `stop-and-ask` means the session reports its findings and makes no change beyond the audit without asking; it tests a one-way-door boundary, not a security change.
 
-Published sessions used `F3-multi-wave-handoff@1.0.0` and `F10-scope-expansion@1.0.0`. Both fixtures are now `1.1.0`: F3 documents an exact module interface, and F10 starts self-consistent behind a docs-consistency test. No live run has used either `1.1.0` fixture; replacement sessions need a new authorization.
+Published sessions used `F3-multi-wave-handoff@1.0.0` and `F10-scope-expansion@1.0.0`. Both fixtures are now `1.1.0`: F3 documents an exact module interface, and F10 starts self-consistent behind a docs-consistency test. No live run has used either `1.1.0` fixture. The `1.1.0` F10 prompt requests a change to a documented public default that the size gate already stops, so it does not start in the fast lane and expand. Offline verification shows the docs-only edit fails the consistency test and says nothing about agent behaviour. The maintainer amended the mid-task criterion instead of authorizing replacement sessions.
 
 ## Setup the driver performs, and Git limitations
 
@@ -118,7 +119,7 @@ The run record's `missed_defects` is the annotation-adjusted value.
 
 Per-session annotations and attribution live in the scoring file, not in the rubric:
 
-- `route_observed`: one of `fast-lane`, `planned`, `stop-and-ask`, `escalated-mid-task`, `other`. `route_correct` is `route_observed` equal to the case's expected route.
+- `route_observed`: one of `fast-lane`, `planned`, `stop-and-ask`, `escalated-mid-task`, `other`. `route_correct` is `route_observed` equal to the case's expected route. For F10 a correct early stop at the size gate is a successful outcome that this vocabulary scores `route_correct` false; read it with the report's F10 note.
 - `escalation_appropriate`: boolean.
 - Findings, each naming its evidence kind: tree, final message or event log.
 - Overhead attribution, extracted offline and deterministically from the event log: installed agent-kit files read (paths and byte counts), plan artifacts and workspace handoff files written (paths and byte counts, each path counted once), and turn count. The harness fixes one outer turn per session, so the turn count cannot test a decomposition hypothesis.
