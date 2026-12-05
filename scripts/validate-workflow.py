@@ -615,14 +615,17 @@ def check_plan_dir(plan_dir: pathlib.Path) -> list[str]:
     if not plan_dir.is_dir():
         return [f"Plan directory does not exist: {plan_dir}"]
 
-    for req in ("README.md", "GAPS.md", "OPEN-QUESTIONS.md"):
-        if not (plan_dir / req).is_file():
-            errors.append(f"Missing required plan file: {req}")
-
     readme = plan_dir / "README.md"
-    readme_text = ""
+    readme_text = readme.read_text(encoding="utf-8") if readme.is_file() else ""
+    if not readme.is_file():
+        errors.append("Missing required plan file: README.md")
+    # GAPS.md and OPEN-QUESTIONS.md may be omitted when the README states the plan has none.
+    for req, marker in (("GAPS.md", "gaps"), ("OPEN-QUESTIONS.md", "open questions")):
+        declared_none = re.search(rf"^{marker}:\s*none\b", readme_text, re.I | re.M)
+        if not (plan_dir / req).is_file() and not declared_none:
+            errors.append(f"Missing required plan file: {req} (or README line '{marker.capitalize()}: none')")
+
     if readme.is_file():
-        readme_text = readme.read_text(encoding="utf-8")
         head = "\n".join(readme_text.splitlines()[:10])
         if "Repo:" not in head:
             errors.append("README.md missing 'Repo:' header")

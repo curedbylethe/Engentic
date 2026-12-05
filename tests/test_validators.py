@@ -87,6 +87,32 @@ class TestValidateWorkflow(unittest.TestCase):
             errs2 = vw.check_plan_dir(p)
             self.assertTrue(any("exclusive file ownership conflict" in e for e in errs2))
 
+    def test_check_plan_gaps_and_questions_optional_behind_readme_markers(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            p = pathlib.Path(td)
+            header = "Repo: git@github.com:o/r.git\nIssue: #1\nStages: STAGE-01\n"
+            sections = "".join(f"## {h}\n- x\n" for h in vw.REQUIRED_STAGE_HEADINGS)
+            (p / "STAGE-01-a.md").write_text("# Stage 01\nrequires: none\n" + sections)
+            (p / "README.md").write_text(header + "Gaps: none\nOpen questions: None.\n")
+            self.assertEqual(vw.check_plan_dir(p), [])
+
+            # "none" in unrelated prose is not a marker.
+            (p / "README.md").write_text(header + "Open questions: none\nWe found none of the gaps: none.\n")
+            errs = vw.check_plan_dir(p)
+            self.assertEqual(len(errs), 1)
+            self.assertIn("GAPS.md", errs[0])
+
+            (p / "README.md").write_text(header + "Gaps: none\n")
+            errs = vw.check_plan_dir(p)
+            self.assertEqual(len(errs), 1)
+            self.assertIn("OPEN-QUESTIONS.md", errs[0])
+
+            # Files present: no marker needed (plans written before the markers).
+            (p / "README.md").write_text(header)
+            (p / "GAPS.md").write_text("# Gaps\n")
+            (p / "OPEN-QUESTIONS.md").write_text("# Open Questions\n")
+            self.assertEqual(vw.check_plan_dir(p), [])
+
     def test_check_plan_handles_plural_deps_transitive_order_and_shared_conflicts(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             p = pathlib.Path(td)
