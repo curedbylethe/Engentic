@@ -114,7 +114,8 @@ class TestCap(unittest.TestCase):
 class _FakeInstall:
     """Pass real git/tar calls through, except the pinned export and the installer."""
 
-    def __init__(self) -> None:
+    def __init__(self, writable_home: bool = False) -> None:
+        self.writable_home = writable_home
         self.real_run = subprocess.run
         self.calls: list[list[str]] = []
         self.exec: dict = {}
@@ -125,6 +126,10 @@ class _FakeInstall:
             return subprocess.CompletedProcess(cmd, 0, stdout=b"")
         if cmd[0] == "tar" or cmd[0].endswith("install.sh"):
             return subprocess.CompletedProcess(cmd, 0)
+        if cmd[:2] == ["codex", "sandbox"]:  # the isolated-home probe
+            return subprocess.CompletedProcess(
+                cmd, 0 if self.writable_home else 1, stdout="",
+                stderr="" if self.writable_home else "Operation not permitted")
         if cmd[:2] == ["codex", "exec"]:
             self.exec.update(cmd=cmd, env=kwargs["env"], cwd=kwargs["cwd"])
             kwargs["stdout"].write(b'{"type": "turn.completed", "usage": {"input_tokens": 3, "output_tokens": 2}}\n')
@@ -153,8 +158,8 @@ class TestPrepare(unittest.TestCase):
 
 
 class TestRun(unittest.TestCase):
-    def _run(self, td: str, pilot: bool):
-        fake = _FakeInstall()
+    def _run(self, td: str, pilot: bool, writable_home: bool = False):
+        fake = _FakeInstall(writable_home)
         scorer = _stub_scorer()
         cwd = os.getcwd()
         os.chdir(td)
@@ -194,6 +199,18 @@ class TestRun(unittest.TestCase):
             self.assertFalse(result["detail"]["pilot"])
             saved = json.loads((d / "result.json").read_text(encoding="utf-8"))
             self.assertEqual(saved["record"], record)
+
+    def test_probes_the_session_home_before_the_session_starts(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            _, fake, _ = self._run(td, pilot=False)
+            kinds = [c[1] for c in fake.calls if c[0] == "codex"]
+            self.assertEqual(kinds, ["sandbox", "exec"])
+
+    def test_writable_session_home_stops_before_any_session(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            with self.assertRaisesRegex(RuntimeError, "home is writable"):
+                self._run(td, pilot=False, writable_home=True)
+            self.assertEqual(list((pathlib.Path(td) / "artifacts").iterdir()), [])  # no directory counts toward the cap
 
     def test_pilot_naming(self) -> None:
         with tempfile.TemporaryDirectory() as td:
