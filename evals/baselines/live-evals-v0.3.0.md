@@ -1,6 +1,6 @@
 # v0.3.0 Live Engineering Evaluation Backlog
 
-- **Status:** Deferred for F5–F7. F1–F4 ran under matched controls; see [`effectiveness-v0.3.0.md`](effectiveness-v0.3.0.md) for the preliminary comparison, its limitations, and the run records. F4 produced no scored session, so review convergence remains pending, and the effectiveness claim stays preliminary.
+- **Status:** Deferred for F5–F7. F1–F4 ran under matched controls; see [`effectiveness-v0.3.0.md`](effectiveness-v0.3.0.md) for the preliminary comparison, its limitations, and the run records. F4 `1.0.0` produced no scored session; F4 `1.1.0` has a preliminary matched-control sample in [`effectiveness-f4-v1.1.0.md`](effectiveness-f4-v1.1.0.md), so the effectiveness claim stays preliminary.
 - **Source baseline:** [`baseline-v0.md`](baseline-v0.md) (read-only). This backlog references the existing baseline, fixtures, rubric, and runner; it does not rewrite them.
 - **Purpose:** Hold the outstanding live multi-model evaluations assigned to `v0.3.0`, with their authorization gate, matched controls, commands, and limitations. Document only: nothing here is executed.
 
@@ -13,7 +13,7 @@ The six deterministic fixtures in [`baseline-v0.md`](baseline-v0.md) are verifie
 | `F1-stale-docs-bugfix` (`1.0.0`) | `quick-task`, code-first, sibling sweep, blind spots | Pending live run | Compare Variants A/B/C on matched controls |
 | `F2-reassessment-debug` (`1.0.0`) | Reassessment checkpoint, `impossible.md` | Pending live run | Planted `test_isolated_calls` assertion signature verified |
 | `F3-multi-wave-handoff` (`1.0.0`) | `plan-from-issue`, `implement-from-plan`, conditional handoff/decisions | Pending live run | Compare Variants A/B/C on matched controls |
-| `F4-review-convergence` (`1.0.0`) | `review-plan` delta+regression, `address-review` | Pending live run | Compare Variants A/B/C on matched controls |
+| `F4-review-convergence` (`1.1.0`) | `review-plan` delta+regression, `address-review` | `1.0.0` escalated without a review branch; `1.1.0` ran 3 sessions per condition (preliminary) | See [`effectiveness-f4-v1.1.0.md`](effectiveness-f4-v1.1.0.md) |
 | `F5-aporia-opt-in` (`1.0.0`) | Opt-in `APORIA-BRIDGE.md`, `design-taste`, non-Aporia isolation | Pending live run | Compare Variants A/B/C on matched controls |
 | `F6-stateful-audit` (`1.0.0`) | `state-audit` -> `file-issue` | Pending live run | Compare Variants A/B/C on matched controls |
 

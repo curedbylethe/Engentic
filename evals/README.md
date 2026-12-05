@@ -80,6 +80,16 @@ the baseline commit, which is the tree fixtures without a `review` block produce
 python3 evals/runner.py --materialize F4-review-convergence /tmp/eval-f4-control --omit-review-branch
 ```
 
+Live F4 sessions (spend model credits; run only with explicit authorization) use the driver and scorer:
+
+```sh
+python3 evals/live_f4_session.py {a|b|c} <repeat> <artifact-root>   # one fresh Codex session, then score
+python3 evals/live_f4_session.py c 0 <artifact-root> --sandbox-check # permission probe, no model call
+python3 evals/score_f4.py <materialized-repo>                        # score a finished tree
+```
+
+The controls, permission mode and scoring rules are in `baselines/effectiveness-f4-v1.1.0.md`.
+
 Changing what a fixture materializes changes its control: bump the fixture `version` and do not
 pool run records across versions.
 

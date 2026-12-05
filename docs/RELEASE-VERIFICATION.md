@@ -151,14 +151,16 @@ candidate, three repeats on each of four fixtures. All three
 conditions passed every scored fixture check. Gate, defect, and scope metrics were identical
 between `v0.2.0` and the candidate; F1 blind-spot naming differed. The candidate cost 22% more tokens on F1
 and 7% fewer on F3, where the installed workflow still spends 3.15 times the
-native token budget for equal correctness. F4 could not be scored because its
-materialized repository has no review branch; all nine sessions escalated
-without changing code. With three repeats per group, the comparison is
+native token budget for equal correctness. F4 `1.0.0` could not be scored because its
+materialized repository had no review branch; all nine sessions escalated
+without changing code. F4 `1.1.0` adds the branch: nine later sessions
+completed review rounds and scored identically across conditions, with the
+installed review skills rarely read. With three repeats per group, the comparison is
 preliminary and does not verify the effectiveness claim.
 
 Decision: keep the plan-root default, leave the research chain unverified,
 and simplify the inherited instruction volume as separate work. No quality
-regression was found; review convergence remains unmeasured.
+regression was found; review convergence has only a preliminary, non-separating F4 `1.1.0` sample.
 [Report and run records](../evals/baselines/effectiveness-v0.3.0.md)
 
 ## Acceptance criteria
