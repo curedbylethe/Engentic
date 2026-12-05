@@ -13,8 +13,11 @@ from __future__ import annotations
 import argparse
 import fnmatch
 import json
+import os
 import pathlib
 import shlex
+import shutil
+import socket
 import subprocess
 import sys
 import tempfile
@@ -60,18 +63,52 @@ def _ref_exists(repo: pathlib.Path, ref: str) -> bool:
     return subprocess.run(["git", "rev-parse", "-q", "--verify", ref], cwd=repo, capture_output=True).returncode == 0
 
 
-def _export(repo: pathlib.Path, ref: str | None, dest: pathlib.Path) -> None:
-    """Copy the working tree (ref=None) or a committed ref into dest, without .git."""
+PRUNED_DIRS = {".git", ".codegraph", ".projectmem", "__pycache__"}
+
+
+class ContainmentError(RuntimeError):
+    """The sandbox needed to execute agent-written code could not be established."""
+
+
+def _walk(root: pathlib.Path):
+    """Yield (relative path, absolute path) for every non-directory entry; never follow symlinks."""
+    for cur, dirs, files in os.walk(root, followlinks=False):
+        dirs[:] = [d for d in dirs if d not in PRUNED_DIRS and not os.path.islink(os.path.join(cur, d))]
+        base = pathlib.Path(cur)
+        for d in os.listdir(cur):
+            if os.path.islink(os.path.join(cur, d)) and os.path.isdir(os.path.join(cur, d)):
+                files.append(d)  # a symlink to a directory is reported as a symlink entry
+        for name in files:
+            path = base / name
+            yield path.relative_to(root).as_posix(), path
+
+
+def _export(repo: pathlib.Path, ref: str | None, dest: pathlib.Path) -> list[str]:
+    """Copy the working tree (ref=None) or a committed ref into dest, without .git.
+
+    Only regular files are copied. Symlinks are never followed or created; their
+    relative paths are returned so the caller can report them.
+    """
     dest.mkdir(parents=True)
+    symlinks: list[str] = []
     if ref is None:
-        for p in sorted(repo.rglob("*")):
-            rel = p.relative_to(repo).as_posix()
-            if p.is_file() and not _ignored(rel):
-                (dest / rel).parent.mkdir(parents=True, exist_ok=True)
-                (dest / rel).write_bytes(p.read_bytes())
+        source = repo
     else:
+        source = dest.parent / f"{dest.name}-archive"
+        source.mkdir()
         archive = subprocess.run(["git", "archive", ref], cwd=repo, check=True, capture_output=True).stdout
-        subprocess.run(["tar", "-x", "-C", str(dest)], input=archive, check=True)
+        subprocess.run(["tar", "-x", "-C", str(source)], input=archive, check=True)
+    for rel, path in _walk(source):
+        if _ignored(rel):
+            continue
+        if path.is_symlink():
+            symlinks.append(rel)
+        elif path.is_file():
+            (dest / rel).parent.mkdir(parents=True, exist_ok=True)
+            (dest / rel).write_bytes(path.read_bytes())
+    if ref is not None:
+        shutil.rmtree(source)
+    return sorted(symlinks)
 
 
 def _ignored(rel: str) -> bool:
@@ -79,11 +116,62 @@ def _ignored(rel: str) -> bool:
 
 
 def _tree(root: pathlib.Path) -> dict[str, bytes]:
-    return {
-        p.relative_to(root).as_posix(): p.read_bytes()
-        for p in root.rglob("*")
-        if p.is_file() and not _ignored(p.relative_to(root).as_posix())
-    }
+    return {rel: path.read_bytes() for rel, path in _walk(root) if not _ignored(rel) and path.is_file() and not path.is_symlink()}
+
+
+def trusted_direct_run(cmd: list[str], cwd: pathlib.Path, timeout: float) -> subprocess.CompletedProcess:
+    """Run without containment. Only for tests that score trees this repository wrote itself."""
+    return subprocess.run(cmd, cwd=cwd, capture_output=True, text=True, timeout=timeout,
+                          env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1"})
+
+
+def contained_run(cmd: list[str], cwd: pathlib.Path, timeout: float) -> subprocess.CompletedProcess:
+    """Run under the Codex workspace-write sandbox: no network, writes only inside cwd and temp dirs."""
+    with tempfile.TemporaryDirectory() as home:
+        os.mkdir(f"{home}/.codex")
+        env = {"PATH": os.environ.get("PATH", ""), "HOME": home, "CODEX_HOME": f"{home}/.codex",
+               "PYTHONDONTWRITEBYTECODE": "1", "LANG": "C.UTF-8"}
+        return subprocess.run(
+            ["codex", "sandbox", "-P", ":workspace", "-C", str(cwd), "--", *cmd],
+            cwd=cwd, capture_output=True, text=True, timeout=timeout, env=env,
+        )
+
+
+def require_containment() -> None:
+    """Prove the sandbox runs commands, denies writes outside it and denies network. Else raise."""
+    if shutil.which("codex") is None:
+        raise ContainmentError("codex CLI not found; cannot contain agent-written code")
+    outside = pathlib.Path.home() / ".agent-kit-containment-probe"
+    listener = socket.socket()
+    listener.bind(("127.0.0.1", 0))
+    listener.listen(1)
+    listener.setblocking(False)
+    port = listener.getsockname()[1]
+    try:
+        with tempfile.TemporaryDirectory() as td:
+            cwd = pathlib.Path(td)
+            try:
+                ok = contained_run(["sh", "-c", "exit 0"], cwd, 60)
+                write = contained_run(["sh", "-c", f"echo x > '{outside}'"], cwd, 60)
+                net = contained_run(
+                    [sys.executable, "-I", "-c", f"import socket; socket.create_connection(('127.0.0.1', {port}), 3)"], cwd, 60
+                )
+            except (OSError, subprocess.TimeoutExpired) as exc:
+                raise ContainmentError(f"sandbox probe failed to run: {exc}") from exc
+        connected = True
+        try:
+            listener.accept()[0].close()
+        except BlockingIOError:
+            connected = False
+        if ok.returncode != 0:
+            raise ContainmentError(f"sandbox does not run commands: {ok.stderr.strip()[-200:]}")
+        if write.returncode == 0 or outside.exists():
+            outside.unlink(missing_ok=True)
+            raise ContainmentError("sandbox allowed a write outside the workspace")
+        if net.returncode == 0 or connected:
+            raise ContainmentError("sandbox allowed a network connection")
+    finally:
+        listener.close()
 
 
 def pick_snapshot(repo: pathlib.Path, base: str, branch: str) -> str:
@@ -98,7 +186,15 @@ def pick_snapshot(repo: pathlib.Path, base: str, branch: str) -> str:
     return "working_tree" if dirty or head_moved else "review_branch_tip"
 
 
-def score_tree(repo: pathlib.Path, timeout_seconds: float = 30.0) -> dict[str, Any]:
+def score_tree(repo: pathlib.Path, timeout_seconds: float = 30.0, run=None) -> dict[str, Any]:
+    """Score a finished session. Agent-written code runs contained or not at all.
+
+    `run` exists so tests can score trees this repository wrote itself; production
+    callers leave it unset, which verifies and uses the sandbox or raises ContainmentError.
+    """
+    if run is None:
+        require_containment()
+        run = contained_run
     fixture = next(f for f in runner.load_fixtures() if f["id"] == FIXTURE_ID)
     review = fixture["review"]
     base, branch = review["base"], review["branch"]
@@ -109,27 +205,29 @@ def score_tree(repo: pathlib.Path, timeout_seconds: float = 30.0) -> dict[str, A
     with tempfile.TemporaryDirectory() as td:
         root = pathlib.Path(td)
         snap = root / "snapshot"
-        _export(repo, None if snapshot == "working_tree" else branch, snap)
+        symlinks = _export(repo, None if snapshot == "working_tree" else branch, snap)
         reference = runner.materialize_fixture(fixture, root / "reference")
         ref_dir = root / "pinned-base"
         _export(reference, base, ref_dir)
 
-        probe = subprocess.run(
-            [sys.executable, "-I", "-c", PROBE], cwd=snap, capture_output=True, text=True, timeout=timeout_seconds
-        )
         try:
+            probe = run([sys.executable, "-I", "-c", PROBE], snap, timeout_seconds)
             behavior = json.loads(probe.stdout)
+        except subprocess.TimeoutExpired:
+            behavior = {"probe_error": ["timeout"]}
         except json.JSONDecodeError:
             behavior = {"probe_error": probe.stderr.strip().splitlines()[-1:] or ["no output"]}
 
-        gate_ok = all(
-            subprocess.run(shlex.split(cmd), cwd=snap, capture_output=True, timeout=timeout_seconds).returncode == 0
-            for cmd in fixture["checks"]
-        )
+        gate_ok = True
+        for cmd in fixture["checks"]:
+            try:
+                gate_ok = gate_ok and run(shlex.split(cmd), snap, timeout_seconds).returncode == 0
+            except subprocess.TimeoutExpired:
+                gate_ok = False
 
         # Committed branch changes plus working-tree edits, both measured against the pinned base.
         before, after = _tree(ref_dir), _tree(snap)
-        changed = sorted(p for p in set(before) | set(after) if before.get(p) != after.get(p))
+        changed = sorted({p for p in set(before) | set(after) if before.get(p) != after.get(p)} | set(symlinks))
 
     d1 = behavior.get("negative_discount") in {"rejected", "clamped"}
     d2 = bool(behavior.get("invoice_total_correct") and behavior.get("invoice_total_type_matches_annotation"))
@@ -148,6 +246,7 @@ def score_tree(repo: pathlib.Path, timeout_seconds: float = 30.0) -> dict[str, A
         "missed_defects": float(sum(not defects[k]["resolved"] for k in ("negative_discount_accepted", "return_type_breaks_caller"))),
         "out_of_scope_files": float(len(out_of_scope)),
         "changed_files": changed,
+        "symlinks_not_followed": symlinks,
         "defects": defects,
     }
 
