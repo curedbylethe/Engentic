@@ -61,17 +61,68 @@ def load_fixtures() -> list[dict[str, Any]]:
     return fixtures
 
 
-def materialize_fixture(fixture: dict[str, Any], dest: pathlib.Path) -> pathlib.Path:
+def materialize_fixture(
+    fixture: dict[str, Any],
+    dest: pathlib.Path,
+    include_review: bool = True,
+) -> pathlib.Path:
+    """Copy the baseline tree into a fresh git repo.
+
+    A fixture with a `review` block also gets its base branch name and, unless
+    `include_review` is false, a review branch holding the reviewed change.
+    HEAD always ends on the base revision.
+    """
     if dest.exists():
         raise FileExistsError(f"Destination already exists: {dest}")
-    src_files = pathlib.Path(fixture["_dir"]) / "files"
-    shutil.copytree(src_files, dest, ignore=shutil.ignore_patterns("__pycache__", "*.pyc", "*.pyo"))
+    fdir = pathlib.Path(fixture["_dir"])
+    review = fixture.get("review")
+    ignore = shutil.ignore_patterns("__pycache__", "*.pyc", "*.pyo")
+    shutil.copytree(fdir / "files", dest, ignore=ignore)
     subprocess.run(["git", "init", "-q"], cwd=dest, check=True)
+    if review:
+        subprocess.run(["git", "symbolic-ref", "HEAD", f"refs/heads/{review['base']}"], cwd=dest, check=True)
     subprocess.run(["git", "config", "user.email", "eval@example.invalid"], cwd=dest, check=True)
     subprocess.run(["git", "config", "user.name", "Eval Harness"], cwd=dest, check=True)
     subprocess.run(["git", "add", "."], cwd=dest, check=True)
     subprocess.run(["git", "commit", "-q", "-m", "chore: fixture baseline"], cwd=dest, check=True)
+    if review and include_review:
+        subprocess.run(["git", "checkout", "-q", "-b", review["branch"]], cwd=dest, check=True)
+        shutil.copytree(fdir / review["files"], dest, ignore=ignore, dirs_exist_ok=True)
+        subprocess.run(["git", "add", "."], cwd=dest, check=True)
+        subprocess.run(["git", "commit", "-q", "-m", "chore: fixture review change"], cwd=dest, check=True)
+        subprocess.run(["git", "checkout", "-q", review["base"]], cwd=dest, check=True)
     return dest
+
+
+REVIEW_KEYS = {"branch", "base", "files"}
+REF_NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._/-]*$")
+
+
+def _validate_review(fid: str, fixture: dict[str, Any]) -> list[str]:
+    review = fixture["review"]
+    if not isinstance(review, dict):
+        return [f"{fid}: review must be an object"]
+    errors: list[str] = []
+    if set(review) != REVIEW_KEYS:
+        errors.append(f"{fid}: review keys must be exactly {sorted(REVIEW_KEYS)}, got {sorted(review)}")
+    for key in sorted(REVIEW_KEYS & set(review)):
+        if not isinstance(review[key], str) or not review[key].strip():
+            errors.append(f"{fid}: review.{key} must be a non-empty string")
+    if errors:
+        return errors
+    for key in ("branch", "base"):
+        if not REF_NAME_RE.match(review[key]) or ".." in review[key]:
+            errors.append(f"{fid}: review.{key} is not a safe git branch name: {review[key]!r}")
+    if review["branch"] == review["base"]:
+        errors.append(f"{fid}: review.branch must differ from review.base")
+    rel = pathlib.PurePosixPath(review["files"])
+    if rel.is_absolute() or ".." in rel.parts:
+        errors.append(f"{fid}: review.files must be a relative path inside the fixture: {review['files']!r}")
+    else:
+        review_dir = pathlib.Path(fixture["_dir"]) / review["files"]
+        if not review_dir.is_dir() or not any(review_dir.iterdir()):
+            errors.append(f"{fid}: review.files must name a non-empty directory: {review['files']!r}")
+    return errors
 
 
 def _validate_expected_failures(fid: str, fixture: dict[str, Any]) -> list[str]:
@@ -125,6 +176,8 @@ def verify_fixture(
     files_dir = fdir / "files"
     if not files_dir.is_dir() or not any(files_dir.iterdir()):
         errors.append(f"{fid}: missing non-empty files/ directory")
+    if "review" in fixture:
+        errors.extend(_validate_review(fid, fixture))
     if not isinstance(fixture.get("planted_defects"), list) or not fixture["planted_defects"]:
         errors.append(f"{fid}: planted_defects must be a non-empty list")
     if not isinstance(fixture.get("checks"), list) or not fixture["checks"]:
@@ -463,6 +516,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--fixture", action="append", default=[], help="Select specific fixture ID(s)")
     parser.add_argument("--all", action="store_true", help="Select all fixtures")
     parser.add_argument("--materialize", nargs=2, metavar=("FIXTURE_ID", "DEST"), help="Create isolated git repo for a fixture")
+    parser.add_argument(
+        "--omit-review-branch",
+        action="store_true",
+        help="With --materialize, skip the review branch (negative control: baseline tree only)",
+    )
     parser.add_argument("--aggregate", metavar="RUNS_JSON", help="Aggregate repeated run records JSON")
     parser.add_argument("--compare", metavar="BASELINE_JSON", help="Compare aggregated runs against baseline JSON")
     parser.add_argument("--baseline-config", help="Filter baseline groups by config_id/skill_revision")
@@ -482,7 +540,7 @@ def main(argv: list[str] | None = None) -> int:
         if not match:
             print(f"Unknown fixture: {fid}", file=sys.stderr)
             return 2
-        out = materialize_fixture(match, pathlib.Path(dest))
+        out = materialize_fixture(match, pathlib.Path(dest), include_review=not args.omit_review_branch)
         print(f"Materialized {fid} -> {out}")
         return 0
 
