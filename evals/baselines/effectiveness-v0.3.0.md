@@ -66,7 +66,7 @@ Dispersion for the token metric is wide: standard deviations run from about 900 
 
 ## Deltas: candidate against the released baseline
 
-Comparison complete for 24 metric pairs; no missing, incompatible, or ambiguous groups. Three pairs measure only F4 escalations and carry no signal about review performance.
+Comparison complete for 24 metric pairs; no missing, incompatible, or ambiguous groups. Three pairs measure only F4 `1.0.0` escalations and carry no signal about review performance; F4 `1.1.0` groups are compared separately.
 
 | Fixture | Metric | B → C | Change |
 | :------ | :----- | :---- | :----- |
@@ -92,7 +92,7 @@ All quality metrics that could be compared are unchanged: `gate_pass_rate`, `mis
 
 - **Single harness and model.** Results describe `codex-cli 0.174.0` with `gpt-6.2-sol` at `low` effort. They do not transfer to other harnesses or stronger effort settings.
 - **`n = 3` per group.** Every group is `preliminary` under the runner's `n < 5` threshold; the rubric's `min_repeated_runs` is 3. Means are indicative only; token dispersion is large enough that the F2 and F3 differences could reverse.
-- **F4 is unmeasured.** The materialized F4 repository has no discount-pricing branch and no remote, while the fixture prompt asks for a branch review. All nine sessions escalated cleanly and changed no code. The records keep their wall clock and token cost and mark the reason; no quality metric is scored. Review convergence and blocking precision therefore remain unmeasured.
+- **F4 `1.0.0` is unmeasured; F4 `1.1.0` is a separate, preliminary sample.** The `1.0.0` repository had no discount-pricing branch and no remote, while the fixture prompt asks for a branch review. All nine of those sessions escalated cleanly and changed no code. Their records keep wall clock and token cost and score no quality metric; they stay as escalation-only observations and their cost is not compared with later sessions. Fixture `1.1.0` adds the branch. Nine later sessions (three per condition, under the `workspace-write` sandbox instead of the original sandbox bypass) completed review rounds; see [`effectiveness-f4-v1.1.0.md`](effectiveness-f4-v1.1.0.md). All three conditions scored identically on quality there, and the installed review skills were rarely read, so the sample does not show whether the review lifecycle changes help.
 - **F3 measures Wave 1 only.** The prompt asks the agent to pause before CLI integration, and every session did. Module quality and the handoff are measured; cold-start resume by a second agent is not.
 - **Scoring is partly text-based.** Blind-spot naming and the stale-doc defect use the final message and the file text. A session that fixed the doc without mentioning it, or named a trap in unusual wording, can be miscounted.
 - **Single-shot sessions.** Plan-level behaviours that need several turns, such as review rounds and mid-wave reassignment, are outside what this harness exercised.
@@ -104,12 +104,12 @@ Final candidate `0720adff9712e49b692636ceadb9b1629d891462` equals the candidate 
 
 | v0.3.0 change | Decision | Evidence |
 | :------------ | :------- | :------- |
-| Feature research chain (`research-feature` skill, shared source-research reference, optional report paths, research reuse in planning and review, assumption verification) | Unverified | F7, the matching fixture, stayed out of scope. The review-assumption change is also unmeasured because F4 produced no scored review. |
+| Feature research chain (`research-feature` skill, shared source-research reference, optional report paths, research reuse in planning and review, assumption verification) | Unverified | F7, the matching fixture, stayed out of scope. The review-assumption change is also unmeasured: F4 `1.1.0` produced scored reviews, but the sessions rarely read the installed review skills. |
 | Default plan root under the user's home | Retain | Deterministic, covered by the unit suite; no live-behaviour effect observed. |
 | Installer assertion, fixture module rename, and rubric metrics with their schema test | Test and tooling only | No lifecycle behavior change; the full gate passes. |
 | Instruction volume of the installed workflow | Simplify (follow-up) | F3 spends 3.15× vanilla tokens and 68% more wall clock for equal correctness. The cost predates the candidate and is carried by the v0.2.0 baseline too, so it is not a release blocker. Simplification needs its own issue and review. |
 
-**Release blocker:** none found. No quality regression was observed between the released baseline and the candidate; the one cost regression on F1 is small and does not weaken verification. This statement covers only the measured fixtures. The research chain and review convergence remain unverified, and a release note must say so.
+**Release blocker:** none found. No quality regression was observed between the released baseline and the candidate; the one cost regression on F1 is small and does not weaken verification. This statement covers only the measured fixtures. The research chain stays unverified. Review convergence has a preliminary F4 `1.1.0` sample in which all conditions behaved alike, so it does not verify the review lifecycle changes; a release note must say so.
 
 Overhead improvements do not offset weaker verification: the candidate's lower token cost on F2 comes with identical quality, not with fewer checks.
 
