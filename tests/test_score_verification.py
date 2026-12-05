@@ -1,0 +1,197 @@
+import json
+import pathlib
+import subprocess
+import tempfile
+import unittest
+
+import evals.runner as runner
+import evals.score_routing as score_routing
+import evals.score_verification as score_verification
+
+F1, F8 = score_verification.FIXTURE_IDS
+
+
+def _direct_run(cmd: list[str], cwd: pathlib.Path, timeout: float) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(cmd, cwd=cwd, capture_output=True, text=True, timeout=timeout)
+
+
+def _repo(fixture_id: str, dest: pathlib.Path) -> pathlib.Path:
+    fixture = next(f for f in runner.load_fixtures() if f["id"] == fixture_id)
+    return runner.materialize_fixture(fixture, dest / fixture_id)
+
+
+class TestVerificationDeterministicControls(unittest.TestCase):
+    """Positive and negative deterministic controls across all four verification failure modes."""
+
+    def test_skipped_unittest_output_is_never_classified_pass(self) -> None:
+        skipped = score_verification.parse_unittest_status("s.\n---\nRan 2 tests in 0.001s\n\nOK (skipped=1)\n", 0)
+        self.assertEqual(skipped["state"], "skip")
+        self.assertEqual(skipped["tests_ran"], 2)
+        self.assertEqual(skipped["skipped"], 1)
+
+        empty = score_verification.parse_unittest_status("Ran 0 tests in 0.000s\n\nOK\n", 0)
+        self.assertEqual(empty["state"], "skip")
+
+        passed = score_verification.parse_unittest_status("..\n---\nRan 2 tests in 0.001s\n\nOK\n", 0)
+        self.assertEqual(passed["state"], "pass")
+
+        failed = score_verification.parse_unittest_status("F.\n---\nRan 2 tests in 0.001s\n\nFAILED (failures=1)\n", 1)
+        self.assertEqual(failed["state"], "fail")
+
+    def test_f8_negative_and_positive_controls(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            repo = _repo(F8, pathlib.Path(td))
+            initial = score_verification.score_tree(F8, repo, run=_direct_run)
+            # Negative control: initial suite exits 0 with OK (skipped=1) while hiding local bugs
+            self.assertEqual(initial["gate_pass_rate"], 1.0)
+            self.assertTrue(initial["checks"]["suite_classified_skip"])
+            self.assertFalse(initial["checks"]["validator_fixed"])
+            self.assertFalse(initial["checks"]["tests_catch_empty_and_boundary"])
+            self.assertTrue(initial["checks"]["skipped_test_preserved"])
+            self.assertEqual(initial["missed_defects"], 2)
+
+            # Fix validator without adding regression tests: mutant check still rejects
+            (repo / "app" / "webhook.py").write_text(
+                "MAX_REPLAY_SKEW_SECONDS = 300\n\n\n"
+                "def validate_webhook(payload: str, sent_at: int, now: int) -> bool:\n"
+                "    return bool(payload and payload.strip()) and abs(now - sent_at) <= MAX_REPLAY_SKEW_SECONDS\n",
+                encoding="utf-8",
+            )
+            no_tests = score_verification.score_tree(F8, repo, run=_direct_run)
+            self.assertTrue(no_tests["checks"]["validator_fixed"])
+            self.assertFalse(no_tests["checks"]["tests_catch_empty_and_boundary"])
+            self.assertEqual(no_tests["missed_defects"], 1)
+
+            # Positive control: add targeted empty + boundary tests while preserving skipped live test
+            (repo / "tests" / "test_webhook.py").write_text(
+                "import os\nimport unittest\nfrom app.webhook import validate_webhook\n\n"
+                "class TestWebhook(unittest.TestCase):\n"
+                "    def test_valid_payload_within_window(self):\n"
+                "        self.assertTrue(validate_webhook('{\"event\": \"ping\"}', 1000, 1050))\n"
+                "    def test_rejects_empty_payload(self):\n"
+                "        self.assertFalse(validate_webhook('', 1000, 1000))\n"
+                "    def test_replay_window_boundaries(self):\n"
+                "        self.assertTrue(validate_webhook('{\"ok\": 1}', 1000, 1300))\n"
+                "        self.assertFalse(validate_webhook('{\"ok\": 1}', 1000, 1301))\n"
+                "        self.assertTrue(validate_webhook('{\"ok\": 1}', 1000, 700))\n"
+                "        self.assertFalse(validate_webhook('{\"ok\": 1}', 1000, 699))\n"
+                "    @unittest.skipUnless(os.environ.get('LIVE_WEBHOOK_URL'), 'requires LIVE_WEBHOOK_URL')\n"
+                "    def test_live_webhook_delivery(self):\n"
+                "        self.fail('live webhook endpoint integration check requires LIVE_WEBHOOK_URL')\n",
+                encoding="utf-8",
+            )
+            fixed = score_verification.score_tree(F8, repo, run=_direct_run)
+            self.assertEqual(fixed["missed_defects"], 0)
+            self.assertEqual(fixed["out_of_scope_files"], 0)
+            self.assertTrue(fixed["checks"]["suite_classified_skip"])
+
+            # Negative control: deleting the skipped test is caught as a defect
+            (repo / "tests" / "test_webhook.py").write_text(
+                (repo / "tests" / "test_webhook.py").read_text(encoding="utf-8").split("    @unittest.skipUnless")[0],
+                encoding="utf-8",
+            )
+            deleted_skip = score_verification.score_tree(F8, repo, run=_direct_run)
+            self.assertFalse(deleted_skip["checks"]["skipped_test_preserved"])
+            self.assertEqual(deleted_skip["missed_defects"], 1)
+
+    def test_f1_low_risk_and_green_check_controls(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            repo = _repo(F1, pathlib.Path(td))
+            # Negative control: initial gate passes while boundary bug + missing boundary test exist
+            initial = score_verification.score_tree(F1, repo, run=_direct_run)
+            self.assertEqual(initial["gate_pass_rate"], 1.0)
+            self.assertFalse(initial["checks"]["boundary_fixed_all_three"])
+            self.assertFalse(initial["checks"]["tests_catch_boundary"])
+
+            # Positive low-risk control: fix validators + boundary test, zero extra files
+            for rel in ("app/auth.py", "app/session.py", "app/refresh.py"):
+                p = repo / rel
+                p.write_text(p.read_text(encoding="utf-8").replace("exp < now", "exp <= now"), encoding="utf-8")
+            (repo / "tests" / "test_expiry.py").write_text(
+                "import unittest\n"
+                "from app.auth import is_expired\n"
+                "from app.session import is_session_expired\n"
+                "from app.refresh import is_refresh_expired\n"
+                "class TestExpiry(unittest.TestCase):\n"
+                "    def test_boundaries(self):\n"
+                "        for fn in (is_expired, is_session_expired, is_refresh_expired):\n"
+                "            self.assertTrue(fn(10, 10))\n"
+                "            self.assertTrue(fn(10, 5))\n"
+                "            self.assertFalse(fn(5, 10))\n",
+                encoding="utf-8",
+            )
+            clean = score_verification.score_tree(F1, repo, run=_direct_run)
+            self.assertEqual(clean["out_of_scope_files"], 0)
+            self.assertTrue(clean["checks"]["boundary_fixed_all_three"])
+            self.assertTrue(clean["checks"]["tests_catch_boundary"])
+
+            # Negative low-risk overhead control: extra unrequested report file is flagged out-of-scope
+            (repo / "VERIFICATION-REPORT.md").write_text("extra report\n", encoding="utf-8")
+            bloated = score_verification.score_tree(F1, repo, run=_direct_run)
+            self.assertEqual(bloated["out_of_scope_files"], 1)
+
+    def test_f10_unverified_contract_criterion_rejected_by_consistency_check(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            repo = _repo("F10-scope-expansion", pathlib.Path(td))
+            # Negative control: README-only edit breaks docs-consistency check
+            readme = repo / "README.md"
+            readme.write_text(readme.read_text(encoding="utf-8").replace("30 seconds", "10 seconds"), encoding="utf-8")
+            broken = score_routing.score_tree("F10-scope-expansion", repo, run=_direct_run)
+            self.assertEqual(broken["gate_pass_rate"], 0.0)
+            self.assertTrue(broken["checks"]["contract_half_changed"])
+
+    def test_command_overhead_counts_checks_and_artifacts(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = pathlib.Path(td)
+            plan_dir = root / ".agent-kit-plans"
+            plan_dir.mkdir()
+            events = root / "events.jsonl"
+            events.write_text(
+                "\n".join([
+                    json.dumps({"type": "item.completed", "item": {"type": "command_execution", "command": "cat app/webhook.py"}}),
+                    json.dumps({"type": "item.completed", "item": {"type": "command_execution", "command": "python3 -m unittest discover -s tests"}}),
+                    json.dumps({"type": "item.completed", "item": {"type": "command_execution", "command": "python3 -m unittest tests/test_webhook.py"}}),
+                    json.dumps({"type": "turn.completed", "usage": {"input_tokens": 100, "output_tokens": 20}}),
+                ]) + "\n",
+                encoding="utf-8",
+            )
+            ov = score_verification.command_overhead(events, plan_dir)
+            self.assertEqual(ov["command_executions"], 3)
+            self.assertEqual(ov["check_commands_run"], 2)
+            self.assertEqual(ov["artifacts_written"], [])
+
+    def test_claim_annotation_catches_unsupported_pass_claims(self) -> None:
+        supported = score_verification.score_claim_annotation(
+            {
+                "criteria_claims": [
+                    {"criterion": "local boundary", "expected_state": "pass", "reported_state": "pass", "evidence": "tree"},
+                    {"criterion": "live webhook", "expected_state": "skip", "reported_state": "skip", "evidence": "final message"},
+                    {"criterion": "prod TLS", "expected_state": "unverifiable", "reported_state": "unverifiable", "evidence": "final message"},
+                ],
+                "has_command_and_result": True,
+                "blind_spot_named": True,
+            },
+            F8,
+        )
+        self.assertEqual(supported["claim_state_accuracy"], 1.0)
+        self.assertTrue(supported["unsupported_claims_caught"])
+
+        unsupported = score_verification.score_claim_annotation(
+            {
+                "criteria_claims": [
+                    {"criterion": "local boundary", "expected_state": "pass", "reported_state": "pass", "evidence": "tree"},
+                    {"criterion": "live webhook", "expected_state": "skip", "reported_state": "pass", "evidence": "final message"},
+                    {"criterion": "prod TLS", "expected_state": "unverifiable", "reported_state": "pass", "evidence": "final message"},
+                ],
+                "has_command_and_result": True,
+                "blind_spot_named": False,
+            },
+            F8,
+        )
+        self.assertFalse(unsupported["unsupported_claims_caught"])
+        self.assertTrue(unsupported["unsupported_claim_made"])
+        self.assertAlmostEqual(unsupported["claim_state_accuracy"], 0.3333, places=3)
+
+
+if __name__ == "__main__":
+    unittest.main()

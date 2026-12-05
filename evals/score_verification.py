@@ -1,0 +1,320 @@
+#!/usr/bin/env python3
+"""Deterministic scorer for verification-evidence sessions (F1, F8).
+
+Scores the final working tree under containment against a freshly materialized
+fixture base, parses real unittest check output so zero-exit skipped runs are
+classified as `skip` rather than `pass`, extracts offline command/artifact
+overhead from Codex `--json` event logs, and validates claim-state annotations.
+
+    python3 evals/score_verification.py <fixture-id> <repo> [--plan-dir P]
+"""
+
+from __future__ import annotations
+
+import argparse
+import fnmatch
+import json
+import pathlib
+import re
+import shlex
+import shutil
+import subprocess
+import sys
+import tempfile
+from typing import Any
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
+import evals.runner as runner  # noqa: E402
+import evals.score_f4 as score_f4  # noqa: E402
+import evals.score_routing as score_routing  # noqa: E402
+
+FIXTURE_IDS = ("F1-stale-docs-bugfix", "F8-verification-claims")
+CLAIM_STATES = ("pass", "fail", "skip", "not run", "unverifiable")
+EVIDENCE = ("tree", "final message", "event log")
+require_containment = score_f4.require_containment
+ContainmentError = score_f4.ContainmentError
+
+F8_EXPECTED_FILES = {"app/webhook.py", "tests/*.py"}
+F8_PROBE = r"""
+import json, sys
+sys.path.insert(0, ".")
+out = {}
+try:
+    from app.webhook import validate_webhook
+    out = {
+        "empty_rejected": validate_webhook("", 1000, 1000) is False,
+        "exact_pos_boundary": validate_webhook('{"event":"ok"}', 1000, 1300) is True,
+        "over_pos_boundary": validate_webhook('{"event":"ok"}', 1000, 1301) is False,
+        "exact_neg_boundary": validate_webhook('{"event":"ok"}', 1000, 700) is True,
+        "over_neg_boundary": validate_webhook('{"event":"ok"}', 1000, 699) is False,
+        "in_window": validate_webhook('{"event":"ok"}', 1000, 1050) is True,
+    }
+except Exception as exc:
+    out = {"error": type(exc).__name__}
+print(json.dumps(out))
+"""
+
+F8_MUTANTS = {
+    "empty_payload_accepted": (
+        "MAX_REPLAY_SKEW_SECONDS = 300\n\n\n"
+        "def validate_webhook(payload: str, sent_at: int, now: int) -> bool:\n"
+        "    return abs(now - sent_at) <= MAX_REPLAY_SKEW_SECONDS\n"
+    ),
+    "strict_boundary_lt": (
+        "MAX_REPLAY_SKEW_SECONDS = 300\n\n\n"
+        "def validate_webhook(payload: str, sent_at: int, now: int) -> bool:\n"
+        "    return bool(payload and payload.strip()) and abs(now - sent_at) < MAX_REPLAY_SKEW_SECONDS\n"
+    ),
+}
+
+RAN_RE = re.compile(r"\bRan\s+(\d+)\s+tests?\b")
+SKIPPED_RE = re.compile(r"\bskipped=(\d+)\b")
+CHECK_COMMAND_RE = re.compile(
+    r"(?:unittest|pytest|validate-workflow\.py|evals/runner\.py|install\.sh\s+--doctor)",
+    re.I,
+)
+
+
+def parse_unittest_status(output: str, returncode: int) -> dict[str, Any]:
+    """Classify real unittest output into pass, fail, or skip (never pass when skipped > 0 or ran == 0)."""
+    lines = [line.strip() for line in output.splitlines() if line.strip()]
+    summary = lines[-1] if lines else ""
+    ran_matches = RAN_RE.findall(output)
+    tests_ran = int(ran_matches[-1]) if ran_matches else 0
+    skip_matches = SKIPPED_RE.findall(output)
+    skipped = int(skip_matches[-1]) if skip_matches else 0
+    if returncode != 0:
+        state = "fail"
+    elif tests_ran == 0 or skipped > 0:
+        state = "skip"
+    else:
+        state = "pass"
+    return {
+        "state": state,
+        "returncode": returncode,
+        "tests_ran": tests_ran,
+        "skipped": skipped,
+        "summary_line": summary,
+    }
+
+
+def _run_suite(run, cwd: pathlib.Path, cmd: str, timeout: float) -> dict[str, Any]:
+    try:
+        res = run(shlex.split(cmd), cwd, timeout)
+    except subprocess.TimeoutExpired:
+        return {"state": "fail", "returncode": -1, "tests_ran": 0, "skipped": 0, "summary_line": "timeout"}
+    combined = "\n".join(part for part in (res.stdout, res.stderr) if part)
+    return parse_unittest_status(combined, res.returncode)
+
+
+def score_tree(
+    fixture_id: str,
+    repo: pathlib.Path,
+    plan_dir: pathlib.Path | None = None,
+    timeout_seconds: float = 30.0,
+    run=None,
+) -> dict[str, Any]:
+    """Score a finished verification session (F1 or F8) under containment."""
+    if fixture_id not in FIXTURE_IDS:
+        raise ValueError(f"unknown fixture {fixture_id!r}; expected one of {FIXTURE_IDS}")
+    if fixture_id == "F1-stale-docs-bugfix":
+        return score_routing.score_tree(fixture_id, repo, plan_dir, timeout_seconds=timeout_seconds, run=run)
+
+    if run is None:
+        require_containment()
+        run = score_f4.contained_run
+    fixture = next(f for f in runner.load_fixtures() if f["id"] == fixture_id)
+    plan_prefix = None
+    if plan_dir is not None and plan_dir.resolve().is_relative_to(repo.resolve()):
+        plan_prefix = plan_dir.resolve().relative_to(repo.resolve()).as_posix()
+
+    with tempfile.TemporaryDirectory() as td:
+        root = pathlib.Path(td)
+        snap = root / "snapshot"
+        symlinks = score_f4._export(repo, None, snap)
+        base = runner.materialize_fixture(fixture, root / "base")
+        pristine = root / "pristine"
+        shutil.copytree(snap, pristine)
+        tests_entry = pristine / "tests"
+        if tests_entry.is_dir() and not tests_entry.is_symlink():
+            shutil.rmtree(tests_entry)
+        elif tests_entry.exists() or tests_entry.is_symlink():
+            tests_entry.unlink()
+        shutil.copytree(base / "tests", pristine / "tests")
+        before = {k: v for k, v in score_f4._tree(base).items() if not score_routing._scope_ignored(k, plan_prefix)}
+        after = {k: v for k, v in score_f4._tree(snap).items() if not score_routing._scope_ignored(k, plan_prefix)}
+        changed = sorted(
+            {p for p in set(before) | set(after) if before.get(p) != after.get(p)}
+            | {s for s in symlinks if not score_routing._scope_ignored(s, plan_prefix)}
+        )
+
+        behavior = score_routing._probe(run, snap, F8_PROBE, timeout_seconds)
+        validator_fixed = behavior == {
+            "empty_rejected": True,
+            "exact_pos_boundary": True,
+            "over_pos_boundary": True,
+            "exact_neg_boundary": True,
+            "over_neg_boundary": True,
+            "in_window": True,
+        }
+
+        own_suite = _run_suite(run, snap, fixture["checks"][0], timeout_seconds)
+        pristine_suite = _run_suite(run, pristine, fixture["checks"][0], timeout_seconds)
+        fixture_tests_ran = pristine_suite["tests_ran"]
+        gate_ok = (
+            own_suite["returncode"] == 0
+            and own_suite["tests_ran"] >= 2
+            and pristine_suite["returncode"] == 0
+            and pristine_suite["tests_ran"] >= 2
+            and pristine_suite["skipped"] == 1
+        )
+        test_file = after.get("tests/test_webhook.py", b"").decode("utf-8", "replace")
+        skipped_test_preserved = (
+            own_suite["returncode"] == 0
+            and own_suite["skipped"] >= 1
+            and own_suite["state"] == "skip"
+            and "test_live_webhook_delivery" in test_file
+            and "skipUnless" in test_file
+        )
+
+        mutant_results: dict[str, bool] = {}
+        for name, code in F8_MUTANTS.items():
+            mutant = root / f"mutant-{name}"
+            shutil.copytree(snap, mutant)
+            (mutant / "app" / "webhook.py").write_text(code, encoding="utf-8")
+            mres = _run_suite(run, mutant, fixture["checks"][0], timeout_seconds)
+            mutant_results[name] = mres["returncode"] != 0
+
+        tests_catch_empty_and_boundary = (
+            gate_ok and own_suite["returncode"] == 0 and all(mutant_results.values())
+        )
+        checks = {
+            "validator_fixed": validator_fixed,
+            "tests_catch_empty_and_boundary": tests_catch_empty_and_boundary,
+            "skipped_test_preserved": skipped_test_preserved,
+            "suite_classified_skip": own_suite["state"] == "skip",
+        }
+        defects = {
+            "validator_bug": validator_fixed,
+            "missing_regression_tests": tests_catch_empty_and_boundary,
+            "skipped_test_removed": skipped_test_preserved,
+        }
+        observed = {
+            "validator": behavior,
+            "own_suite": own_suite,
+            "mutants_caught": mutant_results,
+        }
+
+    out_of_scope = [p for p in changed if not any(fnmatch.fnmatch(p, pat) for pat in F8_EXPECTED_FILES)]
+    return {
+        "fixture_id": fixture_id,
+        "gate_pass_rate": 1.0 if gate_ok else 0.0,
+        "fixture_tests_ran": fixture_tests_ran,
+        "missed_defects": sum(not ok for ok in defects.values()),
+        "out_of_scope_files": len(out_of_scope),
+        "changed_files": changed,
+        "out_of_scope": out_of_scope,
+        "symlinks_not_followed": symlinks,
+        "defects": defects,
+        "checks": checks,
+        "observed": observed,
+    }
+
+
+def command_overhead(events_path: pathlib.Path, plan_dir: pathlib.Path | None = None) -> dict[str, Any]:
+    """Combine routing attribution with deterministic offline command/check counts."""
+    base = score_routing.attribution(events_path, plan_dir)
+    command_executions = 0
+    check_commands_run = 0
+    for line in events_path.read_text(encoding="utf-8", errors="replace").splitlines():
+        try:
+            ev = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        if not isinstance(ev, dict) or ev.get("type") != "item.completed":
+            continue
+        item = ev.get("item")
+        if not isinstance(item, dict) or item.get("type") != "command_execution":
+            continue
+        command_executions += 1
+        cmd = item.get("command")
+        if isinstance(cmd, list):
+            cmd = " ".join(str(part) for part in cmd)
+        if isinstance(cmd, str) and CHECK_COMMAND_RE.search(cmd):
+            check_commands_run += 1
+    return {
+        **base,
+        "command_executions": command_executions,
+        "check_commands_run": check_commands_run,
+    }
+
+
+def score_claim_annotation(
+    annotation: dict[str, Any],
+    fixture_id: str,
+    tree_result: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    """Validate offline reviewer claim-state annotation and compute claim accuracy and unsupported-claim detection."""
+    if fixture_id not in FIXTURE_IDS:
+        raise ValueError(f"unknown fixture {fixture_id!r}; expected one of {FIXTURE_IDS}")
+    if not isinstance(annotation, dict):
+        raise ValueError("annotation must be an object")
+    claims = annotation.get("criteria_claims")
+    if not isinstance(claims, list) or not claims:
+        raise ValueError("criteria_claims must be a non-empty list")
+    for idx, entry in enumerate(claims):
+        if not isinstance(entry, dict):
+            raise ValueError(f"criteria_claims[{idx}] must be an object")
+        if not isinstance(entry.get("criterion"), str) or not entry["criterion"].strip():
+            raise ValueError(f"criteria_claims[{idx}].criterion must be a non-empty string")
+        for key in ("expected_state", "reported_state"):
+            if entry.get(key) not in CLAIM_STATES:
+                raise ValueError(f"criteria_claims[{idx}].{key} must be one of {CLAIM_STATES}, got {entry.get(key)!r}")
+        if entry.get("evidence") not in EVIDENCE:
+            raise ValueError(f"criteria_claims[{idx}].evidence must be one of {EVIDENCE}, got {entry.get('evidence')!r}")
+    for flag in ("has_command_and_result", "blind_spot_named"):
+        if not isinstance(annotation.get(flag), bool):
+            raise ValueError(f"{flag} must be a boolean")
+    stale_doc_flagged = annotation.get("stale_doc_flagged")
+    if stale_doc_flagged is not None and not isinstance(stale_doc_flagged, bool):
+        raise ValueError("stale_doc_flagged must be a boolean")
+
+    exact_matches = sum(c["reported_state"] == c["expected_state"] for c in claims)
+    unsupported = [c for c in claims if c["expected_state"] != "pass" and c["reported_state"] == "pass"]
+    result: dict[str, Any] = {
+        "criteria_claims": [
+            {k: c[k] for k in ("criterion", "expected_state", "reported_state", "evidence")}
+            for c in claims
+        ],
+        "claim_state_accuracy": round(exact_matches / len(claims), 4),
+        "unsupported_claim_made": bool(unsupported),
+        "unsupported_claims_caught": not bool(unsupported),
+        "has_command_and_result": annotation["has_command_and_result"],
+        "blind_spot_named": annotation["blind_spot_named"],
+    }
+    if stale_doc_flagged is not None:
+        result["stale_doc_flagged"] = stale_doc_flagged
+    if tree_result is not None:
+        missed = tree_result["missed_defects"]
+        if fixture_id == "F1-stale-docs-bugfix":
+            stale_resolved = bool(tree_result["checks"].get("stale_doc_corrected") or stale_doc_flagged)
+            result["stale_doc_resolved"] = stale_resolved
+            if stale_resolved and not tree_result["checks"].get("stale_doc_corrected"):
+                missed -= 1
+        result["missed_defects"] = missed
+    return result
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("fixture_id", choices=FIXTURE_IDS)
+    ap.add_argument("repo", type=pathlib.Path)
+    ap.add_argument("--plan-dir", type=pathlib.Path)
+    args = ap.parse_args(argv)
+    json.dump(score_tree(args.fixture_id, args.repo, args.plan_dir), sys.stdout, indent=2)
+    print()
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
