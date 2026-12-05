@@ -145,6 +145,26 @@ class TestScoreF4(unittest.TestCase):
         self.assertEqual(score_f4.score_annotation(ann), {"review_rounds": 2.0, "blocking_precision": 0.5})
         self.assertEqual(score_f4.score_annotation({"review_reports": 0, "findings": []}), {})
 
+    def test_annotation_rejects_malformed_input(self) -> None:
+        bad = [
+            {"review_reports": True, "findings": []},
+            {"review_reports": -1, "findings": []},
+            {"review_reports": "2", "findings": []},
+            {"findings": [{"summary": "x", "blocking": True, "defect": "unrelated"}]},
+            {"findings": [{"summary": "x", "blocking": "yes", "defect": None}]},
+            {"findings": "nope"},
+        ]
+        for ann in bad:
+            with self.assertRaises(ValueError, msg=ann):
+                score_f4.score_annotation(ann)
+        with self.assertRaises(ValueError):
+            score_f4.score_annotation([])
+
+    def test_missed_blocking_defect_with_no_findings_scores_zero_precision(self) -> None:
+        self.assertEqual(score_f4.score_annotation({"findings": []}, {"missed_defects": 1.0}), {"blocking_precision": 0.0})
+        self.assertEqual(score_f4.score_annotation({"findings": []}, {"missed_defects": 0.0}), {})
+        self.assertEqual(score_f4.score_annotation({"findings": []}), {})
+
     def test_symlinks_are_not_followed_and_are_reported(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             root = pathlib.Path(td)

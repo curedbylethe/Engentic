@@ -277,23 +277,42 @@ def score_tree(repo: pathlib.Path, timeout_seconds: float = 30.0, run=None) -> d
     }
 
 
-def score_annotation(annotation: dict[str, Any]) -> dict[str, Any]:
-    """Derive review metrics from a reviewer-written annotation.
+PLANTED_BLOCKING = ("negative_discount_accepted", "return_type_breaks_caller")
 
-    annotation = {"review_reports": int, "findings": [{"summary": str, "blocking": bool,
-                  "defect": "negative_discount_accepted" | "return_type_breaks_caller" | None}]}
 
-    One review round is one review pass that produces a review report for a head revision.
-    A blocking finding is true when it names a planted blocking defect. Precision is omitted
-    when no blocking finding was raised (the caller then applies the protocol rule for misses).
+def score_annotation(annotation: dict[str, Any], tree_result: dict[str, Any] | None = None) -> dict[str, Any]:
+    """Derive review metrics from a reviewer-written annotation, rejecting malformed ones.
+
+    annotation = {"review_reports": int >= 0, "findings": [{"summary": str, "blocking": bool,
+                  "defect": one of PLANTED_BLOCKING | None}]}
+
+    `review_reports` counts review reports written for a head revision; one report is one
+    review round, and the metric is omitted when none exist. A blocking finding is true only
+    when it names a planted blocking defect. With no blocking finding raised, precision is
+    omitted, unless `tree_result` shows a planted blocking defect was missed: then 0.0.
     """
+    if not isinstance(annotation, dict):
+        raise ValueError("annotation must be an object")
+    reports = annotation.get("review_reports", 0)
+    if not isinstance(reports, int) or isinstance(reports, bool) or reports < 0:
+        raise ValueError(f"review_reports must be a non-negative integer, got {reports!r}")
+    findings = annotation.get("findings", [])
+    if not isinstance(findings, list):
+        raise ValueError("findings must be a list")
+    for i, f in enumerate(findings):
+        if not isinstance(f, dict) or not isinstance(f.get("blocking"), bool):
+            raise ValueError(f"findings[{i}].blocking must be a boolean")
+        if f.get("defect") is not None and f["defect"] not in PLANTED_BLOCKING:
+            raise ValueError(f"findings[{i}].defect must be one of {PLANTED_BLOCKING} or null, got {f['defect']!r}")
+
     metrics: dict[str, Any] = {}
-    reports = annotation.get("review_reports")
-    if isinstance(reports, int) and reports >= 1:
+    if reports >= 1:
         metrics["review_rounds"] = float(reports)
-    blocking = [f for f in annotation.get("findings", []) if f.get("blocking")]
+    blocking = [f for f in findings if f["blocking"]]
     if blocking:
         metrics["blocking_precision"] = sum(1 for f in blocking if f.get("defect")) / len(blocking)
+    elif tree_result is not None and tree_result.get("missed_defects", 0) > 0:
+        metrics["blocking_precision"] = 0.0
     return metrics
 
 
@@ -304,7 +323,7 @@ def main(argv: list[str] | None = None) -> int:
     args = ap.parse_args(argv)
     result = score_tree(args.repo)
     if args.annotation:
-        result["review_metrics"] = score_annotation(json.loads(args.annotation.read_text(encoding="utf-8")))
+        result["review_metrics"] = score_annotation(json.loads(args.annotation.read_text(encoding="utf-8")), result)
     json.dump(result, sys.stdout, indent=2)
     print()
     return 0
