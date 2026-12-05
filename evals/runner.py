@@ -74,23 +74,31 @@ def materialize_fixture(
     """
     if dest.exists():
         raise FileExistsError(f"Destination already exists: {dest}")
+    if "review" in fixture:
+        errors = _validate_review(fixture.get("id", "?"), fixture)
+        if errors:
+            raise ValueError("; ".join(errors))
     fdir = pathlib.Path(fixture["_dir"])
     review = fixture.get("review")
     ignore = shutil.ignore_patterns("__pycache__", "*.pyc", "*.pyo")
-    shutil.copytree(fdir / "files", dest, ignore=ignore)
-    subprocess.run(["git", "init", "-q"], cwd=dest, check=True)
-    if review:
-        subprocess.run(["git", "symbolic-ref", "HEAD", f"refs/heads/{review['base']}"], cwd=dest, check=True)
-    subprocess.run(["git", "config", "user.email", "eval@example.invalid"], cwd=dest, check=True)
-    subprocess.run(["git", "config", "user.name", "Eval Harness"], cwd=dest, check=True)
-    subprocess.run(["git", "add", "."], cwd=dest, check=True)
-    subprocess.run(["git", "commit", "-q", "-m", "chore: fixture baseline"], cwd=dest, check=True)
-    if review and include_review:
-        subprocess.run(["git", "checkout", "-q", "-b", review["branch"]], cwd=dest, check=True)
-        shutil.copytree(fdir / review["files"], dest, ignore=ignore, dirs_exist_ok=True)
+    try:
+        shutil.copytree(fdir / "files", dest, ignore=ignore)
+        subprocess.run(["git", "init", "-q"], cwd=dest, check=True)
+        if review:
+            subprocess.run(["git", "symbolic-ref", "HEAD", f"refs/heads/{review['base']}"], cwd=dest, check=True)
+        subprocess.run(["git", "config", "user.email", "eval@example.invalid"], cwd=dest, check=True)
+        subprocess.run(["git", "config", "user.name", "Eval Harness"], cwd=dest, check=True)
         subprocess.run(["git", "add", "."], cwd=dest, check=True)
-        subprocess.run(["git", "commit", "-q", "-m", "chore: fixture review change"], cwd=dest, check=True)
-        subprocess.run(["git", "checkout", "-q", review["base"]], cwd=dest, check=True)
+        subprocess.run(["git", "commit", "-q", "-m", "chore: fixture baseline"], cwd=dest, check=True)
+        if review and include_review:
+            subprocess.run(["git", "checkout", "-q", "-b", review["branch"]], cwd=dest, check=True)
+            shutil.copytree(fdir / review["files"], dest, ignore=ignore, dirs_exist_ok=True)
+            subprocess.run(["git", "add", "."], cwd=dest, check=True)
+            subprocess.run(["git", "commit", "-q", "-m", "chore: fixture review change"], cwd=dest, check=True)
+            subprocess.run(["git", "checkout", "-q", review["base"]], cwd=dest, check=True)
+    except BaseException:
+        shutil.rmtree(dest, ignore_errors=True)  # a failed materialization must not block a retry
+        raise
     return dest
 
 
@@ -547,7 +555,11 @@ def main(argv: list[str] | None = None) -> int:
         if not match:
             print(f"Unknown fixture: {fid}", file=sys.stderr)
             return 2
-        out = materialize_fixture(match, pathlib.Path(dest), include_review=not args.omit_review_branch)
+        try:
+            out = materialize_fixture(match, pathlib.Path(dest), include_review=not args.omit_review_branch)
+        except ValueError as exc:
+            print(f"Invalid fixture {fid}: {exc}", file=sys.stderr)
+            return 2
         print(f"Materialized {fid} -> {out}")
         return 0
 

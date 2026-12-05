@@ -234,7 +234,11 @@ def score_tree(repo: pathlib.Path, timeout_seconds: float = 30.0, run=None) -> d
         # run and pass against the session's code. A session that skips or deletes a test earns none.
         pristine = root / "pristine"
         shutil.copytree(snap, pristine)
-        shutil.rmtree(pristine / "tests", ignore_errors=True)
+        tests_entry = pristine / "tests"  # a session may have made this a file; remove whatever is there
+        if tests_entry.is_dir() and not tests_entry.is_symlink():
+            shutil.rmtree(tests_entry)
+        elif tests_entry.exists() or tests_entry.is_symlink():
+            tests_entry.unlink()
         shutil.copytree(ref_dir / "tests", pristine / "tests")
         gate_ok = True
         fixture_tests_ran = 0

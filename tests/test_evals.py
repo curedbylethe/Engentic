@@ -1,3 +1,5 @@
+import contextlib
+import io
 import json
 import math
 import pathlib
@@ -5,6 +7,7 @@ import shutil
 import subprocess
 import tempfile
 import unittest
+from unittest import mock
 
 import evals.runner as runner
 
@@ -162,6 +165,34 @@ class TestEvalHarness(unittest.TestCase):
             self.assertEqual(self._git(repo, "show", "topic:a.txt"), "changed")
             self.assertEqual(self._git(repo, "status", "--porcelain"), "")
             self.assertEqual(runner.verify_fixture(fixture), [])
+
+    def test_materialize_rejects_an_invalid_review_ref_without_leaving_a_destination(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = pathlib.Path(td)
+            fixtures = root / "fixtures"
+            fixtures.mkdir()
+            fixture = self._review_fixture(fixtures, branch="topic.lock")
+            manifest = {k: v for k, v in fixture.items() if k != "_dir"}
+            (pathlib.Path(fixture["_dir"]) / "fixture.json").write_text(json.dumps(manifest), encoding="utf-8")
+
+            with self.assertRaises(ValueError):
+                runner.materialize_fixture(fixture, root / "direct")
+            self.assertFalse((root / "direct").exists())
+
+            for extra in ([], ["--omit-review-branch"]):
+                dest = root / "cli"
+                with mock.patch.object(runner, "FIXTURES_DIR", fixtures), contextlib.redirect_stderr(io.StringIO()):
+                    self.assertEqual(runner.main(["--materialize", "FX", str(dest), *extra]), 2)
+                self.assertFalse(dest.exists())
+
+    def test_materialize_removes_the_destination_when_git_fails(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = pathlib.Path(td)
+            fixture = self._review_fixture(root)
+            with mock.patch.object(runner.subprocess, "run", side_effect=subprocess.CalledProcessError(128, "git")):
+                with self.assertRaises(subprocess.CalledProcessError):
+                    runner.materialize_fixture(fixture, root / "run")
+            self.assertFalse((root / "run").exists())
 
     def test_materialize_omit_review_branch_is_baseline_only(self) -> None:
         with tempfile.TemporaryDirectory() as td:
