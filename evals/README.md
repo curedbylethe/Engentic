@@ -4,8 +4,8 @@ Local-only evaluation suite for measuring whether changes to `agent-kit` skills,
 
 ## Proportionate Evaluation Policy
 
-- **Individual changes:** Run `python3 -m unittest discover -s tests -v` plus only the relevant fixtures for the modified capability (for example, `F1`–`F4` for lifecycle changes, `F5` for Aporia integration, `F6` for state auditing, `F7` for feature research, or `F10` for fast-lane scope expansion).
-- **Integration milestones:** Run the full 8-fixture suite (`--all`) and record both improvements and regressions against `evals/baselines/baseline-v0.md`.
+- **Individual changes:** Run `python3 -m unittest discover -s tests -v` plus only the relevant fixtures for the modified capability (for example, `F1`–`F4` for lifecycle changes, `F5` for Aporia integration, `F6` for state auditing, `F7` for feature research, `F8` for verification claims, or `F10` for fast-lane scope expansion).
+- **Integration milestones:** Run the full 9-fixture suite (`--all`) and record both improvements and regressions against `evals/baselines/baseline-v0.md`.
 - **Matched-control discipline:** Every run record must specify `run_id`, `fixture_id`, `fixture_version`, `harness`, `harness_version`, `model`, `reasoning_effort`, `config_id` (or `skill_revision`), and finite numeric `metrics`. `evals/runner.py` never pools unlike models, harnesses, efforts, or fixture versions into a single mean; comparisons match identical control tuples while allowing `config_id` (the experimental dimension) to differ.
 - **Preliminary baseline discipline:** Collect at least `N >= 3` repeated fresh-session runs per condition as the minimum for any comparison (`min_repeated_runs` in `evals/rubrics/default.json`). That minimum is not statistical proof: the runner flags a group `preliminary` whenever `n < 5` (`evals/runner.py:316`), so three runs still report as preliminary. Always report mean, min, max, spread, stdev, sample count, and limitations; keep unavailable metrics explicitly omitted/null.
 
@@ -153,5 +153,7 @@ Field names and control dimensions are unchanged, so `python3 evals/runner.py --
 - Sanitized Markdown summaries and JSON run records belong in `evals/baselines/`, alongside the existing `baseline-v0.md` and `environment-v0.md`.
 - The v0.2.0 live onboarding smoke has a [summary](baselines/onboarding-live-v0.2.0.md) and a [run record](baselines/onboarding-runs-live-v0.2.0.json).
 - The v0.3.0 effectiveness comparison has a [report](baselines/effectiveness-v0.3.0.md) and [run records](baselines/effectiveness-runs-v0.3.0.json).
+- The v0.3.0 routing comparison has a [report](baselines/routing-v0.3.0.md) and [run records](baselines/routing-runs-v0.3.0.json).
+- The v0.3.0 verification-evidence comparison has a [report](baselines/verification-v0.3.0.md) and [run records](baselines/verification-runs-v0.3.0.json).
 - Transient intermediate summaries belong in `evals/staging/` (git-ignored) and are not committed.
 - Sanitize records before storage: no raw session transcripts, usernames, or absolute home paths. Follow the privacy rules in `docs/SECURITY-MODEL.md`; natural-language excerpts and redacted error summaries are omitted by default.
