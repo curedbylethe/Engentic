@@ -171,17 +171,25 @@ token cost did not fall consistently, and instruction volume grew, so the
 simplification above remains open. The F10 sessions show escalation at the
 initial size gate only; mid-task escalation is not live-verified.
 
+The verification-evidence change is measured separately, before and after, under
+`workspace-write` on `F1` and `F8`: [verification report](../evals/baselines/verification-v0.3.0.md).
+No safeguard regressed, routine-command boilerplate dropped from 6/6 to 0/6,
+`F8` explicit `Skipped` labeling rose from 1/3 to 3/3 (plus pilot), and `F1`
+low-risk cost and wall clock improved without redundant checks or artifacts; the
+guidance refinements are retained as preliminary (`n = 3`).
+
 ## Current verification
 
-The gate passed on the routing-change revision (macOS 27.0.1, Python 3.15.2) with the Codex CLI 0.174.0 sandbox available. The `v0.2.0` table above is unchanged.
+The gate passed on the verification-evidence revision (macOS 27.0.1, Python 3.15.2) with the Codex CLI 0.174.0 sandbox available. The `v0.2.0` table above is unchanged.
 
 | Command | Exit | Decisive result | Coverage | Blind spot |
 | :--- | ---: | :--- | :--- | :--- |
-| `python3 -m unittest discover -s tests -v` | 0 | `Ran 277 tests`, `OK`, 0 skipped | Includes the routing driver, scorer and plan-artifact markers, scorer containment, symlink handling, fail-closed scoring, the fixture-assertion gate, annotation validation, branch-name validation, auth-file handling, harness-version checks and the sandbox-check expectations, all without model calls | The real-sandbox tests are skipped where the `codex` CLI is absent or a loopback socket cannot be bound, so such an environment exercises only the fail-closed paths |
+| `python3 -m unittest discover -s tests -v` | 0 | `Ran 288 tests`, `OK`, 0 skipped | Includes verification-claim controls, driver/baseline tests, routing driver/scorer, plan-artifact markers, scorer containment, symlink handling, fail-closed scoring, fixture-assertion gate, annotation validation, auth-file handling, and sandbox-check expectations without model calls | The real-sandbox tests are skipped where the `codex` CLI is absent or a loopback socket cannot be bound, so such an environment exercises only the fail-closed paths |
 | `python3 scripts/validate-workflow.py check-skills skills/` | 0 | `check-skills: PASS` | Skill metadata and structure | A harness can still fail to invoke a skill at runtime |
-| `python3 evals/runner.py --all --verify-fixtures` | 0 | `Verified 8 fixture(s) (manifests + executed checks): PASS` | Eight fixture manifests and checks, including F4 `1.1.0` with its review branch and F10 scope expansion | A live agent can still choose the wrong edit; the F10 checks verify the fixture, not that an agent escalates mid-task |
+| `python3 evals/runner.py --all --verify-fixtures` | 0 | `Verified 9 fixture(s) (manifests + executed checks): PASS` | Nine fixture manifests and checks, including `F4@1.1.0` with its review branch, `F8@1.0.0` with its skipped live test, and `F10@1.1.0` scope expansion | Fixture checks verify fixture mechanics, not live agent behavior |
 | `python3 evals/runner.py --aggregate evals/baselines/effectiveness-runs-v0.3.0.json` | 0 | 45 records aggregate; F4 `1.0.0` and `1.1.0` stay separate groups | Run-record validation and control grouping | Aggregation does not check that a record's metrics were observed |
 | `python3 evals/runner.py --aggregate evals/baselines/routing-runs-v0.3.0.json` | 0 | 24 records in 8 groups, each n = 3 and preliminary | Routing run records; arms never pooled | Route and escalation annotations live in the scoring file and are not aggregated |
+| `python3 evals/runner.py --aggregate evals/baselines/verification-runs-v0.3.0.json` | 0 | 12 records in 4 groups, each n = 3 and preliminary | Verification run records; arms never pooled | Claim-state annotations and cached-input tokens live in the scoring file |
 | `./install.sh` `--dry-run`, `--apply`, `--doctor`, `--uninstall` with an isolated `HOME` | 0 each | doctor `"status": "ok"` | Installer lifecycle in an empty home | No pre-existing user configuration |
 
 Re-scoring the nine saved F4 `1.1.0` session trees under the contained scorer, after it began requiring an integer result and running the original fixture tests, reproduced every recorded gate, missed-defect and scope value. Re-scoring the 25 saved routing session trees reproduced every recorded gate, missed-defect and scope value.

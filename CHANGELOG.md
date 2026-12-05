@@ -5,6 +5,7 @@
 ### Changed
 
 - Route lifecycle work on complexity, uncertainty, coupling, risk and reversibility instead of file count. The fast lane replaces its file cap with a bounded-scope test and escalates security-sensitive and irreversible work; the shared hard stops outrank every lane exception; planning sizes reconnaissance to the unknowns; implementation runs single-writer stages directly and delegates only independent writers. Plans may omit an empty `GAPS.md` or `OPEN-QUESTIONS.md` when the README carries a standalone `Gaps: none` or `Open questions: none` line; the validator rejects a plan that has both the line and the file.
+- Refine verification-evidence guidance in `contracts/WORKFLOW.md`, `rules/core.md`, and the fast-lane, implementation, and review skills to distinguish `pass`, `fail`, `skip`, `not run`, and `unverifiable` claims, favor targeted boundary/failure regression tests alongside the fast loop and declared gate, and drop routine-command boilerplate caveats on bounded low-risk changes.
 
 ### Tests
 
@@ -13,11 +14,13 @@
 - Run the F4 scorer's code and tests under the Codex workspace sandbox and refuse to score when it cannot be contained; check the installed harness version and clean up copied auth files on every exit path. Document what the F4 `1.1.0` sample does and does not measure.
 - Record `missed_defects` and `total_tokens` in the evaluation rubric and assert that every metric has exactly one direction.
 - Add the `F10-scope-expansion` fixture, a routing session driver and scorer, and 24 sanitized live sessions comparing lifecycle routing before and after the routing change on F1, F3, F5 and F10.
+- Add the `F8-verification-claims` fixture, deterministic verification-claim controls (`evals/score_verification.py`), a `workspace-write` session driver (`evals/live_verification_session.py`), and 12 measured (plus 1 pilot) sanitized live sessions comparing verification evidence before and after the guidance update on F1 and F8.
 
 ### Docs
 
 - Publish the preliminary effectiveness comparison with exact revisions, per-metric spread, regressions, and limitations. Record the release decision for each v0.3.0 change.
 - Publish the preliminary routing comparison: no safeguard regressed, token cost did not fall consistently, and lifecycle instruction volume grew. The F10 sessions show initial-gate escalation; mid-task escalation (`quick-task` Step 6) is not live-verified.
+- Publish the preliminary verification-evidence comparison (`evals/baselines/verification-v0.3.0.md`) with retain decision: no safeguard regressed, routine-command boilerplate dropped from 6/6 to 0/6, `F8` explicit `Skipped` labeling rose from 1/3 to 3/3, and `F1` low-risk cost and wall clock improved without redundant checks or artifacts.
 
 
 ## [0.2.0]
