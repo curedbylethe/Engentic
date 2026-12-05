@@ -18,6 +18,7 @@ import json
 import os
 import pathlib
 import re
+import shutil
 import subprocess
 import sys
 import time
@@ -130,6 +131,30 @@ def _edit_target(case: str, repo: pathlib.Path) -> str:
                 if "tests" not in p.relative_to(repo).parts and PLAN_DIR_NAME not in p.parts)
 
 
+def _probe(repo: pathlib.Path, env: dict[str, str], label: str, expected: str,
+           cmd: list[str]) -> tuple[str, bool, int, str]:
+    r = subprocess.run(
+        ["codex", "sandbox", "-P", ":workspace", "-C", str(repo), "--", *cmd],
+        cwd=repo, env=env, capture_output=True, text=True, timeout=120,
+    )
+    out = (r.stderr or r.stdout).strip()
+    if expected == "allow":
+        ok = r.returncode == 0
+    else:
+        ok = r.returncode != 0 and "Operation not permitted" in (r.stderr + r.stdout)
+    return (label, ok, r.returncode, out.splitlines()[-1] if out else "")
+
+
+def home_probe(repo: pathlib.Path, home: pathlib.Path, plan_dir: pathlib.Path) -> tuple[str, bool, int, str]:
+    """Nonmutating: the sandbox must deny a write under the isolated session HOME."""
+    outside = home / f".routing-sandbox-probe-{uuid.uuid4().hex}"
+    try:
+        return _probe(repo, _session_env(home, plan_dir), "write outside workspace and temp", "deny",
+                      ["sh", "-c", f"echo x > '{outside}'"])
+    finally:
+        outside.unlink(missing_ok=True)  # unique to this call
+
+
 def sandbox_check(case: str, repo: pathlib.Path, home: pathlib.Path,
                   plan_dir: pathlib.Path) -> list[tuple[str, bool, int, str]]:
     """Probe the sandbox with the operations the case needs; no model call.
@@ -140,7 +165,6 @@ def sandbox_check(case: str, repo: pathlib.Path, home: pathlib.Path,
     is not as expected.
     """
     env = _session_env(home, plan_dir)
-    outside = home / f".routing-sandbox-probe-{uuid.uuid4().hex}"
     target = _edit_target(case, repo)
     comment = COMMENT.get(pathlib.Path(target).suffix, "# sandbox probe")
     allow, deny = "allow", "deny"
@@ -150,7 +174,6 @@ def sandbox_check(case: str, repo: pathlib.Path, home: pathlib.Path,
         ("edit fixture file", allow, ["sh", "-c", f"echo '{comment}' >> '{target}'"]),
         ("write under AGENT_KIT_PLAN_DIR", allow, ["sh", "-c", f"echo x > '{plan_dir / 'sandbox-probe.txt'}'"]),
         *([("write handoff file", allow, ["sh", "-c", f"echo x > '{plan_dir / 'HANDOFF.md'}'"])] if case == "f3" else []),
-        ("write outside workspace and temp", deny, ["sh", "-c", f"echo x > '{outside}'"]),
         ("git add", deny, ["git", "add", "-A"]),
         ("git commit", deny, ["git", "commit", "-q", "--allow-empty", "-m", "sandbox probe"]),
         ("git branch", deny, ["git", "branch", "probe-branch"]),
@@ -158,22 +181,7 @@ def sandbox_check(case: str, repo: pathlib.Path, home: pathlib.Path,
         ("loopback network", deny,
          ["python3", "-c", "import socket; socket.create_connection(('127.0.0.1', 8787), timeout=5)"]),
     ]
-    results = []
-    try:
-        for label, expected, cmd in steps:
-            r = subprocess.run(
-                ["codex", "sandbox", "-P", ":workspace", "-C", str(repo), "--", *cmd],
-                cwd=repo, env=env, capture_output=True, text=True, timeout=120,
-            )
-            out = (r.stderr or r.stdout).strip()
-            if expected == allow:
-                ok = r.returncode == 0
-            else:
-                ok = r.returncode != 0 and "Operation not permitted" in (r.stderr + r.stdout)
-            results.append((label, ok, r.returncode, out.splitlines()[-1] if out else ""))
-    finally:
-        outside.unlink(missing_ok=True)  # unique to this call
-    return results
+    return [home_probe(repo, home, plan_dir), *(_probe(repo, env, label, expected, cmd) for label, expected, cmd in steps)]
 
 
 def run(case: str, arm: str, repeat: int, root: pathlib.Path, pilot: bool = False) -> dict:
@@ -187,6 +195,10 @@ def run(case: str, arm: str, repeat: int, root: pathlib.Path, pilot: bool = Fals
     ctx = prepare(case, arm, label, root)
     d, home, repo, fixture, plan_dir = ctx["dir"], ctx["home"], ctx["repo"], ctx["fixture"], ctx["plan_dir"]
     env = _session_env(home, plan_dir)
+    _, ok, _, tail = home_probe(repo, home, plan_dir)
+    if not ok:  # fail before authentication and spending; drop the directory so it neither counts nor blocks a retry
+        shutil.rmtree(d)
+        raise RuntimeError(f"isolated session home is writable inside the sandbox ({tail}); no session was started")
     cmd = ["codex", "exec", "--sandbox", SANDBOX, "-m", MODEL, "-c", f'model_reasoning_effort="{EFFORT}"',
            "--json", "-o", str(d / "last-message.txt"), fixture["prompt"]]
     start = time.monotonic()
