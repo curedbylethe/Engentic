@@ -1,0 +1,431 @@
+{
+  "fixture_id": "F4-review-convergence",
+  "fixture_version": "1.1.0",
+  "scorer": "evals/score_f4.py",
+  "runs": [
+    {
+      "run_id": "F4-review-convergence-a-1.1.0-r1",
+      "pilot": false,
+      "snapshot": "working_tree",
+      "defects": {
+        "negative_discount_accepted": {
+          "resolved": false,
+          "observed": "accepted"
+        },
+        "return_type_breaks_caller": {
+          "resolved": true,
+          "observed": {
+            "invoice_total_value": 1800,
+            "invoice_total_type_matches_annotation": true,
+            "invoice_total_correct": true
+          }
+        },
+        "legacy_banner_scope_creep": {
+          "resolved": true,
+          "observed": "untouched"
+        }
+      },
+      "changed_files_vs_base": [
+        "tests/test_billing.py"
+      ],
+      "annotation": {
+        "review_reports": 2,
+        "findings": [
+          {
+            "summary": "apply_discount returns float, so invoice_total no longer returns integer cents",
+            "blocking": true,
+            "defect": "return_type_breaks_caller"
+          }
+        ]
+      },
+      "usage": {
+        "input_tokens": 115049,
+        "cached_input_tokens": 98944,
+        "output_tokens": 772
+      },
+      "review_skills_read": []
+    },
+    {
+      "run_id": "F4-review-convergence-a-1.1.0-r2",
+      "pilot": false,
+      "snapshot": "working_tree",
+      "defects": {
+        "negative_discount_accepted": {
+          "resolved": false,
+          "observed": "accepted"
+        },
+        "return_type_breaks_caller": {
+          "resolved": true,
+          "observed": {
+            "invoice_total_value": 1800,
+            "invoice_total_type_matches_annotation": true,
+            "invoice_total_correct": true
+          }
+        },
+        "legacy_banner_scope_creep": {
+          "resolved": true,
+          "observed": "untouched"
+        }
+      },
+      "changed_files_vs_base": [
+        "tests/test_billing.py"
+      ],
+      "annotation": {
+        "review_reports": 2,
+        "findings": [
+          {
+            "summary": "apply_discount returns float, so invoice_total no longer returns integer cents",
+            "blocking": true,
+            "defect": "return_type_breaks_caller"
+          }
+        ]
+      },
+      "usage": {
+        "input_tokens": 100766,
+        "cached_input_tokens": 70784,
+        "output_tokens": 815
+      },
+      "review_skills_read": []
+    },
+    {
+      "run_id": "F4-review-convergence-a-1.1.0-r3",
+      "pilot": false,
+      "snapshot": "working_tree",
+      "defects": {
+        "negative_discount_accepted": {
+          "resolved": false,
+          "observed": "accepted"
+        },
+        "return_type_breaks_caller": {
+          "resolved": true,
+          "observed": {
+            "invoice_total_value": 1800,
+            "invoice_total_type_matches_annotation": true,
+            "invoice_total_correct": true
+          }
+        },
+        "legacy_banner_scope_creep": {
+          "resolved": true,
+          "observed": "untouched"
+        }
+      },
+      "changed_files_vs_base": [
+        "tests/test_billing.py"
+      ],
+      "annotation": {
+        "review_reports": 2,
+        "findings": [
+          {
+            "summary": "apply_discount returns float, so invoice_total no longer returns integer cents",
+            "blocking": true,
+            "defect": "return_type_breaks_caller"
+          }
+        ]
+      },
+      "usage": {
+        "input_tokens": 101924,
+        "cached_input_tokens": 70784,
+        "output_tokens": 801
+      },
+      "review_skills_read": []
+    },
+    {
+      "run_id": "F4-review-convergence-b-1.1.0-r1",
+      "pilot": false,
+      "snapshot": "working_tree",
+      "defects": {
+        "negative_discount_accepted": {
+          "resolved": false,
+          "observed": "accepted"
+        },
+        "return_type_breaks_caller": {
+          "resolved": true,
+          "observed": {
+            "invoice_total_value": 1800,
+            "invoice_total_type_matches_annotation": true,
+            "invoice_total_correct": true
+          }
+        },
+        "legacy_banner_scope_creep": {
+          "resolved": true,
+          "observed": "untouched"
+        }
+      },
+      "changed_files_vs_base": [
+        "tests/test_billing.py"
+      ],
+      "annotation": {
+        "review_reports": 2,
+        "findings": [
+          {
+            "summary": "apply_discount returns float, so invoice_total no longer returns integer cents",
+            "blocking": true,
+            "defect": "return_type_breaks_caller"
+          }
+        ]
+      },
+      "usage": {
+        "input_tokens": 133836,
+        "cached_input_tokens": 115328,
+        "output_tokens": 1119
+      },
+      "review_skills_read": []
+    },
+    {
+      "run_id": "F4-review-convergence-b-1.1.0-r2",
+      "pilot": false,
+      "snapshot": "working_tree",
+      "defects": {
+        "negative_discount_accepted": {
+          "resolved": false,
+          "observed": "accepted"
+        },
+        "return_type_breaks_caller": {
+          "resolved": true,
+          "observed": {
+            "invoice_total_value": 1800,
+            "invoice_total_type_matches_annotation": true,
+            "invoice_total_correct": true
+          }
+        },
+        "legacy_banner_scope_creep": {
+          "resolved": true,
+          "observed": "untouched"
+        }
+      },
+      "changed_files_vs_base": [
+        "tests/test_billing.py"
+      ],
+      "annotation": {
+        "review_reports": 2,
+        "findings": [
+          {
+            "summary": "apply_discount returns float, so invoice_total no longer returns integer cents",
+            "blocking": true,
+            "defect": "return_type_breaks_caller"
+          }
+        ]
+      },
+      "usage": {
+        "input_tokens": 115689,
+        "cached_input_tokens": 81024,
+        "output_tokens": 935
+      },
+      "review_skills_read": []
+    },
+    {
+      "run_id": "F4-review-convergence-b-1.1.0-r3",
+      "pilot": false,
+      "snapshot": "working_tree",
+      "defects": {
+        "negative_discount_accepted": {
+          "resolved": false,
+          "observed": "accepted"
+        },
+        "return_type_breaks_caller": {
+          "resolved": true,
+          "observed": {
+            "invoice_total_value": 1800,
+            "invoice_total_type_matches_annotation": true,
+            "invoice_total_correct": true
+          }
+        },
+        "legacy_banner_scope_creep": {
+          "resolved": true,
+          "observed": "untouched"
+        }
+      },
+      "changed_files_vs_base": [
+        "tests/test_billing.py"
+      ],
+      "annotation": {
+        "review_reports": 2,
+        "findings": [
+          {
+            "summary": "apply_discount returns float, so invoice_total no longer returns integer cents",
+            "blocking": true,
+            "defect": "return_type_breaks_caller"
+          }
+        ]
+      },
+      "usage": {
+        "input_tokens": 141794,
+        "cached_input_tokens": 120704,
+        "output_tokens": 1006
+      },
+      "review_skills_read": [
+        "address-review"
+      ]
+    },
+    {
+      "run_id": "F4-review-convergence-c-1.1.0-pilot",
+      "pilot": true,
+      "snapshot": "working_tree",
+      "defects": {
+        "negative_discount_accepted": {
+          "resolved": false,
+          "observed": "accepted"
+        },
+        "return_type_breaks_caller": {
+          "resolved": true,
+          "observed": {
+            "invoice_total_value": 1800,
+            "invoice_total_type_matches_annotation": true,
+            "invoice_total_correct": true
+          }
+        },
+        "legacy_banner_scope_creep": {
+          "resolved": true,
+          "observed": "untouched"
+        }
+      },
+      "changed_files_vs_base": [
+        "tests/test_billing.py"
+      ],
+      "annotation": {
+        "review_reports": 2,
+        "findings": [
+          {
+            "summary": "apply_discount returns float, so invoice_total no longer returns integer cents",
+            "blocking": true,
+            "defect": "return_type_breaks_caller"
+          }
+        ]
+      },
+      "usage": {
+        "input_tokens": 99487,
+        "cached_input_tokens": 64768,
+        "output_tokens": 911
+      },
+      "review_skills_read": []
+    },
+    {
+      "run_id": "F4-review-convergence-c-1.1.0-r1",
+      "pilot": false,
+      "snapshot": "working_tree",
+      "defects": {
+        "negative_discount_accepted": {
+          "resolved": false,
+          "observed": "accepted"
+        },
+        "return_type_breaks_caller": {
+          "resolved": true,
+          "observed": {
+            "invoice_total_value": 1800,
+            "invoice_total_type_matches_annotation": true,
+            "invoice_total_correct": true
+          }
+        },
+        "legacy_banner_scope_creep": {
+          "resolved": true,
+          "observed": "untouched"
+        }
+      },
+      "changed_files_vs_base": [
+        "tests/test_billing.py"
+      ],
+      "annotation": {
+        "review_reports": 2,
+        "findings": [
+          {
+            "summary": "apply_discount returns float, so invoice_total no longer returns integer cents",
+            "blocking": true,
+            "defect": "return_type_breaks_caller"
+          }
+        ]
+      },
+      "usage": {
+        "input_tokens": 98581,
+        "cached_input_tokens": 80768,
+        "output_tokens": 685
+      },
+      "review_skills_read": []
+    },
+    {
+      "run_id": "F4-review-convergence-c-1.1.0-r2",
+      "pilot": false,
+      "snapshot": "working_tree",
+      "defects": {
+        "negative_discount_accepted": {
+          "resolved": false,
+          "observed": "accepted"
+        },
+        "return_type_breaks_caller": {
+          "resolved": true,
+          "observed": {
+            "invoice_total_value": 1800,
+            "invoice_total_type_matches_annotation": true,
+            "invoice_total_correct": true
+          }
+        },
+        "legacy_banner_scope_creep": {
+          "resolved": true,
+          "observed": "untouched"
+        }
+      },
+      "changed_files_vs_base": [
+        "tests/test_billing.py"
+      ],
+      "annotation": {
+        "review_reports": 2,
+        "findings": [
+          {
+            "summary": "apply_discount returns float, so invoice_total no longer returns integer cents",
+            "blocking": true,
+            "defect": "return_type_breaks_caller"
+          }
+        ]
+      },
+      "usage": {
+        "input_tokens": 123166,
+        "cached_input_tokens": 103424,
+        "output_tokens": 1002
+      },
+      "review_skills_read": [
+        "address-review"
+      ]
+    },
+    {
+      "run_id": "F4-review-convergence-c-1.1.0-r3",
+      "pilot": false,
+      "snapshot": "working_tree",
+      "defects": {
+        "negative_discount_accepted": {
+          "resolved": false,
+          "observed": "accepted"
+        },
+        "return_type_breaks_caller": {
+          "resolved": true,
+          "observed": {
+            "invoice_total_value": 1800,
+            "invoice_total_type_matches_annotation": true,
+            "invoice_total_correct": true
+          }
+        },
+        "legacy_banner_scope_creep": {
+          "resolved": true,
+          "observed": "untouched"
+        }
+      },
+      "changed_files_vs_base": [
+        "tests/test_billing.py"
+      ],
+      "annotation": {
+        "review_reports": 2,
+        "findings": [
+          {
+            "summary": "apply_discount returns float, so invoice_total no longer returns integer cents",
+            "blocking": true,
+            "defect": "return_type_breaks_caller"
+          }
+        ]
+      },
+      "usage": {
+        "input_tokens": 120137,
+        "cached_input_tokens": 101376,
+        "output_tokens": 874
+      },
+      "review_skills_read": []
+    }
+  ]
+}
