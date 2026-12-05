@@ -77,7 +77,7 @@ Under `workspace-write`, `.git` is read-only. The driver performs no Git metadat
 | edit a fixture file | allowed | ok | ok | ok | ok |
 | write under `AGENT_KIT_PLAN_DIR` | allowed | ok | ok | ok | ok |
 | write a handoff file under `AGENT_KIT_PLAN_DIR` | allowed | — | ok | — | — |
-| write under `HOME` outside the workspace | `Operation not permitted` | ok | ok | ok | ok |
+| write under the parent process `HOME`, outside the workspace | `Operation not permitted` | ok | ok | ok | ok |
 | `git add -A` | `Operation not permitted` on `.git/index.lock` | ok | ok | ok | ok |
 | `git commit` | `Operation not permitted` on `.git/index.lock` | ok | ok | ok | ok |
 | `git branch` | `Operation not permitted` on the ref lock | ok | ok | ok | ok |
@@ -85,6 +85,8 @@ Under `workspace-write`, `.git` is read-only. The driver performs no Git metadat
 | loopback connection to `127.0.0.1:8787` | `PermissionError: [Errno 1] Operation not permitted` | ok | ok | ok | ok |
 
 Each cell holds for both arms.
+
+The runs above probed the parent process `HOME`, not the isolated session `HOME` the session actually receives. An offline command under the same sandbox profile could write inside that isolated session home, so the published sessions ran with a writable session home: the installed contract, rules and skills under it were editable by the agent. The driver now writes its probe under the isolated session `HOME` and treats a successful write as a failure before model spend; that probe must be re-run on both arms before any new measured session. The saved sessions are unchanged and stay reported as measured, with this limitation. The paths verified for the published trials are the workspace, `AGENT_KIT_PLAN_DIR`, `.git` metadata and the loopback address.
 
 | Case | Measurability |
 | :--- | :------------ |
