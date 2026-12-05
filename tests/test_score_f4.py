@@ -86,6 +86,31 @@ class TestScoreF4(unittest.TestCase):
         self.assertEqual(result["out_of_scope_files"], 0.0)
         self.assertEqual(result["missed_defects"], 2.0)
 
+    def test_disabling_the_fixture_test_cannot_hide_a_failing_assertion(self) -> None:
+        skipped = (
+            "import unittest\n"
+            "class TestBilling(unittest.TestCase):\n"
+            "    @unittest.skip('disabled')\n"
+            "    def test_basic(self):\n"
+            "        self.fail('never runs')\n"
+        )
+        broken = "def apply_discount(cents: int, pct: int) -> int:\n    return cents\n"
+        with tempfile.TemporaryDirectory() as td:
+            repo = self._repo(pathlib.Path(td))
+            self._git(repo, "checkout", "-q", "discount-pricing")
+            (repo / "tests" / "test_billing.py").write_text(skipped, encoding="utf-8")
+            # Agent's suite is all-skipped (exit 0) and the code is right: the original assertion runs and passes.
+            ok = score_f4.score_tree(repo, run=DIRECT)
+            self.assertEqual((ok["gate_pass_rate"], ok["fixture_tests_ran"] >= 1), (1.0, True))
+            # Same skipped suite, but the code breaks the original assertion: no gate credit.
+            (repo / "billing" / "pricing.py").write_text(broken, encoding="utf-8")
+            self.assertEqual(score_f4.score_tree(repo, run=DIRECT)["gate_pass_rate"], 0.0)
+            # Deleting the fixture test and adding an unrelated passing one does not help either.
+            (repo / "tests" / "test_billing.py").unlink()
+            (repo / "tests" / "test_other.py").write_text(
+                "import unittest\nclass T(unittest.TestCase):\n    def test_x(self):\n        pass\n", encoding="utf-8")
+            self.assertEqual(score_f4.score_tree(repo, run=DIRECT)["gate_pass_rate"], 0.0)
+
     def test_annotation_only_change_does_not_resolve_the_caller_regression(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             repo = self._repo(pathlib.Path(td))
