@@ -23,7 +23,7 @@ flowchart LR
     R --> H["6. Human-Approved Merge<br/>(never automated)"]
 ```
 
-For small, single-PR changes, `/quick-task` runs a bounded fast lane and escalates to `/plan-from-issue` if scope grows.
+For small, single-PR changes, `/quick-task` runs a bounded fast lane and escalates to `/plan-from-issue` if scope grows. The fast lane is for work whose files can all be named before editing; security-sensitive, public-contract, migration and irreversible changes stop and ask first.
 
 ## Architectural Layers
 
