@@ -12,6 +12,8 @@ PR's verification comments and CI checks for the exact revision under review.
 
 ## Deterministic gate
 
+This table is the `v0.2.0` record, kept as measured: it reports six fixtures and 195 tests because that was the tree at `c231af9`. Seven fixtures exist now; the current gate is under [Current verification](#current-verification).
+
 The installer commands used the same fresh `TMP_HOME=$(mktemp -d)` in order.
 See the [contribution guide](../CONTRIBUTING.md#verification-gate) for the full gate.
 
@@ -162,6 +164,20 @@ Decision: keep the plan-root default, leave the research chain unverified,
 and simplify the inherited instruction volume as separate work. No quality
 regression was found; review convergence has only a preliminary, non-separating F4 `1.1.0` sample.
 [Report and run records](../evals/baselines/effectiveness-v0.3.0.md)
+
+## Current verification
+
+The gate passed on the F4 hardening revision (macOS 27.0.1, Python 3.15.2) with the Codex CLI 0.174.0 sandbox available. The `v0.2.0` table above is unchanged.
+
+| Command | Exit | Decisive result | Coverage | Blind spot |
+| :--- | ---: | :--- | :--- | :--- |
+| `python3 -m unittest discover -s tests -v` | 0 | `Ran 224 tests`, `OK` | Includes scorer containment, symlink handling, fail-closed scoring, auth-file handling and harness-version checks, all without model calls | The real-sandbox test is skipped where the `codex` CLI is absent, so CI without it exercises only the fail-closed path |
+| `python3 scripts/validate-workflow.py check-skills skills/` | 0 | `check-skills: PASS` | Skill metadata and structure | A harness can still fail to invoke a skill at runtime |
+| `python3 evals/runner.py --all --verify-fixtures` | 0 | `Verified 7 fixture(s) (manifests + executed checks): PASS` | Seven fixture manifests and checks, including F4 `1.1.0` with its review branch | A live agent can still choose the wrong edit |
+| `python3 evals/runner.py --aggregate evals/baselines/effectiveness-runs-v0.3.0.json` | 0 | 45 records aggregate; F4 `1.0.0` and `1.1.0` stay separate groups | Run-record validation and control grouping | Aggregation does not check that a record's metrics were observed |
+| `./install.sh` `--dry-run`, `--apply`, `--doctor`, `--uninstall` with an isolated `HOME` | 0 each | doctor `"status": "ok"` | Installer lifecycle in an empty home | No pre-existing user configuration |
+
+Re-scoring the nine saved F4 `1.1.0` session trees under the contained scorer reproduced every recorded gate, missed-defect and scope value. No live session ran in this pass.
 
 ## Acceptance criteria
 

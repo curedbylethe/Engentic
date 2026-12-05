@@ -3,6 +3,7 @@
 - **Date:** `2026-12-03`
 - **Repository Baseline:** `v0.0.0-baseline` (`7a8b90f`, unmodified `skills/`)
 - **Environment Snapshot:** [`environment-v0.md`](environment-v0.md)
+- **Historical record:** Frozen as of `2026-12-03`. Fixture versions, counts and statuses below describe that date and are not updated. Later measured results are in [`effectiveness-v0.3.0.md`](effectiveness-v0.3.0.md) (36 sessions, F1–F4 `1.0.0`) and [`effectiveness-f4-v1.1.0.md`](effectiveness-f4-v1.1.0.md) (nine F4 `1.1.0` sessions). The F4 row below stays at `1.0.0`, as it was.
 - **Status:** Deterministic fixture harness verified (manifests, versions, and planted failure signatures); live multi-model trials are **not fabricated** and remain **pending explicit authorization** before spending model credits.
 
 ## Deterministic Baseline Verification (Measured)
