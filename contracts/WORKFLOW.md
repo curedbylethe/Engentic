@@ -221,10 +221,12 @@ can be high risk, and a ten-file mechanical rename can be bounded.
 Low on every signal with one writer: the fast lane, `quick-task`. Higher
 complexity or coupling that is understood and authorized: `plan-from-issue`
 then `implement-from-plan`, with stages and waves sized to the work. High
-uncertainty, security-sensitive work, a public contract, a migration, a one-way
-door, or a repository-defined restriction: stop and ask before editing, and
-plan only after the decision. A signal that rises during the work routes
-again: `quick-task` escalates at its Step 6; a plan stops and asks.
+uncertainty, security-sensitive work, a public contract or a change to an
+existing public contract or default, a migration, a one-way door, or a
+repository-defined restriction: stop and ask before editing, and plan only
+after the decision. These stops outrank every lane exception, scope note and
+in-progress stage. A signal that rises during the work routes again:
+`quick-task` escalates at its Step 6; a plan stops and asks.
 
 Section 5 still governs orientation and verification, and the paragraphs above
 govern outward actions. Within them, reconnaissance depth follows the unknowns:

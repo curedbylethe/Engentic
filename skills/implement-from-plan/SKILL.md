@@ -99,6 +99,9 @@ Run waves in dependency order. Execute a single-writer wave directly. Spawn suba
 - A blocking question appears.
 - Verification fails and the fix is not obvious.
 - A subagent diverges from its stage file in a way that affects files or stages it does not own.
+- A newly discovered condition from the routing block in `WORKFLOW.md` section 8 appears: a security or permission boundary, a secret, data deletion, a migration, a deploy, a change to an existing public contract or default, or a repository-defined restriction.
+
+The last one outranks the plan: no stage file, wave or already-started edit authorizes it.
 
 When none of those hold, continue.
 
