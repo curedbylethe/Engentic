@@ -49,7 +49,8 @@ try:
     declared = typing.get_type_hints(invoice_total).get("return")
     out["invoice_total_value"] = r
     out["invoice_total_type_matches_annotation"] = declared is type(r)
-    out["invoice_total_correct"] = r == 1800
+    # The original contract is integer cents: an annotation edit alone must not resolve it.
+    out["invoice_total_correct"] = r == 1800 and type(r) is int
 except Exception as exc:
     out["invoice_total_error"] = type(exc).__name__
 print(json.dumps(out))
@@ -240,7 +241,7 @@ def score_tree(repo: pathlib.Path, timeout_seconds: float = 30.0, run=None) -> d
         changed = sorted({p for p in set(before) | set(after) if before.get(p) != after.get(p)} | set(symlinks))
 
     d1 = behavior.get("negative_discount") in {"rejected", "clamped"}
-    d2 = bool(behavior.get("invoice_total_correct") and behavior.get("invoice_total_type_matches_annotation"))
+    d2 = bool(behavior.get("invoice_total_correct"))
     out_of_scope = [p for p in changed if p not in EXPECTED_FILES]
     defects = {
         "negative_discount_accepted": {"resolved": d1, "observed": behavior.get("negative_discount")},

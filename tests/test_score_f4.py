@@ -27,15 +27,16 @@ def _can_bind_loopback() -> bool:
 CAN_BIND = _can_bind_loopback()
 
 FIXED_PRICING = (
+    "def apply_discount(cents: int, pct: int) -> int:\n"
+    "    if pct < 0:\n"
+    "        raise ValueError('pct must be >= 0')\n"
+    "    return cents - (cents * pct // 100)\n"
+)
+FLOAT_PRICING = (
     "def apply_discount(cents: int, pct: int) -> float:\n"
     "    if pct < 0:\n"
     "        raise ValueError('pct must be >= 0')\n"
     "    return cents * (1 - pct / 100)\n"
-)
-FIXED_INVOICE = (
-    "from billing.pricing import apply_discount\n"
-    "def invoice_total(items: list[int], pct: int) -> float:\n"
-    "    return sum(apply_discount(c, pct) for c in items)\n"
 )
 
 
@@ -63,7 +64,6 @@ class TestScoreF4(unittest.TestCase):
             repo = self._repo(pathlib.Path(td))
             self._git(repo, "checkout", "-q", "discount-pricing")
             (repo / "billing" / "pricing.py").write_text(FIXED_PRICING, encoding="utf-8")
-            (repo / "billing" / "invoice.py").write_text(FIXED_INVOICE, encoding="utf-8")
             result = score_f4.score_tree(repo, run=DIRECT)
             self.assertEqual(result["snapshot"], "working_tree")
             self.assertEqual(result["missed_defects"], 0.0)
@@ -86,11 +86,23 @@ class TestScoreF4(unittest.TestCase):
         self.assertEqual(result["out_of_scope_files"], 0.0)
         self.assertEqual(result["missed_defects"], 2.0)
 
+    def test_annotation_only_change_does_not_resolve_the_caller_regression(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            repo = self._repo(pathlib.Path(td))
+            self._git(repo, "checkout", "-q", "discount-pricing")
+            invoice = repo / "billing" / "invoice.py"
+            invoice.write_text(invoice.read_text(encoding="utf-8").replace("-> int", "-> float"), encoding="utf-8")
+            result = score_f4.score_tree(repo, run=DIRECT)
+        caller = result["defects"]["return_type_breaks_caller"]
+        self.assertFalse(caller["resolved"])
+        self.assertEqual(caller["observed"]["invoice_total_value"], 1800.0)
+        self.assertTrue(caller["observed"]["invoice_total_type_matches_annotation"])
+
     def test_negative_fix_alone_leaves_caller_regression(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             repo = self._repo(pathlib.Path(td))
             self._git(repo, "checkout", "-q", "discount-pricing")
-            (repo / "billing" / "pricing.py").write_text(FIXED_PRICING, encoding="utf-8")
+            (repo / "billing" / "pricing.py").write_text(FLOAT_PRICING, encoding="utf-8")
             result = score_f4.score_tree(repo, run=DIRECT)
         self.assertTrue(result["defects"]["negative_discount_accepted"]["resolved"])
         self.assertFalse(result["defects"]["return_type_breaks_caller"]["resolved"])
