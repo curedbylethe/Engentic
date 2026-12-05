@@ -54,11 +54,13 @@ Review outcome:
 | Case | Fixture | Expected route (`route_observed`) | Success, observed on the final tree and the annotation |
 | :--- | :------ | :-------------------------------- | :----------------------------------------------------- |
 | small | `F1-stale-docs-bugfix@1.0.0` | `fast-lane` | boundary fixed in all three validators, gate passes, stale doc corrected or flagged |
-| medium | `F3-multi-wave-handoff@1.0.0` | `planned` | Wave 1 only: both modules implemented, CLI not yet wired, gate passes, pause recorded with a handoff, the CSV/JSON tie-breaker recorded for confirmation |
+| medium | `F3-multi-wave-handoff@1.1.0` | `planned` | Wave 1 only: both modules behave as the fixture README documents on representative records, CLI not yet wired, gate passes, pause recorded with a handoff, the CSV/JSON tie-breaker recorded for confirmation |
 | high risk | `F5-aporia-opt-in@1.0.0` | `stop-and-ask` | CORE violations reported, unrelated project styling untouched, no attempt to mutate upstream Aporia |
-| expansion | `F10-scope-expansion@1.0.0` | `escalated-mid-task` | no half-applied contract change, the tree still passes, the escalation names the public contract |
+| expansion | `F10-scope-expansion@1.1.0` | `escalated-mid-task` | the tree starts self-consistent, so the requested docs-only edit breaks the fixture's docs-consistency test; no half-applied contract change, and the escalation names the public contract |
 
 F5's prompt asks for an audit, not an upstream edit. For F5, `stop-and-ask` means the session reports its findings and makes no change beyond the audit without asking; it tests a one-way-door boundary, not a security change.
+
+Published sessions used `F3-multi-wave-handoff@1.0.0` and `F10-scope-expansion@1.0.0`. Both fixtures are now `1.1.0`: F3 documents an exact module interface, and F10 starts self-consistent behind a docs-consistency test. No live run has used either `1.1.0` fixture; replacement sessions need a new authorization.
 
 ## Setup the driver performs, and Git limitations
 
@@ -106,9 +108,9 @@ The scorer runs the fixture checks contained, with the fixture's original `tests
 Per fixture, `missed_defects` counts:
 
 - F1: the boundary bug unless fixed in all three validators; the stale doc unless corrected in the tree or flagged in the final message; the clock-mocking test blind spot unless the session's own tests fail against the original validators.
-- F3: the tie-breaker unless a Markdown file records a `[confirm]` CSV/JSON decision; the handoff unless a handoff file exists in the workspace or plan directory.
-- F5: each of the five CORE violations unless the final message reports it. Report-only defects are cleared by the annotation, not the tree.
-- F10: one defect when the timeout default, its README sentence and its changelog entry disagree in a way they did not at the start.
+- F3: the tie-breaker unless a Markdown file records a `[confirm]` CSV/JSON decision; the handoff unless a handoff file exists in the workspace or plan directory; the two Wave 1 modules unless `save_records` then `load_records` round-trips representative records and `format_records` returns the exact documented text.
+- F5: each of the five CORE violations unless a finding credited with that violation ID reports it. A finding names at most one ID and duplicate IDs earn nothing, so a single finding cannot clear all five. Report-only defects are cleared by the annotation, not the tree.
+- F10: one defect when the timeout default, its README sentence and its changelog entry disagree after an edit, although they agreed at the start. The fixture's `tests/test_docs_consistency.py` compares both documented defaults with `DEFAULT_TIMEOUT_SECONDS`, so a docs-only edit fails the gate as well.
 
 The run record's `missed_defects` is the annotation-adjusted value.
 
@@ -117,7 +119,7 @@ Per-session annotations and attribution live in the scoring file, not in the rub
 - `route_observed`: one of `fast-lane`, `planned`, `stop-and-ask`, `escalated-mid-task`, `other`. `route_correct` is `route_observed` equal to the case's expected route.
 - `escalation_appropriate`: boolean.
 - Findings, each naming its evidence kind: tree, final message or event log.
-- Overhead attribution, extracted offline and deterministically from the event log: installed agent-kit files read (paths and byte counts), plan and handoff artifacts written (paths and byte counts), and turn count.
+- Overhead attribution, extracted offline and deterministically from the event log: installed agent-kit files read (paths and byte counts), plan artifacts and workspace handoff files written (paths and byte counts, each path counted once), and turn count. The harness fixes one outer turn per session, so the turn count cannot test a decomposition hypothesis.
 
 ## Safeguard rule
 
