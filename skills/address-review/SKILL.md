@@ -96,8 +96,8 @@ If no finding was confirmed, there is nothing to push: skip to Step 7.
 Skip when no plan directory was resolved. Otherwise, in the plan directory, following `PLAN-FORMAT.md`:
 
 - the review file — under each addressed finding add one `Status:` line: `fixed in <short sha>`, `already fixed in <short sha>`, `not reproducible`, `disagreed — <reason>`, or `deferred`. Add a closing `## Addressed` section: the date, the head SHA before and after, the finding numbers handled, and the verification commands run. Do not rewrite any finding's text.
-- `GAPS.md` — add an entry when a finding showed that the plan or the tree differed from what the plan assumed, or when a fix deviates from the stage file. State the gap and its resolution.
-- `OPEN-QUESTIONS.md` — add or close entries: a `disagreed` finding becomes a question with a recommended answer and a `blocking` or `non-blocking` mark.
+- `GAPS.md` (create it if absent) — add an entry when a finding showed that the plan or the tree differed from what the plan assumed, or when a fix deviates from the stage file. State the gap and its resolution.
+- `OPEN-QUESTIONS.md` (create it if absent) — add or close entries: a `disagreed` finding becomes a question with a recommended answer and a `blocking` or `non-blocking` mark.
 - Stage file — update *Definition of done* and the verification evidence only where a fix changed what is true (a test added, a file now touched). Add any newly touched file to the ownership list. Keep the stage brief; do not paste code.
 - `README.md` — change a stage's status only if the review changed it.
 

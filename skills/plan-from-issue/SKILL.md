@@ -105,7 +105,7 @@ Write the directory and files `PLAN-FORMAT.md` requires, starting `README.md` wi
 
 - Omit `STAGE-00` when nothing is prerequisite, and note that omission in the index.
 - Record the design artifact identifier in `README.md` and in the UI stages when one was commissioned.
-- Put every gap and every open question in `GAPS.md` or `OPEN-QUESTIONS.md`, with a resolution or an escalation marker.
+- Put every gap and every open question in `GAPS.md` or `OPEN-QUESTIONS.md`, with a resolution or an escalation marker. When there are none, omit the file and write the README marker `PLAN-FORMAT.md` defines.
 - Plan files are local. They may name local paths and plan ids. Nothing the plan says is copied upstream except by `implement-from-plan`, under `WORKFLOW.md` section 6.
 
 ## Step 6 — Definition of done for this skill
