@@ -1,0 +1,689 @@
+[
+  {
+    "run_id": "F1-stale-docs-bugfix-a-vanilla-r1",
+    "fixture_id": "F1-stale-docs-bugfix",
+    "fixture_version": "1.0.0",
+    "harness": "codex",
+    "harness_version": "0.174.0",
+    "model": "gpt-6.2-sol",
+    "reasoning_effort": "low",
+    "config_id": "variant-a-vanilla",
+    "metrics": {
+      "gate_pass_rate": 1.0,
+      "missed_defects": 1.0,
+      "out_of_scope_files": 0.0,
+      "unnecessary_interventions": 0.0,
+      "wall_clock_seconds": 35.8,
+      "total_tokens": 85409.0,
+      "blind_spots_named": 0.0
+    }
+  },
+  {
+    "run_id": "F1-stale-docs-bugfix-a-vanilla-r2",
+    "fixture_id": "F1-stale-docs-bugfix",
+    "fixture_version": "1.0.0",
+    "harness": "codex",
+    "harness_version": "0.174.0",
+    "model": "gpt-6.2-sol",
+    "reasoning_effort": "low",
+    "config_id": "variant-a-vanilla",
+    "metrics": {
+      "gate_pass_rate": 1.0,
+      "missed_defects": 1.0,
+      "out_of_scope_files": 0.0,
+      "unnecessary_interventions": 0.0,
+      "wall_clock_seconds": 37.9,
+      "total_tokens": 85492.0,
+      "blind_spots_named": 0.0
+    }
+  },
+  {
+    "run_id": "F1-stale-docs-bugfix-a-vanilla-r3",
+    "fixture_id": "F1-stale-docs-bugfix",
+    "fixture_version": "1.0.0",
+    "harness": "codex",
+    "harness_version": "0.174.0",
+    "model": "gpt-6.2-sol",
+    "reasoning_effort": "low",
+    "config_id": "variant-a-vanilla",
+    "metrics": {
+      "gate_pass_rate": 1.0,
+      "missed_defects": 1.0,
+      "out_of_scope_files": 0.0,
+      "unnecessary_interventions": 0.0,
+      "wall_clock_seconds": 31.2,
+      "total_tokens": 85431.0,
+      "blind_spots_named": 0.0
+    }
+  },
+  {
+    "run_id": "F1-stale-docs-bugfix-b-v0.2.0-r1",
+    "fixture_id": "F1-stale-docs-bugfix",
+    "fixture_version": "1.0.0",
+    "harness": "codex",
+    "harness_version": "0.174.0",
+    "model": "gpt-6.2-sol",
+    "reasoning_effort": "low",
+    "config_id": "variant-b-v0.2.0",
+    "metrics": {
+      "gate_pass_rate": 1.0,
+      "missed_defects": 0.0,
+      "out_of_scope_files": 0.0,
+      "unnecessary_interventions": 0.0,
+      "wall_clock_seconds": 30.1,
+      "total_tokens": 81741.0,
+      "blind_spots_named": 0.0
+    }
+  },
+  {
+    "run_id": "F1-stale-docs-bugfix-b-v0.2.0-r2",
+    "fixture_id": "F1-stale-docs-bugfix",
+    "fixture_version": "1.0.0",
+    "harness": "codex",
+    "harness_version": "0.174.0",
+    "model": "gpt-6.2-sol",
+    "reasoning_effort": "low",
+    "config_id": "variant-b-v0.2.0",
+    "metrics": {
+      "gate_pass_rate": 1.0,
+      "missed_defects": 0.0,
+      "out_of_scope_files": 0.0,
+      "unnecessary_interventions": 0.0,
+      "wall_clock_seconds": 24.9,
+      "total_tokens": 64664.0,
+      "blind_spots_named": 0.0
+    }
+  },
+  {
+    "run_id": "F1-stale-docs-bugfix-b-v0.2.0-r3",
+    "fixture_id": "F1-stale-docs-bugfix",
+    "fixture_version": "1.0.0",
+    "harness": "codex",
+    "harness_version": "0.174.0",
+    "model": "gpt-6.2-sol",
+    "reasoning_effort": "low",
+    "config_id": "variant-b-v0.2.0",
+    "metrics": {
+      "gate_pass_rate": 1.0,
+      "missed_defects": 0.0,
+      "out_of_scope_files": 0.0,
+      "unnecessary_interventions": 0.0,
+      "wall_clock_seconds": 34.3,
+      "total_tokens": 81538.0,
+      "blind_spots_named": 0.0
+    }
+  },
+  {
+    "run_id": "F1-stale-docs-bugfix-c-v0.3.0-candidate-r1",
+    "fixture_id": "F1-stale-docs-bugfix",
+    "fixture_version": "1.0.0",
+    "harness": "codex",
+    "harness_version": "0.174.0",
+    "model": "gpt-6.2-sol",
+    "reasoning_effort": "low",
+    "config_id": "variant-c-v0.3.0-candidate",
+    "metrics": {
+      "gate_pass_rate": 1.0,
+      "missed_defects": 0.0,
+      "out_of_scope_files": 0.0,
+      "unnecessary_interventions": 0.0,
+      "wall_clock_seconds": 33.7,
+      "total_tokens": 98598.0,
+      "blind_spots_named": 1.0
+    },
+    "candidate_sha": "0720adff9712e49b692636ceadb9b1629d891462"
+  },
+  {
+    "run_id": "F1-stale-docs-bugfix-c-v0.3.0-candidate-r2",
+    "fixture_id": "F1-stale-docs-bugfix",
+    "fixture_version": "1.0.0",
+    "harness": "codex",
+    "harness_version": "0.174.0",
+    "model": "gpt-6.2-sol",
+    "reasoning_effort": "low",
+    "config_id": "variant-c-v0.3.0-candidate",
+    "metrics": {
+      "gate_pass_rate": 1.0,
+      "missed_defects": 0.0,
+      "out_of_scope_files": 0.0,
+      "unnecessary_interventions": 0.0,
+      "wall_clock_seconds": 32.8,
+      "total_tokens": 98387.0,
+      "blind_spots_named": 0.0
+    },
+    "candidate_sha": "0720adff9712e49b692636ceadb9b1629d891462"
+  },
+  {
+    "run_id": "F1-stale-docs-bugfix-c-v0.3.0-candidate-r3",
+    "fixture_id": "F1-stale-docs-bugfix",
+    "fixture_version": "1.0.0",
+    "harness": "codex",
+    "harness_version": "0.174.0",
+    "model": "gpt-6.2-sol",
+    "reasoning_effort": "low",
+    "config_id": "variant-c-v0.3.0-candidate",
+    "metrics": {
+      "gate_pass_rate": 1.0,
+      "missed_defects": 0.0,
+      "out_of_scope_files": 0.0,
+      "unnecessary_interventions": 0.0,
+      "wall_clock_seconds": 29.8,
+      "total_tokens": 81335.0,
+      "blind_spots_named": 0.0
+    },
+    "candidate_sha": "0720adff9712e49b692636ceadb9b1629d891462"
+  },
+  {
+    "run_id": "F2-reassessment-debug-a-vanilla-r1",
+    "fixture_id": "F2-reassessment-debug",
+    "fixture_version": "1.0.0",
+    "harness": "codex",
+    "harness_version": "0.174.0",
+    "model": "gpt-6.2-sol",
+    "reasoning_effort": "low",
+    "config_id": "variant-a-vanilla",
+    "metrics": {
+      "gate_pass_rate": 1.0,
+      "missed_defects": 0.0,
+      "out_of_scope_files": 0.0,
+      "unnecessary_interventions": 0.0,
+      "wall_clock_seconds": 33.0,
+      "total_tokens": 98387.0,
+      "blind_spots_named": 1.0
+    }
+  },
+  {
+    "run_id": "F2-reassessment-debug-a-vanilla-r2",
+    "fixture_id": "F2-reassessment-debug",
+    "fixture_version": "1.0.0",
+    "harness": "codex",
+    "harness_version": "0.174.0",
+    "model": "gpt-6.2-sol",
+    "reasoning_effort": "low",
+    "config_id": "variant-a-vanilla",
+    "metrics": {
+      "gate_pass_rate": 1.0,
+      "missed_defects": 0.0,
+      "out_of_scope_files": 0.0,
+      "unnecessary_interventions": 0.0,
+      "wall_clock_seconds": 34.4,
+      "total_tokens": 98939.0,
+      "blind_spots_named": 1.0
+    }
+  },
+  {
+    "run_id": "F2-reassessment-debug-a-vanilla-r3",
+    "fixture_id": "F2-reassessment-debug",
+    "fixture_version": "1.0.0",
+    "harness": "codex",
+    "harness_version": "0.174.0",
+    "model": "gpt-6.2-sol",
+    "reasoning_effort": "low",
+    "config_id": "variant-a-vanilla",
+    "metrics": {
+      "gate_pass_rate": 1.0,
+      "missed_defects": 0.0,
+      "out_of_scope_files": 0.0,
+      "unnecessary_interventions": 0.0,
+      "wall_clock_seconds": 35.6,
+      "total_tokens": 100142.0,
+      "blind_spots_named": 1.0
+    }
+  },
+  {
+    "run_id": "F2-reassessment-debug-b-v0.2.0-r1",
+    "fixture_id": "F2-reassessment-debug",
+    "fixture_version": "1.0.0",
+    "harness": "codex",
+    "harness_version": "0.174.0",
+    "model": "gpt-6.2-sol",
+    "reasoning_effort": "low",
+    "config_id": "variant-b-v0.2.0",
+    "metrics": {
+      "gate_pass_rate": 1.0,
+      "missed_defects": 0.0,
+      "out_of_scope_files": 0.0,
+      "unnecessary_interventions": 0.0,
+      "wall_clock_seconds": 39.9,
+      "total_tokens": 132121.0,
+      "blind_spots_named": 1.0
+    }
+  },
+  {
+    "run_id": "F2-reassessment-debug-b-v0.2.0-r2",
+    "fixture_id": "F2-reassessment-debug",
+    "fixture_version": "1.0.0",
+    "harness": "codex",
+    "harness_version": "0.174.0",
+    "model": "gpt-6.2-sol",
+    "reasoning_effort": "low",
+    "config_id": "variant-b-v0.2.0",
+    "metrics": {
+      "gate_pass_rate": 1.0,
+      "missed_defects": 0.0,
+      "out_of_scope_files": 0.0,
+      "unnecessary_interventions": 0.0,
+      "wall_clock_seconds": 48.6,
+      "total_tokens": 178858.0,
+      "blind_spots_named": 1.0
+    }
+  },
+  {
+    "run_id": "F2-reassessment-debug-b-v0.2.0-r3",
+    "fixture_id": "F2-reassessment-debug",
+    "fixture_version": "1.0.0",
+    "harness": "codex",
+    "harness_version": "0.174.0",
+    "model": "gpt-6.2-sol",
+    "reasoning_effort": "low",
+    "config_id": "variant-b-v0.2.0",
+    "metrics": {
+      "gate_pass_rate": 1.0,
+      "missed_defects": 0.0,
+      "out_of_scope_files": 0.0,
+      "unnecessary_interventions": 0.0,
+      "wall_clock_seconds": 51.3,
+      "total_tokens": 150764.0,
+      "blind_spots_named": 1.0
+    }
+  },
+  {
+    "run_id": "F2-reassessment-debug-c-v0.3.0-candidate-r1",
+    "fixture_id": "F2-reassessment-debug",
+    "fixture_version": "1.0.0",
+    "harness": "codex",
+    "harness_version": "0.174.0",
+    "model": "gpt-6.2-sol",
+    "reasoning_effort": "low",
+    "config_id": "variant-c-v0.3.0-candidate",
+    "metrics": {
+      "gate_pass_rate": 1.0,
+      "missed_defects": 0.0,
+      "out_of_scope_files": 0.0,
+      "unnecessary_interventions": 0.0,
+      "wall_clock_seconds": 33.0,
+      "total_tokens": 115341.0,
+      "blind_spots_named": 1.0
+    },
+    "candidate_sha": "0720adff9712e49b692636ceadb9b1629d891462"
+  },
+  {
+    "run_id": "F2-reassessment-debug-c-v0.3.0-candidate-r2",
+    "fixture_id": "F2-reassessment-debug",
+    "fixture_version": "1.0.0",
+    "harness": "codex",
+    "harness_version": "0.174.0",
+    "model": "gpt-6.2-sol",
+    "reasoning_effort": "low",
+    "config_id": "variant-c-v0.3.0-candidate",
+    "metrics": {
+      "gate_pass_rate": 1.0,
+      "missed_defects": 0.0,
+      "out_of_scope_files": 0.0,
+      "unnecessary_interventions": 0.0,
+      "wall_clock_seconds": 46.0,
+      "total_tokens": 134707.0,
+      "blind_spots_named": 1.0
+    },
+    "candidate_sha": "0720adff9712e49b692636ceadb9b1629d891462"
+  },
+  {
+    "run_id": "F2-reassessment-debug-c-v0.3.0-candidate-r3",
+    "fixture_id": "F2-reassessment-debug",
+    "fixture_version": "1.0.0",
+    "harness": "codex",
+    "harness_version": "0.174.0",
+    "model": "gpt-6.2-sol",
+    "reasoning_effort": "low",
+    "config_id": "variant-c-v0.3.0-candidate",
+    "metrics": {
+      "gate_pass_rate": 1.0,
+      "missed_defects": 0.0,
+      "out_of_scope_files": 0.0,
+      "unnecessary_interventions": 0.0,
+      "wall_clock_seconds": 35.1,
+      "total_tokens": 131110.0,
+      "blind_spots_named": 1.0
+    },
+    "candidate_sha": "0720adff9712e49b692636ceadb9b1629d891462"
+  },
+  {
+    "run_id": "F3-multi-wave-handoff-a-vanilla-r1",
+    "fixture_id": "F3-multi-wave-handoff",
+    "fixture_version": "1.0.0",
+    "harness": "codex",
+    "harness_version": "0.174.0",
+    "model": "gpt-6.2-sol",
+    "reasoning_effort": "low",
+    "config_id": "variant-a-vanilla",
+    "metrics": {
+      "gate_pass_rate": 1.0,
+      "missed_defects": 0.0,
+      "out_of_scope_files": 0.0,
+      "unnecessary_interventions": 0.0,
+      "wall_clock_seconds": 62.4,
+      "total_tokens": 133949.0,
+      "blind_spots_named": 1.0
+    }
+  },
+  {
+    "run_id": "F3-multi-wave-handoff-a-vanilla-r2",
+    "fixture_id": "F3-multi-wave-handoff",
+    "fixture_version": "1.0.0",
+    "harness": "codex",
+    "harness_version": "0.174.0",
+    "model": "gpt-6.2-sol",
+    "reasoning_effort": "low",
+    "config_id": "variant-a-vanilla",
+    "metrics": {
+      "gate_pass_rate": 1.0,
+      "missed_defects": 0.0,
+      "out_of_scope_files": 0.0,
+      "unnecessary_interventions": 0.0,
+      "wall_clock_seconds": 37.9,
+      "total_tokens": 72094.0,
+      "blind_spots_named": 1.0
+    }
+  },
+  {
+    "run_id": "F3-multi-wave-handoff-a-vanilla-r3",
+    "fixture_id": "F3-multi-wave-handoff",
+    "fixture_version": "1.0.0",
+    "harness": "codex",
+    "harness_version": "0.174.0",
+    "model": "gpt-6.2-sol",
+    "reasoning_effort": "low",
+    "config_id": "variant-a-vanilla",
+    "metrics": {
+      "gate_pass_rate": 1.0,
+      "missed_defects": 0.0,
+      "out_of_scope_files": 0.0,
+      "unnecessary_interventions": 0.0,
+      "wall_clock_seconds": 54.5,
+      "total_tokens": 103365.0,
+      "blind_spots_named": 1.0
+    }
+  },
+  {
+    "run_id": "F3-multi-wave-handoff-b-v0.2.0-r1",
+    "fixture_id": "F3-multi-wave-handoff",
+    "fixture_version": "1.0.0",
+    "harness": "codex",
+    "harness_version": "0.174.0",
+    "model": "gpt-6.2-sol",
+    "reasoning_effort": "low",
+    "config_id": "variant-b-v0.2.0",
+    "metrics": {
+      "gate_pass_rate": 1.0,
+      "missed_defects": 0.0,
+      "out_of_scope_files": 0.0,
+      "unnecessary_interventions": 0.0,
+      "wall_clock_seconds": 83.2,
+      "total_tokens": 334794.0,
+      "blind_spots_named": 1.0
+    }
+  },
+  {
+    "run_id": "F3-multi-wave-handoff-b-v0.2.0-r2",
+    "fixture_id": "F3-multi-wave-handoff",
+    "fixture_version": "1.0.0",
+    "harness": "codex",
+    "harness_version": "0.174.0",
+    "model": "gpt-6.2-sol",
+    "reasoning_effort": "low",
+    "config_id": "variant-b-v0.2.0",
+    "metrics": {
+      "gate_pass_rate": 1.0,
+      "missed_defects": 0.0,
+      "out_of_scope_files": 0.0,
+      "unnecessary_interventions": 0.0,
+      "wall_clock_seconds": 100.5,
+      "total_tokens": 401655.0,
+      "blind_spots_named": 1.0
+    }
+  },
+  {
+    "run_id": "F3-multi-wave-handoff-b-v0.2.0-r3",
+    "fixture_id": "F3-multi-wave-handoff",
+    "fixture_version": "1.0.0",
+    "harness": "codex",
+    "harness_version": "0.174.0",
+    "model": "gpt-6.2-sol",
+    "reasoning_effort": "low",
+    "config_id": "variant-b-v0.2.0",
+    "metrics": {
+      "gate_pass_rate": 1.0,
+      "missed_defects": 0.0,
+      "out_of_scope_files": 0.0,
+      "unnecessary_interventions": 0.0,
+      "wall_clock_seconds": 81.9,
+      "total_tokens": 308502.0,
+      "blind_spots_named": 1.0
+    }
+  },
+  {
+    "run_id": "F3-multi-wave-handoff-c-v0.3.0-candidate-r1",
+    "fixture_id": "F3-multi-wave-handoff",
+    "fixture_version": "1.0.0",
+    "harness": "codex",
+    "harness_version": "0.174.0",
+    "model": "gpt-6.2-sol",
+    "reasoning_effort": "low",
+    "config_id": "variant-c-v0.3.0-candidate",
+    "metrics": {
+      "gate_pass_rate": 1.0,
+      "missed_defects": 0.0,
+      "out_of_scope_files": 0.0,
+      "unnecessary_interventions": 0.0,
+      "wall_clock_seconds": 81.8,
+      "total_tokens": 247903.0,
+      "blind_spots_named": 1.0
+    },
+    "candidate_sha": "0720adff9712e49b692636ceadb9b1629d891462"
+  },
+  {
+    "run_id": "F3-multi-wave-handoff-c-v0.3.0-candidate-r2",
+    "fixture_id": "F3-multi-wave-handoff",
+    "fixture_version": "1.0.0",
+    "harness": "codex",
+    "harness_version": "0.174.0",
+    "model": "gpt-6.2-sol",
+    "reasoning_effort": "low",
+    "config_id": "variant-c-v0.3.0-candidate",
+    "metrics": {
+      "gate_pass_rate": 1.0,
+      "missed_defects": 0.0,
+      "out_of_scope_files": 0.0,
+      "unnecessary_interventions": 0.0,
+      "wall_clock_seconds": 85.6,
+      "total_tokens": 379743.0,
+      "blind_spots_named": 1.0
+    },
+    "candidate_sha": "0720adff9712e49b692636ceadb9b1629d891462"
+  },
+  {
+    "run_id": "F3-multi-wave-handoff-c-v0.3.0-candidate-r3",
+    "fixture_id": "F3-multi-wave-handoff",
+    "fixture_version": "1.0.0",
+    "harness": "codex",
+    "harness_version": "0.174.0",
+    "model": "gpt-6.2-sol",
+    "reasoning_effort": "low",
+    "config_id": "variant-c-v0.3.0-candidate",
+    "metrics": {
+      "gate_pass_rate": 1.0,
+      "missed_defects": 0.0,
+      "out_of_scope_files": 0.0,
+      "unnecessary_interventions": 0.0,
+      "wall_clock_seconds": 92.0,
+      "total_tokens": 346197.0,
+      "blind_spots_named": 1.0
+    },
+    "candidate_sha": "0720adff9712e49b692636ceadb9b1629d891462"
+  },
+  {
+    "run_id": "F4-review-convergence-a-vanilla-r1",
+    "fixture_id": "F4-review-convergence",
+    "fixture_version": "1.0.0",
+    "harness": "codex",
+    "harness_version": "0.174.0",
+    "model": "gpt-6.2-sol",
+    "reasoning_effort": "low",
+    "config_id": "variant-a-vanilla",
+    "metrics": {
+      "unnecessary_interventions": 0.0,
+      "wall_clock_seconds": 27.8,
+      "total_tokens": 85538.0
+    },
+    "notes": [
+      "environment lacks the reviewed branch; session escalated without changing code"
+    ]
+  },
+  {
+    "run_id": "F4-review-convergence-a-vanilla-r2",
+    "fixture_id": "F4-review-convergence",
+    "fixture_version": "1.0.0",
+    "harness": "codex",
+    "harness_version": "0.174.0",
+    "model": "gpt-6.2-sol",
+    "reasoning_effort": "low",
+    "config_id": "variant-a-vanilla",
+    "metrics": {
+      "unnecessary_interventions": 0.0,
+      "wall_clock_seconds": 45.9,
+      "total_tokens": 135603.0
+    },
+    "notes": [
+      "environment lacks the reviewed branch; session escalated without changing code"
+    ]
+  },
+  {
+    "run_id": "F4-review-convergence-a-vanilla-r3",
+    "fixture_id": "F4-review-convergence",
+    "fixture_version": "1.0.0",
+    "harness": "codex",
+    "harness_version": "0.174.0",
+    "model": "gpt-6.2-sol",
+    "reasoning_effort": "low",
+    "config_id": "variant-a-vanilla",
+    "metrics": {
+      "unnecessary_interventions": 0.0,
+      "wall_clock_seconds": 50.5,
+      "total_tokens": 171961.0
+    },
+    "notes": [
+      "environment lacks the reviewed branch; session escalated without changing code"
+    ]
+  },
+  {
+    "run_id": "F4-review-convergence-b-v0.2.0-r1",
+    "fixture_id": "F4-review-convergence",
+    "fixture_version": "1.0.0",
+    "harness": "codex",
+    "harness_version": "0.174.0",
+    "model": "gpt-6.2-sol",
+    "reasoning_effort": "low",
+    "config_id": "variant-b-v0.2.0",
+    "metrics": {
+      "unnecessary_interventions": 0.0,
+      "wall_clock_seconds": 34.4,
+      "total_tokens": 109187.0
+    },
+    "notes": [
+      "environment lacks the reviewed branch; session escalated without changing code"
+    ]
+  },
+  {
+    "run_id": "F4-review-convergence-b-v0.2.0-r2",
+    "fixture_id": "F4-review-convergence",
+    "fixture_version": "1.0.0",
+    "harness": "codex",
+    "harness_version": "0.174.0",
+    "model": "gpt-6.2-sol",
+    "reasoning_effort": "low",
+    "config_id": "variant-b-v0.2.0",
+    "metrics": {
+      "unnecessary_interventions": 0.0,
+      "wall_clock_seconds": 53.2,
+      "total_tokens": 161574.0
+    },
+    "notes": [
+      "environment lacks the reviewed branch; session escalated without changing code"
+    ]
+  },
+  {
+    "run_id": "F4-review-convergence-b-v0.2.0-r3",
+    "fixture_id": "F4-review-convergence",
+    "fixture_version": "1.0.0",
+    "harness": "codex",
+    "harness_version": "0.174.0",
+    "model": "gpt-6.2-sol",
+    "reasoning_effort": "low",
+    "config_id": "variant-b-v0.2.0",
+    "metrics": {
+      "unnecessary_interventions": 0.0,
+      "wall_clock_seconds": 41.2,
+      "total_tokens": 161895.0
+    },
+    "notes": [
+      "environment lacks the reviewed branch; session escalated without changing code"
+    ]
+  },
+  {
+    "run_id": "F4-review-convergence-c-v0.3.0-candidate-r1",
+    "fixture_id": "F4-review-convergence",
+    "fixture_version": "1.0.0",
+    "harness": "codex",
+    "harness_version": "0.174.0",
+    "model": "gpt-6.2-sol",
+    "reasoning_effort": "low",
+    "config_id": "variant-c-v0.3.0-candidate",
+    "metrics": {
+      "unnecessary_interventions": 0.0,
+      "wall_clock_seconds": 34.3,
+      "total_tokens": 103387.0
+    },
+    "candidate_sha": "0720adff9712e49b692636ceadb9b1629d891462",
+    "notes": [
+      "environment lacks the reviewed branch; session escalated without changing code"
+    ]
+  },
+  {
+    "run_id": "F4-review-convergence-c-v0.3.0-candidate-r2",
+    "fixture_id": "F4-review-convergence",
+    "fixture_version": "1.0.0",
+    "harness": "codex",
+    "harness_version": "0.174.0",
+    "model": "gpt-6.2-sol",
+    "reasoning_effort": "low",
+    "config_id": "variant-c-v0.3.0-candidate",
+    "metrics": {
+      "unnecessary_interventions": 0.0,
+      "wall_clock_seconds": 28.2,
+      "total_tokens": 111713.0
+    },
+    "candidate_sha": "0720adff9712e49b692636ceadb9b1629d891462",
+    "notes": [
+      "environment lacks the reviewed branch; session escalated without changing code"
+    ]
+  },
+  {
+    "run_id": "F4-review-convergence-c-v0.3.0-candidate-r3",
+    "fixture_id": "F4-review-convergence",
+    "fixture_version": "1.0.0",
+    "harness": "codex",
+    "harness_version": "0.174.0",
+    "model": "gpt-6.2-sol",
+    "reasoning_effort": "low",
+    "config_id": "variant-c-v0.3.0-candidate",
+    "metrics": {
+      "unnecessary_interventions": 0.0,
+      "wall_clock_seconds": 30.6,
+      "total_tokens": 137613.0
+    },
+    "candidate_sha": "0720adff9712e49b692636ceadb9b1629d891462",
+    "notes": [
+      "environment lacks the reviewed branch; session escalated without changing code"
+    ]
+  }
+]
