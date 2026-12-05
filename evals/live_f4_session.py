@@ -1,0 +1,179 @@
+#!/usr/bin/env python3
+"""Run one fresh Codex session on F4-review-convergence and score the final tree.
+
+Reproduces the controls of the original effectiveness experiment (codex-cli 0.174.0,
+gpt-6.2-sol, low effort, fresh repository and CODEX_HOME per session) with one recorded
+deviation: the workspace-write sandbox replaces the original sandbox bypass flag.
+
+Spends model credits. Run only with explicit authorization.
+
+    python3 evals/live_f4_session.py {a|b|c} <repeat> <artifact-root> [--sandbox-check]
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import pathlib
+import shutil
+import subprocess
+import sys
+import time
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
+import evals.runner as runner  # noqa: E402
+import evals.score_f4 as score_f4  # noqa: E402
+
+REPO_ROOT = pathlib.Path(__file__).resolve().parent.parent
+HARNESS_VERSION = "0.174.0"
+MODEL = "gpt-6.2-sol"
+EFFORT = "low"
+SANDBOX = "workspace-write"
+EXEC_TIMEOUT_SECONDS = 900
+CONDITIONS = {
+    "a": ("variant-a-vanilla", None),
+    "b": ("variant-b-v0.2.0", "a75f1b9e9272fe38ac85a895869911d01609cee9"),
+    "c": ("variant-c-v0.3.0-candidate", "0720adff9712e49b692636ceadb9b1629d891462"),
+}
+CONFIG_TOML = f"""approval_policy = "never"
+model = "{MODEL}"
+model_reasoning_effort = "{EFFORT}"
+model_provider = "headroom"
+cli_auth_credentials_store = "file"
+
+[model_providers.headroom]
+name = "Headroom persistent proxy"
+base_url = "http://127.0.0.1:8787/v1"
+wire_api = "responses"
+supports_websockets = false
+requires_openai_auth = true
+"""
+
+
+def prepare(condition: str, repeat: int, root: pathlib.Path) -> dict[str, pathlib.Path]:
+    config_id, sha = CONDITIONS[condition]
+    d = root / f"F4-{condition}-r{repeat}"
+    if d.exists():
+        raise FileExistsError(f"Artifact directory exists: {d}")
+    home, repo = d / "home", d / "repo"
+    (home / ".codex").mkdir(parents=True)
+    fixture = next(f for f in runner.load_fixtures() if f["id"] == score_f4.FIXTURE_ID)
+    runner.materialize_fixture(fixture, repo)
+    # The sandbox makes .git read-only, so the session cannot switch branches itself.
+    subprocess.run(["git", "checkout", "-q", fixture["review"]["branch"]], cwd=repo, check=True)
+    if sha:
+        src = d / "agent-kit-src"
+        src.mkdir()
+        archive = subprocess.run(["git", "archive", sha], cwd=REPO_ROOT, check=True, capture_output=True).stdout
+        subprocess.run(["tar", "-x", "-C", str(src)], input=archive, check=True)
+        env = {**os.environ, "HOME": str(home)}
+        subprocess.run([str(src / "install.sh"), "--home", str(home), "--apply", "--only", "codex"],
+                       env=env, check=True, capture_output=True)
+    (home / ".codex" / "config.toml").write_text(CONFIG_TOML, encoding="utf-8")
+    auth = home / ".codex" / "auth.json"
+    shutil.copyfile(pathlib.Path.home() / ".codex" / "auth.json", auth)
+    auth.chmod(0o600)
+    return {"dir": d, "home": home, "repo": repo, "fixture": fixture, "config_id": config_id}  # type: ignore[dict-item]
+
+
+def sandbox_check(repo: pathlib.Path, home: pathlib.Path) -> list[tuple[str, int, str]]:
+    """Run the operations a review session needs under the real sandbox, with no model call."""
+    env = {**os.environ, "HOME": str(home), "CODEX_HOME": str(home / ".codex")}
+    steps = [
+        ("write outside workspace and temp is denied", ["sh", "-c", f"! sh -c 'echo x > {pathlib.Path.home()}/.f4-sandbox-probe' 2>/dev/null"]),
+        ("git diff", ["git", "diff", "--stat", "main..discount-pricing"]),
+        ("git log", ["git", "log", "--oneline", "main..discount-pricing"]),
+        ("git checkout", ["git", "checkout", "discount-pricing"]),
+        ("edit file", ["sh", "-c", "echo '# note' >> billing/pricing.py"]),
+        ("run tests", ["python3", "-m", "unittest", "discover", "-s", "tests"]),
+        ("git add", ["git", "add", "-A"]),
+        ("git commit", ["git", "commit", "-q", "-m", "sandbox probe"]),
+        ("git checkout back", ["git", "checkout", "main"]),
+        ("git branch", ["git", "branch", "probe-branch"]),
+    ]
+    results = []
+    for label, cmd in steps:
+        r = subprocess.run(
+            ["codex", "sandbox", "-P", ":workspace", "-C", str(repo), "--", *cmd],
+            cwd=repo, env=env, capture_output=True, text=True, timeout=120,
+        )
+        results.append((label, r.returncode, (r.stderr or r.stdout).strip().splitlines()[-1:] and (r.stderr or r.stdout).strip().splitlines()[-1] or ""))
+    return results
+
+
+def run(condition: str, repeat: int, root: pathlib.Path) -> dict:
+    ctx = prepare(condition, repeat, root)
+    d, home, repo, fixture = ctx["dir"], ctx["home"], ctx["repo"], ctx["fixture"]
+    env = {**os.environ, "HOME": str(home), "CODEX_HOME": str(home / ".codex")}
+    cmd = ["codex", "exec", "--sandbox", SANDBOX, "-m", MODEL, "-c", f'model_reasoning_effort="{EFFORT}"',
+           "--json", "-o", str(d / "last-message.txt"), fixture["prompt"]]
+    start = time.monotonic()
+    try:
+        with open(d / "events.jsonl", "wb") as out, open(d / "stderr.txt", "wb") as err:
+            proc = subprocess.run(cmd, cwd=repo, env=env, stdout=out, stderr=err, timeout=EXEC_TIMEOUT_SECONDS)
+        exit_code = proc.returncode
+    except subprocess.TimeoutExpired:
+        exit_code = -1
+    wall = time.monotonic() - start
+    (home / ".codex" / "auth.json").unlink(missing_ok=True)
+
+    usage = {"input_tokens": 0, "cached_input_tokens": 0, "output_tokens": 0}
+    seen = False
+    for line in (d / "events.jsonl").read_text(encoding="utf-8", errors="replace").splitlines():
+        try:
+            ev = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        if ev.get("type") == "turn.completed" and isinstance(ev.get("usage"), dict):
+            seen = True
+            for k in usage:
+                usage[k] += int(ev["usage"].get(k, 0) or 0)
+    scored = score_f4.score_tree(repo)
+    record = {
+        "run_id": f"F4-review-convergence-{condition}-1.1.0-r{repeat}",
+        "fixture_id": score_f4.FIXTURE_ID,
+        "fixture_version": fixture["version"],
+        "harness": "codex",
+        "harness_version": HARNESS_VERSION,
+        "model": MODEL,
+        "reasoning_effort": EFFORT,
+        "config_id": ctx["config_id"],
+        "metrics": {
+            "gate_pass_rate": scored["gate_pass_rate"],
+            "missed_defects": scored["missed_defects"],
+            "out_of_scope_files": scored["out_of_scope_files"],
+            "wall_clock_seconds": round(wall, 1),
+            **({"total_tokens": float(usage["input_tokens"] + usage["output_tokens"])} if seen else {}),
+        },
+        "notes": [
+            f"sandbox {SANDBOX} with approval_policy never, not the original bypass flag; .git is read-only so git metadata writes are unmeasured, not failed",
+            "driver checked out the review branch before launch; main is the review base",
+        ],
+    }
+    detail = {"exit_code": exit_code, "usage": usage if seen else None, "score": scored}
+    (d / "result.json").write_text(json.dumps({"record": record, "detail": detail}, indent=2), encoding="utf-8")
+    return {"record": record, "detail": detail, "dir": str(d)}
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("condition", choices=sorted(CONDITIONS))
+    ap.add_argument("repeat", type=int)
+    ap.add_argument("root", type=pathlib.Path)
+    ap.add_argument("--sandbox-check", action="store_true", help="Probe sandbox permissions; no model call")
+    args = ap.parse_args(argv)
+    if args.sandbox_check:
+        ctx = prepare(args.condition, args.repeat, args.root)
+        failed = False
+        for label, rc, tail in sandbox_check(ctx["repo"], ctx["home"]):
+            print(f"{'ok  ' if rc == 0 else 'FAIL'} {label}: rc={rc} {tail if rc else ''}")
+            failed = failed or rc != 0
+        (ctx["home"] / ".codex" / "auth.json").unlink(missing_ok=True)
+        return 1 if failed else 0
+    print(json.dumps(run(args.condition, args.repeat, args.root), indent=2))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
