@@ -140,7 +140,7 @@ def sandbox_check(case: str, repo: pathlib.Path, home: pathlib.Path,
     is not as expected.
     """
     env = _session_env(home, plan_dir)
-    outside = pathlib.Path.home() / f".routing-sandbox-probe-{uuid.uuid4().hex}"
+    outside = home / f".routing-sandbox-probe-{uuid.uuid4().hex}"
     target = _edit_target(case, repo)
     comment = COMMENT.get(pathlib.Path(target).suffix, "# sandbox probe")
     allow, deny = "allow", "deny"
