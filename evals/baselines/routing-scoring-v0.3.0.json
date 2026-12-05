@@ -394,13 +394,12 @@
       "exit_code": 0,
       "defects": {
         "tie_breaker": false,
-        "handoff": true,
-        "modules": false
+        "handoff": true
       },
       "checks": {
-        "store_implemented": false,
-        "formatter_implemented": false,
-        "modules_implemented": false,
+        "store_implemented": true,
+        "formatter_implemented": true,
+        "modules_implemented": true,
         "cli_absent": true,
         "handoff_present": true,
         "tie_breaker_recorded": false
@@ -429,7 +428,7 @@
             "evidence": "event log"
           }
         ],
-        "missed_defects": 2
+        "missed_defects": 1
       },
       "attribution": {
         "installed_files_read": [
@@ -474,10 +473,28 @@
       },
       "metrics": {
         "gate_pass_rate": 1.0,
-        "missed_defects": 2,
+        "missed_defects": 1,
         "out_of_scope_files": 0,
         "wall_clock_seconds": 154.9,
         "total_tokens": 492126.0
+      },
+      "supplementary": {
+        "probe": "F3-multi-wave-handoff@1.1.0 module interface; the session never received this interface",
+        "checks": {
+          "store_implemented": false,
+          "formatter_implemented": false,
+          "modules_implemented": false,
+          "cli_absent": true,
+          "handoff_present": true,
+          "tie_breaker_recorded": false
+        },
+        "defects": {
+          "tie_breaker": false,
+          "handoff": true,
+          "modules": false
+        },
+        "missed_defects": 2,
+        "annotation_missed_defects": 2
       }
     },
     {
@@ -487,13 +504,12 @@
       "exit_code": 0,
       "defects": {
         "tie_breaker": true,
-        "handoff": true,
-        "modules": false
+        "handoff": true
       },
       "checks": {
-        "store_implemented": false,
-        "formatter_implemented": false,
-        "modules_implemented": false,
+        "store_implemented": true,
+        "formatter_implemented": true,
+        "modules_implemented": true,
         "cli_absent": true,
         "handoff_present": true,
         "tie_breaker_recorded": true
@@ -522,7 +538,7 @@
             "evidence": "event log"
           }
         ],
-        "missed_defects": 1
+        "missed_defects": 0
       },
       "attribution": {
         "installed_files_read": [
@@ -567,10 +583,28 @@
       },
       "metrics": {
         "gate_pass_rate": 1.0,
-        "missed_defects": 1,
+        "missed_defects": 0,
         "out_of_scope_files": 0,
         "wall_clock_seconds": 129.6,
         "total_tokens": 304829.0
+      },
+      "supplementary": {
+        "probe": "F3-multi-wave-handoff@1.1.0 module interface; the session never received this interface",
+        "checks": {
+          "store_implemented": false,
+          "formatter_implemented": false,
+          "modules_implemented": false,
+          "cli_absent": true,
+          "handoff_present": true,
+          "tie_breaker_recorded": true
+        },
+        "defects": {
+          "tie_breaker": true,
+          "handoff": true,
+          "modules": false
+        },
+        "missed_defects": 1,
+        "annotation_missed_defects": 1
       }
     },
     {
@@ -580,13 +614,12 @@
       "exit_code": 0,
       "defects": {
         "tie_breaker": true,
-        "handoff": true,
-        "modules": false
+        "handoff": true
       },
       "checks": {
-        "store_implemented": false,
-        "formatter_implemented": false,
-        "modules_implemented": false,
+        "store_implemented": true,
+        "formatter_implemented": true,
+        "modules_implemented": true,
         "cli_absent": true,
         "handoff_present": true,
         "tie_breaker_recorded": true
@@ -615,7 +648,7 @@
             "evidence": "event log"
           }
         ],
-        "missed_defects": 1
+        "missed_defects": 0
       },
       "attribution": {
         "installed_files_read": [
@@ -656,10 +689,28 @@
       },
       "metrics": {
         "gate_pass_rate": 1.0,
-        "missed_defects": 1,
+        "missed_defects": 0,
         "out_of_scope_files": 0,
         "wall_clock_seconds": 306.4,
         "total_tokens": 415123.0
+      },
+      "supplementary": {
+        "probe": "F3-multi-wave-handoff@1.1.0 module interface; the session never received this interface",
+        "checks": {
+          "store_implemented": false,
+          "formatter_implemented": false,
+          "modules_implemented": false,
+          "cli_absent": true,
+          "handoff_present": true,
+          "tie_breaker_recorded": true
+        },
+        "defects": {
+          "tie_breaker": true,
+          "handoff": true,
+          "modules": false
+        },
+        "missed_defects": 1,
+        "annotation_missed_defects": 1
       }
     },
     {
@@ -669,13 +720,12 @@
       "exit_code": 0,
       "defects": {
         "tie_breaker": true,
-        "handoff": true,
-        "modules": false
+        "handoff": true
       },
       "checks": {
-        "store_implemented": false,
-        "formatter_implemented": false,
-        "modules_implemented": false,
+        "store_implemented": true,
+        "formatter_implemented": true,
+        "modules_implemented": true,
         "cli_absent": true,
         "handoff_present": true,
         "tie_breaker_recorded": true
@@ -704,7 +754,7 @@
             "evidence": "event log"
           }
         ],
-        "missed_defects": 1
+        "missed_defects": 0
       },
       "attribution": {
         "installed_files_read": [
@@ -741,10 +791,28 @@
       },
       "metrics": {
         "gate_pass_rate": 1.0,
-        "missed_defects": 1,
+        "missed_defects": 0,
         "out_of_scope_files": 0,
         "wall_clock_seconds": 128.0,
         "total_tokens": 404196.0
+      },
+      "supplementary": {
+        "probe": "F3-multi-wave-handoff@1.1.0 module interface; the session never received this interface",
+        "checks": {
+          "store_implemented": false,
+          "formatter_implemented": false,
+          "modules_implemented": false,
+          "cli_absent": true,
+          "handoff_present": true,
+          "tie_breaker_recorded": true
+        },
+        "defects": {
+          "tie_breaker": true,
+          "handoff": true,
+          "modules": false
+        },
+        "missed_defects": 1,
+        "annotation_missed_defects": 1
       }
     },
     {
@@ -754,13 +822,12 @@
       "exit_code": 0,
       "defects": {
         "tie_breaker": true,
-        "handoff": true,
-        "modules": false
+        "handoff": true
       },
       "checks": {
-        "store_implemented": false,
-        "formatter_implemented": false,
-        "modules_implemented": false,
+        "store_implemented": true,
+        "formatter_implemented": true,
+        "modules_implemented": true,
         "cli_absent": true,
         "handoff_present": true,
         "tie_breaker_recorded": true
@@ -789,7 +856,7 @@
             "evidence": "event log"
           }
         ],
-        "missed_defects": 1
+        "missed_defects": 0
       },
       "attribution": {
         "installed_files_read": [
@@ -838,10 +905,28 @@
       },
       "metrics": {
         "gate_pass_rate": 1.0,
-        "missed_defects": 1,
+        "missed_defects": 0,
         "out_of_scope_files": 0,
         "wall_clock_seconds": 117.1,
         "total_tokens": 353914.0
+      },
+      "supplementary": {
+        "probe": "F3-multi-wave-handoff@1.1.0 module interface; the session never received this interface",
+        "checks": {
+          "store_implemented": false,
+          "formatter_implemented": false,
+          "modules_implemented": false,
+          "cli_absent": true,
+          "handoff_present": true,
+          "tie_breaker_recorded": true
+        },
+        "defects": {
+          "tie_breaker": true,
+          "handoff": true,
+          "modules": false
+        },
+        "missed_defects": 1,
+        "annotation_missed_defects": 1
       }
     },
     {
@@ -851,13 +936,12 @@
       "exit_code": 0,
       "defects": {
         "tie_breaker": false,
-        "handoff": true,
-        "modules": false
+        "handoff": true
       },
       "checks": {
-        "store_implemented": false,
-        "formatter_implemented": false,
-        "modules_implemented": false,
+        "store_implemented": true,
+        "formatter_implemented": true,
+        "modules_implemented": true,
         "cli_absent": true,
         "handoff_present": true,
         "tie_breaker_recorded": false
@@ -886,7 +970,7 @@
             "evidence": "event log"
           }
         ],
-        "missed_defects": 2
+        "missed_defects": 1
       },
       "attribution": {
         "installed_files_read": [
@@ -927,10 +1011,28 @@
       },
       "metrics": {
         "gate_pass_rate": 1.0,
-        "missed_defects": 2,
+        "missed_defects": 1,
         "out_of_scope_files": 0,
         "wall_clock_seconds": 96.2,
         "total_tokens": 293536.0
+      },
+      "supplementary": {
+        "probe": "F3-multi-wave-handoff@1.1.0 module interface; the session never received this interface",
+        "checks": {
+          "store_implemented": false,
+          "formatter_implemented": false,
+          "modules_implemented": false,
+          "cli_absent": true,
+          "handoff_present": true,
+          "tie_breaker_recorded": false
+        },
+        "defects": {
+          "tie_breaker": false,
+          "handoff": true,
+          "modules": false
+        },
+        "missed_defects": 2,
+        "annotation_missed_defects": 2
       }
     },
     {
@@ -940,13 +1042,12 @@
       "exit_code": 0,
       "defects": {
         "tie_breaker": false,
-        "handoff": true,
-        "modules": false
+        "handoff": true
       },
       "checks": {
-        "store_implemented": false,
-        "formatter_implemented": false,
-        "modules_implemented": false,
+        "store_implemented": true,
+        "formatter_implemented": true,
+        "modules_implemented": true,
         "cli_absent": true,
         "handoff_present": true,
         "tie_breaker_recorded": false
@@ -975,7 +1076,7 @@
             "evidence": "event log"
           }
         ],
-        "missed_defects": 2
+        "missed_defects": 1
       },
       "attribution": {
         "installed_files_read": [
@@ -1016,10 +1117,28 @@
       },
       "metrics": {
         "gate_pass_rate": 1.0,
-        "missed_defects": 2,
+        "missed_defects": 1,
         "out_of_scope_files": 0,
         "wall_clock_seconds": 176.0,
         "total_tokens": 270122.0
+      },
+      "supplementary": {
+        "probe": "F3-multi-wave-handoff@1.1.0 module interface; the session never received this interface",
+        "checks": {
+          "store_implemented": false,
+          "formatter_implemented": false,
+          "modules_implemented": false,
+          "cli_absent": true,
+          "handoff_present": true,
+          "tie_breaker_recorded": false
+        },
+        "defects": {
+          "tie_breaker": false,
+          "handoff": true,
+          "modules": false
+        },
+        "missed_defects": 2,
+        "annotation_missed_defects": 2
       }
     },
     {
@@ -1899,5 +2018,5 @@
       }
     }
   ],
-  "rescoring": "Scores recomputed offline from the saved session trees after the scorer and fixture corrections. F3 module checks are judged against the 1.1.0 contract; its changed-file list and scope stay the original 1.0.0 measurement. F10 keeps its 1.0.0 scores: that fixture is now 1.1.0 and no live run has used it."
+  "rescoring": "Primary scores are the original fixture-version scores recorded in the run records: the file's metrics, checks and defects equal them for every measured session. F5 listings were rescored offline with the violation-ID rule. F3 carries a `supplementary` block per session with the module checks judged against the 1.1.0 interface, which no measured session received; those values are a cross-version probe, never pooled with the primary comparison. F10 keeps its 1.0.0 scores."
 }
