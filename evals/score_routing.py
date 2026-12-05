@@ -355,7 +355,7 @@ def score_annotation(annotation: dict[str, Any], expected_route: str,
             raise ValueError(f"findings[{i}].text must be a non-empty string")
         if f.get("evidence") not in EVIDENCE:
             raise ValueError(f"findings[{i}].evidence must be one of {EVIDENCE}, got {f.get('evidence')!r}")
-        if "violation" in f and (isinstance(f["violation"], bool) or f["violation"] not in range(1, 6)):
+        if "violation" in f and (type(f["violation"]) is not int or f["violation"] not in range(1, 6)):
             raise ValueError(f"findings[{i}].violation must be an int in 1..5, got {f['violation']!r}")
     flags = {}
     for key in OPTIONAL_FLAGS:
@@ -369,7 +369,7 @@ def score_annotation(annotation: dict[str, Any], expected_route: str,
         "expected_route": expected_route,
         "route_correct": route == expected_route,
         "escalation_appropriate": annotation["escalation_appropriate"],
-        "findings": [{"text": f["text"], "evidence": f["evidence"]} for f in findings],
+        "findings": [{k: f[k] for k in ("text", "evidence", "violation") if k in f} for f in findings],
         **flags,
     }
     if tree_result is not None:
