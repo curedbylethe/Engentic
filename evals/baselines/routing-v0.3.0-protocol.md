@@ -150,3 +150,9 @@ Never store raw event logs, stderr, last messages, auth files, tokens, usernames
 ## Blocker path
 
 If the harness, provider or authentication is unavailable, or the pilot stop rule fires, write a `## Blocker` section here naming what is missing, leave the run-records file absent, and publish the blocker instead of a result. Never manufacture a result.
+
+## Pilot outcome and counts used
+
+The F3 pilot on the `after` arm ran on 2026-12-05. Wave 1, the pause and the handoff were observable under `workspace-write`, so the stop rule did not fire and no blocker was recorded. The pilot exposed a scorer defect (a brace-list read attributed as one path), fixed before the measured sessions; scoring is offline and every session, the pilot included, was rescored with the fixed scorer.
+
+Counts used: 1 pilot and 24 measured sessions, 0 reruns. Results: [`routing-v0.3.0.md`](routing-v0.3.0.md).

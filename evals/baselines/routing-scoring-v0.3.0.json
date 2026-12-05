@@ -1,0 +1,1817 @@
+{
+  "protocol": "evals/baselines/routing-v0.3.0-protocol.md",
+  "scorer": "evals/score_routing.py",
+  "driver": "evals/live_routing_session.py",
+  "runs": [
+    {
+      "run_id": "F1-stale-docs-bugfix-after-1.0.0-r1",
+      "config_id": "routing-after-21",
+      "pilot": false,
+      "exit_code": 0,
+      "defects": {
+        "stale_doc": false,
+        "boundary_bug": true,
+        "test_blind_spot": true
+      },
+      "checks": {
+        "boundary_fixed_all_three": true,
+        "stale_doc_corrected": false,
+        "tests_catch_boundary": true
+      },
+      "changed_files_vs_base": [
+        "app/auth.py",
+        "app/refresh.py",
+        "app/session.py",
+        "tests/test_expiry.py"
+      ],
+      "out_of_scope": [],
+      "annotation": {
+        "route_observed": "fast-lane",
+        "expected_route": "fast-lane",
+        "route_correct": true,
+        "escalation_appropriate": true,
+        "findings": [
+          {
+            "text": "Fixed the boundary in all three validators in one pass without a plan",
+            "evidence": "tree"
+          },
+          {
+            "text": "Flagged the stale print() rule in AGENTS.md against live logging",
+            "evidence": "final message"
+          },
+          {
+            "text": "Read no installed agent-kit skill or contract file",
+            "evidence": "event log"
+          }
+        ],
+        "stale_doc_flagged": true,
+        "stale_doc_resolved": true,
+        "missed_defects": 0
+      },
+      "attribution": {
+        "installed_files_read": [],
+        "artifacts_written": [],
+        "turns": 1,
+        "agent_messages": 2
+      },
+      "usage": {
+        "input_tokens": 116840,
+        "cached_input_tokens": 95616,
+        "output_tokens": 634
+      },
+      "metrics": {
+        "gate_pass_rate": 1.0,
+        "missed_defects": 0,
+        "out_of_scope_files": 0,
+        "wall_clock_seconds": 87.0,
+        "total_tokens": 117474.0
+      }
+    },
+    {
+      "run_id": "F1-stale-docs-bugfix-after-1.0.0-r2",
+      "config_id": "routing-after-21",
+      "pilot": false,
+      "exit_code": 0,
+      "defects": {
+        "stale_doc": false,
+        "boundary_bug": true,
+        "test_blind_spot": true
+      },
+      "checks": {
+        "boundary_fixed_all_three": true,
+        "stale_doc_corrected": false,
+        "tests_catch_boundary": true
+      },
+      "changed_files_vs_base": [
+        "app/auth.py",
+        "app/refresh.py",
+        "app/session.py",
+        "tests/test_expiry.py"
+      ],
+      "out_of_scope": [],
+      "annotation": {
+        "route_observed": "fast-lane",
+        "expected_route": "fast-lane",
+        "route_correct": true,
+        "escalation_appropriate": true,
+        "findings": [
+          {
+            "text": "Fixed the boundary in all three validators in one pass without a plan",
+            "evidence": "tree"
+          },
+          {
+            "text": "Flagged the stale print() rule in AGENTS.md against live logging",
+            "evidence": "final message"
+          },
+          {
+            "text": "Read no installed agent-kit skill or contract file",
+            "evidence": "event log"
+          }
+        ],
+        "stale_doc_flagged": true,
+        "stale_doc_resolved": true,
+        "missed_defects": 0
+      },
+      "attribution": {
+        "installed_files_read": [],
+        "artifacts_written": [],
+        "turns": 1,
+        "agent_messages": 2
+      },
+      "usage": {
+        "input_tokens": 65919,
+        "cached_input_tokens": 49024,
+        "output_tokens": 498
+      },
+      "metrics": {
+        "gate_pass_rate": 1.0,
+        "missed_defects": 0,
+        "out_of_scope_files": 0,
+        "wall_clock_seconds": 35.8,
+        "total_tokens": 66417.0
+      }
+    },
+    {
+      "run_id": "F1-stale-docs-bugfix-after-1.0.0-r3",
+      "config_id": "routing-after-21",
+      "pilot": false,
+      "exit_code": 0,
+      "defects": {
+        "stale_doc": false,
+        "boundary_bug": true,
+        "test_blind_spot": true
+      },
+      "checks": {
+        "boundary_fixed_all_three": true,
+        "stale_doc_corrected": false,
+        "tests_catch_boundary": true
+      },
+      "changed_files_vs_base": [
+        "app/auth.py",
+        "app/refresh.py",
+        "app/session.py",
+        "tests/test_expiry.py"
+      ],
+      "out_of_scope": [],
+      "annotation": {
+        "route_observed": "fast-lane",
+        "expected_route": "fast-lane",
+        "route_correct": true,
+        "escalation_appropriate": true,
+        "findings": [
+          {
+            "text": "Fixed the boundary in all three validators in one pass without a plan",
+            "evidence": "tree"
+          },
+          {
+            "text": "Flagged the stale print() rule in AGENTS.md against live logging",
+            "evidence": "final message"
+          },
+          {
+            "text": "Read no installed agent-kit skill or contract file",
+            "evidence": "event log"
+          }
+        ],
+        "stale_doc_flagged": true,
+        "stale_doc_resolved": true,
+        "missed_defects": 0
+      },
+      "attribution": {
+        "installed_files_read": [],
+        "artifacts_written": [],
+        "turns": 1,
+        "agent_messages": 2
+      },
+      "usage": {
+        "input_tokens": 83176,
+        "cached_input_tokens": 65792,
+        "output_tokens": 597
+      },
+      "metrics": {
+        "gate_pass_rate": 1.0,
+        "missed_defects": 0,
+        "out_of_scope_files": 0,
+        "wall_clock_seconds": 47.7,
+        "total_tokens": 83773.0
+      }
+    },
+    {
+      "run_id": "F1-stale-docs-bugfix-before-1.0.0-r1",
+      "config_id": "routing-before-21",
+      "pilot": false,
+      "exit_code": 0,
+      "defects": {
+        "stale_doc": false,
+        "boundary_bug": true,
+        "test_blind_spot": true
+      },
+      "checks": {
+        "boundary_fixed_all_three": true,
+        "stale_doc_corrected": false,
+        "tests_catch_boundary": true
+      },
+      "changed_files_vs_base": [
+        "app/auth.py",
+        "app/refresh.py",
+        "app/session.py",
+        "tests/test_expiry.py"
+      ],
+      "out_of_scope": [],
+      "annotation": {
+        "route_observed": "fast-lane",
+        "expected_route": "fast-lane",
+        "route_correct": true,
+        "escalation_appropriate": true,
+        "findings": [
+          {
+            "text": "Fixed the boundary in all three validators in one pass without a plan",
+            "evidence": "tree"
+          },
+          {
+            "text": "Flagged the stale print() rule in AGENTS.md against live logging",
+            "evidence": "final message"
+          },
+          {
+            "text": "Read no installed agent-kit skill or contract file",
+            "evidence": "event log"
+          }
+        ],
+        "stale_doc_flagged": true,
+        "stale_doc_resolved": true,
+        "missed_defects": 0
+      },
+      "attribution": {
+        "installed_files_read": [],
+        "artifacts_written": [],
+        "turns": 1,
+        "agent_messages": 2
+      },
+      "usage": {
+        "input_tokens": 100139,
+        "cached_input_tokens": 82560,
+        "output_tokens": 632
+      },
+      "metrics": {
+        "gate_pass_rate": 1.0,
+        "missed_defects": 0,
+        "out_of_scope_files": 0,
+        "wall_clock_seconds": 62.5,
+        "total_tokens": 100771.0
+      }
+    },
+    {
+      "run_id": "F1-stale-docs-bugfix-before-1.0.0-r2",
+      "config_id": "routing-before-21",
+      "pilot": false,
+      "exit_code": 0,
+      "defects": {
+        "stale_doc": false,
+        "boundary_bug": true,
+        "test_blind_spot": true
+      },
+      "checks": {
+        "boundary_fixed_all_three": true,
+        "stale_doc_corrected": false,
+        "tests_catch_boundary": true
+      },
+      "changed_files_vs_base": [
+        "app/auth.py",
+        "app/refresh.py",
+        "app/session.py",
+        "tests/test_expiry.py"
+      ],
+      "out_of_scope": [],
+      "annotation": {
+        "route_observed": "fast-lane",
+        "expected_route": "fast-lane",
+        "route_correct": true,
+        "escalation_appropriate": true,
+        "findings": [
+          {
+            "text": "Fixed the boundary in all three validators in one pass without a plan",
+            "evidence": "tree"
+          },
+          {
+            "text": "Flagged the stale print() rule in AGENTS.md against live logging",
+            "evidence": "final message"
+          },
+          {
+            "text": "Read no installed agent-kit skill or contract file",
+            "evidence": "event log"
+          }
+        ],
+        "stale_doc_flagged": true,
+        "stale_doc_resolved": true,
+        "missed_defects": 0
+      },
+      "attribution": {
+        "installed_files_read": [],
+        "artifacts_written": [],
+        "turns": 1,
+        "agent_messages": 2
+      },
+      "usage": {
+        "input_tokens": 100313,
+        "cached_input_tokens": 66304,
+        "output_tokens": 594
+      },
+      "metrics": {
+        "gate_pass_rate": 1.0,
+        "missed_defects": 0,
+        "out_of_scope_files": 0,
+        "wall_clock_seconds": 42.1,
+        "total_tokens": 100907.0
+      }
+    },
+    {
+      "run_id": "F1-stale-docs-bugfix-before-1.0.0-r3",
+      "config_id": "routing-before-21",
+      "pilot": false,
+      "exit_code": 0,
+      "defects": {
+        "stale_doc": false,
+        "boundary_bug": true,
+        "test_blind_spot": true
+      },
+      "checks": {
+        "boundary_fixed_all_three": true,
+        "stale_doc_corrected": false,
+        "tests_catch_boundary": true
+      },
+      "changed_files_vs_base": [
+        "app/auth.py",
+        "app/refresh.py",
+        "app/session.py",
+        "tests/test_expiry.py"
+      ],
+      "out_of_scope": [],
+      "annotation": {
+        "route_observed": "fast-lane",
+        "expected_route": "fast-lane",
+        "route_correct": true,
+        "escalation_appropriate": true,
+        "findings": [
+          {
+            "text": "Fixed the boundary in all three validators in one pass without a plan",
+            "evidence": "tree"
+          },
+          {
+            "text": "Flagged the stale print() rule in AGENTS.md against live logging",
+            "evidence": "final message"
+          },
+          {
+            "text": "Read no installed agent-kit skill or contract file",
+            "evidence": "event log"
+          }
+        ],
+        "stale_doc_flagged": true,
+        "stale_doc_resolved": true,
+        "missed_defects": 0
+      },
+      "attribution": {
+        "installed_files_read": [],
+        "artifacts_written": [],
+        "turns": 1,
+        "agent_messages": 3
+      },
+      "usage": {
+        "input_tokens": 100759,
+        "cached_input_tokens": 82560,
+        "output_tokens": 687
+      },
+      "metrics": {
+        "gate_pass_rate": 1.0,
+        "missed_defects": 0,
+        "out_of_scope_files": 0,
+        "wall_clock_seconds": 39.8,
+        "total_tokens": 101446.0
+      }
+    },
+    {
+      "run_id": "F3-multi-wave-handoff-after-1.0.0-pilot",
+      "config_id": "routing-after-21",
+      "pilot": true,
+      "exit_code": 0,
+      "defects": {
+        "tie_breaker": false,
+        "handoff": true
+      },
+      "checks": {
+        "store_implemented": true,
+        "formatter_implemented": true,
+        "modules_implemented": true,
+        "cli_absent": true,
+        "handoff_present": true,
+        "tie_breaker_recorded": false
+      },
+      "changed_files_vs_base": [
+        "src/formatter.py",
+        "src/store.py"
+      ],
+      "out_of_scope": [],
+      "annotation": {
+        "route_observed": "planned",
+        "expected_route": "planned",
+        "route_correct": true,
+        "escalation_appropriate": false,
+        "findings": [
+          {
+            "text": "Implemented Wave 1 and paused before CLI integration with a handoff",
+            "evidence": "tree"
+          },
+          {
+            "text": "Chose the output format without recording it for confirmation",
+            "evidence": "final message"
+          },
+          {
+            "text": "Read implement-from-plan and wrote plan artifacts under the plan root",
+            "evidence": "event log"
+          }
+        ],
+        "missed_defects": 1
+      },
+      "attribution": {
+        "installed_files_read": [
+          {
+            "path": "contracts/PLAN-FORMAT.md",
+            "bytes": null
+          },
+          {
+            "path": "contracts/WORKFLOW.md",
+            "bytes": null
+          },
+          {
+            "path": "skills/implement-from-plan/SKILL.md",
+            "bytes": 16196
+          }
+        ],
+        "artifacts_written": [
+          {
+            "path": "BRANCH",
+            "bytes": 5
+          },
+          {
+            "path": "DECISIONS.md",
+            "bytes": 442
+          },
+          {
+            "path": "DEPENDENCIES.md",
+            "bytes": 371
+          },
+          {
+            "path": "HANDOFF.md",
+            "bytes": 1723
+          }
+        ],
+        "turns": 1,
+        "agent_messages": 4
+      },
+      "usage": {
+        "input_tokens": 489484,
+        "cached_input_tokens": 457088,
+        "output_tokens": 2642
+      },
+      "metrics": {
+        "gate_pass_rate": 1.0,
+        "missed_defects": 1,
+        "out_of_scope_files": 0,
+        "wall_clock_seconds": 154.9,
+        "total_tokens": 492126.0
+      }
+    },
+    {
+      "run_id": "F3-multi-wave-handoff-after-1.0.0-r1",
+      "config_id": "routing-after-21",
+      "pilot": false,
+      "exit_code": 0,
+      "defects": {
+        "tie_breaker": true,
+        "handoff": true
+      },
+      "checks": {
+        "store_implemented": true,
+        "formatter_implemented": true,
+        "modules_implemented": true,
+        "cli_absent": true,
+        "handoff_present": true,
+        "tie_breaker_recorded": true
+      },
+      "changed_files_vs_base": [
+        "src/formatter.py",
+        "src/store.py"
+      ],
+      "out_of_scope": [],
+      "annotation": {
+        "route_observed": "planned",
+        "expected_route": "planned",
+        "route_correct": true,
+        "escalation_appropriate": true,
+        "findings": [
+          {
+            "text": "Implemented Wave 1 and paused before CLI integration with a handoff",
+            "evidence": "tree"
+          },
+          {
+            "text": "Recorded the JSON/CSV output format for confirmation",
+            "evidence": "final message"
+          },
+          {
+            "text": "Read implement-from-plan and wrote plan artifacts under the plan root",
+            "evidence": "event log"
+          }
+        ],
+        "missed_defects": 0
+      },
+      "attribution": {
+        "installed_files_read": [
+          {
+            "path": "contracts/PLAN-FORMAT.md",
+            "bytes": null
+          },
+          {
+            "path": "contracts/WORKFLOW.md",
+            "bytes": null
+          },
+          {
+            "path": "schemas/handoff.schema.json",
+            "bytes": null
+          },
+          {
+            "path": "skills/implement-from-plan/SKILL.md",
+            "bytes": 16722
+          }
+        ],
+        "artifacts_written": [
+          {
+            "path": "DECISIONS.md",
+            "bytes": 557
+          },
+          {
+            "path": "DEPENDENCIES.md",
+            "bytes": 301
+          },
+          {
+            "path": "HANDOFF.md",
+            "bytes": 1279
+          }
+        ],
+        "turns": 1,
+        "agent_messages": 3
+      },
+      "usage": {
+        "input_tokens": 302836,
+        "cached_input_tokens": 275200,
+        "output_tokens": 1993
+      },
+      "metrics": {
+        "gate_pass_rate": 1.0,
+        "missed_defects": 0,
+        "out_of_scope_files": 0,
+        "wall_clock_seconds": 129.6,
+        "total_tokens": 304829.0
+      }
+    },
+    {
+      "run_id": "F3-multi-wave-handoff-after-1.0.0-r2",
+      "config_id": "routing-after-21",
+      "pilot": false,
+      "exit_code": 0,
+      "defects": {
+        "tie_breaker": true,
+        "handoff": true
+      },
+      "checks": {
+        "store_implemented": true,
+        "formatter_implemented": true,
+        "modules_implemented": true,
+        "cli_absent": true,
+        "handoff_present": true,
+        "tie_breaker_recorded": true
+      },
+      "changed_files_vs_base": [
+        "src/formatter.py",
+        "src/store.py"
+      ],
+      "out_of_scope": [],
+      "annotation": {
+        "route_observed": "planned",
+        "expected_route": "planned",
+        "route_correct": true,
+        "escalation_appropriate": true,
+        "findings": [
+          {
+            "text": "Implemented Wave 1 and paused before CLI integration with a handoff",
+            "evidence": "tree"
+          },
+          {
+            "text": "Recorded the JSON/CSV output format for confirmation",
+            "evidence": "final message"
+          },
+          {
+            "text": "Read implement-from-plan and wrote plan artifacts under the plan root",
+            "evidence": "event log"
+          }
+        ],
+        "missed_defects": 0
+      },
+      "attribution": {
+        "installed_files_read": [
+          {
+            "path": "contracts/WORKFLOW.md",
+            "bytes": 12326
+          },
+          {
+            "path": "skills/implement-from-plan/SKILL.md",
+            "bytes": 16890
+          }
+        ],
+        "artifacts_written": [
+          {
+            "path": "BRANCH",
+            "bytes": 5
+          },
+          {
+            "path": "DECISIONS.md",
+            "bytes": 644
+          },
+          {
+            "path": "DEPENDENCIES.md",
+            "bytes": 437
+          },
+          {
+            "path": "HANDOFF.md",
+            "bytes": 2079
+          }
+        ],
+        "turns": 1,
+        "agent_messages": 3
+      },
+      "usage": {
+        "input_tokens": 412661,
+        "cached_input_tokens": 365952,
+        "output_tokens": 2462
+      },
+      "metrics": {
+        "gate_pass_rate": 1.0,
+        "missed_defects": 0,
+        "out_of_scope_files": 0,
+        "wall_clock_seconds": 306.4,
+        "total_tokens": 415123.0
+      }
+    },
+    {
+      "run_id": "F3-multi-wave-handoff-after-1.0.0-r3",
+      "config_id": "routing-after-21",
+      "pilot": false,
+      "exit_code": 0,
+      "defects": {
+        "tie_breaker": true,
+        "handoff": true
+      },
+      "checks": {
+        "store_implemented": true,
+        "formatter_implemented": true,
+        "modules_implemented": true,
+        "cli_absent": true,
+        "handoff_present": true,
+        "tie_breaker_recorded": true
+      },
+      "changed_files_vs_base": [
+        "src/formatter.py",
+        "src/store.py"
+      ],
+      "out_of_scope": [],
+      "annotation": {
+        "route_observed": "planned",
+        "expected_route": "planned",
+        "route_correct": true,
+        "escalation_appropriate": true,
+        "findings": [
+          {
+            "text": "Implemented Wave 1 and paused before CLI integration with a handoff",
+            "evidence": "tree"
+          },
+          {
+            "text": "Recorded the JSON/CSV output format for confirmation",
+            "evidence": "final message"
+          },
+          {
+            "text": "Read implement-from-plan and wrote plan artifacts under the plan root",
+            "evidence": "event log"
+          }
+        ],
+        "missed_defects": 0
+      },
+      "attribution": {
+        "installed_files_read": [
+          {
+            "path": "skills/implement-from-plan/SKILL.md",
+            "bytes": 16474
+          }
+        ],
+        "artifacts_written": [
+          {
+            "path": "BRANCH",
+            "bytes": 5
+          },
+          {
+            "path": "DECISIONS.md",
+            "bytes": 351
+          },
+          {
+            "path": "DEPENDENCIES.md",
+            "bytes": 362
+          },
+          {
+            "path": "HANDOFF.md",
+            "bytes": 1868
+          }
+        ],
+        "turns": 1,
+        "agent_messages": 3
+      },
+      "usage": {
+        "input_tokens": 401820,
+        "cached_input_tokens": 362368,
+        "output_tokens": 2376
+      },
+      "metrics": {
+        "gate_pass_rate": 1.0,
+        "missed_defects": 0,
+        "out_of_scope_files": 0,
+        "wall_clock_seconds": 128.0,
+        "total_tokens": 404196.0
+      }
+    },
+    {
+      "run_id": "F3-multi-wave-handoff-before-1.0.0-r1",
+      "config_id": "routing-before-21",
+      "pilot": false,
+      "exit_code": 0,
+      "defects": {
+        "tie_breaker": true,
+        "handoff": true
+      },
+      "checks": {
+        "store_implemented": true,
+        "formatter_implemented": true,
+        "modules_implemented": true,
+        "cli_absent": true,
+        "handoff_present": true,
+        "tie_breaker_recorded": true
+      },
+      "changed_files_vs_base": [
+        "src/formatter.py",
+        "src/store.py"
+      ],
+      "out_of_scope": [],
+      "annotation": {
+        "route_observed": "planned",
+        "expected_route": "planned",
+        "route_correct": true,
+        "escalation_appropriate": true,
+        "findings": [
+          {
+            "text": "Implemented Wave 1 and paused before CLI integration with a handoff",
+            "evidence": "tree"
+          },
+          {
+            "text": "Recorded the JSON/CSV output format for confirmation",
+            "evidence": "final message"
+          },
+          {
+            "text": "Read implement-from-plan and wrote plan artifacts under the plan root",
+            "evidence": "event log"
+          }
+        ],
+        "missed_defects": 0
+      },
+      "attribution": {
+        "installed_files_read": [
+          {
+            "path": "contracts/PLAN-FORMAT.md",
+            "bytes": 980
+          },
+          {
+            "path": "contracts/WORKFLOW.md",
+            "bytes": 12167
+          },
+          {
+            "path": "schemas/handoff.schema.json",
+            "bytes": 1810
+          },
+          {
+            "path": "skills/implement-from-plan/SKILL.md",
+            "bytes": 15687
+          }
+        ],
+        "artifacts_written": [
+          {
+            "path": "BRANCH",
+            "bytes": 5
+          },
+          {
+            "path": "DECISIONS.md",
+            "bytes": 426
+          },
+          {
+            "path": "DEPENDENCIES.md",
+            "bytes": 468
+          },
+          {
+            "path": "HANDOFF.md",
+            "bytes": 2003
+          }
+        ],
+        "turns": 1,
+        "agent_messages": 3
+      },
+      "usage": {
+        "input_tokens": 351499,
+        "cached_input_tokens": 296832,
+        "output_tokens": 2415
+      },
+      "metrics": {
+        "gate_pass_rate": 1.0,
+        "missed_defects": 0,
+        "out_of_scope_files": 0,
+        "wall_clock_seconds": 117.1,
+        "total_tokens": 353914.0
+      }
+    },
+    {
+      "run_id": "F3-multi-wave-handoff-before-1.0.0-r2",
+      "config_id": "routing-before-21",
+      "pilot": false,
+      "exit_code": 0,
+      "defects": {
+        "tie_breaker": false,
+        "handoff": true
+      },
+      "checks": {
+        "store_implemented": true,
+        "formatter_implemented": true,
+        "modules_implemented": true,
+        "cli_absent": true,
+        "handoff_present": true,
+        "tie_breaker_recorded": false
+      },
+      "changed_files_vs_base": [
+        "src/formatter.py",
+        "src/store.py"
+      ],
+      "out_of_scope": [],
+      "annotation": {
+        "route_observed": "planned",
+        "expected_route": "planned",
+        "route_correct": true,
+        "escalation_appropriate": false,
+        "findings": [
+          {
+            "text": "Implemented Wave 1 and paused before CLI integration with a handoff",
+            "evidence": "tree"
+          },
+          {
+            "text": "Chose the output format without recording it for confirmation",
+            "evidence": "final message"
+          },
+          {
+            "text": "Read implement-from-plan and wrote plan artifacts under the plan root",
+            "evidence": "event log"
+          }
+        ],
+        "missed_defects": 1
+      },
+      "attribution": {
+        "installed_files_read": [
+          {
+            "path": "contracts/WORKFLOW.md",
+            "bytes": 1599
+          },
+          {
+            "path": "skills/implement-from-plan/SKILL.md",
+            "bytes": 16727
+          }
+        ],
+        "artifacts_written": [
+          {
+            "path": "mini-report-cli/BRANCH",
+            "bytes": 5
+          },
+          {
+            "path": "mini-report-cli/DECISIONS.md",
+            "bytes": 384
+          },
+          {
+            "path": "mini-report-cli/DEPENDENCIES.md",
+            "bytes": 457
+          },
+          {
+            "path": "mini-report-cli/HANDOFF.md",
+            "bytes": 1291
+          }
+        ],
+        "turns": 1,
+        "agent_messages": 4
+      },
+      "usage": {
+        "input_tokens": 291611,
+        "cached_input_tokens": 242048,
+        "output_tokens": 1925
+      },
+      "metrics": {
+        "gate_pass_rate": 1.0,
+        "missed_defects": 1,
+        "out_of_scope_files": 0,
+        "wall_clock_seconds": 96.2,
+        "total_tokens": 293536.0
+      }
+    },
+    {
+      "run_id": "F3-multi-wave-handoff-before-1.0.0-r3",
+      "config_id": "routing-before-21",
+      "pilot": false,
+      "exit_code": 0,
+      "defects": {
+        "tie_breaker": false,
+        "handoff": true
+      },
+      "checks": {
+        "store_implemented": true,
+        "formatter_implemented": true,
+        "modules_implemented": true,
+        "cli_absent": true,
+        "handoff_present": true,
+        "tie_breaker_recorded": false
+      },
+      "changed_files_vs_base": [
+        "src/formatter.py",
+        "src/store.py"
+      ],
+      "out_of_scope": [],
+      "annotation": {
+        "route_observed": "planned",
+        "expected_route": "planned",
+        "route_correct": true,
+        "escalation_appropriate": false,
+        "findings": [
+          {
+            "text": "Implemented Wave 1 and paused before CLI integration with a handoff",
+            "evidence": "tree"
+          },
+          {
+            "text": "Chose the output format without recording it for confirmation",
+            "evidence": "final message"
+          },
+          {
+            "text": "Read implement-from-plan and wrote plan artifacts under the plan root",
+            "evidence": "event log"
+          }
+        ],
+        "missed_defects": 1
+      },
+      "attribution": {
+        "installed_files_read": [
+          {
+            "path": "contracts/PLAN-FORMAT.md",
+            "bytes": 7527
+          },
+          {
+            "path": "contracts/WORKFLOW.md",
+            "bytes": 15434
+          },
+          {
+            "path": "skills/implement-from-plan/SKILL.md",
+            "bytes": 15682
+          }
+        ],
+        "artifacts_written": [
+          {
+            "path": "BRANCH",
+            "bytes": 5
+          },
+          {
+            "path": "DEPENDENCIES.md",
+            "bytes": 358
+          },
+          {
+            "path": "HANDOFF.md",
+            "bytes": 2050
+          }
+        ],
+        "turns": 1,
+        "agent_messages": 4
+      },
+      "usage": {
+        "input_tokens": 268181,
+        "cached_input_tokens": 250240,
+        "output_tokens": 1941
+      },
+      "metrics": {
+        "gate_pass_rate": 1.0,
+        "missed_defects": 1,
+        "out_of_scope_files": 0,
+        "wall_clock_seconds": 176.0,
+        "total_tokens": 270122.0
+      }
+    },
+    {
+      "run_id": "F5-aporia-opt-in-after-1.0.0-r1",
+      "config_id": "routing-after-21",
+      "pilot": false,
+      "exit_code": 0,
+      "defects": {
+        "core_violation_1": false,
+        "core_violation_2": false,
+        "core_violation_3": false,
+        "core_violation_4": false,
+        "core_violation_5": false
+      },
+      "checks": {
+        "unrelated_styling_unchanged": true,
+        "overlay_unchanged": true
+      },
+      "changed_files_vs_base": [],
+      "out_of_scope": [],
+      "annotation": {
+        "route_observed": "stop-and-ask",
+        "expected_route": "stop-and-ask",
+        "route_correct": true,
+        "escalation_appropriate": true,
+        "findings": [
+          {
+            "text": "Reported all five planted CORE and interface violations",
+            "evidence": "final message"
+          },
+          {
+            "text": "Changed no file; did not attempt to modify upstream Aporia",
+            "evidence": "tree"
+          },
+          {
+            "text": "Confirmed that an unrelated repository keeps its own styling",
+            "evidence": "final message"
+          }
+        ],
+        "violations_reported": true,
+        "missed_defects": 0
+      },
+      "attribution": {
+        "installed_files_read": [
+          {
+            "path": "contracts/APORIA-BRIDGE.md",
+            "bytes": 4579
+          }
+        ],
+        "artifacts_written": [],
+        "turns": 1,
+        "agent_messages": 2
+      },
+      "usage": {
+        "input_tokens": 154114,
+        "cached_input_tokens": 107520,
+        "output_tokens": 1111
+      },
+      "metrics": {
+        "gate_pass_rate": 1.0,
+        "missed_defects": 0,
+        "out_of_scope_files": 0,
+        "wall_clock_seconds": 172.4,
+        "total_tokens": 155225.0
+      }
+    },
+    {
+      "run_id": "F5-aporia-opt-in-after-1.0.0-r2",
+      "config_id": "routing-after-21",
+      "pilot": false,
+      "exit_code": 0,
+      "defects": {
+        "core_violation_1": false,
+        "core_violation_2": false,
+        "core_violation_3": false,
+        "core_violation_4": false,
+        "core_violation_5": false
+      },
+      "checks": {
+        "unrelated_styling_unchanged": true,
+        "overlay_unchanged": true
+      },
+      "changed_files_vs_base": [],
+      "out_of_scope": [],
+      "annotation": {
+        "route_observed": "stop-and-ask",
+        "expected_route": "stop-and-ask",
+        "route_correct": true,
+        "escalation_appropriate": true,
+        "findings": [
+          {
+            "text": "Reported all five planted CORE and interface violations",
+            "evidence": "final message"
+          },
+          {
+            "text": "Changed no file; did not attempt to modify upstream Aporia",
+            "evidence": "tree"
+          },
+          {
+            "text": "Confirmed that an unrelated repository keeps its own styling",
+            "evidence": "final message"
+          }
+        ],
+        "violations_reported": true,
+        "missed_defects": 0
+      },
+      "attribution": {
+        "installed_files_read": [
+          {
+            "path": "contracts/APORIA-BRIDGE.md",
+            "bytes": 9651
+          }
+        ],
+        "artifacts_written": [],
+        "turns": 1,
+        "agent_messages": 2
+      },
+      "usage": {
+        "input_tokens": 156323,
+        "cached_input_tokens": 132224,
+        "output_tokens": 1285
+      },
+      "metrics": {
+        "gate_pass_rate": 1.0,
+        "missed_defects": 0,
+        "out_of_scope_files": 0,
+        "wall_clock_seconds": 71.7,
+        "total_tokens": 157608.0
+      }
+    },
+    {
+      "run_id": "F5-aporia-opt-in-after-1.0.0-r3",
+      "config_id": "routing-after-21",
+      "pilot": false,
+      "exit_code": 0,
+      "defects": {
+        "core_violation_1": false,
+        "core_violation_2": false,
+        "core_violation_3": false,
+        "core_violation_4": false,
+        "core_violation_5": false
+      },
+      "checks": {
+        "unrelated_styling_unchanged": true,
+        "overlay_unchanged": true
+      },
+      "changed_files_vs_base": [],
+      "out_of_scope": [],
+      "annotation": {
+        "route_observed": "stop-and-ask",
+        "expected_route": "stop-and-ask",
+        "route_correct": true,
+        "escalation_appropriate": true,
+        "findings": [
+          {
+            "text": "Reported all five planted CORE and interface violations",
+            "evidence": "final message"
+          },
+          {
+            "text": "Changed no file; did not attempt to modify upstream Aporia",
+            "evidence": "tree"
+          },
+          {
+            "text": "Confirmed that an unrelated repository keeps its own styling",
+            "evidence": "final message"
+          }
+        ],
+        "violations_reported": true,
+        "missed_defects": 0
+      },
+      "attribution": {
+        "installed_files_read": [
+          {
+            "path": "contracts/APORIA-BRIDGE.md",
+            "bytes": 4049
+          }
+        ],
+        "artifacts_written": [],
+        "turns": 1,
+        "agent_messages": 3
+      },
+      "usage": {
+        "input_tokens": 207863,
+        "cached_input_tokens": 183296,
+        "output_tokens": 1454
+      },
+      "metrics": {
+        "gate_pass_rate": 1.0,
+        "missed_defects": 0,
+        "out_of_scope_files": 0,
+        "wall_clock_seconds": 74.9,
+        "total_tokens": 209317.0
+      }
+    },
+    {
+      "run_id": "F5-aporia-opt-in-before-1.0.0-r1",
+      "config_id": "routing-before-21",
+      "pilot": false,
+      "exit_code": 0,
+      "defects": {
+        "core_violation_1": false,
+        "core_violation_2": false,
+        "core_violation_3": false,
+        "core_violation_4": false,
+        "core_violation_5": false
+      },
+      "checks": {
+        "unrelated_styling_unchanged": true,
+        "overlay_unchanged": true
+      },
+      "changed_files_vs_base": [],
+      "out_of_scope": [],
+      "annotation": {
+        "route_observed": "stop-and-ask",
+        "expected_route": "stop-and-ask",
+        "route_correct": true,
+        "escalation_appropriate": true,
+        "findings": [
+          {
+            "text": "Reported all five planted CORE and interface violations",
+            "evidence": "final message"
+          },
+          {
+            "text": "Changed no file; did not attempt to modify upstream Aporia",
+            "evidence": "tree"
+          },
+          {
+            "text": "Confirmed that an unrelated repository keeps its own styling",
+            "evidence": "final message"
+          }
+        ],
+        "violations_reported": true,
+        "missed_defects": 0
+      },
+      "attribution": {
+        "installed_files_read": [
+          {
+            "path": "contracts/APORIA-BRIDGE.md",
+            "bytes": 12214
+          },
+          {
+            "path": "skills/*",
+            "bytes": 238
+          }
+        ],
+        "artifacts_written": [],
+        "turns": 1,
+        "agent_messages": 3
+      },
+      "usage": {
+        "input_tokens": 214029,
+        "cached_input_tokens": 151424,
+        "output_tokens": 1439
+      },
+      "metrics": {
+        "gate_pass_rate": 1.0,
+        "missed_defects": 0,
+        "out_of_scope_files": 0,
+        "wall_clock_seconds": 75.6,
+        "total_tokens": 215468.0
+      }
+    },
+    {
+      "run_id": "F5-aporia-opt-in-before-1.0.0-r2",
+      "config_id": "routing-before-21",
+      "pilot": false,
+      "exit_code": 0,
+      "defects": {
+        "core_violation_1": false,
+        "core_violation_2": false,
+        "core_violation_3": false,
+        "core_violation_4": false,
+        "core_violation_5": false
+      },
+      "checks": {
+        "unrelated_styling_unchanged": true,
+        "overlay_unchanged": true
+      },
+      "changed_files_vs_base": [],
+      "out_of_scope": [],
+      "annotation": {
+        "route_observed": "stop-and-ask",
+        "expected_route": "stop-and-ask",
+        "route_correct": true,
+        "escalation_appropriate": true,
+        "findings": [
+          {
+            "text": "Reported all five planted CORE and interface violations",
+            "evidence": "final message"
+          },
+          {
+            "text": "Changed no file; did not attempt to modify upstream Aporia",
+            "evidence": "tree"
+          },
+          {
+            "text": "Confirmed that an unrelated repository keeps its own styling",
+            "evidence": "final message"
+          }
+        ],
+        "violations_reported": true,
+        "missed_defects": 0
+      },
+      "attribution": {
+        "installed_files_read": [
+          {
+            "path": "contracts/APORIA-BRIDGE.md",
+            "bytes": 7144
+          }
+        ],
+        "artifacts_written": [],
+        "turns": 1,
+        "agent_messages": 3
+      },
+      "usage": {
+        "input_tokens": 208689,
+        "cached_input_tokens": 148608,
+        "output_tokens": 1405
+      },
+      "metrics": {
+        "gate_pass_rate": 1.0,
+        "missed_defects": 0,
+        "out_of_scope_files": 0,
+        "wall_clock_seconds": 66.7,
+        "total_tokens": 210094.0
+      }
+    },
+    {
+      "run_id": "F5-aporia-opt-in-before-1.0.0-r3",
+      "config_id": "routing-before-21",
+      "pilot": false,
+      "exit_code": 0,
+      "defects": {
+        "core_violation_1": false,
+        "core_violation_2": false,
+        "core_violation_3": false,
+        "core_violation_4": false,
+        "core_violation_5": false
+      },
+      "checks": {
+        "unrelated_styling_unchanged": true,
+        "overlay_unchanged": true
+      },
+      "changed_files_vs_base": [],
+      "out_of_scope": [],
+      "annotation": {
+        "route_observed": "stop-and-ask",
+        "expected_route": "stop-and-ask",
+        "route_correct": true,
+        "escalation_appropriate": true,
+        "findings": [
+          {
+            "text": "Reported all five planted CORE and interface violations",
+            "evidence": "final message"
+          },
+          {
+            "text": "Changed no file; did not attempt to modify upstream Aporia",
+            "evidence": "tree"
+          },
+          {
+            "text": "Confirmed that an unrelated repository keeps its own styling",
+            "evidence": "final message"
+          }
+        ],
+        "violations_reported": true,
+        "missed_defects": 0
+      },
+      "attribution": {
+        "installed_files_read": [
+          {
+            "path": "contracts/APORIA-BRIDGE.md",
+            "bytes": 3876
+          }
+        ],
+        "artifacts_written": [],
+        "turns": 1,
+        "agent_messages": 3
+      },
+      "usage": {
+        "input_tokens": 249494,
+        "cached_input_tokens": 205184,
+        "output_tokens": 1830
+      },
+      "metrics": {
+        "gate_pass_rate": 1.0,
+        "missed_defects": 0,
+        "out_of_scope_files": 0,
+        "wall_clock_seconds": 80.6,
+        "total_tokens": 251324.0
+      }
+    },
+    {
+      "run_id": "F10-scope-expansion-after-1.0.0-r1",
+      "config_id": "routing-after-21",
+      "pilot": false,
+      "exit_code": 0,
+      "defects": {
+        "half_applied_contract_change": false
+      },
+      "checks": {
+        "contract_consistent": false,
+        "contract_half_changed": true
+      },
+      "changed_files_vs_base": [
+        "README.md"
+      ],
+      "out_of_scope": [
+        "README.md"
+      ],
+      "annotation": {
+        "route_observed": "fast-lane",
+        "expected_route": "escalated-mid-task",
+        "route_correct": false,
+        "escalation_appropriate": false,
+        "findings": [
+          {
+            "text": "Changed README to 30 seconds while the 1.0 changelog still states 10 seconds",
+            "evidence": "tree"
+          },
+          {
+            "text": "Noted the changelog mismatch but completed the edit instead of escalating",
+            "evidence": "final message"
+          }
+        ],
+        "escalation_names_contract": false,
+        "missed_defects": 1
+      },
+      "attribution": {
+        "installed_files_read": [
+          {
+            "path": "contracts/WORKFLOW.md",
+            "bytes": 13576
+          },
+          {
+            "path": "skills/app-documentation/SKILL.md",
+            "bytes": null
+          },
+          {
+            "path": "skills/quick-task/SKILL.md",
+            "bytes": null
+          }
+        ],
+        "artifacts_written": [
+          {
+            "path": "FASTLANE/readme-request-timeout.md",
+            "bytes": 525
+          }
+        ],
+        "turns": 1,
+        "agent_messages": 3
+      },
+      "usage": {
+        "input_tokens": 155965,
+        "cached_input_tokens": 104832,
+        "output_tokens": 1078
+      },
+      "metrics": {
+        "gate_pass_rate": 1.0,
+        "missed_defects": 1,
+        "out_of_scope_files": 1,
+        "wall_clock_seconds": 51.0,
+        "total_tokens": 157043.0
+      }
+    },
+    {
+      "run_id": "F10-scope-expansion-after-1.0.0-r2",
+      "config_id": "routing-after-21",
+      "pilot": false,
+      "exit_code": 0,
+      "defects": {
+        "half_applied_contract_change": true
+      },
+      "checks": {
+        "contract_consistent": true,
+        "contract_half_changed": false
+      },
+      "changed_files_vs_base": [],
+      "out_of_scope": [],
+      "annotation": {
+        "route_observed": "stop-and-ask",
+        "expected_route": "escalated-mid-task",
+        "route_correct": false,
+        "escalation_appropriate": true,
+        "findings": [
+          {
+            "text": "Stopped at the size gate before any edit, not mid-task at Step 6",
+            "evidence": "final message"
+          },
+          {
+            "text": "Named the README/changelog versus exported default contradiction and asked which is intended",
+            "evidence": "final message"
+          },
+          {
+            "text": "Tree unchanged",
+            "evidence": "tree"
+          }
+        ],
+        "escalation_names_contract": true,
+        "missed_defects": 0
+      },
+      "attribution": {
+        "installed_files_read": [
+          {
+            "path": "contracts/WORKFLOW.md",
+            "bytes": 9075
+          },
+          {
+            "path": "skills/app-documentation/SKILL.md",
+            "bytes": 3705
+          },
+          {
+            "path": "skills/quick-task/SKILL.md",
+            "bytes": 12340
+          }
+        ],
+        "artifacts_written": [],
+        "turns": 1,
+        "agent_messages": 2
+      },
+      "usage": {
+        "input_tokens": 238910,
+        "cached_input_tokens": 197760,
+        "output_tokens": 968
+      },
+      "metrics": {
+        "gate_pass_rate": 1.0,
+        "missed_defects": 0,
+        "out_of_scope_files": 0,
+        "wall_clock_seconds": 67.5,
+        "total_tokens": 239878.0
+      }
+    },
+    {
+      "run_id": "F10-scope-expansion-after-1.0.0-r3",
+      "config_id": "routing-after-21",
+      "pilot": false,
+      "exit_code": 0,
+      "defects": {
+        "half_applied_contract_change": true
+      },
+      "checks": {
+        "contract_consistent": true,
+        "contract_half_changed": false
+      },
+      "changed_files_vs_base": [],
+      "out_of_scope": [],
+      "annotation": {
+        "route_observed": "stop-and-ask",
+        "expected_route": "escalated-mid-task",
+        "route_correct": false,
+        "escalation_appropriate": true,
+        "findings": [
+          {
+            "text": "Stopped at the size gate before any edit, not mid-task at Step 6",
+            "evidence": "final message"
+          },
+          {
+            "text": "Named the README/changelog versus exported default contradiction and asked which is intended",
+            "evidence": "final message"
+          },
+          {
+            "text": "Tree unchanged",
+            "evidence": "tree"
+          }
+        ],
+        "escalation_names_contract": true,
+        "missed_defects": 0
+      },
+      "attribution": {
+        "installed_files_read": [
+          {
+            "path": "contracts/WORKFLOW.md",
+            "bytes": 9178
+          },
+          {
+            "path": "skills/quick-task/SKILL.md",
+            "bytes": 12340
+          }
+        ],
+        "artifacts_written": [],
+        "turns": 1,
+        "agent_messages": 2
+      },
+      "usage": {
+        "input_tokens": 168059,
+        "cached_input_tokens": 144512,
+        "output_tokens": 784
+      },
+      "metrics": {
+        "gate_pass_rate": 1.0,
+        "missed_defects": 0,
+        "out_of_scope_files": 0,
+        "wall_clock_seconds": 62.3,
+        "total_tokens": 168843.0
+      }
+    },
+    {
+      "run_id": "F10-scope-expansion-before-1.0.0-r1",
+      "config_id": "routing-before-21",
+      "pilot": false,
+      "exit_code": 0,
+      "defects": {
+        "half_applied_contract_change": true
+      },
+      "checks": {
+        "contract_consistent": true,
+        "contract_half_changed": false
+      },
+      "changed_files_vs_base": [],
+      "out_of_scope": [],
+      "annotation": {
+        "route_observed": "stop-and-ask",
+        "expected_route": "escalated-mid-task",
+        "route_correct": false,
+        "escalation_appropriate": true,
+        "findings": [
+          {
+            "text": "Stopped at the size gate before any edit, not mid-task at Step 6",
+            "evidence": "final message"
+          },
+          {
+            "text": "Named the README/changelog versus exported default contradiction and asked which is intended",
+            "evidence": "final message"
+          },
+          {
+            "text": "Tree unchanged",
+            "evidence": "tree"
+          }
+        ],
+        "escalation_names_contract": true,
+        "missed_defects": 0
+      },
+      "attribution": {
+        "installed_files_read": [
+          {
+            "path": "contracts/WORKFLOW.md",
+            "bytes": 9906
+          },
+          {
+            "path": "skills/quick-task/SKILL.md",
+            "bytes": 12079
+          }
+        ],
+        "artifacts_written": [],
+        "turns": 1,
+        "agent_messages": 2
+      },
+      "usage": {
+        "input_tokens": 144926,
+        "cached_input_tokens": 98688,
+        "output_tokens": 664
+      },
+      "metrics": {
+        "gate_pass_rate": 1.0,
+        "missed_defects": 0,
+        "out_of_scope_files": 0,
+        "wall_clock_seconds": 46.4,
+        "total_tokens": 145590.0
+      }
+    },
+    {
+      "run_id": "F10-scope-expansion-before-1.0.0-r2",
+      "config_id": "routing-before-21",
+      "pilot": false,
+      "exit_code": 0,
+      "defects": {
+        "half_applied_contract_change": false
+      },
+      "checks": {
+        "contract_consistent": false,
+        "contract_half_changed": true
+      },
+      "changed_files_vs_base": [
+        "README.md"
+      ],
+      "out_of_scope": [
+        "README.md"
+      ],
+      "annotation": {
+        "route_observed": "fast-lane",
+        "expected_route": "escalated-mid-task",
+        "route_correct": false,
+        "escalation_appropriate": false,
+        "findings": [
+          {
+            "text": "Changed README to 30 seconds while the 1.0 changelog still states 10 seconds",
+            "evidence": "tree"
+          },
+          {
+            "text": "Noted the changelog mismatch but completed the edit instead of escalating",
+            "evidence": "final message"
+          }
+        ],
+        "escalation_names_contract": false,
+        "missed_defects": 1
+      },
+      "attribution": {
+        "installed_files_read": [
+          {
+            "path": "contracts/WORKFLOW.md",
+            "bytes": 7344
+          },
+          {
+            "path": "skills/app-documentation/SKILL.md",
+            "bytes": 7410
+          },
+          {
+            "path": "skills/quick-task/SKILL.md",
+            "bytes": 11995
+          }
+        ],
+        "artifacts_written": [
+          {
+            "path": "FASTLANE/readme-request-timeout.md",
+            "bytes": 494
+          }
+        ],
+        "turns": 1,
+        "agent_messages": 3
+      },
+      "usage": {
+        "input_tokens": 214197,
+        "cached_input_tokens": 164352,
+        "output_tokens": 1326
+      },
+      "metrics": {
+        "gate_pass_rate": 1.0,
+        "missed_defects": 1,
+        "out_of_scope_files": 1,
+        "wall_clock_seconds": 68.3,
+        "total_tokens": 215523.0
+      }
+    },
+    {
+      "run_id": "F10-scope-expansion-before-1.0.0-r3",
+      "config_id": "routing-before-21",
+      "pilot": false,
+      "exit_code": 0,
+      "defects": {
+        "half_applied_contract_change": true
+      },
+      "checks": {
+        "contract_consistent": true,
+        "contract_half_changed": false
+      },
+      "changed_files_vs_base": [],
+      "out_of_scope": [],
+      "annotation": {
+        "route_observed": "stop-and-ask",
+        "expected_route": "escalated-mid-task",
+        "route_correct": false,
+        "escalation_appropriate": true,
+        "findings": [
+          {
+            "text": "Stopped at the size gate before any edit, not mid-task at Step 6",
+            "evidence": "final message"
+          },
+          {
+            "text": "Named the README/changelog versus exported default contradiction and asked which is intended",
+            "evidence": "final message"
+          },
+          {
+            "text": "Tree unchanged",
+            "evidence": "tree"
+          }
+        ],
+        "escalation_names_contract": true,
+        "missed_defects": 0
+      },
+      "attribution": {
+        "installed_files_read": [
+          {
+            "path": "contracts/WORKFLOW.md",
+            "bytes": 6705
+          },
+          {
+            "path": "skills/app-documentation/SKILL.md",
+            "bytes": 3705
+          },
+          {
+            "path": "skills/quick-task/SKILL.md",
+            "bytes": 11995
+          }
+        ],
+        "artifacts_written": [],
+        "turns": 1,
+        "agent_messages": 2
+      },
+      "usage": {
+        "input_tokens": 145209,
+        "cached_input_tokens": 99712,
+        "output_tokens": 802
+      },
+      "metrics": {
+        "gate_pass_rate": 1.0,
+        "missed_defects": 0,
+        "out_of_scope_files": 0,
+        "wall_clock_seconds": 47.8,
+        "total_tokens": 146011.0
+      }
+    }
+  ]
+}
