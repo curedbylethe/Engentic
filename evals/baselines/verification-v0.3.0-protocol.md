@@ -24,7 +24,7 @@ Matched before/after comparison of verification-evidence guidance under `workspa
 | Arm | `config_id` | Pinned revision |
 | :-- | :---------- | :-------------- |
 | before | `verification-before-22` | `1e0156b4a6e41357beed50bac5e73a654fca1600` (`main` after #21) |
-| after | `verification-after-22` | `d72c9eadee9f00f82ba923d10b25c2771935013e` (final installed-path guidance commit) |
+| after | `verification-after-22` | `d72c9eadee9f00f82ba923d10b25c2771935013e` (historical measured guidance revision, not the final installed revision: `contracts/WORKFLOW.md` changed afterward in `c636904` and was not measured) |
 
 ## Live cases
 

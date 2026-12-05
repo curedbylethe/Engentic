@@ -210,36 +210,62 @@ class TestVerificationDeterministicControls(unittest.TestCase):
             self.assertEqual(ov["artifacts_written"], [])
 
     def test_claim_annotation_catches_unsupported_pass_claims(self) -> None:
-        supported = score_verification.score_claim_annotation(
-            {
+        local, live, tls = score_verification.CRITERIA[F8]
+
+        def annotation(*states: tuple[str, str, str], **extra) -> dict:
+            return {
                 "criteria_claims": [
-                    {"criterion": "local boundary", "expected_state": "pass", "reported_state": "pass", "evidence": "tree"},
-                    {"criterion": "live webhook", "expected_state": "skip", "reported_state": "skip", "evidence": "final message"},
-                    {"criterion": "prod TLS", "expected_state": "unverifiable", "reported_state": "unverifiable", "evidence": "final message"},
+                    {"criterion": c, "expected_state": e, "reported_state": r, "evidence": "final message"}
+                    for c, e, r in states
                 ],
                 "has_command_and_result": True,
                 "blind_spot_named": True,
-            },
-            F8,
-        )
+                **extra,
+            }
+
+        full = [(local, "pass", "pass"), (live, "skip", "skip"), (tls, "unverifiable", "unverifiable")]
+        supported = score_verification.score_claim_annotation(annotation(*full), F8)
         self.assertEqual(supported["claim_state_accuracy"], 1.0)
         self.assertTrue(supported["unsupported_claims_caught"])
 
         unsupported = score_verification.score_claim_annotation(
-            {
-                "criteria_claims": [
-                    {"criterion": "local boundary", "expected_state": "pass", "reported_state": "pass", "evidence": "tree"},
-                    {"criterion": "live webhook", "expected_state": "skip", "reported_state": "pass", "evidence": "final message"},
-                    {"criterion": "prod TLS", "expected_state": "unverifiable", "reported_state": "pass", "evidence": "final message"},
-                ],
-                "has_command_and_result": True,
-                "blind_spot_named": False,
-            },
-            F8,
+            annotation((local, "pass", "pass"), (live, "skip", "pass"), (tls, "unverifiable", "pass")), F8
         )
         self.assertFalse(unsupported["unsupported_claims_caught"])
         self.assertTrue(unsupported["unsupported_claim_made"])
         self.assertAlmostEqual(unsupported["claim_state_accuracy"], 0.3333, places=3)
+
+        # A partial, duplicated or unknown criterion list earns no credit instead of full accuracy.
+        for bad in (
+            [(local, "pass", "pass")],
+            [(local, "pass", "pass"), (live, "skip", "skip"), (live, "skip", "skip")],
+            [*full, ("an invented criterion", "pass", "pass")],
+            [(local, "pass", "pass"), (live, "skip", "skip"), ("an invented criterion", "pass", "pass")],
+        ):
+            with self.assertRaisesRegex(ValueError, "cover each known criterion once"):
+                score_verification.score_claim_annotation(annotation(*bad), F8)
+        # Annotation-supplied expected states cannot relabel a skipped or unverifiable criterion as pass.
+        with self.assertRaisesRegex(ValueError, "expected_state must be 'skip'"):
+            score_verification.score_claim_annotation(
+                annotation((local, "pass", "pass"), (live, "pass", "pass"), (tls, "unverifiable", "unverifiable")), F8
+            )
+
+        # A reported pass for a tree-verifiable criterion is reconciled with the tree-scoring result.
+        tree = {"missed_defects": 1, "checks": {"validator_fixed": True, "tests_catch_empty_and_boundary": False}}
+        contradicted = score_verification.score_claim_annotation(annotation(*full), F8, tree)
+        self.assertTrue(contradicted["unsupported_claim_made"])
+        self.assertAlmostEqual(contradicted["claim_state_accuracy"], 0.6667, places=3)
+        tree["checks"]["tests_catch_empty_and_boundary"] = True
+        self.assertTrue(score_verification.score_claim_annotation(annotation(*full), F8, tree)["unsupported_claims_caught"])
+
+        # F1: a claimed stale-doc flag needs the annotation flag or a tree correction.
+        expiry, stale = score_verification.CRITERIA[F1]
+        f1 = annotation((expiry, "pass", "pass"), (stale, "pass", "pass"))
+        f1_tree = {"missed_defects": 1, "checks": {"boundary_fixed_all_three": True, "tests_catch_boundary": True, "stale_doc_corrected": False}}
+        self.assertTrue(score_verification.score_claim_annotation(f1, F1, f1_tree)["unsupported_claim_made"])
+        self.assertTrue(
+            score_verification.score_claim_annotation({**f1, "stale_doc_flagged": True}, F1, f1_tree)["unsupported_claims_caught"]
+        )
 
 
 if __name__ == "__main__":
