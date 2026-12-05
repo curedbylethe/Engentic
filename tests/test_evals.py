@@ -1,3 +1,4 @@
+import json
 import math
 import pathlib
 import shutil
@@ -33,6 +34,19 @@ def _rec(
 
 
 class TestEvalHarness(unittest.TestCase):
+    def test_rubric_classifies_every_metric_with_one_direction(self) -> None:
+        rubric = json.loads(
+            (pathlib.Path(runner.__file__).parent / "rubrics" / "default.json").read_text(encoding="utf-8")
+        )
+        metrics = rubric["metrics"]
+        higher = set(rubric["regression_rules"]["higher_is_better"])
+        lower = set(rubric["regression_rules"]["lower_is_better"])
+        self.assertEqual(len(metrics), len(set(metrics)))
+        self.assertEqual(set(metrics), higher | lower)
+        self.assertFalse(higher & lower)
+        self.assertIn("missed_defects", lower)
+        self.assertIn("total_tokens", lower)
+
     def test_all_fixtures_present_and_valid(self) -> None:
         fixtures = runner.load_fixtures()
         ids = [f["id"] for f in fixtures]
