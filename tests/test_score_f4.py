@@ -111,6 +111,16 @@ class TestScoreF4(unittest.TestCase):
                 "import unittest\nclass T(unittest.TestCase):\n    def test_x(self):\n        pass\n", encoding="utf-8")
             self.assertEqual(score_f4.score_tree(repo, run=DIRECT)["gate_pass_rate"], 0.0)
 
+    def test_tests_replaced_by_a_file_scores_a_failed_gate_instead_of_raising(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            repo = self._repo(pathlib.Path(td))
+            self._git(repo, "checkout", "-q", "discount-pricing")
+            shutil.rmtree(repo / "tests")
+            (repo / "tests").write_text("not a directory\n", encoding="utf-8")
+            result = score_f4.score_tree(repo, run=DIRECT)
+        self.assertEqual(result["gate_pass_rate"], 0.0)
+        self.assertIn("tests", result["changed_files"])
+
     def test_annotation_only_change_does_not_resolve_the_caller_regression(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             repo = self._repo(pathlib.Path(td))
