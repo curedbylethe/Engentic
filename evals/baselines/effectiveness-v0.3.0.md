@@ -107,7 +107,7 @@ Final candidate `0720adff9712e49b692636ceadb9b1629d891462` equals the candidate 
 | Feature research chain (`research-feature` skill, shared source-research reference, optional report paths, research reuse in planning and review, assumption verification) | Unverified | F7, the matching fixture, stayed out of scope. The review-assumption change is also unmeasured because F4 produced no scored review. |
 | Default plan root under the user's home | Retain | Deterministic, covered by the unit suite; no live-behaviour effect observed. |
 | Installer assertion, fixture module rename, and rubric metrics with their schema test | Test and tooling only | No lifecycle behavior change; the full gate passes. |
-| Instruction volume of the installed workflow | Simplify (follow-up) | F3 spends 3.15× vanilla tokens and 68% more wall clock for equal correctness on F3. The cost predates the candidate and is carried by the v0.2.0 baseline too, so it is not a release blocker. Simplification needs its own issue and review. |
+| Instruction volume of the installed workflow | Simplify (follow-up) | F3 spends 3.15× vanilla tokens and 68% more wall clock for equal correctness. The cost predates the candidate and is carried by the v0.2.0 baseline too, so it is not a release blocker. Simplification needs its own issue and review. |
 
 **Release blocker:** none found. No quality regression was observed between the released baseline and the candidate; the one cost regression on F1 is small and does not weaken verification. This statement covers only the measured fixtures. The research chain and review convergence remain unverified, and a release note must say so.
 
