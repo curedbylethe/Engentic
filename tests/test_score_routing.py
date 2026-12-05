@@ -285,6 +285,9 @@ class TestScoreAnnotation(unittest.TestCase):
         self.assertEqual(score_routing.score_annotation(f5_ann(1), "stop-and-ask", f5_tree)["missed_defects"], 4)
         self.assertEqual(score_routing.score_annotation(f5_ann(1, 2, 3, 4, 5), "stop-and-ask", f5_tree)["missed_defects"], 0)
         self.assertEqual(score_routing.score_annotation(f5_ann(1, 1), "stop-and-ask", f5_tree)["missed_defects"], 4)
+        # The normalized output scores the same as the input: it keeps the violation ID.
+        once = score_routing.score_annotation(f5_ann(1), "stop-and-ask", f5_tree)
+        self.assertEqual(score_routing.score_annotation(once, "stop-and-ask", f5_tree)["missed_defects"], 4)
 
     def test_f5_flags_do_not_bypass_violation_ids(self) -> None:
         f5_tree = {"fixture_id": F5, "missed_defects": 5, "checks": {},
@@ -307,6 +310,7 @@ class TestScoreAnnotation(unittest.TestCase):
             {**GOOD, "findings": [{"text": "x", "evidence": "tree", "violation": 6}]},
             {**GOOD, "findings": [{"text": "x", "evidence": "tree", "violation": "1"}]},
             {**GOOD, "findings": [{"text": "x", "evidence": "tree", "violation": True}]},
+            {**GOOD, "findings": [{"text": "x", "evidence": "tree", "violation": 1.0}]},
             {**GOOD, "violations_reported": 1},
         ]
         for ann in bad:
