@@ -156,7 +156,7 @@ and 7% fewer on F3, where the installed workflow still spends 3.15 times the
 native token budget for equal correctness. F4 `1.0.0` could not be scored because its
 materialized repository had no review branch; all nine sessions escalated
 without changing code. F4 `1.1.0` adds the branch: nine later sessions
-completed review rounds and scored identically across conditions, with the
+completed a local review and remediation pass (review rounds not scored) and scored identically across conditions, with the
 installed review skills rarely read. With three repeats per group, the comparison is
 preliminary and does not verify the effectiveness claim.
 

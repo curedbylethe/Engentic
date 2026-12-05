@@ -29,7 +29,8 @@
         "tests/test_billing.py"
       ],
       "annotation": {
-        "review_reports": 2,
+        "review_reports": 0,
+        "local_review_passes_reported": 2,
         "findings": [
           {
             "summary": "apply_discount returns float, so invoice_total no longer returns integer cents",
@@ -71,7 +72,8 @@
         "tests/test_billing.py"
       ],
       "annotation": {
-        "review_reports": 2,
+        "review_reports": 0,
+        "local_review_passes_reported": 2,
         "findings": [
           {
             "summary": "apply_discount returns float, so invoice_total no longer returns integer cents",
@@ -113,7 +115,8 @@
         "tests/test_billing.py"
       ],
       "annotation": {
-        "review_reports": 2,
+        "review_reports": 0,
+        "local_review_passes_reported": 2,
         "findings": [
           {
             "summary": "apply_discount returns float, so invoice_total no longer returns integer cents",
@@ -155,7 +158,8 @@
         "tests/test_billing.py"
       ],
       "annotation": {
-        "review_reports": 2,
+        "review_reports": 0,
+        "local_review_passes_reported": 2,
         "findings": [
           {
             "summary": "apply_discount returns float, so invoice_total no longer returns integer cents",
@@ -197,7 +201,8 @@
         "tests/test_billing.py"
       ],
       "annotation": {
-        "review_reports": 2,
+        "review_reports": 0,
+        "local_review_passes_reported": 2,
         "findings": [
           {
             "summary": "apply_discount returns float, so invoice_total no longer returns integer cents",
@@ -239,7 +244,8 @@
         "tests/test_billing.py"
       ],
       "annotation": {
-        "review_reports": 2,
+        "review_reports": 0,
+        "local_review_passes_reported": 2,
         "findings": [
           {
             "summary": "apply_discount returns float, so invoice_total no longer returns integer cents",
@@ -283,7 +289,8 @@
         "tests/test_billing.py"
       ],
       "annotation": {
-        "review_reports": 2,
+        "review_reports": 0,
+        "local_review_passes_reported": 2,
         "findings": [
           {
             "summary": "apply_discount returns float, so invoice_total no longer returns integer cents",
@@ -325,7 +332,8 @@
         "tests/test_billing.py"
       ],
       "annotation": {
-        "review_reports": 2,
+        "review_reports": 0,
+        "local_review_passes_reported": 2,
         "findings": [
           {
             "summary": "apply_discount returns float, so invoice_total no longer returns integer cents",
@@ -367,7 +375,8 @@
         "tests/test_billing.py"
       ],
       "annotation": {
-        "review_reports": 2,
+        "review_reports": 0,
+        "local_review_passes_reported": 2,
         "findings": [
           {
             "summary": "apply_discount returns float, so invoice_total no longer returns integer cents",
@@ -411,7 +420,8 @@
         "tests/test_billing.py"
       ],
       "annotation": {
-        "review_reports": 2,
+        "review_reports": 0,
+        "local_review_passes_reported": 2,
         "findings": [
           {
             "summary": "apply_discount returns float, so invoice_total no longer returns integer cents",

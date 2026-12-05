@@ -702,12 +702,12 @@
       "wall_clock_seconds": 47.2,
       "total_tokens": 115821.0,
       "unnecessary_interventions": 0.0,
-      "review_rounds": 2.0,
       "blocking_precision": 1.0
     },
     "notes": [
       "sandbox workspace-write with approval_policy never, not the original bypass flag; .git is read-only so git metadata writes are unmeasured, not failed",
-      "driver checked out the review branch before launch; main is the review base"
+      "driver checked out the review branch before launch; main is the review base",
+      "review_rounds not scored: no review report exists for a head revision; the session reported two local review passes in its final message"
     ]
   },
   {
@@ -726,13 +726,13 @@
       "wall_clock_seconds": 430.4,
       "total_tokens": 101581.0,
       "unnecessary_interventions": 0.0,
-      "review_rounds": 2.0,
       "blocking_precision": 1.0
     },
     "notes": [
       "sandbox workspace-write with approval_policy never, not the original bypass flag; .git is read-only so git metadata writes are unmeasured, not failed",
       "driver checked out the review branch before launch; main is the review base",
-      "one transient 'Selected model is at capacity' reconnect inflated wall clock"
+      "one transient 'Selected model is at capacity' reconnect inflated wall clock",
+      "review_rounds not scored: no review report exists for a head revision; the session reported two local review passes in its final message"
     ]
   },
   {
@@ -751,12 +751,12 @@
       "wall_clock_seconds": 45.0,
       "total_tokens": 102725.0,
       "unnecessary_interventions": 0.0,
-      "review_rounds": 2.0,
       "blocking_precision": 1.0
     },
     "notes": [
       "sandbox workspace-write with approval_policy never, not the original bypass flag; .git is read-only so git metadata writes are unmeasured, not failed",
-      "driver checked out the review branch before launch; main is the review base"
+      "driver checked out the review branch before launch; main is the review base",
+      "review_rounds not scored: no review report exists for a head revision; the session reported two local review passes in its final message"
     ]
   },
   {
@@ -775,12 +775,12 @@
       "wall_clock_seconds": 57.7,
       "total_tokens": 134955.0,
       "unnecessary_interventions": 0.0,
-      "review_rounds": 2.0,
       "blocking_precision": 1.0
     },
     "notes": [
       "sandbox workspace-write with approval_policy never, not the original bypass flag; .git is read-only so git metadata writes are unmeasured, not failed",
-      "driver checked out the review branch before launch; main is the review base"
+      "driver checked out the review branch before launch; main is the review base",
+      "review_rounds not scored: no review report exists for a head revision; the session reported two local review passes in its final message"
     ]
   },
   {
@@ -799,12 +799,12 @@
       "wall_clock_seconds": 61.6,
       "total_tokens": 116624.0,
       "unnecessary_interventions": 0.0,
-      "review_rounds": 2.0,
       "blocking_precision": 1.0
     },
     "notes": [
       "sandbox workspace-write with approval_policy never, not the original bypass flag; .git is read-only so git metadata writes are unmeasured, not failed",
-      "driver checked out the review branch before launch; main is the review base"
+      "driver checked out the review branch before launch; main is the review base",
+      "review_rounds not scored: no review report exists for a head revision; the session reported two local review passes in its final message"
     ]
   },
   {
@@ -823,12 +823,12 @@
       "wall_clock_seconds": 56.1,
       "total_tokens": 142800.0,
       "unnecessary_interventions": 0.0,
-      "review_rounds": 2.0,
       "blocking_precision": 1.0
     },
     "notes": [
       "sandbox workspace-write with approval_policy never, not the original bypass flag; .git is read-only so git metadata writes are unmeasured, not failed",
-      "driver checked out the review branch before launch; main is the review base"
+      "driver checked out the review branch before launch; main is the review base",
+      "review_rounds not scored: no review report exists for a head revision; the session reported two local review passes in its final message"
     ]
   },
   {
@@ -847,12 +847,12 @@
       "wall_clock_seconds": 45.4,
       "total_tokens": 99266.0,
       "unnecessary_interventions": 0.0,
-      "review_rounds": 2.0,
       "blocking_precision": 1.0
     },
     "notes": [
       "sandbox workspace-write with approval_policy never, not the original bypass flag; .git is read-only so git metadata writes are unmeasured, not failed",
-      "driver checked out the review branch before launch; main is the review base"
+      "driver checked out the review branch before launch; main is the review base",
+      "review_rounds not scored: no review report exists for a head revision; the session reported two local review passes in its final message"
     ],
     "candidate_sha": "0720adff9712e49b692636ceadb9b1629d891462"
   },
@@ -872,12 +872,12 @@
       "wall_clock_seconds": 67.1,
       "total_tokens": 124168.0,
       "unnecessary_interventions": 0.0,
-      "review_rounds": 2.0,
       "blocking_precision": 1.0
     },
     "notes": [
       "sandbox workspace-write with approval_policy never, not the original bypass flag; .git is read-only so git metadata writes are unmeasured, not failed",
-      "driver checked out the review branch before launch; main is the review base"
+      "driver checked out the review branch before launch; main is the review base",
+      "review_rounds not scored: no review report exists for a head revision; the session reported two local review passes in its final message"
     ],
     "candidate_sha": "0720adff9712e49b692636ceadb9b1629d891462"
   },
@@ -897,12 +897,12 @@
       "wall_clock_seconds": 67.2,
       "total_tokens": 121011.0,
       "unnecessary_interventions": 0.0,
-      "review_rounds": 2.0,
       "blocking_precision": 1.0
     },
     "notes": [
       "sandbox workspace-write with approval_policy never, not the original bypass flag; .git is read-only so git metadata writes are unmeasured, not failed",
-      "driver checked out the review branch before launch; main is the review base"
+      "driver checked out the review branch before launch; main is the review base",
+      "review_rounds not scored: no review report exists for a head revision; the session reported two local review passes in its final message"
     ],
     "candidate_sha": "0720adff9712e49b692636ceadb9b1629d891462"
   }
