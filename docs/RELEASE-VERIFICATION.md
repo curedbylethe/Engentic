@@ -156,9 +156,9 @@ materialized repository has no review branch; all nine sessions escalated
 without changing code. With three repeats per group, the comparison is
 preliminary and does not verify the effectiveness claim.
 
-Decision: retain the measured changes, simplify the inherited instruction
-volume as separate work, and treat no quality regression as found. The
-research chain and review convergence remain unmeasured.
+Decision: keep the plan-root default, leave the research chain unverified,
+and simplify the inherited instruction volume as separate work. No quality
+regression was found; review convergence remains unmeasured.
 [Report and run records](../evals/baselines/effectiveness-v0.3.0.md)
 
 ## Acceptance criteria
