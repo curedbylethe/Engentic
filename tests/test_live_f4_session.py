@@ -1,3 +1,5 @@
+import contextlib
+import io
 import os
 import pathlib
 import stat
@@ -100,6 +102,93 @@ class TestFailClosedBeforeSpend(unittest.TestCase):
                 score_f4=mock.Mock(require_containment=mock.Mock(side_effect=score_f4.ContainmentError("no sandbox"))),
             )
             self._assert_no_session(pathlib.Path(td), patch)
+
+
+class TestRelativeArtifactRoot(unittest.TestCase):
+    def test_codex_receives_absolute_paths_when_the_root_is_relative(self) -> None:
+        real_run = subprocess.run
+        seen: dict = {}
+
+        def fake_run(cmd, *args, **kwargs):
+            if cmd[:2] == ["codex", "exec"]:
+                seen.update(cmd=cmd, env=kwargs["env"], cwd=kwargs["cwd"])
+                kwargs["stdout"].write(b'{"type": "turn.completed", "usage": {"input_tokens": 3, "output_tokens": 2}}\n')
+                return subprocess.CompletedProcess(cmd, 0)
+            return real_run(cmd, *args, **kwargs)
+
+        stub_score = {"gate_pass_rate": 1.0, "missed_defects": 0.0, "out_of_scope_files": 0.0}
+        with tempfile.TemporaryDirectory() as td:
+            cwd = os.getcwd()
+            os.chdir(td)
+            try:
+                with mock.patch.object(live.subprocess, "run", side_effect=fake_run), \
+                        mock.patch.object(live, "require_harness", return_value=live.HARNESS_VERSION), \
+                        mock.patch.object(live.score_f4, "require_containment"), \
+                        mock.patch.object(live, "session_auth", contextlib.nullcontext), \
+                        mock.patch.object(live.score_f4, "score_tree", return_value=stub_score):
+                    result = live.run("a", 1, pathlib.Path("artifacts"))
+            finally:
+                os.chdir(cwd)
+            session_dir = pathlib.Path(result["dir"])
+            self.assertTrue(session_dir.is_absolute())
+            self.assertTrue(pathlib.Path(seen["env"]["CODEX_HOME"]).is_absolute())
+            self.assertEqual(pathlib.Path(seen["env"]["CODEX_HOME"]), session_dir / "home" / ".codex")
+            self.assertEqual(pathlib.Path(seen["cmd"][seen["cmd"].index("-o") + 1]), session_dir / "last-message.txt")
+            self.assertEqual(pathlib.Path(seen["cwd"]), session_dir / "repo")
+            self.assertTrue((session_dir / "events.jsonl").is_file())
+            self.assertEqual(result["record"]["metrics"]["total_tokens"], 5.0)
+
+
+class TestSandboxCheckCli(unittest.TestCase):
+    DENIED = "fatal: Unable to create '.git/index.lock': Operation not permitted"
+
+    def _main(self, outcome) -> tuple[int, str]:
+        """outcome(cmd) -> (returncode, stderr) for the command run inside the sandbox."""
+        def fake_run(cmd, *args, **kwargs):
+            rc, err = outcome(cmd[cmd.index("--") + 1:])
+            return subprocess.CompletedProcess(cmd, rc, stdout="", stderr=err)
+
+        with tempfile.TemporaryDirectory() as td:
+            ctx = {"repo": pathlib.Path(td), "home": pathlib.Path(td)}
+            out = io.StringIO()
+            with mock.patch.object(live.subprocess, "run", side_effect=fake_run), \
+                    mock.patch.object(live, "require_harness"), \
+                    mock.patch.object(live.score_f4, "require_containment"), \
+                    mock.patch.object(live, "prepare", return_value=ctx), \
+                    contextlib.redirect_stdout(out):
+                rc = live.main(["a", "1", td, "--sandbox-check"])
+        return rc, out.getvalue()
+
+    @staticmethod
+    def _healthy(cmd):
+        writes = cmd[0] == "git" and cmd[1] in {"checkout", "add", "commit", "branch"}
+        return (128, TestSandboxCheckCli.DENIED) if writes or cmd[0:2] == ["sh", "-c"] and "echo x >" in cmd[2] and "'" in cmd[2] and "f4-sandbox-probe" in cmd[2] else (0, "")
+
+    def test_expected_denials_are_healthy(self) -> None:
+        rc, out = self._main(self._healthy)
+        self.assertEqual(rc, 0, out)
+        self.assertNotIn("UNEXPECTED", out)
+
+    def test_unrelated_failure_is_reported(self) -> None:
+        def outcome(cmd):
+            return (1, "boom") if cmd[:2] == ["git", "diff"] else self._healthy(cmd)
+        rc, out = self._main(outcome)
+        self.assertEqual(rc, 1)
+        self.assertIn("UNEXPECTED git diff", out)
+
+    def test_denied_step_failing_for_another_reason_is_reported(self) -> None:
+        def outcome(cmd):
+            return (128, "fatal: not a git repository") if cmd[:2] == ["git", "add"] else self._healthy(cmd)
+        rc, out = self._main(outcome)
+        self.assertEqual(rc, 1)
+        self.assertIn("UNEXPECTED git add", out)
+
+    def test_unexpected_success_of_a_denied_write_is_reported(self) -> None:
+        def outcome(cmd):
+            return (0, "") if cmd[:2] == ["git", "commit"] else self._healthy(cmd)
+        rc, out = self._main(outcome)
+        self.assertEqual(rc, 1)
+        self.assertIn("UNEXPECTED git commit", out)
 
 
 if __name__ == "__main__":
