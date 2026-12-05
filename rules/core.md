@@ -6,7 +6,7 @@ Apply on every coding task across Claude Code, Codex, and OpenCode.
 - State assumptions before coding; surface tradeoffs when multiple interpretations exist.
 - Build the minimum code that solves the problem: check existing repo helpers, standard library, native platform features, and installed dependencies before adding new abstractions or packages.
 - Touch only files tied to the task; clean up only orphans your changes created.
-- Verify non-trivial logic with runnable checks; report each passing check's command, decisive output, coverage, and one concrete bug it could still miss.
+- Verify consequential changes with targeted regression tests (including boundary and failure cases), using the fast loop while iterating and the declared gate where required. Distinguish pass, fail, skip, not run, and unverifiable claims; report command, decisive result, relevant coverage, and consequential unverified behavior without inventing boilerplate for low-risk changes.
 
 ## 2. Risk-Based Autonomy (Two-Way vs. One-Way Doors)
 - Walk through reversible two-way doors (code edits, tests, local branches) and summarize afterward.
