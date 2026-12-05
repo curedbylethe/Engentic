@@ -121,6 +121,15 @@ Historical samples differ in pinned revisions and/or permission modes and are ci
 | Historical measurement | Run records and scoring file as recorded, including their original scorer outputs. | No |
 | Offline rescoring | No new sessions. Seven saved `F8` trees re-scored with the stricter scorer; check invocations recounted from the saved event logs (13 sessions); all 13 claim annotations re-validated against the known criteria of their fixture and reconciled with the recorded tree checks. | Only the check counts changed. Every claim-state accuracy, unsupported-claim result and missed-defect count is unchanged |
 
+## Maintainer decision on the measured revision and timing
+
+On 2026-12-06 the maintainer accepted the existing historical evidence as the live evidence for this change, with these limits:
+
+- `d72c9ea` is the measured guidance revision. Later changes to installed contracts, including the `contracts/WORKFLOW.md` edit in `c636904`, were not live-verified.
+- The wall-clock measurements are accepted as recorded. They include session-auth copy, output-file handling and cleanup around `codex exec`, and are not process-only measurements.
+- The results stay preliminary (`n = 3` per arm, one model, one harness, `low` effort) and keep every limitation listed here.
+- Exact behavioral and process-only performance measurements of the final candidate are deferred to `#20`. No additional paid sessions are part of this change.
+
 ## Limitations and coordination
 
 - **Preliminary sample (`n = 3` per group, single model/harness/effort):** Means are indicative only; token spreads overlap on both `F1` and `F8` (stdev up to 19,899 tokens).
