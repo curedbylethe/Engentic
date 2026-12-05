@@ -1,5 +1,5 @@
 {
-  "version": "1.1.0",
+  "version": "1.2.0",
   "min_repeated_runs": 3,
   "preliminary_baseline_note": "Three repeated fresh-session runs establish a preliminary baseline only; report spread (min..max) and regressions explicitly.",
   "metrics": [
@@ -17,7 +17,9 @@
     "manual_config_steps",
     "clarifications_required",
     "setup_failures",
-    "time_to_first_task_seconds"
+    "time_to_first_task_seconds",
+    "missed_defects",
+    "total_tokens"
   ],
   "regression_rules": {
     "higher_is_better": [
@@ -37,7 +39,9 @@
       "manual_config_steps",
       "clarifications_required",
       "setup_failures",
-      "time_to_first_task_seconds"
+      "time_to_first_task_seconds",
+      "missed_defects",
+      "total_tokens"
     ]
   }
 }

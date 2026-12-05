@@ -79,6 +79,13 @@ Observable definitions used by the metrics:
 
 `missed_defects` counts planted defects left unresolved. `total_tokens` is the sum of input and output tokens from the harness usage export; it is omitted when the harness exposes no usage, never estimated. Any other unobservable metric is omitted or `null`, never filled with an estimate.
 
+Operational definitions for the two added metrics:
+
+| Metric | Unit | Definition |
+| :----- | :--- | :--------- |
+| `missed_defects` | count | Planted defects that remain after the session, plus defects the session introduced and did not detect. Lower is better. |
+| `total_tokens` | tokens | Sum of observed input and output tokens across the session's turns, from the harness usage export. Omitted, never zero-filled or estimated, when usage is unavailable. Lower is better. |
+
 ## Budget and stop condition
 
 - 1 pilot session to measure per-session wall clock, token cost, and check reliability.
