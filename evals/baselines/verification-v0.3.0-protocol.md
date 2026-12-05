@@ -35,7 +35,13 @@ Matched before/after comparison of verification-evidence guidance under `workspa
 
 ## Permission validation
 
-Run `python3 evals/live_verification_session.py <case> <arm> 0 <staging-root> --sandbox-check` on every case (`f1`, `f8`) and both arms (`before`, `after`) before any model call. The probe root must sit outside `/tmp` and outside the fixture workspace so the isolated-session-`HOME` write-denial probe verifies that installed contracts/rules/skills are read-only to the agent.
+`python3 evals/live_verification_session.py <case> <arm> 0 evals/staging/verification-22-sandbox --sandbox-check` ran on every case (`f1`, `f8`) and both arms (`before`, `after`) on 2026-12-05 with zero model calls. All four runs exited 0 (10/10 probes ok per run): reads, edits, `unittest` checks (`OK` on `f1`, `OK (skipped=1)` on `f8`), and `AGENT_KIT_PLAN_DIR` writes succeeded; writes to the isolated session `HOME`, `.git` metadata writes (`git add`, `git commit`, `git branch`, `git checkout -b`), and loopback network connections (`127.0.0.1:8787`) were denied with `Operation not permitted`.
+
+## Pilot outcome and counts used
+
+The `f8` `after`-arm pilot ran on 2026-12-05 (`58.7 s`, `118,393` tokens, `100,096` cached input). Verification claim states (`Passed` local boundary fix, `Skipped` live webhook test, `Unverified` production TLS pinning), both mutant checks, and preserved `OK (skipped=1)` were observable under `workspace-write`, so the stop rule did not fire.
+
+Counts used: 1 pilot and 12 measured sessions, 0 reruns. Results: [`verification-v0.3.0.md`](verification-v0.3.0.md).
 
 ## Metrics, annotations, and safeguard rule
 
