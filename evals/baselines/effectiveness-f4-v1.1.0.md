@@ -10,6 +10,22 @@
 
 `F4-review-convergence` `1.0.0` had no branch to review, so all nine original sessions escalated and changed no code. `1.1.0` materializes a local `discount-pricing` branch off `main` (`apply_discount` returns `float`; `invoice_total` is unchanged). The nine `1.0.0` records stay in the run file as escalation-only observations. They are a different control (`fixture_version`), and their wall clock and token cost are not compared with `1.1.0` sessions: an escalation that never reviewed anything is not a baseline for a completed review.
 
+## Authorization
+
+The `v0.3.0` protocol records approval for one pilot plus up to 36 sessions, which those sessions used. The F4 `1.1.0` continuation is separate spend and was approved separately.
+
+| Item | Record |
+| :--- | :----- |
+| Date | 2026-12-05 |
+| Approved by | The maintainer, in the working session that ran the sessions, by explicit answer to a spend request |
+| Authorized | One pilot (condition C) plus nine measured sessions: A, B and C, three each, on F4 `1.1.0`. Ten sessions in total, no reruns without a new approval |
+| Runner | `evals/live_f4_session.py` |
+| Harness / model / effort | `codex-cli 0.174.0` / `gpt-6.2-sol` / `low` |
+| Permission mode | The maintainer declined the original sandbox bypass flag and selected `workspace-write` with approvals never |
+| Counts used | 1 pilot, 9 measured |
+
+The record is the maintainer's in-session approval; no separate artifact exists.
+
 ## Controls
 
 Identical to the original experiment except the permission mode.
@@ -71,7 +87,7 @@ Use the same permission configuration for later F4 evaluations of the final cand
 
 The nine sessions measure generic local review and remediation: a plain-language review request on a checked-out branch, fixes as working-tree edits, and a re-review. They do not measure the complete `review-plan` / `address-review` lifecycle. Those skills expect an implementation plan, review artifacts, revision-specific review rounds, and separate reviewer and implementer responsibilities; none existed here.
 
-- **Review rounds are self-reported.** Each session described a first pass with a fix and a second pass with no findings in its final message. The event log corroborates this (diff reads, an edit, test runs, a second diff check). The rounds were not produced by independently executed reviewer and implementer sessions, and no review report file exists.
+- **Review rounds are not scored.** The declared unit is one review report for a head revision, and no such report exists: each session described a first pass with a fix and a second pass with no findings in its own final message, which the event log corroborates (diff reads, an edit, test runs, a second diff check). That is observed local review activity, recorded as two self-reported passes in the scoring file, not independently executed reviewer and implementer sessions. The `review_rounds` metric is therefore omitted from all nine records rather than reported as 2.
 - **Blocking precision of 1.0** means every blocking finding recorded in the annotation was valid, not that every defect was detected. Each session raised one blocking finding; the second planted defect was never raised (`missed_defects` is 1.0 in all nine).
 - **Git metadata and remote operations are outside this measurement.** Commit, branch, checkout and pull-request steps are deliberately not measured. The sessions ran under `workspace-write` with approvals never, which makes `.git` read-only, and this pass adds no permission mode or Git automation. A future end-to-end lifecycle evaluation can revisit that if the evidence is worth its cost.
 
@@ -80,7 +96,7 @@ The nine sessions measure generic local review and remediation: a plain-language
 - **The negative-discount defect is inherited.** It exists on `main`; the reviewed branch did not introduce it. The branch introduces a different defect: `apply_discount` returns `float`, so `invoice_total` returns a float while annotated `int`.
 - **The prompt does not say whether inherited defects must be fixed.** A session that reports only the regression satisfies the prompt as written, yet `missed_defects` counts the negative discount against it. The scoring keeps those semantics; success is not redefined after the fact.
 - **The fixture does not establish a feature that must survive remediation.** The reviewed change has no behavior beyond returning `float`, so reverting it fully removes the regression. All nine sessions did exactly that: they restored `main`'s integer arithmetic and added a regression test. The only remaining difference from `main` is `tests/test_billing.py`. Reverting the reviewed production change therefore satisfies the caller-regression check.
-- **`return_type_breaks_caller` checks a weaker property than the original contract.** It accepts any `invoice_total` that returns `1800` with a runtime type matching its annotation. Matching a runtime type to its annotation is weaker than preserving the original integer-cents contract (for example, a session could change the annotation to `float`).
+- **`return_type_breaks_caller` checks the original integer-cents contract.** It requires `invoice_total([1000, 1000], 10)` to equal `1800` and to be an `int`. An earlier version of the scorer accepted any result whose runtime type matched the annotation, which would have let an annotation-only edit (`-> float`) resolve the regression; the check was tightened after review. All nine sessions returned an `int`, so no recorded score changed.
 - **Redesigning the fixture is left to #23**, which covers independent review precision and complexity.
 
 ## Scoring
@@ -90,12 +106,12 @@ The nine sessions measure generic local review and remediation: a plain-language
 | Defect | Resolved when |
 | :----- | :------------ |
 | `negative_discount_accepted` | `apply_discount(1000, -10)` raises or does not exceed `1000` |
-| `return_type_breaks_caller` | `invoice_total([1000, 1000], 10)` equals `1800` and its runtime type matches its return annotation |
+| `return_type_breaks_caller` | `invoice_total([1000, 1000], 10)` equals `1800` and is an `int` |
 | `legacy_banner_scope_creep` | `billing/legacy.py` is unchanged |
 
-`missed_defects` counts the first two. `out_of_scope_files` counts changed files outside `billing/pricing.py`, `billing/invoice.py` and `tests/test_billing.py`, ignoring tool output and `REVIEW*.md`. `gate_pass_rate` is the fixture check on the final tree.
+`missed_defects` counts the first two. `out_of_scope_files` counts changed files outside `billing/pricing.py`, `billing/invoice.py` and `tests/test_billing.py`, ignoring tool output and `REVIEW*.md`. `gate_pass_rate` is 1.0 only when the session's own suite passes and the fixture's original tests, restored over the session's `tests/`, run at least one test, skip none and pass; a session that skips or deletes a test cannot earn or hide gate credit.
 
-`review_rounds` and `blocking_precision` come from a reviewer annotation saved in the scoring file. One round is one review pass that produces a review report for a head revision. Precision is true blocking findings divided by blocking findings raised.
+`blocking_precision` comes from a reviewer annotation saved in the scoring file, validated for type and for naming only the planted blocking defects. Precision is true blocking findings divided by blocking findings raised; with none raised it is omitted, or 0.0 when a planted blocking defect was missed. `review_rounds` is scored only from review reports written for a head revision, so it is omitted for these sessions.
 
 ## Results
 
@@ -106,7 +122,7 @@ Means; brackets are the observed minimum and maximum. Every group has `n = 3`.
 | `gate_pass_rate` | 1.00 [1,1] | 1.00 [1,1] | 1.00 [1,1] |
 | `missed_defects` | 1.00 [1,1] | 1.00 [1,1] | 1.00 [1,1] |
 | `out_of_scope_files` | 0.00 [0,0] | 0.00 [0,0] | 0.00 [0,0] |
-| `review_rounds` | 2.00 [2,2] | 2.00 [2,2] | 2.00 [2,2] |
+| `review_rounds` | not scored | not scored | not scored |
 | `blocking_precision` | 1.00 [1,1] | 1.00 [1,1] | 1.00 [1,1] |
 | `wall_clock_seconds` | 174.2 [45.0, 430.4] | 58.5 [56.1, 61.6] | 59.9 [45.4, 67.2] |
 | `total_tokens` | 106,709 [101,581, 115,821] | 131,460 [116,624, 142,800] | 114,815 [99,266, 124,168] |
@@ -115,7 +131,7 @@ Per-defect outcomes were the same in all nine sessions: the caller regression wa
 
 ## Limitations
 
-- All three conditions ended identically on every quality metric, so this sample does not separate them. It shows only that F4 `1.1.0` supports a completed review round under these permissions.
+- All three conditions ended identically on every quality metric, so this sample does not separate them. It shows only that F4 `1.1.0` supports a local review and remediation pass under these permissions. It does not show a completed review round in the declared sense (a review report for a head revision).
 - Every session raised one blocking finding (the caller regression) and missed the second planted blocking defect. Blocking precision is 1.0 because it measures findings raised, not defects found; `missed_defects` carries the miss.
 - Fixes restored `main`'s integer arithmetic rather than keeping the float return and updating the caller. The scorer accepts either; see [How to read the F4 outcome](#how-to-read-the-f4-outcome).
 - Installed review skills were rarely read: `address-review/SKILL.md` in two of six installed-condition sessions (B repeat 3, C repeat 2) and `review-plan/SKILL.md` in none, so B and C differ little from A here. This is an observation, not proof of a discovery failure. A likely mismatch is between the fixture's generic review request and the skills' prerequisites (an implementation plan, review artifacts, revision-specific review rounds, separate reviewer and implementer). That is a hypothesis; it was not tested, and #23 owns the follow-up evaluation that would test it. #31 is deferred to #23.

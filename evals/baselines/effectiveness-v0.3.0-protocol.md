@@ -94,7 +94,7 @@ Operational definitions for the two added metrics:
 
 ## Authorization gate and blocker path
 
-Authorization was granted on 2026-12-05 for one pilot plus up to 36 sessions. No session runs before the runner, harness, model, and effort are recorded here or in the run records.
+Authorization was granted on 2026-12-05 for one pilot plus up to 36 sessions. The later F4 `1.1.0` continuation (one pilot, nine sessions) has its own authorization record in [`effectiveness-f4-v1.1.0.md`](effectiveness-f4-v1.1.0.md#authorization). No session runs before the runner, harness, model, and effort are recorded here or in the run records.
 
 If authorization is later refused or the harness is unavailable, write a `## Blocker` section here naming the missing authorization or access, leave the run-records file absent, and publish the blocker instead of a result. Never manufacture a result.
 
