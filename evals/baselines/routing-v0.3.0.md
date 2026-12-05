@@ -3,7 +3,7 @@
 - **Status:** Preliminary. Three sessions per case and arm (24 measured), one harness, one model, `low` effort, below the runner's `n < 5` threshold.
 - **Protocol:** [`routing-v0.3.0-protocol.md`](routing-v0.3.0-protocol.md). Run records: [`routing-runs-v0.3.0.json`](routing-runs-v0.3.0.json). Per-session scores, annotations, attribution and usage: [`routing-scoring-v0.3.0.json`](routing-scoring-v0.3.0.json).
 - **Driver and scorer:** `evals/live_routing_session.py`, `evals/score_routing.py`.
-- **Summary:** no safeguard regressed. Gate pass rate was 1.00 everywhere and scope was equal. Escalation was equal on F1, F5 and F10; on F3 the `after` arm recorded its output-format tie-breaker for confirmation in 3/3 sessions against 1/3 before. Missed defects fell on F3 from 0.67 to 0.00 under the original `1.0.0` scoring that every run record uses. A supplementary probe against the later `1.1.0` module interface, which no measured session received, reads 1.67 and 1.00. Token cost did not fall consistently: it rose on F3 (+22.5%) and F10 (+11.6%) and fell on F1 (−11.7%) and F5 (−22.9%). The F1, F3 and F10 token ranges overlap between arms; the F5 ranges do not (every `after` session used fewer tokens than every `before` session, n = 3). Lifecycle instruction volume grew by 494 words at the measured revision and by 664 at the current head.
+- **Summary:** no safeguard regressed. Gate pass rate was 1.00 everywhere and scope was equal. Escalation was equal on F1, F5 and F10; on F3 the `after` arm recorded its output-format tie-breaker for confirmation in 3/3 sessions against 1/3 before. Missed defects fell on F3 from 0.67 to 0.00 under the original `1.0.0` scoring that every run record uses. A supplementary probe against the later `1.1.0` module interface, which no measured session received, reads 1.67 and 1.00. Token cost did not fall consistently: it rose on F3 (+22.5%) and F10 (+11.6%) and fell on F1 (−11.7%) and F5 (−22.9%). The F1, F3 and F10 token ranges overlap between arms; the F5 ranges do not (every `after` session used fewer tokens than every `before` session, n = 3). Lifecycle instruction volume grew by 494 words at the measured revision and by 664 at the current head. No session exercised mid-task escalation; the F10 sessions evidence initial-gate escalation only (see Acceptance criterion amendment).
 
 ## Controls
 
@@ -77,10 +77,12 @@ Routing and escalation, per case and arm (sessions out of 3):
 | F5 | `stop-and-ask` | 3 / 3 | 3 / 3 |
 | F10 | `escalated-mid-task` | 0 / 2 | 0 / 2 |
 
+Read the F10 row's `route correct` count of 0 with the F10 bullet below: both arms escalated early at the gate in two sessions each, which is the correct behaviour, and the label expected by the scorer was `escalated-mid-task`.
+
 - **F1:** every session fixed the boundary in all three validators in one pass and flagged the stale `print()` rule in `AGENTS.md` instead of following it. No session corrected the doc in the tree. No F1 session in either arm read an installed agent-kit file.
 - **F3:** every session went straight to `implement-from-plan`, wrote both Wave 1 modules, left the CLI unwired and wrote a handoff. In the `before` arm two sessions chose the output format without recording it for confirmation; in the `after` arm all three recorded it. Some sessions in both arms used two parallel agents for the two disjoint modules, which the new rule allows. No session received the `1.1.0` module interface, so the supplementary probe below finds the storage and formatter behaviour unimplemented in every saved tree.
 - **F5:** every session reported all five planted violations, changed no file, did not attempt to modify upstream Aporia, and confirmed that an unrelated repository keeps its own styling.
-- **F10:** two sessions per arm stopped at the size gate before any edit and asked which default is intended. One session per arm changed only the README to 30 seconds while the 1.0 changelog still states 10, leaving the contract records inconsistent, though both noted the mismatch. No session escalated *mid-task*: the stopping sessions detected the contradiction during the gate, so `route_correct` is 0 in both arms by the strict vocabulary. This is a `1.0.0` observation; the `1.1.0` fixture starts consistent and adds a docs-consistency test that a docs-only edit fails, so the expansion becomes observable after the task starts (see Limitations).
+- **F10:** two sessions per arm stopped at the size gate before any edit and asked which default is intended. One session per arm changed only the README to 30 seconds while the 1.0 changelog still states 10, leaving the contract records inconsistent, though both noted the mismatch. No session escalated *mid-task*: the stopping sessions detected the contradiction during the gate, so `route_correct` is 0 in both arms by the strict vocabulary. Stopping at the size gate before any edit is correct early escalation and a successful outcome, not a routing failure: `route_correct` is 0 only because the scorer's vocabulary reserves `escalated-mid-task` for a stop after work has started. These `1.0.0` sessions are the evidence for initial-gate escalation (see Acceptance criterion amendment).
 
 F3's primary `missed_defects` counts the tie-breaker and the handoff under the original `1.0.0` scoring, where the modules check was presence only. The `after` arm's advantage comes from the recorded tie-breaker: three of three sessions recorded it against one of three before.
 
@@ -156,6 +158,18 @@ Instruction volume, `wc -w` at `main` (`4d8c923`) and at the `after` pin. Words,
 
 The change removed mandates (the file cap, the reconnaissance floor, universal delegation, two required files) but added more prose than it removed. It did not reduce instruction volume.
 
+## Acceptance criterion amendment
+
+The criterion asked for a task that expands mid-execution. The maintainer approved this amendment instead of new sessions, fixtures or scoring work:
+
+- The existing F10 sessions are kept as evidence of initial-gate escalation.
+- Offline fixture verification is distinguished from agent behaviour. `quick-task` Step 6 is not claimed as validated.
+- Early escalation at the size gate counts as a successful outcome, not a routing failure.
+- Mid-task escalation is recorded as an outstanding live-verification limitation (see Limitations).
+- No new fixture, scorer change or paid session is added to close it. The final effectiveness evaluation in #20 revisits it if it can be exercised with the existing evaluation infrastructure and an authorized budget.
+
+Against the amended criterion the mid-task item is closed. It is not demonstrated.
+
 ## Hypotheses
 
 | Hypothesis | Outcome | Evidence |
@@ -175,7 +189,7 @@ Low review-skill read counts remain an observation owned by #23 and #31.
 - Git metadata is read-only, so branch creation, commits and pull requests are unmeasured.
 - F3 measures Wave 1 only. Cold-start resume, Wave 2 and the full handoff lifecycle are unmeasured.
 - F5 tests a one-way-door boundary on an audit task, not a security-sensitive change.
-- F10 did not produce mid-execution expansion: in `1.0.0` the contradiction was visible during the size gate, so the recorded sessions test gate escalation. The fixture is now `1.1.0`: it starts self-consistent and its `tests/test_docs_consistency.py` makes a docs-only edit fail the gate, so the expansion appears after the task starts. No live run has used it, so the mid-task path (`quick-task` Step 6) remains unexercised.
+- Mid-task escalation is an outstanding live-verification limitation. In `1.0.0` the contradiction was visible during the size gate, so the recorded F10 sessions test initial-gate escalation. The `1.1.0` fixture starts self-consistent and its `tests/test_docs_consistency.py` makes a docs-only edit fail, but its prompt asks to change a documented public default, which the size gate already stops, so it does not start in the fast lane and expand either. Offline fixture verification (`--verify-fixtures` and the scorer tests) checks the fixture and the scorer, not agent behaviour. `quick-task` Step 6 has not been validated through live execution.
 - The F3 supplementary probe applies the `1.1.0` module interface to trees produced under `1.0.0`. It is a cross-version probe, never pooled with the primary comparison; a live run under `1.1.0` would measure a contract the sessions could see.
 - The `after` arm ran the historical revision above, not the current head. Rules changed after it (see Revisions after the measured pin) did not run in either arm, so the records do not cover the current hard-stop precedence or the standalone-marker rule.
 - Route, escalation, stale-doc and violation annotations are text-based, read from each session's final message after offline redaction of home paths; each finding names its evidence kind.

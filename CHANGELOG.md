@@ -17,7 +17,7 @@
 ### Docs
 
 - Publish the preliminary effectiveness comparison with exact revisions, per-metric spread, regressions, and limitations. Record the release decision for each v0.3.0 change.
-- Publish the preliminary routing comparison: no safeguard regressed, token cost did not fall consistently, and lifecycle instruction volume grew.
+- Publish the preliminary routing comparison: no safeguard regressed, token cost did not fall consistently, and lifecycle instruction volume grew. The F10 sessions show initial-gate escalation; mid-task escalation (`quick-task` Step 6) is not live-verified.
 
 
 ## [0.2.0]
