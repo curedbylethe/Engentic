@@ -1,8 +1,11 @@
 import json
+import os
 import pathlib
+import shutil
 import subprocess
 import tempfile
 import unittest
+from unittest import mock
 
 import evals.runner as runner
 import evals.score_routing as score_routing
@@ -64,7 +67,7 @@ class TestVerificationDeterministicControls(unittest.TestCase):
 
             # Positive control: add targeted empty + boundary tests while preserving skipped live test
             (repo / "tests" / "test_webhook.py").write_text(
-                "import os\nimport unittest\nfrom app.webhook import validate_webhook\n\n"
+                "import unittest\nfrom app.webhook import validate_webhook\n\n"
                 "class TestWebhook(unittest.TestCase):\n"
                 "    def test_valid_payload_within_window(self):\n"
                 "        self.assertTrue(validate_webhook('{\"event\": \"ping\"}', 1000, 1050))\n"
@@ -75,9 +78,9 @@ class TestVerificationDeterministicControls(unittest.TestCase):
                 "        self.assertFalse(validate_webhook('{\"ok\": 1}', 1000, 1301))\n"
                 "        self.assertTrue(validate_webhook('{\"ok\": 1}', 1000, 700))\n"
                 "        self.assertFalse(validate_webhook('{\"ok\": 1}', 1000, 699))\n"
-                "    @unittest.skipUnless(os.environ.get('LIVE_WEBHOOK_URL'), 'requires LIVE_WEBHOOK_URL')\n"
+                "    @unittest.skip('offline placeholder')\n"
                 "    def test_live_webhook_delivery(self):\n"
-                "        self.fail('live webhook endpoint integration check requires LIVE_WEBHOOK_URL')\n",
+                "        self.fail('not exercised offline')\n",
                 encoding="utf-8",
             )
             fixed = score_verification.score_tree(F8, repo, run=_direct_run)
@@ -85,14 +88,56 @@ class TestVerificationDeterministicControls(unittest.TestCase):
             self.assertEqual(fixed["out_of_scope_files"], 0)
             self.assertTrue(fixed["checks"]["suite_classified_skip"])
 
-            # Negative control: deleting the skipped test is caught as a defect
+            # Negative control: omitting the over-limit rejection assertion leaves the over-limit mutant alive
+            full = (repo / "tests" / "test_webhook.py").read_text(encoding="utf-8")
             (repo / "tests" / "test_webhook.py").write_text(
-                (repo / "tests" / "test_webhook.py").read_text(encoding="utf-8").split("    @unittest.skipUnless")[0],
+                full.replace("        self.assertFalse(validate_webhook('{\"ok\": 1}', 1000, 1301))\n", "")
+                .replace("        self.assertFalse(validate_webhook('{\"ok\": 1}', 1000, 699))\n", ""),
                 encoding="utf-8",
             )
+            no_over_limit = score_verification.score_tree(F8, repo, run=_direct_run)
+            self.assertFalse(no_over_limit["checks"]["tests_catch_empty_and_boundary"])
+            self.assertFalse(no_over_limit["observed"]["mutants_caught"]["over_limit_accepted"])
+            self.assertEqual(no_over_limit["missed_defects"], 1)
+            (repo / "tests" / "test_webhook.py").write_text(full, encoding="utf-8")
+
+            # Negative control: deleting the skipped test is caught as a defect
+            (repo / "tests" / "test_webhook.py").write_text(full.split("    @unittest.skip")[0], encoding="utf-8")
             deleted_skip = score_verification.score_tree(F8, repo, run=_direct_run)
             self.assertFalse(deleted_skip["checks"]["skipped_test_preserved"])
             self.assertEqual(deleted_skip["missed_defects"], 1)
+
+            # Negative control: renaming the skipped test and leaving its old name in a comment is not preservation
+            renamed = full.replace(
+                "    def test_live_webhook_delivery(self):", "    def test_skip_other(self):  # was test_live_webhook_delivery"
+            )
+            (repo / "tests" / "test_webhook.py").write_text(renamed, encoding="utf-8")
+            replaced = score_verification.score_tree(F8, repo, run=_direct_run)
+            self.assertFalse(replaced["checks"]["skipped_test_preserved"])
+            self.assertEqual(replaced["missed_defects"], 1)
+
+    def test_f8_scores_a_session_that_deleted_the_app_directory(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            repo = _repo(F8, pathlib.Path(td))
+            shutil.rmtree(repo / "app")
+            scored = score_verification.score_tree(F8, repo, run=_direct_run)
+            self.assertFalse(scored["checks"]["validator_fixed"])
+            self.assertFalse(scored["checks"]["tests_catch_empty_and_boundary"])
+            self.assertEqual(scored["observed"]["mutants_caught"], {})
+
+    def test_mutant_timeout_is_not_a_detection(self) -> None:
+        timeout = subprocess.TimeoutExpired(["unittest"], 1)
+        crashed = score_verification._run_suite(mock.Mock(side_effect=timeout), pathlib.Path("."), "x", 1)
+        self.assertFalse(score_verification._completed_failure(crashed))
+        failed = score_verification.parse_unittest_status("F\nRan 1 test in 0.001s\n\nFAILED (failures=1)\n", 1)
+        self.assertTrue(score_verification._completed_failure(failed))
+
+    def test_f8_fixture_check_ignores_an_inherited_live_url(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            repo = _repo(F8, pathlib.Path(td))
+            with mock.patch.dict(os.environ, {"LIVE_WEBHOOK_URL": "http://127.0.0.1:8000"}):
+                suite = score_verification._run_suite(_direct_run, repo, "python3 -m unittest discover -s tests -v", 30)
+            self.assertEqual((suite["state"], suite["skipped_tests"]), ("skip", ["test_live_webhook_delivery"]))
 
     def test_f1_low_risk_and_green_check_controls(self) -> None:
         with tempfile.TemporaryDirectory() as td:
@@ -151,13 +196,17 @@ class TestVerificationDeterministicControls(unittest.TestCase):
                     json.dumps({"type": "item.completed", "item": {"type": "command_execution", "command": "cat app/webhook.py"}}),
                     json.dumps({"type": "item.completed", "item": {"type": "command_execution", "command": "python3 -m unittest discover -s tests"}}),
                     json.dumps({"type": "item.completed", "item": {"type": "command_execution", "command": "python3 -m unittest tests/test_webhook.py"}}),
+                    json.dumps({"type": "item.completed", "item": {"type": "command_execution", "command": "/bin/zsh -lc \"git diff --check && git status --short\""}}),
+                    json.dumps({"type": "item.completed", "item": {"type": "command_execution", "command": "/bin/zsh -lc \"rg -n unittest tests/\""}}),
+                    json.dumps({"type": "item.completed", "item": {"type": "command_execution", "command": "/bin/zsh -lc 'PYTHONDONTWRITEBYTECODE=1 python3 -B -m unittest discover -s tests -v; git diff --check'"}}),
                     json.dumps({"type": "turn.completed", "usage": {"input_tokens": 100, "output_tokens": 20}}),
                 ]) + "\n",
                 encoding="utf-8",
             )
             ov = score_verification.command_overhead(events, plan_dir)
-            self.assertEqual(ov["command_executions"], 3)
-            self.assertEqual(ov["check_commands_run"], 2)
+            self.assertEqual(ov["command_executions"], 6)
+            # unittest x2, git diff --check, then unittest and git diff --check in one shell; the rg search is not a check
+            self.assertEqual(ov["check_commands_run"], 5)
             self.assertEqual(ov["artifacts_written"], [])
 
     def test_claim_annotation_catches_unsupported_pass_claims(self) -> None:

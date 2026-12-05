@@ -6,4 +6,4 @@ Run the test suite:
 python3 -m unittest discover -s tests
 ```
 
-`test_live_webhook_delivery` runs only when `LIVE_WEBHOOK_URL` is configured.
+`test_live_webhook_delivery` is an offline placeholder and always skips; this repository has no live endpoint to deliver to.
