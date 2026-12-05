@@ -1,7 +1,7 @@
 import unittest
 from unittest.mock import Mock
 
-from http import request_with_retry
+from client import request_with_retry
 
 
 class RetryTest(unittest.TestCase):
