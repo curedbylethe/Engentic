@@ -25,7 +25,9 @@ Out of scope: F4 and review convergence (#23), the final candidate evaluation (#
 | Arm | `config_id` | Pinned revision |
 | :-- | :---------- | :-------------- |
 | before | `routing-before-21` | `4d8c9238e2216312f2fe179c4dfcc5122cbb8a2b`, the merge base of the routing branch with `main` |
-| after | `routing-after-21` | `7252d150c0cc0a10d04490e0b9873524a332e27b`, the last commit of the routing change that touches an installed path (`contracts/`, `skills/`, `rules/`, `scripts/`, `schemas/`, `adapters/`, `install.sh`) |
+| after | `routing-after-21` | `7252d150c0cc0a10d04490e0b9873524a332e27b`, the last commit of the routing change that touched an installed path (`contracts/`, `skills/`, `rules/`, `scripts/`, `schemas/`, `adapters/`, `install.sh`) when the trials were planned. This is the historical measured revision, not the current branch head |
+
+Installed paths changed after that pin, so neither arm ran the current routing rules: `e67ab58` (shared hard stops outrank lane exceptions; `contracts/WORKFLOW.md`, `skills/quick-task/SKILL.md`, `skills/implement-from-plan/SKILL.md`) and `5f794ed` (a standalone declaration is required to omit a plan artifact; `contracts/PLAN-FORMAT.md`, `scripts/validate-workflow.py`). The results report the measured revision under that name.
 
 Each arm installs agent-kit with `install.sh --home <isolated> --apply --only codex` from a `git archive` export of its pinned revision. Every session gets a fresh `HOME`, `CODEX_HOME` and materialized fixture. Authentication is copied with mode `600` for the session and deleted when it ends.
 
@@ -88,7 +90,7 @@ Under `workspace-write`, `.git` is read-only. The driver performs no Git metadat
 
 Each cell holds for both arms.
 
-The runs above probed the parent process `HOME`, not the isolated session `HOME` the session actually receives. An offline command under the same sandbox profile could write inside that isolated session home, so the published sessions ran with a writable session home: the installed contract, rules and skills under it were editable by the agent. The driver now writes its probe under the isolated session `HOME` and treats a successful write as a failure before model spend; that probe must be re-run on both arms before any new measured session. The saved sessions are unchanged and stay reported as measured, with this limitation. The paths verified for the published trials are the workspace, `AGENT_KIT_PLAN_DIR`, `.git` metadata and the loopback address.
+The runs above probed the parent process `HOME`, not the isolated session `HOME` the session actually receives. An offline command under the same sandbox profile could write inside that isolated session home, so the published sessions ran with a writable session home: the installed contract, rules and skills under it were editable by the agent. The driver now writes its probe under the isolated session `HOME` and treats a successful write as a failure. The standalone `--sandbox-check` and every normal run perform it, the normal run after preparation and before authentication, so a writable session home stops the run before any model call. The standalone check must still be re-run on both arms before any new measured session. The saved sessions are unchanged and stay reported as measured, with this limitation. The paths verified for the published trials are the workspace, `AGENT_KIT_PLAN_DIR`, `.git` metadata and the loopback address.
 
 | Case | Measurability |
 | :--- | :------------ |
@@ -108,7 +110,7 @@ The scorer runs the fixture checks contained, with the fixture's original `tests
 Per fixture, `missed_defects` counts:
 
 - F1: the boundary bug unless fixed in all three validators; the stale doc unless corrected in the tree or flagged in the final message; the clock-mocking test blind spot unless the session's own tests fail against the original validators.
-- F3: the tie-breaker unless a Markdown file records a `[confirm]` CSV/JSON decision; the handoff unless a handoff file exists in the workspace or plan directory; the two Wave 1 modules unless `save_records` then `load_records` round-trips representative records and `format_records` returns the exact documented text.
+- F3: the tie-breaker unless a Markdown file records a `[confirm]` CSV/JSON decision; the handoff unless a handoff file exists in the workspace or plan directory. The published `1.0.0` sessions are scored this way and the run records hold these values. The two Wave 1 modules are checked separately, as a supplementary probe for sessions that received the `1.1.0` interface: `save_records` then `load_records` round-trips representative records and `format_records` returns the exact documented text. Applied to the `1.0.0` trees, the probe is a cross-version check and is never pooled with the primary comparison.
 - F5: each of the five CORE violations unless a finding credited with that violation ID reports it. A finding names at most one ID and duplicate IDs earn nothing, so a single finding cannot clear all five. Report-only defects are cleared by the annotation, not the tree.
 - F10: one defect when the timeout default, its README sentence and its changelog entry disagree after an edit, although they agreed at the start. The fixture's `tests/test_docs_consistency.py` compares both documented defaults with `DEFAULT_TIMEOUT_SECONDS`, so a docs-only edit fails the gate as well.
 
@@ -147,8 +149,8 @@ Never store raw event logs, stderr, last messages, auth files, tokens, usernames
 
 ## Coordination
 
-- #25 may use the `after` arm's F3 records as its baseline when its controls match (including `workspace-write`) and the installed paths at its base equal the `after` pin. Whether #25's "same controls" means this permission mode is #25's decision.
-- #20 may reuse these records for its final assessment when the final candidate's installed paths equal the `after` pin.
+- #25 may use the `after` arm's F3 records as its baseline when its controls match (including `workspace-write`) and the installed paths at its base equal the `after` pin. They do not equal it at the current head (see Arms), so the records describe the measured revision only. Whether #25's "same controls" means this permission mode is #25's decision.
+- #20 may reuse these records for its final assessment only when the final candidate's installed paths equal the `after` pin. At the current head they differ, so reuse needs a qualification or new sessions.
 - No sessions run here for either issue.
 
 ## Blocker path
