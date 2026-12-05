@@ -623,8 +623,12 @@ def check_plan_dir(plan_dir: pathlib.Path) -> list[str]:
     # The declaration must be a whole line: `Gaps: none` or `Open questions: none` (case-insensitive, optional period).
     for req, marker in (("GAPS.md", "gaps"), ("OPEN-QUESTIONS.md", "open questions")):
         declared_none = re.search(rf"^{marker}:[ \t]*none\.?[ \t]*$", readme_text, re.I | re.M)
-        if not (plan_dir / req).is_file() and not declared_none:
+        exists = (plan_dir / req).is_file()
+        if not exists and not declared_none:
             errors.append(f"Missing required plan file: {req} (or README line '{marker.capitalize()}: none')")
+        elif exists and declared_none:
+            errors.append(f"Contradictory plan state: {req} exists but README says '{marker.capitalize()}: none'; "
+                          f"delete the README line, the file takes precedence")
 
     if readme.is_file():
         head = "\n".join(readme_text.splitlines()[:10])

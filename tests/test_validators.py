@@ -120,6 +120,13 @@ class TestValidateWorkflow(unittest.TestCase):
             (p / "OPEN-QUESTIONS.md").write_text("# Open Questions\n")
             self.assertEqual(vw.check_plan_dir(p), [])
 
+            # An artifact that exists overrides the README declaration; each file is reported on its own.
+            (p / "README.md").write_text(header + "Gaps: none\nOpen questions: none\n")
+            errs = vw.check_plan_dir(p)
+            self.assertEqual(len(errs), 2)
+            self.assertTrue(any("GAPS.md exists" in e and "delete the README line" in e for e in errs))
+            self.assertTrue(any("OPEN-QUESTIONS.md exists" in e for e in errs))
+
     def test_check_plan_handles_plural_deps_transitive_order_and_shared_conflicts(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             p = pathlib.Path(td)
