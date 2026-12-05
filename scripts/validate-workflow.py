@@ -620,8 +620,9 @@ def check_plan_dir(plan_dir: pathlib.Path) -> list[str]:
     if not readme.is_file():
         errors.append("Missing required plan file: README.md")
     # GAPS.md and OPEN-QUESTIONS.md may be omitted when the README states the plan has none.
+    # The declaration must be a whole line: `Gaps: none` or `Open questions: none` (case-insensitive, optional period).
     for req, marker in (("GAPS.md", "gaps"), ("OPEN-QUESTIONS.md", "open questions")):
-        declared_none = re.search(rf"^{marker}:\s*none\b", readme_text, re.I | re.M)
+        declared_none = re.search(rf"^{marker}:[ \t]*none\.?[ \t]*$", readme_text, re.I | re.M)
         if not (plan_dir / req).is_file() and not declared_none:
             errors.append(f"Missing required plan file: {req} (or README line '{marker.capitalize()}: none')")
 
