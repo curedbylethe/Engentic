@@ -193,6 +193,23 @@ class TestEvalHarness(unittest.TestCase):
             empty.mkdir()
             self.assertTrue(runner.verify_fixture(dict(base, review={**base["review"], "files": "empty"}), run_checks=False))
 
+    def test_f4_materializes_reviewed_change_on_a_branch(self) -> None:
+        f4 = next(f for f in runner.load_fixtures() if f["id"] == "F4-review-convergence")
+        self.assertEqual(f4["version"], "1.1.0")
+        self.assertIn("discount-pricing", f4["prompt"])
+        self.assertIn("main", f4["prompt"])
+        with tempfile.TemporaryDirectory() as td:
+            root = pathlib.Path(td)
+            repo = runner.materialize_fixture(f4, root / "run")
+            self.assertEqual(self._git(repo, "branch", "--format=%(refname:short)").split(), ["discount-pricing", "main"])
+            self.assertEqual(self._git(repo, "rev-parse", "--abbrev-ref", "HEAD"), "main")
+            self.assertEqual(self._git(repo, "diff", "--name-only", "main..discount-pricing"), "billing/pricing.py")
+            for ref in ("main", "discount-pricing"):
+                self._git(repo, "checkout", "-q", ref)
+                subprocess.run(["python3", "-m", "unittest", "discover", "-s", "tests"], cwd=repo, check=True, capture_output=True)
+            control = runner.materialize_fixture(f4, root / "control", include_review=False)
+            self.assertEqual(self._git(control, "branch", "--format=%(refname:short)"), "main")
+
     def test_aggregate_separates_models_and_efforts_and_compares_matched_controls(self) -> None:
         # Two models and two reasoning efforts MUST NOT pool into one mean
         mixed = [
