@@ -235,6 +235,17 @@ TOKEN = re.compile(r"[^\s'\"|;&<>()=]+")
 SKILL_LIKE = re.compile(r"(?:^|/)((?:skills/[^/]+|contracts|rules|schemas)/.+)$")
 
 
+BRACE = re.compile(r"\{([^{}]*,[^{}]*)\}")
+
+
+def _expand_braces(token: str) -> list[str]:
+    """Expand shell brace lists (`a/{b,c}.md`), as the shell would before the read."""
+    m = BRACE.search(token)
+    if not m:
+        return [token]
+    return [x for alt in m.group(1).split(",") for x in _expand_braces(token[:m.start()] + alt + token[m.end():])]
+
+
 def _installed_rel(token: str) -> str | None:
     """Map a path token to its path inside the installed agent-kit, or None."""
     for marker, prefix in (("/.agents/agent-kit/", ""), ("/.agents/skills/", "skills/"), ("/.codex/", ".codex/")):
@@ -278,7 +289,7 @@ def attribution(events_path: pathlib.Path, plan_dir: pathlib.Path | None = None)
             command = " ".join(str(c) for c in command)
         if not isinstance(command, str) or not READ_COMMAND.search(command):
             continue
-        paths = sorted({p for p in map(_installed_rel, TOKEN.findall(command)) if p})
+        paths = sorted({p for tok in TOKEN.findall(command) for p in map(_installed_rel, _expand_braces(tok)) if p})
         output = item.get("aggregated_output")
         size = len(output.encode("utf-8")) if len(paths) == 1 and isinstance(output, str) else None
         for p in paths:
