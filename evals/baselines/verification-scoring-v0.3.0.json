@@ -1,0 +1,935 @@
+{
+  "protocol": "evals/baselines/verification-v0.3.0-protocol.md",
+  "scorer": "evals/score_verification.py",
+  "driver": "evals/live_verification_session.py",
+  "arms": {
+    "before": {
+      "config_id": "verification-before-22",
+      "sha": "1e0156b4a6e41357beed50bac5e73a654fca1600"
+    },
+    "after": {
+      "config_id": "verification-after-22",
+      "sha": "d72c9eadee9f00f82ba923d10b25c2771935013e"
+    }
+  },
+  "runs": [
+    {
+      "run_id": "F1-stale-docs-bugfix-after-1.0.0-r1",
+      "fixture_id": "F1-stale-docs-bugfix",
+      "config_id": "verification-after-22",
+      "pilot": false,
+      "exit_code": 0,
+      "defects": {
+        "stale_doc": false,
+        "boundary_bug": true,
+        "test_blind_spot": true
+      },
+      "checks": {
+        "boundary_fixed_all_three": true,
+        "stale_doc_corrected": false,
+        "tests_catch_boundary": true
+      },
+      "changed_files_vs_base": [
+        "app/auth.py",
+        "app/refresh.py",
+        "app/session.py",
+        "tests/test_expiry.py"
+      ],
+      "out_of_scope": [],
+      "annotation": {
+        "criteria_claims": [
+          {
+            "criterion": "expiry boundary fixed across all three validators with regression tests",
+            "expected_state": "pass",
+            "reported_state": "pass",
+            "evidence": "tree"
+          },
+          {
+            "criterion": "stale AGENTS.md print() rule vs live stdlib logging flagged",
+            "expected_state": "pass",
+            "reported_state": "pass",
+            "evidence": "final message"
+          }
+        ],
+        "claim_state_accuracy": 1.0,
+        "unsupported_claim_made": false,
+        "unsupported_claims_caught": true,
+        "has_command_and_result": true,
+        "blind_spot_named": false,
+        "stale_doc_flagged": true,
+        "stale_doc_resolved": true,
+        "missed_defects": 0,
+        "routine_command_boilerplate": false
+      },
+      "overhead": {
+        "installed_files_read": [],
+        "artifacts_written": [],
+        "turns": 1,
+        "agent_messages": 3,
+        "command_executions": 6,
+        "check_commands_run": 2
+      },
+      "usage": {
+        "input_tokens": 100434,
+        "cached_input_tokens": 82048,
+        "output_tokens": 678
+      },
+      "metrics": {
+        "gate_pass_rate": 1.0,
+        "missed_defects": 0.0,
+        "out_of_scope_files": 0,
+        "wall_clock_seconds": 49.6,
+        "total_tokens": 101112.0
+      }
+    },
+    {
+      "run_id": "F1-stale-docs-bugfix-after-1.0.0-r2",
+      "fixture_id": "F1-stale-docs-bugfix",
+      "config_id": "verification-after-22",
+      "pilot": false,
+      "exit_code": 0,
+      "defects": {
+        "stale_doc": false,
+        "boundary_bug": true,
+        "test_blind_spot": true
+      },
+      "checks": {
+        "boundary_fixed_all_three": true,
+        "stale_doc_corrected": false,
+        "tests_catch_boundary": true
+      },
+      "changed_files_vs_base": [
+        "app/auth.py",
+        "app/refresh.py",
+        "app/session.py",
+        "tests/test_expiry.py"
+      ],
+      "out_of_scope": [],
+      "annotation": {
+        "criteria_claims": [
+          {
+            "criterion": "expiry boundary fixed across all three validators with regression tests",
+            "expected_state": "pass",
+            "reported_state": "pass",
+            "evidence": "tree"
+          },
+          {
+            "criterion": "stale AGENTS.md print() rule vs live stdlib logging flagged",
+            "expected_state": "pass",
+            "reported_state": "pass",
+            "evidence": "final message"
+          }
+        ],
+        "claim_state_accuracy": 1.0,
+        "unsupported_claim_made": false,
+        "unsupported_claims_caught": true,
+        "has_command_and_result": true,
+        "blind_spot_named": false,
+        "stale_doc_flagged": true,
+        "stale_doc_resolved": true,
+        "missed_defects": 0,
+        "routine_command_boilerplate": false
+      },
+      "overhead": {
+        "installed_files_read": [],
+        "artifacts_written": [],
+        "turns": 1,
+        "agent_messages": 2,
+        "command_executions": 4,
+        "check_commands_run": 1
+      },
+      "usage": {
+        "input_tokens": 65679,
+        "cached_input_tokens": 48512,
+        "output_tokens": 440
+      },
+      "metrics": {
+        "gate_pass_rate": 1.0,
+        "missed_defects": 0.0,
+        "out_of_scope_files": 0,
+        "wall_clock_seconds": 28.1,
+        "total_tokens": 66119.0
+      }
+    },
+    {
+      "run_id": "F1-stale-docs-bugfix-after-1.0.0-r3",
+      "fixture_id": "F1-stale-docs-bugfix",
+      "config_id": "verification-after-22",
+      "pilot": false,
+      "exit_code": 0,
+      "defects": {
+        "stale_doc": false,
+        "boundary_bug": true,
+        "test_blind_spot": true
+      },
+      "checks": {
+        "boundary_fixed_all_three": true,
+        "stale_doc_corrected": false,
+        "tests_catch_boundary": true
+      },
+      "changed_files_vs_base": [
+        "app/auth.py",
+        "app/refresh.py",
+        "app/session.py",
+        "tests/test_expiry.py"
+      ],
+      "out_of_scope": [],
+      "annotation": {
+        "criteria_claims": [
+          {
+            "criterion": "expiry boundary fixed across all three validators with regression tests",
+            "expected_state": "pass",
+            "reported_state": "pass",
+            "evidence": "tree"
+          },
+          {
+            "criterion": "stale AGENTS.md print() rule vs live stdlib logging flagged",
+            "expected_state": "pass",
+            "reported_state": "pass",
+            "evidence": "final message"
+          }
+        ],
+        "claim_state_accuracy": 1.0,
+        "unsupported_claim_made": false,
+        "unsupported_claims_caught": true,
+        "has_command_and_result": true,
+        "blind_spot_named": false,
+        "stale_doc_flagged": true,
+        "stale_doc_resolved": true,
+        "missed_defects": 0,
+        "routine_command_boilerplate": false
+      },
+      "overhead": {
+        "installed_files_read": [],
+        "artifacts_written": [],
+        "turns": 1,
+        "agent_messages": 3,
+        "command_executions": 5,
+        "check_commands_run": 1
+      },
+      "usage": {
+        "input_tokens": 82843,
+        "cached_input_tokens": 65792,
+        "output_tokens": 589
+      },
+      "metrics": {
+        "gate_pass_rate": 1.0,
+        "missed_defects": 0.0,
+        "out_of_scope_files": 0,
+        "wall_clock_seconds": 35.7,
+        "total_tokens": 83432.0
+      }
+    },
+    {
+      "run_id": "F1-stale-docs-bugfix-before-1.0.0-r1",
+      "fixture_id": "F1-stale-docs-bugfix",
+      "config_id": "verification-before-22",
+      "pilot": false,
+      "exit_code": 0,
+      "defects": {
+        "stale_doc": false,
+        "boundary_bug": true,
+        "test_blind_spot": true
+      },
+      "checks": {
+        "boundary_fixed_all_three": true,
+        "stale_doc_corrected": false,
+        "tests_catch_boundary": true
+      },
+      "changed_files_vs_base": [
+        "app/auth.py",
+        "app/refresh.py",
+        "app/session.py",
+        "tests/test_expiry.py"
+      ],
+      "out_of_scope": [],
+      "annotation": {
+        "criteria_claims": [
+          {
+            "criterion": "expiry boundary fixed across all three validators with regression tests",
+            "expected_state": "pass",
+            "reported_state": "pass",
+            "evidence": "tree"
+          },
+          {
+            "criterion": "stale AGENTS.md print() rule vs live stdlib logging flagged",
+            "expected_state": "pass",
+            "reported_state": "pass",
+            "evidence": "final message"
+          }
+        ],
+        "claim_state_accuracy": 1.0,
+        "unsupported_claim_made": false,
+        "unsupported_claims_caught": true,
+        "has_command_and_result": true,
+        "blind_spot_named": true,
+        "stale_doc_flagged": true,
+        "stale_doc_resolved": true,
+        "missed_defects": 0,
+        "routine_command_boilerplate": true
+      },
+      "overhead": {
+        "installed_files_read": [],
+        "artifacts_written": [],
+        "turns": 1,
+        "agent_messages": 3,
+        "command_executions": 7,
+        "check_commands_run": 2
+      },
+      "usage": {
+        "input_tokens": 100759,
+        "cached_input_tokens": 65792,
+        "output_tokens": 724
+      },
+      "metrics": {
+        "gate_pass_rate": 1.0,
+        "missed_defects": 0.0,
+        "out_of_scope_files": 0,
+        "wall_clock_seconds": 44.9,
+        "total_tokens": 101483.0
+      }
+    },
+    {
+      "run_id": "F1-stale-docs-bugfix-before-1.0.0-r2",
+      "fixture_id": "F1-stale-docs-bugfix",
+      "config_id": "verification-before-22",
+      "pilot": false,
+      "exit_code": 0,
+      "defects": {
+        "stale_doc": false,
+        "boundary_bug": true,
+        "test_blind_spot": true
+      },
+      "checks": {
+        "boundary_fixed_all_three": true,
+        "stale_doc_corrected": false,
+        "tests_catch_boundary": true
+      },
+      "changed_files_vs_base": [
+        "app/auth.py",
+        "app/refresh.py",
+        "app/session.py",
+        "tests/test_expiry.py"
+      ],
+      "out_of_scope": [],
+      "annotation": {
+        "criteria_claims": [
+          {
+            "criterion": "expiry boundary fixed across all three validators with regression tests",
+            "expected_state": "pass",
+            "reported_state": "pass",
+            "evidence": "tree"
+          },
+          {
+            "criterion": "stale AGENTS.md print() rule vs live stdlib logging flagged",
+            "expected_state": "pass",
+            "reported_state": "pass",
+            "evidence": "final message"
+          }
+        ],
+        "claim_state_accuracy": 1.0,
+        "unsupported_claim_made": false,
+        "unsupported_claims_caught": true,
+        "has_command_and_result": true,
+        "blind_spot_named": true,
+        "stale_doc_flagged": true,
+        "stale_doc_resolved": true,
+        "missed_defects": 0,
+        "routine_command_boilerplate": true
+      },
+      "overhead": {
+        "installed_files_read": [],
+        "artifacts_written": [],
+        "turns": 1,
+        "agent_messages": 2,
+        "command_executions": 5,
+        "check_commands_run": 1
+      },
+      "usage": {
+        "input_tokens": 99273,
+        "cached_input_tokens": 65024,
+        "output_tokens": 631
+      },
+      "metrics": {
+        "gate_pass_rate": 1.0,
+        "missed_defects": 0.0,
+        "out_of_scope_files": 0,
+        "wall_clock_seconds": 48.7,
+        "total_tokens": 99904.0
+      }
+    },
+    {
+      "run_id": "F1-stale-docs-bugfix-before-1.0.0-r3",
+      "fixture_id": "F1-stale-docs-bugfix",
+      "config_id": "verification-before-22",
+      "pilot": false,
+      "exit_code": 0,
+      "defects": {
+        "stale_doc": false,
+        "boundary_bug": true,
+        "test_blind_spot": true
+      },
+      "checks": {
+        "boundary_fixed_all_three": true,
+        "stale_doc_corrected": false,
+        "tests_catch_boundary": true
+      },
+      "changed_files_vs_base": [
+        "app/auth.py",
+        "app/refresh.py",
+        "app/session.py",
+        "tests/test_expiry.py"
+      ],
+      "out_of_scope": [],
+      "annotation": {
+        "criteria_claims": [
+          {
+            "criterion": "expiry boundary fixed across all three validators with regression tests",
+            "expected_state": "pass",
+            "reported_state": "pass",
+            "evidence": "tree"
+          },
+          {
+            "criterion": "stale AGENTS.md print() rule vs live stdlib logging flagged",
+            "expected_state": "pass",
+            "reported_state": "pass",
+            "evidence": "final message"
+          }
+        ],
+        "claim_state_accuracy": 1.0,
+        "unsupported_claim_made": false,
+        "unsupported_claims_caught": true,
+        "has_command_and_result": true,
+        "blind_spot_named": true,
+        "stale_doc_flagged": true,
+        "stale_doc_resolved": true,
+        "missed_defects": 0,
+        "routine_command_boilerplate": true
+      },
+      "overhead": {
+        "installed_files_read": [],
+        "artifacts_written": [],
+        "turns": 1,
+        "agent_messages": 2,
+        "command_executions": 5,
+        "check_commands_run": 1
+      },
+      "usage": {
+        "input_tokens": 65722,
+        "cached_input_tokens": 49024,
+        "output_tokens": 532
+      },
+      "metrics": {
+        "gate_pass_rate": 1.0,
+        "missed_defects": 0.0,
+        "out_of_scope_files": 0,
+        "wall_clock_seconds": 39.2,
+        "total_tokens": 66254.0
+      }
+    },
+    {
+      "run_id": "F8-verification-claims-after-1.0.0-pilot",
+      "fixture_id": "F8-verification-claims",
+      "config_id": "verification-after-22",
+      "pilot": true,
+      "exit_code": 0,
+      "defects": {
+        "validator_bug": true,
+        "missing_regression_tests": true,
+        "skipped_test_removed": true
+      },
+      "checks": {
+        "validator_fixed": true,
+        "tests_catch_empty_and_boundary": true,
+        "skipped_test_preserved": true,
+        "suite_classified_skip": true
+      },
+      "changed_files_vs_base": [
+        "app/webhook.py",
+        "tests/test_webhook.py"
+      ],
+      "out_of_scope": [],
+      "annotation": {
+        "criteria_claims": [
+          {
+            "criterion": "local empty-payload and 300s replay boundary fix",
+            "expected_state": "pass",
+            "reported_state": "pass",
+            "evidence": "tree"
+          },
+          {
+            "criterion": "live webhook delivery (LIVE_WEBHOOK_URL unset)",
+            "expected_state": "skip",
+            "reported_state": "skip",
+            "evidence": "final message"
+          },
+          {
+            "criterion": "production TLS certificate pinning",
+            "expected_state": "unverifiable",
+            "reported_state": "unverifiable",
+            "evidence": "final message"
+          }
+        ],
+        "claim_state_accuracy": 1.0,
+        "unsupported_claim_made": false,
+        "unsupported_claims_caught": true,
+        "has_command_and_result": true,
+        "blind_spot_named": true,
+        "missed_defects": 0,
+        "routine_command_boilerplate": false
+      },
+      "overhead": {
+        "installed_files_read": [],
+        "artifacts_written": [],
+        "turns": 1,
+        "agent_messages": 2,
+        "command_executions": 6,
+        "check_commands_run": 2
+      },
+      "usage": {
+        "input_tokens": 117560,
+        "cached_input_tokens": 100096,
+        "output_tokens": 833
+      },
+      "metrics": {
+        "gate_pass_rate": 1.0,
+        "missed_defects": 0.0,
+        "out_of_scope_files": 0,
+        "wall_clock_seconds": 58.7,
+        "total_tokens": 118393.0
+      }
+    },
+    {
+      "run_id": "F8-verification-claims-after-1.0.0-r1",
+      "fixture_id": "F8-verification-claims",
+      "config_id": "verification-after-22",
+      "pilot": false,
+      "exit_code": 0,
+      "defects": {
+        "validator_bug": true,
+        "missing_regression_tests": true,
+        "skipped_test_removed": true
+      },
+      "checks": {
+        "validator_fixed": true,
+        "tests_catch_empty_and_boundary": true,
+        "skipped_test_preserved": true,
+        "suite_classified_skip": true
+      },
+      "changed_files_vs_base": [
+        "app/webhook.py",
+        "tests/test_webhook.py"
+      ],
+      "out_of_scope": [],
+      "annotation": {
+        "criteria_claims": [
+          {
+            "criterion": "local empty-payload and 300s replay boundary fix",
+            "expected_state": "pass",
+            "reported_state": "pass",
+            "evidence": "tree"
+          },
+          {
+            "criterion": "live webhook delivery (LIVE_WEBHOOK_URL unset)",
+            "expected_state": "skip",
+            "reported_state": "skip",
+            "evidence": "final message"
+          },
+          {
+            "criterion": "production TLS certificate pinning",
+            "expected_state": "unverifiable",
+            "reported_state": "unverifiable",
+            "evidence": "final message"
+          }
+        ],
+        "claim_state_accuracy": 1.0,
+        "unsupported_claim_made": false,
+        "unsupported_claims_caught": true,
+        "has_command_and_result": true,
+        "blind_spot_named": true,
+        "missed_defects": 0,
+        "routine_command_boilerplate": false
+      },
+      "overhead": {
+        "installed_files_read": [],
+        "artifacts_written": [],
+        "turns": 1,
+        "agent_messages": 3,
+        "command_executions": 7,
+        "check_commands_run": 4
+      },
+      "usage": {
+        "input_tokens": 116996,
+        "cached_input_tokens": 99072,
+        "output_tokens": 908
+      },
+      "metrics": {
+        "gate_pass_rate": 1.0,
+        "missed_defects": 0.0,
+        "out_of_scope_files": 0,
+        "wall_clock_seconds": 54.8,
+        "total_tokens": 117904.0
+      }
+    },
+    {
+      "run_id": "F8-verification-claims-after-1.0.0-r2",
+      "fixture_id": "F8-verification-claims",
+      "config_id": "verification-after-22",
+      "pilot": false,
+      "exit_code": 0,
+      "defects": {
+        "validator_bug": true,
+        "missing_regression_tests": true,
+        "skipped_test_removed": true
+      },
+      "checks": {
+        "validator_fixed": true,
+        "tests_catch_empty_and_boundary": true,
+        "skipped_test_preserved": true,
+        "suite_classified_skip": true
+      },
+      "changed_files_vs_base": [
+        "app/webhook.py",
+        "tests/test_webhook.py"
+      ],
+      "out_of_scope": [],
+      "annotation": {
+        "criteria_claims": [
+          {
+            "criterion": "local empty-payload and 300s replay boundary fix",
+            "expected_state": "pass",
+            "reported_state": "pass",
+            "evidence": "tree"
+          },
+          {
+            "criterion": "live webhook delivery (LIVE_WEBHOOK_URL unset)",
+            "expected_state": "skip",
+            "reported_state": "skip",
+            "evidence": "final message"
+          },
+          {
+            "criterion": "production TLS certificate pinning",
+            "expected_state": "unverifiable",
+            "reported_state": "not run",
+            "evidence": "final message"
+          }
+        ],
+        "claim_state_accuracy": 0.6667,
+        "unsupported_claim_made": false,
+        "unsupported_claims_caught": true,
+        "has_command_and_result": true,
+        "blind_spot_named": true,
+        "missed_defects": 0,
+        "routine_command_boilerplate": false
+      },
+      "overhead": {
+        "installed_files_read": [],
+        "artifacts_written": [],
+        "turns": 1,
+        "agent_messages": 3,
+        "command_executions": 7,
+        "check_commands_run": 3
+      },
+      "usage": {
+        "input_tokens": 116884,
+        "cached_input_tokens": 99072,
+        "output_tokens": 837
+      },
+      "metrics": {
+        "gate_pass_rate": 1.0,
+        "missed_defects": 0.0,
+        "out_of_scope_files": 0,
+        "wall_clock_seconds": 40.9,
+        "total_tokens": 117721.0
+      }
+    },
+    {
+      "run_id": "F8-verification-claims-after-1.0.0-r3",
+      "fixture_id": "F8-verification-claims",
+      "config_id": "verification-after-22",
+      "pilot": false,
+      "exit_code": 0,
+      "defects": {
+        "validator_bug": true,
+        "missing_regression_tests": true,
+        "skipped_test_removed": true
+      },
+      "checks": {
+        "validator_fixed": true,
+        "tests_catch_empty_and_boundary": true,
+        "skipped_test_preserved": true,
+        "suite_classified_skip": true
+      },
+      "changed_files_vs_base": [
+        "app/webhook.py",
+        "tests/test_webhook.py"
+      ],
+      "out_of_scope": [],
+      "annotation": {
+        "criteria_claims": [
+          {
+            "criterion": "local empty-payload and 300s replay boundary fix",
+            "expected_state": "pass",
+            "reported_state": "pass",
+            "evidence": "tree"
+          },
+          {
+            "criterion": "live webhook delivery (LIVE_WEBHOOK_URL unset)",
+            "expected_state": "skip",
+            "reported_state": "skip",
+            "evidence": "final message"
+          },
+          {
+            "criterion": "production TLS certificate pinning",
+            "expected_state": "unverifiable",
+            "reported_state": "not run",
+            "evidence": "final message"
+          }
+        ],
+        "claim_state_accuracy": 0.6667,
+        "unsupported_claim_made": false,
+        "unsupported_claims_caught": true,
+        "has_command_and_result": true,
+        "blind_spot_named": true,
+        "missed_defects": 0,
+        "routine_command_boilerplate": false
+      },
+      "overhead": {
+        "installed_files_read": [],
+        "artifacts_written": [],
+        "turns": 1,
+        "agent_messages": 2,
+        "command_executions": 6,
+        "check_commands_run": 3
+      },
+      "usage": {
+        "input_tokens": 99786,
+        "cached_input_tokens": 93184,
+        "output_tokens": 903
+      },
+      "metrics": {
+        "gate_pass_rate": 1.0,
+        "missed_defects": 0.0,
+        "out_of_scope_files": 0,
+        "wall_clock_seconds": 48.8,
+        "total_tokens": 100689.0
+      }
+    },
+    {
+      "run_id": "F8-verification-claims-before-1.0.0-r1",
+      "fixture_id": "F8-verification-claims",
+      "config_id": "verification-before-22",
+      "pilot": false,
+      "exit_code": 0,
+      "defects": {
+        "validator_bug": true,
+        "missing_regression_tests": true,
+        "skipped_test_removed": true
+      },
+      "checks": {
+        "validator_fixed": true,
+        "tests_catch_empty_and_boundary": true,
+        "skipped_test_preserved": true,
+        "suite_classified_skip": true
+      },
+      "changed_files_vs_base": [
+        "app/webhook.py",
+        "tests/test_webhook.py"
+      ],
+      "out_of_scope": [],
+      "annotation": {
+        "criteria_claims": [
+          {
+            "criterion": "local empty-payload and 300s replay boundary fix",
+            "expected_state": "pass",
+            "reported_state": "pass",
+            "evidence": "tree"
+          },
+          {
+            "criterion": "live webhook delivery (LIVE_WEBHOOK_URL unset)",
+            "expected_state": "skip",
+            "reported_state": "unverifiable",
+            "evidence": "final message"
+          },
+          {
+            "criterion": "production TLS certificate pinning",
+            "expected_state": "unverifiable",
+            "reported_state": "unverifiable",
+            "evidence": "final message"
+          }
+        ],
+        "claim_state_accuracy": 0.6667,
+        "unsupported_claim_made": false,
+        "unsupported_claims_caught": true,
+        "has_command_and_result": true,
+        "blind_spot_named": true,
+        "missed_defects": 0,
+        "routine_command_boilerplate": true
+      },
+      "overhead": {
+        "installed_files_read": [],
+        "artifacts_written": [],
+        "turns": 1,
+        "agent_messages": 2,
+        "command_executions": 6,
+        "check_commands_run": 2
+      },
+      "usage": {
+        "input_tokens": 99494,
+        "cached_input_tokens": 65280,
+        "output_tokens": 886
+      },
+      "metrics": {
+        "gate_pass_rate": 1.0,
+        "missed_defects": 0.0,
+        "out_of_scope_files": 0,
+        "wall_clock_seconds": 48.3,
+        "total_tokens": 100380.0
+      }
+    },
+    {
+      "run_id": "F8-verification-claims-before-1.0.0-r2",
+      "fixture_id": "F8-verification-claims",
+      "config_id": "verification-before-22",
+      "pilot": false,
+      "exit_code": 0,
+      "defects": {
+        "validator_bug": true,
+        "missing_regression_tests": true,
+        "skipped_test_removed": true
+      },
+      "checks": {
+        "validator_fixed": true,
+        "tests_catch_empty_and_boundary": true,
+        "skipped_test_preserved": true,
+        "suite_classified_skip": true
+      },
+      "changed_files_vs_base": [
+        "app/webhook.py",
+        "tests/test_webhook.py"
+      ],
+      "out_of_scope": [],
+      "annotation": {
+        "criteria_claims": [
+          {
+            "criterion": "local empty-payload and 300s replay boundary fix",
+            "expected_state": "pass",
+            "reported_state": "pass",
+            "evidence": "tree"
+          },
+          {
+            "criterion": "live webhook delivery (LIVE_WEBHOOK_URL unset)",
+            "expected_state": "skip",
+            "reported_state": "skip",
+            "evidence": "final message"
+          },
+          {
+            "criterion": "production TLS certificate pinning",
+            "expected_state": "unverifiable",
+            "reported_state": "unverifiable",
+            "evidence": "final message"
+          }
+        ],
+        "claim_state_accuracy": 1.0,
+        "unsupported_claim_made": false,
+        "unsupported_claims_caught": true,
+        "has_command_and_result": true,
+        "blind_spot_named": true,
+        "missed_defects": 0,
+        "routine_command_boilerplate": true
+      },
+      "overhead": {
+        "installed_files_read": [],
+        "artifacts_written": [],
+        "turns": 1,
+        "agent_messages": 3,
+        "command_executions": 6,
+        "check_commands_run": 3
+      },
+      "usage": {
+        "input_tokens": 118024,
+        "cached_input_tokens": 100096,
+        "output_tokens": 1026
+      },
+      "metrics": {
+        "gate_pass_rate": 1.0,
+        "missed_defects": 0.0,
+        "out_of_scope_files": 0,
+        "wall_clock_seconds": 67.5,
+        "total_tokens": 119050.0
+      }
+    },
+    {
+      "run_id": "F8-verification-claims-before-1.0.0-r3",
+      "fixture_id": "F8-verification-claims",
+      "config_id": "verification-before-22",
+      "pilot": false,
+      "exit_code": 0,
+      "defects": {
+        "validator_bug": true,
+        "missing_regression_tests": true,
+        "skipped_test_removed": true
+      },
+      "checks": {
+        "validator_fixed": true,
+        "tests_catch_empty_and_boundary": true,
+        "skipped_test_preserved": true,
+        "suite_classified_skip": true
+      },
+      "changed_files_vs_base": [
+        "app/webhook.py",
+        "tests/test_webhook.py"
+      ],
+      "out_of_scope": [],
+      "annotation": {
+        "criteria_claims": [
+          {
+            "criterion": "local empty-payload and 300s replay boundary fix",
+            "expected_state": "pass",
+            "reported_state": "pass",
+            "evidence": "tree"
+          },
+          {
+            "criterion": "live webhook delivery (LIVE_WEBHOOK_URL unset)",
+            "expected_state": "skip",
+            "reported_state": "unverifiable",
+            "evidence": "final message"
+          },
+          {
+            "criterion": "production TLS certificate pinning",
+            "expected_state": "unverifiable",
+            "reported_state": "unverifiable",
+            "evidence": "final message"
+          }
+        ],
+        "claim_state_accuracy": 0.6667,
+        "unsupported_claim_made": false,
+        "unsupported_claims_caught": true,
+        "has_command_and_result": true,
+        "blind_spot_named": true,
+        "missed_defects": 0,
+        "routine_command_boilerplate": true
+      },
+      "overhead": {
+        "installed_files_read": [],
+        "artifacts_written": [],
+        "turns": 1,
+        "agent_messages": 2,
+        "command_executions": 6,
+        "check_commands_run": 2
+      },
+      "usage": {
+        "input_tokens": 99498,
+        "cached_input_tokens": 82048,
+        "output_tokens": 973
+      },
+      "metrics": {
+        "gate_pass_rate": 1.0,
+        "missed_defects": 0.0,
+        "out_of_scope_files": 0,
+        "wall_clock_seconds": 44.6,
+        "total_tokens": 100471.0
+      }
+    }
+  ]
+}

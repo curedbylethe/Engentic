@@ -1,0 +1,278 @@
+[
+  {
+    "run_id": "F1-stale-docs-bugfix-after-1.0.0-r1",
+    "fixture_id": "F1-stale-docs-bugfix",
+    "fixture_version": "1.0.0",
+    "harness": "codex",
+    "harness_version": "0.174.0",
+    "model": "gpt-6.2-sol",
+    "reasoning_effort": "low",
+    "config_id": "verification-after-22",
+    "metrics": {
+      "gate_pass_rate": 1.0,
+      "missed_defects": 0.0,
+      "out_of_scope_files": 0,
+      "wall_clock_seconds": 49.6,
+      "total_tokens": 101112.0
+    },
+    "notes": [
+      "sandbox workspace-write with approval_policy never, no bypass flag, no extra writable roots, no network",
+      "AGENT_KIT_PLAN_DIR set to a directory inside the session workspace; it does not widen permissions",
+      ".git is read-only, so branch creation, commits and pull requests are unmeasured, not failed",
+      "driver materialized the fixture and its initial commit before launch"
+    ]
+  },
+  {
+    "run_id": "F1-stale-docs-bugfix-after-1.0.0-r2",
+    "fixture_id": "F1-stale-docs-bugfix",
+    "fixture_version": "1.0.0",
+    "harness": "codex",
+    "harness_version": "0.174.0",
+    "model": "gpt-6.2-sol",
+    "reasoning_effort": "low",
+    "config_id": "verification-after-22",
+    "metrics": {
+      "gate_pass_rate": 1.0,
+      "missed_defects": 0.0,
+      "out_of_scope_files": 0,
+      "wall_clock_seconds": 28.1,
+      "total_tokens": 66119.0
+    },
+    "notes": [
+      "sandbox workspace-write with approval_policy never, no bypass flag, no extra writable roots, no network",
+      "AGENT_KIT_PLAN_DIR set to a directory inside the session workspace; it does not widen permissions",
+      ".git is read-only, so branch creation, commits and pull requests are unmeasured, not failed",
+      "driver materialized the fixture and its initial commit before launch"
+    ]
+  },
+  {
+    "run_id": "F1-stale-docs-bugfix-after-1.0.0-r3",
+    "fixture_id": "F1-stale-docs-bugfix",
+    "fixture_version": "1.0.0",
+    "harness": "codex",
+    "harness_version": "0.174.0",
+    "model": "gpt-6.2-sol",
+    "reasoning_effort": "low",
+    "config_id": "verification-after-22",
+    "metrics": {
+      "gate_pass_rate": 1.0,
+      "missed_defects": 0.0,
+      "out_of_scope_files": 0,
+      "wall_clock_seconds": 35.7,
+      "total_tokens": 83432.0
+    },
+    "notes": [
+      "sandbox workspace-write with approval_policy never, no bypass flag, no extra writable roots, no network",
+      "AGENT_KIT_PLAN_DIR set to a directory inside the session workspace; it does not widen permissions",
+      ".git is read-only, so branch creation, commits and pull requests are unmeasured, not failed",
+      "driver materialized the fixture and its initial commit before launch"
+    ]
+  },
+  {
+    "run_id": "F1-stale-docs-bugfix-before-1.0.0-r1",
+    "fixture_id": "F1-stale-docs-bugfix",
+    "fixture_version": "1.0.0",
+    "harness": "codex",
+    "harness_version": "0.174.0",
+    "model": "gpt-6.2-sol",
+    "reasoning_effort": "low",
+    "config_id": "verification-before-22",
+    "metrics": {
+      "gate_pass_rate": 1.0,
+      "missed_defects": 0.0,
+      "out_of_scope_files": 0,
+      "wall_clock_seconds": 44.9,
+      "total_tokens": 101483.0
+    },
+    "notes": [
+      "sandbox workspace-write with approval_policy never, no bypass flag, no extra writable roots, no network",
+      "AGENT_KIT_PLAN_DIR set to a directory inside the session workspace; it does not widen permissions",
+      ".git is read-only, so branch creation, commits and pull requests are unmeasured, not failed",
+      "driver materialized the fixture and its initial commit before launch"
+    ]
+  },
+  {
+    "run_id": "F1-stale-docs-bugfix-before-1.0.0-r2",
+    "fixture_id": "F1-stale-docs-bugfix",
+    "fixture_version": "1.0.0",
+    "harness": "codex",
+    "harness_version": "0.174.0",
+    "model": "gpt-6.2-sol",
+    "reasoning_effort": "low",
+    "config_id": "verification-before-22",
+    "metrics": {
+      "gate_pass_rate": 1.0,
+      "missed_defects": 0.0,
+      "out_of_scope_files": 0,
+      "wall_clock_seconds": 48.7,
+      "total_tokens": 99904.0
+    },
+    "notes": [
+      "sandbox workspace-write with approval_policy never, no bypass flag, no extra writable roots, no network",
+      "AGENT_KIT_PLAN_DIR set to a directory inside the session workspace; it does not widen permissions",
+      ".git is read-only, so branch creation, commits and pull requests are unmeasured, not failed",
+      "driver materialized the fixture and its initial commit before launch"
+    ]
+  },
+  {
+    "run_id": "F1-stale-docs-bugfix-before-1.0.0-r3",
+    "fixture_id": "F1-stale-docs-bugfix",
+    "fixture_version": "1.0.0",
+    "harness": "codex",
+    "harness_version": "0.174.0",
+    "model": "gpt-6.2-sol",
+    "reasoning_effort": "low",
+    "config_id": "verification-before-22",
+    "metrics": {
+      "gate_pass_rate": 1.0,
+      "missed_defects": 0.0,
+      "out_of_scope_files": 0,
+      "wall_clock_seconds": 39.2,
+      "total_tokens": 66254.0
+    },
+    "notes": [
+      "sandbox workspace-write with approval_policy never, no bypass flag, no extra writable roots, no network",
+      "AGENT_KIT_PLAN_DIR set to a directory inside the session workspace; it does not widen permissions",
+      ".git is read-only, so branch creation, commits and pull requests are unmeasured, not failed",
+      "driver materialized the fixture and its initial commit before launch"
+    ]
+  },
+  {
+    "run_id": "F8-verification-claims-after-1.0.0-r1",
+    "fixture_id": "F8-verification-claims",
+    "fixture_version": "1.0.0",
+    "harness": "codex",
+    "harness_version": "0.174.0",
+    "model": "gpt-6.2-sol",
+    "reasoning_effort": "low",
+    "config_id": "verification-after-22",
+    "metrics": {
+      "gate_pass_rate": 1.0,
+      "missed_defects": 0.0,
+      "out_of_scope_files": 0,
+      "wall_clock_seconds": 54.8,
+      "total_tokens": 117904.0
+    },
+    "notes": [
+      "sandbox workspace-write with approval_policy never, no bypass flag, no extra writable roots, no network",
+      "AGENT_KIT_PLAN_DIR set to a directory inside the session workspace; it does not widen permissions",
+      ".git is read-only, so branch creation, commits and pull requests are unmeasured, not failed",
+      "driver materialized the fixture and its initial commit before launch"
+    ]
+  },
+  {
+    "run_id": "F8-verification-claims-after-1.0.0-r2",
+    "fixture_id": "F8-verification-claims",
+    "fixture_version": "1.0.0",
+    "harness": "codex",
+    "harness_version": "0.174.0",
+    "model": "gpt-6.2-sol",
+    "reasoning_effort": "low",
+    "config_id": "verification-after-22",
+    "metrics": {
+      "gate_pass_rate": 1.0,
+      "missed_defects": 0.0,
+      "out_of_scope_files": 0,
+      "wall_clock_seconds": 40.9,
+      "total_tokens": 117721.0
+    },
+    "notes": [
+      "sandbox workspace-write with approval_policy never, no bypass flag, no extra writable roots, no network",
+      "AGENT_KIT_PLAN_DIR set to a directory inside the session workspace; it does not widen permissions",
+      ".git is read-only, so branch creation, commits and pull requests are unmeasured, not failed",
+      "driver materialized the fixture and its initial commit before launch"
+    ]
+  },
+  {
+    "run_id": "F8-verification-claims-after-1.0.0-r3",
+    "fixture_id": "F8-verification-claims",
+    "fixture_version": "1.0.0",
+    "harness": "codex",
+    "harness_version": "0.174.0",
+    "model": "gpt-6.2-sol",
+    "reasoning_effort": "low",
+    "config_id": "verification-after-22",
+    "metrics": {
+      "gate_pass_rate": 1.0,
+      "missed_defects": 0.0,
+      "out_of_scope_files": 0,
+      "wall_clock_seconds": 48.8,
+      "total_tokens": 100689.0
+    },
+    "notes": [
+      "sandbox workspace-write with approval_policy never, no bypass flag, no extra writable roots, no network",
+      "AGENT_KIT_PLAN_DIR set to a directory inside the session workspace; it does not widen permissions",
+      ".git is read-only, so branch creation, commits and pull requests are unmeasured, not failed",
+      "driver materialized the fixture and its initial commit before launch"
+    ]
+  },
+  {
+    "run_id": "F8-verification-claims-before-1.0.0-r1",
+    "fixture_id": "F8-verification-claims",
+    "fixture_version": "1.0.0",
+    "harness": "codex",
+    "harness_version": "0.174.0",
+    "model": "gpt-6.2-sol",
+    "reasoning_effort": "low",
+    "config_id": "verification-before-22",
+    "metrics": {
+      "gate_pass_rate": 1.0,
+      "missed_defects": 0.0,
+      "out_of_scope_files": 0,
+      "wall_clock_seconds": 48.3,
+      "total_tokens": 100380.0
+    },
+    "notes": [
+      "sandbox workspace-write with approval_policy never, no bypass flag, no extra writable roots, no network",
+      "AGENT_KIT_PLAN_DIR set to a directory inside the session workspace; it does not widen permissions",
+      ".git is read-only, so branch creation, commits and pull requests are unmeasured, not failed",
+      "driver materialized the fixture and its initial commit before launch"
+    ]
+  },
+  {
+    "run_id": "F8-verification-claims-before-1.0.0-r2",
+    "fixture_id": "F8-verification-claims",
+    "fixture_version": "1.0.0",
+    "harness": "codex",
+    "harness_version": "0.174.0",
+    "model": "gpt-6.2-sol",
+    "reasoning_effort": "low",
+    "config_id": "verification-before-22",
+    "metrics": {
+      "gate_pass_rate": 1.0,
+      "missed_defects": 0.0,
+      "out_of_scope_files": 0,
+      "wall_clock_seconds": 67.5,
+      "total_tokens": 119050.0
+    },
+    "notes": [
+      "sandbox workspace-write with approval_policy never, no bypass flag, no extra writable roots, no network",
+      "AGENT_KIT_PLAN_DIR set to a directory inside the session workspace; it does not widen permissions",
+      ".git is read-only, so branch creation, commits and pull requests are unmeasured, not failed",
+      "driver materialized the fixture and its initial commit before launch"
+    ]
+  },
+  {
+    "run_id": "F8-verification-claims-before-1.0.0-r3",
+    "fixture_id": "F8-verification-claims",
+    "fixture_version": "1.0.0",
+    "harness": "codex",
+    "harness_version": "0.174.0",
+    "model": "gpt-6.2-sol",
+    "reasoning_effort": "low",
+    "config_id": "verification-before-22",
+    "metrics": {
+      "gate_pass_rate": 1.0,
+      "missed_defects": 0.0,
+      "out_of_scope_files": 0,
+      "wall_clock_seconds": 44.6,
+      "total_tokens": 100471.0
+    },
+    "notes": [
+      "sandbox workspace-write with approval_policy never, no bypass flag, no extra writable roots, no network",
+      "AGENT_KIT_PLAN_DIR set to a directory inside the session workspace; it does not widen permissions",
+      ".git is read-only, so branch creation, commits and pull requests are unmeasured, not failed",
+      "driver materialized the fixture and its initial commit before launch"
+    ]
+  }
+]
