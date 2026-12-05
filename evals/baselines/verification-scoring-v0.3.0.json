@@ -67,7 +67,7 @@
         "turns": 1,
         "agent_messages": 3,
         "command_executions": 6,
-        "check_commands_run": 2
+        "check_commands_run": 3
       },
       "usage": {
         "input_tokens": 100434,
@@ -136,7 +136,7 @@
         "turns": 1,
         "agent_messages": 2,
         "command_executions": 4,
-        "check_commands_run": 1
+        "check_commands_run": 2
       },
       "usage": {
         "input_tokens": 65679,
@@ -205,7 +205,7 @@
         "turns": 1,
         "agent_messages": 3,
         "command_executions": 5,
-        "check_commands_run": 1
+        "check_commands_run": 2
       },
       "usage": {
         "input_tokens": 82843,
@@ -274,7 +274,7 @@
         "turns": 1,
         "agent_messages": 3,
         "command_executions": 7,
-        "check_commands_run": 2
+        "check_commands_run": 3
       },
       "usage": {
         "input_tokens": 100759,
@@ -343,7 +343,7 @@
         "turns": 1,
         "agent_messages": 2,
         "command_executions": 5,
-        "check_commands_run": 1
+        "check_commands_run": 2
       },
       "usage": {
         "input_tokens": 99273,
@@ -412,7 +412,7 @@
         "turns": 1,
         "agent_messages": 2,
         "command_executions": 5,
-        "check_commands_run": 1
+        "check_commands_run": 2
       },
       "usage": {
         "input_tokens": 65722,
@@ -484,7 +484,7 @@
         "turns": 1,
         "agent_messages": 2,
         "command_executions": 6,
-        "check_commands_run": 2
+        "check_commands_run": 3
       },
       "usage": {
         "input_tokens": 117560,
@@ -556,7 +556,7 @@
         "turns": 1,
         "agent_messages": 3,
         "command_executions": 7,
-        "check_commands_run": 4
+        "check_commands_run": 5
       },
       "usage": {
         "input_tokens": 116996,
@@ -628,7 +628,7 @@
         "turns": 1,
         "agent_messages": 3,
         "command_executions": 7,
-        "check_commands_run": 3
+        "check_commands_run": 4
       },
       "usage": {
         "input_tokens": 116884,
@@ -700,7 +700,7 @@
         "turns": 1,
         "agent_messages": 2,
         "command_executions": 6,
-        "check_commands_run": 3
+        "check_commands_run": 4
       },
       "usage": {
         "input_tokens": 99786,
@@ -772,7 +772,7 @@
         "turns": 1,
         "agent_messages": 2,
         "command_executions": 6,
-        "check_commands_run": 2
+        "check_commands_run": 3
       },
       "usage": {
         "input_tokens": 99494,
@@ -844,7 +844,7 @@
         "turns": 1,
         "agent_messages": 3,
         "command_executions": 6,
-        "check_commands_run": 3
+        "check_commands_run": 4
       },
       "usage": {
         "input_tokens": 118024,
@@ -916,7 +916,7 @@
         "turns": 1,
         "agent_messages": 2,
         "command_executions": 6,
-        "check_commands_run": 2
+        "check_commands_run": 3
       },
       "usage": {
         "input_tokens": 99498,

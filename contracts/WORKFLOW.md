@@ -121,13 +121,15 @@ say so.
    (`.github/workflows`, `.gitea/workflows`) and the build file (`Makefile`,
    `justfile`, `package.json` scripts, `Cargo.toml`, `pyproject.toml`). None
    found: ask once.
-4. **Verification states:** Distinguish five states rather than treating any
-   exit-zero command as proof: `pass` (ran and exercised the claim), `fail`
-   (ran and failed), `skip` (exited zero without executing assertions: skipped
-   test such as `OK (skipped=N)`, missing tool/service/credential, or empty
-   comparison), `not run` (available check not executed), and `unverifiable`
-   (cannot be verified in this environment or without external state). Never
-   report `skip`, `not run`, or `unverifiable` as `pass`.
+4. **Verification states:** Judge each claim, not each command. Distinguish
+   five states rather than treating any exit-zero command as proof: `pass` (ran
+   and exercised the claim), `fail` (ran and failed), `skip` (the claim's check
+   executed no assertions: skipped test, missing tool/service/credential, or
+   empty comparison), `not run` (available check not executed), and
+   `unverifiable` (cannot be verified in this environment or without external
+   state). `OK (skipped=1)` is `pass` for the local assertion that ran and
+   `skip` for the live check that did not; zero tests is `skip` for every claim.
+   Never report `skip`, `not run`, or `unverifiable` as `pass`.
 5. **Proportional tests and gates:** Favor targeted regression tests at the
    appropriate layer (including boundary and failure cases). Iterate with the
    fast loop; run the full declared gate where required. Do not add redundant

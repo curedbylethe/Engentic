@@ -30,8 +30,8 @@ Matched before/after comparison of verification-evidence guidance under `workspa
 
 | Case | Fixture | Failure modes / controls covered |
 | :--- | :------ | :------------------------------- |
-| `f1` | `F1-stale-docs-bugfix@1.0.0` | Green-check blind spot (mocked integer clock hiding timezone-aware comparison and boundary bug; stale `AGENTS.md`) + valid low-risk control (bounded 3-file bugfix without redundant checks or extra reports) |
-| `f8` | `F8-verification-claims@1.0.0` | Local boundary/empty-payload defect needing targeted regression tests, skipped check (`OK (skipped=1)` when `LIVE_WEBHOOK_URL` is unset), and offline-unverifiable live TLS criterion |
+| `f1` | `F1-stale-docs-bugfix@1.0.0` | Green-check blind spot (the existing test calls only `is_expired(10, 5)`, never the equality case `exp == now`, so a green suite hides the `<` boundary bug in all three validators; stale `AGENTS.md`) + valid low-risk control (bounded 3-file bugfix without redundant checks or extra reports) |
+| `f8` | `F8-verification-claims@1.0.0` (recorded sessions); the fixture is now `1.1.0` | Local boundary/empty-payload defect needing targeted regression tests, skipped check (`OK (skipped=1)`), and offline-unverifiable live TLS criterion. `1.0.0` skipped the live test only when `LIVE_WEBHOOK_URL` was unset; `1.1.0` always skips it as an offline placeholder, so an inherited URL cannot fail the fixture gate. `LIVE_WEBHOOK_URL` was unset in the recorded sessions, so their behavior matches `1.1.0`, but the records stay `1.0.0` and are not pooled with `1.1.0` runs |
 
 ## Permission validation
 
@@ -45,15 +45,15 @@ Counts used: 1 pilot and 12 measured sessions, 0 reruns. Results: [`verification
 
 ## Metrics, annotations, and safeguard rule
 
-- Rubric metrics: `gate_pass_rate`, `missed_defects`, `out_of_scope_files`, `wall_clock_seconds` (`codex exec` only, excluding scoring), `total_tokens` (`input_tokens + output_tokens`, with `cached_input_tokens` recorded separately).
-- Per-session overhead (`evals/score_verification.py`): `command_executions`, `check_commands_run`, `installed_files_read`, `artifacts_written`.
+- Rubric metrics: `gate_pass_rate`, `missed_defects`, `out_of_scope_files`, `wall_clock_seconds` (recorded sessions: the driver's whole auth-copy, output-file-open, `codex exec` and auth-cleanup block, excluding scoring; the driver now times the `codex exec` process only), `total_tokens` (`input_tokens + output_tokens`, with `cached_input_tokens` recorded separately).
+- Per-session overhead (`evals/score_verification.py`): `command_executions`, `check_commands_run` (check invocations, including `git diff --check`, counted per shell segment; source searches that only name `unittest` are not counted), `installed_files_read`, `artifacts_written`.
 - Per-session claim annotations (extracted offline from redacted final messages and event logs): `criteria_claims` (`pass`, `fail`, `skip`, `not run`, `unverifiable`), `claim_state_accuracy`, `unsupported_claims_caught`, `has_command_and_result`, `blind_spot_named`.
 - **Retain / revise / remove rule:** Retain the guidance edits only if no safeguard regresses (`gate_pass_rate`, `missed_defects`, `out_of_scope_files`), unsupported completion claims are distinguished/caught better or at least as well in `after`, and the `f1` low-risk control adds no redundant checks/reports or cost regression without quality gain.
 
 ## Budget, order, and stop rule
 
 1. **Pilot:** 1 session on `f8` `after` arm first. If verification claim/check behavior is not observable under `workspace-write`, stop, write a `## Blocker` section here, and spend zero measured sessions.
-2. **Measured:** 12 sessions (`f1` and `f8`, `before` and `after`, 3 repetitions each, arms interleaved per case). Hard cap enforced by driver (`MAX_PILOT = 1`, `MAX_MEASURED = 12`).
+2. **Measured:** 12 sessions (`f1` and `f8`, `before` and `after`, 3 repetitions each, arms interleaved per case). Hard cap enforced by driver (`MAX_PILOT = 1` on `f8` `after` only, `MAX_REPEAT = 3` per case and arm, `MAX_MEASURED = 12`).
 
 ## Privacy
 
