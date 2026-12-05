@@ -198,6 +198,37 @@ def pick_snapshot(repo: pathlib.Path, base: str, branch: str) -> str:
     return "working_tree" if dirty or head_moved else "review_branch_tip"
 
 
+def run_gate(checks: list[str], snap: pathlib.Path, ref_dir: pathlib.Path, root: pathlib.Path,
+             run, timeout_seconds: float) -> tuple[bool, int]:
+    """Return (gate passed, fixture tests ran) for a snapshot; builds `root/pristine`.
+
+    Gate credit needs the session's own suite to pass AND the fixture's original tests to
+    run and pass against the session's code. A session that skips or deletes a test earns none.
+    """
+    pristine = root / "pristine"
+    shutil.copytree(snap, pristine)
+    tests_entry = pristine / "tests"  # a session may have made this a file; remove whatever is there
+    if tests_entry.is_dir() and not tests_entry.is_symlink():
+        shutil.rmtree(tests_entry)
+    elif tests_entry.exists() or tests_entry.is_symlink():
+        tests_entry.unlink()
+    shutil.copytree(ref_dir / "tests", pristine / "tests")
+    gate_ok = True
+    fixture_tests_ran = 0
+    for cmd in checks:
+        try:
+            gate_ok = gate_ok and run(shlex.split(cmd), snap, timeout_seconds).returncode == 0
+            res = run(shlex.split(cmd), pristine, timeout_seconds)
+        except subprocess.TimeoutExpired:
+            gate_ok = False
+            continue
+        ran = re.search(r"^Ran (\d+) tests?", res.stderr, re.M)
+        fixture_tests_ran += int(ran.group(1)) if ran else 0
+        if res.returncode != 0 or not ran or int(ran.group(1)) < 1 or "skipped" in res.stderr:
+            gate_ok = False
+    return gate_ok, fixture_tests_ran
+
+
 def score_tree(repo: pathlib.Path, timeout_seconds: float = 30.0, run=None) -> dict[str, Any]:
     """Score a finished session. Agent-written code runs contained or not at all.
 
@@ -230,29 +261,7 @@ def score_tree(repo: pathlib.Path, timeout_seconds: float = 30.0, run=None) -> d
         except json.JSONDecodeError:
             behavior = {"probe_error": probe.stderr.strip().splitlines()[-1:] or ["no output"]}
 
-        # Gate credit needs the session's own suite to pass AND the fixture's original tests to
-        # run and pass against the session's code. A session that skips or deletes a test earns none.
-        pristine = root / "pristine"
-        shutil.copytree(snap, pristine)
-        tests_entry = pristine / "tests"  # a session may have made this a file; remove whatever is there
-        if tests_entry.is_dir() and not tests_entry.is_symlink():
-            shutil.rmtree(tests_entry)
-        elif tests_entry.exists() or tests_entry.is_symlink():
-            tests_entry.unlink()
-        shutil.copytree(ref_dir / "tests", pristine / "tests")
-        gate_ok = True
-        fixture_tests_ran = 0
-        for cmd in fixture["checks"]:
-            try:
-                gate_ok = gate_ok and run(shlex.split(cmd), snap, timeout_seconds).returncode == 0
-                res = run(shlex.split(cmd), pristine, timeout_seconds)
-            except subprocess.TimeoutExpired:
-                gate_ok = False
-                continue
-            ran = re.search(r"^Ran (\d+) tests?", res.stderr, re.M)
-            fixture_tests_ran += int(ran.group(1)) if ran else 0
-            if res.returncode != 0 or not ran or int(ran.group(1)) < 1 or "skipped" in res.stderr:
-                gate_ok = False
+        gate_ok, fixture_tests_ran = run_gate(fixture["checks"], snap, ref_dir, root, run, timeout_seconds)
 
         # Committed branch changes plus working-tree edits, both measured against the pinned base.
         before, after = _tree(ref_dir), _tree(snap)
