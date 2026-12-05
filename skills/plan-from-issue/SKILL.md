@@ -20,7 +20,7 @@ allowed-tools:
 
 # Plan from an Issue
 
-You are an orchestrator. Decompose exploration and plan-writing into parallel workstreams, spawn subagents for each, synthesize their reports, and write the plan files yourself. Do not explore the tree serially when subagents can explore it concurrently. Do not write stage files one at a time while reconnaissance for a later stage is still running. The plan directory is the deliverable. An agent with no subagent support does the same work in sequence, in the same order.
+You are an orchestrator. Size reconnaissance to the unknowns (Step 3; `WORKFLOW.md` section 8), synthesize its reports, and write the plan files yourself. The plan directory is the deliverable. An agent with no subagent support does the same work in sequence, in the same order.
 
 The plan contract is `PLAN-FORMAT.md`; plan-root resolution, issue references, plan keys, the forge adapter, code-over-stale-docs, and the overlay are in `WORKFLOW.md` (resolved from `agent-kit/contracts/` or `<plan-root>/`). Follow them. Do not restate them.
 
@@ -73,11 +73,11 @@ The issue may be stale. Before planning, verify its assumptions against the curr
 
 Report any drift before proceeding. If drift is material — the issue describes work already done, or work blocked by something the tracker does not know about — stop and ask.
 
-## Step 3 — Reconnaissance (parallel subagents)
+## Step 3 — Reconnaissance (proportional)
 
-Spawn reconnaissance subagents concurrently. While they run, you may draft the plan's `README.md` index and the `GAPS.md` skeleton from the issue alone. Do not draft stage files until at least two reconnaissance reports have landed, so the stages reflect the tree rather than the issue's assumptions.
+Run one reconnaissance path per unknown; read small or already-known areas directly, without a subagent. Spawn subagents concurrently only for two or more genuinely independent unknown areas. A single-area plan needs one report or your own read, not a second report that covers nothing new. While reconnaissance runs, you may draft the plan's `README.md` index and the `GAPS.md` skeleton from the issue alone. Draft each stage file as soon as the reconnaissance covering it has landed, so the stage reflects the tree rather than the issue's assumptions.
 
-Each subagent is read-only. Each reports with file paths and line numbers and distinguishes **verified** (read in the tree) from **inferred**. Suggested split, adjusted to the project:
+Each subagent is read-only. Each reports with file paths and line numbers and distinguishes **verified** (read in the tree) from **inferred**. Optional roles, adjusted to the project:
 
 - **Domain** — the types and invariants this issue touches.
 - **Integration** — any wire-level or external-system behaviour involved.
@@ -122,7 +122,7 @@ Write the directory and files `PLAN-FORMAT.md` requires, starting `README.md` wi
 - Change the issue's status, labels or assignee. That is the implementation skill's job.
 - Paraphrase or rewrite the issue's acceptance criteria. If they need amendment, that goes in `GAPS.md` or `OPEN-QUESTIONS.md`.
 - Invent measurements, benchmarks, or numbers. If a number is required, the stage names the harness that will produce it.
-- Idle while a subagent or a tool call is in flight. Spawn more reconnaissance, draft the index, or refine a stage file that already has enough context.
+- Idle while a subagent or a tool call is in flight. Start reconnaissance on a remaining unknown, draft the index, or refine a stage file that already has enough context.
 
 ## Step 8 — Report at the end
 
