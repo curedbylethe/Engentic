@@ -206,6 +206,35 @@ branch creation, pushes, a pull request and comments on it. Invoking
 a request for changes, resolving a thread, a force-push of published commits,
 or closing an issue. The overlay's `Outward actions` may restrict this further.
 
+**Routing and proportionality:** Route work on five signals, not on file count.
+File count is a symptom, never the test: a one-file change to a public default
+can be high risk, and a ten-file mechanical rename can be bounded.
+
+- **Complexity:** how many distinct changes and decisions the work holds.
+- **Uncertainty:** whether every file and change can be named before editing.
+- **Coupling:** a public contract, a cross-boundary interface, persisted data,
+  a dependency, or workstreams that share no file and no interface decision.
+- **Risk:** security or permission boundaries, secrets, migrations, or a
+  repository-defined restriction.
+- **Reversibility:** the two-way vs. one-way door test above.
+
+Low on every signal with one writer: the fast lane, `quick-task`. Higher
+complexity or coupling that is understood and authorized: `plan-from-issue`
+then `implement-from-plan`, with stages and waves sized to the work. High
+uncertainty, security-sensitive work, a public contract, a migration, a one-way
+door, or a repository-defined restriction: stop and ask before editing, and
+plan only after the decision. A signal that rises during the work routes
+again: `quick-task` escalates at its Step 6; a plan stops and asks.
+
+Section 5 still governs orientation and verification, and the paragraphs above
+govern outward actions. Within them, reconnaissance depth follows the unknowns:
+read known, small areas directly and parallelize only independent unknowns. A
+stage exists only when it is independently verifiable and revertible. Spawn
+writers only for genuinely independent files; a single-writer stage runs
+directly. Produce an artifact only when a reader will use it. Review depth
+follows the same signals through the existing mechanisms, such as
+`review-plan`; this paragraph adds no review step and removes none.
+
 ## 9. Research (optional)
 
 Research can inform a decision before issue intake or answer a targeted
