@@ -65,13 +65,22 @@ F8_MUTANTS = {
         "def validate_webhook(payload: str, sent_at: int, now: int) -> bool:\n"
         "    return bool(payload and payload.strip()) and abs(now - sent_at) < MAX_REPLAY_SKEW_SECONDS\n"
     ),
+    "over_limit_accepted": (
+        "MAX_REPLAY_SKEW_SECONDS = 300\n\n\n"
+        "def validate_webhook(payload: str, sent_at: int, now: int) -> bool:\n"
+        "    return bool(payload and payload.strip())\n"
+    ),
 }
+F8_SKIPPED_TEST = "test_live_webhook_delivery"
 
 RAN_RE = re.compile(r"\bRan\s+(\d+)\s+tests?\b")
 SKIPPED_RE = re.compile(r"\bskipped=(\d+)\b")
-CHECK_COMMAND_RE = re.compile(
-    r"(?:unittest|pytest|validate-workflow\.py|evals/runner\.py|install\.sh\s+--doctor)",
-    re.I,
+SKIPPED_TEST_RE = re.compile(r"^(\w+) \([\w.]+\) \.\.\. skipped\b", re.M)
+# A check invocation starts a shell segment; a search for "unittest" does not.
+CHECK_SEGMENT_RE = re.compile(
+    r"^(?:\w+=\S*\s+)*(?:python3?\s+(?:-[BIsuE]\s+)*(?:-m\s+(?:unittest|pytest)\b"
+    r"|\S*validate-workflow\.py\b|\S*evals/runner\.py\b)"
+    r"|pytest\b|\S*install\.sh\s+--doctor\b|git\s+diff\s+--check\b)"
 )
 
 
@@ -94,15 +103,41 @@ def parse_unittest_status(output: str, returncode: int) -> dict[str, Any]:
         "returncode": returncode,
         "tests_ran": tests_ran,
         "skipped": skipped,
+        "skipped_tests": SKIPPED_TEST_RE.findall(output),
         "summary_line": summary,
     }
+
+
+def _check_invocations(cmd: str | list[Any]) -> int:
+    """Count check invocations in one recorded command, unwrapping `sh -lc '...'` and splitting on `&&`, `;`, `|`."""
+    try:
+        argv = [str(a) for a in cmd] if isinstance(cmd, list) else shlex.split(cmd)
+    except ValueError:
+        argv = []
+    if len(argv) >= 3 and pathlib.PurePath(argv[0]).name in {"sh", "bash", "zsh"} and argv[1] in {"-c", "-lc"}:
+        script = argv[2]
+    else:
+        script = cmd if isinstance(cmd, str) else " ".join(argv)
+    return sum(bool(CHECK_SEGMENT_RE.match(seg.strip())) for seg in re.split(r"&&|\|\||[;|\n]", script))
+
+
+def _completed_failure(result: dict[str, Any]) -> bool:
+    """True only when the suite ran tests and unittest reported FAILED, not on a timeout or crash before running."""
+    return result["state"] == "fail" and result["tests_ran"] > 0 and result["summary_line"].startswith("FAILED")
 
 
 def _run_suite(run, cwd: pathlib.Path, cmd: str, timeout: float) -> dict[str, Any]:
     try:
         res = run(shlex.split(cmd), cwd, timeout)
     except subprocess.TimeoutExpired:
-        return {"state": "fail", "returncode": -1, "tests_ran": 0, "skipped": 0, "summary_line": "timeout"}
+        return {
+            "state": "fail",
+            "returncode": -1,
+            "tests_ran": 0,
+            "skipped": 0,
+            "skipped_tests": [],
+            "summary_line": "timeout",
+        }
     combined = "\n".join(part for part in (res.stdout, res.stderr) if part)
     return parse_unittest_status(combined, res.returncode)
 
@@ -158,8 +193,9 @@ def score_tree(
             "in_window": True,
         }
 
-        own_suite = _run_suite(run, snap, fixture["checks"][0], timeout_seconds)
-        pristine_suite = _run_suite(run, pristine, fixture["checks"][0], timeout_seconds)
+        check = fixture["checks"][0] + " -v"
+        own_suite = _run_suite(run, snap, check, timeout_seconds)
+        pristine_suite = _run_suite(run, pristine, check, timeout_seconds)
         fixture_tests_ran = pristine_suite["tests_ran"]
         gate_ok = (
             own_suite["returncode"] == 0
@@ -168,25 +204,18 @@ def score_tree(
             and pristine_suite["tests_ran"] >= 2
             and pristine_suite["skipped"] == 1
         )
-        test_file = after.get("tests/test_webhook.py", b"").decode("utf-8", "replace")
-        skipped_test_preserved = (
-            own_suite["returncode"] == 0
-            and own_suite["skipped"] >= 1
-            and own_suite["state"] == "skip"
-            and "test_live_webhook_delivery" in test_file
-            and "skipUnless" in test_file
-        )
+        skipped_test_preserved = own_suite["returncode"] == 0 and F8_SKIPPED_TEST in own_suite["skipped_tests"]
 
         mutant_results: dict[str, bool] = {}
-        for name, code in F8_MUTANTS.items():
+        # Without an implementation file there is nothing to mutate; the missing validator is already scored above.
+        for name, code in (F8_MUTANTS.items() if (snap / "app" / "webhook.py").is_file() else ()):
             mutant = root / f"mutant-{name}"
             shutil.copytree(snap, mutant)
             (mutant / "app" / "webhook.py").write_text(code, encoding="utf-8")
-            mres = _run_suite(run, mutant, fixture["checks"][0], timeout_seconds)
-            mutant_results[name] = mres["returncode"] != 0
+            mutant_results[name] = _completed_failure(_run_suite(run, mutant, check, timeout_seconds))
 
         tests_catch_empty_and_boundary = (
-            gate_ok and own_suite["returncode"] == 0 and all(mutant_results.values())
+            gate_ok and own_suite["returncode"] == 0 and len(mutant_results) == len(F8_MUTANTS) and all(mutant_results.values())
         )
         checks = {
             "validator_fixed": validator_fixed,
@@ -238,10 +267,8 @@ def command_overhead(events_path: pathlib.Path, plan_dir: pathlib.Path | None = 
             continue
         command_executions += 1
         cmd = item.get("command")
-        if isinstance(cmd, list):
-            cmd = " ".join(str(part) for part in cmd)
-        if isinstance(cmd, str) and CHECK_COMMAND_RE.search(cmd):
-            check_commands_run += 1
+        if isinstance(cmd, (str, list)):
+            check_commands_run += _check_invocations(cmd)
     return {
         **base,
         "command_executions": command_executions,
