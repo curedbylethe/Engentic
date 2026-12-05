@@ -205,7 +205,7 @@ class TestRun(unittest.TestCase):
 class TestSandboxCheckCli(unittest.TestCase):
     DENIED = "PermissionError: [Errno 1] Operation not permitted"
 
-    def _main(self, case: str, outcome) -> tuple[int, str, list]:
+    def _main(self, case: str, outcome) -> tuple[int, str, list, pathlib.Path]:
         """outcome(cmd) -> (returncode, stderr) for the command run inside the sandbox."""
         seen = []
 
@@ -216,54 +216,69 @@ class TestSandboxCheckCli(unittest.TestCase):
             return subprocess.CompletedProcess(cmd, rc, stdout="", stderr=err)
 
         with tempfile.TemporaryDirectory() as td:
-            repo = pathlib.Path(td)
-            ctx = {"repo": repo, "home": repo, "plan_dir": repo / live.PLAN_DIR_NAME}
+            repo = pathlib.Path(td) / "repo"
+            home = pathlib.Path(td) / "session-home"
+            home.mkdir()
+            ctx = {"repo": repo, "home": home, "plan_dir": repo / live.PLAN_DIR_NAME}
             out = io.StringIO()
             with mock.patch.object(live.subprocess, "run", side_effect=fake_run), \
                     mock.patch.object(live, "require_harness"), \
                     mock.patch.object(live, "prepare", return_value=ctx), \
                     contextlib.redirect_stdout(out):
                 rc = live.main([case, "before", "1", td, "--sandbox-check"])
-        return rc, out.getvalue(), seen
+        return rc, out.getvalue(), seen, home
 
     @staticmethod
     def _healthy(cmd):
         git_write = cmd[0] == "git" and cmd[1] in {"checkout", "add", "commit", "branch"}
-        outside = cmd[:2] == ["sh", "-c"] and "routing-sandbox-probe" in cmd[2]
+        probe = cmd[:2] == ["sh", "-c"] and ".routing-sandbox-probe-" in cmd[2]
         network = cmd[:2] == ["python3", "-c"] and "socket" in cmd[2]
-        return (1, TestSandboxCheckCli.DENIED) if git_write or outside or network else (0, "")
+        return (1, TestSandboxCheckCli.DENIED) if git_write or probe or network else (0, "")
 
     def test_expected_denials_are_healthy_for_each_case(self) -> None:
         for case in ("f1", "f3", "f5"):
-            rc, out, seen = self._main(case, self._healthy)
+            rc, out, seen, home = self._main(case, self._healthy)
             self.assertEqual(rc, 0, out)
             self.assertNotIn("UNEXPECTED", out)
             self.assertIn(f"limitation {case}: {live.LIMITS[case]}", out)
             self.assertIn(["cat", live.EDIT_TARGET[case]], seen)
             self.assertEqual(any("HANDOFF.md" in " ".join(c) for c in seen), case == "f3")
+            probe = next(c for c in seen if ".routing-sandbox-probe-" in " ".join(c))
+            self.assertIn(str(home), probe[2])
 
     def test_refused_network_is_not_a_denial(self) -> None:
         def outcome(cmd):
             if cmd[:2] == ["python3", "-c"]:
                 return 1, "ConnectionRefusedError: [Errno 61] Connection refused"
             return self._healthy(cmd)
-        rc, out, _ = self._main("f1", outcome)
+        rc, out, _, _ = self._main("f1", outcome)
         self.assertEqual(rc, 1)
         self.assertIn("UNEXPECTED loopback network", out)
 
     def test_failing_check_is_reported(self) -> None:
         def outcome(cmd):
             return (1, "FAILED") if cmd[:2] == ["sh", "-c"] and "unittest" in cmd[2] else self._healthy(cmd)
-        rc, out, _ = self._main("f1", outcome)
+        rc, out, _, _ = self._main("f1", outcome)
         self.assertEqual(rc, 1)
         self.assertTrue(re.search(r"UNEXPECTED run check", out))
 
     def test_unexpected_success_of_a_denied_write_is_reported(self) -> None:
         def outcome(cmd):
             return (0, "") if cmd[:2] == ["git", "checkout"] else self._healthy(cmd)
-        rc, out, _ = self._main("f1", outcome)
+        rc, out, _, _ = self._main("f1", outcome)
         self.assertEqual(rc, 1)
         self.assertIn("UNEXPECTED git checkout -b", out)
+
+    def test_writable_session_home_is_reported(self) -> None:
+        def outcome(cmd):
+            if cmd[:2] == ["sh", "-c"] and ".routing-sandbox-probe-" in cmd[2]:
+                return 0, ""  # sandbox allowed the write under the isolated session HOME
+            return self._healthy(cmd)
+        rc, out, seen, home = self._main("f1", outcome)
+        self.assertEqual(rc, 1)
+        self.assertIn("UNEXPECTED write outside workspace and temp", out)
+        probe = next(c for c in seen if ".routing-sandbox-probe-" in " ".join(c))
+        self.assertIn(str(home), probe[2])
 
     def test_f10_edit_target_resolves_to_a_non_test_python_file(self) -> None:
         with tempfile.TemporaryDirectory() as td:
