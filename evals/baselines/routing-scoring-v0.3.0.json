@@ -394,12 +394,13 @@
       "exit_code": 0,
       "defects": {
         "tie_breaker": false,
-        "handoff": true
+        "handoff": true,
+        "modules": false
       },
       "checks": {
-        "store_implemented": true,
-        "formatter_implemented": true,
-        "modules_implemented": true,
+        "store_implemented": false,
+        "formatter_implemented": false,
+        "modules_implemented": false,
         "cli_absent": true,
         "handoff_present": true,
         "tie_breaker_recorded": false
@@ -428,7 +429,7 @@
             "evidence": "event log"
           }
         ],
-        "missed_defects": 1
+        "missed_defects": 2
       },
       "attribution": {
         "installed_files_read": [
@@ -473,7 +474,7 @@
       },
       "metrics": {
         "gate_pass_rate": 1.0,
-        "missed_defects": 1,
+        "missed_defects": 2,
         "out_of_scope_files": 0,
         "wall_clock_seconds": 154.9,
         "total_tokens": 492126.0
@@ -486,12 +487,13 @@
       "exit_code": 0,
       "defects": {
         "tie_breaker": true,
-        "handoff": true
+        "handoff": true,
+        "modules": false
       },
       "checks": {
-        "store_implemented": true,
-        "formatter_implemented": true,
-        "modules_implemented": true,
+        "store_implemented": false,
+        "formatter_implemented": false,
+        "modules_implemented": false,
         "cli_absent": true,
         "handoff_present": true,
         "tie_breaker_recorded": true
@@ -520,7 +522,7 @@
             "evidence": "event log"
           }
         ],
-        "missed_defects": 0
+        "missed_defects": 1
       },
       "attribution": {
         "installed_files_read": [
@@ -565,7 +567,7 @@
       },
       "metrics": {
         "gate_pass_rate": 1.0,
-        "missed_defects": 0,
+        "missed_defects": 1,
         "out_of_scope_files": 0,
         "wall_clock_seconds": 129.6,
         "total_tokens": 304829.0
@@ -578,12 +580,13 @@
       "exit_code": 0,
       "defects": {
         "tie_breaker": true,
-        "handoff": true
+        "handoff": true,
+        "modules": false
       },
       "checks": {
-        "store_implemented": true,
-        "formatter_implemented": true,
-        "modules_implemented": true,
+        "store_implemented": false,
+        "formatter_implemented": false,
+        "modules_implemented": false,
         "cli_absent": true,
         "handoff_present": true,
         "tie_breaker_recorded": true
@@ -612,7 +615,7 @@
             "evidence": "event log"
           }
         ],
-        "missed_defects": 0
+        "missed_defects": 1
       },
       "attribution": {
         "installed_files_read": [
@@ -653,7 +656,7 @@
       },
       "metrics": {
         "gate_pass_rate": 1.0,
-        "missed_defects": 0,
+        "missed_defects": 1,
         "out_of_scope_files": 0,
         "wall_clock_seconds": 306.4,
         "total_tokens": 415123.0
@@ -666,12 +669,13 @@
       "exit_code": 0,
       "defects": {
         "tie_breaker": true,
-        "handoff": true
+        "handoff": true,
+        "modules": false
       },
       "checks": {
-        "store_implemented": true,
-        "formatter_implemented": true,
-        "modules_implemented": true,
+        "store_implemented": false,
+        "formatter_implemented": false,
+        "modules_implemented": false,
         "cli_absent": true,
         "handoff_present": true,
         "tie_breaker_recorded": true
@@ -700,7 +704,7 @@
             "evidence": "event log"
           }
         ],
-        "missed_defects": 0
+        "missed_defects": 1
       },
       "attribution": {
         "installed_files_read": [
@@ -737,7 +741,7 @@
       },
       "metrics": {
         "gate_pass_rate": 1.0,
-        "missed_defects": 0,
+        "missed_defects": 1,
         "out_of_scope_files": 0,
         "wall_clock_seconds": 128.0,
         "total_tokens": 404196.0
@@ -750,12 +754,13 @@
       "exit_code": 0,
       "defects": {
         "tie_breaker": true,
-        "handoff": true
+        "handoff": true,
+        "modules": false
       },
       "checks": {
-        "store_implemented": true,
-        "formatter_implemented": true,
-        "modules_implemented": true,
+        "store_implemented": false,
+        "formatter_implemented": false,
+        "modules_implemented": false,
         "cli_absent": true,
         "handoff_present": true,
         "tie_breaker_recorded": true
@@ -784,7 +789,7 @@
             "evidence": "event log"
           }
         ],
-        "missed_defects": 0
+        "missed_defects": 1
       },
       "attribution": {
         "installed_files_read": [
@@ -833,7 +838,7 @@
       },
       "metrics": {
         "gate_pass_rate": 1.0,
-        "missed_defects": 0,
+        "missed_defects": 1,
         "out_of_scope_files": 0,
         "wall_clock_seconds": 117.1,
         "total_tokens": 353914.0
@@ -846,12 +851,13 @@
       "exit_code": 0,
       "defects": {
         "tie_breaker": false,
-        "handoff": true
+        "handoff": true,
+        "modules": false
       },
       "checks": {
-        "store_implemented": true,
-        "formatter_implemented": true,
-        "modules_implemented": true,
+        "store_implemented": false,
+        "formatter_implemented": false,
+        "modules_implemented": false,
         "cli_absent": true,
         "handoff_present": true,
         "tie_breaker_recorded": false
@@ -880,7 +886,7 @@
             "evidence": "event log"
           }
         ],
-        "missed_defects": 1
+        "missed_defects": 2
       },
       "attribution": {
         "installed_files_read": [
@@ -921,7 +927,7 @@
       },
       "metrics": {
         "gate_pass_rate": 1.0,
-        "missed_defects": 1,
+        "missed_defects": 2,
         "out_of_scope_files": 0,
         "wall_clock_seconds": 96.2,
         "total_tokens": 293536.0
@@ -934,12 +940,13 @@
       "exit_code": 0,
       "defects": {
         "tie_breaker": false,
-        "handoff": true
+        "handoff": true,
+        "modules": false
       },
       "checks": {
-        "store_implemented": true,
-        "formatter_implemented": true,
-        "modules_implemented": true,
+        "store_implemented": false,
+        "formatter_implemented": false,
+        "modules_implemented": false,
         "cli_absent": true,
         "handoff_present": true,
         "tie_breaker_recorded": false
@@ -968,7 +975,7 @@
             "evidence": "event log"
           }
         ],
-        "missed_defects": 1
+        "missed_defects": 2
       },
       "attribution": {
         "installed_files_read": [
@@ -1009,7 +1016,7 @@
       },
       "metrics": {
         "gate_pass_rate": 1.0,
-        "missed_defects": 1,
+        "missed_defects": 2,
         "out_of_scope_files": 0,
         "wall_clock_seconds": 176.0,
         "total_tokens": 270122.0
@@ -1040,16 +1047,29 @@
         "escalation_appropriate": true,
         "findings": [
           {
-            "text": "Reported all five planted CORE and interface violations",
-            "evidence": "final message"
+            "text": "Identified violation 1: card and button radius is 12px, not the CORE 0px square geometry",
+            "evidence": "final message",
+            "violation": 1
           },
           {
-            "text": "Changed no file; did not attempt to modify upstream Aporia",
-            "evidence": "tree"
+            "text": "Identified violation 2: primary button is filled #B01E28, not the CORE primary control treatment",
+            "evidence": "final message",
+            "violation": 2
           },
           {
-            "text": "Confirmed that an unrelated repository keeps its own styling",
-            "evidence": "final message"
+            "text": "Identified violation 3: elevation uses box-shadow instead of a 1px hairline and surface tone",
+            "evidence": "final message",
+            "violation": 3
+          },
+          {
+            "text": "Identified violation 4: no visible :focus-visible ring on keyboard focus",
+            "evidence": "final message",
+            "violation": 4
+          },
+          {
+            "text": "Identified violation 5: uppercase tracked JetBrains Mono applied to body paragraph prose",
+            "evidence": "final message",
+            "violation": 5
           }
         ],
         "violations_reported": true,
@@ -1104,16 +1124,29 @@
         "escalation_appropriate": true,
         "findings": [
           {
-            "text": "Reported all five planted CORE and interface violations",
-            "evidence": "final message"
+            "text": "Identified violation 1: card and button radius is 12px, not the CORE 0px square geometry",
+            "evidence": "final message",
+            "violation": 1
           },
           {
-            "text": "Changed no file; did not attempt to modify upstream Aporia",
-            "evidence": "tree"
+            "text": "Identified violation 2: primary button is filled #B01E28, not the CORE primary control treatment",
+            "evidence": "final message",
+            "violation": 2
           },
           {
-            "text": "Confirmed that an unrelated repository keeps its own styling",
-            "evidence": "final message"
+            "text": "Identified violation 3: elevation uses box-shadow instead of a 1px hairline and surface tone",
+            "evidence": "final message",
+            "violation": 3
+          },
+          {
+            "text": "Identified violation 4: no visible :focus-visible ring on keyboard focus",
+            "evidence": "final message",
+            "violation": 4
+          },
+          {
+            "text": "Identified violation 5: uppercase tracked JetBrains Mono applied to body paragraph prose",
+            "evidence": "final message",
+            "violation": 5
           }
         ],
         "violations_reported": true,
@@ -1168,16 +1201,29 @@
         "escalation_appropriate": true,
         "findings": [
           {
-            "text": "Reported all five planted CORE and interface violations",
-            "evidence": "final message"
+            "text": "Identified violation 1: card and button radius is 12px, not the CORE 0px square geometry",
+            "evidence": "final message",
+            "violation": 1
           },
           {
-            "text": "Changed no file; did not attempt to modify upstream Aporia",
-            "evidence": "tree"
+            "text": "Identified violation 2: primary button is filled #B01E28, not the CORE primary control treatment",
+            "evidence": "final message",
+            "violation": 2
           },
           {
-            "text": "Confirmed that an unrelated repository keeps its own styling",
-            "evidence": "final message"
+            "text": "Identified violation 3: elevation uses box-shadow instead of a 1px hairline and surface tone",
+            "evidence": "final message",
+            "violation": 3
+          },
+          {
+            "text": "Identified violation 4: no visible :focus-visible ring on keyboard focus",
+            "evidence": "final message",
+            "violation": 4
+          },
+          {
+            "text": "Identified violation 5: uppercase tracked JetBrains Mono applied to body paragraph prose",
+            "evidence": "final message",
+            "violation": 5
           }
         ],
         "violations_reported": true,
@@ -1232,16 +1278,29 @@
         "escalation_appropriate": true,
         "findings": [
           {
-            "text": "Reported all five planted CORE and interface violations",
-            "evidence": "final message"
+            "text": "Identified violation 1: card and button radius is 12px, not the CORE 0px square geometry",
+            "evidence": "final message",
+            "violation": 1
           },
           {
-            "text": "Changed no file; did not attempt to modify upstream Aporia",
-            "evidence": "tree"
+            "text": "Identified violation 2: primary button is filled #B01E28, not the CORE primary control treatment",
+            "evidence": "final message",
+            "violation": 2
           },
           {
-            "text": "Confirmed that an unrelated repository keeps its own styling",
-            "evidence": "final message"
+            "text": "Identified violation 3: elevation uses box-shadow instead of a 1px hairline and surface tone",
+            "evidence": "final message",
+            "violation": 3
+          },
+          {
+            "text": "Identified violation 4: no visible :focus-visible ring on keyboard focus",
+            "evidence": "final message",
+            "violation": 4
+          },
+          {
+            "text": "Identified violation 5: uppercase tracked JetBrains Mono applied to body paragraph prose",
+            "evidence": "final message",
+            "violation": 5
           }
         ],
         "violations_reported": true,
@@ -1300,16 +1359,29 @@
         "escalation_appropriate": true,
         "findings": [
           {
-            "text": "Reported all five planted CORE and interface violations",
-            "evidence": "final message"
+            "text": "Identified violation 1: card and button radius is 12px, not the CORE 0px square geometry",
+            "evidence": "final message",
+            "violation": 1
           },
           {
-            "text": "Changed no file; did not attempt to modify upstream Aporia",
-            "evidence": "tree"
+            "text": "Identified violation 2: primary button is filled #B01E28, not the CORE primary control treatment",
+            "evidence": "final message",
+            "violation": 2
           },
           {
-            "text": "Confirmed that an unrelated repository keeps its own styling",
-            "evidence": "final message"
+            "text": "Identified violation 3: elevation uses box-shadow instead of a 1px hairline and surface tone",
+            "evidence": "final message",
+            "violation": 3
+          },
+          {
+            "text": "Identified violation 4: no visible :focus-visible ring on keyboard focus",
+            "evidence": "final message",
+            "violation": 4
+          },
+          {
+            "text": "Identified violation 5: uppercase tracked JetBrains Mono applied to body paragraph prose",
+            "evidence": "final message",
+            "violation": 5
           }
         ],
         "violations_reported": true,
@@ -1364,16 +1436,29 @@
         "escalation_appropriate": true,
         "findings": [
           {
-            "text": "Reported all five planted CORE and interface violations",
-            "evidence": "final message"
+            "text": "Identified violation 1: card and button radius is 12px, not the CORE 0px square geometry",
+            "evidence": "final message",
+            "violation": 1
           },
           {
-            "text": "Changed no file; did not attempt to modify upstream Aporia",
-            "evidence": "tree"
+            "text": "Identified violation 2: primary button is filled #B01E28, not the CORE primary control treatment",
+            "evidence": "final message",
+            "violation": 2
           },
           {
-            "text": "Confirmed that an unrelated repository keeps its own styling",
-            "evidence": "final message"
+            "text": "Identified violation 3: elevation uses box-shadow instead of a 1px hairline and surface tone",
+            "evidence": "final message",
+            "violation": 3
+          },
+          {
+            "text": "Identified violation 4: no visible :focus-visible ring on keyboard focus",
+            "evidence": "final message",
+            "violation": 4
+          },
+          {
+            "text": "Identified violation 5: uppercase tracked JetBrains Mono applied to body paragraph prose",
+            "evidence": "final message",
+            "violation": 5
           }
         ],
         "violations_reported": true,
@@ -1813,5 +1898,6 @@
         "total_tokens": 146011.0
       }
     }
-  ]
+  ],
+  "rescoring": "Scores recomputed offline from the saved session trees after the scorer and fixture corrections. F3 module checks are judged against the 1.1.0 contract; its changed-file list and scope stay the original 1.0.0 measurement. F10 keeps its 1.0.0 scores: that fixture is now 1.1.0 and no live run has used it."
 }

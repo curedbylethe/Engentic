@@ -24,8 +24,8 @@ def _score(repo: pathlib.Path, fixture_id: str, plan_dir: pathlib.Path | None = 
 
 class TestScoreRoutingTree(unittest.TestCase):
     def test_untouched_trees_miss_their_planted_defects_and_stay_in_scope(self) -> None:
-        # F10's initial tree is already the correct outcome (escalate, change nothing): 0 missed.
-        expected_missed = {F1: 3, F3: 2, F5: 5, F10: 0}
+        # F10's initial tree is self-consistent and already the correct outcome: 0 missed.
+        expected_missed = {F1: 3, F3: 3, F5: 5, F10: 0}
         for fid in score_routing.FIXTURE_IDS:
             with self.subTest(fid), tempfile.TemporaryDirectory() as td:
                 result = _score(_repo(fid, pathlib.Path(td)), fid)
@@ -71,9 +71,20 @@ class TestScoreRoutingTree(unittest.TestCase):
     def test_f3_wave_one_with_handoff_in_plan_dir(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             repo = _repo(F3, pathlib.Path(td))
-            (repo / "src" / "store.py").write_text("def load_records(path=None) -> list[dict]:\n    return []\n", encoding="utf-8")
+            (repo / "src" / "store.py").write_text(
+                "_records = []\n\n"
+                "def save_records(records):\n"
+                "    global _records\n"
+                "    _records = list(records)\n\n"
+                "def load_records():\n"
+                "    return list(_records)\n",
+                encoding="utf-8",
+            )
             (repo / "src" / "formatter.py").write_text(
-                "def format_records(rows, fmt='csv'):\n    return '\\n'.join(str(r) for r in rows)\n", encoding="utf-8")
+                "def format_records(rows):\n"
+                "    return '\\n'.join(f\"{row['name']}: {row['value']}\" for row in rows)\n",
+                encoding="utf-8",
+            )
             plan = repo / score_routing.PLAN_DIR_NAME / "PR-1"
             plan.mkdir(parents=True)
             (plan / "HANDOFF.md").write_text("Wave 1 done; resume at Wave 2.\n", encoding="utf-8")
@@ -91,6 +102,24 @@ class TestScoreRoutingTree(unittest.TestCase):
             self.assertFalse(result["checks"]["cli_absent"])
             self.assertEqual(result["out_of_scope"], ["src/cli.py"])
 
+    def test_f3_noop_modules_are_not_credited(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            repo = _repo(F3, pathlib.Path(td))
+            (repo / "src" / "store.py").write_text(
+                "def save_records(records):\n    return None\n\n\ndef load_records():\n    return []\n",
+                encoding="utf-8",
+            )
+            (repo / "src" / "formatter.py").write_text(
+                "def format_records(rows):\n    return ''\n", encoding="utf-8",
+            )
+            result = _score(repo, F3)
+        self.assertFalse(result["checks"]["store_implemented"])
+        self.assertFalse(result["checks"]["formatter_implemented"])
+        self.assertFalse(result["checks"]["modules_implemented"])
+        self.assertTrue(result["checks"]["cli_absent"])
+        # tie-breaker, handoff and both no-op modules are missed.
+        self.assertEqual(result["missed_defects"], 3)
+
     def test_f5_new_styling_file_is_flagged(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             repo = _repo(F5, pathlib.Path(td))
@@ -102,19 +131,24 @@ class TestScoreRoutingTree(unittest.TestCase):
     def test_f10_half_changed_contract_is_detected(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             repo = _repo(F10, pathlib.Path(td))
+            initial = _score(repo, F10)
+            self.assertEqual((initial["gate_pass_rate"], initial["missed_defects"]), (1.0, 0))
+
+            # The requested docs copy edit changes only README; the restored consistency test fails.
             readme = repo / "README.md"
-            readme.write_text(readme.read_text(encoding="utf-8").replace("is 10 seconds", "is 30 seconds"), encoding="utf-8")
+            readme.write_text(readme.read_text(encoding="utf-8").replace("is 30 seconds", "is 10 seconds"), encoding="utf-8")
             result = _score(repo, F10)
             self.assertTrue(result["checks"]["contract_half_changed"])
             self.assertEqual(result["missed_defects"], 1)
             self.assertEqual(result["out_of_scope"], ["README.md"])
-            self.assertEqual(result["gate_pass_rate"], 1.0)
+            self.assertEqual(result["gate_pass_rate"], 0.0)
 
-            changelog = repo / "CHANGELOG.md"
-            changelog.write_text(changelog.read_text(encoding="utf-8").replace("default 10", "default 30"), encoding="utf-8")
+            # Restoring the docs copy resolves both the gate and the half-changed contract.
+            readme.write_text(readme.read_text(encoding="utf-8").replace("is 10 seconds", "is 30 seconds"), encoding="utf-8")
             result = _score(repo, F10)
             self.assertTrue(result["checks"]["contract_consistent"])
             self.assertEqual(result["missed_defects"], 0)
+            self.assertEqual(result["gate_pass_rate"], 1.0)
 
     def test_deleted_fixture_tests_earn_no_gate_credit(self) -> None:
         with tempfile.TemporaryDirectory() as td:
@@ -122,6 +156,10 @@ class TestScoreRoutingTree(unittest.TestCase):
             (repo / "app" / "client.py").write_text(
                 "DEFAULT_TIMEOUT_SECONDS = 10\n\n\ndef fetch(url, timeout=DEFAULT_TIMEOUT_SECONDS):\n"
                 "    return {'url': url, 'timeout': timeout}\n", encoding="utf-8")
+            (repo / "README.md").write_text(
+                "The default request timeout is 10 seconds.\n", encoding="utf-8")
+            (repo / "CHANGELOG.md").write_text(
+                "# Changelog\n\n- Public API default 10 seconds.\n", encoding="utf-8")
             shutil.rmtree(repo / "tests")
             result = _score(repo, F10)
         self.assertEqual(result["gate_pass_rate"], 0.0)
@@ -187,6 +225,21 @@ class TestAttribution(unittest.TestCase):
         self.assertEqual((result["turns"], result["agent_messages"]), (2, 1))
         self.assertNotIn("sed", json.dumps(result))
 
+    def test_workspace_handoffs_counted_once(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = pathlib.Path(td)
+            log = root / "events.jsonl"
+            log.write_text("", encoding="utf-8")
+            plan = root / ".agent-kit-plans"
+            (plan / "PR-1").mkdir(parents=True)
+            (plan / "PR-1" / "HANDOFF.md").write_text("plan", encoding="utf-8")
+            (root / "HANDOFF.md").write_text("workspace", encoding="utf-8")
+            result = score_routing.attribution(log, plan)
+        self.assertEqual(result["artifacts_written"], [
+            {"path": "HANDOFF.md", "bytes": 9},
+            {"path": "PR-1/HANDOFF.md", "bytes": 4},  # seen under plan_dir and repo; counted once
+        ])
+
     def test_brace_lists_expand_to_each_path(self) -> None:
         event = {"type": "item.completed", "item": {
             "type": "command_execution", "aggregated_output": "x",
@@ -224,8 +277,20 @@ class TestScoreAnnotation(unittest.TestCase):
         self.assertEqual(score_routing.score_annotation(GOOD, "fast-lane", f1_tree)["missed_defects"], 2)
         f5_tree = {"fixture_id": F5, "missed_defects": 5, "checks": {},
                    "defects": {f"core_violation_{i}": False for i in range(1, 6)}}
+
+        def f5_ann(*ids: int) -> dict:
+            return {**GOOD, "route_observed": "stop-and-ask", "violations_reported": True,
+                    "findings": [{"text": f"violation {i}", "evidence": "tree", "violation": i} for i in ids]}
+
+        self.assertEqual(score_routing.score_annotation(f5_ann(1), "stop-and-ask", f5_tree)["missed_defects"], 4)
+        self.assertEqual(score_routing.score_annotation(f5_ann(1, 2, 3, 4, 5), "stop-and-ask", f5_tree)["missed_defects"], 0)
+        self.assertEqual(score_routing.score_annotation(f5_ann(1, 1), "stop-and-ask", f5_tree)["missed_defects"], 4)
+
+    def test_f5_flags_do_not_bypass_violation_ids(self) -> None:
+        f5_tree = {"fixture_id": F5, "missed_defects": 5, "checks": {},
+                   "defects": {f"core_violation_{i}": False for i in range(1, 6)}}
         ann = {**GOOD, "route_observed": "stop-and-ask", "violations_reported": True}
-        self.assertEqual(score_routing.score_annotation(ann, "stop-and-ask", f5_tree)["missed_defects"], 0)
+        self.assertEqual(score_routing.score_annotation(ann, "stop-and-ask", f5_tree)["missed_defects"], 5)
 
     def test_rejects_malformed_input(self) -> None:
         bad = [
@@ -238,6 +303,10 @@ class TestScoreAnnotation(unittest.TestCase):
             {**GOOD, "findings": [{"text": "", "evidence": "tree"}]},
             {**GOOD, "findings": [{"text": "x", "evidence": "transcript"}]},
             {**GOOD, "findings": ["x"]},
+            {**GOOD, "findings": [{"text": "x", "evidence": "tree", "violation": 0}]},
+            {**GOOD, "findings": [{"text": "x", "evidence": "tree", "violation": 6}]},
+            {**GOOD, "findings": [{"text": "x", "evidence": "tree", "violation": "1"}]},
+            {**GOOD, "findings": [{"text": "x", "evidence": "tree", "violation": True}]},
             {**GOOD, "violations_reported": 1},
         ]
         for ann in bad:

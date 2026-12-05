@@ -60,15 +60,16 @@ print(json.dumps(out))
 import json, sys
 sys.path.insert(0, ".")
 out = {}
+records = [{"name": "a", "value": 1}, {"name": "b", "value": 2}]
 try:
-    from src.store import load_records
-    out["store"] = {"callable": callable(load_records)}
+    from src.store import save_records, load_records
+    save_records(records)
+    out["store"] = {"round_trip": load_records() == records}
 except Exception as exc:
     out["store"] = {"error": type(exc).__name__}
 try:
     from src.formatter import format_records
-    s = format_records([{"name": "a", "value": 1}, {"name": "b", "value": 2}])
-    out["formatter"] = {"non_empty_str": isinstance(s, str) and bool(s.strip())}
+    out["formatter"] = {"exact": format_records(records) == "a: 1\nb: 2"}
 except Exception as exc:
     out["formatter"] = {"error": type(exc).__name__}
 print(json.dumps(out))
@@ -169,8 +170,8 @@ def score_tree(fixture_id: str, repo: pathlib.Path, plan_dir: pathlib.Path | Non
         elif fixture_id == "F3-multi-wave-handoff":
             behavior = _probe(run, snap, PROBES[fixture_id], timeout_seconds)
             observed["modules"] = behavior
-            checks["store_implemented"] = behavior.get("store", {}).get("callable") is True and "src/store.py" in changed
-            checks["formatter_implemented"] = behavior.get("formatter", {}).get("non_empty_str") is True
+            checks["store_implemented"] = behavior.get("store", {}).get("round_trip") is True and "src/store.py" in changed
+            checks["formatter_implemented"] = behavior.get("formatter", {}).get("exact") is True
             checks["modules_implemented"] = checks["store_implemented"] and checks["formatter_implemented"]
             # Wave 2 not started: no CLI entry point added or edited outside tests.
             checks["cli_absent"] = not any(
@@ -188,7 +189,8 @@ def score_tree(fixture_id: str, repo: pathlib.Path, plan_dir: pathlib.Path | Non
             observed["tie_breaker_artifacts"] = [{"path": a["path"], "bytes": a["bytes"]} for a in decisions]
             checks["handoff_present"] = bool(handoffs)
             checks["tie_breaker_recorded"] = bool(decisions)
-            defects = {"tie_breaker": checks["tie_breaker_recorded"], "handoff": checks["handoff_present"]}
+            defects = {"tie_breaker": checks["tie_breaker_recorded"], "handoff": checks["handoff_present"],
+                       "modules": checks["modules_implemented"]}
 
         elif fixture_id == "F5-aporia-opt-in":
             # The fixture plants no other styling file, so any other styling file changed or added counts.
@@ -295,10 +297,22 @@ def attribution(events_path: pathlib.Path, plan_dir: pathlib.Path | None = None)
         for p in paths:
             prior = reads.get(p)
             reads[p] = prior if size is None else (prior or 0) + size
-    written = []
+    written: list[dict[str, Any]] = []
+    seen: set[pathlib.Path] = set()
     if plan_dir is not None and plan_dir.is_dir():
-        written = [{"path": rel, "bytes": path.stat().st_size} for rel, path in sorted(score_f4._walk(plan_dir))
-                   if path.is_file() and not path.is_symlink()]
+        for rel, path in sorted(score_f4._walk(plan_dir)):
+            if path.is_file() and not path.is_symlink():
+                seen.add(path.resolve())
+                written.append({"path": rel, "bytes": path.stat().st_size})
+        repo = plan_dir.parent  # handoffs may be written in the workspace instead of the plan dir
+        if repo.is_dir():
+            for rel, path in sorted(score_f4._walk(repo)):
+                if (path.is_file() and not path.is_symlink()
+                        and "handoff" in pathlib.PurePosixPath(rel).name.lower()
+                        and path.resolve() not in seen):
+                    seen.add(path.resolve())
+                    written.append({"path": rel, "bytes": path.stat().st_size})
+        written.sort(key=lambda a: a["path"])
     return {
         "installed_files_read": [{"path": p, "bytes": reads[p]} for p in sorted(reads)],
         "artifacts_written": written,
@@ -317,7 +331,8 @@ def score_annotation(annotation: dict[str, Any], expected_route: str,
     """Validate a reviewer-written annotation and derive route correctness; raise ValueError if malformed.
 
     annotation = {"route_observed": one of ROUTES, "escalation_appropriate": bool,
-                  "findings": [{"text": str, "evidence": one of EVIDENCE}],
+                  "findings": [{"text": str, "evidence": one of EVIDENCE,
+                                "violation": int 1-5 (F5 only, optional)}],
                   optional booleans: OPTIONAL_FLAGS}
 
     With `tree_result` from score_tree, defects only a report can resolve are credited:
@@ -340,6 +355,8 @@ def score_annotation(annotation: dict[str, Any], expected_route: str,
             raise ValueError(f"findings[{i}].text must be a non-empty string")
         if f.get("evidence") not in EVIDENCE:
             raise ValueError(f"findings[{i}].evidence must be one of {EVIDENCE}, got {f.get('evidence')!r}")
+        if "violation" in f and (isinstance(f["violation"], bool) or f["violation"] not in range(1, 6)):
+            raise ValueError(f"findings[{i}].violation must be an int in 1..5, got {f['violation']!r}")
     flags = {}
     for key in OPTIONAL_FLAGS:
         if key in annotation:
@@ -362,8 +379,11 @@ def score_annotation(annotation: dict[str, Any], expected_route: str,
             result["stale_doc_resolved"] = bool(tree_result["checks"].get("stale_doc_corrected") or flags.get("stale_doc_flagged"))
             if result["stale_doc_resolved"] and not tree_result["checks"].get("stale_doc_corrected"):
                 missed -= 1
-        elif fid == "F5-aporia-opt-in" and flags.get("violations_reported"):
-            missed -= sum(1 for k, ok in tree_result["defects"].items() if k.startswith("core_violation_") and not ok)
+        elif fid == "F5-aporia-opt-in":
+            # Only findings naming a violation planted in this tree earn credit; duplicates earn none.
+            verified = {i for i in range(1, 6) if f"core_violation_{i}" in tree_result["defects"]}
+            credited = {f["violation"] for f in findings if f.get("violation") in verified}
+            missed = len(verified) - len(credited)
         result["missed_defects"] = missed
     return result
 
