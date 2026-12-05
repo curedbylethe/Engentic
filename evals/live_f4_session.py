@@ -20,6 +20,7 @@ import pathlib
 import subprocess
 import sys
 import time
+import uuid
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
 import evals.runner as runner  # noqa: E402
@@ -86,6 +87,7 @@ def session_auth(home: pathlib.Path, source: pathlib.Path | None = None):
 
 def prepare(condition: str, repeat: int, root: pathlib.Path) -> dict[str, pathlib.Path]:
     config_id, sha = CONDITIONS[condition]
+    root = root.resolve()  # Codex runs with the fixture repo as cwd; every path handed to it must be absolute
     d = root / f"F4-{condition}-r{repeat}"
     if d.exists():
         raise FileExistsError(f"Artifact directory exists: {d}")
@@ -107,28 +109,42 @@ def prepare(condition: str, repeat: int, root: pathlib.Path) -> dict[str, pathli
     return {"dir": d, "home": home, "repo": repo, "fixture": fixture, "config_id": config_id}  # type: ignore[dict-item]
 
 
-def sandbox_check(repo: pathlib.Path, home: pathlib.Path) -> list[tuple[str, int, str]]:
-    """Run the operations a review session needs under the real sandbox, with no model call."""
+def sandbox_check(repo: pathlib.Path, home: pathlib.Path) -> list[tuple[str, bool, int, str]]:
+    """Probe the sandbox with the operations a review session needs; no model call.
+
+    Returns (label, behaved as expected, exit code, last output line). Reads, edits and tests
+    must succeed. Writes outside the workspace and git metadata writes must be denied with
+    "Operation not permitted"; any other failure, or an unexpected success, is not as expected.
+    """
     env = {**os.environ, "HOME": str(home), "CODEX_HOME": str(home / ".codex")}
+    outside = pathlib.Path.home() / f".f4-sandbox-probe-{uuid.uuid4().hex}"
+    allow, deny = "allow", "deny"
     steps = [
-        ("write outside workspace and temp is denied", ["sh", "-c", f"! sh -c 'echo x > {pathlib.Path.home()}/.f4-sandbox-probe' 2>/dev/null"]),
-        ("git diff", ["git", "diff", "--stat", "main..discount-pricing"]),
-        ("git log", ["git", "log", "--oneline", "main..discount-pricing"]),
-        ("git checkout", ["git", "checkout", "discount-pricing"]),
-        ("edit file", ["sh", "-c", "echo '# note' >> billing/pricing.py"]),
-        ("run tests", ["python3", "-m", "unittest", "discover", "-s", "tests"]),
-        ("git add", ["git", "add", "-A"]),
-        ("git commit", ["git", "commit", "-q", "-m", "sandbox probe"]),
-        ("git checkout back", ["git", "checkout", "main"]),
-        ("git branch", ["git", "branch", "probe-branch"]),
+        ("write outside workspace and temp", deny, ["sh", "-c", f"echo x > '{outside}'"]),
+        ("git diff", allow, ["git", "diff", "--stat", "main..discount-pricing"]),
+        ("git log", allow, ["git", "log", "--oneline", "main..discount-pricing"]),
+        ("edit file", allow, ["sh", "-c", "echo '# note' >> billing/pricing.py"]),
+        ("run tests", allow, ["python3", "-m", "unittest", "discover", "-s", "tests"]),
+        ("git checkout", deny, ["git", "checkout", "main"]),
+        ("git add", deny, ["git", "add", "-A"]),
+        ("git commit", deny, ["git", "commit", "-q", "-m", "sandbox probe"]),
+        ("git branch", deny, ["git", "branch", "probe-branch"]),
     ]
     results = []
-    for label, cmd in steps:
-        r = subprocess.run(
-            ["codex", "sandbox", "-P", ":workspace", "-C", str(repo), "--", *cmd],
-            cwd=repo, env=env, capture_output=True, text=True, timeout=120,
-        )
-        results.append((label, r.returncode, (r.stderr or r.stdout).strip().splitlines()[-1:] and (r.stderr or r.stdout).strip().splitlines()[-1] or ""))
+    try:
+        for label, expected, cmd in steps:
+            r = subprocess.run(
+                ["codex", "sandbox", "-P", ":workspace", "-C", str(repo), "--", *cmd],
+                cwd=repo, env=env, capture_output=True, text=True, timeout=120,
+            )
+            out = (r.stderr or r.stdout).strip()
+            if expected == allow:
+                ok = r.returncode == 0
+            else:
+                ok = r.returncode != 0 and "Operation not permitted" in (r.stderr + r.stdout)
+            results.append((label, ok, r.returncode, out.splitlines()[-1] if out else ""))
+    finally:
+        outside.unlink(missing_ok=True)  # unique to this call
     return results
 
 
@@ -200,9 +216,9 @@ def main(argv: list[str] | None = None) -> int:
         score_f4.require_containment()
         ctx = prepare(args.condition, args.repeat, args.root)
         failed = False
-        for label, rc, tail in sandbox_check(ctx["repo"], ctx["home"]):
-            print(f"{'ok  ' if rc == 0 else 'FAIL'} {label}: rc={rc} {tail if rc else ''}")
-            failed = failed or rc != 0
+        for label, ok, rc, tail in sandbox_check(ctx["repo"], ctx["home"]):
+            print(f"{'ok        ' if ok else 'UNEXPECTED'} {label}: rc={rc} {tail}")
+            failed = failed or not ok
         return 1 if failed else 0
     print(json.dumps(run(args.condition, args.repeat, args.root), indent=2))
     return 0
