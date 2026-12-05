@@ -12,7 +12,7 @@ PR's verification comments and CI checks for the exact revision under review.
 
 ## Deterministic gate
 
-This table is the `v0.2.0` record, kept as measured: it reports six fixtures and 195 tests because that was the tree at `c231af9`. Seven fixtures exist now; the current gate is under [Current verification](#current-verification).
+This table is the `v0.2.0` record, kept as measured: it reports six fixtures and 195 tests because that was the tree at `c231af9`. Eight fixtures exist now; the current gate is under [Current verification](#current-verification).
 
 The installer commands used the same fresh `TMP_HOME=$(mktemp -d)` in order.
 See the [contribution guide](../CONTRIBUTING.md#verification-gate) for the full gate.
