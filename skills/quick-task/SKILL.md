@@ -54,7 +54,7 @@ Explore just enough to estimate: grep the symbols the task names, read the modul
 - **One area.** One module, package or service, or the docs, or the build and CI tooling. A code change plus the doc lines that describe it, or its own test file, is still one change; two unrelated areas are not.
 - **Bounded scope.** Every file the task touches can be named before editing, each in the scope note, and the change is one coherent edit. File count is a signal, not a threshold.
 - **Nothing security-sensitive or irreversible.** Authentication, authorization, secrets, permissions, data deletion, migrations and deploys escalate.
-- **No new contract.** No new public type or function that another module consumes across the repository's stated boundaries, no new command, key binding, config key, CLI flag, endpoint, event, schema or migration.
+- **No new contract.** No new public type or function that another module consumes across the repository's stated boundaries, no new command, key binding, config key, CLI flag, endpoint, event, schema or migration. Changing an existing public contract, including a documented default another module, test or API relies on, is the same stop.
 - **No visual or interaction design decision** — a new screen, widget, layout, focus rule or key map someone must judge. If the repository keeps a design model, it is out.
 - **No dependency or toolchain change.** No new dependency, no version edit in a manifest, no lockfile line, no toolchain or language-version pin. A pin the repository documents as load-bearing stays untouched.
 - **No change to the repository's layering rules.** Whatever `AGENTS.md` says may not depend on what, still holds; the repository's boundary check is what proves it, and it only reports it.
@@ -71,7 +71,7 @@ If any line fails, **stop before touching the tree**. Report the evidence — th
 
 If the estimate is borderline — at the edge of a bounded scope, or one area you could not read confidently — say so before starting, name what would trigger escalation, and get a go-ahead.
 
-A gate line you judge acceptable anyway gets written in the scope note with the reason. Two exceptions is itself a signal to escalate.
+A gate line you judge acceptable anyway gets written in the scope note with the reason. Two exceptions is itself a signal to escalate. An exception never covers a hard stop: the stops in `WORKFLOW.md` section 8 and the overlay's `Escalate` list hold whatever the note says.
 
 ## Step 3 — Write the scope note
 
@@ -112,6 +112,7 @@ Touch only the listed files. Match the surrounding naming, module docs and langu
 This is the point of the skill. Stop at the first sign, wherever you are:
 
 - A file outside the scope note must change.
+- A shared hard stop appears: a security or permission boundary, a secret, data deletion, a migration, a deploy, or a change to an existing public contract or default.
 - The gate fails on inspection mid-work: the "one handler" needs a new command and key binding, the fix reaches a public type another module consumes, the change needs the design model, or it lands on a path CI cannot run.
 - Verification fails for a reason that needs a design call, a public-contract change, a dependency, or a measurement on a calibrated host.
 - A materially better approach appears and the issue does not choose between them.
