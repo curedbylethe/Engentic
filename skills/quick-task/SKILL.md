@@ -2,8 +2,8 @@
 name: quick-task
 description: >
   Plan and implement a small task in one pass: a forge issue (#123), a legacy
-  Linear key (CUR-231), or free text that fits one pull request and a handful
-  of files. Records the assumed scope under
+  Linear key (CUR-231), or free text that fits one pull request and a bounded
+  scope. Records the assumed scope under
   <plan-root>/<host>/<owner>/<repo>/FASTLANE/ (or legacy FASTLANE/ for Linear
   and matching existing notes), does
   the work, runs the repository's gate, commits, and opens the pull request.
@@ -49,10 +49,11 @@ Resolve the scope-note path via `WORKFLOW.md` section 3 (`scripts/validate-workf
 
 ## Step 2 — Size gate (before any edit)
 
-Explore just enough to estimate: grep the symbols the task names, read the modules you expect to touch, check `git log --oneline -20 -- <files>`. Then test the task against every line. A task fits this lane only if all hold:
+Explore just enough to estimate: grep the symbols the task names, read the modules you expect to touch, check `git log --oneline -20 -- <files>`. Then test the task against every line. The routing rule is the routing block in `WORKFLOW.md` section 8. A task fits this lane only if all hold:
 
 - **One area.** One module, package or service, or the docs, or the build and CI tooling. A code change plus the doc lines that describe it, or its own test file, is still one change; two unrelated areas are not.
-- **At most ~6 files**, each named in the scope note.
+- **Bounded scope.** Every file the task touches can be named before editing, each in the scope note, and the change is one coherent edit. File count is a signal, not a threshold.
+- **Nothing security-sensitive or irreversible.** Authentication, authorization, secrets, permissions, data deletion, migrations and deploys escalate.
 - **No new contract.** No new public type or function that another module consumes across the repository's stated boundaries, no new command, key binding, config key, CLI flag, endpoint, event, schema or migration.
 - **No visual or interaction design decision** — a new screen, widget, layout, focus rule or key map someone must judge. If the repository keeps a design model, it is out.
 - **No dependency or toolchain change.** No new dependency, no version edit in a manifest, no lockfile line, no toolchain or language-version pin. A pin the repository documents as load-bearing stays untouched.
@@ -68,7 +69,7 @@ If the repository's rules say a change is not finished until the documents it ma
 
 If any line fails, **stop before touching the tree**. Report the evidence — the file, the grep hit, the missing decision — and name the lane: `/plan-from-issue <reference>` then `/implement-from-plan` for an issue, or a narrowed scope for free text. Do not implement the part that fits and leave the rest; a partial lane is worse than none.
 
-If the estimate is borderline — exactly at the file limit, or one area you could not read confidently — say so before starting, name what would trigger escalation, and get a go-ahead.
+If the estimate is borderline — at the edge of a bounded scope, or one area you could not read confidently — say so before starting, name what would trigger escalation, and get a go-ahead.
 
 A gate line you judge acceptable anyway gets written in the scope note with the reason. Two exceptions is itself a signal to escalate.
 
