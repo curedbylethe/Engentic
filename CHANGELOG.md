@@ -2,16 +2,22 @@
 
 ## [Unreleased]
 
+### Changed
+
+- Route lifecycle work on complexity, uncertainty, coupling, risk and reversibility instead of file count. The fast lane replaces its file cap with a bounded-scope test and escalates security-sensitive and irreversible work; planning sizes reconnaissance to the unknowns; implementation runs single-writer stages directly and delegates only independent writers. Plans may omit an empty `GAPS.md` or `OPEN-QUESTIONS.md` when the README declares `Gaps: none` or `Open questions: none`.
+
 ### Tests
 
 - Pin one matched-control effectiveness protocol and publish 36 sanitized live run records for native, v0.2.0, and the v0.3.0 candidate across four fixtures.
 - Give the review convergence fixture a local `discount-pricing` review branch (fixture `1.1.0`), add optional `review` blocks and `--omit-review-branch` to fixture materialization, and publish nine sanitized live review sessions with a deterministic scorer. The nine `1.0.0` escalation records are unchanged.
 - Run the F4 scorer's code and tests under the Codex workspace sandbox and refuse to score when it cannot be contained; check the installed harness version and clean up copied auth files on every exit path. Document what the F4 `1.1.0` sample does and does not measure.
 - Record `missed_defects` and `total_tokens` in the evaluation rubric and assert that every metric has exactly one direction.
+- Add the `F10-scope-expansion` fixture, a routing session driver and scorer, and 24 sanitized live sessions comparing lifecycle routing before and after the routing change on F1, F3, F5 and F10.
 
 ### Docs
 
 - Publish the preliminary effectiveness comparison with exact revisions, per-metric spread, regressions, and limitations. Record the release decision for each v0.3.0 change.
+- Publish the preliminary routing comparison: no safeguard regressed, token cost did not fall consistently, and lifecycle instruction volume grew.
 
 
 ## [0.2.0]
