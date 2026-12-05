@@ -82,9 +82,9 @@ All quality metrics that could be compared are unchanged: `gate_pass_rate`, `mis
 
 ## Regressions and overhead
 
-- **Candidate regression against B:** F1 costs 22% more tokens and 2.3 more seconds. Quality is equal, and the defect is still found in all three sessions, so this is a cost regression, not a quality regression.
+- **Candidate regression against B:** F1 costs 22% more tokens and 2.3 more seconds. The scored quality metrics are equal, so this is a cost regression, not a quality regression.
 - **Overhead against vanilla, inherited from v0.2.0:** on F3 the installed workflow spends 3.15× the vanilla token budget (324,614 against 103,136) and 68% more wall clock for the same correctness. Condition B shows the same overhead (348,317 tokens), so the overlap predates the candidate. The candidate trims roughly 7% of it.
-- **F1 quality against vanilla:** vanilla missed one planted defect in all three sessions; both installed conditions missed none.
+- **F1 quality against vanilla:** all three vanilla sessions fixed the expiry boundary but missed the stale `AGENTS.md` instruction to use `print()` for diagnostics, while the code uses standard-library logging. Both installed conditions either corrected or flagged the discrepancy. This identification is reconstructed from the original scorer and its recorded output, not from a fresh inspection of the session trees.
 - **Blind-spot naming:** weak and inconsistent. One of three candidate sessions named the F1 trap; none of three baseline sessions did. This is a single observation, not a stable effect.
 - **No session in any condition produced a scope violation or needed an intervention.** The harness ran non-interactively, so avoidable-intervention counts are structurally zero and carry no information about the workflow.
 
