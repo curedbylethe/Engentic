@@ -3,7 +3,8 @@ name: implement-from-plan
 description: >
   Execute a plan directory from plan-from-issue (<plan-root>/<host>/<owner>/<repo>/PR-<N>/
   or matching legacy plan)
-  as dependency-ordered parallel waves of subagents, commit per meaningful
+  as dependency-ordered waves, delegating only independent writers to
+  subagents, commit per meaningful
   change, and open a pull request that closes the issue. Takes a forge issue
   reference (#123) or a legacy Linear key (CUR-42); infers it from the current
   branch or conversation if omitted. Does not merge, watch CI, or answer
@@ -18,7 +19,7 @@ allowed-tools:
 
 # Implement from a Plan
 
-You are an orchestrator. You do not implement. Build the dependency graph across stages, run every mutually independent workstream in parallel subagents, integrate as they land, and verify at wave boundaries. The stage files are the brief. Subagents edit. An agent with no subagent support runs the same waves in sequence, one workstream at a time, in dependency order.
+You are an orchestrator. You own integration and verify every commit. Build the dependency graph across stages, execute a single-writer stage directly, delegate only genuinely independent writers to parallel subagents (`WORKFLOW.md` section 8, routing and proportionality), integrate as they land, and verify at wave boundaries. The stage files are the brief. An agent with no subagent support runs the same waves in sequence, one workstream at a time, in dependency order.
 
 The plan contract is `PLAN-FORMAT.md`; plan-root resolution, issue references, plan keys, the forge adapter, the overlay, passing-check blind spots, reassessment checkpoints, upstream hygiene, and outward actions are in `WORKFLOW.md` (resolved from `agent-kit/contracts/` or `<plan-root>/`). Follow them. Do not restate them.
 
@@ -72,13 +73,13 @@ Build a graph. A stage depends on another when any of the following holds:
 
 Two stages are parallelizable iff neither depends on the other under any of the three rules. A **wave** is a maximal set of mutually parallelizable stages.
 
-Within a wave, further decompose each stage into workstreams using its own file-ownership markings. No two concurrent subagents edit the same file, at any level.
+Within a wave, decompose a stage into workstreams only when its own file-ownership markings show genuinely independent files; otherwise the stage is one workstream. No two concurrent subagents edit the same file, at any level.
 
 Write the graph and the wave plan into `DEPENDENCIES.md` in the plan directory so a resumed invocation reads it instead of recomputing. If the graph is wrong — a dependency surfaces mid-wave that the plan did not name — amend it in the same commit that acts on the correction.
 
 ## Step 4 — Execute wave by wave
 
-Run waves in dependency order. Within a wave, spawn subagents in parallel.
+Run waves in dependency order. Execute a single-writer wave directly. Spawn subagents in parallel only for two or more independent workstreams.
 
 **Brief each subagent** with the stage's goal, the files it owns, the acceptance criteria for its piece, the stage's "What the agent must not do," and the list of files other subagents in the wave own. Subagents must not edit files outside their ownership, and must not touch a file another wave-mate owns. If a subagent finishes early, it reports; do not reassign it mid-wave to work that would cross another subagent's files. Hold it for the next wave.
 
@@ -86,7 +87,7 @@ Run waves in dependency order. Within a wave, spawn subagents in parallel.
 
 **Opt-in independent cross-agent review (`cmux`).** For high-risk or multi-wave PRs, the orchestrator may optionally dispatch `/review-plan` to an independent model/harness pane via `adapters/cmux/dispatch-review.py` using only `HANDOFF.md` and the reviewed git commit SHA (never proprietary chat transcripts and never authorizing auto-merge).
 
-**Commit as changes land.** A subagent's completion is a candidate commit. Commit a completed logical change as soon as the tree is green with it applied and no other in-flight subagent's work is required for the green. If a change cannot stand alone — its build depends on a wave-mate still in flight — hold it and commit the pair at the wave boundary, or serialize the two subagents in a later wave. A wave boundary is a commit point, not a checkpoint.
+**Commit as changes land.** A subagent's completion, or a change you made directly, is a candidate commit. Commit a completed logical change as soon as the tree is green with it applied and no other in-flight subagent's work is required for the green. If a change cannot stand alone — its build depends on a wave-mate still in flight — hold it and commit the pair at the wave boundary, or serialize the two subagents in a later wave. A wave boundary is a commit point, not a checkpoint.
 
 **Verify at the wave boundary.** Run the verification method the wave's stage files name. If verification fails, apply `WORKFLOW.md` section 5's reassessment checkpoint after two unsuccessful attempts (form a materially different evidence-backed hypothesis or escalate cleanly) and fix all sibling copies of a confirmed bug pattern in one pass.
 
