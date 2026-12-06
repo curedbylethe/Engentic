@@ -90,9 +90,10 @@ sessions. Use Codex CLI 0.174.0, model `gpt-6.2-sol`, low effort, the Headroom
 proxy, `workspace-write`, approvals `never`, and fresh isolated session homes.
 Use a mode-0600 auth copy and delete it after each session.
 
-The before arm installs revision `dec45e5`. The after arm installs the final
-guidance revision, recorded before any model calls. The arms differ only in
-installed configuration. The after pilot runs F4 first. Stop before measured
+The before arm installs revision `dec45e5ae48a4296e6cd869aaa27f93d2c388d53`.
+The after arm installs guidance revision `28d6785fb07bd994999efc10e1b12dfc7a770276`.
+Both pins were set before any model calls. The arms differ only in installed
+configuration. The after pilot runs F4 first. Stop before measured
 runs if revision-linked reports are missing or separate phases cannot run.
 The measurement interleaves three repetitions per case and arm. Each F4 run
 has review, remediation, and re-review sessions. F9 and F11 each have one
@@ -103,3 +104,6 @@ regress and the simple and complex cases are distinguished at least as well
 afterward. Otherwise revise or remove the edit based on the observed failure.
 Keep raw transcripts, authentication files, and host paths out of tracked
 records. Annotate evidence offline and publish only sanitized records.
+
+The installed guidance changes add 50 words to `review-plan` and remove 207
+from `address-review`, a net reduction of 157 words using `wc -w`.

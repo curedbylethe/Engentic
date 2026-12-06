@@ -263,6 +263,10 @@ class TestEvalHarness(unittest.TestCase):
                 )
                 self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
                 self.assertEqual((plan / "BRANCH").read_text().strip(), fixture["review"]["branch"])
+                with tempfile.TemporaryDirectory() as td:
+                    repo = runner.materialize_fixture(fixture, pathlib.Path(td) / "repo")
+                    self._git(repo, "checkout", "-q", fixture["review"]["branch"])
+                    self.assertTrue((repo / "README.md").is_file())
 
     def test_aggregate_separates_models_and_efforts_and_compares_matched_controls(self) -> None:
         # Two models and two reasoning efforts MUST NOT pool into one mean
