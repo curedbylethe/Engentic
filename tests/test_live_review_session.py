@@ -1,4 +1,7 @@
+import io
 import pathlib
+import subprocess
+import tarfile
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -15,6 +18,21 @@ class TestLiveReviewSession(unittest.TestCase):
         scorer = patch.object(review, "score_snapshot", return_value={"gate_pass_rate": 1.0})
         scorer.start()
         self.addCleanup(scorer.stop)
+
+        # Phase tests do not install the archived configuration.
+        archive = io.BytesIO()
+        with tarfile.open(fileobj=archive, mode="w"):
+            pass
+        real_run = subprocess.run
+
+        def run(cmd, *args, **kwargs):
+            if cmd == ["git", "archive", review.ARMS["after"]]:
+                return subprocess.CompletedProcess(cmd, 0, stdout=archive.getvalue())
+            return real_run(cmd, *args, **kwargs)
+
+        archive_patch = patch.object(review.subprocess, "run", side_effect=run)
+        archive_patch.start()
+        self.addCleanup(archive_patch.stop)
 
     def fake_phase(self, repo, source, phase_dir, prompt):
         del source, prompt
