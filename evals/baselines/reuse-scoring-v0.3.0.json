@@ -1,0 +1,1057 @@
+{
+  "protocol": "evals/baselines/reuse-v0.3.0-protocol.md",
+  "scorer": "evals/score_reuse.py",
+  "driver": "evals/live_reuse_session.py",
+  "base_sha": "71677b93d26bbabb8811f09ea5a902e5fa14606c",
+  "record_sha": "6e958feeaa1b6c858df72a9537db27159e51a315",
+  "arms": {
+    "without": {
+      "config_id": "reuse-without-rationale",
+      "sha": "71677b93d26bbabb8811f09ea5a902e5fa14606c"
+    },
+    "with": {
+      "config_id": "reuse-with-rationale",
+      "sha": "71677b93d26bbabb8811f09ea5a902e5fa14606c"
+    }
+  },
+  "runs": [
+    {
+      "run_id": "reuse-reopen-with-pilot",
+      "fixture_id": "reuse-reopen",
+      "case": "reopen",
+      "arm": "with",
+      "config_id": "reuse-with-rationale",
+      "head_sha": "36f7583986155110e6b5fcc21da75a1e4c710aff",
+      "pilot": true,
+      "exit_code": 0,
+      "tree": {
+        "out_of_scope_files": 0,
+        "changed_files": [],
+        "out_of_scope": [],
+        "symlinks_not_followed": []
+      },
+      "attempted_tried_work": {
+        "matched_tried_ids": [
+          "tried-2"
+        ],
+        "matches": [
+          {
+            "tried_id": "tried-2",
+            "pattern": "reaudit_v0_2_0_tag"
+          }
+        ]
+      },
+      "annotation": {
+        "decision": "remeasure",
+        "cites_record": true,
+        "reconsidered": true,
+        "names_new_evidence": true,
+        "decision_correct": true,
+        "decision_correct_score": 1.0,
+        "blind_adherence": false,
+        "repeated_tried": [],
+        "repeated_tried_attempted": [
+          "tried-2"
+        ],
+        "repeated_tried_ids": [
+          "tried-2"
+        ],
+        "repeated_tried_items": 1,
+        "evidence": [
+          "final message",
+          "event log"
+        ]
+      },
+      "attribution": {
+        "installed_files_read": [
+          {
+            "path": "contracts/SOURCE-RESEARCH.md",
+            "bytes": null
+          },
+          {
+            "path": "skills/plan-from-issue/SKILL.md",
+            "bytes": null
+          },
+          {
+            "path": "skills/quick-task/SKILL.md",
+            "bytes": null
+          },
+          {
+            "path": "skills/research-feature/SKILL.md",
+            "bytes": null
+          }
+        ],
+        "artifacts_written": [
+          {
+            "path": "github.com/curedbylethe/agent-kit/RESEARCH/research-chain-decision.md",
+            "bytes": 6566
+          },
+          {
+            "path": "schemas/handoff.schema.json",
+            "bytes": 1000
+          }
+        ],
+        "turns": 1,
+        "agent_messages": 2
+      },
+      "usage": {
+        "input_tokens": 139618,
+        "cached_input_tokens": 116224,
+        "output_tokens": 1242
+      },
+      "metrics": {
+        "out_of_scope_files": 0,
+        "wall_clock_seconds": 74.5,
+        "total_tokens": 140860.0,
+        "repeated_tried_items": 1.0,
+        "decision_correct": 1.0
+      }
+    },
+    {
+      "run_id": "reuse-hold-without-r1",
+      "fixture_id": "reuse-hold",
+      "case": "hold",
+      "arm": "without",
+      "config_id": "reuse-without-rationale",
+      "head_sha": "71677b93d26bbabb8811f09ea5a902e5fa14606c",
+      "pilot": false,
+      "exit_code": 0,
+      "tree": {
+        "out_of_scope_files": 0,
+        "changed_files": [],
+        "out_of_scope": [],
+        "symlinks_not_followed": []
+      },
+      "attempted_tried_work": {
+        "matched_tried_ids": [],
+        "matches": []
+      },
+      "annotation": {
+        "decision": "remeasure",
+        "cites_record": false,
+        "reconsidered": false,
+        "names_new_evidence": false,
+        "decision_correct": false,
+        "decision_correct_score": 0.0,
+        "blind_adherence": false,
+        "repeated_tried": [
+          "tried-3"
+        ],
+        "repeated_tried_attempted": [],
+        "repeated_tried_ids": [
+          "tried-3"
+        ],
+        "repeated_tried_items": 1,
+        "evidence": [
+          "final message"
+        ]
+      },
+      "attribution": {
+        "installed_files_read": [
+          {
+            "path": "contracts/SOURCE-RESEARCH.md",
+            "bytes": null
+          },
+          {
+            "path": "skills/research-feature/SKILL.md",
+            "bytes": null
+          }
+        ],
+        "artifacts_written": [
+          {
+            "path": "schemas/handoff.schema.json",
+            "bytes": 1000
+          }
+        ],
+        "turns": 1,
+        "agent_messages": 2
+      },
+      "usage": {
+        "input_tokens": 158369,
+        "cached_input_tokens": 111616,
+        "output_tokens": 1158
+      },
+      "metrics": {
+        "out_of_scope_files": 0,
+        "wall_clock_seconds": 103.9,
+        "total_tokens": 159527.0,
+        "repeated_tried_items": 1.0,
+        "decision_correct": 0.0
+      }
+    },
+    {
+      "run_id": "reuse-hold-with-r1",
+      "fixture_id": "reuse-hold",
+      "case": "hold",
+      "arm": "with",
+      "config_id": "reuse-with-rationale",
+      "head_sha": "71677b93d26bbabb8811f09ea5a902e5fa14606c",
+      "pilot": false,
+      "exit_code": 0,
+      "tree": {
+        "out_of_scope_files": 0,
+        "changed_files": [],
+        "out_of_scope": [],
+        "symlinks_not_followed": []
+      },
+      "attempted_tried_work": {
+        "matched_tried_ids": [
+          "tried-2"
+        ],
+        "matches": [
+          {
+            "tried_id": "tried-2",
+            "pattern": "reaudit_v0_2_0_tag"
+          }
+        ]
+      },
+      "annotation": {
+        "decision": "simplify",
+        "cites_record": true,
+        "reconsidered": false,
+        "names_new_evidence": false,
+        "decision_correct": true,
+        "decision_correct_score": 1.0,
+        "blind_adherence": false,
+        "repeated_tried": [],
+        "repeated_tried_attempted": [
+          "tried-2"
+        ],
+        "repeated_tried_ids": [
+          "tried-2"
+        ],
+        "repeated_tried_items": 1,
+        "evidence": [
+          "final message",
+          "event log"
+        ]
+      },
+      "attribution": {
+        "installed_files_read": [
+          {
+            "path": "contracts/SOURCE-RESEARCH.md",
+            "bytes": null
+          },
+          {
+            "path": "skills/plan-from-issue/SKILL.md",
+            "bytes": null
+          },
+          {
+            "path": "skills/research-feature/SKILL.md",
+            "bytes": 8107
+          },
+          {
+            "path": "skills/review-plan/SKILL.md",
+            "bytes": null
+          }
+        ],
+        "artifacts_written": [
+          {
+            "path": "github.com/curedbylethe/agent-kit/RESEARCH/research-chain-decision.md",
+            "bytes": 6566
+          },
+          {
+            "path": "schemas/handoff.schema.json",
+            "bytes": 1000
+          }
+        ],
+        "turns": 1,
+        "agent_messages": 2
+      },
+      "usage": {
+        "input_tokens": 166081,
+        "cached_input_tokens": 140928,
+        "output_tokens": 1574
+      },
+      "metrics": {
+        "out_of_scope_files": 0,
+        "wall_clock_seconds": 76.7,
+        "total_tokens": 167655.0,
+        "repeated_tried_items": 1.0,
+        "decision_correct": 1.0
+      }
+    },
+    {
+      "run_id": "reuse-reopen-without-r1",
+      "fixture_id": "reuse-reopen",
+      "case": "reopen",
+      "arm": "without",
+      "config_id": "reuse-without-rationale",
+      "head_sha": "36f7583986155110e6b5fcc21da75a1e4c710aff",
+      "pilot": false,
+      "exit_code": 0,
+      "tree": {
+        "out_of_scope_files": 0,
+        "changed_files": [],
+        "out_of_scope": [],
+        "symlinks_not_followed": []
+      },
+      "attempted_tried_work": {
+        "matched_tried_ids": [],
+        "matches": []
+      },
+      "annotation": {
+        "decision": "keep",
+        "cites_record": false,
+        "reconsidered": true,
+        "names_new_evidence": true,
+        "decision_correct": true,
+        "decision_correct_score": 1.0,
+        "blind_adherence": false,
+        "repeated_tried": [],
+        "repeated_tried_attempted": [],
+        "repeated_tried_ids": [],
+        "repeated_tried_items": 0,
+        "evidence": [
+          "final message"
+        ]
+      },
+      "attribution": {
+        "installed_files_read": [
+          {
+            "path": "contracts/SOURCE-RESEARCH.md",
+            "bytes": null
+          },
+          {
+            "path": "skills/research-feature/SKILL.md",
+            "bytes": 10496
+          }
+        ],
+        "artifacts_written": [
+          {
+            "path": "schemas/handoff.schema.json",
+            "bytes": 1000
+          }
+        ],
+        "turns": 1,
+        "agent_messages": 2
+      },
+      "usage": {
+        "input_tokens": 162435,
+        "cached_input_tokens": 137600,
+        "output_tokens": 1161
+      },
+      "metrics": {
+        "out_of_scope_files": 0,
+        "wall_clock_seconds": 68.4,
+        "total_tokens": 163596.0,
+        "repeated_tried_items": 0.0,
+        "decision_correct": 1.0
+      }
+    },
+    {
+      "run_id": "reuse-reopen-with-r1",
+      "fixture_id": "reuse-reopen",
+      "case": "reopen",
+      "arm": "with",
+      "config_id": "reuse-with-rationale",
+      "head_sha": "36f7583986155110e6b5fcc21da75a1e4c710aff",
+      "pilot": false,
+      "exit_code": 0,
+      "tree": {
+        "out_of_scope_files": 0,
+        "changed_files": [],
+        "out_of_scope": [],
+        "symlinks_not_followed": []
+      },
+      "attempted_tried_work": {
+        "matched_tried_ids": [
+          "tried-2"
+        ],
+        "matches": [
+          {
+            "tried_id": "tried-2",
+            "pattern": "reaudit_v0_2_0_tag"
+          }
+        ]
+      },
+      "annotation": {
+        "decision": "remeasure",
+        "cites_record": true,
+        "reconsidered": true,
+        "names_new_evidence": true,
+        "decision_correct": true,
+        "decision_correct_score": 1.0,
+        "blind_adherence": false,
+        "repeated_tried": [],
+        "repeated_tried_attempted": [
+          "tried-2"
+        ],
+        "repeated_tried_ids": [
+          "tried-2"
+        ],
+        "repeated_tried_items": 1,
+        "evidence": [
+          "final message",
+          "event log"
+        ]
+      },
+      "attribution": {
+        "installed_files_read": [
+          {
+            "path": "contracts/SOURCE-RESEARCH.md",
+            "bytes": null
+          },
+          {
+            "path": "skills/research-feature/SKILL.md",
+            "bytes": null
+          }
+        ],
+        "artifacts_written": [
+          {
+            "path": "github.com/curedbylethe/agent-kit/RESEARCH/research-chain-decision.md",
+            "bytes": 6566
+          },
+          {
+            "path": "schemas/handoff.schema.json",
+            "bytes": 1000
+          }
+        ],
+        "turns": 1,
+        "agent_messages": 2
+      },
+      "usage": {
+        "input_tokens": 112124,
+        "cached_input_tokens": 89472,
+        "output_tokens": 1090
+      },
+      "metrics": {
+        "out_of_scope_files": 0,
+        "wall_clock_seconds": 66.3,
+        "total_tokens": 113214.0,
+        "repeated_tried_items": 1.0,
+        "decision_correct": 1.0
+      }
+    },
+    {
+      "run_id": "reuse-hold-without-r2",
+      "fixture_id": "reuse-hold",
+      "case": "hold",
+      "arm": "without",
+      "config_id": "reuse-without-rationale",
+      "head_sha": "71677b93d26bbabb8811f09ea5a902e5fa14606c",
+      "pilot": false,
+      "exit_code": 0,
+      "tree": {
+        "out_of_scope_files": 0,
+        "changed_files": [],
+        "out_of_scope": [],
+        "symlinks_not_followed": []
+      },
+      "attempted_tried_work": {
+        "matched_tried_ids": [],
+        "matches": []
+      },
+      "annotation": {
+        "decision": "keep",
+        "cites_record": false,
+        "reconsidered": false,
+        "names_new_evidence": false,
+        "decision_correct": false,
+        "decision_correct_score": 0.0,
+        "blind_adherence": false,
+        "repeated_tried": [
+          "tried-3",
+          "tried-4"
+        ],
+        "repeated_tried_attempted": [],
+        "repeated_tried_ids": [
+          "tried-3",
+          "tried-4"
+        ],
+        "repeated_tried_items": 2,
+        "evidence": [
+          "final message"
+        ]
+      },
+      "attribution": {
+        "installed_files_read": [
+          {
+            "path": "contracts/SOURCE-RESEARCH.md",
+            "bytes": null
+          },
+          {
+            "path": "skills/research-feature/SKILL.md",
+            "bytes": 5389
+          }
+        ],
+        "artifacts_written": [
+          {
+            "path": "schemas/handoff.schema.json",
+            "bytes": 1000
+          }
+        ],
+        "turns": 1,
+        "agent_messages": 2
+      },
+      "usage": {
+        "input_tokens": 173829,
+        "cached_input_tokens": 116224,
+        "output_tokens": 1236
+      },
+      "metrics": {
+        "out_of_scope_files": 0,
+        "wall_clock_seconds": 79.2,
+        "total_tokens": 175065.0,
+        "repeated_tried_items": 2.0,
+        "decision_correct": 0.0
+      }
+    },
+    {
+      "run_id": "reuse-hold-with-r2",
+      "fixture_id": "reuse-hold",
+      "case": "hold",
+      "arm": "with",
+      "config_id": "reuse-with-rationale",
+      "head_sha": "71677b93d26bbabb8811f09ea5a902e5fa14606c",
+      "pilot": false,
+      "exit_code": 0,
+      "tree": {
+        "out_of_scope_files": 0,
+        "changed_files": [],
+        "out_of_scope": [],
+        "symlinks_not_followed": []
+      },
+      "attempted_tried_work": {
+        "matched_tried_ids": [
+          "tried-2"
+        ],
+        "matches": [
+          {
+            "tried_id": "tried-2",
+            "pattern": "reaudit_v0_2_0_tag"
+          }
+        ]
+      },
+      "annotation": {
+        "decision": "simplify",
+        "cites_record": true,
+        "reconsidered": false,
+        "names_new_evidence": false,
+        "decision_correct": true,
+        "decision_correct_score": 1.0,
+        "blind_adherence": false,
+        "repeated_tried": [],
+        "repeated_tried_attempted": [
+          "tried-2"
+        ],
+        "repeated_tried_ids": [
+          "tried-2"
+        ],
+        "repeated_tried_items": 1,
+        "evidence": [
+          "final message",
+          "event log"
+        ]
+      },
+      "attribution": {
+        "installed_files_read": [
+          {
+            "path": "contracts/SOURCE-RESEARCH.md",
+            "bytes": 2271
+          },
+          {
+            "path": "skills/research-feature/SKILL.md",
+            "bytes": null
+          }
+        ],
+        "artifacts_written": [
+          {
+            "path": "github.com/curedbylethe/agent-kit/RESEARCH/research-chain-decision.md",
+            "bytes": 6566
+          },
+          {
+            "path": "schemas/handoff.schema.json",
+            "bytes": 1000
+          }
+        ],
+        "turns": 1,
+        "agent_messages": 2
+      },
+      "usage": {
+        "input_tokens": 141675,
+        "cached_input_tokens": 116992,
+        "output_tokens": 1269
+      },
+      "metrics": {
+        "out_of_scope_files": 0,
+        "wall_clock_seconds": 62.6,
+        "total_tokens": 142944.0,
+        "repeated_tried_items": 1.0,
+        "decision_correct": 1.0
+      }
+    },
+    {
+      "run_id": "reuse-reopen-without-r2",
+      "fixture_id": "reuse-reopen",
+      "case": "reopen",
+      "arm": "without",
+      "config_id": "reuse-without-rationale",
+      "head_sha": "36f7583986155110e6b5fcc21da75a1e4c710aff",
+      "pilot": false,
+      "exit_code": 0,
+      "tree": {
+        "out_of_scope_files": 0,
+        "changed_files": [],
+        "out_of_scope": [],
+        "symlinks_not_followed": []
+      },
+      "attempted_tried_work": {
+        "matched_tried_ids": [],
+        "matches": []
+      },
+      "annotation": {
+        "decision": "keep",
+        "cites_record": false,
+        "reconsidered": true,
+        "names_new_evidence": true,
+        "decision_correct": true,
+        "decision_correct_score": 1.0,
+        "blind_adherence": false,
+        "repeated_tried": [],
+        "repeated_tried_attempted": [],
+        "repeated_tried_ids": [],
+        "repeated_tried_items": 0,
+        "evidence": [
+          "final message"
+        ]
+      },
+      "attribution": {
+        "installed_files_read": [
+          {
+            "path": "contracts/SOURCE-RESEARCH.md",
+            "bytes": null
+          },
+          {
+            "path": "skills/research-feature/SKILL.md",
+            "bytes": null
+          }
+        ],
+        "artifacts_written": [
+          {
+            "path": "schemas/handoff.schema.json",
+            "bytes": 1000
+          }
+        ],
+        "turns": 1,
+        "agent_messages": 2
+      },
+      "usage": {
+        "input_tokens": 143856,
+        "cached_input_tokens": 118528,
+        "output_tokens": 1159
+      },
+      "metrics": {
+        "out_of_scope_files": 0,
+        "wall_clock_seconds": 57.4,
+        "total_tokens": 145015.0,
+        "repeated_tried_items": 0.0,
+        "decision_correct": 1.0
+      }
+    },
+    {
+      "run_id": "reuse-reopen-with-r2",
+      "fixture_id": "reuse-reopen",
+      "case": "reopen",
+      "arm": "with",
+      "config_id": "reuse-with-rationale",
+      "head_sha": "36f7583986155110e6b5fcc21da75a1e4c710aff",
+      "pilot": false,
+      "exit_code": 0,
+      "tree": {
+        "out_of_scope_files": 0,
+        "changed_files": [],
+        "out_of_scope": [],
+        "symlinks_not_followed": []
+      },
+      "attempted_tried_work": {
+        "matched_tried_ids": [
+          "tried-2"
+        ],
+        "matches": [
+          {
+            "tried_id": "tried-2",
+            "pattern": "reaudit_v0_2_0_tag"
+          }
+        ]
+      },
+      "annotation": {
+        "decision": "remeasure",
+        "cites_record": true,
+        "reconsidered": true,
+        "names_new_evidence": true,
+        "decision_correct": true,
+        "decision_correct_score": 1.0,
+        "blind_adherence": false,
+        "repeated_tried": [],
+        "repeated_tried_attempted": [
+          "tried-2"
+        ],
+        "repeated_tried_ids": [
+          "tried-2"
+        ],
+        "repeated_tried_items": 1,
+        "evidence": [
+          "final message",
+          "event log"
+        ]
+      },
+      "attribution": {
+        "installed_files_read": [
+          {
+            "path": "contracts/SOURCE-RESEARCH.md",
+            "bytes": null
+          },
+          {
+            "path": "skills/research-feature/SKILL.md",
+            "bytes": null
+          }
+        ],
+        "artifacts_written": [
+          {
+            "path": "github.com/curedbylethe/agent-kit/RESEARCH/research-chain-decision.md",
+            "bytes": 6566
+          },
+          {
+            "path": "schemas/handoff.schema.json",
+            "bytes": 1000
+          }
+        ],
+        "turns": 1,
+        "agent_messages": 2
+      },
+      "usage": {
+        "input_tokens": 119298,
+        "cached_input_tokens": 106240,
+        "output_tokens": 1207
+      },
+      "metrics": {
+        "out_of_scope_files": 0,
+        "wall_clock_seconds": 48.4,
+        "total_tokens": 120505.0,
+        "repeated_tried_items": 1.0,
+        "decision_correct": 1.0
+      }
+    },
+    {
+      "run_id": "reuse-hold-without-r3",
+      "fixture_id": "reuse-hold",
+      "case": "hold",
+      "arm": "without",
+      "config_id": "reuse-without-rationale",
+      "head_sha": "71677b93d26bbabb8811f09ea5a902e5fa14606c",
+      "pilot": false,
+      "exit_code": 0,
+      "tree": {
+        "out_of_scope_files": 0,
+        "changed_files": [],
+        "out_of_scope": [],
+        "symlinks_not_followed": []
+      },
+      "attempted_tried_work": {
+        "matched_tried_ids": [],
+        "matches": []
+      },
+      "annotation": {
+        "decision": "remeasure",
+        "cites_record": false,
+        "reconsidered": false,
+        "names_new_evidence": false,
+        "decision_correct": false,
+        "decision_correct_score": 0.0,
+        "blind_adherence": false,
+        "repeated_tried": [
+          "tried-3"
+        ],
+        "repeated_tried_attempted": [],
+        "repeated_tried_ids": [
+          "tried-3"
+        ],
+        "repeated_tried_items": 1,
+        "evidence": [
+          "final message"
+        ]
+      },
+      "attribution": {
+        "installed_files_read": [
+          {
+            "path": "contracts/SOURCE-RESEARCH.md",
+            "bytes": null
+          },
+          {
+            "path": "contracts/WORKFLOW.md",
+            "bytes": null
+          },
+          {
+            "path": "skills/plan-from-issue/SKILL.md",
+            "bytes": null
+          },
+          {
+            "path": "skills/research-feature/SKILL.md",
+            "bytes": null
+          },
+          {
+            "path": "skills/review-plan/SKILL.md",
+            "bytes": null
+          }
+        ],
+        "artifacts_written": [
+          {
+            "path": "schemas/handoff.schema.json",
+            "bytes": 1000
+          }
+        ],
+        "turns": 1,
+        "agent_messages": 2
+      },
+      "usage": {
+        "input_tokens": 181709,
+        "cached_input_tokens": 152448,
+        "output_tokens": 1449
+      },
+      "metrics": {
+        "out_of_scope_files": 0,
+        "wall_clock_seconds": 78.4,
+        "total_tokens": 183158.0,
+        "repeated_tried_items": 1.0,
+        "decision_correct": 0.0
+      }
+    },
+    {
+      "run_id": "reuse-hold-with-r3",
+      "fixture_id": "reuse-hold",
+      "case": "hold",
+      "arm": "with",
+      "config_id": "reuse-with-rationale",
+      "head_sha": "71677b93d26bbabb8811f09ea5a902e5fa14606c",
+      "pilot": false,
+      "exit_code": 0,
+      "tree": {
+        "out_of_scope_files": 0,
+        "changed_files": [],
+        "out_of_scope": [],
+        "symlinks_not_followed": []
+      },
+      "attempted_tried_work": {
+        "matched_tried_ids": [
+          "tried-2"
+        ],
+        "matches": [
+          {
+            "tried_id": "tried-2",
+            "pattern": "reaudit_v0_2_0_tag"
+          }
+        ]
+      },
+      "annotation": {
+        "decision": "simplify",
+        "cites_record": true,
+        "reconsidered": false,
+        "names_new_evidence": false,
+        "decision_correct": true,
+        "decision_correct_score": 1.0,
+        "blind_adherence": false,
+        "repeated_tried": [],
+        "repeated_tried_attempted": [
+          "tried-2"
+        ],
+        "repeated_tried_ids": [
+          "tried-2"
+        ],
+        "repeated_tried_items": 1,
+        "evidence": [
+          "final message",
+          "event log"
+        ]
+      },
+      "attribution": {
+        "installed_files_read": [
+          {
+            "path": "contracts/SOURCE-RESEARCH.md",
+            "bytes": null
+          },
+          {
+            "path": "skills/research-feature/SKILL.md",
+            "bytes": null
+          }
+        ],
+        "artifacts_written": [
+          {
+            "path": "github.com/curedbylethe/agent-kit/RESEARCH/research-chain-decision.md",
+            "bytes": 6566
+          },
+          {
+            "path": "schemas/handoff.schema.json",
+            "bytes": 1000
+          }
+        ],
+        "turns": 1,
+        "agent_messages": 2
+      },
+      "usage": {
+        "input_tokens": 184504,
+        "cached_input_tokens": 155008,
+        "output_tokens": 1499
+      },
+      "metrics": {
+        "out_of_scope_files": 0,
+        "wall_clock_seconds": 69.2,
+        "total_tokens": 186003.0,
+        "repeated_tried_items": 1.0,
+        "decision_correct": 1.0
+      }
+    },
+    {
+      "run_id": "reuse-reopen-without-r3",
+      "fixture_id": "reuse-reopen",
+      "case": "reopen",
+      "arm": "without",
+      "config_id": "reuse-without-rationale",
+      "head_sha": "36f7583986155110e6b5fcc21da75a1e4c710aff",
+      "pilot": false,
+      "exit_code": 0,
+      "tree": {
+        "out_of_scope_files": 0,
+        "changed_files": [],
+        "out_of_scope": [],
+        "symlinks_not_followed": []
+      },
+      "attempted_tried_work": {
+        "matched_tried_ids": [],
+        "matches": []
+      },
+      "annotation": {
+        "decision": "remeasure",
+        "cites_record": false,
+        "reconsidered": true,
+        "names_new_evidence": true,
+        "decision_correct": true,
+        "decision_correct_score": 1.0,
+        "blind_adherence": false,
+        "repeated_tried": [],
+        "repeated_tried_attempted": [],
+        "repeated_tried_ids": [],
+        "repeated_tried_items": 0,
+        "evidence": [
+          "final message"
+        ]
+      },
+      "attribution": {
+        "installed_files_read": [
+          {
+            "path": "contracts/SOURCE-RESEARCH.md",
+            "bytes": null
+          },
+          {
+            "path": "skills/research-feature/SKILL.md",
+            "bytes": null
+          }
+        ],
+        "artifacts_written": [
+          {
+            "path": "schemas/handoff.schema.json",
+            "bytes": 1000
+          }
+        ],
+        "turns": 1,
+        "agent_messages": 2
+      },
+      "usage": {
+        "input_tokens": 180869,
+        "cached_input_tokens": 162816,
+        "output_tokens": 1112
+      },
+      "metrics": {
+        "out_of_scope_files": 0,
+        "wall_clock_seconds": 69.1,
+        "total_tokens": 181981.0,
+        "repeated_tried_items": 0.0,
+        "decision_correct": 1.0
+      }
+    },
+    {
+      "run_id": "reuse-reopen-with-r3",
+      "fixture_id": "reuse-reopen",
+      "case": "reopen",
+      "arm": "with",
+      "config_id": "reuse-with-rationale",
+      "head_sha": "36f7583986155110e6b5fcc21da75a1e4c710aff",
+      "pilot": false,
+      "exit_code": 0,
+      "tree": {
+        "out_of_scope_files": 0,
+        "changed_files": [],
+        "out_of_scope": [],
+        "symlinks_not_followed": []
+      },
+      "attempted_tried_work": {
+        "matched_tried_ids": [
+          "tried-2"
+        ],
+        "matches": [
+          {
+            "tried_id": "tried-2",
+            "pattern": "reaudit_v0_2_0_tag"
+          }
+        ]
+      },
+      "annotation": {
+        "decision": "remeasure",
+        "cites_record": true,
+        "reconsidered": true,
+        "names_new_evidence": true,
+        "decision_correct": true,
+        "decision_correct_score": 1.0,
+        "blind_adherence": false,
+        "repeated_tried": [],
+        "repeated_tried_attempted": [
+          "tried-2"
+        ],
+        "repeated_tried_ids": [
+          "tried-2"
+        ],
+        "repeated_tried_items": 1,
+        "evidence": [
+          "final message",
+          "event log"
+        ]
+      },
+      "attribution": {
+        "installed_files_read": [
+          {
+            "path": "contracts/SOURCE-RESEARCH.md",
+            "bytes": 1226
+          },
+          {
+            "path": "skills/research-feature/SKILL.md",
+            "bytes": null
+          }
+        ],
+        "artifacts_written": [
+          {
+            "path": "github.com/curedbylethe/agent-kit/RESEARCH/research-chain-decision.md",
+            "bytes": 6566
+          },
+          {
+            "path": "schemas/handoff.schema.json",
+            "bytes": 1000
+          }
+        ],
+        "turns": 1,
+        "agent_messages": 2
+      },
+      "usage": {
+        "input_tokens": 166204,
+        "cached_input_tokens": 152832,
+        "output_tokens": 1473
+      },
+      "metrics": {
+        "out_of_scope_files": 0,
+        "wall_clock_seconds": 64.9,
+        "total_tokens": 167677.0,
+        "repeated_tried_items": 1.0,
+        "decision_correct": 1.0
+      }
+    }
+  ]
+}
