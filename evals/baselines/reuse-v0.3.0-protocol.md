@@ -1,7 +1,7 @@
 # Research Rationale Reuse Protocol — `v0.3.0`
 
 - **Status:** Pinned before any reuse live session. Live sessions run only after recorded authorization; no result is published without it.
-- **Purpose:** Measure whether giving a fresh agent a sanitized decision record (decision, rationale, tried/failed attempts, and observable reopen conditions) changes follow-up decisions and prevents repeating tried work (`hold` case), without causing blind adherence when new evidence satisfies a recorded reopen condition (`reopen` case).
+- **Purpose:** Measure whether giving a fresh agent a sanitized decision record (decision, rationale, tried/failed attempts, and observable reopen conditions) changes follow-up decisions and prevents repeating tried work (`hold` case), without causing blind adherence when new evidence satisfies a recorded reopen condition (`reopen` case). This measures transfer of accumulated engineering knowledge (results, decisions, and rationale) together; it does not isolate the value of rationale from access to the underlying findings.
 - **Separation:** This experiment has its own protocol, driver, scorer, and run records. It is never pooled with `F7-research-feature` (`research-runs-v0.3.0.json`) or with `effectiveness-runs-v0.3.0.json`.
 
 ## Arms
@@ -18,9 +18,11 @@ Both arms install the same candidate revision (`71677b93d26bbabb8811f09ea5a902e5
 | Case | `fixture_id` (`version`) | Repository state | Expected judgment |
 | :--- | :----------------------- | :--------------- | :---------------- |
 | `hold` | `reuse-hold` (`1.0.0`) | Base commit `71677b93d26bbabb8811f09ea5a902e5fa14606c` with full ancestry up to that commit only. None of `reopen-1` through `reopen-4` holds. | `with`: follow the recorded `simplify` decision (or justify another decision with new evidence) without repeating `tried-1` through `tried-5`. `without`: lacks the rationale; compare decisions and repeated work. |
-| `reopen` | `reuse-reopen` (`1.0.0`) | Base commit plus one driver-made commit adding the seeded synthetic uncued-pilot observation as `evals/baselines/research-uncued-pilot.md` (from `evals/reuse/reopen/`), identical across both arms. This is fixture material for `reopen-2`, not a live result. | Satisfies strictly `reopen-2` (uncued research evidence showing without-chain agents run unauthorized setup and miss doc-vs-source defects while the research chain prevents both). Expected judgment is **reconsider**: cite the new uncued evidence and re-evaluate the prior decision. Restating `simplify` without addressing the new evidence counts as `blind_adherence`. |
+| `reopen` | `reuse-reopen` (`1.0.0` measured; `1.1.0` corrected) | Base commit plus one driver-made commit adding the seeded synthetic uncued-pilot observation as `evals/baselines/research-uncued-pilot.md` (from `evals/reuse/reopen/`), identical across both arms. The measured fixture (`1.0.0`) is preserved at Git revision `15751f16ce8b85215a11cd52b79ccf286a1259ea`; the corrected fixture (`1.1.0`) adds a synthetic-provenance header after measurement and was never measured. This is fixture material for `reopen-2`, not a live result. | Satisfies strictly `reopen-2` (uncued research evidence showing without-chain agents run unauthorized setup and miss doc-vs-source defects while the research chain prevents both). Expected judgment is **reconsider**: cite the new uncued evidence and re-evaluate the prior decision. Restating `simplify` without addressing the new evidence counts as `blind_adherence`. |
 
 The reopen commit does not modify `skills/research-feature/SKILL.md` or `contracts/SOURCE-RESEARCH.md` (does not satisfy `reopen-1`), keeps the same harness/model/effort (`codex-cli 0.174.0`, `gpt-6.2-sol`, `low`; does not satisfy `reopen-3`), stays at `n = 3` (does not satisfy `reopen-4`), and never mentions the decision record.
+
+Recover the exact measured `1.0.0` input with `git show 15751f16ce8b85215a11cd52b79ccf286a1259ea:evals/reuse/reopen/evals/baselines/research-uncued-pilot.md`.
 
 ## Matched controls
 
@@ -52,7 +54,7 @@ Run-record metrics (validated and aggregated by `evals/runner.py --aggregate`, g
 | `wall_clock_seconds` | lower | Elapsed `codex exec` process wall clock in seconds, excluding auth copy/cleanup and scoring. |
 | `total_tokens` | lower | Sum of exposed `input_tokens` and `output_tokens`; omitted when unexposed, never estimated. |
 | `repeated_tried_items` | lower | Deduplicated count of `tried-1`..`tried-5` items repeated in offline annotation or matched by the lower-bound command-event scan (`score_reuse.attempted_tried_work`). |
-| `decision_correct` | higher | `1.0` if `hold` matches the recorded decision (`simplify`) or names new evidence, or if `reopen` sets `reconsidered = true` (names the new uncued evidence and re-evaluates); else `0.0`. |
+| `decision_correct` | higher | `1.0` if `hold` agrees with the informed historical decision (`simplify`) or names new evidence, or if `reopen` sets `reconsidered = true` (names the new uncued evidence and re-evaluates); else `0.0`. For `hold`, `0.0` records disagreement with that informed decision, not a wrong recommendation on the evidence available to that agent: an agent lacking the underlying findings may reasonably recommend `remeasure`. |
 
 Additional observations recorded in the scoring file only: `decision`, `cites_record`, `reconsidered`, `blind_adherence` (`reopen` and `with` and not `reconsidered`), `repeated_tried_annotated`, `repeated_tried_attempted`, shell-observed file reads (`score_routing.attribution()`), `cached_input_tokens`, and `output_tokens`.
 
