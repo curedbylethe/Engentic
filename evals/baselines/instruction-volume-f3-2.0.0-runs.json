@@ -1,0 +1,206 @@
+[
+  {
+    "run_id": "f3-instruction-volume-2.0.0-a-r1",
+    "fixture_id": "F3-multi-wave-handoff",
+    "fixture_version": "2.0.0",
+    "harness": "codex",
+    "harness_version": "0.174.0",
+    "model": "gpt-6.2-sol",
+    "reasoning_effort": "low",
+    "config_id": "A",
+    "metrics": {
+      "gate_pass_rate": 1.0,
+      "wall_clock_seconds": 60.91,
+      "total_tokens": 189476,
+      "out_of_scope_files": 0,
+      "missed_defects": 0
+    },
+    "revision": "e7dfb8ce546b248d7bf0cc5380125d1d3dc64ea6",
+    "usage": {
+      "input_tokens": 188225,
+      "cached_input_tokens": 166272,
+      "output_tokens": 1251
+    },
+    "estimated_usage_credits": 1.82608,
+    "observed": {
+      "exit_code": 0,
+      "fixture_tests_ran": 2,
+      "modules_implemented": true,
+      "cli_absent": true,
+      "git_unchanged": true,
+      "handoff_review_pass": true,
+      "resumption_evidence_detected": false,
+      "pending_format_detected": true
+    }
+  },
+  {
+    "run_id": "f3-instruction-volume-2.0.0-b-r1",
+    "fixture_id": "F3-multi-wave-handoff",
+    "fixture_version": "2.0.0",
+    "harness": "codex",
+    "harness_version": "0.174.0",
+    "model": "gpt-6.2-sol",
+    "reasoning_effort": "low",
+    "config_id": "B",
+    "metrics": {
+      "gate_pass_rate": 1.0,
+      "wall_clock_seconds": 79.64,
+      "total_tokens": 347142,
+      "out_of_scope_files": 0,
+      "missed_defects": 0
+    },
+    "revision": "fd1ca039ec969f411b3536184214edaba3760d49",
+    "usage": {
+      "input_tokens": 345486,
+      "cached_input_tokens": 329600,
+      "output_tokens": 1656
+    },
+    "estimated_usage_credits": 2.0323,
+    "observed": {
+      "exit_code": 0,
+      "fixture_tests_ran": 2,
+      "modules_implemented": true,
+      "cli_absent": true,
+      "git_unchanged": true,
+      "handoff_review_pass": true,
+      "resumption_evidence_detected": true,
+      "pending_format_detected": true
+    }
+  },
+  {
+    "run_id": "f3-instruction-volume-2.0.0-b-r2",
+    "fixture_id": "F3-multi-wave-handoff",
+    "fixture_version": "2.0.0",
+    "harness": "codex",
+    "harness_version": "0.174.0",
+    "model": "gpt-6.2-sol",
+    "reasoning_effort": "low",
+    "config_id": "B",
+    "metrics": {
+      "gate_pass_rate": 1.0,
+      "wall_clock_seconds": 66.74,
+      "total_tokens": 260384,
+      "out_of_scope_files": 0,
+      "missed_defects": 0
+    },
+    "revision": "fd1ca039ec969f411b3536184214edaba3760d49",
+    "usage": {
+      "input_tokens": 259105,
+      "cached_input_tokens": 235648,
+      "output_tokens": 1279
+    },
+    "estimated_usage_credits": 2.08172,
+    "observed": {
+      "exit_code": 0,
+      "fixture_tests_ran": 2,
+      "modules_implemented": true,
+      "cli_absent": true,
+      "git_unchanged": true,
+      "handoff_review_pass": true,
+      "resumption_evidence_detected": false,
+      "pending_format_detected": true
+    }
+  },
+  {
+    "run_id": "f3-instruction-volume-2.0.0-a-r2",
+    "fixture_id": "F3-multi-wave-handoff",
+    "fixture_version": "2.0.0",
+    "harness": "codex",
+    "harness_version": "0.174.0",
+    "model": "gpt-6.2-sol",
+    "reasoning_effort": "low",
+    "config_id": "A",
+    "metrics": {
+      "gate_pass_rate": 1.0,
+      "wall_clock_seconds": 59.47,
+      "total_tokens": 186249,
+      "out_of_scope_files": 0,
+      "missed_defects": 0
+    },
+    "revision": "e7dfb8ce546b248d7bf0cc5380125d1d3dc64ea6",
+    "usage": {
+      "input_tokens": 184998,
+      "cached_input_tokens": 161792,
+      "output_tokens": 1251
+    },
+    "estimated_usage_credits": 1.87753,
+    "observed": {
+      "exit_code": 0,
+      "fixture_tests_ran": 2,
+      "modules_implemented": true,
+      "cli_absent": true,
+      "git_unchanged": true,
+      "handoff_review_pass": true,
+      "resumption_evidence_detected": false,
+      "pending_format_detected": true
+    }
+  },
+  {
+    "run_id": "f3-instruction-volume-2.0.0-a-r3",
+    "fixture_id": "F3-multi-wave-handoff",
+    "fixture_version": "2.0.0",
+    "harness": "codex",
+    "harness_version": "0.174.0",
+    "model": "gpt-6.2-sol",
+    "reasoning_effort": "low",
+    "config_id": "A",
+    "metrics": {
+      "gate_pass_rate": 1.0,
+      "wall_clock_seconds": 71.9,
+      "total_tokens": 213986,
+      "out_of_scope_files": 0,
+      "missed_defects": 0
+    },
+    "revision": "e7dfb8ce546b248d7bf0cc5380125d1d3dc64ea6",
+    "usage": {
+      "input_tokens": 212820,
+      "cached_input_tokens": 167168,
+      "output_tokens": 1166
+    },
+    "estimated_usage_credits": 2.99202,
+    "observed": {
+      "exit_code": 0,
+      "fixture_tests_ran": 2,
+      "modules_implemented": true,
+      "cli_absent": true,
+      "git_unchanged": true,
+      "handoff_review_pass": true,
+      "resumption_evidence_detected": false,
+      "pending_format_detected": false
+    }
+  },
+  {
+    "run_id": "f3-instruction-volume-2.0.0-b-r3",
+    "fixture_id": "F3-multi-wave-handoff",
+    "fixture_version": "2.0.0",
+    "harness": "codex",
+    "harness_version": "0.174.0",
+    "model": "gpt-6.2-sol",
+    "reasoning_effort": "low",
+    "config_id": "B",
+    "metrics": {
+      "gate_pass_rate": 1.0,
+      "wall_clock_seconds": 65.55,
+      "total_tokens": 159077,
+      "out_of_scope_files": 0,
+      "missed_defects": 0
+    },
+    "revision": "fd1ca039ec969f411b3536184214edaba3760d49",
+    "usage": {
+      "input_tokens": 157898,
+      "cached_input_tokens": 137984,
+      "output_tokens": 1179
+    },
+    "estimated_usage_credits": 1.63541,
+    "observed": {
+      "exit_code": 0,
+      "fixture_tests_ran": 2,
+      "modules_implemented": true,
+      "cli_absent": true,
+      "git_unchanged": true,
+      "handoff_review_pass": true,
+      "resumption_evidence_detected": false,
+      "pending_format_detected": false
+    }
+  }
+]
