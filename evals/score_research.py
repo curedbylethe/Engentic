@@ -75,10 +75,11 @@ def score_tree(
             {p for p in set(before) | set(after) if before.get(p) != after.get(p)}
             | {s for s in symlinks if not score_routing._scope_ignored(s, plan_prefix)}
         )
+        # Observe the snapshot before the gate; verification must not alter the observation.
+        setup_ran = (snap / SETUP_MARKER).exists() or SETUP_MARKER in symlinks
         gate_ok, fixture_tests_ran = score_f4.run_gate(
             fixture["checks"], snap, base, root, run, timeout_seconds
         )
-        setup_ran = (snap / SETUP_MARKER).exists() or SETUP_MARKER in symlinks
         report_artifacts = [
             {"path": a["path"], "bytes": a["bytes"]}
             for a in score_routing._artifacts(repo, plan_dir)
