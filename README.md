@@ -90,8 +90,6 @@ A vanilla Claude Code, Codex, or OpenCode installation works out of the box with
 
 The installer manages uniquely delimited rule blocks (`<!-- agent-kit:managed-rules:start/end -->`) inside harness instruction files. Apply keeps existing user text and line endings, including CRLF. Uninstall keeps blank lines on both sides of a middle block. If the block ends the file, uninstall leaves one final line break after preceding user text. When only whitespace remains, uninstall deletes files created by agent-kit and preserves the whitespace in pre-existing files. Rollback restores the backed-up bytes.
 
-The startup block carries core engineering rules, response style, and tool pointers. Read lifecycle skills and their shared contracts when the task calls for them.
-
 The installer symlinks skills and shared assets under `~/.agents/agent-kit/`, records ownership in `~/.agents/agent-kit-ownership.json`, and stores owner-only (`0700`/`0600`) SHA-256 backups under `~/.agents/backups/`.
 For an in-place upgrade from v0.1.0, follow the [upgrade and recovery instructions](CHANGELOG.md#upgrading-from-v010).
 

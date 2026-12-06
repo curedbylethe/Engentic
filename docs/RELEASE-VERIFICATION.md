@@ -171,6 +171,8 @@ token cost did not fall consistently, and instruction volume grew, so the
 simplification above remains open. The F10 sessions show escalation at the
 initial size gate only; mid-task escalation is not live-verified.
 
+A fresh [F3 instruction-volume comparison](../evals/baselines/instruction-volume-v0.3.0.md) used `workspace-write` for all four arms with three repeats each. The slim edit set used 7.9% fewer mean tokens, 1.5% more median tokens, and 28.9% more median process time than its unchanged parent. One slim run omitted both Wave 1 modules and the handoff. The branch restored the tested cuts. The sample is preliminary and does not establish an effectiveness gain.
+
 The verification-evidence change is measured separately, before and after, under
 `workspace-write` on `F1` and `F8`: [verification report](../evals/baselines/verification-v0.3.0.md).
 No safeguard regressed, routine-command boilerplate dropped from 6/6 to 0/6,
