@@ -35,6 +35,17 @@ def _load_sync_adapters():
 
 sa = _load_sync_adapters()
 
+
+def _load_toolchain():
+    spec = importlib.util.spec_from_file_location("agent_kit_toolchain", REPO_ROOT / "scripts" / "toolchain.py")
+    assert spec and spec.loader
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+tc = _load_toolchain()
+
 HARNESS_SKILL_DIRS: dict[str, tuple[str, ...]] = {
     "claude-code": (".claude", "skills"),
     "codex": (".agents", "skills"),
@@ -750,7 +761,73 @@ def apply_uninstall(
 ) -> dict[str, Any]:
     """Uninstall managed rule blocks and owned symlinks (shared assets removed only when no harness remains)."""
     own_path = ownership_path or sa.default_ownership_path(home)
-    return sa.apply_uninstall(home, backup_root, only=only, ownership_path=own_path)
+    res = sa.apply_uninstall(home, backup_root, only=only, ownership_path=own_path)
+    if own_path.is_file():
+        ownership = sa.load_ownership_manifest(own_path)
+        if "integrations" in ownership:
+            tc.forget_harnesses(ownership, sa.normalize_harnesses(only))
+            sa.save_ownership_manifest(own_path, ownership)
+    return res
+
+
+def apply_with_tools(
+    home: pathlib.Path,
+    backup_root: pathlib.Path,
+    only: list[str] | None = None,
+    ownership_path: pathlib.Path | None = None,
+    env: dict[str, str] | None = None,
+    **core: Any,
+) -> dict[str, Any]:
+    """Run the Tokless provider phase, then the core agent-kit phase. Not one atomic transaction."""
+    harnesses = sa.normalize_harnesses(only)
+    own_path = ownership_path or sa.default_ownership_path(home)
+
+    # Phase 0: refuse core collisions and provider gaps before anything writes.
+    plan = plan_install(home, only=harnesses, ownership_path=own_path, **core)
+    if plan["collisions"]:
+        details = "; ".join(f"{c['path']} ({c['reason']})" for c in plan["collisions"])
+        raise FileExistsError(f"Refusing install due to non-owned target collisions: {details}. Preview with --migrate --dry-run or move the existing target manually.")
+    for w in plan["writes"]:
+        if w.get("error"):
+            raise ValueError(f"Preflight failed for {w['target']}: {w['error']}")
+        sa._preflight_write_target(pathlib.Path(w["target"]), allow_create_parent=True)
+    pre = tc.preflight(home, harnesses, env=env)
+    if not pre["ready"]:
+        raise RuntimeError("Toolchain preflight failed, nothing changed: " + "; ".join(pre["blockers"]))
+
+    def record(provider_phase: str, agent_kit_phase: str) -> None:
+        ownership = sa.load_ownership_manifest(own_path)
+        tc.record_expectation(ownership, pre, provider_phase, agent_kit_phase)
+        sa.save_ownership_manifest(own_path, ownership)
+
+    # Phase 1: provider. A failure may leave partial provider changes; agent-kit never reverts them.
+    code = tc.run_provider(pre, home, env=env)
+    if code != 0:
+        record("failed", "not-started")
+        return {
+            "mode": "apply",
+            "status": "incomplete",
+            "toolchain": {**pre, "provider_exit": code},
+            "detail": (f"tokless exited {code}; its changes may be partial and agent-kit did not start. "
+                       "Read the provider output above, run 'tokless doctor', then re-run this command."),
+        }
+    record("applied", "pending")
+
+    # Phase 2: core. Re-planned inside apply_install against post-provider files.
+    try:
+        res = apply_install(home, backup_root, only=harnesses, ownership_path=own_path, **core)
+    except Exception:
+        record("applied", "failed")
+        raise
+    record("applied", "applied")
+
+    # Phase 3: report observed configuration, not claimed success.
+    verify = run_doctor(home, only=harnesses, ownership_path=own_path, env=env)
+    return {
+        **res,
+        "status": verify["status"],
+        "toolchain": {**pre, "provider_exit": code, "verification": verify.get("toolchain")},
+    }
 
 
 def run_doctor(
@@ -758,6 +835,7 @@ def run_doctor(
     repo_root: pathlib.Path = REPO_ROOT,
     only: list[str] | None = None,
     ownership_path: pathlib.Path | None = None,
+    env: dict[str, str] | None = None,
 ) -> dict[str, Any]:
     """Validate installed rule blocks, managed symlinks, contract resolvability, and checkout health."""
     harnesses = sa.normalize_harnesses(only)
@@ -967,14 +1045,19 @@ def run_doctor(
             "detail": f"Foreign broken symlinks detected (left untouched): {', '.join(x['path'] for x in foreign_broken)}",
         })
 
-    has_fail = any(c["severity"] == "FAIL" for c in checks)
-    return {
-        "status": "fail" if has_fail else "ok",
+    # 6. Recorded --with-tools expectations: static evidence only, never repaired
+    toolchain = tc.doctor(home, ownership, harnesses, env=env)
+    severities = {c["severity"] for c in checks + (toolchain["checks"] if toolchain else [])}
+    result = {
+        "status": "fail" if "FAIL" in severities else "incomplete" if "UNVERIFIED" in severities else "ok",
         "ownership_path": str(own_path),
         "repo_root": ownership.get("repo_root"),
         "checks": checks,
         "foreign_broken_symlinks": foreign_broken,
     }
+    if toolchain:
+        result["toolchain"] = toolchain
+    return result
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -994,6 +1077,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--force", action="store_true", help="Allow --rollback to overwrite post-install edits")
     parser.add_argument("--migrate", action="store_true", help="Preview or replace colliding skill installations with a backup")
     parser.add_argument("--review-token", help="Token returned by --migrate --dry-run")
+    parser.add_argument(
+        "--with-tools",
+        action="store_true",
+        help="Also add RTK, ProjectMem, Context-Mode and CodeGraph through an installed tokless",
+    )
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--dry-run", action="store_true", help="Preview install plan without modifying disk (default)")
     mode.add_argument("--apply", action="store_true", help="Install managed rule blocks, skill links, and shared contracts")
@@ -1010,6 +1098,8 @@ def main(argv: list[str] | None = None) -> int:
             raise ValueError("--migrate requires --dry-run or --apply")
         if args.review_token and (not args.migrate or not args.apply):
             raise ValueError("--review-token requires --migrate --apply")
+        if args.with_tools and (args.migrate or args.rollback or args.doctor or args.uninstall):
+            raise ValueError("--with-tools requires a plain --dry-run or --apply install")
         if args.rollback:
             res = sa.rollback_sync(backup_root, args.rollback, force=args.force)
             print(json.dumps(res, indent=2))
@@ -1022,6 +1112,18 @@ def main(argv: list[str] | None = None) -> int:
             res = apply_uninstall(args.home, backup_root, only=only, ownership_path=args.ownership_file)
             print(json.dumps(res, indent=2))
             return 0
+        if args.apply and args.with_tools:
+            res = apply_with_tools(
+                args.home,
+                backup_root,
+                only=only,
+                ownership_path=args.ownership_file,
+                prune_managed_broken=args.prune_managed_broken,
+                with_hooks=args.with_hooks,
+                link_bin=args.link_bin,
+            )
+            print(json.dumps(res, indent=2))
+            return 0 if res["status"] == "ok" else 1
         if args.apply:
             res = apply_install(
                 args.home,
@@ -1047,6 +1149,11 @@ def main(argv: list[str] | None = None) -> int:
             full_diff=args.full_diff,
             link_bin=args.link_bin,
         )
+        if args.with_tools:
+            # Preview never invokes the provider: its own dry-run is not proven inert.
+            pre = tc.preflight(args.home, plan["harnesses"])
+            print(json.dumps({"mode": "dry-run", **plan, "toolchain": pre}, indent=2))
+            return 0 if pre["ready"] else 1
         print(json.dumps({"mode": "dry-run", **plan}, indent=2))
         return 0
     except (OSError, ValueError, RuntimeError) as exc:
