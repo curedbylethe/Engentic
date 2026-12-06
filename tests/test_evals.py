@@ -235,7 +235,7 @@ class TestEvalHarness(unittest.TestCase):
 
     def test_f4_materializes_reviewed_change_on_a_branch(self) -> None:
         f4 = next(f for f in runner.load_fixtures() if f["id"] == "F4-review-convergence")
-        self.assertEqual(f4["version"], "2.0.0")
+        self.assertEqual(f4["version"], "2.0.1")
         self.assertIn("discount-pricing", f4["prompt"])
         self.assertIn("main", f4["prompt"])
         with tempfile.TemporaryDirectory() as td:

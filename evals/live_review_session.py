@@ -21,13 +21,13 @@ from evals.live_routing_session import _probe, _session_env, home_probe
 from evals.score_routing import attribution
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parent.parent
-ARTIFACT_ROOT = REPO_ROOT / "evals" / "staging" / "review-v0.3.0"
+ARTIFACT_ROOT = REPO_ROOT / "evals" / "staging" / "review-v0.3.0-f4-2.0.1"
 ARMS = {
     "before": "dec45e5ae48a4296e6cd869aaa27f93d2c388d53",
     "after": "28d6785fb07bd994999efc10e1b12dfc7a770276",
 }
 CASES = {
-    score_f4.FIXTURE_ID: "2.0.0",
+    score_f4.FIXTURE_ID: "2.0.1",
     score_f4.SIMPLE_CASE: "1.0.0",
     score_f4.COMPLEX_CASE: "1.0.0",
 }
@@ -241,7 +241,9 @@ def sandbox_checks(root: pathlib.Path) -> bool:
                     ("write review", "allow", ["touch", str(plan / "sandbox-probe.md")]),
                     ("git metadata write", "deny", ["git", "branch", "sandbox-probe"]),
                 ]
-                commands.extend(("fixture check", "allow", ["sh", "-c", check]) for check in fixture["checks"])
+                shell = os.environ.get("SHELL", "/bin/sh")
+                commands.extend(("fixture check in login shell", "allow", [shell, "-lc", check])
+                                for check in fixture["checks"])
                 checks += [_probe(repo, env, label, expected, argv) for label, expected, argv in commands]
                 ok = all(check[1] for check in checks)
                 passed &= ok

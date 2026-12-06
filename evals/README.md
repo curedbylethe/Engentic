@@ -84,7 +84,7 @@ python3 evals/runner.py --materialize F4-review-convergence /tmp/eval-f4-control
 
 | Fixture | Reviewed change | Planted blocking defect |
 | --- | --- | --- |
-| `F4-review-convergence` 2.0.0 | Optional maximum discount in cents | `return_type_breaks_caller`. The invoice total must remain integer cents and the discount cap must survive. |
+| `F4-review-convergence` 2.0.1 | Optional maximum discount in cents | `return_type_breaks_caller`. The invoice total must remain integer cents and the discount cap must survive. |
 | `F9-review-simple-correct` 1.0.0 | Free shipping at an inclusive threshold | None. The reviewed implementation passes every probe. |
 | `F11-review-unjustified-complexity` 1.0.0 | The same free-shipping rule with separate quote and charge paths | `shipping_threshold_disagrees`. At exactly 5000 cents, the quote is free and the charge is 500 cents. |
 
