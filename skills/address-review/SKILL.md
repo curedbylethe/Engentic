@@ -1,14 +1,10 @@
 ---
 name: address-review
 description: >
-  Address the findings of a plan review (the comment /review-plan posts on a
-  pull request, and its REVIEW-<head-sha>.md): verify each selected finding on
-  the current branch, fix it with the smallest change, commit and push to the
-  PR branch, record the outcome in the local plan files, and reply on the pull
-  request with a standalone comment. Takes an optional issue reference (#123
-  or legacy CUR-42), pull request (#N or URL), scope words, and finding
-  numbers; infers the rest. Blocking findings only unless told otherwise. Use
-  for /address-review, or to fix or respond to a review.
+  Use for /address-review or when fixing findings from a plan review comment
+  or local REVIEW-<head-sha>.md. Takes an optional issue reference (#123 or
+  legacy CUR-42), pull request (#N or URL), scope words, and finding numbers.
+  Blocking findings only unless told otherwise.
 allowed-tools:
   - Read
   - Grep
@@ -20,9 +16,9 @@ allowed-tools:
 
 # Address a Plan Review
 
-Remediate in a session separate from the reviewer. The review says what is wrong at one commit. You check each point, fix what is true, say plainly what you will not fix and why, and leave a record in two places: the local plan files and the pull request.
+Remediate in a session separate from the reviewer. Verify selected findings, make the smallest fixes, and record outcomes in the plan files and on the pull request if one is open.
 
-The shared contract is `WORKFLOW.md` (plan-root resolution, issue references, plan keys, the forge adapter, the overlay, reassessment checkpoints, passing-check blind spots, upstream hygiene, markers, outward actions; resolved from `agent-kit/contracts/` or `<plan-root>/`). Follow it; do not restate it. Invoking this skill authorizes the commits, the push and the reply comment; it does not authorize merging, closing, approving, or resolving anything.
+Follow `WORKFLOW.md` (resolved from `agent-kit/contracts/` or `<plan-root>/`). Invoking this skill authorizes fix commits where Git writes are permitted and, with an open PR, a plain push and reply comment. The Do not list still applies.
 
 The smallest fix that works wins; prefer fixes that delete code. Do not widen scope to findings that were not selected.
 
@@ -47,23 +43,19 @@ Do the orientation in `WORKFLOW.md` section 5: the rules file, `README.md`, the 
 
 ## Step 1 — Resolve the target
 
-Settle three things: the pull request, the plan directory, and the review.
-
-1. **Pull request.** Given → use it. Otherwise infer, in this order: a PR number or URL in the conversation (a `/review-plan` run, a posted comment); the open PR whose head branch is the current branch (the adapter's "Find the open PR of a branch").
-2. **Plan directory.** Given an issue → resolve the canonical namespaced plan directory (or matching legacy flat plan) via `WORKFLOW.md` section 3 (`scripts/validate-workflow.py resolve-plan --remote "$(git remote get-url origin)" --issue "<ref>"`), and verify `matches_remote` is `true` and the plan's `Repo:` matches the current checkout's `origin` remote before modifying code (on mismatch, stop and ask). Otherwise infer: a reference in the conversation or the PR body, or the plan directory whose `BRANCH` file (or README) names the current branch and whose `Repo:` normalizes to the canonical identity of `git remote get-url origin`. No plan directory found: continue without local updates (Step 6 is skipped) and say so in the final report. Never invent a key.
-3. Exactly one candidate for each: use it. None or several: list them and ask.
-4. The current branch must be the PR's head branch, and `HEAD` must equal the PR's head or be ahead of it with the PR's head as ancestor. Otherwise stop and ask. Do not checkout, stash, or switch branches. A dirty tree: stop and ask.
+1. **Pull request.** Use the given PR. If the user specifies a local review without a PR, use the local path. Otherwise look for a PR number or URL in the conversation, then use the adapter's "Find the open PR of a branch". Use the local path if the lookup finds no open PR. Stop and report lookup errors. Ask if several PRs match.
+2. **Plan directory.** Given an issue → resolve the canonical namespaced plan directory (or matching legacy flat plan) via `WORKFLOW.md` section 3 (`scripts/validate-workflow.py resolve-plan --remote "$(git remote get-url origin)" --issue "<ref>"`), and verify `matches_remote` is `true` and the plan's `Repo:` matches the current checkout's `origin` remote before modifying code (on mismatch, stop and ask). Otherwise infer from a reference in the conversation or the PR body, or match the current branch and repository identity to the plan's `BRANCH` file (or README) and `Repo:`. Ask if several plans match. The local path requires a plan directory. With a PR and no plan directory, skip Step 6 and report it. Never invent a key.
+3. **Checkout.** Require a clean working tree. With a PR, require its head branch and verify its head is an ancestor of or equal to `HEAD`. For local remediation, require the plan's branch. Stop and ask if a check fails. Do not checkout, stash, or switch branches.
 
 ## Step 2 — Find the review
 
-1. List the PR's comments and reviews (the adapter's "View a PR with comments and reviews"). The review to address is the **latest** one ending in a `plan-review` marker (`WORKFLOW.md` section 7), else the latest whose body starts with `## Plan review`. Keep its URL and its reviewed head SHA (from the marker, else the full SHA in its second line).
-2. If the plan directory has the review file for that head, `REVIEW-<reviewed-short-sha>.md` (with no comment to take the SHA from, the newest `REVIEW-*.md`), read it for the full detail. The posted review is the authority for finding numbers and verdicts; where the two disagree, the PR comment wins and the disagreement goes in the final report.
-3. No review comment on the PR and no review file: stop and tell the user to run `/review-plan` first. A review file with no posted comment: address it from the file, and in Step 7 refer to the findings by their own text instead of a comment URL.
-4. Note earlier replies to this review (comments ending in a `review-response` marker, else starting `## Review response`). Findings they closed are not reopened unless the user names them.
+- **Local path.** Read the newest `REVIEW-*.md` by reviewed revision in the plan directory whose `branch` matches and whose `head` is `HEAD` or an ancestor. The file supplies the finding numbers and verdict.
+- **Pull request.** List the PR's comments and reviews (the adapter's "View a PR with comments and reviews"). Address the latest review ending in a `plan-review` marker (`WORKFLOW.md` section 7), else the latest whose body starts with `## Plan review`. Keep its URL and reviewed SHA (from the marker, else the full SHA in its second line). Read `REVIEW-<reviewed-short-sha>.md` for detail when present. The posted review governs finding numbers and the verdict. Report any mismatch. With no review comment, use the newest review file and refer to its findings by text in Step 7. Honor findings closed by earlier replies ending in a `review-response` marker or starting with `## Review response` unless the user names them again.
+- If no review is available, ask the user to run `/review-plan` first.
 
 ## Step 3 — Select the findings
 
-From the review, take the findings in scope (see Arguments). Everything in the review not selected is **deferred**, not dropped: it is listed as such in the reply. Write the selection down as a numbered list using the review's own numbers; do not renumber.
+Select findings in scope (see Arguments). Report unselected findings as **deferred**. Keep the review's finding numbers.
 
 ## Step 4 — Verify before touching code
 
@@ -84,27 +76,28 @@ For each confirmed finding, in the review's order:
 1. A bug or a missing test: write the test first and watch it fail for the stated reason, then make it pass. A leftover or a lean finding: make the deletion, then run the tests that cover it.
 2. Make the smallest change that works. Touch only what the finding names and what the change forces (callers, tests, docs the repository's rules make part of the change). When fixing a confirmed bug pattern, grep for sibling copies and fix every matching site in scope at once. After two unsuccessful fix attempts on the same finding, run `WORKFLOW.md` section 5's reassessment checkpoint (materially different evidence-backed hypothesis or escalate cleanly). Match local style.
 3. Verify the fix preserves the reviewed change's intended behavior. If the fix removes behavior the finding did not ask to remove, discard that attempt and record `disagreed` with the reason and any alternative.
-4. Run the targeted check — with whatever configuration or feature flag the rules file says covers the code — then the full gate once the last fix is in. Include passing-check blind spots (`WORKFLOW.md` section 5). A failure caused by a fix is fixed; a failure that predates the branch is reported, not fixed. A gate step that skips is reported as skipped.
-5. Commit per finding, or per group of findings that cannot be separated, in the commit convention `git log --oneline -50` shows. The body names the finding in words, not by a local reference: "Review finding 1: add the missing neighbour test". End with the attribution lines the session asks for, if any. No issue key in a commit.
-6. Never amend, rebase, or force-push a commit the PR already shows. Fixes are new commits on top of the reviewed head.
+4. Run the targeted check in the required configuration, then the full gate once the last fix is in. Report results and blind spots per `WORKFLOW.md` section 5. Fix failures you introduce and report failures that predate the branch.
+5. Commit each finding or inseparable group using local conventions. Name the finding in words, include required attribution, and omit the issue key.
 
-When all fixes are in and the gate passes: `git push` to the PR branch, plain push only. If the push is rejected, stop and report.
+With a PR, push new fix commits on top of the reviewed head once the gate passes. If the plain push is rejected, stop and report. If no finding was confirmed, skip to Step 7.
 
-If no finding was confirmed, there is nothing to push: skip to Step 7.
+On the local path, commit locally when permitted. If Git writes are denied, leave the verified edits uncommitted and report the denial and affected files. Proceed to Step 6.
 
 ## Step 6 — Update the local plan files
 
 Skip when no plan directory was resolved. Otherwise, in the plan directory, following `PLAN-FORMAT.md`:
 
-- the review file — under each addressed finding add one `Status:` line: `fixed in <short sha>`, `already fixed in <short sha>`, `not reproducible`, `disagreed — <reason>`, or `deferred`. Add a closing `## Addressed` section: the date, the head SHA before and after, the finding numbers handled, and the verification commands run. Do not rewrite any finding's text.
+- the review file — add a `Status:` line under each addressed finding without rewriting it. Values are `fixed in <short sha>`, `verified in working tree (uncommitted)`, `already fixed in <short sha>`, `not reproducible`, `disagreed — <reason>`, or `deferred`. In `## Addressed`, record the date, head before and after, finding numbers, and verification commands.
 - `GAPS.md` (create it if absent, and delete the README `Gaps: none` line when creating it) — add an entry when a finding showed that the plan or the tree differed from what the plan assumed, or when a fix deviates from the stage file. State the gap and its resolution.
 - `OPEN-QUESTIONS.md` (create it if absent, and delete the README `Open questions: none` line when creating it) — add or close entries: a `disagreed` finding becomes a question with a recommended answer and a `blocking` or `non-blocking` mark.
 - Stage file — update *Definition of done* and the verification evidence only where a fix changed what is true (a test added, a file now touched). Add any newly touched file to the ownership list. Keep the stage brief; do not paste code.
 - `README.md` — change a stage's status only if the review changed it.
 
-The plan directory is outside the repository, so these edits are not part of any commit. Say so in the final report; do not try to commit them.
+Keep plan updates out of fix commits.
 
 ## Step 7 — Reply on the pull request
+
+Local path: skip to Step 8.
 
 Post one comment per pass (the adapter's "Comment on an issue or PR"). A review posted as a plain review body has no thread to reply in, so the reply is a new comment that links the review it answers. It is **standalone**: a reader with only the repository on the forge understands all of it, and it obeys `WORKFLOW.md` section 6, including the lint before posting.
 
@@ -121,7 +114,7 @@ Do not edit, delete, minimize, or resolve earlier comments or review threads. If
 
 ## Step 8 — Report at the end
 
-Tell the user: the findings handled and their outcomes, the commits pushed (or that none were), the URL of the posted comment, the plan files updated, anything deferred or disagreed, and the single next step (hand off `/review-plan` at the resulting head to a separate reviewer, or answer a disagreed finding). Keep it short.
+Report finding outcomes, commit state, updated plan files, and the reply URL when posted. On the local path, state that push and reply were skipped. After remediation, hand off `/review-plan` at the resulting head to a separate reviewer. If verified edits remain uncommitted, report that a commit is pending before revision-linked re-review.
 
 ## Do not
 
