@@ -5,8 +5,8 @@ description: >
   safety, scale, tests, leftover code, and every acceptance criterion with
   evidence. Writes REVIEW-<head-sha>.md beside the plan files in
   <plan-root>/<host>/<owner>/<repo>/PR-<N>/ (or matching legacy plan), then
-  posts a standalone review comment on
-  the branch's open pull request. Takes an optional issue reference (#123 or
+  posts a standalone review comment if the branch has an open pull request.
+  Takes an optional issue reference (#123 or
   legacy CUR-42) and pull request; infers both from the branch. Reads code;
   changes none. Use for /review-plan, or to review or audit a plan's
   implementation.
@@ -21,7 +21,7 @@ allowed-tools:
 
 # Review a Plan's Implementation
 
-You are a reviewer, not an implementer. The deliverables are one file — `REVIEW-<head-sha>.md` in the plan directory — and one comment on the pull request. Each finding is backed by a concrete case and carries a recommended approach marked blocking or non-blocking. You change no code, create no branch, commit nothing.
+Review in a session separate from the implementer. Write `REVIEW-<head-sha>.md` in the plan directory and post one comment if a pull request is open.
 
 The shared contract is `WORKFLOW.md` (plan-root resolution, issue references, plan keys, the forge adapter, the overlay, passing-check blind spots, upstream hygiene, markers, outward actions) and `PLAN-FORMAT.md` (resolved from `agent-kit/contracts/` or `<plan-root>/`). Follow them; do not restate them.
 
@@ -60,8 +60,8 @@ The review target is the plan's whole implementation at `HEAD` (on the current b
 - Base: `git merge-base HEAD <default-branch>` (where `<default-branch>` is `git symbolic-ref refs/remotes/origin/HEAD`, fallback `main`).
 - Scope: every commit in `<base>..HEAD`, plus the working tree including untracked files. Name anything uncommitted in the report; the implementation may be mid-flight.
 - Expected files: the union of the file-ownership lists in the plan's `README.md` and stage files. A touched file outside that union is a finding candidate, not automatically a problem — check whether a recorded deviation or a "must not do" section covers it.
-- Open PR and reviewed head: resolve the open PR from (1) an explicit PR argument, else (2) the plan `README.md` `PR:` header, else (3) the target branch (attached `git branch --show-current`, or in a detached worktree the explicit branch or plan `BRANCH` file) via `WORKFLOW.md` section 2 ("Find the open PR"). With no open PR, the reviewed head is `git rev-parse HEAD`. With an open PR: on an attached branch, local `HEAD` must equal the PR's `headRefOid` (otherwise stop and ask). In a revision-pinned detached worktree, `HEAD` is the reviewed head; verify `HEAD` equals `headRefOid` or is an ancestor of `headRefOid` matching the explicitly pinned commit (if the PR moved ahead, anchor all findings, permalinks, and the review marker to `HEAD` and state in the report/comment that the review covers `HEAD` while the PR is at `headRefOid`; if `HEAD` is unpushed or divergent, stop and ask). Every finding is anchored to this reviewed SHA.
-- A prior review exists (a `REVIEW-*.md` in the plan directory, or a comment ending in a `plan-review` marker on the PR): read it. Status each earlier finding first — fixed in `<sha>`, still open, or withdrawn. On subsequent review rounds, focus new review effort on `<previous head>..<head>`, **regressions introduced by the fixes**, **affected callers/consumers**, and **previously unresolved findings** — while avoiding re-raising already-closed findings or flagging untouched, unrelated legacy code. The criteria matrix and the verdict still cover the whole branch.
+- Open PR and reviewed head: if the user specifies a local review without a PR, use `git rev-parse HEAD`. Otherwise resolve the open PR from (1) an explicit PR argument, else (2) the plan `README.md` `PR:` header, else (3) the target branch (attached `git branch --show-current`, or in a detached worktree the explicit branch or plan `BRANCH` file) via `WORKFLOW.md` section 2 ("Find the open PR"). With no open PR, the reviewed head is `git rev-parse HEAD`. With an open PR: on an attached branch, local `HEAD` must equal the PR's `headRefOid` (otherwise stop and ask). In a revision-pinned detached worktree, `HEAD` is the reviewed head; verify `HEAD` equals `headRefOid` or is an ancestor of `headRefOid` matching the explicitly pinned commit (if the PR moved ahead, anchor all findings, permalinks, and the review marker to `HEAD` and state in the report/comment that the review covers `HEAD` while the PR is at `headRefOid`; if `HEAD` is unpushed or divergent, stop and ask). Every finding is anchored to this reviewed SHA.
+- Read the latest prior review for the branch (`REVIEW-*.md` or a PR comment with a `plan-review` marker). Focus on `<previous head>..<head>`, regressions from fixes, affected callers and consumers, and unresolved findings. Check each fix at the resulting revision against those callers and the intended behavior. Record evidence (`path:line`, test name, or command and result) for each earlier finding marked fixed in `<sha>`, still open, or withdrawn. Report a fix that drops intended behavior as a regression and leave the finding open. Reopen closed findings only with new evidence at the reviewed head. The matrix and verdict still cover the whole branch.
 
 Read the plan directory in full: `README.md` (criteria→stages map, expected commits, verification surface), every stage file (scope, acceptance criteria covered, dependencies, verification, must-not-do, definition of done), `GAPS.md`, `OPEN-QUESTIONS.md`, and `DEPENDENCIES.md` when present (a README `Gaps: none` or `Open questions: none` line means there is nothing to check only while that file is absent; both together is a finding).
 
@@ -121,7 +121,7 @@ date: <YYYY-MM-DD>
 3. Verdict — the method's, plus the reviewer's own: blocking-finding count and the single next step.
 4. Since the previous review — only when one exists (Step 2).
 5. Acceptance criteria — the matrix from Step 4.
-6. Findings, numbered across all groups (Must fix / Should fix / Nice to have). Each: what it is, the concrete case, recommended approach(es) with `[blocking]` or `[non-blocking]`, alternatives when they exist, what skipping it costs, and `path:line`. Numbers are stable across a pass; do not renumber after posting.
+6. Findings, numbered across all groups (Must fix / Should fix / Nice to have). Give the reviewed head, the affected behavior or reproducible failure, `path:line`, severity (`[blocking]` or `[non-blocking]`), the smallest viable fix, and what you did not verify for this finding. Keep numbers stable after posting.
 7. Plan conformance — expected commits vs. actual, out-of-scope files, deviations, unresolved blocking questions.
 8. `Lean:` for demonstrated simplifications and `Not checked:` for review-wide limits.
 
@@ -131,7 +131,7 @@ This file is local: it may name local paths and plan ids.
 
 The file stays local. The pull request gets its own comment, written for a reader who has the repository on the forge and nothing else (`WORKFLOW.md` section 6).
 
-1. Find the PR through the adapter using the Step 2 resolution order (explicit PR argument, plan `PR:` header, or target branch — including the explicit/plan branch when running in a detached worktree). No open PR: skip this step and say so in Step 8. Several: ask. On an attached branch, if the PR head is not local `HEAD`, stop and ask. Fetch the PR head once more just before posting; if the PR moved since the review began (or ahead of a revision-pinned detached `HEAD`), re-review, or state in the comment which exact commit SHA the review covers.
+1. For a local review without a PR, skip to Step 8. Otherwise find the PR through the adapter using the Step 2 resolution order. No open PR: skip to Step 8. Several: ask. On an attached branch, if the PR head is not local `HEAD`, stop and ask. Fetch the PR head once more just before posting; if the PR moved since the review began (or ahead of a revision-pinned detached `HEAD`), re-review, or state in the comment which exact commit SHA the review covers.
 2. Read what is already there (the adapter's "View a PR with comments and reviews"). Earlier plan reviews end in a `plan-review` marker (`WORKFLOW.md` section 7).
 3. Write the body to a scratch file, lint it (`WORKFLOW.md` section 6), and post it with the adapter's "Post a review comment". It is always a plain comment: never an approval or a request for changes unless the user asked.
 
@@ -140,8 +140,8 @@ Sections, in this order:
 1. `## Plan review` — then the reviewed head as a full SHA linked to its commit page, and the base branch with the merge-base SHA, one line each. State that every finding is anchored to that head and that a fix lands as new commits on top of it, so a reader can tell where the fault was and where the fix arrives.
 2. `What this change does:` and the verdict, with the blocking count.
 3. Acceptance criteria table: criterion in full, status, evidence (permalink, test name, or a command anyone can run). Quote the criteria; do not point at a file that holds them.
-4. Findings, numbered as in the file, each with its concrete case, the `[blocking]` / `[non-blocking]` fix, and a permalink pinned to the reviewed head SHA.
-5. If an earlier plan review exists: `Since the previous review` — one line per earlier finding: fixed in `<sha>`, still open, or withdrawn, with a link to that review.
+4. Findings, numbered as in the file, each with the affected behavior or reproducible failure, severity, smallest viable fix, verification limits, and a permalink pinned to the reviewed head SHA.
+5. If an earlier plan review exists: `Since the previous review` — one line per earlier finding with its Step 2 status and evidence. Link the earlier comment when available.
 6. `Not checked:` — the closing line.
 7. The marker `<!-- plan-review head=<full sha> -->`, last.
 
