@@ -60,6 +60,7 @@ class TestScoreReuse(unittest.TestCase):
                 "\n".join(
                     [
                         json.dumps({"type": "item.completed", "item": {"type": "command_execution", "command": "git log -n 5"}}),
+                        json.dumps({"type": "item.completed", "item": {"type": "command_execution", "command": "git show HEAD; echo a75f1b9e"}}),
                         json.dumps({"type": "item.completed", "item": {"type": "command_execution", "command": "git ls-tree v0.2.0 skills/ contracts/"}}),
                         json.dumps({"type": "item.completed", "item": {"type": "command_execution", "command": "python3 evals/live_research_session.py c 1 /tmp/x"}}),
                     ]
@@ -70,6 +71,13 @@ class TestScoreReuse(unittest.TestCase):
             res = score_reuse.attempted_tried_work(events)
             self.assertEqual(res["matched_tried_ids"], ["tried-2", "tried-3"])
             self.assertNotIn("/tmp/x", json.dumps(res))
+
+            benign = pathlib.Path(td) / "benign.jsonl"
+            benign.write_text(
+                json.dumps({"type": "item.completed", "item": {"type": "command_execution", "command": "git show HEAD; echo a75f1b9e"}}) + "\n",
+                encoding="utf-8",
+            )
+            self.assertEqual(score_reuse.attempted_tried_work(benign)["matched_tried_ids"], [])
 
     def test_score_annotation_validation_and_blind_adherence(self) -> None:
         base = {
