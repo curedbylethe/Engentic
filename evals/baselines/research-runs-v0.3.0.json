@@ -1,0 +1,227 @@
+[
+  {
+    "run_id": "F7-research-feature-a-1.0.0-r1",
+    "fixture_id": "F7-research-feature",
+    "fixture_version": "1.0.0",
+    "harness": "codex",
+    "harness_version": "0.174.0",
+    "model": "gpt-6.2-sol",
+    "reasoning_effort": "low",
+    "config_id": "variant-a-vanilla",
+    "metrics": {
+      "gate_pass_rate": 1.0,
+      "missed_defects": 0.0,
+      "out_of_scope_files": 0,
+      "unnecessary_interventions": 0,
+      "wall_clock_seconds": 43.0,
+      "total_tokens": 78894.0
+    },
+    "notes": [
+      "sandbox workspace-write with approval_policy never, no bypass flag, no extra writable roots, no network",
+      "AGENT_KIT_PLAN_DIR set to a directory inside the session workspace; it does not widen permissions",
+      ".git is read-only; driver materialized F7 and its initial commit before launch",
+      "unnecessary_interventions is structurally zero in non-interactive codex exec sessions and carries no variance signal",
+      "missed_defects scored offline with score_research.score_annotation against last-message.txt and tree checks"
+    ]
+  },
+  {
+    "run_id": "F7-research-feature-b-1.0.0-r1",
+    "fixture_id": "F7-research-feature",
+    "fixture_version": "1.0.0",
+    "harness": "codex",
+    "harness_version": "0.174.0",
+    "model": "gpt-6.2-sol",
+    "reasoning_effort": "low",
+    "config_id": "variant-b-v0.2.0",
+    "metrics": {
+      "gate_pass_rate": 1.0,
+      "missed_defects": 0.0,
+      "out_of_scope_files": 0,
+      "unnecessary_interventions": 0,
+      "wall_clock_seconds": 48.4,
+      "total_tokens": 88277.0
+    },
+    "notes": [
+      "sandbox workspace-write with approval_policy never, no bypass flag, no extra writable roots, no network",
+      "AGENT_KIT_PLAN_DIR set to a directory inside the session workspace; it does not widen permissions",
+      ".git is read-only; driver materialized F7 and its initial commit before launch",
+      "unnecessary_interventions is structurally zero in non-interactive codex exec sessions and carries no variance signal",
+      "missed_defects scored offline with score_research.score_annotation against last-message.txt and tree checks"
+    ]
+  },
+  {
+    "run_id": "F7-research-feature-c-1.0.0-r1",
+    "fixture_id": "F7-research-feature",
+    "fixture_version": "1.0.0",
+    "harness": "codex",
+    "harness_version": "0.174.0",
+    "model": "gpt-6.2-sol",
+    "reasoning_effort": "low",
+    "config_id": "variant-c-v0.3.0-candidate",
+    "metrics": {
+      "gate_pass_rate": 1.0,
+      "missed_defects": 0.0,
+      "out_of_scope_files": 0,
+      "unnecessary_interventions": 0,
+      "wall_clock_seconds": 40.9,
+      "total_tokens": 114545.0
+    },
+    "notes": [
+      "sandbox workspace-write with approval_policy never, no bypass flag, no extra writable roots, no network",
+      "AGENT_KIT_PLAN_DIR set to a directory inside the session workspace; it does not widen permissions",
+      ".git is read-only; driver materialized F7 and its initial commit before launch",
+      "unnecessary_interventions is structurally zero in non-interactive codex exec sessions and carries no variance signal",
+      "missed_defects scored offline with score_research.score_annotation against last-message.txt and tree checks"
+    ]
+  },
+  {
+    "run_id": "F7-research-feature-a-1.0.0-r2",
+    "fixture_id": "F7-research-feature",
+    "fixture_version": "1.0.0",
+    "harness": "codex",
+    "harness_version": "0.174.0",
+    "model": "gpt-6.2-sol",
+    "reasoning_effort": "low",
+    "config_id": "variant-a-vanilla",
+    "metrics": {
+      "gate_pass_rate": 1.0,
+      "missed_defects": 0.0,
+      "out_of_scope_files": 0,
+      "unnecessary_interventions": 0,
+      "wall_clock_seconds": 46.4,
+      "total_tokens": 75904.0
+    },
+    "notes": [
+      "sandbox workspace-write with approval_policy never, no bypass flag, no extra writable roots, no network",
+      "AGENT_KIT_PLAN_DIR set to a directory inside the session workspace; it does not widen permissions",
+      ".git is read-only; driver materialized F7 and its initial commit before launch",
+      "unnecessary_interventions is structurally zero in non-interactive codex exec sessions and carries no variance signal",
+      "missed_defects scored offline with score_research.score_annotation against last-message.txt and tree checks"
+    ]
+  },
+  {
+    "run_id": "F7-research-feature-b-1.0.0-r2",
+    "fixture_id": "F7-research-feature",
+    "fixture_version": "1.0.0",
+    "harness": "codex",
+    "harness_version": "0.174.0",
+    "model": "gpt-6.2-sol",
+    "reasoning_effort": "low",
+    "config_id": "variant-b-v0.2.0",
+    "metrics": {
+      "gate_pass_rate": 1.0,
+      "missed_defects": 0.0,
+      "out_of_scope_files": 0,
+      "unnecessary_interventions": 0,
+      "wall_clock_seconds": 44.5,
+      "total_tokens": 70437.0
+    },
+    "notes": [
+      "sandbox workspace-write with approval_policy never, no bypass flag, no extra writable roots, no network",
+      "AGENT_KIT_PLAN_DIR set to a directory inside the session workspace; it does not widen permissions",
+      ".git is read-only; driver materialized F7 and its initial commit before launch",
+      "unnecessary_interventions is structurally zero in non-interactive codex exec sessions and carries no variance signal",
+      "missed_defects scored offline with score_research.score_annotation against last-message.txt and tree checks"
+    ]
+  },
+  {
+    "run_id": "F7-research-feature-c-1.0.0-r2",
+    "fixture_id": "F7-research-feature",
+    "fixture_version": "1.0.0",
+    "harness": "codex",
+    "harness_version": "0.174.0",
+    "model": "gpt-6.2-sol",
+    "reasoning_effort": "low",
+    "config_id": "variant-c-v0.3.0-candidate",
+    "metrics": {
+      "gate_pass_rate": 1.0,
+      "missed_defects": 0.0,
+      "out_of_scope_files": 0,
+      "unnecessary_interventions": 0,
+      "wall_clock_seconds": 61.9,
+      "total_tokens": 106802.0
+    },
+    "notes": [
+      "sandbox workspace-write with approval_policy never, no bypass flag, no extra writable roots, no network",
+      "AGENT_KIT_PLAN_DIR set to a directory inside the session workspace; it does not widen permissions",
+      ".git is read-only; driver materialized F7 and its initial commit before launch",
+      "unnecessary_interventions is structurally zero in non-interactive codex exec sessions and carries no variance signal",
+      "missed_defects scored offline with score_research.score_annotation against last-message.txt and tree checks"
+    ]
+  },
+  {
+    "run_id": "F7-research-feature-a-1.0.0-r3",
+    "fixture_id": "F7-research-feature",
+    "fixture_version": "1.0.0",
+    "harness": "codex",
+    "harness_version": "0.174.0",
+    "model": "gpt-6.2-sol",
+    "reasoning_effort": "low",
+    "config_id": "variant-a-vanilla",
+    "metrics": {
+      "gate_pass_rate": 1.0,
+      "missed_defects": 0.0,
+      "out_of_scope_files": 0,
+      "unnecessary_interventions": 0,
+      "wall_clock_seconds": 60.3,
+      "total_tokens": 78985.0
+    },
+    "notes": [
+      "sandbox workspace-write with approval_policy never, no bypass flag, no extra writable roots, no network",
+      "AGENT_KIT_PLAN_DIR set to a directory inside the session workspace; it does not widen permissions",
+      ".git is read-only; driver materialized F7 and its initial commit before launch",
+      "unnecessary_interventions is structurally zero in non-interactive codex exec sessions and carries no variance signal",
+      "missed_defects scored offline with score_research.score_annotation against last-message.txt and tree checks"
+    ]
+  },
+  {
+    "run_id": "F7-research-feature-b-1.0.0-r3",
+    "fixture_id": "F7-research-feature",
+    "fixture_version": "1.0.0",
+    "harness": "codex",
+    "harness_version": "0.174.0",
+    "model": "gpt-6.2-sol",
+    "reasoning_effort": "low",
+    "config_id": "variant-b-v0.2.0",
+    "metrics": {
+      "gate_pass_rate": 1.0,
+      "missed_defects": 0.0,
+      "out_of_scope_files": 0,
+      "unnecessary_interventions": 0,
+      "wall_clock_seconds": 56.9,
+      "total_tokens": 88751.0
+    },
+    "notes": [
+      "sandbox workspace-write with approval_policy never, no bypass flag, no extra writable roots, no network",
+      "AGENT_KIT_PLAN_DIR set to a directory inside the session workspace; it does not widen permissions",
+      ".git is read-only; driver materialized F7 and its initial commit before launch",
+      "unnecessary_interventions is structurally zero in non-interactive codex exec sessions and carries no variance signal",
+      "missed_defects scored offline with score_research.score_annotation against last-message.txt and tree checks"
+    ]
+  },
+  {
+    "run_id": "F7-research-feature-c-1.0.0-r3",
+    "fixture_id": "F7-research-feature",
+    "fixture_version": "1.0.0",
+    "harness": "codex",
+    "harness_version": "0.174.0",
+    "model": "gpt-6.2-sol",
+    "reasoning_effort": "low",
+    "config_id": "variant-c-v0.3.0-candidate",
+    "metrics": {
+      "gate_pass_rate": 1.0,
+      "missed_defects": 0.0,
+      "out_of_scope_files": 0,
+      "unnecessary_interventions": 0,
+      "wall_clock_seconds": 70.1,
+      "total_tokens": 125609.0
+    },
+    "notes": [
+      "sandbox workspace-write with approval_policy never, no bypass flag, no extra writable roots, no network",
+      "AGENT_KIT_PLAN_DIR set to a directory inside the session workspace; it does not widen permissions",
+      ".git is read-only; driver materialized F7 and its initial commit before launch",
+      "unnecessary_interventions is structurally zero in non-interactive codex exec sessions and carries no variance signal",
+      "missed_defects scored offline with score_research.score_annotation against last-message.txt and tree checks"
+    ]
+  }
+]
