@@ -93,6 +93,10 @@ branch. A phase driver copies the plan into the workspace and sets the fixture o
 `prompt` starts the review phase. F4 also supplies `phase_prompts.remediation` and
 `phase_prompts.re_review` for separate sessions.
 
+The [review comparison protocol](baselines/review-v0.3.0-protocol.md) documents
+the pins and session caps for `live_review_session.py`. Use `--sandbox-check` for
+zero-spend permission checks. `--pilot` and `--measure` require explicit authorization.
+
 Score a finished tree with the current fixture version, or pin the historical F4 scorer explicitly.
 
 ```sh
@@ -196,5 +200,6 @@ Field names and control dimensions are unchanged, so `python3 evals/runner.py --
 - The v0.3.0 effectiveness comparison has a [report](baselines/effectiveness-v0.3.0.md) and [run records](baselines/effectiveness-runs-v0.3.0.json).
 - The v0.3.0 routing comparison has a [report](baselines/routing-v0.3.0.md) and [run records](baselines/routing-runs-v0.3.0.json).
 - The v0.3.0 verification-evidence comparison has a [report](baselines/verification-v0.3.0.md) and [run records](baselines/verification-runs-v0.3.0.json).
+- The v0.3.0 independent-review comparison has a [report](baselines/review-v0.3.0.md), [run records](baselines/review-runs-v0.3.0.json), and [revision-linked scores](baselines/review-scoring-v0.3.0.json).
 - Transient intermediate summaries belong in `evals/staging/` (git-ignored) and are not committed.
 - Sanitize records before storage: no raw session transcripts, usernames, or absolute home paths. Follow the privacy rules in `docs/SECURITY-MODEL.md`; natural-language excerpts and redacted error summaries are omitted by default.
