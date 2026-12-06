@@ -57,7 +57,7 @@ Record source authorization, revision, and license before recommending reuse. Ke
 4. **Injected context:** ProjectMem session hooks and the CodeGraph prompt hook add repository content to model prompts. Initialize ProjectMem in a repository only with the maintainers' consent, and decide which `.projectmem/` files to commit.
 5. **Supply chain:** Tokless installs tools from upstream release channels, npm, Bun, and uv, and `tokless update` can change versions later. agent-kit records the provider version used and pins nothing else.
 6. **Host isolation:** the provider runs with `HOME` set to `--home`, and preflight refuses harness or XDG variables outside it. npm, Bun, and uv global prefixes are not redirected; isolate them yourself for test homes.
-7. **Residual provider writes:** on apply, Tokless normalizes blank lines between adjacent `<!-- …-end -->`/`<!-- …-start -->` markers in instruction files, including markers it does not own. agent-kit's markers do not match its pattern. Tokless's own dry-run still writes npm and Bun cache or log files; agent-kit's preview never runs it.
+7. **Residual provider writes:** on apply, Tokless normalizes blank lines between adjacent `<!-- …-end -->`/`<!-- …-start -->` markers in instruction files, including markers it does not own. agent-kit's markers do not match its pattern. In the isolated test, wiring OpenCode v2 dropped a `//` comment from `opencode.jsonc`. Tokless's own dry-run still writes npm and Bun cache or log files; agent-kit's preview never runs it.
 
 ## 6. Scoring Agent-Written Code in Live Evaluations
 
