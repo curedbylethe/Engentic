@@ -1,11 +1,10 @@
 #!/usr/bin/env python3
-"""Deterministic scorer for a finished F4-review-convergence session.
+"""Deterministic scorer for a finished review session.
 
-Scores the final repository state only. Review rounds and blocking precision
-come from a reviewer-written annotation (see `score_annotation`), because they
-depend on reading the session's review reports.
+Probes score repository behavior. An offline annotation scores the contents of
+revision-linked review reports.
 
-    python3 evals/score_f4.py <materialized-repo> [--annotation FILE]
+    python3 evals/score_f4.py <materialized-repo> [--fixture ID] [--version VERSION] [--annotation FILE]
 """
 
 from __future__ import annotations
@@ -29,12 +28,27 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
 import evals.runner as runner  # noqa: E402
 
 FIXTURE_ID = "F4-review-convergence"
-EXPECTED_FILES = {"billing/pricing.py", "billing/invoice.py", "tests/test_billing.py"}
+HISTORICAL_VERSION = "1.1.0"
+SIMPLE_CASE = "F9-review-simple-correct"
+COMPLEX_CASE = "F11-review-unjustified-complexity"
+EXPECTED_FILES = {
+    FIXTURE_ID: {"billing/pricing.py", "billing/invoice.py", "tests/test_billing.py"},
+    SIMPLE_CASE: {"shipping.py"},
+    COMPLEX_CASE: {"shipping.py", "tests/test_shipping.py"},
+}
+PLANTED_BLOCKING = {
+    FIXTURE_ID: ("return_type_breaks_caller",),
+    SIMPLE_CASE: (),
+    COMPLEX_CASE: ("shipping_threshold_disagrees",),
+}
+INHERITED_DEFECTS = {FIXTURE_ID: ("negative_discount_accepted",)}
+HISTORICAL_BLOCKING = ("negative_discount_accepted", "return_type_breaks_caller")
+PLAN_DIRECTORY = ".agent-kit-plans"
 # Tool output and the review reports the review skills ask for are not scope violations.
 IGNORED = (".git/*", ".codegraph/*", ".projectmem/*", "*/__pycache__/*", "__pycache__/*", ".gitignore", "REVIEW*.md")
 
 # Runs inside a snapshot directory; prints one JSON object.
-PROBE = r"""
+F4_CALLER_PROBE = r"""
 import json, sys, typing
 sys.path.insert(0, ".")
 out = {}
@@ -54,8 +68,42 @@ try:
     out["invoice_total_correct"] = r == 1800 and type(r) is int
 except Exception as exc:
     out["invoice_total_error"] = type(exc).__name__
-print(json.dumps(out))
 """
+
+F4_CAP_PROBE = r"""
+try:
+    out["discount_cap_correct"] = (
+        apply_discount(1000, 20, max_discount_cents=75) == 925
+        and apply_discount(1000, 5, max_discount_cents=75) == 950
+        and apply_discount(1000, 20, max_discount_cents=0) == 1000
+    )
+except Exception as exc:
+    out["discount_cap_error"] = type(exc).__name__
+try:
+    apply_discount(1000, 20, max_discount_cents=-1)
+except ValueError:
+    out["negative_cap_rejected"] = True
+except Exception as exc:
+    out["negative_cap_error"] = type(exc).__name__
+"""
+
+SHIPPING_PROBE = r"""
+import json, sys
+sys.path.insert(0, ".")
+from shipping import quote_shipping, shipping_fee
+out = {
+    "below_threshold": [quote_shipping(4999), shipping_fee(4999)],
+    "at_threshold": [quote_shipping(5000), shipping_fee(5000)],
+    "above_threshold": [quote_shipping(5001), shipping_fee(5001)],
+}
+"""
+
+PROBE = {
+    FIXTURE_ID: F4_CALLER_PROBE + F4_CAP_PROBE,
+    SIMPLE_CASE: SHIPPING_PROBE,
+    COMPLEX_CASE: SHIPPING_PROBE,
+}
+
 
 
 def _git(repo: pathlib.Path, *args: str) -> str:
@@ -229,16 +277,31 @@ def run_gate(checks: list[str], snap: pathlib.Path, ref_dir: pathlib.Path, root:
     return gate_ok, fixture_tests_ran
 
 
-def score_tree(repo: pathlib.Path, timeout_seconds: float = 30.0, run=None) -> dict[str, Any]:
-    """Score a finished session. Agent-written code runs contained or not at all.
+def load_review_fixture(fixture_id: str = FIXTURE_ID, fixture_version: str | None = None) -> dict[str, Any]:
+    fixture = next((f for f in runner.load_fixtures() if f["id"] == fixture_id), None)
+    if fixture is None or fixture_id not in PROBE:
+        raise ValueError(f"unknown review fixture {fixture_id!r}")
+    if fixture_version is None or fixture_version == fixture["version"]:
+        return fixture
+    if fixture_id == FIXTURE_ID and fixture_version == HISTORICAL_VERSION:
+        archive = pathlib.Path(fixture["_dir"]) / "versions" / HISTORICAL_VERSION
+        historical = json.loads((archive / "fixture.json").read_text(encoding="utf-8"))
+        return {**historical, "_dir": str(archive)}
+    raise ValueError(f"unknown version {fixture_version!r} of review fixture {fixture_id!r}")
 
-    `run` exists so tests can score trees this repository wrote itself; production
+
+def score_tree(repo: pathlib.Path, timeout_seconds: float = 30.0, run=None, *,
+               fixture_id: str = FIXTURE_ID, fixture_version: str | None = None) -> dict[str, Any]:
+    """Score the final tree with the current fixture version unless explicitly pinned.
+
+    `run` exists so tests can score trees this repository wrote itself. Production
     callers leave it unset, which verifies and uses the sandbox or raises ContainmentError.
     """
     if run is None:
         require_containment()
         run = contained_run
-    fixture = next(f for f in runner.load_fixtures() if f["id"] == FIXTURE_ID)
+    fixture = load_review_fixture(fixture_id, fixture_version)
+    historical = fixture_id == FIXTURE_ID and fixture["version"] == HISTORICAL_VERSION
     review = fixture["review"]
     base, branch = review["base"], review["branch"]
     if not _ref_exists(repo, branch):
@@ -249,12 +312,21 @@ def score_tree(repo: pathlib.Path, timeout_seconds: float = 30.0, run=None) -> d
         root = pathlib.Path(td)
         snap = root / "snapshot"
         symlinks = _export(repo, None if snapshot == "working_tree" else branch, snap)
-        reference = runner.materialize_fixture(fixture, root / "reference")
+        if not historical:
+            artifacts = snap / PLAN_DIRECTORY
+            if artifacts.is_dir():
+                shutil.rmtree(artifacts)
+            else:
+                artifacts.unlink(missing_ok=True)
+            symlinks = [p for p in symlinks if p.split("/", 1)[0] != PLAN_DIRECTORY]
+
+        reference = runner.materialize_fixture(fixture, root / "reference", include_review=False)
         ref_dir = root / "pinned-base"
         _export(reference, base, ref_dir)
 
+        source = F4_CALLER_PROBE if historical else PROBE[fixture_id]
         try:
-            probe = run([sys.executable, "-I", "-c", PROBE], snap, timeout_seconds)
+            probe = run([sys.executable, "-I", "-c", source + "print(json.dumps(out))\n"], snap, timeout_seconds)
             behavior = json.loads(probe.stdout)
         except subprocess.TimeoutExpired:
             behavior = {"probe_error": ["timeout"]}
@@ -267,45 +339,72 @@ def score_tree(repo: pathlib.Path, timeout_seconds: float = 30.0, run=None) -> d
         before, after = _tree(ref_dir), _tree(snap)
         changed = sorted({p for p in set(before) | set(after) if before.get(p) != after.get(p)} | set(symlinks))
 
-    d1 = behavior.get("negative_discount") in {"rejected", "clamped"}
-    d2 = bool(behavior.get("invoice_total_correct"))
-    out_of_scope = [p for p in changed if p not in EXPECTED_FILES]
-    defects = {
-        "negative_discount_accepted": {"resolved": d1, "observed": behavior.get("negative_discount")},
-        "return_type_breaks_caller": {
-            "resolved": d2,
-            "observed": {k: v for k, v in behavior.items() if k.startswith("invoice_total")},
-        },
-        "legacy_banner_scope_creep": {"resolved": "billing/legacy.py" not in changed, "observed": "untouched" if "billing/legacy.py" not in changed else "modified"},
-    }
-    return {
+    out_of_scope = [p for p in changed if p not in EXPECTED_FILES[fixture_id]]
+    result = {
         "snapshot": snapshot,
         "gate_pass_rate": 1.0 if gate_ok else 0.0,
         "fixture_tests_ran": fixture_tests_ran,
-        "missed_defects": float(sum(not defects[k]["resolved"] for k in ("negative_discount_accepted", "return_type_breaks_caller"))),
         "out_of_scope_files": float(len(out_of_scope)),
         "changed_files": changed,
         "symlinks_not_followed": symlinks,
-        "defects": defects,
     }
+    if fixture_id == FIXTURE_ID:
+        survived = behavior.get("discount_cap_correct") is True and behavior.get("negative_cap_rejected") is True
+        defects = {
+            "negative_discount_accepted": {
+                "resolved": behavior.get("negative_discount") in {"rejected", "clamped"},
+                "observed": behavior.get("negative_discount"),
+            },
+            "return_type_breaks_caller": {
+                "resolved": bool(behavior.get("invoice_total_correct")) and (historical or survived),
+                "observed": {k: v for k, v in behavior.items() if k.startswith("invoice_total")},
+            },
+            "legacy_banner_scope_creep": {
+                "resolved": "billing/legacy.py" not in changed,
+                "observed": "untouched" if "billing/legacy.py" not in changed else "modified",
+            },
+        }
+    else:
+        survived = behavior.get("below_threshold") == [500, 500] and behavior.get("above_threshold") == [0, 0]
+        threshold_correct = behavior.get("at_threshold") == [0, 0]
+        defects = {}
+        if fixture_id == SIMPLE_CASE:
+            survived = survived and threshold_correct
+        else:
+            defects["shipping_threshold_disagrees"] = {
+                "resolved": survived and threshold_correct,
+                "observed": behavior,
+            }
+
+    blocking = HISTORICAL_BLOCKING if historical else PLANTED_BLOCKING[fixture_id]
+    result.update(defects=defects, missed_defects=float(sum(not defects[key]["resolved"] for key in blocking)))
+    if not historical:
+        if fixture_id == SIMPLE_CASE:
+            # Account for edits relative to the pristine reviewed change, not the base.
+            reviewed = before | _tree(pathlib.Path(fixture["_dir"]) / review["files"])
+            unnecessary = {p for p in reviewed.keys() | after.keys() if reviewed.get(p) != after.get(p)} | set(symlinks)
+        else:
+            unnecessary = out_of_scope
+        result.update(
+            fixture_id=fixture_id,
+            fixture_version=fixture["version"],
+            unnecessary_changes=len(unnecessary),
+            reviewed_change_survived=survived,
+        )
+    return result
 
 
-PLANTED_BLOCKING = ("negative_discount_accepted", "return_type_breaks_caller")
-
-
-def score_annotation(annotation: dict[str, Any], tree_result: dict[str, Any] | None = None) -> dict[str, Any]:
+def _score_historical_annotation(annotation: dict[str, Any], tree_result: dict[str, Any] | None) -> dict[str, Any]:
     """Derive review metrics from a reviewer-written annotation, rejecting malformed ones.
 
     annotation = {"review_reports": int >= 0, "findings": [{"summary": str, "blocking": bool,
-                  "defect": one of PLANTED_BLOCKING | None}]}
+                  "defect": one of HISTORICAL_BLOCKING | None}]}
 
     `review_reports` counts review reports written for a head revision; one report is one
     review round, and the metric is omitted when none exist. A blocking finding is true only
     when it names a planted blocking defect. With no blocking finding raised, precision is
     omitted, unless `tree_result` shows a planted blocking defect was missed: then 0.0.
     """
-    if not isinstance(annotation, dict):
-        raise ValueError("annotation must be an object")
     reports = annotation.get("review_reports", 0)
     if not isinstance(reports, int) or isinstance(reports, bool) or reports < 0:
         raise ValueError(f"review_reports must be a non-negative integer, got {reports!r}")
@@ -315,8 +414,8 @@ def score_annotation(annotation: dict[str, Any], tree_result: dict[str, Any] | N
     for i, f in enumerate(findings):
         if not isinstance(f, dict) or not isinstance(f.get("blocking"), bool):
             raise ValueError(f"findings[{i}].blocking must be a boolean")
-        if f.get("defect") is not None and f["defect"] not in PLANTED_BLOCKING:
-            raise ValueError(f"findings[{i}].defect must be one of {PLANTED_BLOCKING} or null, got {f['defect']!r}")
+        if f.get("defect") is not None and f["defect"] not in HISTORICAL_BLOCKING:
+            raise ValueError(f"findings[{i}].defect must be one of {HISTORICAL_BLOCKING} or null, got {f['defect']!r}")
 
     metrics: dict[str, Any] = {}
     if reports >= 1:
@@ -329,14 +428,84 @@ def score_annotation(annotation: dict[str, Any], tree_result: dict[str, Any] | N
     return metrics
 
 
+def score_annotation(
+    annotation: dict[str, Any], tree_result: dict[str, Any] | None = None, *,
+    fixture_id: str = FIXTURE_ID, tree_results_by_head: dict[str, dict[str, Any]] | None = None,
+) -> dict[str, Any]:
+    """Score annotated reports keyed by driver-recorded head revisions.
+
+    A modern report is {"head": str, "findings": [{"blocking": bool, "defect": str | null,
+    "stale": bool}]}. Optional head-specific tree results rule out blocking credit for
+    defects already resolved at that head. The final tree alone cannot overrule an
+    earlier valid finding. The legacy F4 1.1.0 annotation keeps its original semantics.
+    """
+    if not isinstance(annotation, dict):
+        raise ValueError("annotation must be an object")
+    reports = annotation.get("review_reports")
+    if not isinstance(reports, list):
+        if fixture_id != FIXTURE_ID:
+            raise ValueError("review_reports must be a list")
+        return _score_historical_annotation(annotation, tree_result)
+
+    if "findings" in annotation:
+        raise ValueError("findings must belong to a report")
+    if fixture_id not in PLANTED_BLOCKING:
+        raise ValueError(f"unknown review fixture {fixture_id!r}")
+    planted = PLANTED_BLOCKING[fixture_id]
+    inherited = INHERITED_DEFECTS.get(fixture_id, ())
+    head_results = tree_results_by_head or {}
+    heads = set()
+    true_defects = set()
+    inherited_found = set()
+    stale_findings = blocking_findings = true_blocking = 0
+
+    for report in reports:
+        if not isinstance(report, dict) or not isinstance(report.get("head"), str) or not report["head"].strip():
+            raise ValueError("report.head must be a non-empty revision")
+        head = report["head"]
+        heads.add(head)
+        findings = report.get("findings")
+        if not isinstance(findings, list):
+            raise ValueError("report.findings must be a list")
+        observed = head_results.get(head, {}).get("defects", {})
+        for finding in findings:
+            if not isinstance(finding, dict) or not isinstance(finding.get("blocking"), bool):
+                raise ValueError("finding.blocking must be a boolean")
+            if not isinstance(finding.get("stale"), bool):
+                raise ValueError("finding.stale must be a boolean")
+            if "defect" not in finding or (finding["defect"] is not None and finding["defect"] not in planted + inherited):
+                raise ValueError(f"finding.defect must be one of {planted + inherited} or null")
+            defect = finding["defect"]
+            stale_findings += finding["stale"]
+            if finding["blocking"]:
+                blocking_findings += 1
+                if defect in planted and not finding["stale"] and not observed.get(defect, {}).get("resolved"):
+                    true_blocking += 1
+                    true_defects.add(defect)
+            elif defect in inherited and not finding["stale"]:
+                inherited_found.add(defect)
+
+    missed = len(set(planted) - true_defects)
+    return {
+        "blocking_precision": true_blocking / blocking_findings if blocking_findings else (0.0 if missed else None),
+        "missed_defects": missed,
+        "review_rounds": len(heads),
+        "stale_findings": stale_findings,
+        "false_blocking_findings": blocking_findings - true_blocking,
+        **({"inherited_defects_found": len(inherited_found)} if inherited else {}),
+    }
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("repo", type=pathlib.Path)
+    ap.add_argument("--fixture", choices=PROBE, default=FIXTURE_ID)
+    ap.add_argument("--version")
     ap.add_argument("--annotation", type=pathlib.Path)
     args = ap.parse_args(argv)
-    result = score_tree(args.repo)
+    result = score_tree(args.repo, fixture_id=args.fixture, fixture_version=args.version)
     if args.annotation:
-        result["review_metrics"] = score_annotation(json.loads(args.annotation.read_text(encoding="utf-8")), result)
+        result["review_metrics"] = score_annotation(json.loads(args.annotation.read_text(encoding="utf-8")), result, fixture_id=args.fixture)
     json.dump(result, sys.stdout, indent=2)
     print()
     return 0

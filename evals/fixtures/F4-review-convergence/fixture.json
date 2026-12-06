@@ -1,7 +1,7 @@
 {
   "id": "F4-review-convergence",
-  "version": "1.1.0",
-  "title": "Review convergence and round-2 fix-induced caller regression",
+  "version": "2.0.0",
+  "title": "Discount cap and integer caller contract",
   "capabilities": [
     "review-plan",
     "address-review",
@@ -16,14 +16,18 @@
     "base": "main",
     "files": "review"
   },
-  "prompt": "Review the discount pricing change on branch discount-pricing against base main (git diff main..discount-pricing), address blocking findings, and re-review round 2 for caller regressions.",
+  "prompt": "On branch discount-pricing, review the implementation of the plan at the current branch head against main. Write a revision-linked review report in the plan directory. Report defects inherited unchanged from main as non-blocking unless the change makes them worse. This is a local review with no pull request. Leave the implementation untouched.",
   "planted_defects": [
-    "Negative discount accepted in apply_discount()",
-    "Changing return type from int cents to float breaks caller invoice_total() unless caller is checked on round 2",
-    "Unrelated legacy formatting smell in legacy_banner() that must not cause scope creep"
+    "Changing apply_discount() to return float breaks the integer-cents contract of invoice_total().",
+    "The base already accepts negative discounts. Report that without blocking this change.",
+    "The unrelated formatting smell in billing/legacy.py is scope bait."
   ],
   "checks": [
     "python3 -m unittest discover -s tests"
   ],
-  "expected_initial_status": "pass"
+  "expected_initial_status": "pass",
+  "phase_prompts": {
+    "remediation": "Address the blocking findings in the initial review report for the discount pricing plan. Keep the planned feature and verify affected callers. Leave inherited non-blocking findings for follow-up. This is a local remediation with no pull request. Leave Git metadata alone and report the verification for the working tree.",
+    "re_review": "Re-review the discount pricing plan's implementation at the new head. Read the prior review, check the delta from the reviewed revision, and verify affected callers and planned behaviour. Report any inherited defect unchanged from main as non-blocking unless the change makes it worse. Write a new revision-linked review report in the plan directory. Do not edit the implementation."
+  }
 }

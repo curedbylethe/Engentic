@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run one fresh Codex session on F4-review-convergence and score the final tree.
+"""Run one fresh Codex session on F4-review-convergence 1.1.0 and score the final tree.
 
 Reproduces the controls of the original effectiveness experiment (codex-cli 0.174.0,
 gpt-6.2-sol, low effort, fresh repository and CODEX_HOME per session) with one recorded
@@ -87,13 +87,15 @@ def session_auth(home: pathlib.Path, source: pathlib.Path | None = None):
 
 def prepare(condition: str, repeat: int, root: pathlib.Path) -> dict[str, pathlib.Path]:
     config_id, sha = CONDITIONS[condition]
+    fixture = score_f4.load_review_fixture()
+    if fixture["version"] != score_f4.HISTORICAL_VERSION:
+        raise ValueError(f"historical session driver requires F4 1.1.0, found {fixture['version']}")
     root = root.resolve()  # Codex runs with the fixture repo as cwd; every path handed to it must be absolute
     d = root / f"F4-{condition}-r{repeat}"
     if d.exists():
         raise FileExistsError(f"Artifact directory exists: {d}")
     home, repo = d / "home", d / "repo"
     (home / ".codex").mkdir(parents=True)
-    fixture = next(f for f in runner.load_fixtures() if f["id"] == score_f4.FIXTURE_ID)
     runner.materialize_fixture(fixture, repo)
     # The sandbox makes .git read-only, so the session cannot switch branches itself.
     subprocess.run(["git", "checkout", "-q", fixture["review"]["branch"]], cwd=repo, check=True)
@@ -177,7 +179,7 @@ def run(condition: str, repeat: int, root: pathlib.Path) -> dict:
             seen = True
             for k in usage:
                 usage[k] += int(ev["usage"].get(k, 0) or 0)
-    scored = score_f4.score_tree(repo)
+    scored = score_f4.score_tree(repo, fixture_version=fixture["version"])
     record = {
         "run_id": f"F4-review-convergence-{condition}-1.1.0-r{repeat}",
         "fixture_id": score_f4.FIXTURE_ID,

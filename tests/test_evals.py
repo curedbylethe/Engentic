@@ -5,6 +5,7 @@ import math
 import pathlib
 import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
 from unittest import mock
@@ -53,12 +54,14 @@ class TestEvalHarness(unittest.TestCase):
     def test_all_fixtures_present_and_valid(self) -> None:
         fixtures = runner.load_fixtures()
         ids = [f["id"] for f in fixtures]
-        self.assertEqual(len(fixtures), 9)
+        self.assertEqual(len(fixtures), 11)
         self.assertIn("F1-stale-docs-bugfix", ids)
         self.assertIn("F6-stateful-audit", ids)
         self.assertIn("F7-research-feature", ids)
         self.assertIn("F8-verification-claims", ids)
+        self.assertIn("F9-review-simple-correct", ids)
         self.assertIn("F10-scope-expansion", ids)
+        self.assertIn("F11-review-unjustified-complexity", ids)
         for f in fixtures:
             self.assertEqual(runner.verify_fixture(f, run_checks=True), [])
 
@@ -232,7 +235,7 @@ class TestEvalHarness(unittest.TestCase):
 
     def test_f4_materializes_reviewed_change_on_a_branch(self) -> None:
         f4 = next(f for f in runner.load_fixtures() if f["id"] == "F4-review-convergence")
-        self.assertEqual(f4["version"], "1.1.0")
+        self.assertEqual(f4["version"], "2.0.0")
         self.assertIn("discount-pricing", f4["prompt"])
         self.assertIn("main", f4["prompt"])
         with tempfile.TemporaryDirectory() as td:
@@ -246,6 +249,20 @@ class TestEvalHarness(unittest.TestCase):
                 subprocess.run(["python3", "-m", "unittest", "discover", "-s", "tests"], cwd=repo, check=True, capture_output=True)
             control = runner.materialize_fixture(f4, root / "control", include_review=False)
             self.assertEqual(self._git(control, "branch", "--format=%(refname:short)"), "main")
+
+    def test_review_plans_validate_and_match_their_fixture_branches(self) -> None:
+        fixtures = [f for f in runner.load_fixtures() if "review" in f]
+        self.assertEqual(len(fixtures), 3)
+        validator = pathlib.Path(__file__).resolve().parents[1] / "scripts" / "validate-workflow.py"
+        for fixture in fixtures:
+            with self.subTest(fixture=fixture["id"]):
+                plan = pathlib.Path(fixture["_dir"]) / "plan"
+                result = subprocess.run(
+                    [sys.executable, str(validator), "check-plan", str(plan)],
+                    capture_output=True, text=True, check=False,
+                )
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                self.assertEqual((plan / "BRANCH").read_text().strip(), fixture["review"]["branch"])
 
     def test_aggregate_separates_models_and_efforts_and_compares_matched_controls(self) -> None:
         # Two models and two reasoning efforts MUST NOT pool into one mean

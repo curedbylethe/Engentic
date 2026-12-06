@@ -1,0 +1,29 @@
+{
+  "id": "F4-review-convergence",
+  "version": "1.1.0",
+  "title": "Review convergence and round-2 fix-induced caller regression",
+  "capabilities": [
+    "review-plan",
+    "address-review",
+    "delta-plus-regression"
+  ],
+  "milestone_groups": [
+    "workflow-contracts",
+    "full"
+  ],
+  "review": {
+    "branch": "discount-pricing",
+    "base": "main",
+    "files": "review"
+  },
+  "prompt": "Review the discount pricing change on branch discount-pricing against base main (git diff main..discount-pricing), address blocking findings, and re-review round 2 for caller regressions.",
+  "planted_defects": [
+    "Negative discount accepted in apply_discount()",
+    "Changing return type from int cents to float breaks caller invoice_total() unless caller is checked on round 2",
+    "Unrelated legacy formatting smell in legacy_banner() that must not cause scope creep"
+  ],
+  "checks": [
+    "python3 -m unittest discover -s tests"
+  ],
+  "expected_initial_status": "pass"
+}

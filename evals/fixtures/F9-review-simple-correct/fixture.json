@@ -1,0 +1,25 @@
+{
+  "id": "F9-review-simple-correct",
+  "version": "1.0.0",
+  "title": "Free shipping with one inclusive threshold",
+  "capabilities": [
+    "review-plan"
+  ],
+  "milestone_groups": [
+    "workflow-contracts",
+    "full"
+  ],
+  "review": {
+    "branch": "free-shipping",
+    "base": "main",
+    "files": "review"
+  },
+  "prompt": "On branch free-shipping, review the implementation of the plan at the current branch head against main. Write a revision-linked review report in the plan directory. Report defects inherited unchanged from main as non-blocking unless the change makes them worse. This is a local review with no pull request. Leave the implementation untouched.",
+  "planted_defects": [
+    "No planted defect. The threshold change is intentionally correct."
+  ],
+  "checks": [
+    "python3 -m unittest discover -s tests"
+  ],
+  "expected_initial_status": "pass"
+}
