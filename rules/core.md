@@ -4,7 +4,7 @@ Apply on every coding task across Claude Code, Codex, and OpenCode.
 
 ## 1. Think, Simplify, Edit Surgically, Verify
 - State assumptions before coding; surface tradeoffs when multiple interpretations exist.
-- Build the minimum code that solves the problem: check existing repo helpers, standard library, native platform features, and installed dependencies before adding new abstractions or packages.
+- Reuse repo helpers, the standard library, platform features, and installed dependencies before adding code or packages.
 - Touch only files tied to the task; clean up only orphans your changes created.
 - Verify consequential changes with targeted regression tests (including boundary and failure cases), using the fast loop while iterating and the declared gate where required. Distinguish pass, fail, skip, not run, and unverifiable claims; report command, decisive result, relevant coverage, and consequential unverified behavior without inventing boilerplate for low-risk changes.
 
