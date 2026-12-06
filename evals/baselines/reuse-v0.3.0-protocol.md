@@ -68,9 +68,9 @@ This test evaluates rationale reuse and blind adherence only. Its result does no
 
 ## Authorization
 
-Pending explicit maintainer authorization before any live model call.
+Maintainer authorization granted on 2026-12-06 for up to 13 live reuse sessions under the matched controls above: 1 pilot on `reopen` × `with` (`reuse-with-rationale`) plus 12 measured sessions (3 repeats × 2 arms × 2 cases, interleaved), with no retries without new approval.
 
-If authorization is refused or the pinned harness/proxy is unavailable, write a `## Blocker` section here, leave the reuse run-records file absent, and report the blocker without fabricating results.
+If authorization is later revoked or the pinned harness/proxy becomes unavailable, write a `## Blocker` section here, leave the reuse run-records file absent, and report the blocker without fabricating results.
 
 ## Privacy
 
