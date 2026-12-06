@@ -22,6 +22,7 @@
 - Publish the preliminary effectiveness comparison with exact revisions, per-metric spread, regressions, and limitations. Record the release decision for each v0.3.0 change.
 - Publish the preliminary routing comparison: no safeguard regressed, token cost did not fall consistently, and lifecycle instruction volume grew. The F10 sessions show initial-gate escalation; mid-task escalation (`quick-task` Step 6) is not live-verified.
 - Publish the preliminary verification-evidence comparison (`evals/baselines/verification-v0.3.0.md`) with retain decision: no safeguard regressed, routine-command boilerplate dropped from 6/6 to 0/6, `F8` explicit `Skipped` labeling rose from 1/3 to 3/3, and `F1` low-risk cost and wall clock were lower, within run-to-run spread, with equal check counts and no artifacts.
+- Publish the preliminary independent-review comparison (`evals/baselines/review-v0.3.0.md`). Both arms caught every planted blocker, left the correct change untouched, and completed two independent review rounds per F4 run. Retain the guidance, with equal measured quality and higher after-arm token use and elapsed time in this sample.
 
 
 ## [0.2.0]

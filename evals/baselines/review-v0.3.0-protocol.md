@@ -130,3 +130,10 @@ new pilot sessions and 30 measured sessions. F4 2.0.1 uses `Optional[int]` and
 leaves the planted integer-cents regression in place. The preflight now runs
 fixture checks from a login shell. Keep the 2.0.0 pilot separate from all
 2.0.1 evidence. The two installed configuration pins are the same.
+
+## Completed comparison
+
+The F4 2.0.1 pilot used three sessions and produced reports at `8500386`
+and `9db7668`. The two reports, preserved cap and separate remediation
+satisfied the pilot rule. The measured comparison then used 30 sessions
+across 18 runs. [Results and retention decisions](review-v0.3.0.md)
