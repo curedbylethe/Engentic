@@ -72,6 +72,20 @@ class TestReuseDriver(unittest.TestCase):
         )
         self.assertEqual((live.MAX_PILOT, live.MAX_REPEAT, live.MAX_MEASURED), (1, 3, 12))
 
+    def test_reopen_version_distinguishes_measured_from_corrected_fixture(self) -> None:
+        self.assertEqual(live.CASE_VERSIONS["hold"], live.MEASURED_CASE_VERSIONS["hold"])
+        self.assertNotEqual(live.CASE_VERSIONS["reopen"], live.MEASURED_CASE_VERSIONS["reopen"])
+        pilot_rel = (live.REOPEN_FILES_DIR / "evals/baselines/research-uncued-pilot.md").relative_to(live.REPO_ROOT).as_posix()
+        measured = subprocess.run(
+            ["git", "show", f"{live.REOPEN_MEASURED_SHA}:{pilot_rel}"],
+            cwd=live.REPO_ROOT,
+            check=True,
+            capture_output=True,
+            text=True,
+        ).stdout
+        self.assertNotIn("Provenance:", measured)
+        self.assertIn("Provenance:", (live.REPO_ROOT / pilot_rel).read_text(encoding="utf-8"))
+
     def test_materialize_base_preserves_exact_history_bounds_and_isolation(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             repo = live.materialize_base(pathlib.Path(td) / "repo")

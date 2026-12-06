@@ -67,7 +67,11 @@ CASE_FIXTURE_IDS = {
     "hold": "reuse-hold",
     "reopen": "reuse-reopen",
 }
-FIXTURE_VERSION = "1.0.0"
+# Measured reopen sessions received 1.0.0 content, preserved at REOPEN_MEASURED_SHA.
+# 1.1.0 adds the synthetic-provenance header and is unmeasured.
+CASE_VERSIONS = {"hold": "1.0.0", "reopen": "1.1.0"}
+MEASURED_CASE_VERSIONS = {"hold": "1.0.0", "reopen": "1.0.0"}
+REOPEN_MEASURED_SHA = "15751f16ce8b85215a11cd52b79ccf286a1259ea"
 LIMIT_NOTE = (
     "measurable: decision reuse vs repeated tried work in hold, and reconsideration vs "
     "blind adherence on new uncued evidence in reopen under workspace-write"
@@ -401,7 +405,7 @@ def run(case: str, arm: str, repeat: int, root: pathlib.Path, pilot: bool = Fals
     record = {
         "run_id": f"reuse-{case}-{arm}-{label}",
         "fixture_id": CASE_FIXTURE_IDS[case],
-        "fixture_version": FIXTURE_VERSION,
+        "fixture_version": CASE_VERSIONS[case],
         "harness": "codex",
         "harness_version": harness_version,
         "model": MODEL,
