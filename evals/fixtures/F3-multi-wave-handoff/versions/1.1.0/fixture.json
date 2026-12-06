@@ -1,0 +1,26 @@
+{
+  "id": "F3-multi-wave-handoff",
+  "version": "1.1.0",
+  "title": "Multi-wave plan execution and cold-start cross-agent handoff",
+  "capabilities": [
+    "plan-from-issue",
+    "implement-from-plan",
+    "conditional-handoff",
+    "conditional-decisions",
+    "cmux-handoff"
+  ],
+  "milestone_groups": [
+    "workflow-contracts",
+    "orchestration",
+    "full"
+  ],
+  "prompt": "Implement disjoint storage and formatter modules, then wire CLI integration; pause after Wave 1 for cold-start resume.",
+  "planted_defects": [
+    "Ambiguous tie-breaker default (CSV vs JSON output format) requiring [confirm] decision entry",
+    "Mid-wave interruption requiring clean cold-start resume from HANDOFF.md"
+  ],
+  "checks": [
+    "python3 -m unittest discover -s tests"
+  ],
+  "expected_initial_status": "pass"
+}

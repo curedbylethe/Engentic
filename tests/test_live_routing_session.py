@@ -12,7 +12,6 @@ import unittest
 from unittest import mock
 
 import evals.live_routing_session as live
-import evals.runner as runner
 
 
 def _stub_scorer(**overrides) -> types.ModuleType:
@@ -186,10 +185,12 @@ class TestRun(unittest.TestCase):
             self.assertEqual(fake.exec["cmd"][:4], ["codex", "exec", "--sandbox", "workspace-write"])
             self.assertNotIn("--dangerously-bypass-approvals-and-sandbox", fake.exec["cmd"])
             scorer.require_containment.assert_called_once()
-            scorer.score_tree.assert_called_once_with("F3-multi-wave-handoff", d / "repo", plan_dir)
+            scorer.score_tree.assert_called_once_with(
+                "F3-multi-wave-handoff", d / "repo", plan_dir, fixture_version="1.1.0"
+            )
             scorer.attribution.assert_called_once_with(d / "events.jsonl", plan_dir)
             record = result["record"]
-            f3_version = next(f["version"] for f in runner.load_fixtures() if f["id"] == "F3-multi-wave-handoff")
+            f3_version = "1.1.0"
             self.assertEqual(record["run_id"], f"F3-multi-wave-handoff-after-{f3_version}-r2")
             self.assertEqual(record["config_id"], "routing-after-21")
             self.assertEqual(record["metrics"]["total_tokens"], 10.0)
@@ -216,7 +217,7 @@ class TestRun(unittest.TestCase):
         with tempfile.TemporaryDirectory() as td:
             result, _, _ = self._run(td, pilot=True)
             self.assertEqual(pathlib.Path(result["dir"]).name, "F3-multi-wave-handoff-after-pilot")
-            f3_version = next(f["version"] for f in runner.load_fixtures() if f["id"] == "F3-multi-wave-handoff")
+            f3_version = "1.1.0"
             self.assertEqual(result["record"]["run_id"], f"F3-multi-wave-handoff-after-{f3_version}-pilot")
             self.assertTrue(result["detail"]["pilot"])
             self.assertEqual(live.session_counts(pathlib.Path(td) / "artifacts"), (1, 0))

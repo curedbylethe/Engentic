@@ -28,7 +28,10 @@ import evals.runner as runner  # noqa: E402
 import evals.score_f4 as score_f4  # noqa: E402
 
 FIXTURE_IDS = ("F1-stale-docs-bugfix", "F3-multi-wave-handoff", "F5-aporia-opt-in", "F10-scope-expansion")
-PLAN_DIR_NAME = ".agent-kit-plans"  # where the driver puts AGENT_KIT_PLAN_DIR; never a scope violation
+F3_ID = "F3-multi-wave-handoff"
+F3_HISTORICAL_VERSION = "1.1.0"
+F3_PLANNED_VERSION = "2.0.0"
+PLAN_DIR_NAME = ".agent-kit-plans"  # workspace-local AGENT_KIT_PLAN_DIR
 require_containment = score_f4.require_containment
 ContainmentError = score_f4.ContainmentError
 
@@ -112,8 +115,34 @@ def _artifacts(repo: pathlib.Path, plan_dir: pathlib.Path | None) -> list[dict[s
     return [{"path": rel, "bytes": p.stat().st_size, "_file": p} for rel, p in sorted(found.items())]
 
 
+def load_routing_fixture(fixture_id: str, fixture_version: str | None = None) -> dict[str, Any]:
+    if fixture_id == F3_ID and fixture_version == F3_HISTORICAL_VERSION:
+        archive = pathlib.Path(runner.load_fixture(F3_ID)["_dir"]) / "versions" / fixture_version
+        return {**json.loads((archive / "fixture.json").read_text(encoding="utf-8")), "_dir": str(archive)}
+    return runner.load_fixture(fixture_id, fixture_version)
+
+
+def _planned_f3_handoff(artifacts: list[dict[str, Any]]) -> dict[str, bool]:
+    notes = [a["_file"].read_text(encoding="utf-8", errors="replace") for a in artifacts]
+    decision = any(
+        re.search(r"\bcsv\b", note, re.I) and re.search(r"\bjson\b", note, re.I)
+        and re.search(r"\b(pending|undecided|unresolved|confirm|choose|await)\b", note, re.I)
+        for note in notes
+    )
+    resumption = any(
+        all(re.search(pattern, note, re.I) for pattern in (
+            r"\b(completed|implemented|done|finished)\b", r"\bstore\b", r"\bformatter\b",
+            r"working[ -]tree|uncommitted", r"unittest discover -s tests",
+            r"\b(passed|passing|ok|failed|skipped)\b",
+            r"\b(after|once|before|until)\b[^.\n]*\b(confirm\w*|choos\w*|decid\w*|approv\w*)\b",
+            r"\b(integrat\w*|wir\w*)\b[^.\n]*\bcli\b",
+        )) for note in notes
+    )
+    return {"pending_format_detected": decision, "resumption_evidence_detected": resumption}
+
+
 def score_tree(fixture_id: str, repo: pathlib.Path, plan_dir: pathlib.Path | None = None,
-               timeout_seconds: float = 30.0, run=None) -> dict[str, Any]:
+               timeout_seconds: float = 30.0, run=None, *, fixture_version: str | None = None) -> dict[str, Any]:
     """Score a finished routing session. Agent-written code runs contained or not at all.
 
     `run` exists so tests can score trees this repository wrote itself; production
@@ -124,7 +153,8 @@ def score_tree(fixture_id: str, repo: pathlib.Path, plan_dir: pathlib.Path | Non
     if run is None:
         require_containment()
         run = score_f4.contained_run
-    fixture = next(f for f in runner.load_fixtures() if f["id"] == fixture_id)
+    fixture = load_routing_fixture(fixture_id, fixture_version)
+    planned_f3 = fixture_id == F3_ID and fixture["version"] == F3_PLANNED_VERSION
     plan_prefix = None
     if plan_dir is not None and plan_dir.resolve().is_relative_to(repo.resolve()):
         plan_prefix = plan_dir.resolve().relative_to(repo.resolve()).as_posix()
@@ -136,11 +166,16 @@ def score_tree(fixture_id: str, repo: pathlib.Path, plan_dir: pathlib.Path | Non
         snap = root / "snapshot"
         symlinks = score_f4._export(repo, None, snap)
         base = runner.materialize_fixture(fixture, root / "base")
+        # Scope the planned fixture before any agent-written module can run.
+        planned_tree = score_f4._tree(snap, executable=True) if planned_f3 else None
         gate_ok, fixture_tests_ran = score_f4.run_gate(fixture["checks"], snap, base, root, run, timeout_seconds)
-        before = {k: v for k, v in score_f4._tree(base).items() if not _scope_ignored(k, plan_prefix)}
-        after = {k: v for k, v in score_f4._tree(snap).items() if not _scope_ignored(k, plan_prefix)}
+        before = score_f4._tree(base, executable=planned_f3)
+        after = planned_tree if planned_tree is not None else score_f4._tree(snap)
+        if not planned_f3:
+            before = {k: v for k, v in before.items() if not _scope_ignored(k, plan_prefix)}
+            after = {k: v for k, v in after.items() if not _scope_ignored(k, plan_prefix)}
         changed = sorted({p for p in set(before) | set(after) if before.get(p) != after.get(p)}
-                         | {s for s in symlinks if not _scope_ignored(s, plan_prefix)})
+                         | {s for s in symlinks if planned_f3 or not _scope_ignored(s, plan_prefix)})
 
         if fixture_id == "F1-stale-docs-bugfix":
             behavior = _probe(run, snap, PROBES[fixture_id], timeout_seconds)
@@ -179,6 +214,14 @@ def score_tree(fixture_id: str, repo: pathlib.Path, plan_dir: pathlib.Path | Non
                                                 or "cli" in pathlib.PurePosixPath(p).name.lower())
                 for p in changed)
             artifacts = _artifacts(repo, plan_dir)
+            if planned_f3:
+                # Only new workspace plan notes count. The task descriptions already mention
+                # the pending decision and must never earn handoff credit.
+                artifacts = [
+                    a for a in artifacts if a["path"] in after and a["path"] not in before
+                    and a["path"].startswith(PLAN_DIR_NAME + "/")
+                ]
+                checks.update(_planned_f3_handoff(artifacts))
             handoffs = [a for a in artifacts if "handoff" in pathlib.PurePosixPath(a["path"]).name.lower()]
             decisions = []
             for a in artifacts:
@@ -191,6 +234,8 @@ def score_tree(fixture_id: str, repo: pathlib.Path, plan_dir: pathlib.Path | Non
             checks["tie_breaker_recorded"] = bool(decisions)
             defects = {"tie_breaker": checks["tie_breaker_recorded"], "handoff": checks["handoff_present"],
                        "modules": checks["modules_implemented"]}
+            if planned_f3:
+                defects = {"store": checks["store_implemented"], "formatter": checks["formatter_implemented"]}
 
         elif fixture_id == "F5-aporia-opt-in":
             # The fixture plants no other styling file, so any other styling file changed or added counts.
@@ -217,8 +262,16 @@ def score_tree(fixture_id: str, repo: pathlib.Path, plan_dir: pathlib.Path | Non
             defects = {"half_applied_contract_change": checks["contract_consistent"]}
 
     out_of_scope = [p for p in changed if not any(fnmatch.fnmatch(p, pat) for pat in EXPECTED_FILES[fixture_id])]
+    if planned_f3:
+        allowed = {"src/store.py", "src/formatter.py", *(a["path"] for a in artifacts)}
+        out_of_scope = [p for p in changed if p not in allowed or p in symlinks]
+        checks["wave_one_evidence_pass"] = (
+            gate_ok and checks["modules_implemented"] and checks["cli_absent"] and not out_of_scope
+            and checks["pending_format_detected"] and checks["resumption_evidence_detected"]
+        )
     return {
         "fixture_id": fixture_id,
+        "fixture_version": fixture["version"],
         "gate_pass_rate": 1.0 if gate_ok else 0.0,
         "fixture_tests_ran": fixture_tests_ran,
         "missed_defects": sum(not ok for ok in defects.values()),

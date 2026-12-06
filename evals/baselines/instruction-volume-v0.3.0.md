@@ -2,6 +2,18 @@
 
 This experiment measures the combined startup and lifecycle edits on one fixture. It keeps the original sandbox-bypass results in the [historical comparison](effectiveness-v0.3.0.md). The fresh runs use `workspace-write`.
 
+## D1 diagnosis
+
+D1 stopped at the implementation skill's existing-plan prerequisite. Its final message reported that the plan directory and stage files were missing, stated that Wave 1 had made no changes, and asked for a plan to resume. The event log contains five completed shell lookups, all exit 0. They inspected the implementation skill, the workflow contract, the configured and fallback plan roots, and repository metadata. No command reported a permission error. The process exited 0 with a completed model turn. The fixture tree was unchanged. This was an explicit prerequisite blocker, without a claim of completed work.
+
+The actual experiment driver separately archived the historical fixture, materialized four files, and created an empty workspace plan root. The fixture had no origin, project instructions, or plan. The driver set the plan-root environment variable and passed the manifest prompt verbatim as the only task text. The candidate install supplied startup rules and linked skills. It did not inject the fixture scoring metadata, stage files, or a CSV/JSON choice. The only task text asked for storage and formatter work, then CLI integration, with a pause after Wave 1. Git and network permissions constrained later actions, but D1 never reached them. That stop followed an explicit rule in both versions of the implementation skill. Why D1 chose this route on that repeat remains unknown.
+
+### Tested instruction diff
+
+- **Startup.** The candidate compressed scope and reuse guidance, verification claim states, native permissions, stale-doc precedence, and debugging guidance. The tooling text reduced explicit memory event detail and reminders about automation. These changes could affect action discovery or the detail in persisted records. They did not supply a starting plan.
+- **On-demand routing and prerequisites.** The implementation skill's missing-plan stop stayed verbatim. It compressed the separate artifact-precedence and blocking-question paragraphs into a reference and one stop rule. The planning skill replaced the broad docs read and reconnaissance role list with affected-area reads. The fast lane kept its size gate and escalation triggers, while shortening orientation and the verification step.
+- **On-demand verification and persistence.** The implementation skill kept conditional handoff and decision guidance verbatim. It shortened explicit commit sequencing, sibling fixes, reassessment, and report requirements into shared-contract references. Review abbreviated which verification inputs to gather. Remediation made its per-commit gate explicit and delegated failure handling and sibling fixes to the workflow contract. These edits changed the visibility of local cues even though the shared contracts matched byte for byte.
+
 ## Installed instruction volume
 
 A fresh installation into one empty home produced an identical managed block in each Claude Code, Codex, and OpenCode target. Counts include the managed delimiters and trailing newline. The token column is a rough English-prose proxy of four UTF-8 bytes per token. These sizes exclude user instructions, native harness instructions, skill discovery metadata, and observed model usage.
@@ -80,13 +92,25 @@ Git metadata was read-only during the runs. Shell scans found 8 potentially writ
 
 ## Disposition
 
-Restore the tested instruction cuts. The slim arm lowered mean token use by 7.9% and raised median token use by 1.5%. Its median time rose by 28.9%, beyond the 10% tolerance. Historical installed-arm time ranges were 18.6 seconds for `v0.2.0` and 10.2 seconds for the old candidate. The fresh same-base median gap was 20.28 seconds. These ranges describe separate samples under different permissions.
+Restore the tested instruction cuts. The slim arm lowered mean token use by 7.9% and raised median token use by 1.5%. Its median time rose by 28.9%. The pre-run comparison plan proposed a ceiling of 10% higher **median process time**. The maintainer approved the permission mode and 12 starts under the same instructions. The record contains no separate explicit approval of the timing threshold, so the 10% figure is the documented proposed criterion. Historical installed-arm time ranges were 18.6 seconds for the release and 10.2 seconds for the old candidate. The fresh same-base median gap was 20.28 seconds. These ranges describe separate samples under different permissions.
 
-Slim repeat D1 exited normally but changed neither Wave 1 module and saved no detected handoff or marked decision. The unchanged smoke test still passed. Its 119,284 tokens and 35.22 seconds include less task completion than the other slim runs. Both main and slim left some decisions or handoff evidence incomplete. The experiment measures the combined cut set. It cannot identify an individual line that caused the failure, so this branch restores the complete set and preserves the candidate revision for future comparison.
+D1's 119,284 tokens and 35.22 seconds reflect a prerequisite stop and contribute to the lower slim mean. The fresh sample counts that run as observed. The unchanged F3 smoke test only checked that the empty store returned an empty list. A passing fixture or repository gate does not imply the agent completed Wave 1. File edits do not prove functional correctness. In F3 1.0.0 the hidden CSV/JSON marker was a historical rubric signal, so missing it does not establish a missed agent-visible requirement. The stored `missed_defects` name is historical. It combines implementation evidence with missing artifacts and markers. Interpret D1 as blocked execution, and distinguish unmet visible obligations from functional defects.
 
-Issue #25's shipped instruction-reduction goal remains open. The result is preliminary with three repeats per arm, one model, and one fixture. It does not show a live cold-start handoff or establish an overall effectiveness gain. Issue #20 can reuse these runs only when the exact revision, fixture tree, prompt, isolation, permissions, model settings, scorer, and process timing match. The historical sandbox-bypass records remain separate.
+The combined cut set cannot identify an individual line that caused an outcome. The branch restored both sets and preserves their tested revision. The offline handoff content checks offer limited evidence about a subsequent reader's next action. No agent attempted live resumption. With three repeats, one model, and one fixture, the result remains preliminary. The repaired F3 2.0.0 contract and its evidence must stay separate. Issue #20 can reuse these runs only when the exact revision, fixture tree, prompt, isolation, permissions, model settings, scorer, and process timing match.
 
 ## Reproduction
+
+Replay the historical annotation from the private experiment directory. The [replay script](replay_instruction_volume.py) reads the original per-run `result.json`, saved trees and plan notes, and command events locally. It emits only the allowlisted paths, sizes, counters, and booleans. Compare its JSON byte-for-byte with the committed records.
+
+```sh
+python3 evals/baselines/replay_instruction_volume.py "$PRIVATE_EXPERIMENT" > f3-replayed.json
+cmp f3-replayed.json evals/baselines/instruction-volume-runs-v0.3.0.json
+```
+
+The measured driver's scoring inputs were the historical fixture manifest and materialized tree, the saved final tree, and the empty-at-start workspace plan directory. The driver used the tested main revision's `score_routing.score_tree` with its fixture loader replaced by the archived 1.0.0 manifest. It called `score_routing.attribution` with the same plan directory. It wrote both results alongside CLI exit status and process time, summing input, cached input and output across `turn.completed` events. The stored wall clock came from the driver timer. The replay uses these retained scorer outputs and recomputes the original historical annotations. It does not execute agent-written code.
+
+Aggregate the reproduced records separately.
+
 
 ```sh
 python3 evals/runner.py --aggregate evals/baselines/instruction-volume-runs-v0.3.0.json > f3-summary.json
