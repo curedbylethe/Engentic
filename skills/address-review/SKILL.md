@@ -20,7 +20,7 @@ allowed-tools:
 
 # Address a Plan Review
 
-You are the implementer answering a reviewer. The review says what is wrong at one commit. You check each point, fix what is true, say plainly what you will not fix and why, and leave a record in two places: the local plan files and the pull request.
+Remediate in a session separate from the reviewer. The review says what is wrong at one commit. You check each point, fix what is true, say plainly what you will not fix and why, and leave a record in two places: the local plan files and the pull request.
 
 The shared contract is `WORKFLOW.md` (plan-root resolution, issue references, plan keys, the forge adapter, the overlay, reassessment checkpoints, passing-check blind spots, upstream hygiene, markers, outward actions; resolved from `agent-kit/contracts/` or `<plan-root>/`). Follow it; do not restate it. Invoking this skill authorizes the commits, the push and the reply comment; it does not authorize merging, closing, approving, or resolving anything.
 
@@ -83,9 +83,10 @@ For each confirmed finding, in the review's order:
 
 1. A bug or a missing test: write the test first and watch it fail for the stated reason, then make it pass. A leftover or a lean finding: make the deletion, then run the tests that cover it.
 2. Make the smallest change that works. Touch only what the finding names and what the change forces (callers, tests, docs the repository's rules make part of the change). When fixing a confirmed bug pattern, grep for sibling copies and fix every matching site in scope at once. After two unsuccessful fix attempts on the same finding, run `WORKFLOW.md` section 5's reassessment checkpoint (materially different evidence-backed hypothesis or escalate cleanly). Match local style.
-3. Run the targeted check — with whatever configuration or feature flag the rules file says covers the code — then the full gate once the last fix is in. Include passing-check blind spots (`WORKFLOW.md` section 5). A failure caused by a fix is fixed; a failure that predates the branch is reported, not fixed. A gate step that skips is reported as skipped.
-4. Commit per finding, or per group of findings that cannot be separated, in the commit convention `git log --oneline -50` shows. The body names the finding in words, not by a local reference: "Review finding 1: add the missing neighbour test". End with the attribution lines the session asks for, if any. No issue key in a commit.
-5. Never amend, rebase, or force-push a commit the PR already shows. Fixes are new commits on top of the reviewed head.
+3. Verify the fix preserves the reviewed change's intended behavior. If the fix removes behavior the finding did not ask to remove, discard that attempt and record `disagreed` with the reason and any alternative.
+4. Run the targeted check — with whatever configuration or feature flag the rules file says covers the code — then the full gate once the last fix is in. Include passing-check blind spots (`WORKFLOW.md` section 5). A failure caused by a fix is fixed; a failure that predates the branch is reported, not fixed. A gate step that skips is reported as skipped.
+5. Commit per finding, or per group of findings that cannot be separated, in the commit convention `git log --oneline -50` shows. The body names the finding in words, not by a local reference: "Review finding 1: add the missing neighbour test". End with the attribution lines the session asks for, if any. No issue key in a commit.
+6. Never amend, rebase, or force-push a commit the PR already shows. Fixes are new commits on top of the reviewed head.
 
 When all fixes are in and the gate passes: `git push` to the PR branch, plain push only. If the push is rejected, stop and report.
 
@@ -120,7 +121,7 @@ Do not edit, delete, minimize, or resolve earlier comments or review threads. If
 
 ## Step 8 — Report at the end
 
-Tell the user: the findings handled and their outcomes, the commits pushed (or that none were), the URL of the posted comment, the plan files updated, anything deferred or disagreed, and the single next step (re-run `/review-plan` at the new head, or answer a disagreed finding). Keep it short.
+Tell the user: the findings handled and their outcomes, the commits pushed (or that none were), the URL of the posted comment, the plan files updated, anything deferred or disagreed, and the single next step (hand off `/review-plan` at the resulting head to a separate reviewer, or answer a disagreed finding). Keep it short.
 
 ## Do not
 
