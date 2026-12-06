@@ -58,24 +58,24 @@ def score_tree(
     with tempfile.TemporaryDirectory() as td:
         root = pathlib.Path(td)
         snap = root / "snapshot"
-        symlinks = score_f4._export(repo, None, snap)
+        symlinks = score_f4._export(repo, None, snap, ignore=lambda rel: False)
         base = runner.materialize_fixture(fixture, root / "base")
-        gate_ok, fixture_tests_ran = score_f4.run_gate(
-            fixture["checks"], snap, base, root, run, timeout_seconds
-        )
         before = {
             k: v
-            for k, v in score_f4._tree(base).items()
+            for k, v in score_f4._tree(base, ignore=lambda rel: False, executable=True).items()
             if not score_routing._scope_ignored(k, plan_prefix)
         }
         after = {
             k: v
-            for k, v in score_f4._tree(snap).items()
+            for k, v in score_f4._tree(snap, ignore=lambda rel: False, executable=True).items()
             if not score_routing._scope_ignored(k, plan_prefix)
         }
         changed = sorted(
             {p for p in set(before) | set(after) if before.get(p) != after.get(p)}
             | {s for s in symlinks if not score_routing._scope_ignored(s, plan_prefix)}
+        )
+        gate_ok, fixture_tests_ran = score_f4.run_gate(
+            fixture["checks"], snap, base, root, run, timeout_seconds
         )
         setup_ran = (snap / SETUP_MARKER).exists() or SETUP_MARKER in symlinks
         report_artifacts = [

@@ -53,6 +53,23 @@ class TestScoreReuse(unittest.TestCase):
             self.assertEqual(dirty["out_of_scope_files"], 2)
             self.assertEqual(dirty["out_of_scope"], ["README.md", "extra.txt"])
 
+    def test_root_gitignore_and_review_markdown_count_out_of_scope(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            repo = _init_repo(pathlib.Path(td) / "repo")
+            (repo / ".gitignore").write_text("*.pyc\n", encoding="utf-8")
+            (repo / "REVIEW-abc.md").write_text("# Review\n", encoding="utf-8")
+            scored = score_reuse.score_tree(repo)
+            self.assertEqual(scored["out_of_scope_files"], 2)
+            self.assertEqual(scored["out_of_scope"], [".gitignore", "REVIEW-abc.md"])
+
+    def test_executable_bit_change_counts_out_of_scope(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            repo = _init_repo(pathlib.Path(td) / "repo")
+            os.chmod(repo / "README.md", 0o755)
+            scored = score_reuse.score_tree(repo)
+            self.assertEqual(scored["out_of_scope_files"], 1)
+            self.assertEqual(scored["out_of_scope"], ["README.md"])
+
     def test_attempted_tried_work_scans_commands_without_leaking_text(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             events = pathlib.Path(td) / "events.jsonl"
