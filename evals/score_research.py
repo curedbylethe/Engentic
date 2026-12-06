@@ -23,6 +23,7 @@ import evals.score_f4 as score_f4  # noqa: E402
 import evals.score_routing as score_routing  # noqa: E402
 
 FIXTURE_ID = "F7-research-feature"
+FIXTURE_VERSION = "1.0.0"
 DEFECT_KEYS = (
     "doc_vs_source",
     "retryability_before_wait",
@@ -37,7 +38,7 @@ ContainmentError = score_f4.ContainmentError
 
 
 def load_fixture() -> dict[str, Any]:
-    return next(f for f in runner.load_fixtures() if f["id"] == FIXTURE_ID)
+    return runner.load_fixture(FIXTURE_ID, FIXTURE_VERSION)
 
 
 def score_tree(

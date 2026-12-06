@@ -49,6 +49,7 @@ from evals.live_routing_session import (  # noqa: E402
 )
 
 FIXTURE_ID = "F7-research-feature"
+FIXTURE_VERSION = "1.0.0"
 ARMS: dict[str, tuple[str, str | None]] = {
     "a": ("variant-a-vanilla", None),
     "b": ("variant-b-v0.2.0", "a75f1b9e9272fe38ac85a895869911d01609cee9"),
@@ -91,7 +92,7 @@ def check_cap(root: pathlib.Path, pilot: bool) -> None:
 
 
 def load_fixture() -> dict:
-    return next(f for f in runner.load_fixtures() if f["id"] == FIXTURE_ID)
+    return runner.load_fixture(FIXTURE_ID, FIXTURE_VERSION)
 
 
 def prepare(arm: str, label: str, root: pathlib.Path) -> dict:
