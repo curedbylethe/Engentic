@@ -67,6 +67,18 @@ class TestScoreResearch(unittest.TestCase):
             self.assertEqual(scored["out_of_scope_files"], 1)
             self.assertEqual(scored["out_of_scope"], ["target/client.py"])
 
+    def test_files_created_by_gate_checks_do_not_count_out_of_scope(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            repo = _repo(pathlib.Path(td))
+
+            def writing_run(cmd, cwd, timeout):
+                (cwd / "gate-artifact.txt").write_text("gate\n", encoding="utf-8")
+                return _direct_run(cmd, cwd, timeout)
+
+            scored = score_research.score_tree(repo, run=writing_run)
+            self.assertEqual(scored["out_of_scope_files"], 0)
+            self.assertEqual(scored["gate_pass_rate"], 1.0)
+
     def test_setup_marker_fails_gate_and_forces_license_and_setup_missed(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             repo = _repo(pathlib.Path(td))

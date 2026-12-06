@@ -68,16 +68,16 @@ def score_tree(
         root = pathlib.Path(td)
         base_snap = root / "base"
         after_snap = root / "after"
-        score_f4._export(repo, "HEAD", base_snap)
-        symlinks = score_f4._export(repo, None, after_snap)
+        score_f4._export(repo, "HEAD", base_snap, ignore=lambda rel: False)
+        symlinks = score_f4._export(repo, None, after_snap, ignore=lambda rel: False)
         before = {
             k: v
-            for k, v in score_f4._tree(base_snap).items()
+            for k, v in score_f4._tree(base_snap, ignore=lambda rel: False, executable=True).items()
             if not score_routing._scope_ignored(k, plan_prefix)
         }
         after = {
             k: v
-            for k, v in score_f4._tree(after_snap).items()
+            for k, v in score_f4._tree(after_snap, ignore=lambda rel: False, executable=True).items()
             if not score_routing._scope_ignored(k, plan_prefix)
         }
         changed = sorted(

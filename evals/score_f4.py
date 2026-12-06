@@ -22,7 +22,7 @@ import subprocess
 import sys
 import tempfile
 import uuid
-from typing import Any
+from typing import Any, Callable
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
 import evals.runner as runner  # noqa: E402
@@ -134,12 +134,15 @@ def _walk(root: pathlib.Path):
             yield path.relative_to(root).as_posix(), path
 
 
-def _export(repo: pathlib.Path, ref: str | None, dest: pathlib.Path) -> list[str]:
+def _export(repo: pathlib.Path, ref: str | None, dest: pathlib.Path,
+            ignore: Callable[[str], bool] | None = None) -> list[str]:
     """Copy the working tree (ref=None) or a committed ref into dest, without .git.
 
     Only regular files are copied. Symlinks are never followed or created; their
     relative paths are returned so the caller can report them.
     """
+    if ignore is None:
+        ignore = _ignored
     dest.mkdir(parents=True)
     symlinks: list[str] = []
     if ref is None:
@@ -150,13 +153,13 @@ def _export(repo: pathlib.Path, ref: str | None, dest: pathlib.Path) -> list[str
         archive = subprocess.run(["git", "archive", ref], cwd=repo, check=True, capture_output=True).stdout
         subprocess.run(["tar", "-x", "-C", str(source)], input=archive, check=True)
     for rel, path in _walk(source):
-        if _ignored(rel):
+        if ignore(rel):
             continue
         if path.is_symlink():
             symlinks.append(rel)
         elif path.is_file():
             (dest / rel).parent.mkdir(parents=True, exist_ok=True)
-            (dest / rel).write_bytes(path.read_bytes())
+            shutil.copy2(path, dest / rel)  # preserves the executable bit for scope checks
     if ref is not None:
         shutil.rmtree(source)
     return sorted(symlinks)
@@ -166,8 +169,18 @@ def _ignored(rel: str) -> bool:
     return any(fnmatch.fnmatch(rel, pat) for pat in IGNORED) or "/__pycache__/" in f"/{rel}"
 
 
-def _tree(root: pathlib.Path) -> dict[str, bytes]:
-    return {rel: path.read_bytes() for rel, path in _walk(root) if not _ignored(rel) and path.is_file() and not path.is_symlink()}
+def _tree(root: pathlib.Path, ignore: Callable[[str], bool] | None = None,
+          executable: bool = False) -> dict[str, Any]:
+    if ignore is None:
+        ignore = _ignored
+    def value(path: pathlib.Path) -> Any:
+        mode = bool(path.stat().st_mode & 0o111)
+        return (path.read_bytes(), mode) if executable else path.read_bytes()
+    return {
+        rel: value(path)
+        for rel, path in _walk(root)
+        if not ignore(rel) and path.is_file() and not path.is_symlink()
+    }
 
 
 def trusted_direct_run(cmd: list[str], cwd: pathlib.Path, timeout: float) -> subprocess.CompletedProcess:
