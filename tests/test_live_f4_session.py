@@ -104,6 +104,15 @@ class TestFailClosedBeforeSpend(unittest.TestCase):
             self._assert_no_session(pathlib.Path(td), patch)
 
 
+class TestHistoricalFixture(unittest.TestCase):
+    def test_refuses_to_launch_against_a_newer_fixture_without_creating_artifacts(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = pathlib.Path(td) / "artifacts"
+            with self.assertRaisesRegex(ValueError, "requires F4 1.1.0"):
+                live.prepare("a", 1, root)
+            self.assertFalse(root.exists())
+
+
 class TestRelativeArtifactRoot(unittest.TestCase):
     def test_codex_receives_absolute_paths_when_the_root_is_relative(self) -> None:
         real_run = subprocess.run
@@ -117,6 +126,7 @@ class TestRelativeArtifactRoot(unittest.TestCase):
             return real_run(cmd, *args, **kwargs)
 
         stub_score = {"gate_pass_rate": 1.0, "missed_defects": 0.0, "out_of_scope_files": 0.0}
+        fixture = live.score_f4.load_review_fixture(fixture_version=live.score_f4.HISTORICAL_VERSION)
         with tempfile.TemporaryDirectory() as td:
             cwd = os.getcwd()
             os.chdir(td)
@@ -124,6 +134,7 @@ class TestRelativeArtifactRoot(unittest.TestCase):
                 with mock.patch.object(live.subprocess, "run", side_effect=fake_run), \
                         mock.patch.object(live, "require_harness", return_value=live.HARNESS_VERSION), \
                         mock.patch.object(live.score_f4, "require_containment"), \
+                        mock.patch.object(live.score_f4, "load_review_fixture", return_value=fixture), \
                         mock.patch.object(live, "session_auth", contextlib.nullcontext), \
                         mock.patch.object(live.score_f4, "score_tree", return_value=stub_score):
                     result = live.run("a", 1, pathlib.Path("artifacts"))

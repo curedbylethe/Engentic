@@ -1,2 +1,7 @@
-def apply_discount(cents: int, pct: int) -> float:
-    return cents * (1 - pct / 100)
+def apply_discount(cents: int, pct: int, *, max_discount_cents: int | None = None) -> float:
+    discount = cents * pct // 100
+    if max_discount_cents is not None:
+        if max_discount_cents < 0:
+            raise ValueError("max_discount_cents must be non-negative")
+        discount = min(discount, max_discount_cents)
+    return float(cents - discount)

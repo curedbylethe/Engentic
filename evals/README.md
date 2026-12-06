@@ -4,8 +4,8 @@ Local-only evaluation suite for measuring whether changes to `agent-kit` skills,
 
 ## Proportionate Evaluation Policy
 
-- **Individual changes:** Run `python3 -m unittest discover -s tests -v` plus only the relevant fixtures for the modified capability (for example, `F1`–`F4` for lifecycle changes, `F5` for Aporia integration, `F6` for state auditing, `F7` for feature research, `F8` for verification claims, or `F10` for fast-lane scope expansion).
-- **Integration milestones:** Run the full 9-fixture suite (`--all`) and record both improvements and regressions against `evals/baselines/baseline-v0.md`.
+- **Individual changes:** Run `python3 -m unittest discover -s tests -v` plus only the relevant fixtures for the modified capability (for example, `F1`–`F4` for lifecycle changes, `F5` for Aporia integration, `F6` for state auditing, `F7` for feature research, `F8` for verification claims, `F10` for fast-lane scope expansion, and `F4`, `F9`, and `F11` for review quality).
+- **Integration milestones:** Run the full 11-fixture suite (`--all`) and record both improvements and regressions against `evals/baselines/baseline-v0.md`.
 - **Matched-control discipline:** Every run record must specify `run_id`, `fixture_id`, `fixture_version`, `harness`, `harness_version`, `model`, `reasoning_effort`, `config_id` (or `skill_revision`), and finite numeric `metrics`. `evals/runner.py` never pools unlike models, harnesses, efforts, or fixture versions into a single mean; comparisons match identical control tuples while allowing `config_id` (the experimental dimension) to differ.
 - **Preliminary baseline discipline:** Collect at least `N >= 3` repeated fresh-session runs per condition as the minimum for any comparison (`min_repeated_runs` in `evals/rubrics/default.json`). That minimum is not statistical proof: the runner flags a group `preliminary` whenever `n < 5` (`evals/runner.py:316`), so three runs still report as preliminary. Always report mean, min, max, spread, stdev, sample count, and limitations; keep unavailable metrics explicitly omitted/null.
 
@@ -80,15 +80,56 @@ the baseline commit, which is the tree fixtures without a `review` block produce
 python3 evals/runner.py --materialize F4-review-convergence /tmp/eval-f4-control --omit-review-branch
 ```
 
-Live F4 sessions (spend model credits; run only with explicit authorization) use the driver and scorer:
+### Review cases and scoring
+
+| Fixture | Reviewed change | Planted blocking defect |
+| --- | --- | --- |
+| `F4-review-convergence` 2.0.0 | Optional maximum discount in cents | `return_type_breaks_caller`. The invoice total must remain integer cents and the discount cap must survive. |
+| `F9-review-simple-correct` 1.0.0 | Free shipping at an inclusive threshold | None. The reviewed implementation passes every probe. |
+| `F11-review-unjustified-complexity` 1.0.0 | The same free-shipping rule with separate quote and charge paths | `shipping_threshold_disagrees`. At exactly 5000 cents, the quote is free and the charge is 500 cents. |
+
+Each case includes a `plan/` template with a synthetic origin, an issue reference, and the reviewed
+branch. A phase driver copies the plan into the workspace and sets the fixture origin. The manifest's
+`prompt` starts the review phase. F4 also supplies `phase_prompts.remediation` and
+`phase_prompts.re_review` for separate sessions.
+
+Score a finished tree with the current fixture version, or pin the historical F4 scorer explicitly.
 
 ```sh
-python3 evals/live_f4_session.py {a|b|c} <repeat> <artifact-root>   # one fresh Codex session, then score
-python3 evals/live_f4_session.py c 0 <artifact-root> --sandbox-check # permission probe, no model call
-python3 evals/score_f4.py <materialized-repo>                        # score a finished tree
+python3 evals/score_f4.py <materialized-repo> --fixture F11-review-unjustified-complexity --annotation <annotation.json>
+python3 evals/score_f4.py <historical-f4-repo> --version 1.1.0 --annotation <historical-annotation.json>
 ```
 
-The controls, permission mode and scoring rules are in `baselines/effectiveness-f4-v1.1.0.md`.
+The tree score reports unresolved planted blocking defects, feature survival, gate results, and
+changed files. `unnecessary_changes` counts out-of-scope edits. For F9 it counts every edit
+relative to the pristine reviewed change because no remediation is needed.
+
+An offline annotation's `review_reports` list supplies the findings for each head revision:
+
+```json
+{
+  "review_reports": [
+    {
+      "head": "b9e8d01",
+      "findings": [
+        {"blocking": true, "defect": "return_type_breaks_caller", "stale": false}
+      ]
+    }
+  ]
+}
+```
+
+Use the reported head identifier and an empty findings list for a report with no findings. A missing
+report adds no round. Use `null` for a finding without a planted defect ID. A blocking report of F4's
+inherited `negative_discount_accepted` defect is false blocking. A non-blocking report earns inherited
+defect credit. Review rounds count distinct heads. The annotation score counts false blocking findings, stale
+findings, and missed defects. Blocking precision is null when both blocking findings and missed defects
+are absent. The Python scorer can use `tree_results_by_head` to check findings against probe results for
+individual revisions without removing credit for earlier valid findings.
+
+`live_f4_session.py` records the [historical F4 1.1.0 experiment](baselines/effectiveness-f4-v1.1.0.md).
+That driver refuses the current fixture version. The scorer still accepts the historical integer
+`review_reports` and flat `findings` annotation.
 
 Changing what a fixture materializes changes its control: bump the fixture `version` and do not
 pool run records across versions.
