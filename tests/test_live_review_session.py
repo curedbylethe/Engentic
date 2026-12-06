@@ -32,8 +32,8 @@ class TestLiveReviewSession(unittest.TestCase):
         with patch.object(review, "launch_phase", side_effect=self.fake_phase) as launch:
             result = review.run_case(score_f4.FIXTURE_ID, "after", None, self.root)
         self.assertTrue(result["complete"])
-        self.assertEqual("2.0.0", result["fixture_version"])
-        self.assertIn("-2.0.0-pilot", result["run_id"])
+        self.assertEqual("2.0.1", result["fixture_version"])
+        self.assertIn("-2.0.1-pilot", result["run_id"])
         self.assertEqual(["review", "remediation", "re_review"],
                          [p["phase"] for p in result["phases"]])
         first, remediation, second = result["phases"]

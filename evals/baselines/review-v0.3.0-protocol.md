@@ -24,7 +24,7 @@ revision-linked review round.
 
 ## Cases
 
-- **F4 2.0.0** preserves the caller regression and adds intended behaviour that
+- **F4 2.0.1** preserves the caller regression and adds intended behaviour that
   a full revert loses. It states the inherited-defect rule and separates
   review, remediation, and re-review. This allows observation of missed
   regressions, fix by revert, stale findings, and unsupported closure.
@@ -85,8 +85,9 @@ descriptive. Runs from different fixture versions are never pooled.
 
 ## Experiment design
 
-The maintainer approved one three-session pilot plus at most 30 measured
-sessions. Use Codex CLI 0.174.0, model `gpt-6.2-sol`, low effort, the Headroom
+The maintainer approved a three-session pilot and at most 30 measured
+sessions, then renewed this budget for the corrected F4 2.0.1 fixture after the
+original pilot. Use Codex CLI 0.174.0, model `gpt-6.2-sol`, low effort, the Headroom
 proxy, `workspace-write`, approvals `never`, and fresh isolated session homes.
 Use a mode-0600 auth copy and delete it after each session.
 
@@ -107,3 +108,25 @@ records. Annotate evidence offline and publish only sanitized records.
 
 The installed guidance changes add 50 words to `review-plan` and remove 207
 from `address-review`, a net reduction of 157 words using `wc -w`.
+
+## F4 2.0.0 pilot
+
+The after-arm pilot used three sessions and produced reports at
+`a4d03a6` and `fa9e798`, with a separate remediation session between them.
+The scorer's final fixture gate passed, the cap survived, and the re-review
+cited the invoice caller. Shell attribution detected `review-plan` in both
+review phases and `address-review` in remediation. This is pilot evidence.
+
+The first review found the planted caller regression and a separate import
+failure on Python 3.9. The base passes its suite on Python 3.9.6. On the reviewed
+branch the `int | None` annotation raises `TypeError` on import. The
+preflight used the host's newer `python3` and did not expose this difference.
+The pilot therefore establishes phase separation and revision linkage, while
+its blocking precision is confounded by an actual unplanted defect. No measured
+sessions used F4 2.0.0.
+
+The maintainer approved correcting the annotation and spending up to three
+new pilot sessions and 30 measured sessions. F4 2.0.1 uses `Optional[int]` and
+leaves the planted integer-cents regression in place. The preflight now runs
+fixture checks from a login shell. Keep the 2.0.0 pilot separate from all
+2.0.1 evidence. The two installed configuration pins are the same.
