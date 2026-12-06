@@ -190,19 +190,23 @@ A separate rationale-reuse comparison evaluates whether giving fresh agents a sa
 [decision record](../evals/baselines/research-chain-decision.md) changes follow-up decisions
 and avoids repeating tried work without inducing blind adherence when new evidence meets a
 recorded reopen condition: [reuse report](../evals/baselines/reuse-v0.3.0.md). In `hold`
-(`n = 3` per arm, preliminary), `with` moved `decision_correct` from `0/3` to `3/3` (`simplify`),
-cut annotated repeated tried work from `1.33` items/run to `0/3`, and ran `20.3%` faster
-(non-overlapping ranges; all `with` runs still ran a read-only `git` check on `a75f1b9e`).
-In `reopen`, `with` had `0/3` (+ `0/1` pilot) blind adherence and reconsidered to `remeasure`
-in `3/3` runs on the new uncued evidence. This separate test does not alter the F7 decision.
+(`n = 3` per arm, preliminary), `with` agreed with the informed historical decision in `3/3` runs
+versus `0/3` for `without` (`decision_correct`; an agent lacking the underlying findings may
+reasonably recommend `remeasure`), cut annotated repeated tried work from `1.33` items/run to `0/3`,
+and ran `20.3%` faster (non-overlapping ranges; all `with` runs still ran a read-only `git` check on
+`a75f1b9e`). The record bundles results, decisions, and rationale, so this does not isolate rationale
+from access to the findings. In `reopen`, `with` had `0/3` (+ `0/1` pilot) blind adherence and
+reconsidered to `remeasure` in `3/3` runs in response to apparently credible seeded synthetic
+evidence; the measured fixture is `1.0.0` (preserved at revision `15751f1`), and corrected `1.1.0`
+adds a provenance header but was never measured. This separate test does not alter the F7 decision.
 
 ## Current verification
 
-The gate passed on the research-chain measurement revision (macOS 27.0.1, Python 3.15.2) with the Codex CLI 0.174.0 sandbox available. The `v0.2.0` table above is unchanged.
+The gate passed on the final review-remediation revision (macOS 27.0.1, Python 3.15.2) with the Codex CLI 0.174.0 sandbox available. The `v0.2.0` table above is unchanged.
 
 | Command | Exit | Decisive result | Coverage | Blind spot |
 | :--- | ---: | :--- | :--- | :--- |
-| `python3 -m unittest discover -s tests -v` | 0 | `Ran 336 tests`, `OK`, 0 skipped | Includes F7 research scorer/driver/baseline tests, decision-record structure and privacy checks, reuse history-bounds/isolation/scorer/baseline tests, verification-claim controls, routing driver/scorer, plan-artifact markers, scorer containment, symlink handling, fail-closed scoring, fixture-assertion gate, annotation validation, auth-file handling, and sandbox-check expectations without model calls | The real-sandbox tests are skipped where the `codex` CLI is absent or a loopback socket cannot be bound, so such an environment exercises only the fail-closed paths |
+| `python3 -m unittest discover -s tests -v` | 0 | `Ran 343 tests`, `OK`, 0 skipped | Includes F7 research scorer/driver/baseline tests, decision-record structure and privacy checks, reuse history-bounds/isolation/scorer/baseline tests, verification-claim controls, routing driver/scorer, plan-artifact markers, scorer containment, symlink handling, fail-closed scoring, fixture-assertion gate, annotation validation, auth-file handling, and sandbox-check expectations without model calls | The real-sandbox tests are skipped where the `codex` CLI is absent or a loopback socket cannot be bound, so such an environment exercises only the fail-closed paths |
 | `python3 scripts/validate-workflow.py check-skills skills/` | 0 | `check-skills: PASS` | Skill metadata and structure | A harness can still fail to invoke a skill at runtime |
 | `python3 evals/runner.py --all --verify-fixtures` | 0 | `Verified 11 fixture(s) (manifests + executed checks): PASS` | Eleven fixture manifests and checks, including `F4@2.0.1`, `F7@1.0.0`, `F8@1.1.0`, `F9@1.0.0`, `F10@1.1.0`, and `F11@1.0.0` | Fixture checks verify fixture mechanics, not live agent behavior |
 | `python3 evals/runner.py --aggregate evals/baselines/effectiveness-runs-v0.3.0.json` | 0 | 45 records aggregate; F4 `1.0.0` and `1.1.0` stay separate groups | Run-record validation and control grouping | Aggregation does not check that a record's metrics were observed |
