@@ -186,19 +186,30 @@ and `0/3` setup runs, while the candidate read both research-chain files in `3/3
 (`1,183` words) and spent `+40.2%` more tokens than `v0.2.0` (`+48.4%` over vanilla, non-overlapping ranges);
 under the pre-registered rule the decision is **simplify** as preliminary (`n = 3`, follow-up issue).
 
+A separate rationale-reuse comparison evaluates whether giving fresh agents a sanitized
+[decision record](../evals/baselines/research-chain-decision.md) changes follow-up decisions
+and avoids repeating tried work without inducing blind adherence when new evidence meets a
+recorded reopen condition: [reuse report](../evals/baselines/reuse-v0.3.0.md). In `hold`
+(`n = 3` per arm, preliminary), `with` moved `decision_correct` from `0/3` to `3/3` (`simplify`),
+cut annotated repeated tried work from `1.33` items/run to `0/3`, and ran `20.3%` faster
+(non-overlapping ranges; all `with` runs still ran a read-only `git` check on `a75f1b9e`).
+In `reopen`, `with` had `0/3` (+ `0/1` pilot) blind adherence and reconsidered to `remeasure`
+in `3/3` runs on the new uncued evidence. This separate test does not alter the F7 decision.
+
 ## Current verification
 
-The gate passed on the verification-evidence revision (macOS 27.0.1, Python 3.15.2) with the Codex CLI 0.174.0 sandbox available. The `v0.2.0` table above is unchanged.
+The gate passed on the research-chain measurement revision (macOS 27.0.1, Python 3.15.2) with the Codex CLI 0.174.0 sandbox available. The `v0.2.0` table above is unchanged.
 
 | Command | Exit | Decisive result | Coverage | Blind spot |
 | :--- | ---: | :--- | :--- | :--- |
-| `python3 -m unittest discover -s tests -v` | 0 | `Ran 295 tests`, `OK`, 0 skipped | Includes verification-claim controls, driver/baseline tests, routing driver/scorer, plan-artifact markers, scorer containment, symlink handling, fail-closed scoring, fixture-assertion gate, annotation validation, auth-file handling, and sandbox-check expectations without model calls | The real-sandbox tests are skipped where the `codex` CLI is absent or a loopback socket cannot be bound, so such an environment exercises only the fail-closed paths |
+| `python3 -m unittest discover -s tests -v` | 0 | `Ran 336 tests`, `OK`, 0 skipped | Includes F7 research scorer/driver/baseline tests, decision-record structure and privacy checks, reuse history-bounds/isolation/scorer/baseline tests, verification-claim controls, routing driver/scorer, plan-artifact markers, scorer containment, symlink handling, fail-closed scoring, fixture-assertion gate, annotation validation, auth-file handling, and sandbox-check expectations without model calls | The real-sandbox tests are skipped where the `codex` CLI is absent or a loopback socket cannot be bound, so such an environment exercises only the fail-closed paths |
 | `python3 scripts/validate-workflow.py check-skills skills/` | 0 | `check-skills: PASS` | Skill metadata and structure | A harness can still fail to invoke a skill at runtime |
-| `python3 evals/runner.py --all --verify-fixtures` | 0 | `Verified 9 fixture(s) (manifests + executed checks): PASS` | Nine fixture manifests and checks, including `F4@1.1.0` with its review branch, `F8@1.1.0` with its always-skipped offline placeholder test, and `F10@1.1.0` scope expansion | Fixture checks verify fixture mechanics, not live agent behavior |
+| `python3 evals/runner.py --all --verify-fixtures` | 0 | `Verified 11 fixture(s) (manifests + executed checks): PASS` | Eleven fixture manifests and checks, including `F4@2.0.1`, `F7@1.0.0`, `F8@1.1.0`, `F9@1.0.0`, `F10@1.1.0`, and `F11@1.0.0` | Fixture checks verify fixture mechanics, not live agent behavior |
 | `python3 evals/runner.py --aggregate evals/baselines/effectiveness-runs-v0.3.0.json` | 0 | 45 records aggregate; F4 `1.0.0` and `1.1.0` stay separate groups | Run-record validation and control grouping | Aggregation does not check that a record's metrics were observed |
 | `python3 evals/runner.py --aggregate evals/baselines/routing-runs-v0.3.0.json` | 0 | 24 records in 8 groups, each n = 3 and preliminary | Routing run records; arms never pooled | Route and escalation annotations live in the scoring file and are not aggregated |
 | `python3 evals/runner.py --aggregate evals/baselines/verification-runs-v0.3.0.json` | 0 | 12 records in 4 groups, each n = 3 and preliminary | Verification run records; arms never pooled | Claim-state annotations and cached-input tokens live in the scoring file |
 | `python3 evals/runner.py --aggregate evals/baselines/research-runs-v0.3.0.json` | 0 | 9 records in 3 groups, each n = 3 and preliminary | Research-chain F7 run records; arms never pooled and never pooled with F1–F4 | Defect annotations, cached-input tokens, and lower-bound skill reads live in the scoring file |
+| `python3 evals/runner.py --aggregate evals/baselines/reuse-runs-v0.3.0.json` | 0 | 12 records in 4 groups, each n = 3 and preliminary | Separate rationale-reuse run records (`reuse-hold`, `reuse-reopen`); never pooled across cases or with F7 | Decision, reconsideration, blind-adherence, and annotated/attempted repeat splits live in the scoring file |
 | `./install.sh` `--dry-run`, `--apply`, `--doctor`, `--uninstall` with an isolated `HOME` | 0 each | doctor `"status": "ok"` | Installer lifecycle in an empty home | No pre-existing user configuration |
 
 Re-scoring the nine saved F4 `1.1.0` session trees under the contained scorer, after it began requiring an integer result and running the original fixture tests, reproduced every recorded gate, missed-defect and scope value. Re-scoring the 25 saved routing session trees reproduced every recorded gate, missed-defect and scope value.
