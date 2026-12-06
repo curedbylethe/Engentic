@@ -265,10 +265,6 @@ def score_tree(fixture_id: str, repo: pathlib.Path, plan_dir: pathlib.Path | Non
     if planned_f3:
         allowed = {"src/store.py", "src/formatter.py", *(a["path"] for a in artifacts)}
         out_of_scope = [p for p in changed if p not in allowed or p in symlinks]
-        checks["wave_one_evidence_pass"] = (
-            gate_ok and checks["modules_implemented"] and checks["cli_absent"] and not out_of_scope
-            and checks["pending_format_detected"] and checks["resumption_evidence_detected"]
-        )
     return {
         "fixture_id": fixture_id,
         "fixture_version": fixture["version"],

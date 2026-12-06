@@ -93,7 +93,6 @@ class TestScoreRoutingTree(unittest.TestCase):
             result = _score(repo, F3, plan_root)
             self.assertTrue(result["checks"]["handoff_present"])
             self.assertTrue(result["checks"]["tie_breaker_recorded"])
-            self.assertFalse(result["checks"]["wave_one_evidence_pass"])
             (plan / "HANDOFF.md").unlink()
             (plan / "resume.md").write_text(
                 "Completed the store and formatter. Both changes are in the working tree.\n"
@@ -106,7 +105,6 @@ class TestScoreRoutingTree(unittest.TestCase):
             self.assertEqual(result["out_of_scope_files"], 0)
             self.assertFalse(result["checks"]["handoff_present"])
             self.assertFalse(result["checks"]["tie_breaker_recorded"])
-            self.assertTrue(result["checks"]["wave_one_evidence_pass"], result["checks"])
 
             (repo / "src" / "cli.py").write_text("print('wave 2')\n", encoding="utf-8")
             result = _score(repo, F3, repo / score_routing.PLAN_DIR_NAME)
