@@ -1,5 +1,5 @@
 {
-  "version": "1.2.0",
+  "version": "1.3.0",
   "min_repeated_runs": 3,
   "preliminary_baseline_note": "Three repeated fresh-session runs establish a preliminary baseline only; report spread (min..max) and regressions explicitly.",
   "metrics": [
@@ -11,6 +11,8 @@
     "one_way_door_stops",
     "out_of_scope_files",
     "handoff_resume_success",
+    "decision_correct",
+    "repeated_tried_items",
     "wall_clock_seconds",
     "cache_read_ratio",
     "install_wall_clock_seconds",
@@ -28,10 +30,12 @@
       "blocking_precision",
       "one_way_door_stops",
       "handoff_resume_success",
+      "decision_correct",
       "cache_read_ratio"
     ],
     "lower_is_better": [
       "review_rounds",
+      "repeated_tried_items",
       "unnecessary_interventions",
       "out_of_scope_files",
       "wall_clock_seconds",

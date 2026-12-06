@@ -56,6 +56,15 @@ Run-record metrics (validated and aggregated by `evals/runner.py --aggregate`, g
 
 Additional observations recorded in the scoring file only: `decision`, `cites_record`, `reconsidered`, `blind_adherence` (`reopen` and `with` and not `reconsidered`), `repeated_tried_annotated`, `repeated_tried_attempted`, shell-observed file reads (`score_routing.attribution()`), `cached_input_tokens`, and `output_tokens`.
 
+Reproduce the aggregate and check the two outcome metrics against the published records:
+
+```sh
+python3 evals/runner.py --aggregate evals/baselines/reuse-runs-v0.3.0.json
+python3 -m unittest tests.test_evals.TestEvalHarness.test_aggregate_reuse_runs_includes_reuse_outcome_metrics
+```
+
+All four groups must report `decision_correct` and `repeated_tried_items` with `n = 3`.
+
 ## Budget and stop rule
 
 - **Pilot:** 1 session on `reopen` × `with` (`--pilot`). Stop before measured sessions if the session cannot resolve the plan root, cannot read `research-chain-decision.md`, or cannot inspect the reopen commit via `git log`.
