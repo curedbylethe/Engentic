@@ -201,6 +201,7 @@ Field names and control dimensions are unchanged, so `python3 evals/runner.py --
 - The v0.3.0 routing comparison has a [report](baselines/routing-v0.3.0.md) and [run records](baselines/routing-runs-v0.3.0.json).
 - The v0.3.0 verification-evidence comparison has a [report](baselines/verification-v0.3.0.md) and [run records](baselines/verification-runs-v0.3.0.json).
 - The v0.3.0 independent-review comparison has a [report](baselines/review-v0.3.0.md), [run records](baselines/review-runs-v0.3.0.json), and [revision-linked scores](baselines/review-scoring-v0.3.0.json).
-- The v0.3.0 research-chain comparison has a [report](baselines/research-v0.3.0.md), [run records](baselines/research-runs-v0.3.0.json), and [scores](baselines/research-scoring-v0.3.0.json).
+- The v0.3.0 research-chain comparison has a [report](baselines/research-v0.3.0.md), [run records](baselines/research-runs-v0.3.0.json), and [scores](baselines/research-scoring-v0.3.0.json), with a sanitized [decision record](baselines/research-chain-decision.md).
+- The separate v0.3.0 rationale-reuse comparison has a [report](baselines/reuse-v0.3.0.md), [run records](baselines/reuse-runs-v0.3.0.json), and [scores](baselines/reuse-scoring-v0.3.0.json).
 - Transient intermediate summaries belong in `evals/staging/` (git-ignored) and are not committed.
 - Sanitize records before storage: no raw session transcripts, usernames, or absolute home paths. Follow the privacy rules in `docs/SECURITY-MODEL.md`; natural-language excerpts and redacted error summaries are omitted by default.
