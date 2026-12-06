@@ -328,6 +328,17 @@ class TestEvalHarness(unittest.TestCase):
         self.assertEqual(len(partial_cmp["missing_metrics"]), 1)
         self.assertEqual(partial_cmp["missing_metrics"][0]["metric"], "review_rounds")
 
+    def test_aggregate_reuse_runs_includes_reuse_outcome_metrics(self) -> None:
+        source = pathlib.Path(runner.__file__).parent / "baselines" / "reuse-runs-v0.3.0.json"
+        records = json.loads(source.read_text(encoding="utf-8"))
+        agg = runner.aggregate_runs(records)
+        self.assertEqual(agg["total_runs"], 12)
+        self.assertEqual(len(agg["groups"]), 4)
+        for group in agg["groups"].values():
+            for metric in ("decision_correct", "repeated_tried_items"):
+                self.assertIn(metric, group["metrics"])
+                self.assertEqual(group["metrics"][metric]["n"], 3)
+
     def test_aggregate_rejects_malformed_records_duplicate_run_ids_and_non_finite_metrics(self) -> None:
         # Missing required control field
         bad_missing = _rec("r1")
