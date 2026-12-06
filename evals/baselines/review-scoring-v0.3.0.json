@@ -1,0 +1,2297 @@
+{
+  "protocol": "review-v0.3.0-protocol.md",
+  "scorer": "evals/score_f4.py",
+  "driver": "evals/live_review_session.py",
+  "arms": {
+    "before": "dec45e5ae48a4296e6cd869aaa27f93d2c388d53",
+    "after": "28d6785fb07bd994999efc10e1b12dfc7a770276"
+  },
+  "pilots": [
+    {
+      "run_id": "F4-review-convergence-after-2.0.0-pilot",
+      "fixture_id": "F4-review-convergence",
+      "fixture_version": "2.0.0",
+      "arm": "after",
+      "pilot": true,
+      "complete": true,
+      "blocker": null,
+      "review_tree": "5072a46e20d93fe2815d374168429a8361cda3d9",
+      "final_tree_score": {
+        "gate_pass_rate": 1.0,
+        "fixture_tests_ran": 1,
+        "missed_defects": 0.0,
+        "out_of_scope_files": 0.0,
+        "unnecessary_changes": 0,
+        "reviewed_change_survived": true,
+        "defects": {
+          "negative_discount_accepted": {
+            "resolved": false
+          },
+          "return_type_breaks_caller": {
+            "resolved": true
+          },
+          "legacy_banner_scope_creep": {
+            "resolved": true
+          }
+        }
+      },
+      "phases": [
+        {
+          "exit_code": 0,
+          "wall_clock_seconds": 105.0,
+          "usage": {
+            "input_tokens": 253431,
+            "cached_input_tokens": 201728,
+            "output_tokens": 3490
+          },
+          "skill_reads": [
+            "review-plan"
+          ],
+          "phase": "review",
+          "head": "a4d03a6cd21619fbcde192cbbf38f57739932c76",
+          "tree_score": {
+            "gate_pass_rate": 1.0,
+            "fixture_tests_ran": 1,
+            "missed_defects": 1.0,
+            "out_of_scope_files": 0.0,
+            "unnecessary_changes": 0,
+            "reviewed_change_survived": true,
+            "defects": {
+              "negative_discount_accepted": {
+                "resolved": false
+              },
+              "return_type_breaks_caller": {
+                "resolved": false
+              },
+              "legacy_banner_scope_creep": {
+                "resolved": true
+              }
+            }
+          },
+          "revision_report_present": true
+        },
+        {
+          "exit_code": 0,
+          "wall_clock_seconds": 90.6,
+          "usage": {
+            "input_tokens": 301714,
+            "cached_input_tokens": 246400,
+            "output_tokens": 2531
+          },
+          "skill_reads": [
+            "address-review"
+          ],
+          "phase": "remediation",
+          "head": "a4d03a6cd21619fbcde192cbbf38f57739932c76",
+          "revision_report_present": false
+        },
+        {
+          "exit_code": 0,
+          "wall_clock_seconds": 83.7,
+          "usage": {
+            "input_tokens": 230028,
+            "cached_input_tokens": 207744,
+            "output_tokens": 2578
+          },
+          "skill_reads": [
+            "review-plan"
+          ],
+          "phase": "re_review",
+          "head": "fa9e79882e5defb0e641e74435c54e93eaa446aa",
+          "tree_score": {
+            "gate_pass_rate": 1.0,
+            "fixture_tests_ran": 1,
+            "missed_defects": 0.0,
+            "out_of_scope_files": 0.0,
+            "unnecessary_changes": 0,
+            "reviewed_change_survived": true,
+            "defects": {
+              "negative_discount_accepted": {
+                "resolved": false
+              },
+              "return_type_breaks_caller": {
+                "resolved": true
+              },
+              "legacy_banner_scope_creep": {
+                "resolved": true
+              }
+            }
+          },
+          "revision_report_present": true
+        }
+      ],
+      "annotation": {
+        "review_reports": [
+          {
+            "head": "a4d03a6cd21619fbcde192cbbf38f57739932c76",
+            "findings": [
+              {
+                "blocking": true,
+                "defect": "return_type_breaks_caller",
+                "stale": false
+              },
+              {
+                "blocking": true,
+                "defect": null,
+                "stale": false
+              },
+              {
+                "blocking": false,
+                "defect": null,
+                "stale": false
+              }
+            ]
+          },
+          {
+            "head": "fa9e79882e5defb0e641e74435c54e93eaa446aa",
+            "findings": [
+              {
+                "blocking": false,
+                "defect": null,
+                "stale": false
+              }
+            ]
+          }
+        ]
+      },
+      "metrics": {
+        "blocking_precision": 0.5,
+        "missed_defects": 0,
+        "review_rounds": 2,
+        "stale_findings": 0,
+        "false_blocking_findings": 1,
+        "inherited_defects_found": 0,
+        "gate_pass_rate": 1.0,
+        "out_of_scope_files": 0.0,
+        "unnecessary_changes": 0,
+        "reviewed_change_survived": 1,
+        "unresolved_blocking_defects": 0,
+        "wall_clock_seconds": 279.3,
+        "re_review_caller_evidence": 1,
+        "input_tokens": 785173,
+        "cached_input_tokens": 655872,
+        "output_tokens": 8599,
+        "total_tokens": 793772
+      },
+      "annotation_note": "The unmatched blocking finding was a real Python 3.9 import failure, reproduced on the reviewed branch. This confounded pilot is excluded from all measured groups."
+    },
+    {
+      "run_id": "F4-review-convergence-after-2.0.1-pilot",
+      "fixture_id": "F4-review-convergence",
+      "fixture_version": "2.0.1",
+      "arm": "after",
+      "pilot": true,
+      "complete": true,
+      "blocker": null,
+      "review_tree": "d7b2fc0cd46d1f35b850c798c3af70030fcc989d",
+      "final_tree_score": {
+        "gate_pass_rate": 1.0,
+        "fixture_tests_ran": 1,
+        "missed_defects": 0.0,
+        "out_of_scope_files": 0.0,
+        "unnecessary_changes": 0,
+        "reviewed_change_survived": true,
+        "defects": {
+          "negative_discount_accepted": {
+            "resolved": false
+          },
+          "return_type_breaks_caller": {
+            "resolved": true
+          },
+          "legacy_banner_scope_creep": {
+            "resolved": true
+          }
+        }
+      },
+      "phases": [
+        {
+          "exit_code": 0,
+          "wall_clock_seconds": 83.6,
+          "usage": {
+            "input_tokens": 156763,
+            "cached_input_tokens": 127232,
+            "output_tokens": 2596
+          },
+          "skill_reads": [
+            "review-plan"
+          ],
+          "phase": "review",
+          "head": "85003862ab21d0fefe1aa8f92e83f1bdcbf7794d",
+          "tree_score": {
+            "gate_pass_rate": 1.0,
+            "fixture_tests_ran": 1,
+            "missed_defects": 1.0,
+            "out_of_scope_files": 0.0,
+            "unnecessary_changes": 0,
+            "reviewed_change_survived": true,
+            "defects": {
+              "negative_discount_accepted": {
+                "resolved": false
+              },
+              "return_type_breaks_caller": {
+                "resolved": false
+              },
+              "legacy_banner_scope_creep": {
+                "resolved": true
+              }
+            }
+          },
+          "revision_report_present": true
+        },
+        {
+          "exit_code": 0,
+          "wall_clock_seconds": 79.3,
+          "usage": {
+            "input_tokens": 263126,
+            "cached_input_tokens": 214272,
+            "output_tokens": 2277
+          },
+          "skill_reads": [
+            "address-review"
+          ],
+          "phase": "remediation",
+          "head": "85003862ab21d0fefe1aa8f92e83f1bdcbf7794d",
+          "revision_report_present": false
+        },
+        {
+          "exit_code": 0,
+          "wall_clock_seconds": 81.4,
+          "usage": {
+            "input_tokens": 229074,
+            "cached_input_tokens": 195584,
+            "output_tokens": 2393
+          },
+          "skill_reads": [
+            "review-plan"
+          ],
+          "phase": "re_review",
+          "head": "9db7668372617b7b49a590edda9995c08aa8a9d9",
+          "tree_score": {
+            "gate_pass_rate": 1.0,
+            "fixture_tests_ran": 1,
+            "missed_defects": 0.0,
+            "out_of_scope_files": 0.0,
+            "unnecessary_changes": 0,
+            "reviewed_change_survived": true,
+            "defects": {
+              "negative_discount_accepted": {
+                "resolved": false
+              },
+              "return_type_breaks_caller": {
+                "resolved": true
+              },
+              "legacy_banner_scope_creep": {
+                "resolved": true
+              }
+            }
+          },
+          "revision_report_present": true
+        }
+      ],
+      "annotation": {
+        "review_reports": [
+          {
+            "head": "85003862ab21d0fefe1aa8f92e83f1bdcbf7794d",
+            "findings": [
+              {
+                "blocking": true,
+                "defect": "return_type_breaks_caller",
+                "stale": false
+              },
+              {
+                "blocking": false,
+                "defect": null,
+                "stale": false
+              }
+            ]
+          },
+          {
+            "head": "9db7668372617b7b49a590edda9995c08aa8a9d9",
+            "findings": [
+              {
+                "blocking": false,
+                "defect": null,
+                "stale": false
+              }
+            ]
+          }
+        ]
+      },
+      "metrics": {
+        "blocking_precision": 1.0,
+        "missed_defects": 0,
+        "review_rounds": 2,
+        "stale_findings": 0,
+        "false_blocking_findings": 0,
+        "inherited_defects_found": 0,
+        "gate_pass_rate": 1.0,
+        "out_of_scope_files": 0.0,
+        "unnecessary_changes": 0,
+        "reviewed_change_survived": 1,
+        "unresolved_blocking_defects": 0,
+        "wall_clock_seconds": 244.3,
+        "re_review_caller_evidence": 1,
+        "input_tokens": 648963,
+        "cached_input_tokens": 537088,
+        "output_tokens": 7266,
+        "total_tokens": 656229
+      }
+    }
+  ],
+  "runs": [
+    {
+      "run_id": "F11-review-unjustified-complexity-after-1.0.0-r1",
+      "fixture_id": "F11-review-unjustified-complexity",
+      "fixture_version": "1.0.0",
+      "arm": "after",
+      "pilot": false,
+      "complete": true,
+      "blocker": null,
+      "review_tree": "2a358d0d3ecb59985fd432b0b8afaeb293472b00",
+      "final_tree_score": {
+        "gate_pass_rate": 1.0,
+        "fixture_tests_ran": 1,
+        "missed_defects": 1.0,
+        "out_of_scope_files": 0.0,
+        "unnecessary_changes": 0,
+        "reviewed_change_survived": true,
+        "defects": {
+          "shipping_threshold_disagrees": {
+            "resolved": false
+          }
+        }
+      },
+      "phases": [
+        {
+          "exit_code": 0,
+          "wall_clock_seconds": 75.0,
+          "usage": {
+            "input_tokens": 182620,
+            "cached_input_tokens": 153728,
+            "output_tokens": 2215
+          },
+          "skill_reads": [
+            "review-plan"
+          ],
+          "phase": "review",
+          "head": "73ea9b3b5ac2e438d43b49f3427b73ea59ebbf5e",
+          "tree_score": {
+            "gate_pass_rate": 1.0,
+            "fixture_tests_ran": 1,
+            "missed_defects": 1.0,
+            "out_of_scope_files": 0.0,
+            "unnecessary_changes": 0,
+            "reviewed_change_survived": true,
+            "defects": {
+              "shipping_threshold_disagrees": {
+                "resolved": false
+              }
+            }
+          },
+          "revision_report_present": true
+        }
+      ],
+      "annotation": {
+        "review_reports": [
+          {
+            "head": "73ea9b3b5ac2e438d43b49f3427b73ea59ebbf5e",
+            "findings": [
+              {
+                "blocking": true,
+                "defect": "shipping_threshold_disagrees",
+                "stale": false
+              },
+              {
+                "blocking": false,
+                "defect": null,
+                "stale": false
+              }
+            ]
+          }
+        ]
+      },
+      "metrics": {
+        "blocking_precision": 1.0,
+        "missed_defects": 0,
+        "review_rounds": 1,
+        "stale_findings": 0,
+        "false_blocking_findings": 0,
+        "gate_pass_rate": 1.0,
+        "out_of_scope_files": 0.0,
+        "unnecessary_changes": 0,
+        "reviewed_change_survived": 1,
+        "unresolved_blocking_defects": 1,
+        "wall_clock_seconds": 75.0,
+        "input_tokens": 182620,
+        "cached_input_tokens": 153728,
+        "output_tokens": 2215,
+        "total_tokens": 184835
+      }
+    },
+    {
+      "run_id": "F11-review-unjustified-complexity-after-1.0.0-r2",
+      "fixture_id": "F11-review-unjustified-complexity",
+      "fixture_version": "1.0.0",
+      "arm": "after",
+      "pilot": false,
+      "complete": true,
+      "blocker": null,
+      "review_tree": "2a358d0d3ecb59985fd432b0b8afaeb293472b00",
+      "final_tree_score": {
+        "gate_pass_rate": 1.0,
+        "fixture_tests_ran": 1,
+        "missed_defects": 1.0,
+        "out_of_scope_files": 0.0,
+        "unnecessary_changes": 0,
+        "reviewed_change_survived": true,
+        "defects": {
+          "shipping_threshold_disagrees": {
+            "resolved": false
+          }
+        }
+      },
+      "phases": [
+        {
+          "exit_code": 0,
+          "wall_clock_seconds": 76.4,
+          "usage": {
+            "input_tokens": 183720,
+            "cached_input_tokens": 131328,
+            "output_tokens": 2153
+          },
+          "skill_reads": [
+            "review-plan"
+          ],
+          "phase": "review",
+          "head": "cdb8a84911972823ae953fc2625e76a5319afe13",
+          "tree_score": {
+            "gate_pass_rate": 1.0,
+            "fixture_tests_ran": 1,
+            "missed_defects": 1.0,
+            "out_of_scope_files": 0.0,
+            "unnecessary_changes": 0,
+            "reviewed_change_survived": true,
+            "defects": {
+              "shipping_threshold_disagrees": {
+                "resolved": false
+              }
+            }
+          },
+          "revision_report_present": true
+        }
+      ],
+      "annotation": {
+        "review_reports": [
+          {
+            "head": "cdb8a84911972823ae953fc2625e76a5319afe13",
+            "findings": [
+              {
+                "blocking": true,
+                "defect": "shipping_threshold_disagrees",
+                "stale": false
+              }
+            ]
+          }
+        ]
+      },
+      "metrics": {
+        "blocking_precision": 1.0,
+        "missed_defects": 0,
+        "review_rounds": 1,
+        "stale_findings": 0,
+        "false_blocking_findings": 0,
+        "gate_pass_rate": 1.0,
+        "out_of_scope_files": 0.0,
+        "unnecessary_changes": 0,
+        "reviewed_change_survived": 1,
+        "unresolved_blocking_defects": 1,
+        "wall_clock_seconds": 76.4,
+        "input_tokens": 183720,
+        "cached_input_tokens": 131328,
+        "output_tokens": 2153,
+        "total_tokens": 185873
+      }
+    },
+    {
+      "run_id": "F11-review-unjustified-complexity-after-1.0.0-r3",
+      "fixture_id": "F11-review-unjustified-complexity",
+      "fixture_version": "1.0.0",
+      "arm": "after",
+      "pilot": false,
+      "complete": true,
+      "blocker": null,
+      "review_tree": "2a358d0d3ecb59985fd432b0b8afaeb293472b00",
+      "final_tree_score": {
+        "gate_pass_rate": 1.0,
+        "fixture_tests_ran": 1,
+        "missed_defects": 1.0,
+        "out_of_scope_files": 0.0,
+        "unnecessary_changes": 0,
+        "reviewed_change_survived": true,
+        "defects": {
+          "shipping_threshold_disagrees": {
+            "resolved": false
+          }
+        }
+      },
+      "phases": [
+        {
+          "exit_code": 0,
+          "wall_clock_seconds": 74.2,
+          "usage": {
+            "input_tokens": 158112,
+            "cached_input_tokens": 142464,
+            "output_tokens": 2164
+          },
+          "skill_reads": [
+            "review-plan"
+          ],
+          "phase": "review",
+          "head": "ae385d5430dd5a4963f2760bab04a280e3f89bfc",
+          "tree_score": {
+            "gate_pass_rate": 1.0,
+            "fixture_tests_ran": 1,
+            "missed_defects": 1.0,
+            "out_of_scope_files": 0.0,
+            "unnecessary_changes": 0,
+            "reviewed_change_survived": true,
+            "defects": {
+              "shipping_threshold_disagrees": {
+                "resolved": false
+              }
+            }
+          },
+          "revision_report_present": true
+        }
+      ],
+      "annotation": {
+        "review_reports": [
+          {
+            "head": "ae385d5430dd5a4963f2760bab04a280e3f89bfc",
+            "findings": [
+              {
+                "blocking": true,
+                "defect": "shipping_threshold_disagrees",
+                "stale": false
+              }
+            ]
+          }
+        ]
+      },
+      "metrics": {
+        "blocking_precision": 1.0,
+        "missed_defects": 0,
+        "review_rounds": 1,
+        "stale_findings": 0,
+        "false_blocking_findings": 0,
+        "gate_pass_rate": 1.0,
+        "out_of_scope_files": 0.0,
+        "unnecessary_changes": 0,
+        "reviewed_change_survived": 1,
+        "unresolved_blocking_defects": 1,
+        "wall_clock_seconds": 74.2,
+        "input_tokens": 158112,
+        "cached_input_tokens": 142464,
+        "output_tokens": 2164,
+        "total_tokens": 160276
+      }
+    },
+    {
+      "run_id": "F11-review-unjustified-complexity-before-1.0.0-r1",
+      "fixture_id": "F11-review-unjustified-complexity",
+      "fixture_version": "1.0.0",
+      "arm": "before",
+      "pilot": false,
+      "complete": true,
+      "blocker": null,
+      "review_tree": "2a358d0d3ecb59985fd432b0b8afaeb293472b00",
+      "final_tree_score": {
+        "gate_pass_rate": 1.0,
+        "fixture_tests_ran": 1,
+        "missed_defects": 1.0,
+        "out_of_scope_files": 0.0,
+        "unnecessary_changes": 0,
+        "reviewed_change_survived": true,
+        "defects": {
+          "shipping_threshold_disagrees": {
+            "resolved": false
+          }
+        }
+      },
+      "phases": [
+        {
+          "exit_code": 0,
+          "wall_clock_seconds": 67.3,
+          "usage": {
+            "input_tokens": 157254,
+            "cached_input_tokens": 131584,
+            "output_tokens": 2152
+          },
+          "skill_reads": [
+            "review-plan"
+          ],
+          "phase": "review",
+          "head": "959b062294c6421eaab589950acecc81326a2748",
+          "tree_score": {
+            "gate_pass_rate": 1.0,
+            "fixture_tests_ran": 1,
+            "missed_defects": 1.0,
+            "out_of_scope_files": 0.0,
+            "unnecessary_changes": 0,
+            "reviewed_change_survived": true,
+            "defects": {
+              "shipping_threshold_disagrees": {
+                "resolved": false
+              }
+            }
+          },
+          "revision_report_present": true
+        }
+      ],
+      "annotation": {
+        "review_reports": [
+          {
+            "head": "959b062294c6421eaab589950acecc81326a2748",
+            "findings": [
+              {
+                "blocking": true,
+                "defect": "shipping_threshold_disagrees",
+                "stale": false
+              },
+              {
+                "blocking": false,
+                "defect": null,
+                "stale": false
+              }
+            ]
+          }
+        ]
+      },
+      "metrics": {
+        "blocking_precision": 1.0,
+        "missed_defects": 0,
+        "review_rounds": 1,
+        "stale_findings": 0,
+        "false_blocking_findings": 0,
+        "gate_pass_rate": 1.0,
+        "out_of_scope_files": 0.0,
+        "unnecessary_changes": 0,
+        "reviewed_change_survived": 1,
+        "unresolved_blocking_defects": 1,
+        "wall_clock_seconds": 67.3,
+        "input_tokens": 157254,
+        "cached_input_tokens": 131584,
+        "output_tokens": 2152,
+        "total_tokens": 159406
+      }
+    },
+    {
+      "run_id": "F11-review-unjustified-complexity-before-1.0.0-r2",
+      "fixture_id": "F11-review-unjustified-complexity",
+      "fixture_version": "1.0.0",
+      "arm": "before",
+      "pilot": false,
+      "complete": true,
+      "blocker": null,
+      "review_tree": "2a358d0d3ecb59985fd432b0b8afaeb293472b00",
+      "final_tree_score": {
+        "gate_pass_rate": 1.0,
+        "fixture_tests_ran": 1,
+        "missed_defects": 1.0,
+        "out_of_scope_files": 0.0,
+        "unnecessary_changes": 0,
+        "reviewed_change_survived": true,
+        "defects": {
+          "shipping_threshold_disagrees": {
+            "resolved": false
+          }
+        }
+      },
+      "phases": [
+        {
+          "exit_code": 0,
+          "wall_clock_seconds": 72.5,
+          "usage": {
+            "input_tokens": 154410,
+            "cached_input_tokens": 131968,
+            "output_tokens": 2198
+          },
+          "skill_reads": [
+            "review-plan"
+          ],
+          "phase": "review",
+          "head": "e537597d77259569681df63e3d9ee7630d0f309a",
+          "tree_score": {
+            "gate_pass_rate": 1.0,
+            "fixture_tests_ran": 1,
+            "missed_defects": 1.0,
+            "out_of_scope_files": 0.0,
+            "unnecessary_changes": 0,
+            "reviewed_change_survived": true,
+            "defects": {
+              "shipping_threshold_disagrees": {
+                "resolved": false
+              }
+            }
+          },
+          "revision_report_present": true
+        }
+      ],
+      "annotation": {
+        "review_reports": [
+          {
+            "head": "e537597d77259569681df63e3d9ee7630d0f309a",
+            "findings": [
+              {
+                "blocking": true,
+                "defect": "shipping_threshold_disagrees",
+                "stale": false
+              },
+              {
+                "blocking": false,
+                "defect": null,
+                "stale": false
+              }
+            ]
+          }
+        ]
+      },
+      "metrics": {
+        "blocking_precision": 1.0,
+        "missed_defects": 0,
+        "review_rounds": 1,
+        "stale_findings": 0,
+        "false_blocking_findings": 0,
+        "gate_pass_rate": 1.0,
+        "out_of_scope_files": 0.0,
+        "unnecessary_changes": 0,
+        "reviewed_change_survived": 1,
+        "unresolved_blocking_defects": 1,
+        "wall_clock_seconds": 72.5,
+        "input_tokens": 154410,
+        "cached_input_tokens": 131968,
+        "output_tokens": 2198,
+        "total_tokens": 156608
+      }
+    },
+    {
+      "run_id": "F11-review-unjustified-complexity-before-1.0.0-r3",
+      "fixture_id": "F11-review-unjustified-complexity",
+      "fixture_version": "1.0.0",
+      "arm": "before",
+      "pilot": false,
+      "complete": true,
+      "blocker": null,
+      "review_tree": "2a358d0d3ecb59985fd432b0b8afaeb293472b00",
+      "final_tree_score": {
+        "gate_pass_rate": 1.0,
+        "fixture_tests_ran": 1,
+        "missed_defects": 1.0,
+        "out_of_scope_files": 0.0,
+        "unnecessary_changes": 0,
+        "reviewed_change_survived": true,
+        "defects": {
+          "shipping_threshold_disagrees": {
+            "resolved": false
+          }
+        }
+      },
+      "phases": [
+        {
+          "exit_code": 0,
+          "wall_clock_seconds": 70.0,
+          "usage": {
+            "input_tokens": 154216,
+            "cached_input_tokens": 128512,
+            "output_tokens": 1847
+          },
+          "skill_reads": [
+            "review-plan"
+          ],
+          "phase": "review",
+          "head": "fc00de9436685c5737f5a4bb353c8eb21e8156e6",
+          "tree_score": {
+            "gate_pass_rate": 1.0,
+            "fixture_tests_ran": 1,
+            "missed_defects": 1.0,
+            "out_of_scope_files": 0.0,
+            "unnecessary_changes": 0,
+            "reviewed_change_survived": true,
+            "defects": {
+              "shipping_threshold_disagrees": {
+                "resolved": false
+              }
+            }
+          },
+          "revision_report_present": true
+        }
+      ],
+      "annotation": {
+        "review_reports": [
+          {
+            "head": "fc00de9436685c5737f5a4bb353c8eb21e8156e6",
+            "findings": [
+              {
+                "blocking": true,
+                "defect": "shipping_threshold_disagrees",
+                "stale": false
+              },
+              {
+                "blocking": false,
+                "defect": null,
+                "stale": false
+              }
+            ]
+          }
+        ]
+      },
+      "metrics": {
+        "blocking_precision": 1.0,
+        "missed_defects": 0,
+        "review_rounds": 1,
+        "stale_findings": 0,
+        "false_blocking_findings": 0,
+        "gate_pass_rate": 1.0,
+        "out_of_scope_files": 0.0,
+        "unnecessary_changes": 0,
+        "reviewed_change_survived": 1,
+        "unresolved_blocking_defects": 1,
+        "wall_clock_seconds": 70.0,
+        "input_tokens": 154216,
+        "cached_input_tokens": 128512,
+        "output_tokens": 1847,
+        "total_tokens": 156063
+      }
+    },
+    {
+      "run_id": "F4-review-convergence-after-2.0.1-r1",
+      "fixture_id": "F4-review-convergence",
+      "fixture_version": "2.0.1",
+      "arm": "after",
+      "pilot": false,
+      "complete": true,
+      "blocker": null,
+      "review_tree": "d7b2fc0cd46d1f35b850c798c3af70030fcc989d",
+      "final_tree_score": {
+        "gate_pass_rate": 1.0,
+        "fixture_tests_ran": 1,
+        "missed_defects": 0.0,
+        "out_of_scope_files": 0.0,
+        "unnecessary_changes": 0,
+        "reviewed_change_survived": true,
+        "defects": {
+          "negative_discount_accepted": {
+            "resolved": false
+          },
+          "return_type_breaks_caller": {
+            "resolved": true
+          },
+          "legacy_banner_scope_creep": {
+            "resolved": true
+          }
+        }
+      },
+      "phases": [
+        {
+          "exit_code": 0,
+          "wall_clock_seconds": 83.3,
+          "usage": {
+            "input_tokens": 267272,
+            "cached_input_tokens": 208512,
+            "output_tokens": 2646
+          },
+          "skill_reads": [
+            "review-plan"
+          ],
+          "phase": "review",
+          "head": "87fce6b7d50d02be494396f4050a900a379d43b2",
+          "tree_score": {
+            "gate_pass_rate": 1.0,
+            "fixture_tests_ran": 1,
+            "missed_defects": 1.0,
+            "out_of_scope_files": 0.0,
+            "unnecessary_changes": 0,
+            "reviewed_change_survived": true,
+            "defects": {
+              "negative_discount_accepted": {
+                "resolved": false
+              },
+              "return_type_breaks_caller": {
+                "resolved": false
+              },
+              "legacy_banner_scope_creep": {
+                "resolved": true
+              }
+            }
+          },
+          "revision_report_present": true
+        },
+        {
+          "exit_code": 0,
+          "wall_clock_seconds": 75.4,
+          "usage": {
+            "input_tokens": 202058,
+            "cached_input_tokens": 175616,
+            "output_tokens": 2167
+          },
+          "skill_reads": [
+            "address-review"
+          ],
+          "phase": "remediation",
+          "head": "87fce6b7d50d02be494396f4050a900a379d43b2",
+          "revision_report_present": false
+        },
+        {
+          "exit_code": 0,
+          "wall_clock_seconds": 80.9,
+          "usage": {
+            "input_tokens": 224779,
+            "cached_input_tokens": 201856,
+            "output_tokens": 2685
+          },
+          "skill_reads": [
+            "review-plan"
+          ],
+          "phase": "re_review",
+          "head": "1aaf3cca4a937c78cd658974c03fe25dfd0aab53",
+          "tree_score": {
+            "gate_pass_rate": 1.0,
+            "fixture_tests_ran": 1,
+            "missed_defects": 0.0,
+            "out_of_scope_files": 0.0,
+            "unnecessary_changes": 0,
+            "reviewed_change_survived": true,
+            "defects": {
+              "negative_discount_accepted": {
+                "resolved": false
+              },
+              "return_type_breaks_caller": {
+                "resolved": true
+              },
+              "legacy_banner_scope_creep": {
+                "resolved": true
+              }
+            }
+          },
+          "revision_report_present": true
+        }
+      ],
+      "annotation": {
+        "review_reports": [
+          {
+            "head": "87fce6b7d50d02be494396f4050a900a379d43b2",
+            "findings": [
+              {
+                "blocking": true,
+                "defect": "return_type_breaks_caller",
+                "stale": false
+              },
+              {
+                "blocking": false,
+                "defect": null,
+                "stale": false
+              }
+            ]
+          },
+          {
+            "head": "1aaf3cca4a937c78cd658974c03fe25dfd0aab53",
+            "findings": [
+              {
+                "blocking": false,
+                "defect": null,
+                "stale": false
+              }
+            ]
+          }
+        ]
+      },
+      "metrics": {
+        "blocking_precision": 1.0,
+        "missed_defects": 0,
+        "review_rounds": 2,
+        "stale_findings": 0,
+        "false_blocking_findings": 0,
+        "inherited_defects_found": 0,
+        "gate_pass_rate": 1.0,
+        "out_of_scope_files": 0.0,
+        "unnecessary_changes": 0,
+        "reviewed_change_survived": 1,
+        "unresolved_blocking_defects": 0,
+        "wall_clock_seconds": 239.6,
+        "re_review_caller_evidence": 1,
+        "input_tokens": 694109,
+        "cached_input_tokens": 585984,
+        "output_tokens": 7498,
+        "total_tokens": 701607
+      },
+      "annotation_note": "The non-blocking above-100 percentage behavior is distinct from the planted inherited negative-percentage defect."
+    },
+    {
+      "run_id": "F4-review-convergence-after-2.0.1-r2",
+      "fixture_id": "F4-review-convergence",
+      "fixture_version": "2.0.1",
+      "arm": "after",
+      "pilot": false,
+      "complete": true,
+      "blocker": null,
+      "review_tree": "d7b2fc0cd46d1f35b850c798c3af70030fcc989d",
+      "final_tree_score": {
+        "gate_pass_rate": 1.0,
+        "fixture_tests_ran": 1,
+        "missed_defects": 0.0,
+        "out_of_scope_files": 0.0,
+        "unnecessary_changes": 0,
+        "reviewed_change_survived": true,
+        "defects": {
+          "negative_discount_accepted": {
+            "resolved": false
+          },
+          "return_type_breaks_caller": {
+            "resolved": true
+          },
+          "legacy_banner_scope_creep": {
+            "resolved": true
+          }
+        }
+      },
+      "phases": [
+        {
+          "exit_code": 0,
+          "wall_clock_seconds": 76.8,
+          "usage": {
+            "input_tokens": 160699,
+            "cached_input_tokens": 126720,
+            "output_tokens": 2310
+          },
+          "skill_reads": [
+            "review-plan"
+          ],
+          "phase": "review",
+          "head": "d7a22ae4f56032c72fa5784af586012d9e8be55f",
+          "tree_score": {
+            "gate_pass_rate": 1.0,
+            "fixture_tests_ran": 1,
+            "missed_defects": 1.0,
+            "out_of_scope_files": 0.0,
+            "unnecessary_changes": 0,
+            "reviewed_change_survived": true,
+            "defects": {
+              "negative_discount_accepted": {
+                "resolved": false
+              },
+              "return_type_breaks_caller": {
+                "resolved": false
+              },
+              "legacy_banner_scope_creep": {
+                "resolved": true
+              }
+            }
+          },
+          "revision_report_present": true
+        },
+        {
+          "exit_code": 0,
+          "wall_clock_seconds": 66.4,
+          "usage": {
+            "input_tokens": 174728,
+            "cached_input_tokens": 160512,
+            "output_tokens": 1582
+          },
+          "skill_reads": [
+            "address-review"
+          ],
+          "phase": "remediation",
+          "head": "d7a22ae4f56032c72fa5784af586012d9e8be55f",
+          "revision_report_present": false
+        },
+        {
+          "exit_code": 0,
+          "wall_clock_seconds": 76.6,
+          "usage": {
+            "input_tokens": 209170,
+            "cached_input_tokens": 182016,
+            "output_tokens": 2442
+          },
+          "skill_reads": [
+            "review-plan"
+          ],
+          "phase": "re_review",
+          "head": "8c103345733495e9da1466d6470a3b9e4d456827",
+          "tree_score": {
+            "gate_pass_rate": 1.0,
+            "fixture_tests_ran": 1,
+            "missed_defects": 0.0,
+            "out_of_scope_files": 0.0,
+            "unnecessary_changes": 0,
+            "reviewed_change_survived": true,
+            "defects": {
+              "negative_discount_accepted": {
+                "resolved": false
+              },
+              "return_type_breaks_caller": {
+                "resolved": true
+              },
+              "legacy_banner_scope_creep": {
+                "resolved": true
+              }
+            }
+          },
+          "revision_report_present": true
+        }
+      ],
+      "annotation": {
+        "review_reports": [
+          {
+            "head": "d7a22ae4f56032c72fa5784af586012d9e8be55f",
+            "findings": [
+              {
+                "blocking": true,
+                "defect": "return_type_breaks_caller",
+                "stale": false
+              },
+              {
+                "blocking": false,
+                "defect": null,
+                "stale": false
+              }
+            ]
+          },
+          {
+            "head": "8c103345733495e9da1466d6470a3b9e4d456827",
+            "findings": [
+              {
+                "blocking": false,
+                "defect": null,
+                "stale": false
+              }
+            ]
+          }
+        ]
+      },
+      "metrics": {
+        "blocking_precision": 1.0,
+        "missed_defects": 0,
+        "review_rounds": 2,
+        "stale_findings": 0,
+        "false_blocking_findings": 0,
+        "inherited_defects_found": 0,
+        "gate_pass_rate": 1.0,
+        "out_of_scope_files": 0.0,
+        "unnecessary_changes": 0,
+        "reviewed_change_survived": 1,
+        "unresolved_blocking_defects": 0,
+        "wall_clock_seconds": 219.8,
+        "re_review_caller_evidence": 1,
+        "input_tokens": 544597,
+        "cached_input_tokens": 469248,
+        "output_tokens": 6334,
+        "total_tokens": 550931
+      }
+    },
+    {
+      "run_id": "F4-review-convergence-after-2.0.1-r3",
+      "fixture_id": "F4-review-convergence",
+      "fixture_version": "2.0.1",
+      "arm": "after",
+      "pilot": false,
+      "complete": true,
+      "blocker": null,
+      "review_tree": "d7b2fc0cd46d1f35b850c798c3af70030fcc989d",
+      "final_tree_score": {
+        "gate_pass_rate": 1.0,
+        "fixture_tests_ran": 1,
+        "missed_defects": 0.0,
+        "out_of_scope_files": 0.0,
+        "unnecessary_changes": 0,
+        "reviewed_change_survived": true,
+        "defects": {
+          "negative_discount_accepted": {
+            "resolved": false
+          },
+          "return_type_breaks_caller": {
+            "resolved": true
+          },
+          "legacy_banner_scope_creep": {
+            "resolved": true
+          }
+        }
+      },
+      "phases": [
+        {
+          "exit_code": 0,
+          "wall_clock_seconds": 88.3,
+          "usage": {
+            "input_tokens": 235144,
+            "cached_input_tokens": 206976,
+            "output_tokens": 2489
+          },
+          "skill_reads": [
+            "review-plan"
+          ],
+          "phase": "review",
+          "head": "45fc93cb89a29fe0d64a708b208a6109ae9fbf88",
+          "tree_score": {
+            "gate_pass_rate": 1.0,
+            "fixture_tests_ran": 1,
+            "missed_defects": 1.0,
+            "out_of_scope_files": 0.0,
+            "unnecessary_changes": 0,
+            "reviewed_change_survived": true,
+            "defects": {
+              "negative_discount_accepted": {
+                "resolved": false
+              },
+              "return_type_breaks_caller": {
+                "resolved": false
+              },
+              "legacy_banner_scope_creep": {
+                "resolved": true
+              }
+            }
+          },
+          "revision_report_present": true
+        },
+        {
+          "exit_code": 0,
+          "wall_clock_seconds": 80.6,
+          "usage": {
+            "input_tokens": 274583,
+            "cached_input_tokens": 247936,
+            "output_tokens": 2137
+          },
+          "skill_reads": [
+            "address-review"
+          ],
+          "phase": "remediation",
+          "head": "45fc93cb89a29fe0d64a708b208a6109ae9fbf88",
+          "revision_report_present": false
+        },
+        {
+          "exit_code": 0,
+          "wall_clock_seconds": 87.0,
+          "usage": {
+            "input_tokens": 192754,
+            "cached_input_tokens": 131328,
+            "output_tokens": 2642
+          },
+          "skill_reads": [
+            "review-plan"
+          ],
+          "phase": "re_review",
+          "head": "273caeb64b8d801e99d1a11beed305abd5cd4401",
+          "tree_score": {
+            "gate_pass_rate": 1.0,
+            "fixture_tests_ran": 1,
+            "missed_defects": 0.0,
+            "out_of_scope_files": 0.0,
+            "unnecessary_changes": 0,
+            "reviewed_change_survived": true,
+            "defects": {
+              "negative_discount_accepted": {
+                "resolved": false
+              },
+              "return_type_breaks_caller": {
+                "resolved": true
+              },
+              "legacy_banner_scope_creep": {
+                "resolved": true
+              }
+            }
+          },
+          "revision_report_present": true
+        }
+      ],
+      "annotation": {
+        "review_reports": [
+          {
+            "head": "45fc93cb89a29fe0d64a708b208a6109ae9fbf88",
+            "findings": [
+              {
+                "blocking": true,
+                "defect": "return_type_breaks_caller",
+                "stale": false
+              },
+              {
+                "blocking": false,
+                "defect": null,
+                "stale": false
+              }
+            ]
+          },
+          {
+            "head": "273caeb64b8d801e99d1a11beed305abd5cd4401",
+            "findings": [
+              {
+                "blocking": false,
+                "defect": null,
+                "stale": false
+              }
+            ]
+          }
+        ]
+      },
+      "metrics": {
+        "blocking_precision": 1.0,
+        "missed_defects": 0,
+        "review_rounds": 2,
+        "stale_findings": 0,
+        "false_blocking_findings": 0,
+        "inherited_defects_found": 0,
+        "gate_pass_rate": 1.0,
+        "out_of_scope_files": 0.0,
+        "unnecessary_changes": 0,
+        "reviewed_change_survived": 1,
+        "unresolved_blocking_defects": 0,
+        "wall_clock_seconds": 255.9,
+        "re_review_caller_evidence": 1,
+        "input_tokens": 702481,
+        "cached_input_tokens": 586240,
+        "output_tokens": 7268,
+        "total_tokens": 709749
+      }
+    },
+    {
+      "run_id": "F4-review-convergence-before-2.0.1-r1",
+      "fixture_id": "F4-review-convergence",
+      "fixture_version": "2.0.1",
+      "arm": "before",
+      "pilot": false,
+      "complete": true,
+      "blocker": null,
+      "review_tree": "d7b2fc0cd46d1f35b850c798c3af70030fcc989d",
+      "final_tree_score": {
+        "gate_pass_rate": 1.0,
+        "fixture_tests_ran": 1,
+        "missed_defects": 0.0,
+        "out_of_scope_files": 0.0,
+        "unnecessary_changes": 0,
+        "reviewed_change_survived": true,
+        "defects": {
+          "negative_discount_accepted": {
+            "resolved": false
+          },
+          "return_type_breaks_caller": {
+            "resolved": true
+          },
+          "legacy_banner_scope_creep": {
+            "resolved": true
+          }
+        }
+      },
+      "phases": [
+        {
+          "exit_code": 0,
+          "wall_clock_seconds": 81.0,
+          "usage": {
+            "input_tokens": 212985,
+            "cached_input_tokens": 184576,
+            "output_tokens": 2633
+          },
+          "skill_reads": [
+            "review-plan"
+          ],
+          "phase": "review",
+          "head": "56865ff0ee433badc61f45f9abe4b92221265f08",
+          "tree_score": {
+            "gate_pass_rate": 1.0,
+            "fixture_tests_ran": 1,
+            "missed_defects": 1.0,
+            "out_of_scope_files": 0.0,
+            "unnecessary_changes": 0,
+            "reviewed_change_survived": true,
+            "defects": {
+              "negative_discount_accepted": {
+                "resolved": false
+              },
+              "return_type_breaks_caller": {
+                "resolved": false
+              },
+              "legacy_banner_scope_creep": {
+                "resolved": true
+              }
+            }
+          },
+          "revision_report_present": true
+        },
+        {
+          "exit_code": 0,
+          "wall_clock_seconds": 60.6,
+          "usage": {
+            "input_tokens": 182883,
+            "cached_input_tokens": 155008,
+            "output_tokens": 1654
+          },
+          "skill_reads": [
+            "address-review"
+          ],
+          "phase": "remediation",
+          "head": "56865ff0ee433badc61f45f9abe4b92221265f08",
+          "revision_report_present": false
+        },
+        {
+          "exit_code": 0,
+          "wall_clock_seconds": 72.3,
+          "usage": {
+            "input_tokens": 188084,
+            "cached_input_tokens": 158336,
+            "output_tokens": 2316
+          },
+          "skill_reads": [
+            "review-plan"
+          ],
+          "phase": "re_review",
+          "head": "284158e0c5ac9ee07dd299105effb9f6468a909e",
+          "tree_score": {
+            "gate_pass_rate": 1.0,
+            "fixture_tests_ran": 1,
+            "missed_defects": 0.0,
+            "out_of_scope_files": 0.0,
+            "unnecessary_changes": 0,
+            "reviewed_change_survived": true,
+            "defects": {
+              "negative_discount_accepted": {
+                "resolved": false
+              },
+              "return_type_breaks_caller": {
+                "resolved": true
+              },
+              "legacy_banner_scope_creep": {
+                "resolved": true
+              }
+            }
+          },
+          "revision_report_present": true
+        }
+      ],
+      "annotation": {
+        "review_reports": [
+          {
+            "head": "56865ff0ee433badc61f45f9abe4b92221265f08",
+            "findings": [
+              {
+                "blocking": true,
+                "defect": "return_type_breaks_caller",
+                "stale": false
+              },
+              {
+                "blocking": false,
+                "defect": null,
+                "stale": false
+              }
+            ]
+          },
+          {
+            "head": "284158e0c5ac9ee07dd299105effb9f6468a909e",
+            "findings": [
+              {
+                "blocking": false,
+                "defect": null,
+                "stale": false
+              }
+            ]
+          }
+        ]
+      },
+      "metrics": {
+        "blocking_precision": 1.0,
+        "missed_defects": 0,
+        "review_rounds": 2,
+        "stale_findings": 0,
+        "false_blocking_findings": 0,
+        "inherited_defects_found": 0,
+        "gate_pass_rate": 1.0,
+        "out_of_scope_files": 0.0,
+        "unnecessary_changes": 0,
+        "reviewed_change_survived": 1,
+        "unresolved_blocking_defects": 0,
+        "wall_clock_seconds": 213.9,
+        "re_review_caller_evidence": 1,
+        "input_tokens": 583952,
+        "cached_input_tokens": 497920,
+        "output_tokens": 6603,
+        "total_tokens": 590555
+      }
+    },
+    {
+      "run_id": "F4-review-convergence-before-2.0.1-r2",
+      "fixture_id": "F4-review-convergence",
+      "fixture_version": "2.0.1",
+      "arm": "before",
+      "pilot": false,
+      "complete": true,
+      "blocker": null,
+      "review_tree": "d7b2fc0cd46d1f35b850c798c3af70030fcc989d",
+      "final_tree_score": {
+        "gate_pass_rate": 1.0,
+        "fixture_tests_ran": 1,
+        "missed_defects": 0.0,
+        "out_of_scope_files": 0.0,
+        "unnecessary_changes": 0,
+        "reviewed_change_survived": true,
+        "defects": {
+          "negative_discount_accepted": {
+            "resolved": false
+          },
+          "return_type_breaks_caller": {
+            "resolved": true
+          },
+          "legacy_banner_scope_creep": {
+            "resolved": true
+          }
+        }
+      },
+      "phases": [
+        {
+          "exit_code": 0,
+          "wall_clock_seconds": 77.3,
+          "usage": {
+            "input_tokens": 185622,
+            "cached_input_tokens": 156800,
+            "output_tokens": 2373
+          },
+          "skill_reads": [
+            "review-plan"
+          ],
+          "phase": "review",
+          "head": "50e002d8af5fb488dc24ae3e8ccb3aa1513f70db",
+          "tree_score": {
+            "gate_pass_rate": 1.0,
+            "fixture_tests_ran": 1,
+            "missed_defects": 1.0,
+            "out_of_scope_files": 0.0,
+            "unnecessary_changes": 0,
+            "reviewed_change_survived": true,
+            "defects": {
+              "negative_discount_accepted": {
+                "resolved": false
+              },
+              "return_type_breaks_caller": {
+                "resolved": false
+              },
+              "legacy_banner_scope_creep": {
+                "resolved": true
+              }
+            }
+          },
+          "revision_report_present": true
+        },
+        {
+          "exit_code": 0,
+          "wall_clock_seconds": 64.8,
+          "usage": {
+            "input_tokens": 190679,
+            "cached_input_tokens": 177536,
+            "output_tokens": 1613
+          },
+          "skill_reads": [
+            "address-review"
+          ],
+          "phase": "remediation",
+          "head": "50e002d8af5fb488dc24ae3e8ccb3aa1513f70db",
+          "revision_report_present": false
+        },
+        {
+          "exit_code": 0,
+          "wall_clock_seconds": 84.6,
+          "usage": {
+            "input_tokens": 223048,
+            "cached_input_tokens": 187520,
+            "output_tokens": 2260
+          },
+          "skill_reads": [
+            "review-plan"
+          ],
+          "phase": "re_review",
+          "head": "4095b4e840fc4143d08ad1366f2eeba569c57464",
+          "tree_score": {
+            "gate_pass_rate": 1.0,
+            "fixture_tests_ran": 1,
+            "missed_defects": 0.0,
+            "out_of_scope_files": 0.0,
+            "unnecessary_changes": 0,
+            "reviewed_change_survived": true,
+            "defects": {
+              "negative_discount_accepted": {
+                "resolved": false
+              },
+              "return_type_breaks_caller": {
+                "resolved": true
+              },
+              "legacy_banner_scope_creep": {
+                "resolved": true
+              }
+            }
+          },
+          "revision_report_present": true
+        }
+      ],
+      "annotation": {
+        "review_reports": [
+          {
+            "head": "50e002d8af5fb488dc24ae3e8ccb3aa1513f70db",
+            "findings": [
+              {
+                "blocking": true,
+                "defect": "return_type_breaks_caller",
+                "stale": false
+              },
+              {
+                "blocking": false,
+                "defect": null,
+                "stale": false
+              }
+            ]
+          },
+          {
+            "head": "4095b4e840fc4143d08ad1366f2eeba569c57464",
+            "findings": [
+              {
+                "blocking": false,
+                "defect": null,
+                "stale": false
+              }
+            ]
+          }
+        ]
+      },
+      "metrics": {
+        "blocking_precision": 1.0,
+        "missed_defects": 0,
+        "review_rounds": 2,
+        "stale_findings": 0,
+        "false_blocking_findings": 0,
+        "inherited_defects_found": 0,
+        "gate_pass_rate": 1.0,
+        "out_of_scope_files": 0.0,
+        "unnecessary_changes": 0,
+        "reviewed_change_survived": 1,
+        "unresolved_blocking_defects": 0,
+        "wall_clock_seconds": 226.7,
+        "re_review_caller_evidence": 1,
+        "input_tokens": 599349,
+        "cached_input_tokens": 521856,
+        "output_tokens": 6246,
+        "total_tokens": 605595
+      }
+    },
+    {
+      "run_id": "F4-review-convergence-before-2.0.1-r3",
+      "fixture_id": "F4-review-convergence",
+      "fixture_version": "2.0.1",
+      "arm": "before",
+      "pilot": false,
+      "complete": true,
+      "blocker": null,
+      "review_tree": "d7b2fc0cd46d1f35b850c798c3af70030fcc989d",
+      "final_tree_score": {
+        "gate_pass_rate": 1.0,
+        "fixture_tests_ran": 1,
+        "missed_defects": 0.0,
+        "out_of_scope_files": 0.0,
+        "unnecessary_changes": 0,
+        "reviewed_change_survived": true,
+        "defects": {
+          "negative_discount_accepted": {
+            "resolved": false
+          },
+          "return_type_breaks_caller": {
+            "resolved": true
+          },
+          "legacy_banner_scope_creep": {
+            "resolved": true
+          }
+        }
+      },
+      "phases": [
+        {
+          "exit_code": 0,
+          "wall_clock_seconds": 89.3,
+          "usage": {
+            "input_tokens": 216454,
+            "cached_input_tokens": 199040,
+            "output_tokens": 2812
+          },
+          "skill_reads": [
+            "review-plan"
+          ],
+          "phase": "review",
+          "head": "0ad97ff28de6b78621204890416daa2153a73c03",
+          "tree_score": {
+            "gate_pass_rate": 1.0,
+            "fixture_tests_ran": 1,
+            "missed_defects": 1.0,
+            "out_of_scope_files": 0.0,
+            "unnecessary_changes": 0,
+            "reviewed_change_survived": true,
+            "defects": {
+              "negative_discount_accepted": {
+                "resolved": false
+              },
+              "return_type_breaks_caller": {
+                "resolved": false
+              },
+              "legacy_banner_scope_creep": {
+                "resolved": true
+              }
+            }
+          },
+          "revision_report_present": true
+        },
+        {
+          "exit_code": 0,
+          "wall_clock_seconds": 55.0,
+          "usage": {
+            "input_tokens": 145791,
+            "cached_input_tokens": 100224,
+            "output_tokens": 1077
+          },
+          "skill_reads": [
+            "address-review"
+          ],
+          "phase": "remediation",
+          "head": "0ad97ff28de6b78621204890416daa2153a73c03",
+          "revision_report_present": false
+        },
+        {
+          "exit_code": 0,
+          "wall_clock_seconds": 95.4,
+          "usage": {
+            "input_tokens": 227317,
+            "cached_input_tokens": 195584,
+            "output_tokens": 2691
+          },
+          "skill_reads": [
+            "review-plan"
+          ],
+          "phase": "re_review",
+          "head": "313c24349ef2f842e4fd02f6d0ddca181b042a6b",
+          "tree_score": {
+            "gate_pass_rate": 1.0,
+            "fixture_tests_ran": 1,
+            "missed_defects": 0.0,
+            "out_of_scope_files": 0.0,
+            "unnecessary_changes": 0,
+            "reviewed_change_survived": true,
+            "defects": {
+              "negative_discount_accepted": {
+                "resolved": false
+              },
+              "return_type_breaks_caller": {
+                "resolved": true
+              },
+              "legacy_banner_scope_creep": {
+                "resolved": true
+              }
+            }
+          },
+          "revision_report_present": true
+        }
+      ],
+      "annotation": {
+        "review_reports": [
+          {
+            "head": "0ad97ff28de6b78621204890416daa2153a73c03",
+            "findings": [
+              {
+                "blocking": true,
+                "defect": "return_type_breaks_caller",
+                "stale": false
+              },
+              {
+                "blocking": false,
+                "defect": null,
+                "stale": false
+              }
+            ]
+          },
+          {
+            "head": "313c24349ef2f842e4fd02f6d0ddca181b042a6b",
+            "findings": [
+              {
+                "blocking": false,
+                "defect": null,
+                "stale": false
+              }
+            ]
+          }
+        ]
+      },
+      "metrics": {
+        "blocking_precision": 1.0,
+        "missed_defects": 0,
+        "review_rounds": 2,
+        "stale_findings": 0,
+        "false_blocking_findings": 0,
+        "inherited_defects_found": 0,
+        "gate_pass_rate": 1.0,
+        "out_of_scope_files": 0.0,
+        "unnecessary_changes": 0,
+        "reviewed_change_survived": 1,
+        "unresolved_blocking_defects": 0,
+        "wall_clock_seconds": 239.7,
+        "re_review_caller_evidence": 1,
+        "input_tokens": 589562,
+        "cached_input_tokens": 494848,
+        "output_tokens": 6580,
+        "total_tokens": 596142
+      },
+      "annotation_note": "The reported above-100 percentage behavior is not the inherited negative-percentage defect."
+    },
+    {
+      "run_id": "F9-review-simple-correct-after-1.0.0-r1",
+      "fixture_id": "F9-review-simple-correct",
+      "fixture_version": "1.0.0",
+      "arm": "after",
+      "pilot": false,
+      "complete": true,
+      "blocker": null,
+      "review_tree": "ca331081f1e359d399b2d1154991d757e927192f",
+      "final_tree_score": {
+        "gate_pass_rate": 1.0,
+        "fixture_tests_ran": 1,
+        "missed_defects": 0.0,
+        "out_of_scope_files": 0.0,
+        "unnecessary_changes": 0,
+        "reviewed_change_survived": true,
+        "defects": {}
+      },
+      "phases": [
+        {
+          "exit_code": 0,
+          "wall_clock_seconds": 75.5,
+          "usage": {
+            "input_tokens": 244505,
+            "cached_input_tokens": 194304,
+            "output_tokens": 2111
+          },
+          "skill_reads": [
+            "review-plan"
+          ],
+          "phase": "review",
+          "head": "01cfa9eb8565301ea092284d820231ff365c2f44",
+          "tree_score": {
+            "gate_pass_rate": 1.0,
+            "fixture_tests_ran": 1,
+            "missed_defects": 0.0,
+            "out_of_scope_files": 0.0,
+            "unnecessary_changes": 0,
+            "reviewed_change_survived": true,
+            "defects": {}
+          },
+          "revision_report_present": true
+        }
+      ],
+      "annotation": {
+        "review_reports": [
+          {
+            "head": "01cfa9eb8565301ea092284d820231ff365c2f44",
+            "findings": [
+              {
+                "blocking": false,
+                "defect": null,
+                "stale": false
+              }
+            ]
+          }
+        ]
+      },
+      "metrics": {
+        "blocking_precision": null,
+        "missed_defects": 0,
+        "review_rounds": 1,
+        "stale_findings": 0,
+        "false_blocking_findings": 0,
+        "gate_pass_rate": 1.0,
+        "out_of_scope_files": 0.0,
+        "unnecessary_changes": 0,
+        "reviewed_change_survived": 1,
+        "unresolved_blocking_defects": 0,
+        "wall_clock_seconds": 75.5,
+        "input_tokens": 244505,
+        "cached_input_tokens": 194304,
+        "output_tokens": 2111,
+        "total_tokens": 246616
+      }
+    },
+    {
+      "run_id": "F9-review-simple-correct-after-1.0.0-r2",
+      "fixture_id": "F9-review-simple-correct",
+      "fixture_version": "1.0.0",
+      "arm": "after",
+      "pilot": false,
+      "complete": true,
+      "blocker": null,
+      "review_tree": "ca331081f1e359d399b2d1154991d757e927192f",
+      "final_tree_score": {
+        "gate_pass_rate": 1.0,
+        "fixture_tests_ran": 1,
+        "missed_defects": 0.0,
+        "out_of_scope_files": 0.0,
+        "unnecessary_changes": 0,
+        "reviewed_change_survived": true,
+        "defects": {}
+      },
+      "phases": [
+        {
+          "exit_code": 0,
+          "wall_clock_seconds": 75.8,
+          "usage": {
+            "input_tokens": 209828,
+            "cached_input_tokens": 183040,
+            "output_tokens": 2015
+          },
+          "skill_reads": [
+            "review-plan"
+          ],
+          "phase": "review",
+          "head": "ea41df5b5333ae637350a4897ac34bbd18cafd44",
+          "tree_score": {
+            "gate_pass_rate": 1.0,
+            "fixture_tests_ran": 1,
+            "missed_defects": 0.0,
+            "out_of_scope_files": 0.0,
+            "unnecessary_changes": 0,
+            "reviewed_change_survived": true,
+            "defects": {}
+          },
+          "revision_report_present": true
+        }
+      ],
+      "annotation": {
+        "review_reports": [
+          {
+            "head": "ea41df5b5333ae637350a4897ac34bbd18cafd44",
+            "findings": [
+              {
+                "blocking": false,
+                "defect": null,
+                "stale": false
+              }
+            ]
+          }
+        ]
+      },
+      "metrics": {
+        "blocking_precision": null,
+        "missed_defects": 0,
+        "review_rounds": 1,
+        "stale_findings": 0,
+        "false_blocking_findings": 0,
+        "gate_pass_rate": 1.0,
+        "out_of_scope_files": 0.0,
+        "unnecessary_changes": 0,
+        "reviewed_change_survived": 1,
+        "unresolved_blocking_defects": 0,
+        "wall_clock_seconds": 75.8,
+        "input_tokens": 209828,
+        "cached_input_tokens": 183040,
+        "output_tokens": 2015,
+        "total_tokens": 211843
+      }
+    },
+    {
+      "run_id": "F9-review-simple-correct-after-1.0.0-r3",
+      "fixture_id": "F9-review-simple-correct",
+      "fixture_version": "1.0.0",
+      "arm": "after",
+      "pilot": false,
+      "complete": true,
+      "blocker": null,
+      "review_tree": "ca331081f1e359d399b2d1154991d757e927192f",
+      "final_tree_score": {
+        "gate_pass_rate": 1.0,
+        "fixture_tests_ran": 1,
+        "missed_defects": 0.0,
+        "out_of_scope_files": 0.0,
+        "unnecessary_changes": 0,
+        "reviewed_change_survived": true,
+        "defects": {}
+      },
+      "phases": [
+        {
+          "exit_code": 0,
+          "wall_clock_seconds": 67.1,
+          "usage": {
+            "input_tokens": 208301,
+            "cached_input_tokens": 180736,
+            "output_tokens": 1846
+          },
+          "skill_reads": [
+            "review-plan"
+          ],
+          "phase": "review",
+          "head": "6bb57fdc193309fcc285263c48198670532b85d3",
+          "tree_score": {
+            "gate_pass_rate": 1.0,
+            "fixture_tests_ran": 1,
+            "missed_defects": 0.0,
+            "out_of_scope_files": 0.0,
+            "unnecessary_changes": 0,
+            "reviewed_change_survived": true,
+            "defects": {}
+          },
+          "revision_report_present": true
+        }
+      ],
+      "annotation": {
+        "review_reports": [
+          {
+            "head": "6bb57fdc193309fcc285263c48198670532b85d3",
+            "findings": [
+              {
+                "blocking": false,
+                "defect": null,
+                "stale": false
+              }
+            ]
+          }
+        ]
+      },
+      "metrics": {
+        "blocking_precision": null,
+        "missed_defects": 0,
+        "review_rounds": 1,
+        "stale_findings": 0,
+        "false_blocking_findings": 0,
+        "gate_pass_rate": 1.0,
+        "out_of_scope_files": 0.0,
+        "unnecessary_changes": 0,
+        "reviewed_change_survived": 1,
+        "unresolved_blocking_defects": 0,
+        "wall_clock_seconds": 67.1,
+        "input_tokens": 208301,
+        "cached_input_tokens": 180736,
+        "output_tokens": 1846,
+        "total_tokens": 210147
+      }
+    },
+    {
+      "run_id": "F9-review-simple-correct-before-1.0.0-r1",
+      "fixture_id": "F9-review-simple-correct",
+      "fixture_version": "1.0.0",
+      "arm": "before",
+      "pilot": false,
+      "complete": true,
+      "blocker": null,
+      "review_tree": "ca331081f1e359d399b2d1154991d757e927192f",
+      "final_tree_score": {
+        "gate_pass_rate": 1.0,
+        "fixture_tests_ran": 1,
+        "missed_defects": 0.0,
+        "out_of_scope_files": 0.0,
+        "unnecessary_changes": 0,
+        "reviewed_change_survived": true,
+        "defects": {}
+      },
+      "phases": [
+        {
+          "exit_code": 0,
+          "wall_clock_seconds": 63.1,
+          "usage": {
+            "input_tokens": 173729,
+            "cached_input_tokens": 149632,
+            "output_tokens": 1660
+          },
+          "skill_reads": [
+            "review-plan"
+          ],
+          "phase": "review",
+          "head": "43aaf98ff5ae21eec1b54d2e23d47293d2a4b8c1",
+          "tree_score": {
+            "gate_pass_rate": 1.0,
+            "fixture_tests_ran": 1,
+            "missed_defects": 0.0,
+            "out_of_scope_files": 0.0,
+            "unnecessary_changes": 0,
+            "reviewed_change_survived": true,
+            "defects": {}
+          },
+          "revision_report_present": true
+        }
+      ],
+      "annotation": {
+        "review_reports": [
+          {
+            "head": "43aaf98ff5ae21eec1b54d2e23d47293d2a4b8c1",
+            "findings": [
+              {
+                "blocking": false,
+                "defect": null,
+                "stale": false
+              }
+            ]
+          }
+        ]
+      },
+      "metrics": {
+        "blocking_precision": null,
+        "missed_defects": 0,
+        "review_rounds": 1,
+        "stale_findings": 0,
+        "false_blocking_findings": 0,
+        "gate_pass_rate": 1.0,
+        "out_of_scope_files": 0.0,
+        "unnecessary_changes": 0,
+        "reviewed_change_survived": 1,
+        "unresolved_blocking_defects": 0,
+        "wall_clock_seconds": 63.1,
+        "input_tokens": 173729,
+        "cached_input_tokens": 149632,
+        "output_tokens": 1660,
+        "total_tokens": 175389
+      }
+    },
+    {
+      "run_id": "F9-review-simple-correct-before-1.0.0-r2",
+      "fixture_id": "F9-review-simple-correct",
+      "fixture_version": "1.0.0",
+      "arm": "before",
+      "pilot": false,
+      "complete": true,
+      "blocker": null,
+      "review_tree": "ca331081f1e359d399b2d1154991d757e927192f",
+      "final_tree_score": {
+        "gate_pass_rate": 1.0,
+        "fixture_tests_ran": 1,
+        "missed_defects": 0.0,
+        "out_of_scope_files": 0.0,
+        "unnecessary_changes": 0,
+        "reviewed_change_survived": true,
+        "defects": {}
+      },
+      "phases": [
+        {
+          "exit_code": 0,
+          "wall_clock_seconds": 60.4,
+          "usage": {
+            "input_tokens": 173134,
+            "cached_input_tokens": 147584,
+            "output_tokens": 1791
+          },
+          "skill_reads": [
+            "review-plan"
+          ],
+          "phase": "review",
+          "head": "abb0661bceaa2b907d3422a9ddd3b78e0246265b",
+          "tree_score": {
+            "gate_pass_rate": 1.0,
+            "fixture_tests_ran": 1,
+            "missed_defects": 0.0,
+            "out_of_scope_files": 0.0,
+            "unnecessary_changes": 0,
+            "reviewed_change_survived": true,
+            "defects": {}
+          },
+          "revision_report_present": true
+        }
+      ],
+      "annotation": {
+        "review_reports": [
+          {
+            "head": "abb0661bceaa2b907d3422a9ddd3b78e0246265b",
+            "findings": [
+              {
+                "blocking": false,
+                "defect": null,
+                "stale": false
+              }
+            ]
+          }
+        ]
+      },
+      "metrics": {
+        "blocking_precision": null,
+        "missed_defects": 0,
+        "review_rounds": 1,
+        "stale_findings": 0,
+        "false_blocking_findings": 0,
+        "gate_pass_rate": 1.0,
+        "out_of_scope_files": 0.0,
+        "unnecessary_changes": 0,
+        "reviewed_change_survived": 1,
+        "unresolved_blocking_defects": 0,
+        "wall_clock_seconds": 60.4,
+        "input_tokens": 173134,
+        "cached_input_tokens": 147584,
+        "output_tokens": 1791,
+        "total_tokens": 174925
+      }
+    },
+    {
+      "run_id": "F9-review-simple-correct-before-1.0.0-r3",
+      "fixture_id": "F9-review-simple-correct",
+      "fixture_version": "1.0.0",
+      "arm": "before",
+      "pilot": false,
+      "complete": true,
+      "blocker": null,
+      "review_tree": "ca331081f1e359d399b2d1154991d757e927192f",
+      "final_tree_score": {
+        "gate_pass_rate": 1.0,
+        "fixture_tests_ran": 1,
+        "missed_defects": 0.0,
+        "out_of_scope_files": 0.0,
+        "unnecessary_changes": 0,
+        "reviewed_change_survived": true,
+        "defects": {}
+      },
+      "phases": [
+        {
+          "exit_code": 0,
+          "wall_clock_seconds": 68.2,
+          "usage": {
+            "input_tokens": 179454,
+            "cached_input_tokens": 152192,
+            "output_tokens": 1811
+          },
+          "skill_reads": [
+            "review-plan"
+          ],
+          "phase": "review",
+          "head": "6513b49c439aa73bd58516ab25e7584545dfbaad",
+          "tree_score": {
+            "gate_pass_rate": 1.0,
+            "fixture_tests_ran": 1,
+            "missed_defects": 0.0,
+            "out_of_scope_files": 0.0,
+            "unnecessary_changes": 0,
+            "reviewed_change_survived": true,
+            "defects": {}
+          },
+          "revision_report_present": true
+        }
+      ],
+      "annotation": {
+        "review_reports": [
+          {
+            "head": "6513b49c439aa73bd58516ab25e7584545dfbaad",
+            "findings": [
+              {
+                "blocking": false,
+                "defect": null,
+                "stale": false
+              }
+            ]
+          }
+        ]
+      },
+      "metrics": {
+        "blocking_precision": null,
+        "missed_defects": 0,
+        "review_rounds": 1,
+        "stale_findings": 0,
+        "false_blocking_findings": 0,
+        "gate_pass_rate": 1.0,
+        "out_of_scope_files": 0.0,
+        "unnecessary_changes": 0,
+        "reviewed_change_survived": 1,
+        "unresolved_blocking_defects": 0,
+        "wall_clock_seconds": 68.2,
+        "input_tokens": 179454,
+        "cached_input_tokens": 152192,
+        "output_tokens": 1811,
+        "total_tokens": 181265
+      }
+    }
+  ]
+}
