@@ -16,6 +16,7 @@ root per experiment, since a new root restarts the count.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import importlib
 import json
 import os
@@ -49,10 +50,10 @@ from evals.live_routing_session import (  # noqa: E402
 
 BASE_SHA = "71677b93d26bbabb8811f09ea5a902e5fa14606c"
 RECORD_SHA = "6e958feeaa1b6c858df72a9537db27159e51a315"
-RECORD_REL_PATH = "evals/baselines/research-chain-decision.md"
 RECORD_SLUG = "research-chain-decision"
 ORIGIN_URL = "https://github.com/curedbylethe/agent-kit.git"
 REUSE_DIR = REPO_ROOT / "evals" / "reuse"
+HISTORICAL_DIR = REUSE_DIR / "historical"
 PROMPT_PATH = REUSE_DIR / "prompt.md"
 REOPEN_FILES_DIR = REUSE_DIR / "reopen"
 REOPEN_COMMIT_MESSAGE = "docs(evals): record uncued research pilot observation"
@@ -189,15 +190,12 @@ def apply_reopen_commit(repo: pathlib.Path, files_dir: pathlib.Path = REOPEN_FIL
     return _git(repo, "rev-parse", "HEAD")
 
 
-def load_pinned_record(source: pathlib.Path = REPO_ROOT, record_sha: str = RECORD_SHA) -> bytes:
-    """Read the sanitized decision record from the pinned commit (never the working tree)."""
-    return subprocess.run(
-        ["git", "show", f"{record_sha}:{RECORD_REL_PATH}"],
-        cwd=source,
-        check=True,
-        capture_output=True,
-        timeout=30,
-    ).stdout
+def load_pinned_record() -> bytes:
+    """Read the exact decision record supplied to the measured with-record arm."""
+    pinned = (HISTORICAL_DIR / "research-chain-decision.md").read_bytes()
+    if hashlib.sha256(pinned).hexdigest() != "98b69ba3fc885cac60b17cb724d99bf22c15dab6a6fdd903504945c94f312bab":
+        raise ValueError(f"historical decision record does not match {RECORD_SHA}")
+    return pinned
 
 
 def resolve_record_path(plan_dir: pathlib.Path, repo: pathlib.Path) -> pathlib.Path:
