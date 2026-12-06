@@ -1,4 +1,5 @@
 import contextlib
+import hashlib
 import io
 import pathlib
 import subprocess
@@ -75,16 +76,12 @@ class TestReuseDriver(unittest.TestCase):
     def test_reopen_version_distinguishes_measured_from_corrected_fixture(self) -> None:
         self.assertEqual(live.CASE_VERSIONS["hold"], live.MEASURED_CASE_VERSIONS["hold"])
         self.assertNotEqual(live.CASE_VERSIONS["reopen"], live.MEASURED_CASE_VERSIONS["reopen"])
-        pilot_rel = (live.REOPEN_FILES_DIR / "evals/baselines/research-uncued-pilot.md").relative_to(live.REPO_ROOT).as_posix()
-        measured = subprocess.run(
-            ["git", "show", f"{live.REOPEN_MEASURED_SHA}:{pilot_rel}"],
-            cwd=live.REPO_ROOT,
-            check=True,
-            capture_output=True,
-            text=True,
-        ).stdout
-        self.assertNotIn("Provenance:", measured)
-        self.assertIn("Provenance:", (live.REPO_ROOT / pilot_rel).read_text(encoding="utf-8"))
+        measured = (live.HISTORICAL_DIR / "research-uncued-pilot-1.0.0.md").read_bytes()
+        corrected = (live.REOPEN_FILES_DIR / "evals/baselines/research-uncued-pilot.md").read_bytes()
+        self.assertEqual(hashlib.sha256(measured).hexdigest(),
+                         "2734c9f91fe1119512481b8605099a5fd7b0c5ae03924facffb2e75b2ac04170")
+        self.assertNotIn(b"Provenance:", measured)
+        self.assertIn(b"Provenance:", corrected)
 
     def test_materialize_base_preserves_exact_history_bounds_and_isolation(self) -> None:
         with tempfile.TemporaryDirectory() as td:

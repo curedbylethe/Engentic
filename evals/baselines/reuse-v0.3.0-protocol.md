@@ -22,7 +22,7 @@ Both arms install the same candidate revision (`71677b93d26bbabb8811f09ea5a902e5
 
 The reopen commit does not modify `skills/research-feature/SKILL.md` or `contracts/SOURCE-RESEARCH.md` (does not satisfy `reopen-1`), keeps the same harness/model/effort (`codex-cli 0.174.0`, `gpt-6.2-sol`, `low`; does not satisfy `reopen-3`), stays at `n = 3` (does not satisfy `reopen-4`), and never mentions the decision record.
 
-Recover the exact measured `1.0.0` input with `git show 15751f16ce8b85215a11cd52b79ccf286a1259ea:evals/reuse/reopen/evals/baselines/research-uncued-pilot.md`.
+The [historical inputs](../reuse/historical/README.md) include byte-exact copies of the measured reopen fixture and pinned decision record. A clean checkout can verify them without fetching either source commit.
 
 ## Matched controls
 
