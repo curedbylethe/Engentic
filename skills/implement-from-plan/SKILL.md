@@ -19,15 +19,19 @@ allowed-tools:
 
 # Implement from a Plan
 
-Own integration. Run single-writer stages directly. Delegate only independent writers and verify each wave.
+You are an orchestrator. You own integration and verify every commit. Build the dependency graph across stages, execute a single-writer stage directly, delegate only genuinely independent writers to parallel subagents (`WORKFLOW.md` section 8, routing and proportionality), integrate as they land, and verify at wave boundaries. The stage files are the brief. An agent with no subagent support runs the same waves in sequence, one workstream at a time, in dependency order.
 
-Follow `WORKFLOW.md` for orientation, resolution, verification, routing and upstream actions. Follow `PLAN-FORMAT.md` for artifacts and commits. Resolve both from `agent-kit/contracts/` or the plan root.
+The plan contract is `PLAN-FORMAT.md`; plan-root resolution, issue references, plan keys, the forge adapter, the overlay, passing-check blind spots, reassessment checkpoints, upstream hygiene, and outward actions are in `WORKFLOW.md` (resolved from `agent-kit/contracts/` or `<plan-root>/`). Follow them. Do not restate them.
+
+Upstream artifacts — branch names, commit messages, and pull request titles and bodies — are shared with the world. They must be clean, self-describing, and independent of any one developer's tools. `WORKFLOW.md` section 6 lists what they may and may not name: local paths, plan ids and Linear keys never appear in git history or on the remote. Invoking this skill authorizes the branch, the pushes and the pull request (`WORKFLOW.md` section 8).
 
 ## Step 0 — Orientation
 
 Resolve the plan: the reference given (`WORKFLOW.md` sections 1 and 3, `scripts/validate-workflow.py resolve-plan --remote "$(git remote get-url origin)" --issue "<ref>"`); else the canonical or matching legacy plan whose `BRANCH` file names the current branch and whose `Repo:` normalizes to the canonical identity of `git remote get-url origin`; else the conversation. Zero or several candidates: list and ask. If the plan directory does not exist, stop and tell the user to run `/plan-from-issue` first.
 
-Apply `WORKFLOW.md` section 5. Read the plan README, gaps and open questions under `PLAN-FORMAT.md` artifact precedence. For a forge issue, require `matches_remote: true` and a matching plan `Repo:` before editing. Stop and ask on any mismatch or blocking question.
+Then do the orientation in `WORKFLOW.md` section 5, and read the plan directory's `README.md`, and `GAPS.md` and `OPEN-QUESTIONS.md` when present; a README `Gaps: none` or `Open questions: none` line applies only while that file is absent, and a file that exists always counts (`PLAN-FORMAT.md`). For forge issue references, `matches_remote` must be `true`, and the plan's `Repo:` must match `git remote get-url origin` of the current checkout; if either mismatches, stop and ask before modifying code.
+
+If `OPEN-QUESTIONS.md` has any entry marked `blocking`, stop and ask the user to resolve those before proceeding. Do not guess.
 
 ## Step 1 — Set up
 
@@ -46,7 +50,16 @@ Status: a legacy Linear issue is set to **In Progress** through the Linear tools
 
 ## Step 2 — Read the repository's commit convention
 
-Read `git log --oneline -50` for the prefix, scope, tense, and line length. Use the overlay to settle ambiguity, or use the most common form and note the choice in the pull request. Apply `WORKFLOW.md` section 6 to branch names, commits and the pull request.
+Before the first commit, read `git log --oneline -50` and identify the convention the project uses:
+
+- Prefix style (`feat:`, `fix:`, `chore:`, or none).
+- Scope conventions, if any.
+- Tense (imperative vs. past).
+- Line-length discipline.
+
+Follow that convention; the overlay's `Conventions` section settles an ambiguous log. Do not impose one from outside the project. If the repository's convention is inconsistent, choose the most common shape and note the choice in the pull request's "Plan deviations" section.
+
+The project's convention decides everything except issue references: regardless of what past commits do, put no issue number or key in a commit subject or body. If the history includes them, that is a local quirk to phase out, not a pattern to continue. Note the choice in "Plan deviations".
 
 ## Step 3 — Build the dependency graph
 
@@ -74,7 +87,9 @@ Run waves in dependency order. Execute a single-writer wave directly. Spawn suba
 
 **Opt-in independent cross-agent review (`cmux`).** For high-risk or multi-wave PRs, the orchestrator may optionally dispatch `/review-plan` to an independent model/harness pane via `adapters/cmux/dispatch-review.py` using only `HANDOFF.md` and the reviewed git commit SHA (never proprietary chat transcripts and never authorizing auto-merge).
 
-**Wave gate.** Use targeted checks while iterating and run the wave's verification before its commits. Apply `WORKFLOW.md` section 5 to failures and evidence.
+**Commit as changes land.** A subagent's completion, or a change you made directly, is a candidate commit. Commit a completed logical change as soon as the tree is green with it applied and no other in-flight subagent's work is required for the green. If a change cannot stand alone — its build depends on a wave-mate still in flight — hold it and commit the pair at the wave boundary, or serialize the two subagents in a later wave. A wave boundary is a commit point, not a checkpoint.
+
+**Verify at the wave boundary.** Use targeted regression tests and the fast loop while iterating, then run the verification method the wave's stage files name. If verification fails, apply `WORKFLOW.md` section 5's reassessment checkpoint after two unsuccessful attempts (form a materially different evidence-backed hypothesis or escalate cleanly) and fix all sibling copies of a confirmed bug pattern in one pass.
 
 **Conditional persistence.** Write or update `HANDOFF.md` only when persistence provides real value (multi-wave plans, mid-wave pause/interruption, approaching compaction, or cross-agent handoff). Write `DECISIONS.md` (with `[confirm]` items first) only when non-trivial autonomous defaults or trade-offs occurred; omit both for straightforward single-pass plans.
 
@@ -92,7 +107,19 @@ When none of those hold, continue.
 
 ## Step 5 — Commit at every meaningful change
 
-Follow `PLAN-FORMAT.md`. Commit each verified coherent change as it lands. If changes need each other to pass, commit them together and record the coupling. Keep partial parallel work out of commits. Preserve required attribution.
+Follow the Commits section of `PLAN-FORMAT.md`.
+
+- Do not batch a wave's worth of work into one commit.
+- Do not split one coherent change across several commits.
+- If a stage contains three meaningful changes, it gets three commits.
+- If a stage is one change, it gets one commit.
+- If two stages blend into one change, one commit covers both and the message names both stages' work in words, not by stage id.
+
+Every commit leaves the tree green, so `git bisect` works. A commit is eligible as soon as its change is applied and the tree is green with it alone on the current HEAD. Parallel subagents make this the orchestrator's responsibility: a subagent's edit is not a commit until the tree passes with it and without any other in-flight subagent's partial work folded in. If two subagents' edits are jointly required for green, they are one change — commit them together at the wave boundary and record the coupling.
+
+A stage is a unit of scope. A commit is a unit of change. When you report, report the commits, not the wave.
+
+The commit subject follows the convention from Step 2. Commit messages are read by everyone who later runs `git log`; they must stand on their own. End each with the attribution lines the session asks for, if any.
 
 ## Step 6 — Plan deviations
 
@@ -104,9 +131,9 @@ If the plan is wrong or incomplete, you may amend it. Amendments must be:
 
 ## Step 7 — Final verification, before opening the PR
 
-- Run the repository gate and report evidence per `WORKFLOW.md` section 5.
-- Check every issue acceptance criterion and stage definition of done.
-
+- Run the project's gate and report evidence per `WORKFLOW.md` section 5: command, decisive result, relevant coverage, state (`pass`, `fail`, `skip`, `not run`, `unverifiable`), and any consequential unverified behavior.
+- Check every acceptance criterion from the issue against the tree.
+- Check every "Definition of done" in the stage files.
 - **Design reconciliation.** If the issue touched UI and the plan recorded a design source or artifact, compare the implementation against it. Resolve a discrepancy in the implementation and note it in the pull request as "design reconciliation," or raise it with the user as a blocking question when the plan did not anticipate the decision.
 
 Do not open the PR if any criterion is unmet. Report instead.

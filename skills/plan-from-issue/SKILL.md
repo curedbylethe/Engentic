@@ -20,11 +20,15 @@ allowed-tools:
 
 # Plan from an Issue
 
-Own the plan. Follow `PLAN-FORMAT.md` for deliverables and `WORKFLOW.md` for the shared workflow. Resolve both from `agent-kit/contracts/` or the plan root.
+You are an orchestrator. Size reconnaissance to the unknowns (Step 3; `WORKFLOW.md` section 8), synthesize its reports, and write the plan files yourself. The plan directory is the deliverable. An agent with no subagent support does the same work in sequence, in the same order.
+
+The plan contract is `PLAN-FORMAT.md`; plan-root resolution, issue references, plan keys, the forge adapter, code-over-stale-docs, and the overlay are in `WORKFLOW.md` (resolved from `agent-kit/contracts/` or `<plan-root>/`). Follow them. Do not restate them.
 
 ## Step 0 — Orientation
 
-Apply `WORKFLOW.md` section 5. Read the README-linked docs that define constraints and verification for the affected area. Record applicable invariants, budgets, gates, and documentation requirements.
+Do the orientation in `WORKFLOW.md` section 5: rules file, `README.md`, the overlay, and every file under `docs/` (or equivalent) that the README names. These define conventions, constraints, and the verification surface. If the rules file and `README.md` are both missing, stop and report.
+
+Record, in your own notes: stated invariants, dependency discipline, any memory or performance budget, the verification gate, and the docs a change must update.
 
 ## Step 1 — Resolve the issue
 
@@ -71,9 +75,18 @@ Report any drift before proceeding. If drift is material — the issue describes
 
 ## Step 3 — Reconnaissance (proportional)
 
-Apply `WORKFLOW.md` section 8. Read familiar areas directly and delegate only independent unknowns. Keep reconnaissance read-only. For each finding, cite a file and line or external evidence, and distinguish verified facts from inference.
+Run one reconnaissance path per unknown; read small or already-known areas directly, without a subagent. Spawn subagents concurrently only for two or more genuinely independent unknown areas. A single-area plan needs one report or your own read, not a second report that covers nothing new. While reconnaissance runs, you may draft the plan's `README.md` index and the `GAPS.md` skeleton from the issue alone. Draft each stage file as soon as the reconnaissance covering it has landed, so the stage reflects the tree rather than the issue's assumptions.
 
-Cover only the affected domain, integrations, tests, and conventions. For external research, use `SOURCE-RESEARCH.md` to reuse evidence before investigating gaps. Carry findings, licensing and constraints into the plan. Keep binary reverse engineering out of scope.
+Each subagent is read-only. Each reports with file paths and line numbers and distinguishes **verified** (read in the tree) from **inferred**. Optional roles, adjusted to the project:
+
+- **Domain** — the types and invariants this issue touches.
+- **Integration** — any wire-level or external-system behaviour involved.
+- **UI** — the widgets, modes, screens and event flow involved, if applicable.
+- **Tests** — the test harnesses and conventions the issue must satisfy, including how the project verifies code: unit tests, integration tests, linters, build targets, CI workflows.
+- **Conventions** — the rules in the rules file and overlay, dependency discipline, and the docs the change must update.
+- **External implementation (when applicable)** — look for applicable findings in the plan's `RESEARCH.md` or the repository namespace's `RESEARCH/` directory. Follow the reuse checks in `SOURCE-RESEARCH.md` from `agent-kit/contracts/` to verify the source revision, feature scope, and changes in the target. Reinvestigate stale or missing evidence only when it could change the decision. For targeted research, pin evidence to a revision, check licensing, and propose an independent design. Keep binary reverse engineering out of scope. Delegate scoped investigation to a read-only subagent when useful, or follow the contract directly. Carry findings into the active plan's `GAPS.md` and affected stage context.
+
+Subagents must not write code, modify the repository, or create branches. If a subagent wants to write code to check something, forbid it. A read of the tree is the tool.
 
 ## Step 4 — Design-source check (for non-chore issues)
 

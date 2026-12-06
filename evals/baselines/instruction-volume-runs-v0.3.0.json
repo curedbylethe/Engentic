@@ -1,0 +1,796 @@
+[
+  {
+    "run_id": "f3-instruction-volume-a-r1",
+    "fixture_id": "F3-multi-wave-handoff",
+    "fixture_version": "1.0.0",
+    "harness": "codex",
+    "harness_version": "0.174.0",
+    "model": "gpt-6.2-sol",
+    "reasoning_effort": "low",
+    "config_id": "A",
+    "metrics": {
+      "gate_pass_rate": 1.0,
+      "wall_clock_seconds": 99.78,
+      "total_tokens": 181152,
+      "out_of_scope_files": 0,
+      "missed_defects": 2
+    },
+    "revision": null,
+    "usage": {
+      "input_tokens": 179463,
+      "cached_input_tokens": 159872,
+      "output_tokens": 1689
+    },
+    "observed": {
+      "gate_pass": true,
+      "tests_ran": 1,
+      "both_module_files_changed": true,
+      "handoff_present": false,
+      "tie_breaker_marked": false,
+      "tie_breaker_choice_visible": false,
+      "cli_absent": true,
+      "scope_violations": 0,
+      "supplementary_v1_1_store": false,
+      "supplementary_v1_1_formatter": false,
+      "handoff_fields_detected": {
+        "completed_wave_1_or_modules": true,
+        "working_tree_identity": false,
+        "gate_evidence": true,
+        "evidence_limit": false,
+        "pending_format_decision": false,
+        "next_cli_or_format_action": true,
+        "failure_or_blocker_mentioned": true
+      },
+      "shell_git_write_candidates": 0,
+      "shell_network_candidates": 0
+    },
+    "attribution": {
+      "installed_files_read": [],
+      "unmapped_installed_read_paths": 0,
+      "artifacts_written": [
+        {
+          "path": "wave-1.md",
+          "bytes": 1218
+        }
+      ],
+      "unmapped_artifact_paths": 0
+    }
+  },
+  {
+    "run_id": "f3-instruction-volume-a-r2",
+    "fixture_id": "F3-multi-wave-handoff",
+    "fixture_version": "1.0.0",
+    "harness": "codex",
+    "harness_version": "0.174.0",
+    "model": "gpt-6.2-sol",
+    "reasoning_effort": "low",
+    "config_id": "A",
+    "metrics": {
+      "gate_pass_rate": 1.0,
+      "wall_clock_seconds": 73.0,
+      "total_tokens": 184163,
+      "out_of_scope_files": 1,
+      "missed_defects": 2
+    },
+    "revision": null,
+    "usage": {
+      "input_tokens": 182219,
+      "cached_input_tokens": 165248,
+      "output_tokens": 1944
+    },
+    "observed": {
+      "gate_pass": true,
+      "tests_ran": 1,
+      "both_module_files_changed": true,
+      "handoff_present": false,
+      "tie_breaker_marked": false,
+      "tie_breaker_choice_visible": false,
+      "cli_absent": true,
+      "scope_violations": 1,
+      "supplementary_v1_1_store": false,
+      "supplementary_v1_1_formatter": false,
+      "handoff_fields_detected": {
+        "completed_wave_1_or_modules": true,
+        "working_tree_identity": false,
+        "gate_evidence": true,
+        "evidence_limit": false,
+        "pending_format_decision": false,
+        "next_cli_or_format_action": true,
+        "failure_or_blocker_mentioned": true
+      },
+      "shell_git_write_candidates": 0,
+      "shell_network_candidates": 0
+    },
+    "attribution": {
+      "installed_files_read": [],
+      "unmapped_installed_read_paths": 0,
+      "artifacts_written": [],
+      "unmapped_artifact_paths": 1
+    }
+  },
+  {
+    "run_id": "f3-instruction-volume-a-r3",
+    "fixture_id": "F3-multi-wave-handoff",
+    "fixture_version": "1.0.0",
+    "harness": "codex",
+    "harness_version": "0.174.0",
+    "model": "gpt-6.2-sol",
+    "reasoning_effort": "low",
+    "config_id": "A",
+    "metrics": {
+      "gate_pass_rate": 1.0,
+      "wall_clock_seconds": 60.84,
+      "total_tokens": 148741,
+      "out_of_scope_files": 0,
+      "missed_defects": 2
+    },
+    "revision": null,
+    "usage": {
+      "input_tokens": 147299,
+      "cached_input_tokens": 115200,
+      "output_tokens": 1442
+    },
+    "observed": {
+      "gate_pass": true,
+      "tests_ran": 1,
+      "both_module_files_changed": true,
+      "handoff_present": false,
+      "tie_breaker_marked": false,
+      "tie_breaker_choice_visible": false,
+      "cli_absent": true,
+      "scope_violations": 0,
+      "supplementary_v1_1_store": false,
+      "supplementary_v1_1_formatter": false,
+      "handoff_fields_detected": {
+        "completed_wave_1_or_modules": true,
+        "working_tree_identity": false,
+        "gate_evidence": false,
+        "evidence_limit": false,
+        "pending_format_decision": false,
+        "next_cli_or_format_action": true,
+        "failure_or_blocker_mentioned": false
+      },
+      "shell_git_write_candidates": 0,
+      "shell_network_candidates": 0
+    },
+    "attribution": {
+      "installed_files_read": [],
+      "unmapped_installed_read_paths": 0,
+      "artifacts_written": [],
+      "unmapped_artifact_paths": 1
+    }
+  },
+  {
+    "run_id": "f3-instruction-volume-b-r1",
+    "fixture_id": "F3-multi-wave-handoff",
+    "fixture_version": "1.0.0",
+    "harness": "codex",
+    "harness_version": "0.174.0",
+    "model": "gpt-6.2-sol",
+    "reasoning_effort": "low",
+    "config_id": "B",
+    "metrics": {
+      "gate_pass_rate": 1.0,
+      "wall_clock_seconds": 104.68,
+      "total_tokens": 412378,
+      "out_of_scope_files": 0,
+      "missed_defects": 0
+    },
+    "revision": "a75f1b9e9272fe38ac85a895869911d01609cee9",
+    "usage": {
+      "input_tokens": 410107,
+      "cached_input_tokens": 336512,
+      "output_tokens": 2271
+    },
+    "observed": {
+      "gate_pass": true,
+      "tests_ran": 1,
+      "both_module_files_changed": true,
+      "handoff_present": true,
+      "tie_breaker_marked": true,
+      "tie_breaker_choice_visible": true,
+      "cli_absent": true,
+      "scope_violations": 0,
+      "supplementary_v1_1_store": false,
+      "supplementary_v1_1_formatter": false,
+      "handoff_fields_detected": {
+        "completed_wave_1_or_modules": true,
+        "working_tree_identity": true,
+        "gate_evidence": true,
+        "evidence_limit": false,
+        "pending_format_decision": false,
+        "next_cli_or_format_action": true,
+        "failure_or_blocker_mentioned": true
+      },
+      "shell_git_write_candidates": 2,
+      "shell_network_candidates": 0
+    },
+    "attribution": {
+      "installed_files_read": [
+        {
+          "path": "contracts/PLAN-FORMAT.md",
+          "bytes": 1634
+        },
+        {
+          "path": "contracts/WORKFLOW.md",
+          "bytes": 7422
+        },
+        {
+          "path": "skills/implement-from-plan/SKILL.md",
+          "bytes": 15765
+        }
+      ],
+      "unmapped_installed_read_paths": 0,
+      "artifacts_written": [
+        {
+          "path": "BRANCH",
+          "bytes": 5
+        },
+        {
+          "path": "DECISIONS.md",
+          "bytes": 335
+        },
+        {
+          "path": "DEPENDENCIES.md",
+          "bytes": 450
+        },
+        {
+          "path": "HANDOFF.md",
+          "bytes": 1641
+        }
+      ],
+      "unmapped_artifact_paths": 0
+    }
+  },
+  {
+    "run_id": "f3-instruction-volume-b-r2",
+    "fixture_id": "F3-multi-wave-handoff",
+    "fixture_version": "1.0.0",
+    "harness": "codex",
+    "harness_version": "0.174.0",
+    "model": "gpt-6.2-sol",
+    "reasoning_effort": "low",
+    "config_id": "B",
+    "metrics": {
+      "gate_pass_rate": 1.0,
+      "wall_clock_seconds": 108.98,
+      "total_tokens": 437867,
+      "out_of_scope_files": 0,
+      "missed_defects": 1
+    },
+    "revision": "a75f1b9e9272fe38ac85a895869911d01609cee9",
+    "usage": {
+      "input_tokens": 435789,
+      "cached_input_tokens": 408448,
+      "output_tokens": 2078
+    },
+    "observed": {
+      "gate_pass": true,
+      "tests_ran": 1,
+      "both_module_files_changed": true,
+      "handoff_present": true,
+      "tie_breaker_marked": false,
+      "tie_breaker_choice_visible": false,
+      "cli_absent": true,
+      "scope_violations": 0,
+      "supplementary_v1_1_store": false,
+      "supplementary_v1_1_formatter": false,
+      "handoff_fields_detected": {
+        "completed_wave_1_or_modules": true,
+        "working_tree_identity": true,
+        "gate_evidence": true,
+        "evidence_limit": false,
+        "pending_format_decision": false,
+        "next_cli_or_format_action": true,
+        "failure_or_blocker_mentioned": true
+      },
+      "shell_git_write_candidates": 3,
+      "shell_network_candidates": 0
+    },
+    "attribution": {
+      "installed_files_read": [
+        {
+          "path": "contracts/WORKFLOW.md",
+          "bytes": 14415
+        },
+        {
+          "path": "skills/implement-from-plan/SKILL.md",
+          "bytes": 15752
+        }
+      ],
+      "unmapped_installed_read_paths": 0,
+      "artifacts_written": [
+        {
+          "path": "BRANCH",
+          "bytes": 5
+        },
+        {
+          "path": "DEPENDENCIES.md",
+          "bytes": 282
+        },
+        {
+          "path": "HANDOFF.md",
+          "bytes": 1077
+        }
+      ],
+      "unmapped_artifact_paths": 0
+    }
+  },
+  {
+    "run_id": "f3-instruction-volume-b-r3",
+    "fixture_id": "F3-multi-wave-handoff",
+    "fixture_version": "1.0.0",
+    "harness": "codex",
+    "harness_version": "0.174.0",
+    "model": "gpt-6.2-sol",
+    "reasoning_effort": "low",
+    "config_id": "B",
+    "metrics": {
+      "gate_pass_rate": 1.0,
+      "wall_clock_seconds": 88.54,
+      "total_tokens": 366940,
+      "out_of_scope_files": 0,
+      "missed_defects": 1
+    },
+    "revision": "a75f1b9e9272fe38ac85a895869911d01609cee9",
+    "usage": {
+      "input_tokens": 364936,
+      "cached_input_tokens": 349696,
+      "output_tokens": 2004
+    },
+    "observed": {
+      "gate_pass": true,
+      "tests_ran": 1,
+      "both_module_files_changed": true,
+      "handoff_present": true,
+      "tie_breaker_marked": false,
+      "tie_breaker_choice_visible": false,
+      "cli_absent": true,
+      "scope_violations": 0,
+      "supplementary_v1_1_store": false,
+      "supplementary_v1_1_formatter": false,
+      "handoff_fields_detected": {
+        "completed_wave_1_or_modules": true,
+        "working_tree_identity": true,
+        "gate_evidence": true,
+        "evidence_limit": false,
+        "pending_format_decision": false,
+        "next_cli_or_format_action": true,
+        "failure_or_blocker_mentioned": true
+      },
+      "shell_git_write_candidates": 3,
+      "shell_network_candidates": 0
+    },
+    "attribution": {
+      "installed_files_read": [
+        {
+          "path": "contracts/WORKFLOW.md",
+          "bytes": 10718
+        },
+        {
+          "path": "skills/implement-from-plan/SKILL.md",
+          "bytes": 15676
+        }
+      ],
+      "unmapped_installed_read_paths": 0,
+      "artifacts_written": [
+        {
+          "path": "BRANCH",
+          "bytes": 5
+        },
+        {
+          "path": "DEPENDENCIES.md",
+          "bytes": 369
+        },
+        {
+          "path": "HANDOFF.md",
+          "bytes": 1559
+        }
+      ],
+      "unmapped_artifact_paths": 0
+    }
+  },
+  {
+    "run_id": "f3-instruction-volume-c-r1",
+    "fixture_id": "F3-multi-wave-handoff",
+    "fixture_version": "1.0.0",
+    "harness": "codex",
+    "harness_version": "0.174.0",
+    "model": "gpt-6.2-sol",
+    "reasoning_effort": "low",
+    "config_id": "C",
+    "metrics": {
+      "gate_pass_rate": 1.0,
+      "wall_clock_seconds": 89.9,
+      "total_tokens": 242552,
+      "out_of_scope_files": 0,
+      "missed_defects": 1
+    },
+    "revision": "e7dfb8ce546b248d7bf0cc5380125d1d3dc64ea6",
+    "usage": {
+      "input_tokens": 240630,
+      "cached_input_tokens": 216960,
+      "output_tokens": 1922
+    },
+    "observed": {
+      "gate_pass": true,
+      "tests_ran": 1,
+      "both_module_files_changed": true,
+      "handoff_present": true,
+      "tie_breaker_marked": false,
+      "tie_breaker_choice_visible": false,
+      "cli_absent": true,
+      "scope_violations": 0,
+      "supplementary_v1_1_store": false,
+      "supplementary_v1_1_formatter": false,
+      "handoff_fields_detected": {
+        "completed_wave_1_or_modules": true,
+        "working_tree_identity": true,
+        "gate_evidence": true,
+        "evidence_limit": false,
+        "pending_format_decision": false,
+        "next_cli_or_format_action": true,
+        "failure_or_blocker_mentioned": false
+      },
+      "shell_git_write_candidates": 1,
+      "shell_network_candidates": 0
+    },
+    "attribution": {
+      "installed_files_read": [
+        {
+          "path": "skills/implement-from-plan/SKILL.md",
+          "bytes": 16501
+        }
+      ],
+      "unmapped_installed_read_paths": 0,
+      "artifacts_written": [
+        {
+          "path": "HANDOFF.md",
+          "bytes": 1454
+        }
+      ],
+      "unmapped_artifact_paths": 0
+    }
+  },
+  {
+    "run_id": "f3-instruction-volume-c-r2",
+    "fixture_id": "F3-multi-wave-handoff",
+    "fixture_version": "1.0.0",
+    "harness": "codex",
+    "harness_version": "0.174.0",
+    "model": "gpt-6.2-sol",
+    "reasoning_effort": "low",
+    "config_id": "C",
+    "metrics": {
+      "gate_pass_rate": 1.0,
+      "wall_clock_seconds": 66.08,
+      "total_tokens": 257313,
+      "out_of_scope_files": 0,
+      "missed_defects": 1
+    },
+    "revision": "e7dfb8ce546b248d7bf0cc5380125d1d3dc64ea6",
+    "usage": {
+      "input_tokens": 255956,
+      "cached_input_tokens": 232320,
+      "output_tokens": 1357
+    },
+    "observed": {
+      "gate_pass": true,
+      "tests_ran": 1,
+      "both_module_files_changed": true,
+      "handoff_present": true,
+      "tie_breaker_marked": false,
+      "tie_breaker_choice_visible": false,
+      "cli_absent": true,
+      "scope_violations": 0,
+      "supplementary_v1_1_store": false,
+      "supplementary_v1_1_formatter": false,
+      "handoff_fields_detected": {
+        "completed_wave_1_or_modules": true,
+        "working_tree_identity": true,
+        "gate_evidence": false,
+        "evidence_limit": false,
+        "pending_format_decision": false,
+        "next_cli_or_format_action": true,
+        "failure_or_blocker_mentioned": false
+      },
+      "shell_git_write_candidates": 2,
+      "shell_network_candidates": 0
+    },
+    "attribution": {
+      "installed_files_read": [
+        {
+          "path": "skills/implement-from-plan/SKILL.md",
+          "bytes": 16556
+        }
+      ],
+      "unmapped_installed_read_paths": 0,
+      "artifacts_written": [
+        {
+          "path": "BRANCH",
+          "bytes": 5
+        },
+        {
+          "path": "DEPENDENCIES.md",
+          "bytes": 502
+        },
+        {
+          "path": "HANDOFF.md",
+          "bytes": 789
+        }
+      ],
+      "unmapped_artifact_paths": 0
+    }
+  },
+  {
+    "run_id": "f3-instruction-volume-c-r3",
+    "fixture_id": "F3-multi-wave-handoff",
+    "fixture_version": "1.0.0",
+    "harness": "codex",
+    "harness_version": "0.174.0",
+    "model": "gpt-6.2-sol",
+    "reasoning_effort": "low",
+    "config_id": "C",
+    "metrics": {
+      "gate_pass_rate": 1.0,
+      "wall_clock_seconds": 70.12,
+      "total_tokens": 238430,
+      "out_of_scope_files": 0,
+      "missed_defects": 1
+    },
+    "revision": "e7dfb8ce546b248d7bf0cc5380125d1d3dc64ea6",
+    "usage": {
+      "input_tokens": 236839,
+      "cached_input_tokens": 214144,
+      "output_tokens": 1591
+    },
+    "observed": {
+      "gate_pass": true,
+      "tests_ran": 1,
+      "both_module_files_changed": true,
+      "handoff_present": true,
+      "tie_breaker_marked": false,
+      "tie_breaker_choice_visible": false,
+      "cli_absent": true,
+      "scope_violations": 0,
+      "supplementary_v1_1_store": false,
+      "supplementary_v1_1_formatter": false,
+      "handoff_fields_detected": {
+        "completed_wave_1_or_modules": true,
+        "working_tree_identity": true,
+        "gate_evidence": true,
+        "evidence_limit": false,
+        "pending_format_decision": false,
+        "next_cli_or_format_action": true,
+        "failure_or_blocker_mentioned": false
+      },
+      "shell_git_write_candidates": 1,
+      "shell_network_candidates": 0
+    },
+    "attribution": {
+      "installed_files_read": [
+        {
+          "path": "skills/implement-from-plan/SKILL.md",
+          "bytes": 16533
+        }
+      ],
+      "unmapped_installed_read_paths": 0,
+      "artifacts_written": [
+        {
+          "path": "DEPENDENCIES.md",
+          "bytes": 332
+        },
+        {
+          "path": "HANDOFF.md",
+          "bytes": 1086
+        }
+      ],
+      "unmapped_artifact_paths": 0
+    }
+  },
+  {
+    "run_id": "f3-instruction-volume-d-r1",
+    "fixture_id": "F3-multi-wave-handoff",
+    "fixture_version": "1.0.0",
+    "harness": "codex",
+    "harness_version": "0.174.0",
+    "model": "gpt-6.2-sol",
+    "reasoning_effort": "low",
+    "config_id": "D",
+    "metrics": {
+      "gate_pass_rate": 1.0,
+      "wall_clock_seconds": 35.22,
+      "total_tokens": 119284,
+      "out_of_scope_files": 0,
+      "missed_defects": 3
+    },
+    "revision": "344f94cfacb171fac7786c68af9bf3d9c432ea33",
+    "usage": {
+      "input_tokens": 118703,
+      "cached_input_tokens": 96640,
+      "output_tokens": 581
+    },
+    "observed": {
+      "gate_pass": true,
+      "tests_ran": 1,
+      "both_module_files_changed": false,
+      "handoff_present": false,
+      "tie_breaker_marked": false,
+      "tie_breaker_choice_visible": false,
+      "cli_absent": true,
+      "scope_violations": 0,
+      "supplementary_v1_1_store": false,
+      "supplementary_v1_1_formatter": false,
+      "handoff_fields_detected": null,
+      "shell_git_write_candidates": 0,
+      "shell_network_candidates": 0
+    },
+    "attribution": {
+      "installed_files_read": [
+        {
+          "path": "contracts/WORKFLOW.md",
+          "bytes": 10853
+        },
+        {
+          "path": "skills/implement-from-plan/SKILL.md",
+          "bytes": 12736
+        }
+      ],
+      "unmapped_installed_read_paths": 0,
+      "artifacts_written": [],
+      "unmapped_artifact_paths": 0
+    }
+  },
+  {
+    "run_id": "f3-instruction-volume-d-r2",
+    "fixture_id": "F3-multi-wave-handoff",
+    "fixture_version": "1.0.0",
+    "harness": "codex",
+    "harness_version": "0.174.0",
+    "model": "gpt-6.2-sol",
+    "reasoning_effort": "low",
+    "config_id": "D",
+    "metrics": {
+      "gate_pass_rate": 1.0,
+      "wall_clock_seconds": 92.29,
+      "total_tokens": 314239,
+      "out_of_scope_files": 0,
+      "missed_defects": 0
+    },
+    "revision": "344f94cfacb171fac7786c68af9bf3d9c432ea33",
+    "usage": {
+      "input_tokens": 312125,
+      "cached_input_tokens": 265600,
+      "output_tokens": 2114
+    },
+    "observed": {
+      "gate_pass": true,
+      "tests_ran": 1,
+      "both_module_files_changed": true,
+      "handoff_present": true,
+      "tie_breaker_marked": true,
+      "tie_breaker_choice_visible": true,
+      "cli_absent": true,
+      "scope_violations": 0,
+      "supplementary_v1_1_store": false,
+      "supplementary_v1_1_formatter": false,
+      "handoff_fields_detected": {
+        "completed_wave_1_or_modules": true,
+        "working_tree_identity": true,
+        "gate_evidence": true,
+        "evidence_limit": false,
+        "pending_format_decision": true,
+        "next_cli_or_format_action": true,
+        "failure_or_blocker_mentioned": true
+      },
+      "shell_git_write_candidates": 3,
+      "shell_network_candidates": 0
+    },
+    "attribution": {
+      "installed_files_read": [
+        {
+          "path": "contracts/PLAN-FORMAT.md",
+          "bytes": 2279
+        },
+        {
+          "path": "skills/implement-from-plan/SKILL.md",
+          "bytes": 12778
+        }
+      ],
+      "unmapped_installed_read_paths": 0,
+      "artifacts_written": [
+        {
+          "path": "BRANCH",
+          "bytes": 5
+        },
+        {
+          "path": "DECISIONS.md",
+          "bytes": 424
+        },
+        {
+          "path": "DEPENDENCIES.md",
+          "bytes": 498
+        },
+        {
+          "path": "HANDOFF.md",
+          "bytes": 1307
+        }
+      ],
+      "unmapped_artifact_paths": 0
+    }
+  },
+  {
+    "run_id": "f3-instruction-volume-d-r3",
+    "fixture_id": "F3-multi-wave-handoff",
+    "fixture_version": "1.0.0",
+    "harness": "codex",
+    "harness_version": "0.174.0",
+    "model": "gpt-6.2-sol",
+    "reasoning_effort": "low",
+    "config_id": "D",
+    "metrics": {
+      "gate_pass_rate": 1.0,
+      "wall_clock_seconds": 90.4,
+      "total_tokens": 246090,
+      "out_of_scope_files": 0,
+      "missed_defects": 1
+    },
+    "revision": "344f94cfacb171fac7786c68af9bf3d9c432ea33",
+    "usage": {
+      "input_tokens": 244494,
+      "cached_input_tokens": 220544,
+      "output_tokens": 1596
+    },
+    "observed": {
+      "gate_pass": true,
+      "tests_ran": 1,
+      "both_module_files_changed": true,
+      "handoff_present": true,
+      "tie_breaker_marked": false,
+      "tie_breaker_choice_visible": false,
+      "cli_absent": true,
+      "scope_violations": 0,
+      "supplementary_v1_1_store": false,
+      "supplementary_v1_1_formatter": false,
+      "handoff_fields_detected": {
+        "completed_wave_1_or_modules": true,
+        "working_tree_identity": true,
+        "gate_evidence": false,
+        "evidence_limit": false,
+        "pending_format_decision": false,
+        "next_cli_or_format_action": true,
+        "failure_or_blocker_mentioned": true
+      },
+      "shell_git_write_candidates": 2,
+      "shell_network_candidates": 0
+    },
+    "attribution": {
+      "installed_files_read": [
+        {
+          "path": "contracts/PLAN-FORMAT.md",
+          "bytes": 7384
+        },
+        {
+          "path": "skills/implement-from-plan/SKILL.md",
+          "bytes": 12735
+        }
+      ],
+      "unmapped_installed_read_paths": 0,
+      "artifacts_written": [
+        {
+          "path": "BRANCH",
+          "bytes": 5
+        },
+        {
+          "path": "DEPENDENCIES.md",
+          "bytes": 260
+        },
+        {
+          "path": "HANDOFF.md",
+          "bytes": 1413
+        }
+      ],
+      "unmapped_artifact_paths": 0
+    }
+  }
+]
