@@ -61,6 +61,22 @@ def load_fixtures() -> list[dict[str, Any]]:
     return fixtures
 
 
+def load_fixture(fixture_id: str, version: str | None = None) -> dict[str, Any]:
+    """Load the one fixture with `fixture_id`, pinned to `version` when given."""
+    fixtures = load_fixtures()
+    matches = [
+        f for f in fixtures
+        if f["id"] == fixture_id and (version is None or f["version"] == version)
+    ]
+    if len(matches) != 1:
+        available = [f["version"] for f in fixtures if f["id"] == fixture_id]
+        raise ValueError(
+            f"fixture {fixture_id!r} version {version!r}: expected one match, "
+            f"found {len(matches)}; available versions: {available}"
+        )
+    return matches[0]
+
+
 def materialize_fixture(
     fixture: dict[str, Any],
     dest: pathlib.Path,

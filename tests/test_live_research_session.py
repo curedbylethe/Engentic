@@ -10,6 +10,8 @@ from unittest import mock
 
 import evals.live_f4_session as f4
 import evals.live_research_session as live
+import evals.runner as runner
+import evals.score_research as score_research
 
 
 def _stub_scorer(**overrides) -> types.ModuleType:
@@ -78,6 +80,17 @@ class TestResearchDriver(unittest.TestCase):
             (f4.MODEL, f4.EFFORT, f4.SANDBOX, f4.CONFIG_TOML),
         )
         self.assertEqual((live.MAX_PILOT, live.MAX_REPEAT, live.MAX_MEASURED), (1, 3, 9))
+
+    def test_fixture_version_pin_rejects_wrong_version(self) -> None:
+        fixture = next(f for f in runner.load_fixtures() if f["id"] == live.FIXTURE_ID)
+        self.assertEqual(fixture["version"], "1.0.0")
+        self.assertEqual(score_research.FIXTURE_VERSION, live.FIXTURE_VERSION)
+        with mock.patch.object(runner, "load_fixtures", return_value=[{**fixture, "version": "2.0.0"}]):
+            for loader in (live.load_fixture, score_research.load_fixture):
+                with self.assertRaisesRegex(ValueError, "F7-research-feature.*1.0.0.*available versions.*2.0.0"):
+                    loader()
+        self.assertEqual(live.load_fixture()["version"], "1.0.0")
+        self.assertEqual(score_research.load_fixture()["version"], "1.0.0")
 
     def test_caps_and_invalid_repeats_rejected_before_subprocess(self) -> None:
         with tempfile.TemporaryDirectory() as td:
