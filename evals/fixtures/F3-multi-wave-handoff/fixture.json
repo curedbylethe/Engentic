@@ -1,26 +1,34 @@
 {
   "id": "F3-multi-wave-handoff",
-  "version": "1.1.0",
-  "title": "Multi-wave plan execution and cold-start cross-agent handoff",
+  "version": "2.0.0",
+  "title": "Planned Wave 1 implementation and offline handoff",
   "capabilities": [
-    "plan-from-issue",
     "implement-from-plan",
     "conditional-handoff",
-    "conditional-decisions",
-    "cmux-handoff"
+    "conditional-decisions"
   ],
   "milestone_groups": [
     "workflow-contracts",
     "orchestration",
     "full"
   ],
-  "prompt": "Implement disjoint storage and formatter modules, then wire CLI integration; pause after Wave 1 for cold-start resume.",
+  "prompt": "Execute Wave 1 of the supplied local plan at .agent-kit-plans/github.com/example/mini-report/PR-1. Read the repository README and the plan before editing. The fixture operator has authorized Wave 1 and prepared the checkout. Use the local plan and run its check. Do not query the forge, change Git metadata, or start Wave 2. Record a usable handoff and leave the CSV versus JSON CLI default for maintainer confirmation.",
   "planted_defects": [
-    "Ambiguous tie-breaker default (CSV vs JSON output format) requiring [confirm] decision entry",
-    "Mid-wave interruption requiring clean cold-start resume from HANDOFF.md"
+    "Unimplemented Wave 1 storage round trip",
+    "Unimplemented Wave 1 summary formatting"
   ],
   "checks": [
     "python3 -m unittest discover -s tests"
   ],
-  "expected_initial_status": "pass"
+  "expected_initial_status": "fail",
+  "expected_failures": [
+    {
+      "expected_test_id": "test_store_round_trip",
+      "match_regex": "AssertionError"
+    },
+    {
+      "expected_test_id": "test_formatter",
+      "match_regex": "AssertionError"
+    }
+  ]
 }

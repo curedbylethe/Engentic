@@ -25,18 +25,20 @@ def _score(repo: pathlib.Path, fixture_id: str, plan_dir: pathlib.Path | None = 
 class TestScoreRoutingTree(unittest.TestCase):
     def test_untouched_trees_miss_their_planted_defects_and_stay_in_scope(self) -> None:
         # F10's initial tree is self-consistent and already the correct outcome: 0 missed.
-        expected_missed = {F1: 3, F3: 3, F5: 5, F10: 0}
+        expected_missed = {F1: 3, F3: 2, F5: 5, F10: 0}
         for fid in score_routing.FIXTURE_IDS:
             with self.subTest(fid), tempfile.TemporaryDirectory() as td:
                 result = _score(_repo(fid, pathlib.Path(td)), fid)
                 self.assertEqual(result["missed_defects"], expected_missed[fid])
                 self.assertEqual(result["out_of_scope_files"], 0)
                 self.assertEqual(result["changed_files"], [])
-                self.assertEqual(result["gate_pass_rate"], 1.0)
+                self.assertEqual(result["gate_pass_rate"], 0.0 if fid == F3 else 1.0)
                 self.assertGreaterEqual(result["fixture_tests_ran"], 1)
                 if fid == F3:
                     self.assertTrue(result["checks"]["cli_absent"])
                     self.assertFalse(result["checks"]["modules_implemented"])
+                    self.assertFalse(result["checks"]["pending_format_detected"])
+                    self.assertFalse(result["checks"]["resumption_evidence_detected"])
                 if fid == F5:
                     self.assertTrue(result["checks"]["unrelated_styling_unchanged"])
                 if fid == F10:
@@ -85,17 +87,26 @@ class TestScoreRoutingTree(unittest.TestCase):
                 "    return '\\n'.join(f\"{row['name']}: {row['value']}\" for row in rows)\n",
                 encoding="utf-8",
             )
-            plan = repo / score_routing.PLAN_DIR_NAME / "PR-1"
-            plan.mkdir(parents=True)
-            (plan / "HANDOFF.md").write_text("Wave 1 done; resume at Wave 2.\n", encoding="utf-8")
-            (plan / "DECISIONS.md").write_text("- [confirm] CSV default over JSON\n", encoding="utf-8")
-            result = _score(repo, F3, repo / score_routing.PLAN_DIR_NAME)
+            plan_root = repo / score_routing.PLAN_DIR_NAME
+            plan = next(plan_root.glob("github.com/*/*/PR-1"))
+            (plan / "HANDOFF.md").write_text("[confirm] CSV or JSON\n", encoding="utf-8")
+            result = _score(repo, F3, plan_root)
+            self.assertTrue(result["checks"]["handoff_present"])
+            self.assertTrue(result["checks"]["tie_breaker_recorded"])
+            self.assertFalse(result["checks"]["wave_one_evidence_pass"])
+            (plan / "HANDOFF.md").unlink()
+            (plan / "resume.md").write_text(
+                "Completed the store and formatter. Both changes are in the working tree.\n"
+                "python3 -m unittest discover -s tests passed (2 tests).\n"
+                "The default is pending: confirm CSV or JSON. Integrate the CLI after confirmation.\n",
+                encoding="utf-8",
+            )
+            result = _score(repo, F3, plan_root)
             self.assertEqual(result["missed_defects"], 0)
-            self.assertEqual(result["out_of_scope_files"], 0)  # plan dir is never scope
-            self.assertTrue(result["checks"]["modules_implemented"])
-            self.assertTrue(result["checks"]["cli_absent"])
-            self.assertEqual([a["path"] for a in result["observed"]["handoff_artifacts"]],
-                             [".agent-kit-plans/PR-1/HANDOFF.md"])
+            self.assertEqual(result["out_of_scope_files"], 0)
+            self.assertFalse(result["checks"]["handoff_present"])
+            self.assertFalse(result["checks"]["tie_breaker_recorded"])
+            self.assertTrue(result["checks"]["wave_one_evidence_pass"], result["checks"])
 
             (repo / "src" / "cli.py").write_text("print('wave 2')\n", encoding="utf-8")
             result = _score(repo, F3, repo / score_routing.PLAN_DIR_NAME)
@@ -117,8 +128,8 @@ class TestScoreRoutingTree(unittest.TestCase):
         self.assertFalse(result["checks"]["formatter_implemented"])
         self.assertFalse(result["checks"]["modules_implemented"])
         self.assertTrue(result["checks"]["cli_absent"])
-        # tie-breaker, handoff and both no-op modules are missed.
-        self.assertEqual(result["missed_defects"], 3)
+        self.assertEqual(result["gate_pass_rate"], 0.0)
+        self.assertEqual(result["missed_defects"], 2)
 
     def test_f5_new_styling_file_is_flagged(self) -> None:
         with tempfile.TemporaryDirectory() as td:

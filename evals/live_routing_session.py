@@ -38,6 +38,7 @@ from evals.live_f4_session import (  # noqa: E402
     require_harness,
     session_auth,
 )
+from evals.score_routing import F3_HISTORICAL_VERSION, load_routing_fixture  # noqa: E402
 
 ARMS = {
     "before": ("routing-before-21", "4d8c9238e2216312f2fe179c4dfcc5122cbb8a2b"),
@@ -92,8 +93,7 @@ def check_cap(root: pathlib.Path, pilot: bool) -> None:
 
 
 def load_fixture(case: str) -> dict:
-    fixture_id = CASES[case]
-    return next(f for f in runner.load_fixtures() if f["id"] == fixture_id)
+    return load_routing_fixture(CASES[case], F3_HISTORICAL_VERSION if case == "f3" else None)
 
 
 def prepare(case: str, arm: str, label: str, root: pathlib.Path) -> dict:
@@ -222,7 +222,7 @@ def run(case: str, arm: str, repeat: int, root: pathlib.Path, pilot: bool = Fals
             seen = True
             for k in usage:
                 usage[k] += int(ev["usage"].get(k, 0) or 0)
-    scored = score_routing.score_tree(fixture["id"], repo, plan_dir)
+    scored = score_routing.score_tree(fixture["id"], repo, plan_dir, fixture_version=fixture["version"])
     attribution = score_routing.attribution(d / "events.jsonl", plan_dir)
     record = {
         "run_id": f"{fixture['id']}-{arm}-{fixture['version']}-{label}",

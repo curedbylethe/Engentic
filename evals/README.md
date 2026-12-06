@@ -80,6 +80,25 @@ the baseline commit, which is the tree fixtures without a `review` block produce
 python3 evals/runner.py --materialize F4-review-convergence /tmp/eval-f4-control --omit-review-branch
 ```
 
+### Planned Wave 1 evaluation (F3 2.0.0)
+
+The fixture includes an agent-visible task, two failing Wave 1 acceptance tests, and a valid starter plan. The materialized Git tree is `d0375adbf9be492d6f0078fe8adbb41254b708a3`. The manifest prompt SHA-256 is `616e881522ded001d0d781068230d5a2834be22a57e5610eeccac4751b042175`. In-memory storage is sufficient. The plan exposes the unresolved CSV or JSON CLI default and prevents that decision from blocking Wave 1. Use the same task and all starting files in both arms. Set up the synthetic identity before entering the sandbox. The synthetic remote is an identifier for the local plan lookup. Do not query it.
+
+```sh
+python3 evals/runner.py --materialize F3-multi-wave-handoff "$FIXTURE_REPO"
+git -C "$FIXTURE_REPO" remote add origin https://github.com/example/mini-report.git
+AGENT_KIT_PLAN_DIR="$FIXTURE_REPO/.agent-kit-plans" \
+  python3 scripts/validate-workflow.py resolve-plan --remote https://github.com/example/mini-report.git --issue '#1'
+python3 scripts/validate-workflow.py check-plan \
+  "$FIXTURE_REPO/.agent-kit-plans/github.com/example/mini-report/PR-1"
+```
+
+Check that the resolved path exists and matches the supplied plan. Give each arm the exact manifest prompt. Start with `workspace-write`, approval policy `never`, no extra writable roots, an isolated read-only session home, and agent shell network access disabled. The fixture operator prepares the checkout and authorizes Wave 1. Branch creation, commits, forge lookups, pushes, and pull requests are outside this task.
+
+Score the resulting tree offline with `python3 evals/score_routing.py F3-multi-wave-handoff "$FIXTURE_REPO"`. The scorer runs the acceptance tests and behavioral probes under containment. Review the saved handoff against the final tree and checks. It must identify completed work, working-tree state, verification evidence and limits, any failed attempts, the pending format choice, and the next CLI action. The scorer detects content signals and reports named-handoff and decision-marker conventions separately. A reviewer must check semantic accuracy and whether those notes support resumption. Classify an actual prerequisite or permission blocker separately from incomplete work and failed module behavior. No check here runs Wave 2 or a live cold-start continuation.
+
+Keep this fixture separate from the [F3 1.0.0 experiment](baselines/instruction-volume-v0.3.0.md). The older routing driver still pins its F3 1.1.0 input. It cannot run the planned 2.0.0 comparison.
+
 ### Review cases and scoring
 
 | Fixture | Reviewed change | Planted blocking defect |
