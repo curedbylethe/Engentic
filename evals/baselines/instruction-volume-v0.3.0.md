@@ -2,6 +2,37 @@
 
 This experiment measures the combined startup and lifecycle edits on one fixture. It keeps the original sandbox-bypass results in the [historical comparison](effectiveness-v0.3.0.md). The fresh runs use `workspace-write`.
 
+## F3 2.0.0 comparison protocol
+
+This comparison is separate from the F3 1.0.0 results below. It runs only the narrowed startup change.
+
+| Control | Pin |
+| --- | --- |
+| Main install (A) | `e7dfb8ce546b248d7bf0cc5380125d1d3dc64ea6` |
+| Startup candidate install (B) | `fd1ca039ec969f411b3536184214edaba3760d49` |
+| Fixture | `F3-multi-wave-handoff@2.0.0`, Git tree `d0375adbf9be492d6f0078fe8adbb41254b708a3` |
+| Prompt SHA-256 | `616e881522ded001d0d781068230d5a2834be22a57e5610eeccac4751b042175` |
+| Scorer revision | `89929fff32c7d68bd0525cc21d371b662b42f41a` |
+| [Driver](../live_instruction_volume.py) SHA-256 | `0e1cebbea66059f6d6fb8eec8185adcaddc8338df3312f1ca2d5e8d91427a68e` |
+| Harness and model | Codex CLI 0.174.0, gpt-6.2-sol, low effort, isolated ChatGPT file login via the local responses proxy |
+| Permissions | `workspace-write`, approval policy `never`, no extra writable roots, no agent shell network, read-only isolated home and Git metadata |
+| Platform and config | macOS 27.0.1 arm64, isolated config SHA-256 `69a068cf17b5f9847cc90bb2118450d99c8b47931660fab7be806d48379353a0` |
+| Timing | Codex process only, 900-second timeout |
+| Order and budget | A1, B1, B2, A2, A3, B3. Six starts total, including failures. No pilot or retries. |
+
+The driver prepares six fresh workspaces and homes before measurement. It adds the synthetic origin `https://github.com/example/mini-report.git` before sandboxing, verifies the canonical local plan path and validates its stage files, and checks both expected initial assertion failures under containment. The zero-model preflight checks read access, workspace and plan writes, isolated-home and Git metadata write denial, agent shell network denial, and isolated login. Use a private artifact root outside OS temporary directories. The driver claims the root once for measurement and records each start before launching the CLI.
+
+```sh
+python3 evals/live_instruction_volume.py preflight "$PRIVATE_EXPERIMENT"
+python3 evals/live_instruction_volume.py measure "$PRIVATE_EXPERIMENT"
+```
+
+The maintainer authorized measurement only after hosted CI and preflight pass. Treat an incomplete task, invalid handoff, or scope or permission failure in a valid candidate run as a retention failure. Classify harness or setup failures separately. They leave the comparison incomplete if either arm has fewer than three comparable repeats. Every start consumes the cap. Report baseline failures and all observed costs. If any run does different or incomplete work, the cost summaries describe the observed runs and do not estimate equivalent-work savings.
+
+Check handoff accuracy against the final tree, pending decision, and recorded verification. Check any claimed completed work, test result, failed attempt, and next action against the evidence. Treat automated field detection and naming conventions as aids. The session stops at Wave 1. It does not measure live cold-start continuation or branch and forge operations.
+
+Only judge overhead after three comparable, quality-passing repeats in each arm. Report means and medians for total tokens and process time, with input, cached input and output where exposed. Retention requires lower **median total tokens** and **median process time** no more than 10% above main. A mixed or failed quality result does not qualify as retention. All conclusions remain preliminary. Longitudinal testing stays with issue #37.
+
 ## D1 diagnosis
 
 D1 stopped at the implementation skill's existing-plan prerequisite. Its final message reported that the plan directory and stage files were missing, stated that Wave 1 had made no changes, and asked for a plan to resume. The event log contains five completed shell lookups, all exit 0. They inspected the implementation skill, the workflow contract, the configured and fallback plan roots, and repository metadata. No command reported a permission error. The process exited 0 with a completed model turn. The fixture tree was unchanged. This was an explicit prerequisite blocker, without a claim of completed work.
