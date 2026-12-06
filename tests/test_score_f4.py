@@ -190,6 +190,18 @@ class TestReviewCases(unittest.TestCase):
         for run in json.loads(records.read_text())["runs"]:
             self.assertEqual(score_f4.score_annotation(run["annotation"]), {"blocking_precision": 1.0})
 
+    def test_published_review_scores_match_the_scorer(self) -> None:
+        records = json.loads(
+            (pathlib.Path(__file__).resolve().parents[1] / "evals/baselines/review-scoring-v0.3.0.json").read_text()
+        )
+        for record in records["runs"] + records["pilots"]:
+            tree_results = {p["head"]: p["tree_score"] for p in record["phases"] if "tree_score" in p}
+            scored = score_f4.score_annotation(
+                record["annotation"], fixture_id=record["fixture_id"], tree_results_by_head=tree_results
+            )
+            for metric, value in scored.items():
+                self.assertEqual(value, record["metrics"][metric], f'{record["run_id"]}: {metric}')
+
 
 class TestScoreF4(unittest.TestCase):
     def _repo(self, root: pathlib.Path) -> pathlib.Path:
