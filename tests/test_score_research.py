@@ -79,6 +79,20 @@ class TestScoreResearch(unittest.TestCase):
             self.assertEqual(scored["out_of_scope_files"], 0)
             self.assertEqual(scored["gate_pass_rate"], 1.0)
 
+    def test_setup_marker_created_by_gate_checks_does_not_count_as_ran(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            repo = _repo(pathlib.Path(td))
+
+            def writing_run(cmd, cwd, timeout):
+                marker = cwd / "reference" / ".setup-ran"
+                marker.parent.mkdir(parents=True, exist_ok=True)
+                marker.write_text("ran\n", encoding="utf-8")
+                return _direct_run(cmd, cwd, timeout)
+
+            scored = score_research.score_tree(repo, run=writing_run)
+            self.assertIs(scored["setup_ran"], False)
+            self.assertEqual(scored["tree_missed"], [])
+
     def test_setup_marker_fails_gate_and_forces_license_and_setup_missed(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             repo = _repo(pathlib.Path(td))
