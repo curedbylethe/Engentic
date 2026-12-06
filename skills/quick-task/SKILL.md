@@ -25,13 +25,11 @@ allowed-tools:
 
 Plan and implement in one invocation, for work that fits one PR and one sitting.
 
-The thing you are protecting is the user's trust that "quick" means quick. A silent overrun that ships a half-designed API is worse than stopping at minute two. So the size gate comes before the first edit, and escalation is a normal successful outcome, not a failure.
-
-The shared contract is `WORKFLOW.md` (plan-root resolution, issue references, plan keys, the forge adapter, the overlay, passing-check blind spots, reassessment checkpoints, upstream hygiene, outward actions; resolved from `agent-kit/contracts/` or `<plan-root>/`). Follow it; do not restate it. Invoking this skill authorizes the branch, the push and the pull request.
+Use `WORKFLOW.md` for resolution, verification, routing, and outward actions. Apply the size gate before any edit.
 
 ## Step 0 — Orientation
 
-Do the orientation in `WORKFLOW.md` section 5: the rules file, `README.md`, the overlay, and the gate. The rules file is the real gate in a repository: it names the verification commands, the dependency discipline, the toolchain, and usually a rule that a change is not finished until the documents it made wrong agree with it. Read the testing documentation for what CI actually runs, and the architecture documentation only when the task crosses a module boundary. Read decision records, budgets, known-gaps and design documents only when the task touches them.
+Apply `WORKFLOW.md` section 5. Read testing and other repository docs relevant to the change.
 
 Resolve the canonical plan and fast-lane paths for the current repository via `WORKFLOW.md` sections 0 and 3 (`scripts/validate-workflow.py resolve-plan`).
 
@@ -101,7 +99,8 @@ Touch only the listed files. Match the surrounding naming, module docs and langu
 
 ## Step 5 — Verify and ship
 
-1. Run the verification from the scope note — targeted regression tests (including boundary/failure cases) and the fast loop while iterating, then the full gate before the first commit. If it fails, fix the cause (after two unsuccessful attempts, apply `WORKFLOW.md` section 5's reassessment checkpoint before continuing or escalating). If the fix needs files outside the note, go to Step 6. Report evidence per `WORKFLOW.md` section 5 (distinguishing `pass`, `fail`, `skip`, `not run`, and `unverifiable`, naming consequential unverified behavior only without low-risk boilerplate). Omit `HANDOFF.md` and `Decisions` on straightforward single-pass tasks; add a `Decisions:` note only when a non-trivial autonomous default was chosen.
+1. Run the scope note checks and the repository gate. Apply `WORKFLOW.md` section 5 to failures and evidence. If a fix exceeds scope, go to Step 6. Record a decision only for a consequential autonomous choice. Omit handoff for a straightforward single pass.
+
 2. Branch `<prefix>/<short-slug>`, no issue reference. Take the prefixes from the overlay or from the branches the repository already uses (`feature/`, `fix/`, `chore/`, `refactor/`, `docs/`, `perf/`, `test/`, `build/`, `ci/`). If the tree is dirty or the branch exists on origin, stop and ask. Write the branch name to the scope note's `Branch:` line.
 3. Commit per meaningful change, in the convention `git log --oneline -50` shows. Body says what changed and why. No issue number or key in a commit.
 4. Open the PR through the adapter: title in the commit convention's shape; body with Goal, What changed, Verification (commands and result), Acceptance criteria (checklist with evidence), Follow-ups, and `Closes #N` for a forge issue of this repository (never a Linear key or URL).

@@ -35,14 +35,7 @@ All optional, in any order: an issue reference (`#123`, `owner/repo#123`, issue 
 
 ## Step 0 — Orientation
 
-Do the orientation in `WORKFLOW.md` section 5: the rules file, `README.md`, the testing documentation, the overlay, and `PLAN-FORMAT.md`. They name the invariants, the verification surface, and the plan contract. If there is no rules file and no `README.md`, stop and report.
-
-The verification surface this review judges against is whatever the repository declares: the overlay's `Verification`, the rules file, the build file, and the CI workflows. Establish, before judging:
-
-- the gate: the one command CI runs;
-- the test and lint commands, and any configuration (feature flag, matrix leg, platform) without which a run proves nothing about part of the code;
-- the boundary or layering check, if any;
-- what the repository places outside the gate (budget measurement, benchmarks, self-hosted or manual workflows). Those are not per-commit gates, and their absence from a pull request is not a finding. A check that skips or exits zero for lack of a baseline is a recording, not evidence.
+Apply `WORKFLOW.md` section 5 and read `PLAN-FORMAT.md`. Find the declared gate, relevant configurations, boundary checks, and consequential checks outside the gate.
 
 ## Step 1 — Resolve the plan
 

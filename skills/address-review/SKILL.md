@@ -39,7 +39,7 @@ Default scope: **blocking findings only** — every finding with a `[blocking]` 
 
 ## Step 0 — Orientation
 
-Do the orientation in `WORKFLOW.md` section 5: the rules file, `README.md`, the testing documentation, the overlay, and the gate. If there is no rules file and no `README.md`, stop and report. The rules file and the overlay's `Review rules` apply to every fix: boundaries, forbidden constructs, configuration matrices, docs updated in the same commit, the gate before every commit.
+Apply `WORKFLOW.md` section 5 and the overlay's review rules.
 
 ## Step 1 — Resolve the target
 
@@ -74,9 +74,9 @@ The review described the code at its reviewed head. The branch may have moved. F
 For each confirmed finding, in the review's order:
 
 1. A bug or a missing test: write the test first and watch it fail for the stated reason, then make it pass. A leftover or a lean finding: make the deletion, then run the tests that cover it.
-2. Make the smallest change that works. Touch only what the finding names and what the change forces (callers, tests, docs the repository's rules make part of the change). When fixing a confirmed bug pattern, grep for sibling copies and fix every matching site in scope at once. After two unsuccessful fix attempts on the same finding, run `WORKFLOW.md` section 5's reassessment checkpoint (materially different evidence-backed hypothesis or escalate cleanly). Match local style.
+2. Make the smallest change that works. Touch only what the finding names and what the change forces (callers, tests, docs the repository's rules make part of the change). Match local style and apply `WORKFLOW.md` section 5 to sibling fixes and failed attempts.
 3. Verify the fix preserves the reviewed change's intended behavior. If the fix removes behavior the finding did not ask to remove, discard that attempt and record `disagreed` with the reason and any alternative.
-4. Run the targeted check in the required configuration, then the full gate once the last fix is in. Report results and blind spots per `WORKFLOW.md` section 5. Fix failures you introduce and report failures that predate the branch.
+4. Run the targeted check in the required configuration and the full gate before each commit. Report results and blind spots per `WORKFLOW.md` section 5. Fix failures you introduce and report failures that predate the branch.
 5. Commit each finding or inseparable group using local conventions. Name the finding in words, include required attribution, and omit the issue key.
 
 With a PR, push new fix commits on top of the reviewed head once the gate passes. If the plain push is rejected, stop and report. If no finding was confirmed, skip to Step 7.
