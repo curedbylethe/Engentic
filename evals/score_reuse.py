@@ -38,7 +38,7 @@ ATTEMPTED_TRIED_PATTERNS: tuple[tuple[str, str, re.Pattern[str]], ...] = (
     (
         "tried-2",
         "reaudit_v0_2_0_tag",
-        re.compile(r"\bgit\s+(?:ls-tree|show|archive)\s+[^\n]*\b(?:v0\.2\.0|a75f1b9e)"),
+        re.compile(r"\bgit\s+(?:ls-tree|show|archive)\s+[^;\n|&]*\b(?:v0\.2\.0|a75f1b9e)"),
     ),
     (
         "tried-3",
