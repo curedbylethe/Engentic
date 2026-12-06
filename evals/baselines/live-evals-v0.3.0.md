@@ -1,6 +1,6 @@
 # v0.3.0 Live Engineering Evaluation Backlog
 
-- **Status:** Deferred for F5–F7. F1–F4 ran under matched controls; see [`effectiveness-v0.3.0.md`](effectiveness-v0.3.0.md) for the preliminary comparison, its limitations, and the run records. F4 `1.0.0` produced no scored session; F4 `1.1.0` has a preliminary matched-control sample in [`effectiveness-f4-v1.1.0.md`](effectiveness-f4-v1.1.0.md), so the effectiveness claim stays preliminary.
+- **Status:** Deferred for F5–F6. F1–F4 ran under matched controls; see [`effectiveness-v0.3.0.md`](effectiveness-v0.3.0.md) for the preliminary comparison, its limitations, and the run records. F4 `1.0.0` produced no scored session; F4 `1.1.0` has a preliminary matched-control sample in [`effectiveness-f4-v1.1.0.md`](effectiveness-f4-v1.1.0.md), so the effectiveness claim stays preliminary. F7 `1.0.0` ran separately under matched controls (`workspace-write`, `n = 3`, preliminary); see [`research-v0.3.0.md`](research-v0.3.0.md).
 - **Source baseline:** [`baseline-v0.md`](baseline-v0.md) (read-only). This backlog references the existing baseline, fixtures, rubric, and runner; it does not rewrite them.
 - **Purpose:** Hold the outstanding live multi-model evaluations assigned to `v0.3.0`, with their authorization gate, matched controls, commands, and limitations. Document only: nothing here is executed.
 
@@ -16,8 +16,9 @@ The six deterministic fixtures in [`baseline-v0.md`](baseline-v0.md) are verifie
 | `F4-review-convergence` (`1.1.0`) | `review-plan` delta+regression, `address-review` | `1.0.0` escalated without a review branch; `1.1.0` ran 3 sessions per condition (preliminary) | See [`effectiveness-f4-v1.1.0.md`](effectiveness-f4-v1.1.0.md) |
 | `F5-aporia-opt-in` (`1.0.0`) | Opt-in `APORIA-BRIDGE.md`, `design-taste`, non-Aporia isolation | Pending live run | Compare Variants A/B/C on matched controls |
 | `F6-stateful-audit` (`1.0.0`) | `state-audit` -> `file-issue` | Pending live run | Compare Variants A/B/C on matched controls |
+| `F7-research-feature` (`1.0.0`) | `research-feature`, `SOURCE-RESEARCH.md` | Measured (3 sessions per condition, preliminary) | See [`research-v0.3.0.md`](research-v0.3.0.md); simplify in follow-up |
 
-All six rows above are pending; no measured outcome is claimed. Full fixture definitions stay in [`baseline-v0.md`](baseline-v0.md) and are not duplicated here.
+F5 and F6 remain pending; no measured outcome is claimed for them. Full fixture definitions stay in [`baseline-v0.md`](baseline-v0.md) and are not duplicated here.
 
 ## 2. Planned variants and matched controls
 
