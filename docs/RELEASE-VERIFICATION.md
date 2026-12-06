@@ -160,7 +160,7 @@ completed a local review and remediation pass (review rounds not scored) and sco
 installed review skills rarely read. With three repeats per group, the comparison is
 preliminary and does not verify the effectiveness claim.
 
-Decision: keep the plan-root default, leave the research chain unverified,
+Decision: keep the plan-root default, simplify the feature research chain as follow-up work (see the separate F7 comparison below),
 and simplify the inherited instruction volume as separate work. No quality
 regression was found; review convergence has only a preliminary, non-separating F4 `1.1.0` sample.
 [Report and run records](../evals/baselines/effectiveness-v0.3.0.md)
@@ -178,6 +178,14 @@ No safeguard regressed, routine-command boilerplate dropped from 6/6 to 0/6,
 low-risk cost and wall clock were lower, within run-to-run spread, with equal check counts and no artifacts; the
 guidance refinements are retained as preliminary (`n = 3`).
 
+The feature research chain is measured separately under `workspace-write` on
+`F7-research-feature@1.0.0` across vanilla, pinned `v0.2.0` (which lacks the research chain),
+and candidate `71677b9`: [research report](../evals/baselines/research-v0.3.0.md).
+All three arms tied at `1.00` gate pass rate, `0.00` missed defects, `0.00` out-of-scope files,
+and `0/3` setup runs, while the candidate read both research-chain files in `3/3` sessions
+(`1,183` words) and spent `+40.2%` more tokens than `v0.2.0` (`+48.4%` over vanilla, non-overlapping ranges);
+under the pre-registered rule the decision is **simplify** as preliminary (`n = 3`, follow-up issue).
+
 ## Current verification
 
 The gate passed on the verification-evidence revision (macOS 27.0.1, Python 3.15.2) with the Codex CLI 0.174.0 sandbox available. The `v0.2.0` table above is unchanged.
@@ -190,6 +198,7 @@ The gate passed on the verification-evidence revision (macOS 27.0.1, Python 3.15
 | `python3 evals/runner.py --aggregate evals/baselines/effectiveness-runs-v0.3.0.json` | 0 | 45 records aggregate; F4 `1.0.0` and `1.1.0` stay separate groups | Run-record validation and control grouping | Aggregation does not check that a record's metrics were observed |
 | `python3 evals/runner.py --aggregate evals/baselines/routing-runs-v0.3.0.json` | 0 | 24 records in 8 groups, each n = 3 and preliminary | Routing run records; arms never pooled | Route and escalation annotations live in the scoring file and are not aggregated |
 | `python3 evals/runner.py --aggregate evals/baselines/verification-runs-v0.3.0.json` | 0 | 12 records in 4 groups, each n = 3 and preliminary | Verification run records; arms never pooled | Claim-state annotations and cached-input tokens live in the scoring file |
+| `python3 evals/runner.py --aggregate evals/baselines/research-runs-v0.3.0.json` | 0 | 9 records in 3 groups, each n = 3 and preliminary | Research-chain F7 run records; arms never pooled and never pooled with F1–F4 | Defect annotations, cached-input tokens, and lower-bound skill reads live in the scoring file |
 | `./install.sh` `--dry-run`, `--apply`, `--doctor`, `--uninstall` with an isolated `HOME` | 0 each | doctor `"status": "ok"` | Installer lifecycle in an empty home | No pre-existing user configuration |
 
 Re-scoring the nine saved F4 `1.1.0` session trees under the contained scorer, after it began requiring an integer result and running the original fixture tests, reproduced every recorded gate, missed-defect and scope value. Re-scoring the 25 saved routing session trees reproduced every recorded gate, missed-defect and scope value.

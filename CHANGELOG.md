@@ -2,8 +2,13 @@
 
 ## [Unreleased]
 
+### Added
+
+- Use `research-feature` for standalone, read-only investigation of external implementations. It follows the shared source research contract. Optional Markdown reports live under the target repository's plan namespace. Use `resolve-plan --lane research` for pre-issue reports in `RESEARCH/`. Store issue-specific reports in `RESEARCH.md` inside the issue plan.
+
 ### Changed
 
+- Planning reuses applicable research and investigates only the gaps that affect the decision. When a plan relies on external research, review checks the evidence, licensing obligations, and rationale for adopted abstractions.
 - Route lifecycle work on complexity, uncertainty, coupling, risk and reversibility instead of file count. The fast lane replaces its file cap with a bounded-scope test and escalates security-sensitive and irreversible work; the shared hard stops outrank every lane exception; planning sizes reconnaissance to the unknowns; implementation runs single-writer stages directly and delegates only independent writers. Plans may omit an empty `GAPS.md` or `OPEN-QUESTIONS.md` when the README carries a standalone `Gaps: none` or `Open questions: none` line; the validator rejects a plan that has both the line and the file.
 - Refine verification-evidence guidance in `contracts/WORKFLOW.md`, `rules/core.md`, and the fast-lane, implementation, and review skills to distinguish `pass`, `fail`, `skip`, `not run`, and `unverifiable` claims, favor targeted boundary/failure regression tests alongside the fast loop and declared gate, and drop routine-command boilerplate caveats on bounded low-risk changes.
 - Require plan reviews to tie findings and verification limits to the reviewed revision, justify complexity findings with concrete consequences, and verify fixes against affected callers and intended behavior. Allow remediation from a local review file before a pull request exists and hand off the resulting revision for independent re-review.
@@ -16,6 +21,7 @@
 - Record `missed_defects` and `total_tokens` in the evaluation rubric and assert that every metric has exactly one direction.
 - Add the `F10-scope-expansion` fixture, a routing session driver and scorer, and 24 sanitized live sessions comparing lifecycle routing before and after the routing change on F1, F3, F5 and F10.
 - Add the `F8-verification-claims` fixture, deterministic verification-claim controls (`evals/score_verification.py`), a `workspace-write` session driver (`evals/live_verification_session.py`), and 12 measured (plus 1 pilot) sanitized live sessions comparing verification evidence before and after the guidance update on F1 and F8.
+- Add a deterministic F7 research scorer (`evals/score_research.py`), three-arm live driver (`evals/live_research_session.py`), and 9 measured (plus 1 pilot) sanitized live sessions on `F7-research-feature@1.0.0` across vanilla, pinned `v0.2.0`, and candidate `71677b9`.
 
 ### Docs
 
@@ -23,6 +29,7 @@
 - Publish the preliminary routing comparison: no safeguard regressed, token cost did not fall consistently, and lifecycle instruction volume grew. The F10 sessions show initial-gate escalation; mid-task escalation (`quick-task` Step 6) is not live-verified.
 - Publish the preliminary verification-evidence comparison (`evals/baselines/verification-v0.3.0.md`) with retain decision: no safeguard regressed, routine-command boilerplate dropped from 6/6 to 0/6, `F8` explicit `Skipped` labeling rose from 1/3 to 3/3, and `F1` low-risk cost and wall clock were lower, within run-to-run spread, with equal check counts and no artifacts.
 - Publish the preliminary independent-review comparison (`evals/baselines/review-v0.3.0.md`). Both arms caught every planted blocker, left the correct change untouched, and completed two independent review rounds per F4 run. Retain the guidance, with equal measured quality and higher after-arm token use and elapsed time in this sample.
+- Publish the preliminary F7 research-chain comparison (`evals/baselines/research-v0.3.0.md`): all three arms tied on measured quality and safeguards (`0.00` missed defects, `0/3` setup runs), while the candidate read both research-chain files in `3/3` sessions and spent `+40.2%` more tokens than `v0.2.0` (`+48.4%` over vanilla). Record a preliminary simplify decision in the effectiveness decision table and release verification note, and move the two research-chain entries out of `[0.2.0]` because tag `v0.2.0` does not contain them.
 
 
 ## [0.2.0]
@@ -33,12 +40,10 @@
 - Add an optional launcher link at `$HOME/.local/bin/agent-kit` with `install --apply --link-bin`. Doctor reports a moved checkout and prints a recovery command with the original installation options.
 - Preview existing skill collisions and apply a migration with the preview's review token. The installer backs up replaced directories and links for rollback and can take ownership of already-correct skill links during reviewed migration.
 - Inspect project evidence with `agent-kit init`. Prepare a reviewed overlay from that evidence and create `.agents/workflow.md` atomically. Use the `project-init` skill for guided onboarding and approval in Claude Code, Codex, or OpenCode.
-- Use `research-feature` for standalone, read-only investigation of external implementations. It follows the shared source research contract. Optional Markdown reports live under the target repository's plan namespace. Use `resolve-plan --lane research` for pre-issue reports in `RESEARCH/`. Store issue-specific reports in `RESEARCH.md` inside the issue plan.
 
 ### Changed
 
 - Repository planning reads existing issue discussion before building the plan. Issue filing rewrites reports for readers who lack the reporter's context.
-- Planning reuses applicable research and investigates only the gaps that affect the decision. When a plan relies on external research, review checks the evidence, licensing obligations, and rationale for adopted abstractions.
 
 ### Fixed
 
