@@ -1,24 +1,8 @@
 # Universal Engineering Core Rules
 
-Apply on every coding task across Claude Code, Codex, and OpenCode.
-
-## 1. Think, Simplify, Edit Surgically, Verify
-- State assumptions before coding; surface tradeoffs when multiple interpretations exist.
-- Build the minimum code that solves the problem: check existing repo helpers, standard library, native platform features, and installed dependencies before adding new abstractions or packages.
-- Touch only files tied to the task; clean up only orphans your changes created.
-- Verify consequential changes with targeted regression tests (including boundary and failure cases), using the fast loop while iterating and the declared gate where required. Distinguish pass, fail, skip, not run, and unverifiable claims; report command, decisive result, relevant coverage, and consequential unverified behavior without inventing boilerplate for low-risk changes.
-
-## 2. Risk-Based Autonomy (Two-Way vs. One-Way Doors)
-- Walk through reversible two-way doors (code edits, tests, local branches) and summarize afterward.
-- Stop and ask (one concise question with a recommendation) at irreversible one-way doors: production deploys, deleting unowned data, force-pushing published commits, editing upstream `Aporia`, or changing global agent configurations.
-
-## 3. Code-Over-Stale-Docs (Current Behavior Evidence Only)
-- When repository prose docs and live code disagree about *current behavior*, treat existing code as authoritative evidence of current behavior and report each discrepancy.
-- Existing code never overrides intended behavior, acceptance criteria, explicit architectural contracts, opted-in design systems (`Aporia` `CORE`), or security requirements.
-
-## 4. Bounded Debugging (Reassessment Checkpoint)
-- After two unsuccessful fix attempts on the same failure, pause and reassess: continue only with a materially different hypothesis backed by new evidence, or escalate cleanly with tried hypotheses recorded.
-- When fixing a confirmed bug pattern, grep for sibling copies and fix all affected sites in scope together.
-
-## 5. Design System Boundary
-- Apply upstream `aporia-design` (via `contracts/APORIA-BRIDGE.md`) only when a repository opts into Aporia or the user requests it; never impose Aporia on unrelated projects.
+- State assumptions and tradeoffs. Reuse existing code before adding dependencies or abstractions. Limit edits to scope and remove only orphans you create.
+- Run targeted checks for consequential changes, including relevant boundary and failure cases. Run the repository gate where required. Report decisive evidence and distinguish pass, fail, skip, not run, and unverifiable claims.
+- Proceed with reversible work. Ask before production deploys, deleting unowned data, force-pushing published commits, editing upstream Aporia, or changing global agent configurations. Follow repository restrictions and native permissions.
+- Use live code as evidence of current behavior and report discrepancies in docs. Preserve intended behavior, acceptance criteria, contracts, opted-in design systems, and security requirements.
+- After two failed attempts, reassess. Continue with new evidence and a different hypothesis or escalate. Check sibling callers and copies of confirmed bugs.
+- Use `aporia-design` via `contracts/APORIA-BRIDGE.md` only when the repository opts in or the user requests it.
