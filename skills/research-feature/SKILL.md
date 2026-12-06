@@ -15,22 +15,12 @@ allowed-tools:
 
 # Research a Feature
 
-Investigate a feature in one project or compare approaches across projects. Study an algorithm, protocol, subsystem, or mechanism to assess feasibility, target fit, or a reference in an existing issue. An issue, plan, overlay, and target repository are optional.
+Follow `SOURCE-RESEARCH.md` in `agent-kit/contracts/` as the authoritative methodology and boundaries.
 
-The shared methodology is `SOURCE-RESEARCH.md` in `agent-kit/contracts/`. Follow its procedure and trust, authorization, and licensing rules. Start with documentation, then escalate to source or behavioral investigation only when the decision requires stronger evidence.
+Keep repository files and global configuration read-only; create no branches, commits, pushes, issues, or pull requests. Run behavioral experiments only with explicit user authorization and in isolated scratch space. These instructions are a prompt-level guardrail.
 
-Keep repository files and global configuration read-only. Research creates no branches, commits, pushes, issues, or pull requests. Run behavioral experiments only with explicit user authorization and in isolated scratch space. Skill instructions are a prompt-level guardrail.
-
-Give concise findings in the conversation. Save a Markdown report only when requested or useful for handoff. For a target repository, follow the artifact conventions in section 9 of `WORKFLOW.md`. Without a target, use the conversation or a user-chosen path. Leave external source checkouts untouched. If a report exists, ask before replacing it or choose a new descriptive name.
-
-Propose actionable issue candidates for `/file-issue`. Route implementation through `/plan-from-issue` or `/quick-task` according to scope. Carry research-derived implementation requirements through the plan.
+Propose actionable issue candidates for `/file-issue`. Route implementation through `/plan-from-issue` or `/quick-task` according to scope, and carry research-derived requirements into the plan.
 
 ## Optional integrations
 
-- CodeGraph for source navigation. Use standard search and source reads when unavailable.
-- Context Mode for large evidence sets. Read relevant excerpts when unavailable.
-- Project Memory for reusable findings. Use Markdown or the conversation when unavailable.
-- Ponytail for assessing scope. Apply the contract's architectural judgment when unavailable.
-- Aporia for optional visuals when the target opts in. Use neutral Markdown by default.
-
-Use integrations already available without installing or configuring them. Run independent research streams concurrently when subagents are available. Otherwise, investigate sequentially.
+Use what is available without installing it: CodeGraph for navigation, Context Mode for large evidence, Project Memory for reusable findings, Ponytail for scope, and opt-in Aporia visuals. Fall back to standard search, excerpts, Markdown, and the contract's judgment. Run independent streams concurrently when subagents are available; otherwise sequentially.
