@@ -107,9 +107,9 @@ Pre-registered before any live session runs:
 
 ## Authorization
 
-Pending explicit maintainer authorization before any live model call.
+Maintainer authorization granted on 2026-12-06 for up to 10 live F7 sessions under the matched controls above: 1 pilot on condition C (`variant-c-v0.3.0-candidate`) plus 9 measured sessions (3 repeats each for A, B, and C, interleaved), with no retries without new approval.
 
-If authorization is refused or the pinned harness/proxy is unavailable, write a `## Blocker` section here, leave the run-records file absent, and report the blocker without fabricating results.
+If authorization is later revoked or the pinned harness/proxy becomes unavailable, write a `## Blocker` section here, leave the run-records file absent, and report the blocker without fabricating results.
 
 ## Privacy
 
