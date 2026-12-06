@@ -69,9 +69,10 @@ Read the plan directory in full: `README.md` (criteria→stages map, expected co
 
 Apply the method to the whole scope from Step 2. When its first step asks what to review, the answer is this branch's whole implementation of the plan — not the last commit. Read the connected code, not only the diff.
 
-In addition to the method's own checks, judge:
+These judgments apply with either method and govern severity:
 
 - **Acceptance-criteria matching** — Step 4.
+- **Complexity** — judge new abstractions, dependencies, configuration, indirection and process against demonstrated requirements and repository conventions. A finding needs a concrete maintenance, correctness, performance or usability consequence. Taste, line count and speculative future needs carry no blocking weight.
 - **Leftovers** — dead code the plan passed over, code superseded by a later stage but left behind, the plan's own debug or scratch artifacts, commented-out code, stale TODOs, debug logging.
 - **Comments** — leftover narration, comments that restate the code, comments the change made wrong. A `shortcut:` comment that names its limit is a decision, not a finding, unless the expected load already crosses it.
 - **Conformance** — actual commits vs. the plan's expected meaningful changes; deviations not recorded (the plan's rule: an amendment is written back in the same commit that acts on it); blocking `OPEN-QUESTIONS.md` entries still unresolved; stage definitions of done unmet.
@@ -92,6 +93,8 @@ The method's rule stands: every finding needs a concrete case — this input or 
 
 - **`[blocking]`** — wrong result, security, data loss, breaks at the expected load, an unmet acceptance criterion, a leftover that ships, a violated plan invariant or repository rule, an unresolved blocking open question, a tree the branch leaves failing a gate.
 - **`[non-blocking]`** — anything a follow-up issue can carry: polish, small speed-ups, lean-up, docs.
+
+Complexity is blocking only if its consequence meets a blocking criterion above.
 
 Approaches give the smallest fix that works, preferring deletion. Where two real approaches exist, give both and pick one — the smaller one. Do not propose frameworks or layers. A fix that would cross the plan's declared scope is a follow-up, not a blocking finding, unless the blocking mark above covers it.
 
@@ -120,7 +123,7 @@ date: <YYYY-MM-DD>
 5. Acceptance criteria — the matrix from Step 4.
 6. Findings, numbered across all groups (Must fix / Should fix / Nice to have). Each: what it is, the concrete case, recommended approach(es) with `[blocking]` or `[non-blocking]`, alternatives when they exist, what skipping it costs, and `path:line`. Numbers are stable across a pass; do not renumber after posting.
 7. Plan conformance — expected commits vs. actual, out-of-scope files, deviations, unresolved blocking questions.
-8. `Lean: -<N> lines possible.` and `Not checked:` — the closing lines.
+8. `Lean:` for demonstrated simplifications and `Not checked:` for review-wide limits.
 
 This file is local: it may name local paths and plan ids.
 
