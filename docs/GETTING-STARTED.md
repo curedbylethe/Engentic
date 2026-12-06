@@ -89,7 +89,7 @@ Start the harness in the target repository and invoke the installed skill.
 | OpenCode | Ask the agent to use the `project-init` skill | No v0.2.0 live run |
 
 Deterministic installer tests verify skill links in all three harness locations.
-See the [v0.2.0 release verification record](RELEASE-VERIFICATION.md) for runtime evidence.
+See the [release verification record](RELEASE-VERIFICATION.md) for runtime evidence.
 
 The skill stops if the repository already has an overlay. It uses discovery as
 the baseline and reads relevant repository docs and referenced configuration
@@ -107,9 +107,9 @@ start without an issue, plan, workflow overlay, or target repository.
 
 | Harness | Invocation | Runtime verification |
 | :------ | :--------- | :------------------- |
-| Claude Code | `/research-feature` | No v0.2.0 live run |
-| Codex | `$research-feature` | No v0.2.0 live run |
-| OpenCode | Ask the agent to use the `research-feature` skill | No v0.2.0 live run |
+| Claude Code | `/research-feature` | No live run |
+| Codex | `$research-feature` | Preliminary F7 sessions on a pre-release revision; the consolidated text has no live run |
+| OpenCode | Ask the agent to use the `research-feature` skill | No live run |
 
 You can ask any harness in plain language. Example questions follow.
 
