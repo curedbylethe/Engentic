@@ -2,19 +2,19 @@
 
 ## Purpose
 
-Find how another project implements a feature, compare approaches across projects, and judge whether the mechanism suits the target project.
+Find how and why another project implements a feature, compare approaches across projects when useful, and judge whether the mechanism suits the target project.
 
 Scope from the natural-language question and any named source project, target project, or existing issue; each is optional. Ask the minimum clarification needed if the feature or authorization is unclear.
 
 ## Procedure
 
 1. Define the question and the decision the evidence must support.
-2. Start with documentation. Inspect source only for a decision-critical gap or conflict. Run a bounded behavioral experiment only when documentation and source leave a material gap and the user explicitly authorizes it; agree the question and execution scope, use isolated scratch space, and stay at the source and observable-behavior level.
-3. Confirm authorization before inspecting implementation. Record the source URL, immutable revision, and license or gaps. Apply the trust boundary before recommending reuse.
+2. Start with documentation. Confirm authorization before inspecting implementation. Record the source URL, immutable revision, and license or gaps. Apply the trust boundary before recommending reuse.
+3. Inspect source only for a decision-critical gap or conflict. Run a bounded behavioral experiment only when documentation and source leave a material gap and the user explicitly authorizes it; agree on the question and execution scope, use isolated scratch space, and stay at the source and observable-behavior level.
 4. Read only the relevant documentation, entry points, modules, and tests. Trace inputs and outputs across layers; identify interfaces, invariants, dependencies, constraints, failure modes, and edge cases.
 5. Reconcile documentation with source and authorized observations, accounting for the versions, configurations, and code paths covered.
 6. Assess target applicability; state remaining uncertainty and what to verify.
-7. When planning, carry applicable findings and invariants into `GAPS.md` and the affected stage context; record applicable licensing and attribution obligations there and in `docs/LICENSES-AND-ATTRIBUTION.md` when adapting material.
+7. When planning, carry applicable findings and invariants into `GAPS.md` and the affected stage context. Record applicable licensing and attribution obligations in `GAPS.md` and use `docs/LICENSES-AND-ATTRIBUTION.md` when adapting material in this repository.
 
 ## Evidence
 
@@ -25,7 +25,7 @@ Scope from the natural-language question and any named source project, target pr
 | **Inferred** | State the supporting evidence and reasoning for a conclusion the evidence does not directly establish. |
 | **Unknown** | State what is missing and which decision it affects. |
 
-Cite material claims as `owner/repo@<sha>:<path>#L<a>-L<b>`. Resolve a branch or tag to its SHA, or record the limitation and qualify the claim. Label unexecuted experiments as proposed. Treat source as authoritative for current behavior when documentation is stale; intended behavior, requirements, and security constraints stay in force.
+Cite material source or specification claims as `owner/repo@<sha>:<path>#L<a>-L<b>`. Resolve a branch or tag to its SHA, or record the limitation and qualify the claim. Label unexecuted experiments as proposed. Treat source as authoritative for current behavior when documentation is stale; intended behavior, requirements, and security constraints stay in force.
 
 ## Target fit
 
@@ -43,7 +43,7 @@ Check an existing report's source revision, target repository, and feature scope
 
 Give concise conversational findings. Save Markdown only when requested or useful for handoff or reuse; ask before replacing an existing report. Follow [Workflow](WORKFLOW.md) sections 0 and 3 for plan roots and namespacing, section 9 for report placement, and [Plan Format](PLAN-FORMAT.md) for issue-specific artifacts. Without a target repository, use the conversation or a user-chosen path.
 
-For substantial research, cover question and scope, provenance and license, mechanism and architecture, evidence-backed findings, target applicability, alternatives and trade-offs, recommendation and rationale, and verification needs, limits, and open questions. Shorten it for small investigations. Follow the [Aporia rules](APORIA-BRIDGE.md) for optional HTML reports and architecture visualizations.
+For substantial research, cover question and scope, provenance and license, mechanism, architecture, and source design rationale, evidence-backed findings, target applicability, alternatives and trade-offs, recommendation and rationale, and verification needs, limits, and open questions. Shorten it for small investigations. Follow the [Aporia rules](APORIA-BRIDGE.md) for optional HTML reports and architecture visualizations.
 
 ## Trust, authorization, and licensing
 
