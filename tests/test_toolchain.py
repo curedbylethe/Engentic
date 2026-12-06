@@ -111,7 +111,9 @@ class ToolchainTestCase(unittest.TestCase):
     def cli(self, *args, **env):
         return subprocess.run(
             [sys.executable, str(REPO / "scripts/install.py"), "--home", str(self.home), *args],
-            capture_output=True, text=True, env={**os.environ, **self.env, **env}, check=False,
+            capture_output=True, text=True, check=False,
+            # CI runners set XDG_CONFIG_HOME outside the test home, which preflight rightly refuses.
+            env={**{k: v for k, v in os.environ.items() if k not in tc.REDIRECT_ENV}, **self.env, **env},
         )
 
 
