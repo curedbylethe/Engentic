@@ -22,6 +22,7 @@
 - Add the `F10-scope-expansion` fixture, a routing session driver and scorer, and 24 sanitized live sessions comparing lifecycle routing before and after the routing change on F1, F3, F5 and F10.
 - Add the `F8-verification-claims` fixture, deterministic verification-claim controls (`evals/score_verification.py`), a `workspace-write` session driver (`evals/live_verification_session.py`), and 12 measured (plus 1 pilot) sanitized live sessions comparing verification evidence before and after the guidance update on F1 and F8.
 - Add a deterministic F7 research scorer (`evals/score_research.py`), three-arm live driver (`evals/live_research_session.py`), and 9 measured (plus 1 pilot) sanitized live sessions on `F7-research-feature@1.0.0` across vanilla, pinned `v0.2.0`, and candidate `71677b9`.
+- Add a separate history-preserving rationale-reuse harness (`evals/live_reuse_session.py`, `evals/score_reuse.py`, `evals/reuse/`), and 12 measured (plus 1 pilot) sanitized live sessions comparing fresh agents with and without the sanitized decision record across `hold` and `reopen` cases.
 
 ### Docs
 
@@ -30,6 +31,7 @@
 - Publish the preliminary verification-evidence comparison (`evals/baselines/verification-v0.3.0.md`) with retain decision: no safeguard regressed, routine-command boilerplate dropped from 6/6 to 0/6, `F8` explicit `Skipped` labeling rose from 1/3 to 3/3, and `F1` low-risk cost and wall clock were lower, within run-to-run spread, with equal check counts and no artifacts.
 - Publish the preliminary independent-review comparison (`evals/baselines/review-v0.3.0.md`). Both arms caught every planted blocker, left the correct change untouched, and completed two independent review rounds per F4 run. Retain the guidance, with equal measured quality and higher after-arm token use and elapsed time in this sample.
 - Publish the preliminary F7 research-chain comparison (`evals/baselines/research-v0.3.0.md`): all three arms tied on measured quality and safeguards (`0.00` missed defects, `0/3` setup runs), while the candidate read both research-chain files in `3/3` sessions and spent `+40.2%` more tokens than `v0.2.0` (`+48.4%` over vanilla). Record a preliminary simplify decision in the effectiveness decision table and release verification note, and move the two research-chain entries out of `[0.2.0]` because tag `v0.2.0` does not contain them.
+- Save a sanitized research-chain decision record (`evals/baselines/research-chain-decision.md`) and publish the separate preliminary rationale-reuse comparison (`evals/baselines/reuse-v0.3.0.md`): in `hold`, providing the record moved `decision_correct` from `0/3` to `3/3` (`simplify`), eliminated annotated repeats of tried experiments, and cut wall clock by `20.3%`; in `reopen`, `with` had `0/3` (+ `0/1` pilot) blind adherence and reconsidered to `remeasure` on the new uncued evidence.
 
 
 ## [0.2.0]
