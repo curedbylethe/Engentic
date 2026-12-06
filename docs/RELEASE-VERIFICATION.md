@@ -1,4 +1,8 @@
-# v0.2.0 release verification
+# Release verification
+
+This record keeps the v0.2.0 verification as measured, followed by the v0.3.0 evaluation evidence and [release record](#v030-release).
+
+## v0.2.0 record
 
 The deterministic gate passed on revision `c231af9755b0ab74cada536f6426b25ff3004903`
 using macOS 27.0.1 (Darwin arm64) and Python 3.15.2. The install comparison
@@ -12,7 +16,7 @@ PR's verification comments and CI checks for the exact revision under review.
 
 ## Deterministic gate
 
-This table is the `v0.2.0` record, kept as measured: it reports six fixtures and 195 tests because that was the tree at `c231af9`. Eight fixtures exist now; the current gate is under [Current verification](#current-verification).
+This table is the `v0.2.0` record, kept as measured: it reports six fixtures and 195 tests because that was the tree at `c231af9`. Eleven fixtures exist now; the current gate is under [Current verification](#current-verification).
 
 The installer commands used the same fresh `TMP_HOME=$(mktemp -d)` in order.
 See the [contribution guide](../CONTRIBUTING.md#verification-gate) for the full gate.
@@ -145,7 +149,23 @@ The proposed deferral of both items to v0.3.0 requires maintainer approval.
 [Onboarding protocol](../evals/baselines/onboarding-v0.2.0-protocol.md) ·
 [Issue #1](https://github.com/curedbylethe/agent-kit/issues/1)
 
-## Matched-control effectiveness comparison
+## v0.2.0 acceptance criteria
+
+| Criterion | Evidence or status |
+| :--- | :--- |
+| Pass existing workflow validators, unit tests and deterministic eval fixtures. | The table records the gate at `c231af9`. Later runs are recorded against their revisions on PR #17. |
+| Verify installer, launcher and initializer failure paths and preservation of user-owned configuration. | The failure-path and preservation section links the executable checks. |
+| Complete at least one live end-to-end harness onboarding and first-task smoke test; document status of other supported harnesses. | The live onboarding section records the Codex gate result and all five harness statuses. |
+| Compare candidate onboarding and representative task outcomes with the baseline. | **Partly met.** Preliminary install comparison and one F1 smoke outcome recorded. The native-agent comparison and the requested v0.1.0 first-task measurement are outstanding. |
+| Record verification commands, decisive results and blind spots. | The deterministic gate, preservation, and onboarding sections link commands, results, and limits. |
+| Complete independent review and remediation. | The formal plan review and remediation responses are recorded on PR #17. Check the reviewed revisions linked above. |
+| Prepare release notes and obtain explicit maintainer approval before merge and tag. | [Release notes](../CHANGELOG.md) are included. Maintainer approval is pending. |
+
+## v0.3.0 evaluation evidence
+
+Each comparison below is reported as measured at its own revision. The [v0.3.0 release](#v030-release) section maps them to the release.
+
+### Matched-control effectiveness comparison
 
 Thirty-six live Codex CLI 0.174.0 sessions used `gpt-6.2-sol` at low reasoning
 effort: a native agent, the pinned `v0.2.0` install, and the `v0.3.0`
@@ -163,12 +183,13 @@ preliminary and does not verify the effectiveness claim.
 Decision: keep the plan-root default, simplify the feature research chain as follow-up work (see the separate F7 comparison below),
 and simplify the inherited instruction volume as separate work. No quality
 regression was found; review convergence has only a preliminary, non-separating F4 `1.1.0` sample.
+Outcome: #25 narrowed the startup rules from 529 to 490 words (F3 `2.0.0` comparison below), and #38 consolidated the research chain from 1,183 to 963 words without a live run.
 [Report and run records](../evals/baselines/effectiveness-v0.3.0.md)
 
 The routing change is measured separately, before and after, under `workspace-write`:
 [routing report](../evals/baselines/routing-v0.3.0.md). No safeguard regressed,
-token cost did not fall consistently, and instruction volume grew, so the
-simplification above remains open. The F10 sessions show escalation at the
+token cost did not fall consistently, and instruction volume grew. The
+simplification above was handled separately (see the F3 comparisons below). The F10 sessions show escalation at the
 initial size gate only; mid-task escalation is not live-verified.
 
 A fresh [F3 instruction-volume comparison](../evals/baselines/instruction-volume-v0.3.0.md) used `workspace-write` for all four arms with three repeats each. The slim edit set used 7.9% fewer mean tokens, 1.5% more median tokens, and 28.9% more median process time than its unchanged parent. One slim run omitted both Wave 1 modules and the handoff. The branch restored the tested cuts. The sample is preliminary and does not establish an effectiveness gain.
@@ -204,13 +225,106 @@ reconsidered to `remeasure` in `3/3` runs in response to apparently credible see
 evidence; the measured fixture is `1.0.0` (preserved at revision `15751f1`), and corrected `1.1.0`
 adds a provenance header but was never measured. This separate test does not alter the F7 decision.
 
+## v0.3.0 release
+
+The release candidate is `main` at `961e3f99dd8acdcac7b24e4c0a3b4483b5bffecd` plus the version, changelog and documentation changes of the release-preparation pull request. Those changes touch no installed instruction file, script or installer.
+
+### Evidence status
+
+Every live result in this record comes from a pre-release revision. No live session ran the integrated release candidate. Every comparison used Codex CLI 0.174.0, `gpt-6.2-sol`, `low` reasoning effort and three measured runs per arm, so every result is preliminary under the runner's `n < 5` rule. The measured samples showed no quality or safeguard regression. They do not establish that the release has no regression. On 2026-12-06 the maintainer accepted the outstanding live-verification limits for v0.3.0 and authorized no further live evaluation.
+
+### Measured revisions
+
+The last column counts files under `skills/`, `contracts/` and `rules/` that differ between the measured revision and `961e3f9`, from `git diff --name-only <revision> 961e3f9 -- skills contracts rules`. A result describes the instructions at its measured revision, not those later changes.
+
+| Experiment | Arms and installed revisions | Instruction files changed since |
+| :--- | :--- | ---: |
+| [F1–F4 effectiveness](../evals/baselines/effectiveness-v0.3.0.md), [F4 `1.1.0`](../evals/baselines/effectiveness-f4-v1.1.0.md) | native; `v0.2.0` `a75f1b9e9272fe38ac85a895869911d01609cee9`; candidate `0720adff9712e49b692636ceadb9b1629d891462` | 11, plus `scripts/validate-workflow.py` |
+| [Routing](../evals/baselines/routing-v0.3.0.md) on F1, F3, F5, F10 | before `4d8c9238e2216312f2fe179c4dfcc5122cbb8a2b`; after `7252d150c0cc0a10d04490e0b9873524a332e27b` | 10, plus `scripts/validate-workflow.py` |
+| [Verification evidence](../evals/baselines/verification-v0.3.0.md) on F1, F8 | before `1e0156b4a6e41357beed50bac5e73a654fca1600`; after `d72c9eadee9f00f82ba923d10b25c2771935013e` | 7 |
+| [Review precision](../evals/baselines/review-v0.3.0.md) on F4 `2.0.1`, F9, F11 | before `dec45e5ae48a4296e6cd869aaa27f93d2c388d53`; after `28d6785fb07bd994999efc10e1b12dfc7a770276` | 4 |
+| [F7 research chain](../evals/baselines/research-v0.3.0.md) | native; `v0.2.0`; candidate `71677b93d26bbabb8811f09ea5a902e5fa14606c` | 4 |
+| [Rationale reuse](../evals/baselines/reuse-v0.3.0.md) | both arms `71677b93d26bbabb8811f09ea5a902e5fa14606c` | 4 |
+| [F3 `1.0.0` instruction volume](../evals/baselines/instruction-volume-v0.3.0.md) | four arms; main `e7dfb8ce546b248d7bf0cc5380125d1d3dc64ea6`; slim `344f94cfacb171fac7786c68af9bf3d9c432ea33`, not retained | not applicable |
+| [F3 `2.0.0` startup cuts](../evals/baselines/instruction-volume-v0.3.0.md#f3-200-results) | main `e7dfb8ce546b248d7bf0cc5380125d1d3dc64ea6`; candidate `fd1ca039ec969f411b3536184214edaba3760d49` | 2 |
+
+The closest measured revision is `fd1ca03`. It differs from the release only in `skills/research-feature/SKILL.md` and `contracts/SOURCE-RESEARCH.md`, consolidated by #38 from 1,183 to 963 words. That consolidation was checked by diff review and the deterministic gate, not by a live session. `fd1ca03` itself ran only the F3 `2.0.0` Wave 1 task. Every earlier measured revision also differs from the release in the startup rules (`rules/core.md`, `rules/style.md`), and the effectiveness, routing and verification revisions also differ in `contracts/WORKFLOW.md`.
+
+### Observed tokens and estimated credits
+
+Total tokens are observed: input plus output tokens as the harness reported them, where input includes cached input. Estimated credits apply the Standard Codex rates for GPT-6.2 Sol cited in the [F3 `2.0.0` report](../evals/baselines/instruction-volume-v0.3.0.md#post-hoc-credit-estimates): 50 credits per million uncached input tokens, 2.5 per million cached input tokens and 250 per million output tokens. They are estimates, not verified account charges. Each estimate uses the input, cached-input and output counts in the experiment's scoring file and excludes pilots.
+
+| Comparison (`n = 3` per arm) | Mean total tokens | Median total tokens | Mean estimated credits | Median estimated credits |
+| :--- | ---: | ---: | ---: | ---: |
+| Routing F1, after vs before | −11.7% | −17.0% | −17.9% | −8.2% |
+| Routing F3, after vs before | +22.5% | +37.7% | +2.6% | −2.6% |
+| Routing F5, after vs before | −22.9% | −26.9% | −37.1% | −45.0% |
+| Routing F10, after vs before | +11.6% | +15.6% | −12.3% | +2.5% |
+| Verification F1, after vs before | −6.3% | −16.5% | −32.0% | −42.7% |
+| Verification F8, after vs before | +5.1% | +17.2% | −27.2% | −4.0% |
+| Review F4 `2.0.1`, after vs before | +9.5% | +17.7% | +13.0% | +21.5% |
+| Review F9, after vs before | +25.8% | +20.8% | +29.1% | +9.9% |
+| Review F11, after vs before | +12.5% | +18.0% | +21.4% | +15.2% |
+| F7 research, candidate vs `v0.2.0` | +40.2% | +29.8% | −1.2% | −27.7% |
+| F7 research, candidate vs native | +48.4% | +45.2% | +47.2% | +23.6% |
+| F4 `1.1.0`, candidate vs `v0.2.0` | −12.7% | −10.3% | −20.9% | −12.3% |
+| F4 `1.1.0`, candidate vs native | +7.6% | +17.8% | −17.6% | −25.0% |
+| Reuse `hold`, with vs without record | −4.1% | −4.2% | −29.2% | −31.1% |
+| Reuse `reopen`, with vs without record | −18.2% | −26.3% | −19.7% | −23.4% |
+| F3 `2.0.0`, startup candidate vs main | +30.0% | +37.4% | −14.1% | +8.2% |
+
+- The review guidance is the only measured change whose cost rose on every fixture under both measures. Its measured review quality tied. The release retains it and discloses this cost.
+- On F7 the candidate's raw-token premium over `v0.2.0` disappears when cached input is priced lower. Against native, both measures rose. The comparison covers the whole candidate configuration, not the research chain alone, at the 1,183-word text; the consolidated 963-word text has no cost measurement.
+- Means and medians disagree in direction for routing F3 and F10 and for F3 `2.0.0`. With three runs per arm, these signs can reverse.
+- The F1–F4 `1.0.0` effectiveness records keep only total tokens, so their estimated credits are unavailable. The F3 overhead of 3.15 times the native total tokens has no price-weighted counterpart.
+
+### Unverified behavior
+
+These remain unverified for v0.3.0. Absence of a measurement is not a zero.
+
+- The integrated release candidate and the consolidated research text (#38).
+- Review lifecycle gains over a native agent. F4 `1.1.0` did not separate the conditions, and the installed review skills were rarely read (#31). The review experiment compared guidance before and after only.
+- Mid-task escalation from the fast lane. The F10 sessions show initial-gate escalation only.
+- Cold-start resumption of an F3 handoff by a second agent.
+- Uncued research requests. The F7 `1.0.0` prompt cues its safeguards (#41).
+- Reuse of engineering artifacts across a sequence of sessions (#37, deferred to v0.4.0). The reuse comparison covers one curated record, one task and a prompt that points to the plan root.
+- F6. F5 ran only in the routing before/after comparison.
+- Branch, commit and pull-request operations. Sessions ran with read-only Git metadata.
+- Avoidable interventions. Non-interactive sessions with approval policy `never` cannot request one, so the metric is unavailable rather than zero.
+- Review rounds in F4 `1.1.0`, which were not scored.
+- Claude Code, OpenCode, other models and other reasoning efforts.
+
+### Issue #20 acceptance criteria
+
+| Criterion | Status | Evidence and limits |
+| :--- | :--- | :--- |
+| Pin the released v0.2.x revision, select fixtures, define criteria and a live-run budget, and obtain authorization before model usage. | Met | No v0.2.1 exists, so condition B pins `v0.2.0` at `a75f1b9`. The [protocol](../evals/baselines/effectiveness-v0.3.0-protocol.md) records fixtures, criteria, budget and approval; each later comparison records its own protocol and approval. |
+| Reuse the runner, isolated fresh sessions and matched controls; compare native, v0.2.x and candidate on small tasks, nontrivial changes, verification failures and review convergence; respect minimum repeats; label preliminary; do not pool. | Partly met | F1, F2 and F3 compare all three conditions with three runs each. F4 `1.0.0` produced no scored session; F4 `1.1.0` scored all conditions alike and measures generic local review, not the review lifecycle. The routing, verification and review experiments compare before and after, not against native. All groups are labeled preliminary and none are pooled. |
+| Record correctness, missed defects, scope violations, blocking-finding precision, review rounds, avoidable interventions, wall-clock time and token usage where exposed. | Partly met | Gate pass rate, missed defects, scope, wall clock and total tokens are recorded for every comparison. Blocking precision and review rounds are recorded in the review experiment only. Avoidable interventions are unavailable. Input, cached-input and output splits are unavailable for the F1–F4 `1.0.0` records. |
+| Publish sanitized run records and a concise before/after report with revisions, controls, task selection, sample sizes, spread, regressions, limitations and tradeoffs; separate deterministic verification from live behavior. | Met | Each report linked above publishes its run records and scoring file. The [effectiveness report](../evals/baselines/effectiveness-v0.3.0.md) separates fixture verification from live behavior. |
+| Use the baseline to prioritize the remaining work, rerun matched cases against the final candidate, and state retain, simplify or revert decisions. Unresolved safety or quality regressions block release; overhead savings must not weaken verification. | Partly met | Decisions are below. Matched cases were not rerun against the final candidate; the maintainer accepted this limit. No safety or quality regression was observed in the measured samples. Verification safeguards were equal in every comparison that measured them. |
+| Run the complete verification gate, keep live evaluations out of per-commit CI, and document any blocker instead of manufacturing results. | Met | See [Current verification](#current-verification). No workflow file runs a live session. Unmeasured behavior is listed above. |
+
+### Release decisions
+
+| Change | Decision | Basis |
+| :--- | :--- | :--- |
+| Risk-based routing | Retain | No safeguard regressed. Total tokens moved in both directions; mean estimated credits fell on three of four fixtures and rose 2.6% on F3. Installed instruction volume grew. |
+| Verification-evidence guidance | Retain | No safeguard regressed; boilerplate caveats fell from 6/6 to 0/6 and explicit `Skipped` labeling rose from 1/3 to 3/3. |
+| Review precision guidance | Retain | Measured review quality tied. Cost rose on every fixture; disclosed above. No further optimization in this release. |
+| Feature research chain | Retain, consolidated | F7 tied on quality, which met the pre-registered simplify rule; #38 consolidated it to 963 words. The uncued comparison is #41. |
+| Narrowed startup rules | Retain | Maintainer decision on the F3 `2.0.0` comparison; the raw-token criterion failed and estimated credits were mixed. |
+| Plan root default `$HOME/.agents/plans/` | Retain | Deterministic and covered by the unit suite. The changelog gives the upgrade step for plans under `$HOME/.opencode/plan/`. |
+
+No change is reverted. Follow-ups after the release: #37 (v0.4.0), #41, #31 and #28.
+
 ## Current verification
 
-The gate passed on the final review-remediation revision (macOS 27.0.1, Python 3.15.2) with the Codex CLI 0.174.0 sandbox available. The `v0.2.0` table above is unchanged.
+The gate passed on the v0.3.0 release-preparation tree: `961e3f9` plus this pull request's version, changelog and documentation changes (macOS 27.0.1, Python 3.15.2, Codex CLI 0.174.0 sandbox available). `./bin/agent-kit --version` prints `0.3.0`. The gate checks code, fixtures and installer behavior; it runs no live model session. The `v0.2.0` table above is unchanged.
 
 | Command | Exit | Decisive result | Coverage | Blind spot |
 | :--- | ---: | :--- | :--- | :--- |
-| `python3 -m unittest discover -s tests -v` | 0 | `Ran 343 tests`, `OK`, 0 skipped | Includes F7 research scorer/driver/baseline tests, decision-record structure and privacy checks, reuse history-bounds/isolation/scorer/baseline tests, verification-claim controls, routing driver/scorer, plan-artifact markers, scorer containment, symlink handling, fail-closed scoring, fixture-assertion gate, annotation validation, auth-file handling, and sandbox-check expectations without model calls | The real-sandbox tests are skipped where the `codex` CLI is absent or a loopback socket cannot be bound, so such an environment exercises only the fail-closed paths |
+| `python3 -m unittest discover -s tests -v` | 0 | `Ran 344 tests`, `OK`, 0 skipped | Includes F7 research scorer/driver/baseline tests, decision-record structure and privacy checks, reuse history-bounds/isolation/scorer/baseline tests, verification-claim controls, routing driver/scorer, plan-artifact markers, scorer containment, symlink handling, fail-closed scoring, fixture-assertion gate, annotation validation, auth-file handling, and sandbox-check expectations without model calls | The real-sandbox tests are skipped where the `codex` CLI is absent or a loopback socket cannot be bound, so such an environment exercises only the fail-closed paths |
 | `python3 scripts/validate-workflow.py check-skills skills/` | 0 | `check-skills: PASS` | Skill metadata and structure | A harness can still fail to invoke a skill at runtime |
 | `python3 evals/runner.py --all --verify-fixtures` | 0 | `Verified 11 fixture(s) (manifests + executed checks): PASS` | Eleven fixture manifests and checks, including `F4@2.0.1`, `F7@1.0.0`, `F8@1.1.0`, `F9@1.0.0`, `F10@1.1.0`, and `F11@1.0.0` | Fixture checks verify fixture mechanics, not live agent behavior |
 | `python3 evals/runner.py --aggregate evals/baselines/effectiveness-runs-v0.3.0.json` | 0 | 45 records aggregate; F4 `1.0.0` and `1.1.0` stay separate groups | Run-record validation and control grouping | Aggregation does not check that a record's metrics were observed |
@@ -221,15 +335,3 @@ The gate passed on the final review-remediation revision (macOS 27.0.1, Python 3
 | `./install.sh` `--dry-run`, `--apply`, `--doctor`, `--uninstall` with an isolated `HOME` | 0 each | doctor `"status": "ok"` | Installer lifecycle in an empty home | No pre-existing user configuration |
 
 Re-scoring the nine saved F4 `1.1.0` session trees under the contained scorer, after it began requiring an integer result and running the original fixture tests, reproduced every recorded gate, missed-defect and scope value. Re-scoring the 25 saved routing session trees reproduced every recorded gate, missed-defect and scope value.
-
-## Acceptance criteria
-
-| Criterion | Evidence or status |
-| :--- | :--- |
-| Pass existing workflow validators, unit tests and deterministic eval fixtures. | The table records the gate at `c231af9`. Later runs are recorded against their revisions on PR #17. |
-| Verify installer, launcher and initializer failure paths and preservation of user-owned configuration. | The failure-path and preservation section links the executable checks. |
-| Complete at least one live end-to-end harness onboarding and first-task smoke test; document status of other supported harnesses. | The live onboarding section records the Codex gate result and all five harness statuses. |
-| Compare candidate onboarding and representative task outcomes with the baseline. | **Partly met.** Preliminary install comparison and one F1 smoke outcome recorded. The native-agent comparison and the requested v0.1.0 first-task measurement are outstanding. |
-| Record verification commands, decisive results and blind spots. | The deterministic gate, preservation, and onboarding sections link commands, results, and limits. |
-| Complete independent review and remediation. | The formal plan review and remediation responses are recorded on PR #17. Check the reviewed revisions linked above. |
-| Prepare release notes and obtain explicit maintainer approval before merge and tag. | [Release notes](../CHANGELOG.md) are included. Maintainer approval is pending. |

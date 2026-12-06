@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased]
+## [0.3.0]
 
 ### Added
 
@@ -8,11 +8,13 @@
 
 ### Changed
 
+- Resolve the plan root from `AGENT_KIT_PLAN_DIR`, otherwise `$HOME/.agents/plans/`. The legacy `$HOME/.opencode/plan/` directory is no longer consulted, even when it exists. To keep using plans stored there, set `AGENT_KIT_PLAN_DIR` to that directory.
+- Consolidate the `research-feature` skill and the shared source research contract from 1,183 to 963 words without removing a rule. The F7 and reuse comparisons measured the earlier 1,183-word text; no live session ran the consolidated text.
 - Trim generic reuse and style wording from the installed startup rules, reducing the managed block from 529 to 490 words. All six F3 2.0.0 runs passed task and handoff review. The original token criterion failed, and the post-hoc credit estimates were mixed. The maintainer retained the simplification.
 - Planning reuses applicable research and investigates only the gaps that affect the decision. When a plan relies on external research, review checks the evidence, licensing obligations, and rationale for adopted abstractions.
 - Route lifecycle work on complexity, uncertainty, coupling, risk and reversibility instead of file count. The fast lane replaces its file cap with a bounded-scope test and escalates security-sensitive and irreversible work; the shared hard stops outrank every lane exception; planning sizes reconnaissance to the unknowns; implementation runs single-writer stages directly and delegates only independent writers. Plans may omit an empty `GAPS.md` or `OPEN-QUESTIONS.md` when the README carries a standalone `Gaps: none` or `Open questions: none` line; the validator rejects a plan that has both the line and the file.
 - Refine verification-evidence guidance in `contracts/WORKFLOW.md`, `rules/core.md`, and the fast-lane, implementation, and review skills to distinguish `pass`, `fail`, `skip`, `not run`, and `unverifiable` claims, favor targeted boundary/failure regression tests alongside the fast loop and declared gate, and drop routine-command boilerplate caveats on bounded low-risk changes.
-- Require plan reviews to tie findings and verification limits to the reviewed revision, justify complexity findings with concrete consequences, and verify fixes against affected callers and intended behavior. Allow remediation from a local review file before a pull request exists and hand off the resulting revision for independent re-review.
+- Require plan reviews to tie findings and verification limits to the reviewed revision, justify complexity findings with concrete consequences, and verify fixes against affected callers and intended behavior. Allow remediation from a local review file before a pull request exists and hand off the resulting revision for independent re-review. In the review comparison, measured review quality tied and this guidance cost more: per fixture, mean total tokens rose 9.5% to 25.8% and mean estimated credits rose 13.0% to 29.1% (`n = 3` per arm, preliminary).
 
 ### Tests
 
@@ -34,6 +36,25 @@
 - Publish the preliminary independent-review comparison (`evals/baselines/review-v0.3.0.md`). Both arms caught every planted blocker, left the correct change untouched, and completed two independent review rounds per F4 run. Retain the guidance, with equal measured quality and higher after-arm token use and elapsed time in this sample.
 - Publish the preliminary F7 research-chain comparison (`evals/baselines/research-v0.3.0.md`): all three arms tied on measured quality and safeguards (`0.00` missed defects, `0/3` setup runs), while the candidate read both research-chain files in `3/3` sessions and spent `+40.2%` more tokens than `v0.2.0` (`+48.4%` over vanilla). Record a preliminary simplify decision in the effectiveness decision table and release verification note, and move the two research-chain entries out of `[0.2.0]` because tag `v0.2.0` does not contain them.
 - Save a sanitized research-chain decision record (`evals/baselines/research-chain-decision.md`) and publish the separate preliminary rationale-reuse comparison (`evals/baselines/reuse-v0.3.0.md`): in `hold`, providing the record moved `decision_correct` from `0/3` to `3/3` (`simplify`), eliminated annotated repeats of tried experiments, and cut wall clock by `20.3%`; in `reopen`, `with` had `0/3` (+ `0/1` pilot) blind adherence and reconsidered to `remeasure` on the new uncued evidence.
+- Record the v0.3.0 release evidence in the [release verification record](docs/RELEASE-VERIFICATION.md#v030-release): measured revisions, installed-file changes since each, observed token counts beside estimated credits, unverified behavior, and the status of each issue #20 acceptance criterion.
+
+### Evidence and limitations
+
+The live comparisons ran on pre-release revisions, not on this release. No live session ran the integrated release. Each comparison used Codex CLI 0.174.0, `gpt-6.2-sol` and `low` reasoning effort with three runs per arm, so every result is preliminary. The measured samples showed no quality or safeguard regression; they do not establish that none exists.
+
+Total tokens and estimated credits can move in different directions. Estimated credits apply the published Standard Codex rates to observed input, cached-input and output tokens; they are not verified account charges. The research chain used 40.2% more mean total tokens than `v0.2.0` on F7 but 1.2% fewer mean estimated credits, because most of its extra input was cached. The review guidance cost more on both measures. The F1–F4 effectiveness records keep only total tokens, so their estimated credits are unavailable.
+
+Not live-verified: the integrated release, the consolidated research text, review lifecycle gains over a native agent, mid-task escalation, cold-start resumption from a handoff, uncued research requests, artifact reuse across sessions, F6, forge operations, and Claude Code, OpenCode, other models or other reasoning efforts. The maintainer accepted these limits for v0.3.0. See the [release verification record](docs/RELEASE-VERIFICATION.md#v030-release).
+
+### Upgrading from v0.2.0
+
+If your plans live under `$HOME/.opencode/plan/`, set `AGENT_KIT_PLAN_DIR` to that directory before upgrading, or move the plans to `$HOME/.agents/plans/`. Then follow [Upgrading from v0.1.0](#upgrading-from-v010), including its recovery steps, with `v0.3.0` in place of `v0.2.0` in the `git fetch` and `git switch` commands and the v0.3.0 checkout used for rollback. The new `research-feature` skill can collide with an existing skill of the same name; the installer preview reports it, and migration handles it as described there.
+
+### Release approval
+
+- [ ] The full verification gate passes at the head under review.
+- [ ] The verification record reflects that head and records its blind spots.
+- [ ] The maintainer explicitly approves merge, the v0.3.0 tag and the release.
 
 
 ## [0.2.0]
