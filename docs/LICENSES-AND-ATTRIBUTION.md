@@ -40,6 +40,20 @@ Third-party material incorporated or adapted in this repository **retains its or
 
 The following projects are referenced externally or invoked read-only via CLI when installed by the user. None of their source code is vendored in `agent-kit`, so no redistribution obligations are introduced by referencing them:
 
+### Tokless toolchain (installed by `--with-tools`)
+
+`install --with-tools` asks a separately installed Tokless to download and wire the tools below. agent-kit vendors none of them and stays under Apache-2.0. Each tool keeps its own terms, and some are not open source. Review them before you install. This list was checked against the cited revisions and is not legal advice.
+
+| Project | Revision checked | License |
+| :-- | :-- | :-- |
+| [Tokless](https://github.com/HoangP8/tokless) | v1.0.18 | MIT |
+| [RTK](https://github.com/rtk-ai/rtk) | v1.3.0 | Full edition: Apache-2.0 CLI and filters plus a BUSL-1.1 compression engine. `rtk-oss`: Apache-2.0 only; it uses the same executable name. |
+| [ProjectMem](https://github.com/riponcm/projectmem) | v0.3.7 | MIT |
+| [Context-Mode](https://github.com/mksglu/context-mode) | v2.2.7 | Elastic License 2.0 (source-available, not OSI-approved) |
+| [CodeGraph](https://github.com/colbymchenry/codegraph) | v1.6.7 | MIT |
+
+Run `rtk --version` to see which RTK edition Tokless installed.
+
 ### Aporia (`curedbylethe/Aporia`)
 
 - **Source:** https://github.com/curedbylethe/Aporia (pinned by immutable commit SHA in [`contracts/APORIA-BRIDGE.md`](../contracts/APORIA-BRIDGE.md))

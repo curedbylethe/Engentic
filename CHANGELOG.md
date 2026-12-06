@@ -1,5 +1,17 @@
 # Changelog
 
+## [Unreleased]
+
+### Added
+
+- `install --with-tools` adds RTK, ProjectMem, Context-Mode, and CodeGraph through a separately installed Tokless. Preview checks the provider with `tokless --version` and `tokless --help` and prints the command without running it. Apply runs the provider first, then the core install, then the toolchain checks. The phases are not one transaction. Apply refuses Tokless releases without `--add`, `--no-project`, and `--no-self-update`, which includes v1.0.18. Plain `install` and `install --apply` never call Tokless.
+- `doctor` reports static per-harness evidence for each recorded tool as `PASS`, `FAIL`, or `UNVERIFIED`, with `runtime_probed: false`. A recorded run whose phases did not both reach `applied` fails. Installs without `--with-tools` produce the same doctor output as before.
+- The ownership manifest records `integrations.tokless`: desired tools, harness to provider-ID map, provider version, and phase states. Runs with different `--only` values merge. `uninstall` removes only the selected harnesses from the record and leaves Tokless wiring in place.
+
+### Documentation
+
+- Document the optional toolchain, the OpenCode v2 provider-ID mapping with its shared configuration directory, security limits, and third-party licenses.
+
 ## [0.3.0]
 
 ### Added

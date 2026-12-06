@@ -22,6 +22,23 @@ timestamps also name directories under `~/.agents/backups/`. Use `--home`,
 `--backup-root`, and `--ownership-file` to select non-default locations. See
 [CLI reference](CLI.md) for details.
 
+### Recommended: add the toolchain
+
+With [Tokless](https://github.com/HoangP8/tokless) installed, add RTK,
+ProjectMem, Context-Mode, and CodeGraph in the same step:
+
+```sh
+./install.sh --with-tools
+./install.sh --with-tools --apply
+```
+
+The preview checks Tokless and prints the exact command; it does not run it.
+Apply runs Tokless first, then the core install, then the toolchain checks.
+The two phases are not one transaction, and `uninstall` and `rollback` leave
+Tokless-managed wiring in place. Both commands refuse a Tokless release that
+lacks the safe additive flags. See
+[Optional toolchain](CLI.md#optional-toolchain---with-tools).
+
 For this shell, put the checkout launcher on `PATH` and check the installation:
 
 ```sh

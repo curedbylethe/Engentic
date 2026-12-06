@@ -47,7 +47,19 @@ Locally stored session transcripts (`.jsonl`, `.sqlite`, and agent logs) **leave
 
 Record source authorization, revision, and license before recommending reuse. Keep secrets and private source out of reports. Research leaves repositories, branches, and global configuration untouched. Harness permissions and OS isolation enforce execution limits.
 
-## 5. Scoring Agent-Written Code in Live Evaluations
+## 5. Optional Tokless Toolchain
+
+`install --with-tools` delegates RTK, ProjectMem, Context-Mode, and CodeGraph to Tokless. agent-kit does not own that software or its configuration. The [CLI reference](CLI.md#optional-toolchain---with-tools) describes the order and the failure behavior.
+
+1. **Explicit and refusing by default:** only `--with-tools --apply` runs the provider. Preview reads `tokless --version` and `tokless --help` only. Apply refuses a provider without `--add`, `--no-project`, and `--no-self-update`, because without them Tokless v1.0.18 unwires other tools, initializes ProjectMem in the working directory, and can update itself before writing.
+2. **No atomicity:** a provider failure can leave partial provider changes. agent-kit never restores, deletes, or claims Tokless-managed files. `rollback --force` can still overwrite later provider edits inside agent-kit-managed files.
+3. **Hooks are not a security boundary:** RTK rewrites shell commands before some hooks and permission rules see them. Claude Code runs matching hooks in parallel, so registration order proves nothing. Native approvals, OS sandboxes, and branch protection remain the protective layers.
+4. **Injected context:** ProjectMem session hooks and the CodeGraph prompt hook add repository content to model prompts. Initialize ProjectMem in a repository only with the maintainers' consent, and decide which `.projectmem/` files to commit.
+5. **Supply chain:** Tokless installs tools from upstream release channels, npm, Bun, and uv, and `tokless update` can change versions later. agent-kit records the provider version used and pins nothing else.
+6. **Host isolation:** the provider runs with `HOME` set to `--home`, and preflight refuses harness or XDG variables outside it. npm, Bun, and uv global prefixes are not redirected; isolate them yourself for test homes.
+7. **Residual provider writes:** on apply, Tokless normalizes blank lines between adjacent `<!-- …-end -->`/`<!-- …-start -->` markers in instruction files, including markers it does not own. agent-kit's markers do not match its pattern. Tokless's own dry-run still writes npm and Bun cache or log files; agent-kit's preview never runs it.
+
+## 6. Scoring Agent-Written Code in Live Evaluations
 
 `evals/score_f4.py` executes Python and tests that a live agent session wrote. It runs them only under the Codex workspace sandbox (`codex sandbox -P :workspace`: no network, writes limited to the snapshot and temporary directories) and refuses to run them otherwise. The OS sandbox enforces the limit; this guard only verifies that it is in effect.
 

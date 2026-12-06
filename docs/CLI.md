@@ -128,7 +128,7 @@ prints that line unchanged.
 | `agent-kit init [--root PATH] [--apply FILE \| --prepare FILE --overlay-file FILE] [--verbose]` | `scripts/init-project.py [--root PATH] [--apply FILE \| --prepare FILE --overlay-file FILE] [--verbose]` |
 
 `install` forwards its flags verbatim: `--apply`, `--only`, `--with-hooks`,
-`--home`, `--backup-root`, `--ownership-file`, `--prune-managed-broken`,
+`--with-tools`, `--home`, `--backup-root`, `--ownership-file`, `--prune-managed-broken`,
 `--full-diff`, `--link-bin`, `--migrate`, and `--review-token`. `rollback` forwards `--force`. The default
 dry-run behavior belongs to `scripts/install.py`, not
 to the CLI. Every delegated script parses and validates its own arguments; the
@@ -136,6 +136,117 @@ CLI adds no second interpretation of those flags.
 
 `validate` forwards all five operations verbatim: `lint-upstream`, `check-plan`,
 `check-skills`, `validate-artifact`, and `resolve-plan`.
+
+## Optional toolchain (`--with-tools`)
+
+`--with-tools` is the recommended, opinionated install. It adds RTK,
+ProjectMem, Context-Mode, and CodeGraph through
+[Tokless](https://github.com/HoangP8/tokless), which you install separately.
+Tokless acquires, wires, updates, and removes those tools. agent-kit only
+checks the provider, calls it once, records what it expected, and reads the
+result back. Without `--with-tools`, `install` never calls Tokless.
+
+```sh
+agent-kit install --with-tools                      # preview; never calls the provider
+agent-kit install --with-tools --apply
+agent-kit install --with-tools --apply --only codex
+agent-kit doctor
+```
+
+`--with-tools` works with plain preview and `--apply`. It cannot be combined
+with `--migrate`, `--doctor`, `--uninstall`, or `--rollback`.
+
+### Provider requirements
+
+The provider must advertise `--add`, `--no-project`, and `--no-self-update` in
+`tokless --help`. agent-kit reads only `tokless --version` and `tokless --help`
+to check this. Tokless ignores unknown flags, so agent-kit never passes the
+flags to find out. Tokless v1.0.18 does not have them, and the preview and
+apply refuse it with exit code 1 before any write. Without these flags, Tokless
+v1.0.18:
+
+- unwires tools that are not selected, such as Headroom, Caveman, Ponytail, or
+  Principles, and saves the narrower selection for later runs;
+- initializes ProjectMem, installs its git hooks, and writes
+  `.claude/settings.local.json` in the current directory;
+- can update and re-execute itself before writing.
+
+The preview does not run `tokless --dry-run`. In v1.0.18 that mode can write
+Codex configuration and normalize instruction-file separators.
+
+The required upstream change is small. It adds `--add` (skip unwiring and merge,
+never narrow, the saved selection), `--no-project` (skip all per-repository
+setup), and `--no-self-update`. It also makes dry-run skip separator
+normalization and Codex Context-Mode wiring. Until a Tokless release has it,
+run Tokless yourself outside a repository and then use
+`agent-kit install --apply`. That path records no toolchain expectation, so
+`doctor` does not check the tools.
+
+Preflight also refuses when `XDG_CONFIG_HOME`, `XDG_DATA_HOME`,
+`XDG_CACHE_HOME`, `CLAUDE_CONFIG_DIR`, `CODEX_HOME`, `OPENCODE_CONFIG`,
+`OPENCODE_CONFIG_DIR`, or `OPENCODE_CONFIG_DIR_V2` points outside `--home`.
+It also refuses when it cannot read the OpenCode major version and OpenCode is
+selected. The provider runs with `HOME` set to `--home`. npm, Bun, and uv
+global prefixes are not redirected.
+
+### Order and failure
+
+1. Preflight: plan the core install, refuse collisions and unwritable targets,
+   and check the provider. Nothing is written.
+2. Provider: run
+   `tokless --tools rtk,projectmem,context-mode,codegraph --agents <ids> --add --no-project --no-self-update`
+   with closed stdin and `--home` as the working directory. Provider output
+   goes to stderr unchanged.
+3. Core: the normal `install --apply`, planned against the files the provider
+   just changed.
+4. Verification: the `doctor` toolchain checks for the selected harnesses.
+
+The two phases are not one transaction. If the provider fails, its changes may
+be partial, the core phase does not start, and the command exits 1 with
+`status: "incomplete"`. If the core phase fails after the provider succeeded,
+the provider's changes stay, and the core phase uses its normal backup and
+recovery. agent-kit never restores or removes Tokless-managed files.
+
+Harness IDs map as `claude-code` to `claude` and `codex` to `codex`. `opencode`
+maps to `opencode2` when `opencode --version` reports major version 2 or
+later, and to `opencode` otherwise. `opencode2` is a provider ID, not a
+directory: Tokless uses `~/.config/opencode2` or `~/.opencode2` only when one
+exists. Otherwise it uses the shared OpenCode directory
+(`$OPENCODE_CONFIG_DIR`, `$XDG_CONFIG_HOME/opencode`, or `~/.config/opencode`).
+`OPENCODE_CONFIG_DIR_V2` overrides both.
+
+### Recorded expectation
+
+Each run merges a record into the ownership manifest under
+`integrations.tokless`. The record holds the desired tools, the harness to
+provider-ID map, the provider version, `provider_phase`
+(`applied`/`failed`), `agent_kit_phase`
+(`pending`/`applied`/`failed`/`not-started`), and `recorded_at`. It lists no
+provider files as owned. Runs with different `--only` values add harnesses and
+never drop earlier ones. `uninstall` removes the selected harnesses from the
+record and leaves Tokless wiring in place; remove that with Tokless's own
+`disable` command. `rollback` restores the manifest, including this record, to
+its state before the rolled-back core apply.
+
+### Doctor toolchain checks
+
+When the manifest records an expectation, `doctor` adds a `toolchain` object.
+It contains a static check for each recorded harness and tool, filtered by
+`--only`. Without a record, `doctor` output is unchanged.
+
+| Harness | RTK | CodeGraph | Context-Mode | ProjectMem |
+| :-- | :-- | :-- | :-- | :-- |
+| Claude Code | `rtk-hook` PreToolUse hook in `settings.json` | `mcpServers.codegraph` in `.claude.json` | `mcpServers.context-mode` | `mcpServers.projectmem` and `projectmem-hook` SessionStart hook |
+| Codex | `rtk-hook` PreToolUse hook in `hooks.json` | `[mcp_servers.codegraph]` in `config.toml` | `[mcp_servers.context_mode]` | `[mcp_servers.projectmem]` and `projectmem-hook` SessionStart hook |
+| OpenCode | `plugins/tokless-rtk-v2.ts` (v1: `plugins/rtk.ts`) | `mcp.servers.codegraph` (v1: `mcp.codegraph`) | `context-mode` entry in `plugins` or `plugin` | ProjectMem MCP entry and `plugins/projectmem-context*.ts` |
+
+`PASS` means the static configuration is present. `FAIL` means expected wiring
+is missing, or the last run's phases did not both reach `applied`. `UNVERIFIED`
+means a configuration file could not be read or parsed; the overall status is
+then `incomplete`, and the command exits 1. `runtime_probed` is always
+`false`: doctor never starts an MCP server, runs a hook, calls `tokless doctor`,
+or repairs anything. The paths follow `CLAUDE_CONFIG_DIR`, `CODEX_HOME`, and the
+OpenCode variables above, mirroring Tokless v1.0.18.
 
 ## Project discovery and overlay initialization (`init`)
 

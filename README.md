@@ -74,7 +74,7 @@ python3 evals/runner.py --all --verify-fixtures
 
 ### Optional Integrations
 
-A vanilla Claude Code, Codex, or OpenCode installation works out of the box without any of the tools below. `agent-kit` **never** installs additional tools, MCP servers, plugins, or hooks automatically.
+A vanilla Claude Code, Codex, or OpenCode installation works out of the box without any of the tools below. `agent-kit` installs no tools, MCP servers, plugins, or hooks unless you pass `--with-tools`. That flag asks an installed Tokless to add RTK, ProjectMem, Context-Mode, and CodeGraph; see [Optional toolchain](docs/CLI.md#optional-toolchain---with-tools).
 
 | Tool / Integration | Purpose | Required? | Detection | Fallback When Unavailable |
 | :--- | :--- | :--- | :--- | :--- |
@@ -82,7 +82,8 @@ A vanilla Claude Code, Codex, or OpenCode installation works out of the box with
 | **Context Mode** (`ctx_*`) | Sandbox execution and indexing for large logs or multi-source analysis. | No | MCP tool presence in harness. | Standard host read/search commands. |
 | **Project Memory** (`projectmem`) | Cross-session issue, attempt, fix, and decision log. | No | MCP tool presence in harness. | Plan directory artifacts (`DECISIONS.md`, `HANDOFF.md`) and git history. |
 | **Ponytail** (`ponytail-review`) | On-demand simplicity/bloat review discipline. | No | Skill/plugin presence in harness. | Built-in `review-plan` and `rules/core.md` simplicity principles. |
-| **Tokless** (`tokless`) | Optional CodeGraph indexing helper (`tokless index`) and Codex hook helper. | No | CLI presence on `PATH`. | Skip indexing or run `codegraph init` manually. |
+| **Tokless** (`tokless`) | Provider for `install --with-tools`: acquires and wires RTK, ProjectMem, Context-Mode, and CodeGraph. Also an optional CodeGraph indexing helper (`tokless index`). | No | CLI presence on `PATH`; `--with-tools` also requires `--add`, `--no-project`, and `--no-self-update` in `tokless --help`. | Core install without tools; run Tokless yourself, then `./install.sh --apply`. |
+| **RTK** (`rtk`) | Shorter shell command output through a rewrite hook. | No | Static hook/plugin check by `doctor` after `--with-tools`. | Ordinary shell output. |
 | **Watch Out Kitty** (`wok`) | Read-only host process and stale dev-service telemetry (`scripts/audit-agent-env.py`). | No | `wok` CLI lookup on `PATH`. | `audit-agent-env.py` reports `wok` unavailable and still runs git worktree and lock checks. |
 | **Aporia** (`curedbylethe/Aporia`) | Opt-in upstream design system pinned by commit SHA (`contracts/APORIA-BRIDGE.md`). | No | Explicit `Design: Aporia` in `.agents/workflow.md`. | Neutral styling and standard project design rules; Aporia is never applied unless opted in. |
 
@@ -102,6 +103,10 @@ For an in-place upgrade from v0.1.0, follow the [upgrade and recovery instructio
 
 # Or target a single harness
 ./install.sh --apply --only codex
+
+# Recommended: also add RTK, ProjectMem, Context-Mode, and CodeGraph through an installed Tokless
+./install.sh --with-tools
+./install.sh --with-tools --apply
 
 # Preview and explicitly migrate colliding skill installations
 ./install.sh --migrate --dry-run
