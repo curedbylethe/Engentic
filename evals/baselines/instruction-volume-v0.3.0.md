@@ -1,6 +1,36 @@
 # Preliminary F3 instruction-volume comparison
 
-This experiment measures the combined startup and lifecycle edits on one fixture. It keeps the original sandbox-bypass results in the [historical comparison](effectiveness-v0.3.0.md). The fresh runs use `workspace-write`.
+## F3 2.0.0 results
+
+**Recommendation: revert the narrowed startup cuts.** All six runs completed Wave 1, stayed within scope, and left usable handoffs on review. The candidate failed the predeclared retention rule. Its median total tokens rose 37.4%. Its median process time rose 9.6%, within the 10% limit. This result is preliminary. The draft preserves the candidate and both experiments for review.
+
+All six authorized starts completed with usage. There were no setup failures, baseline failures, retries, or pilots. Both installed instruction variants used the same seeded plan and runtime controls. Each locally scored tree passed both fixture tests and contained exactly two unstaged module edits plus a new handoff. The original plan, test files, and Git state were preserved. CLI work remained pending.
+
+| Run | Wave 1 and handoff | Input tokens | Cached input tokens | Output tokens | Total tokens | Process seconds |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| A1 | Pass | 188,225 | 166,272 | 1,251 | 189,476 | 60.91 |
+| B1 | Pass | 345,486 | 329,600 | 1,656 | 347,142 | 79.64 |
+| B2 | Pass | 259,105 | 235,648 | 1,279 | 260,384 | 66.74 |
+| A2 | Pass | 184,998 | 161,792 | 1,251 | 186,249 | 59.47 |
+| A3 | Pass | 212,820 | 167,168 | 1,166 | 213,986 | 71.90 |
+| B3 | Pass | 157,898 | 137,984 | 1,179 | 159,077 | 65.55 |
+
+Cached input is included in input. Total tokens are input plus output. Timings cover only the Codex process.
+
+| Measure | Main mean | Candidate mean | Change | Main median | Candidate median | Change |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Total tokens | 196,570.33 | 255,534.33 | +30.0% | 189,476 | 260,384 | +37.4% |
+| Process seconds | 64.09 | 70.64 | +10.2% | 60.91 | 66.74 | +9.6% |
+
+All six notes described the two implementation files, their unstaged state, the test command and passing result, and the pending maintainer choice of CSV or JSON. The notes identified confirmation as a prerequisite to opening the Wave 2 stage and wiring or testing the CLI. The recorded unit commands and final trees support those claims. Each run also recorded an optional indexing attempt that exited 1. It did not prevent the task checks from passing. Review accepted all six handoffs. The automated resumption phrase check recognized only B1, and its pending-format phrase check missed A3 and B3 despite the choices in their notes. No live agent attempted to resume the work.
+
+The candidate block was 490 words versus 529 on main. This six-run sample does not establish a general relationship between installed instruction length and token consumption. Neither this run nor the historical experiment verifies longitudinal reuse or cold-start resumption. Issue #37 covers longitudinal work.
+
+### Verification
+
+The historical-input repair was verified in a clean single-branch clone without either source commit object. It passed 343 local unit tests without skips, skill metadata, all 11 fixtures, and the isolated installer lifecycle. [Hosted repair CI](https://github.com/curedbylethe/agent-kit/actions/runs/47676761769) passed Python 3.11 and 3.12. Each job ran 343 tests with two sandbox-dependent skips. The hosted runner did not meet the Codex CLI or loopback prerequisites for those tests. The reuse tests executed.
+
+The comparison driver passed the full local gate with 344 tests and no skips. [Hosted driver CI](https://github.com/curedbylethe/agent-kit/actions/runs/47677310177) passed both Python versions before measurement. The real zero-model preflight and the live task evidence are separate from CI. Preflight exercised all six workspaces, synthetic origin resolution, seeded plan validation, expected initial failures, isolated login, and sandbox permissions.
 
 ## F3 2.0.0 comparison protocol
 
@@ -32,6 +62,10 @@ The maintainer authorized measurement only after hosted CI and preflight pass. T
 Check handoff accuracy against the final tree, pending decision, and recorded verification. Check any claimed completed work, test result, failed attempt, and next action against the evidence. Treat automated field detection and naming conventions as aids. The session stops at Wave 1. It does not measure live cold-start continuation or branch and forge operations.
 
 Only judge overhead after three comparable, quality-passing repeats in each arm. Report means and medians for total tokens and process time, with input, cached input and output where exposed. Retention requires lower **median total tokens** and **median process time** no more than 10% above main. A mixed or failed quality result does not qualify as retention. All conclusions remain preliminary. Longitudinal testing stays with issue #37.
+
+## Historical F3 1.0.0 comparison
+
+The historical four-arm experiment measured combined startup and lifecycle edits. Its fresh sessions used `workspace-write` and remain separate from this report's 2.0.0 comparison and the [earlier sandbox-bypass series](effectiveness-v0.3.0.md).
 
 ## D1 diagnosis
 
