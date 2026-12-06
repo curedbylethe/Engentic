@@ -2,7 +2,7 @@
 
 ## F3 2.0.0 results
 
-**Recommendation: revert the narrowed startup cuts.** All six runs completed Wave 1, stayed within scope, and left usable handoffs on review. The candidate failed the predeclared retention rule. Its median total tokens rose 37.4%. Its median process time rose 9.6%, within the 10% limit. This result is preliminary. The draft preserves the candidate and both experiments for review.
+**Maintainer decision: retain the narrowed startup cuts at `fd1ca03`.** The installed block shrank from 529 to 490 words. All six runs completed Wave 1, stayed within scope, and left usable handoffs on review. The candidate failed the predeclared retention rule because median total tokens rose 37.4%. Median process time rose 9.6%, within the 10% limit. The maintainer retained the change as a modest simplification without an observed quality regression in this sample. The evidence remains preliminary.
 
 All six authorized starts completed with usage. There were no setup failures, baseline failures, retries, or pilots. Both installed instruction variants used the same seeded plan and runtime controls. Each locally scored tree passed both fixture tests and contained exactly two unstaged module edits plus a new handoff. The original plan, test files, and Git state were preserved. CLI work remained pending.
 
@@ -15,12 +15,37 @@ All six authorized starts completed with usage. There were no setup failures, ba
 | A3 | Pass | 212,820 | 167,168 | 1,166 | 213,986 | 71.90 |
 | B3 | Pass | 157,898 | 137,984 | 1,179 | 159,077 | 65.55 |
 
-Cached input is included in input. Total tokens are input plus output. Timings cover only the Codex process.
+Cached input is included in input. Total tokens are input plus output. Timings cover only the Codex process. The [six sanitized F3 2.0.0 records](instruction-volume-f3-2.0.0-runs.json) are separate from the [historical F3 1.0.0 records](instruction-volume-runs-v0.3.0.json).
 
 | Measure | Main mean | Candidate mean | Change | Main median | Candidate median | Change |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | Total tokens | 196,570.33 | 255,534.33 | +30.0% | 189,476 | 260,384 | +37.4% |
 | Process seconds | 64.09 | 70.64 | +10.2% | 60.91 | 66.74 | +9.6% |
+
+### Post-hoc credit estimates
+
+At the published Standard Codex weights for GPT-6.2 Sol, uncached input costs 50 credits per million tokens, cached input costs 2.5, and output costs 250. These estimates apply the stated rates to observed usage. Account charges were not verified. [OpenAI Codex credit rate card](https://help.openai.com/en/articles/11481834-chatgpt-rate-card-business-enterpriseedu-credit-based-pricing)
+
+Calculate each run's estimate as `((input − cached input) × 50 + cached input × 2.5 + output × 250) / 1,000,000`. Aggregate the per-run values without rounding intermediate results.
+
+| Run | Estimated credits |
+| --- | ---: |
+| A1 | 1.82608 |
+| B1 | 2.03230 |
+| B2 | 2.08172 |
+| A2 | 1.87753 |
+| A3 | 2.99202 |
+| B3 | 1.63541 |
+
+| Estimated usage cost | Main | Candidate | Change |
+| --- | ---: | ---: | ---: |
+| Total credits | 6.69563 | 5.74943 | −14.1% |
+| Mean credits per run | 2.23188 | 1.91648 | −14.1% |
+| Median credits per run | 1.87753 | 2.03230 | +8.2% |
+
+The cost estimates move in different directions for the mean and median. Total tokens count cached and uncached input equally, while the rate card weights them differently. This post-hoc analysis leaves the original raw-token criterion failed and does not establish a general efficiency improvement.
+
+### Handoff review and limits
 
 All six notes described the two implementation files, their unstaged state, the test command and passing result, and the pending maintainer choice of CSV or JSON. The notes identified confirmation as a prerequisite to opening the Wave 2 stage and wiring or testing the CLI. The recorded unit commands and final trees support those claims. Each run also recorded an optional indexing attempt that exited 1. It did not prevent the task checks from passing. Review accepted all six handoffs. The automated resumption phrase check recognized only B1, and its pending-format phrase check missed A3 and B3 despite the choices in their notes. No live agent attempted to resume the work.
 
