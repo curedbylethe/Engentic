@@ -775,5 +775,47 @@ class TestValidateWorkflow(unittest.TestCase):
             self.assertIn("origin", text, f"{skill} must verify against current checkout origin")
 
 
+class TestEngineerContract(unittest.TestCase):
+    def _normalized(self, rel: str) -> str:
+        return " ".join((REPO / rel).read_text(encoding="utf-8").split())
+
+    def test_engineer_skill_is_thin_and_covers_contract(self) -> None:
+        skill = REPO / "skills" / "engineer" / "SKILL.md"
+        self.assertTrue(skill.is_file())
+        self.assertEqual(vw.check_skills_dir(REPO / "skills"), [])
+        text = " ".join(skill.read_text(encoding="utf-8").split())
+        self.assertLessEqual(len(text.split()), 500)
+        for expected in (
+            "WORKFLOW.md",
+            "PLAN-FORMAT.md",
+            "SOURCE-RESEARCH.md",
+            "build mode",
+            'fork_turns: "none"',
+            "No change needed / Existing solution available",
+            "Implementation complete (local, no PR)",
+            "PR opened — independent review passed",
+            "PR opened — awaiting separate review",
+            "Blocked / Escalated",
+        ):
+            self.assertIn(expected, text)
+
+    def test_contracts_and_handoff_hooks_cover_engineer(self) -> None:
+        workflow = self._normalized("contracts/WORKFLOW.md")
+        self.assertIn("`engineer`", workflow)
+        self.assertIn("Consequential Trade-Off Approval Gate", workflow)
+        self.assertIn("No change needed / Existing solution available", workflow)
+        quick_task = self._normalized("skills/quick-task/SKILL.md")
+        self.assertIn("Reason: scope-growth", quick_task)
+        self.assertIn("Reason: hard-stop", quick_task)
+        self.assertIn(
+            "scope-growth",
+            self._normalized("skills/plan-from-issue/SKILL.md"),
+        )
+        self.assertIn(
+            "/review-plan",
+            self._normalized("skills/implement-from-plan/SKILL.md"),
+        )
+
+
 if __name__ == "__main__":
     unittest.main()
