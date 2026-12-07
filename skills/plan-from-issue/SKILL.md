@@ -73,6 +73,8 @@ The issue may be stale. Before planning, verify its assumptions against the curr
 
 Report any drift before proceeding. If drift is material — the issue describes work already done, or work blocked by something the tracker does not know about — stop and ask.
 
+For an explicit `/engineer` handoff from an escalated `FASTLANE/` note marked `Reason: scope-growth`, treat its branch and committed green work as known prior work. Preserve the branch and record completed and remaining work in `GAPS.md` and the stages; all other drift stops remain.
+
 ## Step 3 — Reconnaissance (proportional)
 
 Run one reconnaissance path per unknown; read small or already-known areas directly, without a subagent. Spawn subagents concurrently only for two or more genuinely independent unknown areas. A single-area plan needs one report or your own read, not a second report that covers nothing new. While reconnaissance runs, you may draft the plan's `README.md` index and the `GAPS.md` skeleton from the issue alone. Draft each stage file as soon as the reconnaissance covering it has landed, so the stage reflects the tree rather than the issue's assumptions.

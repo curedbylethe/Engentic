@@ -120,8 +120,8 @@ This is the point of the skill. Stop at the first sign, wherever you are:
 When it happens:
 
 1. **Leave the tree legible.** Commit completed, green, coherent work on the branch; otherwise report the unstaged diff. Never leave a half-edited public API or a tree that no longer builds.
-2. **Append** `## Escalated <date>` to the scope note: the trigger, the evidence, what is done, what remains.
-3. **Say it plainly**: the task is bigger than assumed, why, and what is already committed. Recommend `/plan-from-issue <reference>` then `/implement-from-plan` for an issue, or a narrower task for free text. Do not continue without a new instruction.
+2. **Append** `## Escalated <date>` to the scope note: the trigger, evidence, completed and remaining work, and `Reason: scope-growth` for bounded growth without a hard stop or unresolved trade-off; otherwise `Reason: hard-stop`.
+3. **Say it plainly**: the task is bigger than assumed, why, and what is already committed. Recommend `/plan-from-issue <reference>` then `/implement-from-plan` for an issue, or a narrower task for free text. Do not continue without a new instruction. When invoked by `/engineer`, a `Reason: scope-growth` handoff may proceed directly to planning with the scope note and green branch; `Reason: hard-stop` always stops and asks.
 
 Do not widen the scope note to absorb the growth. Growing the note is how a "quick task" becomes an unreviewed feature branch.
 
