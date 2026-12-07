@@ -1650,7 +1650,8 @@ class TestInstaller(unittest.TestCase):
 
             un = inst.apply_uninstall(home, backups)
             for skills_dir in skill_dirs:
-                self.assertFalse((home / skills_dir / "engineer").exists())
+                link = home / skills_dir / "engineer"
+                self.assertFalse(link.exists() or link.is_symlink())
 
             sa.rollback_sync(backups, un["timestamp"])
             for skills_dir in skill_dirs:
@@ -1658,7 +1659,8 @@ class TestInstaller(unittest.TestCase):
 
             sa.rollback_sync(backups, res["timestamp"])
             for skills_dir in skill_dirs:
-                self.assertFalse((home / skills_dir / "engineer").exists())
+                link = home / skills_dir / "engineer"
+                self.assertFalse(link.exists() or link.is_symlink())
 
 
 if __name__ == "__main__":
