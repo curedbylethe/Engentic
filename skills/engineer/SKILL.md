@@ -28,7 +28,8 @@ sequences existing skills.
 `resolve-plan` (`plan`, `fastlane`, `research`, `--branch`),
 `check-plan --repo-root .`, `BRANCH`, `DEPENDENCIES.md`, `HANDOFF.md`,
 `DECISIONS.md`, `OPEN-QUESTIONS.md`, `REVIEW-*.md`, `git status`, `git log`.
-Resume at the matching phase; commits are not stage boundaries. Never silently
+Resume at the matching phase; commits are not stage boundaries. Confirm
+`matches_remote` is true and the plan `Repo:` matches origin. Never silently
 overwrite a plan, rebase a diverged branch, or reset a dirty tree.
 
 **Step 1 — Triage and reuse.** Judge the five signals in `WORKFLOW.md` §8. If

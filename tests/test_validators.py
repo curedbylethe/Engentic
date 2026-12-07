@@ -763,6 +763,7 @@ class TestValidateWorkflow(unittest.TestCase):
 
     def test_lifecycle_skills_require_checkout_repo_verification(self) -> None:
         required_skills = [
+            "engineer",
             "plan-from-issue",
             "quick-task",
             "implement-from-plan",
