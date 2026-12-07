@@ -137,6 +137,14 @@ CLI adds no second interpretation of those flags.
 `validate` forwards all five operations verbatim: `lint-upstream`, `check-plan`,
 `check-skills`, `validate-artifact`, and `resolve-plan`.
 
+`check-plan` accepts an optional `--repo-root <checkout>`. With it, each stage
+file's cited repository paths are resolved under that directory and an
+unresolved path exits 1. Without it, only the structural checks run.
+
+```sh
+agent-kit validate check-plan <plan-dir> --repo-root .
+```
+
 ## Project discovery and overlay initialization (`init`)
 
 `agent-kit init` runs read-only by default. It inspects allowlisted manifests,

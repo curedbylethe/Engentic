@@ -1,5 +1,7 @@
 import importlib.util
 import pathlib
+import subprocess
+import sys
 import tempfile
 import unittest
 
@@ -15,6 +17,41 @@ def _load(name: str, rel: str):
 
 
 vw = _load("validate_workflow", "scripts/validate-workflow.py")
+
+
+def _stage_text(scope_line: str, context_heading: str, context_lines: str, tail: str = "") -> str:
+    return (
+        "# Stage 01\nrequires: none\n"
+        f"## Scope\n{scope_line}\n"
+        "## Acceptance criteria covered\n- a\n"
+        "## Dependencies\n- d\n"
+        "## Gaps resolved here\n- g\n"
+        f"## {context_heading}\n{context_lines}"
+        "## Verification\n- v\n"
+        "## What the agent must not do\n- x\n"
+        "## Definition of done\n- d\n"
+        "## Open questions carried\n- o\n"
+        f"{tail}"
+    )
+
+
+def _write_plan(root: pathlib.Path, stage: str) -> pathlib.Path:
+    plan = root / "plan"
+    plan.mkdir()
+    (plan / "README.md").write_text(
+        "Repo: git@github.com:o/r.git\nIssue: #1\nGaps: none\nOpen questions: none\n"
+    )
+    (plan / "STAGE-01-a.md").write_text(stage)
+    return plan
+
+
+def _write_checkout(root: pathlib.Path) -> pathlib.Path:
+    checkout = root / "repo"
+    (checkout / "scripts").mkdir(parents=True)
+    (checkout / "scripts" / "tool.py").write_text("")
+    (checkout / "docs").mkdir()
+    (checkout / "blocker.py").write_text("")
+    return checkout
 
 
 class TestResearchContract(unittest.TestCase):
@@ -155,6 +192,116 @@ class TestValidateWorkflow(unittest.TestCase):
             (p / "STAGE-04-d.md").write_text(tpl.format(n="04", dep="none", fname="mid.py", mode="shared"))
             errs = vw.check_plan_dir(p)
             self.assertTrue(any("shared file ownership conflict" in e and "mid.py" in e for e in errs))
+
+    def test_check_plan_repo_root_resolves_stage_citations(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            base = pathlib.Path(td)
+            checkout = _write_checkout(base)
+            plan_holder = base / "plans"
+            plan_holder.mkdir()
+
+            def check(stage: str) -> list[str]:
+                (plan_holder / "plan" / "STAGE-01-a.md").write_text(stage)
+                return vw.check_plan_dir(plan_holder / "plan", checkout)
+
+            # Without the argument, a missing citation is not checked.
+            missing_scope = _stage_text("`gone/thing.py` exclusive to this stage.", "Context", "")
+            plan = _write_plan(plan_holder, missing_scope)
+            self.assertEqual(vw.check_plan_dir(plan), [])
+
+            # Existing paths and new files under an existing directory pass.
+            self.assertEqual(
+                check(_stage_text(
+                    "`scripts/tool.py` exclusive to this stage.",
+                    "Context",
+                    "- `scripts/tool.py:12`\n- `scripts/tool.py#L1-L4`\n- `docs/new.md`\n",
+                )),
+                [],
+            )
+
+            # A missing parent is reported with the stage filename and raw citation.
+            errs = check(_stage_text("`gone/thing.py` exclusive to this stage.", "Context", ""))
+            self.assertEqual(len(errs), 1)
+            self.assertIn("STAGE-01-a.md", errs[0])
+            self.assertIn("gone/thing.py", errs[0])
+            self.assertIn("does not resolve", errs[0])
+
+            # The long Context heading is recognized, and a missing citation is reported there.
+            errs = check(_stage_text(
+                "`scripts/tool.py` exclusive to this stage.",
+                "Context the implementing agent needs",
+                "- `gone/ctx.py`\n",
+            ))
+            self.assertEqual(len(errs), 1)
+            self.assertIn("gone/ctx.py", errs[0])
+
+            # A parent that is a file does not satisfy the immediate-parent rule.
+            errs = check(_stage_text("`scripts/tool.py` exclusive to this stage.", "Context", "- `blocker.py/inner.py`\n"))
+            self.assertEqual(len(errs), 1)
+            self.assertIn("blocker.py/inner.py", errs[0])
+
+            # Ignored forms: URLs, placeholders, globs, absolute, home-relative, escaping, drive paths.
+            ignored = (
+                "- `https://example.com/gone/url.py`\n"
+                "- `<plan-root>/gone/placeholder.py`\n"
+                "- `gone/*.py`\n"
+                "- `/gone/abs.py`\n"
+                "- `~/gone/home.py`\n"
+                "- `../outside.py`\n"
+                "- `C:/gone/drive.py`\n"
+                "- `scripts/tool.py`\n"
+            )
+            self.assertEqual(check(_stage_text("`scripts/tool.py` exclusive to this stage.", "Context", ignored)), [])
+
+            # A citation after the Context section is out of scope.
+            tail = "## Later\n- `gone/after.py`\n"
+            self.assertEqual(check(_stage_text("`scripts/tool.py` exclusive to this stage.", "Context", "", tail)), [])
+
+            # Two citations on one line: only the missing one is reported.
+            errs = check(_stage_text(
+                "`scripts/tool.py` exclusive to this stage.",
+                "Context",
+                "- `scripts/tool.py` and `gone/two.py`\n",
+            ))
+            self.assertEqual(len(errs), 1)
+            self.assertIn("gone/two.py", errs[0])
+
+            # A citation seen as both ownership and context on one line yields one diagnostic.
+            duplicate = "- `gone/dup.py` exclusive to this stage.\n"
+            errs = check(_stage_text("`scripts/tool.py` exclusive to this stage.", "Context", duplicate))
+            self.assertEqual(len(errs), 1)
+
+    def test_check_plan_cli_repo_root_flag(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            base = pathlib.Path(td)
+            checkout = _write_checkout(base)
+            plan = _write_plan(base, _stage_text("`gone/thing.py` exclusive to this stage.", "Context", ""))
+            script = str(REPO / "scripts" / "validate-workflow.py")
+            wrapper = str(REPO / "scripts" / "cli.py")
+
+            legacy = subprocess.run(
+                [sys.executable, script, "check-plan", str(plan)], capture_output=True, text=True
+            )
+            self.assertEqual(legacy.returncode, 0)
+            self.assertIn("check-plan: PASS", legacy.stdout)
+            self.assertEqual(legacy.stderr, "")
+
+            for cmd in (
+                [sys.executable, script, "check-plan", str(plan), "--repo-root", str(checkout)],
+                [sys.executable, wrapper, "validate", "check-plan", str(plan), "--repo-root", str(checkout)],
+            ):
+                with self.subTest(cmd=cmd[1:3]):
+                    flagged = subprocess.run(cmd, capture_output=True, text=True)
+                    self.assertEqual(flagged.returncode, 1)
+                    self.assertIn("gone/thing.py", flagged.stderr)
+
+            invalid = subprocess.run(
+                [sys.executable, script, "check-plan", str(plan), "--repo-root", str(base / "absent")],
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(invalid.returncode, 1)
+            self.assertIn("Repository root is not a directory", invalid.stderr)
 
     def test_typed_artifact_validators(self) -> None:
         self.assertEqual(

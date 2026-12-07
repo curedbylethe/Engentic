@@ -57,6 +57,11 @@ python3 scripts/validate-workflow.py check-skills skills/
 python3 evals/runner.py --all --verify-fixtures
 ```
 
+Plan validation can also resolve the repository paths a plan's stage files cite:
+`python3 scripts/validate-workflow.py check-plan <plan-dir> --repo-root .` is
+opt-in and exits non-zero on an unresolved path. See the
+[Plan Format](contracts/PLAN-FORMAT.md#repository-path-check).
+
 ## Harness Compatibility Matrix
 
 | Harness / Integration | Implementation Status | Automated Verification (CI & Unit Tests) | Live Runtime Verification | Notes |

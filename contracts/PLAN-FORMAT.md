@@ -49,6 +49,15 @@ In this order:
 
 A stage file is a brief, not a patch. Name modules and types by path. Do not write function bodies. Quote acceptance criteria verbatim. If a taste call has two implementations, state the choice, the alternative, and why.
 
+## Repository path check
+
+`scripts/validate-workflow.py check-plan <plan-dir> --repo-root <checkout>` also resolves the repository paths each stage cites and reports the ones that do not exist under `<checkout>`. The check is opt-in: without `--repo-root`, structural validation and its output are unchanged.
+
+- Checked sources: the path on every file-ownership line, and every backticked path in the stage's `## Context` section, including its subsections up to the next heading at the same or a higher level. Both the short `Context` heading and `Context the implementing agent needs` are recognized.
+- A path passes when it exists or when its immediate parent directory exists, so a stage may cite a file it will create. A missing basename whose parent still exists is not detected.
+- Trailing `:line`, `:line-range`, or `#Lnn` locators are ignored. URLs, `<placeholder>` values, glob patterns, absolute or home-relative paths, paths that normalize outside the checkout, and spans that are not path-shaped are not checked. Prefix a path containing spaces with `./`.
+- An unresolved citation or a `--repo-root` that is not a directory prints an `ERROR:` line and exits 1, like every other validation error. The diagnostic names the stage file, the Markdown line, and the original citation.
+
 ## File ownership
 
 Each stage names the files it expects to change and marks each as **exclusive to this stage** or **shared**. The implementation orchestrator enforces: no two concurrent subagents edit the same file. Where two stages touch the same file, they are serialized.
