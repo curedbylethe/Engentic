@@ -1632,5 +1632,34 @@ class TestInstaller(unittest.TestCase):
             self.assertEqual((codex_extra / "SKILL.md").read_text(), "codex extra")
 
 
+    def test_engineer_skill_installs_across_harnesses_and_rolls_back(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            home = pathlib.Path(td)
+            backups = home / ".agents" / "backups"
+            expected = (REPO / "skills/engineer/SKILL.md").read_text(encoding="utf-8")
+            skill_dirs = (".claude/skills", ".agents/skills", ".config/opencode/skills")
+
+            res = inst.apply_install(home, backups, repo_root=REPO)
+            for skills_dir in skill_dirs:
+                link = home / skills_dir / "engineer"
+                self.assertTrue(link.is_symlink())
+                self.assertEqual((link / "SKILL.md").read_text(encoding="utf-8"), expected)
+
+            doc = inst.run_doctor(home, repo_root=REPO)
+            self.assertEqual(doc["status"], "ok", doc)
+
+            un = inst.apply_uninstall(home, backups)
+            for skills_dir in skill_dirs:
+                self.assertFalse((home / skills_dir / "engineer").exists())
+
+            sa.rollback_sync(backups, un["timestamp"])
+            for skills_dir in skill_dirs:
+                self.assertTrue((home / skills_dir / "engineer" / "SKILL.md").is_file())
+
+            sa.rollback_sync(backups, res["timestamp"])
+            for skills_dir in skill_dirs:
+                self.assertFalse((home / skills_dir / "engineer").exists())
+
+
 if __name__ == "__main__":
     unittest.main()
