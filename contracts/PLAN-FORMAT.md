@@ -29,7 +29,7 @@ Written later, by the skills that own them:
 - `DEPENDENCIES.md` — the stage graph and wave plan. Written by `implement-from-plan`.
 - `REVIEW-<head-sha>.md` — one per review pass, written by `review-plan`. `address-review` appends status to it.
 - `HANDOFF.md` *(conditional — omit for single-pass or trivial tasks)* — current-only execution state (`repo`, `branch`, `head_sha`, `active_stage`, `completed_commits`, `verification_status`, `failed_attempts`, `open_blockers`, `next_exact_step`). Written or updated in place only when persistence provides real value: multi-wave plans, mid-task pause/interruption, approaching context compaction, or cross-agent/cross-harness handoff.
-- `DECISIONS.md` *(conditional — omit when no consequential autonomous defaults occurred)* — non-trivial defaults, tie-breakers, or scope trade-offs chosen without asking, with items needing human confirmation listed first and tagged `[confirm]`. Also summarized (stripped of local paths) in the PR body.
+- `DECISIONS.md` *(conditional — omit when no consequential autonomous defaults or approved choices occurred)* — non-trivial defaults, tie-breakers, or scope trade-offs chosen without asking, with items needing human confirmation listed first and tagged `[confirm]`. Record approved architectural, dependency, and build-versus-reuse choices with rejected alternatives and rationale. Do not reopen approved choices without material new evidence. Also summarize decisions (stripped of local paths) in the PR body.
 - `RESEARCH.md` *(optional)* — issue-specific research saved by `research-feature` or during targeted investigation in `plan-from-issue`. Record evidence, applicability, and open questions using [Source Research](SOURCE-RESEARCH.md).
 
 ## Required sections per stage file

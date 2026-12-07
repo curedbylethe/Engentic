@@ -1,6 +1,6 @@
 # Workflow Contract
 
-This contract serves seven skills. It covers `file-issue`, `quick-task`,
+This contract serves eight skills. It covers `engineer`, `file-issue`, `quick-task`,
 `plan-from-issue`, `implement-from-plan`, `review-plan`, `address-review`, and
 `research-feature`. The skills reference this contract directly.
 `PLAN-FORMAT.md`, beside this file, defines the plan directory. Canonical
@@ -72,7 +72,7 @@ the merge, not by a skill.
 
 ## 3. Plan key and plan directory
 
-Resolve canonical repository identity (`<host>/<owner>/<repo>`, normalizing SSH and HTTPS remotes, stripping `.git`, lowercasing, and sanitizing path segments) using `scripts/validate-workflow.py resolve-plan`. Qualified issue references (`owner/repo#N`) preserve and validate their repository segments on the remote's forge host, full issue/PR URLs preserve and validate their own host, port, owner, and repository (working with or without `--remote`), and `--branch <name> --remote <url>` resolves an existing plan directory by branch name (including from detached worktrees). When `--remote` is passed with a forge issue reference, `resolve-plan` also reports `matches_remote`; skills that plan, review, or modify code (`plan-from-issue`, `quick-task`, `implement-from-plan`, `review-plan`, `address-review`) must verify `matches_remote` is `true` (and plan `Repo:` matches `git remote get-url origin`) before proceeding, and stop and ask on mismatch.
+Resolve canonical repository identity (`<host>/<owner>/<repo>`, normalizing SSH and HTTPS remotes, stripping `.git`, lowercasing, and sanitizing path segments) using `scripts/validate-workflow.py resolve-plan`. Qualified issue references (`owner/repo#N`) preserve and validate their repository segments on the remote's forge host, full issue/PR URLs preserve and validate their own host, port, owner, and repository (working with or without `--remote`), and `--branch <name> --remote <url>` resolves an existing plan directory by branch name (including from detached worktrees). When `--remote` is passed with a forge issue reference, `resolve-plan` also reports `matches_remote`; skills that plan, review, or modify code (`engineer`, `plan-from-issue`, `quick-task`, `implement-from-plan`, `review-plan`, `address-review`) must verify `matches_remote` is `true` (and plan `Repo:` matches `git remote get-url origin`) before proceeding, and stop and ask on mismatch.
 
 - Forge issue (new plans): `<plan-root>/<host>/<owner>/<repo>/PR-<N>/`. Issue 42 of `github.com/curedbylethe/cmux` gives `<plan-root>/github.com/curedbylethe/cmux/PR-42/`; a fork `another-owner/cmux#42` gets its own `<plan-root>/github.com/another-owner/cmux/PR-42/`.
 - `quick-task` scope notes (new): `<plan-root>/<host>/<owner>/<repo>/FASTLANE/PR-<N>.md` for forge issues, or `<plan-root>/<host>/<owner>/<repo>/FASTLANE/<kebab-slug>.md` for free text.
@@ -209,6 +209,12 @@ irreversible or externally visible actions outside the skill's explicit mandate
 (production deploys, deleting unowned data, force-pushing published commits,
 modifying protected upstream repositories such as `Aporia`, or altering global
 agent configurations).
+
+Invoking `engineer` authorizes the outward actions of its delegated skills and, when the overlay permits, one duplicate-checked forge issue for a free-text task requiring a plan. It does not authorize merges, approvals, change requests, thread resolution, force-pushes, direct issue closure, deployment, or changes to protected upstream repositories or global configurations.
+
+**Consequential Trade-Off Approval Gate:** Before planning or implementation, present viable options when they include a new dependency, external service, architectural boundary change, or ongoing maintenance, licensing, security, or portability obligation. Include a dependency-free option when feasible, explain practical trade-offs, recommend one, and wait for approval. Record approved choices and rejected alternatives in `DECISIONS.md`; do not reopen them without material new evidence.
+
+**No-code completion:** If existing code, configuration, or another solution achieves the goal without new code, report `No change needed / Existing solution available`. Apply the trade-off gate to consequential external adoption.
 
 Invoking `implement-from-plan`, `quick-task` or `address-review` authorizes
 branch creation, pushes, a pull request and comments on it. Invoking
