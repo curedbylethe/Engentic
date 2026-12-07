@@ -11,6 +11,7 @@
 
 - Cover `engineer` in `contracts/WORKFLOW.md`, including its outward-action scope, the Consequential Trade-Off Approval Gate with a dependency-free option, and the no-code completion outcome. `contracts/PLAN-FORMAT.md` records approved architectural, dependency, and build-versus-reuse choices with rejected alternatives so later sessions do not reopen them without material new evidence.
 - Tag `quick-task` escalations as `Reason: scope-growth` or `Reason: hard-stop`, carry a scope-growth branch and its committed green work into `plan-from-issue`, and run a local review at green `HEAD` before `implement-from-plan` opens a pull request when a clean-context reviewer is available.
+- `/quick-task` searches open pull requests that reference a forge issue before it plans, edits, or branches. A match is reported and the skill stops to ask, so it does not duplicate existing work or overlook a contributor's pull request.
 
 ## [0.3.0]
 

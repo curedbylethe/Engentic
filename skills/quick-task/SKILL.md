@@ -45,6 +45,8 @@ If the fast-lane scope note already exists for this task, read it and resume fro
 - **Linear key** (legacy, `CUR-231`) — read it through the Linear tools. Record the same things.
 - **Free text** — use the user's words as given. Ask only if the goal is genuinely ambiguous. Otherwise state your reading in the scope note and proceed.
 
+For a forge issue, search the open pull requests that reference it through the adapter (`WORKFLOW.md` section 2), and read their titles and bodies for the issue reference. When one is found, report it and stop to ask before planning, editing, or branching. Free-text and legacy Linear tasks skip this check.
+
 Resolve the scope-note path via `WORKFLOW.md` section 3 (`scripts/validate-workflow.py resolve-plan --lane fastlane --remote "$(git remote get-url origin)"`): `PR-<N>.md` for a forge issue, `<kebab-slug>.md` for free text under `<plan-root>/<host>/<owner>/<repo>/FASTLANE/`, or `<LINEAR-KEY>.md` for legacy Linear. For forge issue references (`owner/repo#N` or URL), verify `matches_remote` is `true` (resolved issue repository matches the current checkout's `origin` remote) before planning or editing code; on mismatch, stop and ask.
 
 ## Step 2 — Size gate (before any edit)

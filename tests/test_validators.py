@@ -818,5 +818,20 @@ class TestEngineerContract(unittest.TestCase):
         )
 
 
+class TestQuickTaskContract(unittest.TestCase):
+    def test_forge_issue_checks_open_pull_requests(self) -> None:
+        quick_task = " ".join(
+            (REPO / "skills/quick-task/SKILL.md").read_text(encoding="utf-8").split()
+        )
+        workflow = " ".join(
+            (REPO / "contracts/WORKFLOW.md").read_text(encoding="utf-8").split()
+        )
+        self.assertIn("For a forge issue, search the open pull requests", quick_task)
+        self.assertIn("stop to ask", quick_task)
+        self.assertIn("Free-text and legacy Linear tasks skip this check", quick_task)
+        self.assertIn('gh pr list --state open --search "#N"', workflow)
+        self.assertIn("tea pulls list --state open", workflow)
+
+
 if __name__ == "__main__":
     unittest.main()
