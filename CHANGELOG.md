@@ -4,7 +4,13 @@
 
 ### Added
 
+- Add `/engineer`, a thin stateless skill that runs the lifecycle from one request: it resumes interrupted work from the existing plan artifacts, routes a bounded task to the fast lane, exits with `No change needed / Existing solution available` when local code, configuration, or an existing solution meets the goal, pauses at consequential trade-offs, files at most one duplicate-checked issue for free-text planned work, continues from a valid plan into implementation, and reviews in a clean context where subagent isolation exists. It reports one distinct outcome and names no live multi-model run.
 - `check-plan` accepts an optional `--repo-root <checkout>`. With it, the repository paths cited by stage file ownership lines and Context sections are resolved against that checkout, and a path whose immediate parent directory exists passes. The check is opt-in; without the flag, validation and its output are unchanged.
+
+### Changed
+
+- Cover `engineer` in `contracts/WORKFLOW.md`, including its outward-action scope, the Consequential Trade-Off Approval Gate with a dependency-free option, and the no-code completion outcome. `contracts/PLAN-FORMAT.md` records approved architectural, dependency, and build-versus-reuse choices with rejected alternatives so later sessions do not reopen them without material new evidence.
+- Tag `quick-task` escalations as `Reason: scope-growth` or `Reason: hard-stop`, carry a scope-growth branch and its committed green work into `plan-from-issue`, and run a local review at green `HEAD` before `implement-from-plan` opens a pull request when a clean-context reviewer is available.
 
 ## [0.3.0]
 

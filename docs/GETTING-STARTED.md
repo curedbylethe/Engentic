@@ -132,6 +132,46 @@ independently written recommendations. Formal clean-room compliance is outside
 its scope. See the [source research contract](../contracts/SOURCE-RESEARCH.md)
 and [optional integration fallbacks](../README.md#optional-integrations).
 
+## Run end-to-end with `/engineer`
+
+Use the installed `engineer` skill when one request should carry through
+intake, routing, planning, implementation, and optional review. It delegates to
+the lifecycle skills rather than replacing them.
+
+| Harness | Invocation | Runtime verification |
+| :------ | :--------- | :------------------- |
+| Claude Code | `/engineer` | No live run |
+| Codex | `$engineer` | No live run |
+| OpenCode | Ask the agent to use the `engineer` skill | No live run |
+
+It reports exactly one outcome: `No change needed / Existing solution
+available`, `Implementation complete (local, no PR)`, `PR opened — independent
+review passed`, `PR opened — awaiting separate review`, or `Blocked /
+Escalated`. It pauses before any consequential trade-off, such as a new
+dependency or external service, and files at most one duplicate-checked issue
+for a free-text task. It never merges, deploys, force-pushes, or bypasses
+protections.
+
+### Practical composition smoke checklist
+
+Run these by hand in one harness on a scratch repository. Each checks a routing
+or handoff rule; none needs a multi-model benchmark.
+
+- **Fast lane.** Ask for a bounded, non-security change in one or two files. The
+  agent routes to `/quick-task` with no issue, research, or review.
+- **No-code exit.** Ask for behavior the repository already provides. The agent
+  reports `No change needed / Existing solution available` and edits nothing.
+- **Continuous plan.** Ask for a change with real coupling. The agent plans,
+  passes `check-plan`, implements without a second prompt, then either reviews
+  in a clean context or opens the pull request for separate review.
+- **Trade-off stop.** Ask for a capability whose obvious route adds a
+  dependency. The agent presents options including a dependency-free one,
+  recommends one, and waits for your approval before planning.
+- **Scope-growth handoff.** Grow a fast-lane task past its assumed scope without
+  crossing a hard stop. The agent records `Reason: scope-growth` and continues
+  into planning with the branch. A hard-stop trigger, such as a secret or a
+  public default change, always stops and asks.
+
 ## First verified task
 
 Ask the agent to make a small, specific change in the target repository. Confirm
