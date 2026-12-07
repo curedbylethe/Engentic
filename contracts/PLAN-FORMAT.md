@@ -55,7 +55,7 @@ A stage file is a brief, not a patch. Name modules and types by path. Do not wri
 
 - Checked sources: the path on every file-ownership line, and every backticked path in the stage's `## Context` section, including its subsections up to the next heading at the same or a higher level. Both the short `Context` heading and `Context the implementing agent needs` are recognized.
 - A path passes when it exists or when its immediate parent directory exists, so a stage may cite a file it will create. A missing basename whose parent still exists is not detected.
-- Trailing `:line`, `:line-range`, or `#Lnn` locators are ignored. URLs, `<placeholder>` values, glob patterns, absolute or home-relative paths, paths that normalize outside the checkout, and spans that are not path-shaped are not checked. Prefix a path containing spaces with `./`.
+- Trailing `:line`, `:line-range`, or `#Lnn` locators are ignored. Fenced code blocks are skipped. URLs, `<placeholder>` values, glob patterns, absolute or home-relative paths, paths that normalize outside the checkout, and spans that are not path-shaped are not checked. Prefix a path containing spaces with `./`; a `./` command invocation such as `./install.sh --dry-run` is not checked.
 - An unresolved citation or a `--repo-root` that is not a directory prints an `ERROR:` line and exits 1, like every other validation error. The diagnostic names the stage file, the Markdown line, and the original citation.
 
 ## File ownership

@@ -1,4 +1,5 @@
 import importlib.util
+import os
 import pathlib
 import subprocess
 import sys
@@ -47,9 +48,9 @@ def _write_plan(root: pathlib.Path, stage: str) -> pathlib.Path:
 
 def _write_checkout(root: pathlib.Path) -> pathlib.Path:
     checkout = root / "repo"
-    (checkout / "scripts").mkdir(parents=True)
-    (checkout / "scripts" / "tool.py").write_text("")
-    (checkout / "docs").mkdir()
+    (checkout / "pkg").mkdir(parents=True)
+    (checkout / "pkg" / "tool.py").write_text("")
+    (checkout / "notes").mkdir()
     (checkout / "blocker.py").write_text("")
     return checkout
 
@@ -212,9 +213,9 @@ class TestValidateWorkflow(unittest.TestCase):
             # Existing paths and new files under an existing directory pass.
             self.assertEqual(
                 check(_stage_text(
-                    "`scripts/tool.py` exclusive to this stage.",
+                    "`pkg/tool.py` exclusive to this stage.",
                     "Context",
-                    "- `scripts/tool.py:12`\n- `scripts/tool.py#L1-L4`\n- `docs/new.md`\n",
+                    "- `pkg/tool.py:12`\n- `pkg/tool.py#L1-L4`\n- `notes/new.md`\n",
                 )),
                 [],
             )
@@ -228,7 +229,7 @@ class TestValidateWorkflow(unittest.TestCase):
 
             # The long Context heading is recognized, and a missing citation is reported there.
             errs = check(_stage_text(
-                "`scripts/tool.py` exclusive to this stage.",
+                "`pkg/tool.py` exclusive to this stage.",
                 "Context the implementing agent needs",
                 "- `gone/ctx.py`\n",
             ))
@@ -236,7 +237,7 @@ class TestValidateWorkflow(unittest.TestCase):
             self.assertIn("gone/ctx.py", errs[0])
 
             # A parent that is a file does not satisfy the immediate-parent rule.
-            errs = check(_stage_text("`scripts/tool.py` exclusive to this stage.", "Context", "- `blocker.py/inner.py`\n"))
+            errs = check(_stage_text("`pkg/tool.py` exclusive to this stage.", "Context", "- `blocker.py/inner.py`\n"))
             self.assertEqual(len(errs), 1)
             self.assertIn("blocker.py/inner.py", errs[0])
 
@@ -249,27 +250,51 @@ class TestValidateWorkflow(unittest.TestCase):
                 "- `~/gone/home.py`\n"
                 "- `../outside.py`\n"
                 "- `C:/gone/drive.py`\n"
-                "- `scripts/tool.py`\n"
+                "- `pkg/tool.py`\n"
             )
-            self.assertEqual(check(_stage_text("`scripts/tool.py` exclusive to this stage.", "Context", ignored)), [])
+            self.assertEqual(check(_stage_text("`pkg/tool.py` exclusive to this stage.", "Context", ignored)), [])
 
             # A citation after the Context section is out of scope.
             tail = "## Later\n- `gone/after.py`\n"
-            self.assertEqual(check(_stage_text("`scripts/tool.py` exclusive to this stage.", "Context", "", tail)), [])
+            self.assertEqual(check(_stage_text("`pkg/tool.py` exclusive to this stage.", "Context", "", tail)), [])
 
             # Two citations on one line: only the missing one is reported.
             errs = check(_stage_text(
-                "`scripts/tool.py` exclusive to this stage.",
+                "`pkg/tool.py` exclusive to this stage.",
                 "Context",
-                "- `scripts/tool.py` and `gone/two.py`\n",
+                "- `pkg/tool.py` and `gone/two.py`\n",
             ))
             self.assertEqual(len(errs), 1)
             self.assertIn("gone/two.py", errs[0])
 
             # A citation seen as both ownership and context on one line yields one diagnostic.
             duplicate = "- `gone/dup.py` exclusive to this stage.\n"
-            errs = check(_stage_text("`scripts/tool.py` exclusive to this stage.", "Context", duplicate))
+            errs = check(_stage_text("`pkg/tool.py` exclusive to this stage.", "Context", duplicate))
             self.assertEqual(len(errs), 1)
+
+            # A fenced block's `#` comment does not end Context scanning.
+            fenced = "```bash\n# deploy note\n```\n- `gone/after_fence.py`\n"
+            errs = check(_stage_text("`pkg/tool.py` exclusive to this stage.", "Context", fenced))
+            self.assertEqual(len(errs), 1)
+            self.assertIn("gone/after_fence.py", errs[0])
+
+            # A path that exists only in the working directory fails against the checkout.
+            errs = check(_stage_text("`pkg/tool.py` exclusive to this stage.", "Context", "- `contracts/PLAN-FORMAT.md`\n"))
+            self.assertEqual(len(errs), 1)
+            self.assertIn("contracts/PLAN-FORMAT.md", errs[0])
+
+            # `./` command invocations are not cited paths.
+            commands = (
+                "- `./install.sh --dry-run --home /tmp/test`\n"
+                "- `./pkg/tool.py check-plan plans/demo`\n"
+                "- `./pkg/tool.py`\n"
+            )
+            self.assertEqual(check(_stage_text("`pkg/tool.py` exclusive to this stage.", "Context", commands)), [])
+
+            # A `./` path containing spaces is still checked.
+            errs = check(_stage_text("`pkg/tool.py` exclusive to this stage.", "Context", "- `./space dir/file.md`\n"))
+            self.assertEqual(len(errs), 1)
+            self.assertIn("space dir/file.md", errs[0])
 
     def test_check_plan_cli_repo_root_flag(self) -> None:
         with tempfile.TemporaryDirectory() as td:
@@ -302,6 +327,25 @@ class TestValidateWorkflow(unittest.TestCase):
             )
             self.assertEqual(invalid.returncode, 1)
             self.assertIn("Repository root is not a directory", invalid.stderr)
+
+            # A relative root resolves from the caller's working directory.
+            workdir = base / "work"
+            workdir.mkdir()
+            relative = subprocess.run(
+                [
+                    sys.executable,
+                    script,
+                    "check-plan",
+                    str(plan),
+                    "--repo-root",
+                    os.path.relpath(checkout, workdir),
+                ],
+                cwd=workdir,
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(relative.returncode, 1)
+            self.assertIn("gone/thing.py", relative.stderr)
 
     def test_typed_artifact_validators(self) -> None:
         self.assertEqual(
