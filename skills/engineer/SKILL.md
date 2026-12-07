@@ -34,8 +34,9 @@ overwrite a plan, rebase a diverged branch, or reset a dirty tree.
 
 **Step 1 — Triage and reuse.** Judge the five signals in `WORKFLOW.md` §8. If
 existing code, configuration, or another solution meets the goal without new
-code, stop with `No change needed / Existing solution available`. If low on
-every signal with one writer, route to `/quick-task` and carry its escalation:
+code, apply the trade-off gate before adopting an external solution, then stop
+with `No change needed / Existing solution available`. If low on every signal
+with one writer, route to `/quick-task` and carry its escalation:
 `Reason: scope-growth` promotes directly to planning, `Reason: hard-stop`
 always stops and asks.
 
