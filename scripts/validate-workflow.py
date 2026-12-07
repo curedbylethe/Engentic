@@ -502,6 +502,78 @@ def _normalize_ownership_path(raw: str) -> str:
     return norm
 
 
+STAGE_CITATION_LOCATOR_RE = re.compile(r"(?:#L\d+(?:-L?\d+)?|:\d+(?:-\d+)?)$")
+STAGE_CITATION_SCHEME_RE = re.compile(r"^[A-Za-z][A-Za-z0-9+.-]*://")
+STAGE_CITATION_DRIVE_RE = re.compile(r"^(?:[A-Za-z]:[\\/]|\\\\)")
+STAGE_CITATION_GLOB_RE = re.compile(r"[*?\[\]{}]")
+CONTEXT_HEADINGS = {"context", "context the implementing agent needs"}
+
+
+def _stage_path_candidate(raw: str) -> str | None:
+    """Normalize a backticked stage citation to a checkout-relative path, or None when it is not a path."""
+    text = raw.strip()
+    if not text or "<" in text or ">" in text:
+        return None
+    text = STAGE_CITATION_LOCATOR_RE.sub("", text).strip()
+    if not text or STAGE_CITATION_SCHEME_RE.match(text) or STAGE_CITATION_DRIVE_RE.match(text):
+        return None
+    if text.startswith(("/", "~", "\\")):
+        return None
+    if STAGE_CITATION_GLOB_RE.search(text):
+        return None
+    if any(ch.isspace() for ch in text) and not text.startswith("./"):
+        return None
+    norm = posixpath.normpath(text.replace("\\", "/"))
+    while norm.startswith("./"):
+        norm = norm[2:]
+    if not norm or norm == "." or norm == ".." or norm.startswith("../"):
+        return None
+    # Commands, flags and prose spans are not paths. A reportable missing path always has a
+    # separator, because a missing root-level basename passes on its existing parent.
+    if "/" not in norm:
+        return None
+    return norm
+
+
+def _check_stage_citations(stage_name: str, lines: list[str], repo_root: pathlib.Path) -> list[str]:
+    errors: list[str] = []
+    reported: set[tuple[int, str]] = set()
+    context_level: int | None = None
+    for lineno, line in enumerate(lines, 1):
+        heading = re.match(r"^(#+)\s+(.*)$", line)
+        if heading:
+            level = len(heading.group(1))
+            title = heading.group(2).strip().lower()
+            if context_level is not None and level <= context_level:
+                context_level = None
+            if title in CONTEXT_HEADINGS:
+                context_level = level
+            continue
+
+        citations: list[str] = []
+        ownership = re.search(r"`([^`]+)`.*\b(?:exclusive|shared)\b", line, re.I)
+        if ownership:
+            citations.append(ownership.group(1))
+        if context_level is not None:
+            citations.extend(re.findall(r"`([^`]+)`", line))
+
+        for raw in citations:
+            candidate = _stage_path_candidate(raw)
+            if candidate is None:
+                continue
+            key = (lineno, raw)
+            if key in reported:
+                continue
+            reported.add(key)
+            target = repo_root / candidate
+            if target.exists() or target.parent.is_dir():
+                continue
+            errors.append(
+                f"{stage_name}:{lineno}: cited repository path {raw!r} does not resolve under {repo_root}"
+            )
+    return errors
+
+
 def _parse_dep_clause(clause: str) -> tuple[set[str], str | None]:
     """Parse a documented 'requires:' or 'required by:' clause strictly."""
     text = clause.strip().strip("*`").rstrip(".").strip()
@@ -610,10 +682,12 @@ def _check_readme_stage_index(
     return errors
 
 
-def check_plan_dir(plan_dir: pathlib.Path) -> list[str]:
+def check_plan_dir(plan_dir: pathlib.Path, repo_root: pathlib.Path | None = None) -> list[str]:
     errors: list[str] = []
     if not plan_dir.is_dir():
         return [f"Plan directory does not exist: {plan_dir}"]
+    if repo_root is not None and not repo_root.is_dir():
+        return [f"Repository root is not a directory: {repo_root}"]
 
     readme = plan_dir / "README.md"
     readme_text = readme.read_text(encoding="utf-8") if readme.is_file() else ""
@@ -710,6 +784,9 @@ def check_plan_dir(plan_dir: pathlib.Path) -> list[str]:
             if m:
                 norm_path = _normalize_ownership_path(m.group(1))
                 file_owners.setdefault(norm_path, []).append((sid, m.group(2).lower()))
+
+        if repo_root is not None:
+            errors.extend(_check_stage_citations(sf.name, lines, repo_root))
 
     # Validate self-dependencies and unknown dependencies BEFORE cycle traversal
     deps_graph: dict[str, set[str]] = {sid: set() for sid in valid_ids}
@@ -883,6 +960,11 @@ def main(argv: list[str] | None = None) -> int:
 
     p_plan = sub.add_parser("check-plan", help="Validate a PR-<key>/ plan directory")
     p_plan.add_argument("plan_dir", type=pathlib.Path)
+    p_plan.add_argument(
+        "--repo-root",
+        type=pathlib.Path,
+        help="Checkout directory used to resolve repository paths cited by stage files",
+    )
 
     p_skills = sub.add_parser("check-skills", help="Validate skill frontmatter under skills/")
     p_skills.add_argument("skills_dir", type=pathlib.Path)
@@ -949,7 +1031,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.cmd == "lint-upstream":
         errs = lint_upstream_text(args.file.read_text(encoding="utf-8"))
     elif args.cmd == "check-plan":
-        errs = check_plan_dir(args.plan_dir)
+        errs = check_plan_dir(args.plan_dir, args.repo_root)
     elif args.cmd == "check-skills":
         errs = check_skills_dir(args.skills_dir)
     else:

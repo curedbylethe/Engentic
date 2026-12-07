@@ -1,5 +1,11 @@
 # Changelog
 
+## [Unreleased]
+
+### Added
+
+- `check-plan` accepts an optional `--repo-root <checkout>`. With it, the repository paths cited by stage file ownership lines and Context sections are resolved against that checkout, and a path whose immediate parent directory exists passes. The check is opt-in; without the flag, validation and its output are unchanged.
+
 ## [0.3.0]
 
 ### Added
