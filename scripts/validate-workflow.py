@@ -509,7 +509,7 @@ STAGE_CITATION_GLOB_RE = re.compile(r"[*?\[\]{}]")
 CONTEXT_HEADINGS = {"context", "context the implementing agent needs"}
 
 
-def _stage_path_candidate(raw: str) -> str | None:
+def _stage_path_candidate(raw: str, repo_root: pathlib.Path) -> str | None:
     """Normalize a backticked stage citation to a checkout-relative path, or None when it is not a path."""
     text = raw.strip()
     if not text or "<" in text or ">" in text:
@@ -521,8 +521,16 @@ def _stage_path_candidate(raw: str) -> str | None:
         return None
     if STAGE_CITATION_GLOB_RE.search(text):
         return None
-    if any(ch.isspace() for ch in text) and not text.startswith("./"):
-        return None
+    if any(ch.isspace() for ch in text):
+        # Only `./` spans may contain spaces. A `./` command invocation is not a path:
+        # skip it when an argument is a flag or when its first token already exists.
+        if not text.startswith("./"):
+            return None
+        first, *rest = text.split()
+        if any(token.startswith("-") for token in rest):
+            return None
+        if first[2:] and (repo_root / first[2:]).exists():
+            return None
     norm = posixpath.normpath(text.replace("\\", "/"))
     while norm.startswith("./"):
         norm = norm[2:]
@@ -539,7 +547,14 @@ def _check_stage_citations(stage_name: str, lines: list[str], repo_root: pathlib
     errors: list[str] = []
     reported: set[tuple[int, str]] = set()
     context_level: int | None = None
+    fence: str | None = None
     for lineno, line in enumerate(lines, 1):
+        marker = line.lstrip()[:3]
+        if marker in {"```", "~~~"}:
+            fence = None if marker == fence else (fence or marker)
+            continue
+        if fence is not None:
+            continue
         heading = re.match(r"^(#+)\s+(.*)$", line)
         if heading:
             level = len(heading.group(1))
@@ -558,7 +573,7 @@ def _check_stage_citations(stage_name: str, lines: list[str], repo_root: pathlib
             citations.extend(re.findall(r"`([^`]+)`", line))
 
         for raw in citations:
-            candidate = _stage_path_candidate(raw)
+            candidate = _stage_path_candidate(raw, repo_root)
             if candidate is None:
                 continue
             key = (lineno, raw)
