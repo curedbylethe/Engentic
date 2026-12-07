@@ -25,6 +25,8 @@ flowchart LR
 
 For small, single-PR changes, `/quick-task` runs a bounded fast lane and escalates to `/plan-from-issue` if scope grows. The fast lane is for work whose files can all be named before editing; security-sensitive, public-contract, migration and irreversible changes stop and ask first.
 
+`/engineer` runs the whole lifecycle from one request. It routes a bounded task to the fast lane, exits without code when an existing solution already meets the goal, and otherwise keeps research, planning, implementation, and optional isolated review in one pass.
+
 ## Architectural Layers
 
 `agent-kit` keeps four distinct layers separate so prompt instructions are never confused with hard enforcement:
