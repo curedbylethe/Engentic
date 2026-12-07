@@ -138,6 +138,8 @@ If the plan is wrong or incomplete, you may amend it. Amendments must be:
 
 Do not open the PR if any criterion is unmet. Report instead.
 
+When `/engineer` orchestrates planned work and fresh-context subagent isolation is available, run local `/review-plan` at green `HEAD` before pushing or opening a PR. Use its bounded local `/address-review` loop for blocking findings.
+
 ## Step 8 — Open the pull request
 
 Push the branch to origin. Open the PR against the project's default branch. Title: the commit convention's shape applied to the issue's human title (`<prefix>: <issue title>` when the log has no stricter style). A reviewer should read the title without knowing what any tracker is.
