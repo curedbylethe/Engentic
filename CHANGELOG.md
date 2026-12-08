@@ -9,6 +9,7 @@
 
 ### Fixed
 
+- The one-way-door hook now denies when `--decision` has no value. Before, it exited with an error and printed no decision, so the harness let the tool call continue.
 - Refuse newer ownership manifests before apply, uninstall, or rollback can change files. The error shows both schema versions and directs users to a compatible checkout.
 
 ## [0.3.1]

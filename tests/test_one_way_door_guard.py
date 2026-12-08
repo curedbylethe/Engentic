@@ -142,6 +142,18 @@ class TestOneWayDoorGuard(unittest.TestCase):
         self.assertNotIn("--decision deny", claude_cmd)
         self.assertIn("--decision deny", codex_cmd)
 
+    def test_unsupported_or_missing_decision_fails_safe_to_deny(self) -> None:
+        force = json.dumps({"tool_name": "Bash", "tool_input": {"command": "git push --force"}})
+        for args in [("--decision",), ("--decision=",), ("--decision=bogus",), ("--decision", "allow")]:
+            with self.subTest(args=args):
+                out = run_hook(force, *args)
+                self.assertIsNotNone(out)
+                self.assertEqual(out["hookSpecificOutput"]["permissionDecision"], "deny")
+                self.assertIn("unsupported --decision", out["hookSpecificOutput"]["permissionDecisionReason"])
+        out = run_hook(force, "--verbose")
+        self.assertEqual(out["hookSpecificOutput"]["permissionDecision"], "deny")
+        self.assertIn("force push", out["hookSpecificOutput"]["permissionDecisionReason"])
+
     def test_shared_corpus_matches_recorded_python_decisions(self) -> None:
         # The Go guard tests read the same corpus (internal/guard/guard_test.go).
         cases = json.loads(CORPUS.read_text(encoding="utf-8"))
