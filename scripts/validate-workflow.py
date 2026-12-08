@@ -14,6 +14,7 @@ import os
 import pathlib
 import posixpath
 import re
+import subprocess
 import sys
 import urllib.parse
 from typing import Any, Mapping
@@ -40,6 +41,52 @@ SAFE_SEGMENT_RE = re.compile(r"^[a-z0-9][a-z0-9._-]{0,99}$")
 SAFE_HOST_RE = re.compile(r"^[a-z0-9](?:[a-z0-9.-]{0,251}[a-z0-9])?$")
 SAFE_SLUG_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,79}$")
 LINEAR_KEY_RE = re.compile(r"^[A-Z][A-Z0-9]*-[0-9]+$")
+
+
+def git_plan_identity(repo_root: pathlib.Path) -> dict[str, str]:
+    """Find the root commit or the explicitly pinned repository identity."""
+    hint = "Pin Repo-ID under ## Identity in .agents/workflow.md"
+
+    def git(*args: str) -> subprocess.CompletedProcess[str]:
+        try:
+            return subprocess.run(["git", "-C", str(repo_root), *args], capture_output=True, text=True, timeout=30)
+        except (FileNotFoundError, subprocess.TimeoutExpired) as exc:
+            raise ValueError(f"Git is missing or unavailable. {hint}.") from exc
+
+    top = git("rev-parse", "--show-toplevel")
+    if top.returncode:
+        raise ValueError(f"Not a git repository. {hint}.")
+    overlay = pathlib.Path(top.stdout.strip()) / ".agents" / "workflow.md"
+    pin = None
+    if overlay.is_file():
+        section = re.search(r"(?ms)^## Identity\s*$\n(.*?)(?=^## |\Z)", overlay.read_text(encoding="utf-8"))
+        if section:
+            match = re.search(r"(?m)^\s*(?:-\s*)?Repo-ID:\s*(.*?)\s*$", section.group(1))
+            if match:
+                pin = match.group(1)
+                if not re.fullmatch(r"[0-9a-f]{40}", pin):
+                    raise ValueError("Invalid Repo-ID pin; expected 40 lowercase hex characters.")
+    common = git("rev-parse", "--path-format=absolute", "--git-common-dir")
+    if common.returncode:
+        common = git("rev-parse", "--git-common-dir")
+    common_path = pathlib.Path(common.stdout.strip())
+    if not common_path.is_absolute():
+        common_path = repo_root / common_path
+    common_path = common_path.resolve()
+    name = common_path.parent.name if common_path.name == ".git" else common_path.name.removesuffix(".git")
+    name = re.sub(r"[^a-z0-9._-]", "-", name.lower()).strip("._-")[:100] or "repo"
+    if pin:
+        repo_id, source = pin, "pinned"
+    else:
+        shallow = git("rev-parse", "--is-shallow-repository")
+        if shallow.stdout.strip() == "true":
+            raise ValueError(f"Shallow repository; run git fetch --unshallow. {hint}.")
+        root = git("rev-list", "--first-parent", "--max-parents=0", "HEAD")
+        lines = root.stdout.splitlines()
+        if root.returncode or not lines or not re.fullmatch(r"[0-9a-f]{40}", lines[-1]):
+            raise ValueError(f"Repository has no usable root commit. {hint}.")
+        repo_id, source = lines[-1], "git"
+    return {"repo_id": repo_id, "root12": repo_id[:12], "name": name, "source": source}
 
 
 def _validate_path_segment(seg: str, label: str) -> str:
