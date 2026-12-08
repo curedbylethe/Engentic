@@ -472,6 +472,11 @@ class TestValidatorCLIParity(unittest.TestCase):
             target = pathlib.Path(item["to"])
             self.assertFalse(target.exists())
 
+            invalid = run_cli("validate", *args, "-apply")
+            self.assertEqual(invalid.returncode, 2, invalid.stderr)
+            self.assertFalse(target.exists())
+            self.assertEqual((source / "README.md").read_bytes(), content)
+
             target.mkdir(parents=True)
             sentinel = target / "keep"
             sentinel.write_bytes(b"existing destination")

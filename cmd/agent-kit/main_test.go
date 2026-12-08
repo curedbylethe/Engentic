@@ -28,6 +28,8 @@ func TestDispatch(t *testing.T) {
 		{"nested help", []string{"validate", "check-plan", "--help"}, 0, "Usage:"},
 		{"nested trailing flag", []string{"validate", "check-plan", "plan", "--repo-root", "."}, 1, ""},
 		{"nested unknown flag", []string{"validate", "check-plan", "plan", "--unknown"}, 2, ""},
+		{"missing option value", []string{"validate", "resolve-plan", "--issue", "#69", "--plan-root", "--new-identity"}, 2, ""},
+		{"option value before separator", []string{"validate", "check-plan", "--repo-root", "--", "plan"}, 2, ""},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			var stdout, stderr bytes.Buffer
@@ -52,7 +54,8 @@ func TestCheckPlanFlags(t *testing.T) {
 	}{
 		{[]string{"plan", "--repo-root", "."}, "plan", "."},
 		{[]string{"--repo-root=/checkout", "plan"}, "plan", "/checkout"},
-		{[]string{"--repo-root", "--", "plan"}, "plan", "--"},
+		{[]string{"--repo-root=--", "plan"}, "plan", "--"},
+		{[]string{"--repo-root", "-1", "plan"}, "plan", "-1"},
 		{[]string{"--", "-plan"}, "-plan", ""},
 	} {
 		flags := flag.NewFlagSet("check-plan", flag.ContinueOnError)
