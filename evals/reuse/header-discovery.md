@@ -47,4 +47,11 @@ After the run, add a sanitized note with the candidate SHA, harness and model, r
 
 Offline setup: `pass`. The candidate resolver returned both slugs under one namespace, the headers select `retry-policy`, and the fixtures keep distinct findings.
 
-Live session: `not run`. The planning request did not authorize a live session. Criterion 8 stays pending until one authorized isolated run returns a pass.
+Live session: `fail` (one authorized run, 2026-12-08, no retry).
+- Candidate: `81e9d32eab15f9f011cefab48928024f7153ac4f`. Harness `codex-cli 0.174.0`, model `gpt-6.2-sol`, reasoning effort `low`, sandbox `workspace-write`.
+- Preflight: installed `SOURCE-RESEARCH.md` names the `Question:` and `Status:` header listing; `AGENT_KIT_PLAN_DIR` resolved both slugs under one namespace in the prepared root.
+- Read order: (1) research skill and contract; (2) repository-wide keyword search; (3) file listing that included both `evals/reuse/header-discovery/reports/*` and the prepared `RESEARCH/*`, then a full read of the `retry-policy` copy under `evals/reuse/header-discovery/reports/`; (4) `^(Question|Status):` search over both prepared reports, then a full read of the prepared `retry-policy`. The decoy `cache-layout` body was never read.
+- Conditions: header listing and matching-body read happened, but the first full body read came from the checkout fixture path before any header read, so header-first discovery is unverifiable (condition 1 fails). Decoy not read in full (condition 2 passes). The final response names `retry-policy` and its three-retry, full-jitter, eight-second-cap decision but does not repeat the unique finding `honoring finished faster than a fixed sleep in every trial` (condition 3 fails).
+- Limit: one run, one model. The candidate checkout contains the fixture sources, which gave the agent a path to the matching body that bypassed headers.
+
+Criterion 8 stays pending. A passing run needs a protocol change, which this record does not make.
