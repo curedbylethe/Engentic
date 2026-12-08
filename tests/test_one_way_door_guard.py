@@ -3,17 +3,17 @@ import pathlib
 import subprocess
 import unittest
 
+from cli_test_support import PYTHON_HOOK, run_cli
+
 REPO = pathlib.Path(__file__).resolve().parent.parent
-HOOK = REPO / "hooks" / "one-way-door-guard.sh"
 
 
 def run_hook(payload: str, *extra_args: str) -> dict | None:
-    res = subprocess.run(
-        ["bash", str(HOOK), *extra_args],
-        input=payload,
-        capture_output=True,
-        text=True,
-        check=True,
+    decision = extra_args or ("--decision", "ask")
+    res = run_cli(
+        "hook", "one-way-door", *decision,
+        python_command=PYTHON_HOOK, python_args=extra_args,
+        input=payload, check=True,
     )
     out = res.stdout.strip()
     return json.loads(out) if out else None

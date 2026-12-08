@@ -74,7 +74,7 @@ AGENT_KIT_BIN="$BUILD_DIR/agent-kit" python3 -m unittest discover -s tests -v
 
 With `AGENT_KIT_BIN` unset, the gate uses Python. Set it to one executable
 path or name. The suite reports explicit Go scaffold refusals as skips.
-Tests of Python internals, shell wrappers, and hooks use their original entry
+Tests of Python internals and shell wrapper behavior use their original entry
 points.
 
 Capture a Python reference from synthetic fixtures, even when a candidate
@@ -88,7 +88,9 @@ The capture lists stdout, stderr, exit status, and changed files per fixture.
 File contents are Base64-encoded. The parity tests rebuild both sides from
 the same input, normalize paths and timestamps in stdout JSON, and compare
 changed file bytes exactly. The capture also includes successful session
-extraction with its time-dependent digest and approval manifest.
+extraction with its time-dependent digest and approval manifest. The
+session extraction test checks that the manifest and stdout match the hash
+of the digest bytes written by the selected CLI.
 
 ## Proposing Changes and Workflow
 

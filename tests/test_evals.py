@@ -5,12 +5,12 @@ import math
 import pathlib
 import shutil
 import subprocess
-import sys
 import tempfile
 import unittest
 from unittest import mock
 
 import evals.runner as runner
+from cli_test_support import run_cli
 
 
 def _rec(
@@ -253,15 +253,12 @@ class TestEvalHarness(unittest.TestCase):
     def test_review_plans_validate_and_match_their_fixture_branches(self) -> None:
         fixtures = [f for f in runner.load_fixtures() if "review" in f]
         self.assertEqual(len(fixtures), 3)
-        validator = pathlib.Path(__file__).resolve().parents[1] / "scripts" / "validate-workflow.py"
         for fixture in fixtures:
             with self.subTest(fixture=fixture["id"]):
                 plan = pathlib.Path(fixture["_dir"]) / "plan"
-                result = subprocess.run(
-                    [sys.executable, str(validator), "check-plan", str(plan)],
-                    capture_output=True, text=True, check=False,
-                )
-                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                with self.subTest(cli="check-plan"):
+                    result = run_cli("validate", "check-plan", str(plan))
+                    self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
                 self.assertEqual((plan / "BRANCH").read_text().strip(), fixture["review"]["branch"])
                 with tempfile.TemporaryDirectory() as td:
                     repo = runner.materialize_fixture(fixture, pathlib.Path(td) / "repo")
