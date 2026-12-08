@@ -84,6 +84,39 @@ class TestResearchContract(unittest.TestCase):
             (REPO / "skills/plan-from-issue/references/source-research.md").exists()
         )
 
+    def test_research_report_header_and_linkage_contract(self) -> None:
+        contract = (REPO / "contracts/SOURCE-RESEARCH.md").read_text(encoding="utf-8")
+        for line in (
+            "Question: <one line>",
+            "Target: <owner/repo@<sha>>",
+            "Sources: <owner/repo@<sha>>",
+            "Status: current",
+            "Issues: <issue references, possibly empty>",
+            "`Decision`",
+            "`Findings`",
+            "`Rejected or already tried`",
+            "`Reopen when`",
+            "`Open questions`",
+            "superseded by <slug>",
+        ):
+            self.assertIn(line, contract)
+        self.assertNotIn("Save Markdown only when requested", contract)
+
+        file_issue = (REPO / "skills/file-issue/SKILL.md").read_text(encoding="utf-8")
+        self.assertIn("append it once to that report's `Issues:` line", file_issue)
+
+        plan_from_issue = (REPO / "skills/plan-from-issue/SKILL.md").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn("`Research: <slug>`", plan_from_issue)
+
+        combined = " ".join(
+            (REPO / path).read_text(encoding="utf-8")
+            for path in ("skills/research-feature/SKILL.md", "contracts/SOURCE-RESEARCH.md")
+        )
+        self.assertGreaterEqual(len(combined.split()), 915)
+        self.assertLessEqual(len(combined.split()), 1011)
+
 
 class TestValidateWorkflow(unittest.TestCase):
     def test_lint_upstream_flags_local_paths_and_allows_public_tokens(self) -> None:

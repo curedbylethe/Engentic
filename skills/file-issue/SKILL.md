@@ -191,6 +191,8 @@ Write the body to a scratch file and create the issue through the adapter with:
   if the user says "this is decided."
 - **Assignee** — none.
 
+**Report linkage.** When the description comes from a saved research report, use its slug and verified target. After each successful create, normalize the returned reference to the report's forge repository and append it once to that report's `Issues:` line in the same namespace. A duplicate or a failed later create keeps earlier links. If the local write fails after a successful create, report the issue URL and the pending link; retry only the local link.
+
 ## Step 10 — Report
 
 For each created issue: the number and URL, the title, the priority and why,
@@ -212,6 +214,7 @@ End with one line: the user can now run `/plan-from-issue #N` to plan it.
 - Invent labels, priority mappings, or conventions the repository has not
   declared.
 - Create a duplicate silently.
+- Put a report path, or a report slug used as a local link, in an issue body.
 - Create more than five issues from one invocation without asking. If the
   description produces more, split the work across sessions.
 - File in Linear, or search it.

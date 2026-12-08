@@ -12,7 +12,7 @@ Forge issue 107 in `github.com/acme/widgets` gives `<plan-root>/github.com/acme/
 
 ## Required files
 
-- `README.md` — index. Header lines first: `Repo: <remote URL>`, `Issue: <reference>`, then goals, stage list with statuses and dependencies, design artifact identifier if one was commissioned. `implement-from-plan` adds `PR: #N` when it opens the pull request. A plan with no gaps writes a line that is exactly `Gaps: none`; a plan with no open questions writes a line that is exactly `Open questions: none` (case-insensitive; an optional trailing period is allowed). A paragraph or any other text on the line does not count. The artifact wins: when `GAPS.md` or `OPEN-QUESTIONS.md` exists, its README `none` line is deleted in the same change that creates the file, and `check-plan` fails while both exist. A `none` line never suppresses an entry, including a `blocking` question.
+- `README.md` — index. Header lines first: `Repo: <remote URL>`, `Issue: <reference>`, then goals, stage list with statuses and dependencies, design artifact identifier if one was commissioned, and one `Research: <slug>` line per report whose `Issues:` line names this issue, in stable order. Reports are referenced, never copied. `implement-from-plan` adds `PR: #N` when it opens the pull request. A plan with no gaps writes a line that is exactly `Gaps: none`; a plan with no open questions writes a line that is exactly `Open questions: none` (case-insensitive; an optional trailing period is allowed). A paragraph or any other text on the line does not count. The artifact wins: when `GAPS.md` or `OPEN-QUESTIONS.md` exists, its README `none` line is deleted in the same change that creates the file, and `check-plan` fails while both exist. A `none` line never suppresses an entry, including a `blocking` question.
 - `GAPS.md` *(required unless the README says `Gaps: none`)* — gaps between the issue as written and the tree as it exists, with the resolution each stage applies.
 - `OPEN-QUESTIONS.md` *(required unless the README says `Open questions: none`)* — questions the plan could not resolve from the tree alone, each with a recommended answer, marked `blocking` or `non-blocking`.
 
@@ -21,6 +21,8 @@ A missing marker makes its file required; a present file needs no marker, so pla
 - `STAGE-01-<slug>.md` through `STAGE-MM-<slug>.md` — the issue's work. Each stage is independently verifiable and independently revertible.
 
 Pre-issue reports live in the repository namespace's `RESEARCH/` directory.
+A report's `Issues:` line may name several issues, so plans reference one
+canonical report by slug instead of copying it.
 The same files remain required for each issue plan.
 
 Written later, by the skills that own them:

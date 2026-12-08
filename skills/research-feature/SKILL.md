@@ -15,11 +15,11 @@ allowed-tools:
 
 # Research a Feature
 
-Follow `SOURCE-RESEARCH.md` in `agent-kit/contracts/` as the authoritative methodology and boundaries.
+Follow `SOURCE-RESEARCH.md` as the authoritative methodology. Start with its reuse scan and save a report by default for recommendation or issue-candidate findings.
 
 Keep repository files and global configuration read-only; create no branches, commits, pushes, issues, or pull requests. Run behavioral experiments only with explicit user authorization and in isolated scratch space. These instructions are a prompt-level guardrail.
 
-Propose actionable issue candidates for `/file-issue`. Route implementation through `/plan-from-issue` or `/quick-task` according to scope, and carry research-derived requirements into the plan.
+Propose actionable issue candidates for `/file-issue`, passing the report slug and verified target when filing. Route implementation through `/plan-from-issue` or `/quick-task` according to scope, and carry research-derived requirements into the plan.
 
 ## Optional integrations
 
