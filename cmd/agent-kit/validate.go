@@ -1,0 +1,243 @@
+package main
+
+import (
+	"encoding/json"
+	"errors"
+	"flag"
+	"fmt"
+	"io"
+	"os"
+	"slices"
+	"strings"
+	"unicode/utf8"
+
+	"github.com/curedbylethe/agent-kit/internal/workflow"
+)
+
+var validateCommands = []string{"lint-upstream", "check-plan", "check-skills", "validate-artifact", "resolve-plan", "migrate-plans"}
+var artifactKinds = []string{"handoff", "decisions", "aporia-proposal", "eval-fixture"}
+var validateLanes = []string{"plan", "fastlane", "research"}
+
+func runValidate(args []string, stdout, stderr io.Writer) int {
+	usage := "Usage: agent-kit validate {" + strings.Join(validateCommands, ",") + "} [arguments]"
+	if len(args) == 1 && (args[0] == "--help" || args[0] == "-h") {
+		fmt.Fprintln(stdout, usage)
+		return 0
+	}
+	if len(args) == 0 || !slices.Contains(validateCommands, args[0]) {
+		fmt.Fprintln(stderr, usage)
+		return 2
+	}
+	command := args[0]
+	flags := flag.NewFlagSet(command, flag.ContinueOnError)
+	flags.SetOutput(io.Discard)
+	flags.Usage = func() {}
+	var repoRoot, planRoot, remote, issue, branch, slug, lane string
+	var apply, newIdentity, noLegacy bool
+
+	positionalUsage := map[string]string{
+		"lint-upstream": "<file>", "check-plan": "<plan-dir>", "check-skills": "<skills-dir>",
+		"validate-artifact": "<kind> <json-file>",
+	}
+	switch command {
+	case "check-plan":
+		flags.StringVar(&repoRoot, "repo-root", "", "checkout directory used to resolve plan paths")
+	case "resolve-plan", "migrate-plans":
+		flags.StringVar(&repoRoot, "repo-root", ".", "checkout directory")
+		flags.StringVar(&planRoot, "plan-root", "", "override the plan root")
+		flags.StringVar(&remote, "remote", "", "override the Git origin URL")
+		if command == "resolve-plan" {
+			flags.StringVar(&issue, "issue", "", "forge issue or legacy Linear key")
+			flags.StringVar(&branch, "branch", "", "look up an existing plan by branch")
+			flags.StringVar(&lane, "lane", "plan", "plan, fastlane, or research")
+			flags.StringVar(&slug, "slug", "", "kebab-case slug")
+			flags.BoolVar(&newIdentity, "new-identity", false, "start a fresh namespace")
+			flags.BoolVar(&noLegacy, "no-legacy", false, "disable read-only legacy plan discovery")
+		} else {
+			flags.BoolVar(&apply, "apply", false, "move plans without replacing targets")
+		}
+	}
+
+	positionals, err := parseValidateFlags(flags, args[1:])
+	if errors.Is(err, flag.ErrHelp) {
+		fmt.Fprintf(stdout, "Usage: agent-kit validate %s [options] %s\n", command, positionalUsage[command])
+		flags.SetOutput(stdout)
+		flags.PrintDefaults()
+		return 0
+	}
+	required := len(strings.Fields(positionalUsage[command]))
+	switch {
+	case err != nil:
+	case len(positionals) != required:
+		err = fmt.Errorf("expected %d positional arguments", required)
+	case command == "validate-artifact" && !slices.Contains(artifactKinds, positionals[0]):
+		err = fmt.Errorf("invalid artifact kind %q", positionals[0])
+	case command == "resolve-plan" && !slices.Contains(validateLanes, lane):
+		err = fmt.Errorf("invalid lane %q", lane)
+	}
+	if err != nil {
+		fmt.Fprintf(stderr, "agent-kit validate %s: %v\n", command, err)
+		return 2
+	}
+
+	present := make(map[string]bool)
+	flags.Visit(func(f *flag.Flag) { present[f.Name] = true })
+	if present["repo-root"] && repoRoot == "" {
+		repoRoot = "."
+	}
+	var diagnostics []string
+	switch command {
+	case "check-plan":
+		dir := positionals[0]
+		if dir == "" {
+			dir = "."
+		}
+		diagnostics = workflow.CheckPlan(dir, repoRoot)
+	case "check-skills":
+		dir := positionals[0]
+		if dir == "" {
+			dir = "."
+		}
+		diagnostics = workflow.CheckSkills(dir)
+	case "lint-upstream":
+		content, err := readValidatorText(positionals[0])
+		if err != nil {
+			return validateError(stderr, err)
+		}
+		diagnostics = workflow.LintUpstream(content)
+	case "validate-artifact":
+		content, err := readValidatorText(positionals[1])
+		if err != nil {
+			return validateError(stderr, err)
+		}
+		if !json.Valid([]byte(content)) {
+			return validateError(stderr, errors.New("invalid JSON artifact"))
+		}
+		decoder := json.NewDecoder(strings.NewReader(content))
+		decoder.UseNumber()
+		var data any
+		if err := decoder.Decode(&data); err != nil {
+			return validateError(stderr, err)
+		}
+		diagnostics = workflow.ValidateArtifact(positionals[0], data)
+	case "resolve-plan", "migrate-plans":
+		if !present["plan-root"] {
+			planRoot, err = workflow.DefaultPlanRoot()
+			if err != nil {
+				return validateError(stderr, err)
+			}
+		} else if planRoot == "" {
+			planRoot = "."
+		}
+		var remoteArg *string
+		if present["remote"] {
+			remoteArg = &remote
+		}
+		encoder := json.NewEncoder(stdout)
+		encoder.SetEscapeHTML(false)
+		encoder.SetIndent("", "  ")
+		if command == "migrate-plans" {
+			items, err := workflow.MigratePlans(planRoot, repoRoot, remoteArg, apply)
+			if err != nil {
+				return validateError(stderr, err)
+			}
+			if err := encoder.Encode(items); err != nil {
+				return validateError(stderr, err)
+			}
+			if apply && slices.ContainsFunc(items, func(item map[string]any) bool { return item["action"] != "moved" }) {
+				return 1
+			}
+			return 0
+		}
+
+		if lane == "research" && present["branch"] {
+			return validateError(stderr, errors.New("--branch is unavailable with --lane research"))
+		}
+		if lane == "research" && present["issue"] {
+			return validateError(stderr, errors.New("Standalone research uses --lane research --slug <slug> without --issue; planning-local research belongs in issue-<N>/RESEARCH.md"))
+		}
+		result, err := workflow.ResolvePlan(planRoot, repoRoot, remoteArg, issue, branch, lane, slug, newIdentity, noLegacy)
+		if err != nil {
+			return validateError(stderr, err)
+		}
+		if err := encoder.Encode(result); err != nil {
+			return validateError(stderr, err)
+		}
+		return 0
+	}
+
+	for _, problem := range diagnostics {
+		fmt.Fprintln(stderr, "ERROR:", problem)
+	}
+	if len(diagnostics) != 0 {
+		return 1
+	}
+	fmt.Fprintln(stdout, command+": PASS")
+	return 0
+}
+
+func parseValidateFlags(flags *flag.FlagSet, args []string) ([]string, error) {
+	// flag stops at the first positional. Separate options together with their values.
+	var options, positionals []string
+	for len(args) > 0 {
+		arg := args[0]
+		args = args[1:]
+		if arg == "--" {
+			positionals = append(positionals, args...)
+			break
+		}
+		if arg == "-" || !strings.HasPrefix(arg, "-") {
+			positionals = append(positionals, arg)
+			continue
+		}
+		name, _, attached := strings.Cut(strings.TrimPrefix(strings.TrimPrefix(arg, "-"), "-"), "=")
+		option := flags.Lookup(name)
+		if option == nil && strings.HasPrefix(arg, "--") {
+			var matches []*flag.Flag
+			flags.VisitAll(func(f *flag.Flag) {
+				if strings.HasPrefix(f.Name, name) {
+					matches = append(matches, f)
+				}
+			})
+			if len(matches) > 1 {
+				return nil, fmt.Errorf("ambiguous option %q", arg)
+			}
+			if len(matches) == 1 {
+				option = matches[0]
+				arg = "--" + option.Name + arg[len(name)+2:]
+			}
+		}
+		options = append(options, arg)
+		if option == nil {
+			continue
+		}
+		if _, boolean := option.Value.(interface{ IsBoolFlag() bool }); boolean {
+			if attached {
+				return nil, fmt.Errorf("option --%s does not take a value", option.Name)
+			}
+		} else if !attached && len(args) > 0 {
+			options = append(options, args[0])
+			args = args[1:]
+		}
+	}
+	return positionals, flags.Parse(options)
+}
+
+func readValidatorText(path string) (string, error) {
+	if path == "" {
+		path = "."
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return "", err
+	}
+	if !utf8.Valid(data) {
+		return "", fmt.Errorf("%s is not valid UTF-8", path)
+	}
+	return strings.NewReplacer("\r\n", "\n", "\r", "\n").Replace(string(data)), nil
+}
+
+func validateError(stderr io.Writer, err error) int {
+	fmt.Fprintln(stderr, "ERROR:", err)
+	return 1
+}

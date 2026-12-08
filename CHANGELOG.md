@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Added
+
+- Run all six workflow validator commands directly in the unreleased Go CLI. Plan resolution retains existing namespaces, and migration previews by default and refuses to replace an existing target.
+
 ### Fixed
 
 - Refuse newer ownership manifests before apply, uninstall, or rollback can change files. The error shows both schema versions and directs users to a compatible checkout.

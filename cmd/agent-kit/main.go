@@ -46,60 +46,9 @@ func run(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintf(stderr, "agent-kit: unknown command %q\n", command)
 		return 2
 	}
-	if command == "validate" && flags.Arg(1) == "check-plan" {
-		_, _, err := checkPlanFlags(flags.Args()[2:], stdout)
-		if errors.Is(err, flag.ErrHelp) {
-			return 0
-		}
-		if err != nil {
-			fmt.Fprintf(stderr, "agent-kit validate check-plan: %v\n", err)
-			return 2
-		}
-		command = "validate check-plan"
+	if command == "validate" {
+		return runValidate(flags.Args()[1:], stdout, stderr)
 	}
 	fmt.Fprintf(stderr, "agent-kit: %s is not implemented in the Go scaffold\n", command)
 	return 1
-}
-
-func checkPlanFlags(args []string, help io.Writer) (planDir, repoRoot string, err error) {
-	flags := flag.NewFlagSet("validate check-plan", flag.ContinueOnError)
-	flags.SetOutput(io.Discard)
-	flags.Usage = func() {}
-	flags.StringVar(&repoRoot, "repo-root", "", "checkout directory used to resolve plan paths")
-
-	// flag stops at the first positional argument. Keep option values attached
-	// while separating the plan directory from flags on either side of it.
-	var options, positionals []string
-	for len(args) > 0 {
-		arg := args[0]
-		args = args[1:]
-		if arg == "--" {
-			positionals = append(positionals, args...)
-			break
-		}
-		switch {
-		case arg == "-":
-			positionals = append(positionals, arg)
-		case strings.HasPrefix(arg, "-"):
-			options = append(options, arg)
-			if (arg == "--repo-root" || arg == "-repo-root") && len(args) > 0 {
-				options = append(options, args[0])
-				args = args[1:]
-			}
-		default:
-			positionals = append(positionals, arg)
-		}
-	}
-	if err := flags.Parse(options); err != nil {
-		if errors.Is(err, flag.ErrHelp) {
-			fmt.Fprintln(help, "Usage: agent-kit validate check-plan <dir> [--repo-root <checkout>]")
-			flags.SetOutput(help)
-			flags.PrintDefaults()
-		}
-		return "", "", err
-	}
-	if len(positionals) != 1 {
-		return "", "", errors.New("expected exactly one plan directory")
-	}
-	return positionals[0], repoRoot, nil
 }

@@ -384,6 +384,115 @@ def _write_checkout(root: pathlib.Path) -> pathlib.Path:
     return checkout
 
 
+class TestValidatorCLIParity(unittest.TestCase):
+    def assert_matches_python(self, *args):
+        invocation = ("validate", *args)
+        expected = run_cli(*invocation, baseline=True)
+        try:
+            actual = run_cli(*invocation)
+        except unittest.SkipTest as exc:
+            self.fail(str(exc))
+        self.assertEqual((actual.returncode, actual.stderr), (expected.returncode, expected.stderr))
+        if actual.stdout.startswith(("{", "[")):
+            self.assertEqual(json.loads(actual.stdout), json.loads(expected.stdout))
+        else:
+            self.assertEqual(actual.stdout, expected.stdout)
+        return actual
+
+    def test_identity_url_and_reference_corpus(self):
+        cases = (
+            ("git@github.com:Owner/Repo.git", "#3"),
+            ("https://GITHUB.COM:443/OWNER/REPO.git", "OWNER/REPO#0003"),
+            ("ssh://git@git.example:2222/owner/team/repo.git", "owner/team/repo#3"),
+            ("git@git.example:owner/team/repo.git", "https://git.example/owner/team/repo/issues/3"),
+            ("https://git.example/owner/team/repo", "https://git.example/owner/team/repo/-/issues/3"),
+            ("https://git.example/Owner/Repo", "https://git.example/other/repo/issues/3"),
+            ("https://github.com/o/r?param=yes#fragment", "#3"),
+            ("https://github.com/o/r%2Egit", "#3"),
+            ("git@github.com:o/../r.git", "#3"),
+            ("https://[::1]:80/o/r", "#3"),
+            ("ssh://git@git.example/o/r.git", "https://git.example/o/r/issues/3?query=yes#comment"),
+            ("https://github.com/o/r", "https://api.github.com/repos/o/r/issues/3"),
+            ("https://github.com/o/r", "https://github.com/o/r/pull/3"),
+            ("https://github.com/o/r", "CUR-42"),
+        )
+        with tempfile.TemporaryDirectory() as temp:
+            for remote, issue in cases:
+                with self.subTest(remote=remote, issue=issue):
+                    self.assert_matches_python(
+                        "resolve-plan", "--plan-root", temp, "--repo-root", str(REPO),
+                        "--remote", remote, "--issue", issue,
+                    )
+
+    def test_validator_diagnostics(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = pathlib.Path(temp)
+            note = root / "note.md"
+            note.write_text("Use STAGE-01 from OPEN-QUESTIONS.md.\n")
+            self.assert_matches_python("lint-upstream", str(note))
+            note.write_text("Ship SHA-256 support.\n")
+            self.assert_matches_python("lint-upstream", str(note))
+            self.assert_matches_python("check-skills", str(REPO / "skills"))
+            broken_skill = root / "bad" / "SKILL.md"
+            broken_skill.parent.mkdir()
+            broken_skill.write_text("---\nname: different\n---\n")
+            self.assert_matches_python("check-skills", str(root))
+            for kind, data in (
+                ("handoff", {"head_sha": "NOT_HEX"}),
+                ("decisions", {"decisions": [None]}),
+                ("aporia-proposal", {"approved": True}),
+                ("eval-fixture", {"expected": []}),
+            ):
+                with self.subTest(kind=kind):
+                    artifact = root / "artifact.json"
+                    artifact.write_text(json.dumps(data))
+                    self.assert_matches_python("validate-artifact", kind, str(artifact))
+            checkout = _write_checkout(root)
+            plan = _write_plan(root, _stage_text(
+                "`gone/thing.py` exclusive to this stage.",
+                "Context",
+                "`absent/place.go:2`\n",
+            ))
+            self.assert_matches_python("check-plan", str(plan))
+            self.assert_matches_python("check-plan", "--repo-root", str(checkout), str(plan))
+
+    def test_migration_preview_apply_and_no_replace(self):
+        remote = "git@github.com:o/r.git"
+        with tempfile.TemporaryDirectory() as temp:
+            plans = pathlib.Path(temp)
+            source = plans / "github.com" / "o" / "r" / "PR-3"
+            source.mkdir(parents=True)
+            content = b"Repo: git@github.com:o/r.git\nIssue: o/r#3\n"
+            (source / "README.md").write_bytes(content)
+            args = ("migrate-plans", "--plan-root", temp, "--repo-root", str(REPO), "--remote", remote)
+            preview = self.assert_matches_python(*args)
+            item, = json.loads(preview.stdout)
+            self.assertEqual(item["action"], "move")
+            self.assertEqual((source / "README.md").read_bytes(), content)
+            target = pathlib.Path(item["to"])
+            self.assertFalse(target.exists())
+
+            target.mkdir(parents=True)
+            sentinel = target / "keep"
+            sentinel.write_bytes(b"existing destination")
+            blocked = self.assert_matches_python(*args, "--apply")
+            self.assertEqual(blocked.returncode, 1)
+            self.assertEqual(sentinel.read_bytes(), b"existing destination")
+            self.assertEqual((source / "README.md").read_bytes(), content)
+            sentinel.unlink()
+            target.rmdir()
+
+            expected = run_cli("validate", *args, "--apply", baseline=True, check=True)
+            expected_header = (target / "README.md").read_bytes()
+            target.rename(source)
+            (source / "README.md").write_bytes(content)
+            moved = run_cli("validate", *args, "--apply", check=True)
+            self.assertEqual(json.loads(moved.stdout), json.loads(expected.stdout))
+            self.assertFalse(source.exists())
+            self.assertEqual((target / "README.md").read_bytes(), expected_header)
+            self.assert_matches_python(*args)
+
+
 class TestResearchContract(unittest.TestCase):
     def test_feature_research_shares_attributed_methodology(self) -> None:
         contract_path = "contracts/SOURCE-RESEARCH.md"

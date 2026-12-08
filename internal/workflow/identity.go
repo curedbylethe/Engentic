@@ -1,0 +1,875 @@
+package workflow
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"net"
+	"os"
+	"os/exec"
+	"os/user"
+	"path/filepath"
+	"regexp"
+	"slices"
+	"strconv"
+	"strings"
+	"time"
+	"unicode"
+	"unicode/utf8"
+
+	"github.com/curedbylethe/agent-kit/internal/pycompat"
+)
+
+const identitySpace = "[" + pythonWhitespace + "]"
+
+var (
+	identityHeading = regexp.MustCompile(`(?m)^## Identity` + identitySpace + `*$\n`)
+	nextHeading     = regexp.MustCompile(`(?m)^## `)
+	identityPin     = regexp.MustCompile(`(?m)^` + identitySpace + `*(?:-` + identitySpace +
+		`*)?Repo-ID:` + identitySpace + `*(.*?)` + identitySpace + `*$`)
+	repoIDPattern     = regexp.MustCompile(`^[0-9a-f]{40}$`)
+	identitySuffix    = regexp.MustCompile(`^[0-9a-f]{12}$`)
+	unsafeRepoName    = regexp.MustCompile(`[^a-z0-9._-]`)
+	forgeSegment      = regexp.MustCompile(`^[a-z0-9][a-z0-9._-]{0,99}$`)
+	forgeHost         = regexp.MustCompile(`^[a-z0-9](?:[a-z0-9.-]{0,251}[a-z0-9])?$`)
+	planSlug          = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,79}$`)
+	linearKey         = regexp.MustCompile(`^[A-Z][A-Z0-9]*-[0-9]+$`)
+	issueDigits       = regexp.MustCompile(`^[0-9]+$`)
+	canonicalIssueDir = regexp.MustCompile(`^issue-([1-9][0-9]*)$`)
+	scpRemote         = regexp.MustCompile(`^(?:[^@/:]+@)?([^:/]+):(.+)$`)
+	urlScheme         = regexp.MustCompile(`^[a-zA-Z][a-zA-Z0-9+.-]*$`)
+	ipvFutureHost     = regexp.MustCompile(`^v[0-9a-fA-F]+\..+$`)
+)
+
+func lowerIdentityText(s string) string {
+	// Python lowercases dotted capital I to two code points.
+	return strings.ToLower(strings.ReplaceAll(s, "\u0130", "i\u0307"))
+}
+
+func invalidReferenceSpace(s string) bool {
+	return strings.ContainsFunc(s, func(r rune) bool {
+		return r < 32 || unicode.IsSpace(r)
+	})
+}
+
+// DefaultPlanRoot resolves the environment override or the current user's plan directory.
+func DefaultPlanRoot() (string, error) {
+	override := pythonTrim(os.Getenv("AGENT_KIT_PLAN_DIR"))
+	if override != "" && !strings.HasPrefix(override, "~") {
+		return joinPlanPath(override), nil
+	}
+	accountName, tail, _ := strings.Cut(strings.TrimPrefix(override, "~"), "/")
+	if override == "" || accountName == "" {
+		home, err := os.UserHomeDir()
+		if err != nil {
+			account, lookupErr := user.Current()
+			if lookupErr != nil {
+				return "", err
+			}
+			home = account.HomeDir
+		}
+		if override == "" {
+			return joinPlanPath(home, ".agents", "plans"), nil
+		}
+		return joinPlanPath(home, tail), nil
+	}
+	account, err := user.Lookup(accountName)
+	if err != nil {
+		return "", fmt.Errorf("Could not determine home directory")
+	}
+	return joinPlanPath(account.HomeDir, tail), nil
+}
+
+// Python paths remove redundant separators and dots while preserving parent segments.
+func joinPlanPath(root string, parts ...string) string {
+	joined := strings.Join(append([]string{strings.TrimRight(root, "/")}, parts...), "/")
+	names := strings.FieldsFunc(joined, func(r rune) bool { return r == '/' })
+	names = slices.DeleteFunc(names, func(name string) bool { return name == "." })
+	path := strings.Join(names, "/")
+	switch {
+	case strings.HasPrefix(root, "//") && !strings.HasPrefix(root, "///"):
+		return "//" + path
+	case strings.HasPrefix(root, "/"):
+		return "/" + path
+	case path == "":
+		return "."
+	default:
+		return path
+	}
+}
+
+type gitIdentity struct {
+	id, name, source string
+}
+
+func (id gitIdentity) root12() string { return id.id[:12] }
+
+func (id gitIdentity) result(forge *forgeIdentity) map[string]any {
+	result := map[string]any{"repo_id": id.id, "root12": id.root12(), "name": id.name, "source": id.source}
+	if forge != nil {
+		result["host"] = forge.host
+		result["host_dir"] = forge.hostDir
+		result["owner_segments"] = forge.parts[:len(forge.parts)-1]
+		result["owner"] = forge.owner()
+		result["repo"] = forge.repo()
+		result["canonical_id"] = forge.canonical()
+	}
+	return result
+}
+
+func gitIdentityCommand(repoRoot string, args ...string) (string, bool, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	if repoRoot == "" {
+		repoRoot = "."
+	}
+	output, err := exec.CommandContext(ctx, "git", append([]string{"-C", repoRoot}, args...)...).Output()
+	if ctx.Err() != nil {
+		return "", false, ctx.Err()
+	}
+	var exit *exec.ExitError
+	if err != nil && !errors.As(err, &exit) {
+		return "", false, err
+	}
+	return pythonTrim(string(output)), err == nil, nil
+}
+
+func readGitIdentity(repoRoot string) (gitIdentity, error) {
+	const hint = "Pin Repo-ID under ## Identity in .agents/workflow.md"
+	unavailable := fmt.Errorf("Git is missing or unavailable. %s.", hint)
+	top, ok, err := gitIdentityCommand(repoRoot, "rev-parse", "--show-toplevel")
+	if err != nil {
+		return gitIdentity{}, unavailable
+	}
+	if !ok {
+		return gitIdentity{}, fmt.Errorf("Not a git repository. %s.", hint)
+	}
+	pin, err := readIdentityPin(filepath.Join(top, ".agents", "workflow.md"))
+	if err != nil {
+		return gitIdentity{}, err
+	}
+	common, ok, err := gitIdentityCommand(repoRoot, "rev-parse", "--path-format=absolute", "--git-common-dir")
+	if err == nil && !ok {
+		common, _, err = gitIdentityCommand(repoRoot, "rev-parse", "--git-common-dir")
+	}
+	if err != nil {
+		return gitIdentity{}, unavailable
+	}
+	if !filepath.IsAbs(common) {
+		common = filepath.Join(repoRoot, common)
+	}
+	common = resolvedIdentityPath(common)
+	name := filepath.Base(common)
+	if name == ".git" {
+		name = filepath.Base(filepath.Dir(common))
+	} else {
+		name = strings.TrimSuffix(name, ".git")
+	}
+	name = strings.Trim(unsafeRepoName.ReplaceAllString(lowerIdentityText(name), "-"), "._-")
+	if len(name) > 100 {
+		name = name[:100]
+	}
+	if name == "" {
+		name = "repo"
+	}
+	if pin != "" {
+		return gitIdentity{pin, name, "pinned"}, nil
+	}
+	shallow, _, err := gitIdentityCommand(repoRoot, "rev-parse", "--is-shallow-repository")
+	if err != nil {
+		return gitIdentity{}, unavailable
+	}
+	if shallow == "true" {
+		return gitIdentity{}, fmt.Errorf("Shallow repository; run git fetch --unshallow. %s.", hint)
+	}
+	roots, ok, err := gitIdentityCommand(repoRoot, "rev-list", "--first-parent", "--max-parents=0", "HEAD")
+	if err != nil {
+		return gitIdentity{}, unavailable
+	}
+	root := roots[strings.LastIndexByte(roots, '\n')+1:]
+	if !ok || !repoIDPattern.MatchString(root) {
+		return gitIdentity{}, fmt.Errorf("Repository has no usable root commit. %s.", hint)
+	}
+	return gitIdentity{root, name, "git"}, nil
+}
+
+func readIdentityPin(path string) (string, error) {
+	if !identityFile(path) {
+		return "", nil
+	}
+	content, err := readWorkflowText(path)
+	if err != nil {
+		return "", err
+	}
+	heading := identityHeading.FindStringIndex(content)
+	if heading == nil {
+		return "", nil
+	}
+	section := content[heading[1]:]
+	if next := nextHeading.FindStringIndex(section); next != nil {
+		section = section[:next[0]]
+	}
+	match := identityPin.FindStringSubmatch(section)
+	if match == nil {
+		return "", nil
+	}
+	if !repoIDPattern.MatchString(match[1]) {
+		return "", fmt.Errorf("Invalid Repo-ID pin; expected 40 lowercase hex characters.")
+	}
+	return match[1], nil
+}
+
+type forgeIdentity struct {
+	host, hostDir string
+	parts         []string
+}
+
+func (f forgeIdentity) owner() string     { return strings.Join(f.parts[:len(f.parts)-1], "/") }
+func (f forgeIdentity) repo() string      { return f.parts[len(f.parts)-1] }
+func (f forgeIdentity) canonical() string { return f.hostDir + "/" + strings.Join(f.parts, "/") }
+func (f forgeIdentity) legacyRoot(root string) string {
+	return joinPlanPath(joinPlanPath(root, f.hostDir), f.parts...)
+}
+
+func parseForgeSegments(parts []string, label string) ([]string, error) {
+	safe := make([]string, len(parts))
+	for i, part := range parts {
+		s := lowerIdentityText(pythonTrim(part))
+		if s == "" || s == "." || strings.Contains(s, "..") || strings.ContainsAny(s, "/\\") {
+			return nil, fmt.Errorf("Unsafe %s path segment: %s", label, pythonRepr(part))
+		}
+		if !forgeSegment.MatchString(s) {
+			return nil, fmt.Errorf("Invalid %s path segment: %s", label, pythonRepr(part))
+		}
+		safe[i] = s
+	}
+	return safe, nil
+}
+
+// splitForgeURL keeps URL path escapes literal for segment validation.
+func splitForgeURL(raw string) (scheme, host, port, path string, err error) {
+	scheme, rest, _ := strings.Cut(raw, "://")
+	if !urlScheme.MatchString(scheme) {
+		return "", "", "", "", nil
+	}
+	scheme = lowerIdentityText(scheme)
+	end := strings.IndexAny(rest, "/?#")
+	authority := rest
+	if end >= 0 {
+		authority = rest[:end]
+		path = rest[end:]
+		if suffix := strings.IndexAny(path, "?#"); suffix >= 0 {
+			path = path[:suffix]
+		}
+	}
+	authority = authority[strings.LastIndexByte(authority, '@')+1:]
+	if strings.HasPrefix(authority, "[") {
+		bracket := strings.IndexByte(authority, ']')
+		if bracket < 0 {
+			return "", "", "", "", fmt.Errorf("Invalid IPv6 URL")
+		}
+		host = authority[1:bracket]
+		if !ipvFutureHost.MatchString(host) {
+			ip, _, _ := strings.Cut(host, "%")
+			if net.ParseIP(ip) == nil {
+				return "", "", "", "", fmt.Errorf("%s does not appear to be an IPv4 or IPv6 address", pythonRepr(host))
+			}
+			if !strings.Contains(ip, ":") {
+				return "", "", "", "", fmt.Errorf("An IPv4 address cannot be in brackets")
+			}
+		}
+		_, port, _ = strings.Cut(authority[bracket+1:], ":")
+	} else {
+		if strings.ContainsAny(authority, "[]") {
+			return "", "", "", "", fmt.Errorf("Invalid IPv6 URL")
+		}
+		host, port, _ = strings.Cut(authority, ":")
+	}
+	return scheme, lowerIdentityText(host), port, path, nil
+}
+
+var forgeDefaultPorts = map[string]int{"http": 80, "https": 443, "ssh": 22, "git": 9418}
+
+func forgeHostDir(host, port, scheme, label, original string) (string, error) {
+	if !forgeHost.MatchString(host) || strings.Contains(host, "..") {
+		return "", fmt.Errorf("Unsafe or malformed %s host: %s", label, pythonRepr(host))
+	}
+	if port == "" {
+		return host, nil
+	}
+	n, err := strconv.Atoi(strings.TrimLeft(port, "0"))
+	if strings.TrimLeft(port, "0") == "" {
+		n, err = 0, nil
+	}
+	if !issueDigits.MatchString(port) || err != nil || n > 65535 {
+		return "", fmt.Errorf("Invalid port in %s URL %s", strings.TrimSuffix(label, " URL"), pythonRepr(original))
+	}
+	if n == forgeDefaultPorts[scheme] {
+		return host, nil
+	}
+	return fmt.Sprintf("%s_%d", host, n), nil
+}
+
+func parseForgeRemote(original string) (*forgeIdentity, error) {
+	raw := pythonTrim(original)
+	if raw == "" {
+		return nil, fmt.Errorf("Remote URL must be a non-empty string")
+	}
+	if invalidReferenceSpace(raw) {
+		return nil, fmt.Errorf("Malformed remote URL (whitespace or control characters): %s", pythonRepr(original))
+	}
+	var scheme, host, port, path string
+	if strings.Contains(raw, "://") {
+		var err error
+		scheme, host, port, path, err = splitForgeURL(raw)
+		if err != nil {
+			return nil, err
+		}
+		if _, ok := forgeDefaultPorts[scheme]; !ok {
+			return nil, fmt.Errorf("Unsupported remote URL scheme %s: %s", pythonRepr(scheme), pythonRepr(original))
+		}
+		if host == "" {
+			return nil, fmt.Errorf("Remote URL missing host: %s", pythonRepr(original))
+		}
+	} else {
+		match := scpRemote.FindStringSubmatch(raw)
+		if match == nil {
+			return nil, fmt.Errorf("Malformed git remote URL: %s", pythonRepr(original))
+		}
+		scheme, host, path = "ssh", lowerIdentityText(match[1]), match[2]
+	}
+	// The Python remote parser checks the port before applying host safety rules.
+	if port != "" {
+		if _, err := forgeHostDir("port", port, scheme, "remote", original); err != nil {
+			return nil, err
+		}
+	}
+	hostDir, err := forgeHostDir(host, port, scheme, "remote", original)
+	if err != nil {
+		return nil, err
+	}
+	path = strings.Trim(path, "/")
+	if strings.HasSuffix(lowerIdentityText(path), ".git") {
+		path = path[:len(path)-4]
+	}
+	parts := strings.Split(strings.Trim(path, "/"), "/")
+	if len(parts) < 2 {
+		return nil, fmt.Errorf("Remote URL must include owner and repository segments: %s", pythonRepr(original))
+	}
+	parts, err = parseForgeSegments(parts, "remote")
+	if err != nil {
+		return nil, err
+	}
+	return &forgeIdentity{host, hostDir, parts}, nil
+}
+
+type forgeIssue struct {
+	number string
+	forge  *forgeIdentity
+	parts  []string
+}
+
+func parseForgeIssue(original string) (forgeIssue, error) {
+	ref := pythonTrim(original)
+	quoted := pythonRepr(original)
+	if ref == "" {
+		return forgeIssue{}, fmt.Errorf("Issue reference must be a non-empty string")
+	}
+	if invalidReferenceSpace(ref) {
+		return forgeIssue{}, fmt.Errorf("Malformed issue reference (whitespace or control characters): %s", quoted)
+	}
+	digits := strings.TrimPrefix(ref, "#")
+	if issueDigits.MatchString(digits) {
+		return newForgeIssue(digits, nil, nil, quoted)
+	}
+	if strings.Contains(ref, "://") {
+		scheme, host, port, path, err := splitForgeURL(ref)
+		if err != nil {
+			return forgeIssue{}, err
+		}
+		if scheme != "http" && scheme != "https" {
+			return forgeIssue{}, fmt.Errorf("Unsupported issue URL scheme %s: %s", pythonRepr(scheme), quoted)
+		}
+		if host == "" {
+			return forgeIssue{}, fmt.Errorf("Issue URL missing host: %s", quoted)
+		}
+		hostDir, err := forgeHostDir(host, port, scheme, "issue URL", original)
+		if err != nil {
+			return forgeIssue{}, err
+		}
+		parts := strings.Split(strings.Trim(path, "/"), "/")
+		for _, part := range parts {
+			if part == "" || part == "." || part == ".." {
+				return forgeIssue{}, fmt.Errorf("Unsafe or malformed issue URL path: %s", quoted)
+			}
+		}
+		n := len(parts)
+		if n < 4 || !issueDigits.MatchString(parts[n-1]) {
+			return forgeIssue{}, fmt.Errorf("Unrecognized issue URL path structure: %s", quoted)
+		}
+		digits, noun := parts[n-1], lowerIdentityText(parts[n-2])
+		var pathParts []string
+		switch {
+		case n >= 5 && parts[n-3] == "-" && (noun == "issues" || noun == "merge_requests"):
+			pathParts = parts[:n-3]
+		case noun == "issues" || noun == "pulls" || noun == "pull":
+			pathParts = parts[:n-2]
+		default:
+			return forgeIssue{}, fmt.Errorf("Unrecognized issue URL path structure: %s", quoted)
+		}
+		if strings.TrimLeft(digits, "0") == "" {
+			return forgeIssue{}, fmt.Errorf("Issue number must be positive: %s", quoted)
+		}
+		safe, err := parseForgeSegments(pathParts, "issue URL")
+		if err != nil {
+			return forgeIssue{}, err
+		}
+		return newForgeIssue(digits, &forgeIdentity{host, hostDir, safe}, nil, quoted)
+	}
+	if qualifier, digits, found := strings.Cut(ref, "#"); found {
+		if strings.Contains(digits, "#") {
+			return forgeIssue{}, fmt.Errorf("Malformed qualified issue reference: %s", quoted)
+		}
+		if !issueDigits.MatchString(digits) {
+			return forgeIssue{}, fmt.Errorf("Invalid issue number in qualified reference: %s", quoted)
+		}
+		if strings.TrimLeft(digits, "0") == "" {
+			return forgeIssue{}, fmt.Errorf("Issue number must be positive: %s", quoted)
+		}
+		if qualifier == "" || strings.HasPrefix(qualifier, "/") || strings.HasSuffix(qualifier, "/") ||
+			strings.Contains(qualifier, "//") || strings.Contains(qualifier, "\\") {
+			return forgeIssue{}, fmt.Errorf("Malformed repository qualifier in issue reference: %s", quoted)
+		}
+		parts := strings.Split(qualifier, "/")
+		if len(parts) < 2 {
+			return forgeIssue{}, fmt.Errorf("Qualified issue reference must include owner and repository: %s", quoted)
+		}
+		safe, err := parseForgeSegments(parts, "issue reference")
+		if err != nil {
+			return forgeIssue{}, err
+		}
+		return newForgeIssue(digits, nil, safe, quoted)
+	}
+	return forgeIssue{}, fmt.Errorf("Unrecognized issue reference: %s", quoted)
+}
+
+func newForgeIssue(digits string, forge *forgeIdentity, parts []string, quoted string) (forgeIssue, error) {
+	number := strings.TrimLeft(digits, "0")
+	if number == "" {
+		return forgeIssue{}, fmt.Errorf("Issue number must be positive: %s", quoted)
+	}
+	return forgeIssue{number, forge, parts}, nil
+}
+
+func remoteForCheckout(repoRoot string, remote *string) *string {
+	if remote != nil {
+		return remote
+	}
+	origin, ok, _ := gitIdentityCommand(repoRoot, "remote", "get-url", "origin")
+	if ok && parseOptionalRemote(origin) != nil {
+		return &origin
+	}
+	return nil
+}
+
+func parseOptionalRemote(raw string) *forgeIdentity {
+	forge, _ := parseForgeRemote(raw)
+	return forge
+}
+
+func legacyIssueMatches(recorded, number string, expected *forgeIdentity, recordedRepo string) bool {
+	issue, err := parseForgeIssue(recorded)
+	if err != nil || issue.number != number {
+		return false
+	}
+	switch {
+	case expected == nil:
+		return true
+	case issue.forge != nil:
+		return issue.forge.canonical() == expected.canonical()
+	case issue.parts != nil:
+		return slices.Equal(issue.parts, expected.parts)
+	case recordedRepo != "" && !strings.EqualFold(recordedRepo, "none"):
+		repo := parseOptionalRemote(recordedRepo)
+		return repo != nil && repo.canonical() == expected.canonical()
+	default:
+		return true
+	}
+}
+
+func identityFile(path string) bool {
+	info, err := os.Stat(path)
+	return err == nil && info.Mode().IsRegular()
+}
+
+func identityDir(path string) bool {
+	info, err := os.Stat(path)
+	return err == nil && info.IsDir()
+}
+
+func identityExists(path string) bool {
+	_, err := os.Stat(path)
+	return err == nil
+}
+
+func identityEntries(path string, sorted bool) []os.DirEntry {
+	if sorted {
+		entries, _ := os.ReadDir(path)
+		return entries
+	}
+	dir, err := os.Open(path)
+	if err != nil {
+		return nil
+	}
+	defer dir.Close()
+	entries, _ := dir.ReadDir(-1)
+	return entries
+}
+
+func planNamespace(root string, id gitIdentity, newIdentity bool) (string, error) {
+	entries := identityEntries(root, false)
+	suffix, prefix := "-"+id.root12(), id.name+"-"
+	var matches []string
+	for _, entry := range entries {
+		name := entry.Name()
+		path := joinPlanPath(root, name)
+		if strings.HasSuffix(name, suffix) && identityDir(path) {
+			matches = append(matches, path)
+		}
+	}
+	if len(matches) > 1 {
+		slices.Sort(matches)
+		return "", fmt.Errorf("Multiple namespaces match repository identity: %s", strings.Join(matches, ", "))
+	}
+	if len(matches) == 1 {
+		return matches[0], nil
+	}
+	if id.source != "pinned" && !newIdentity {
+		for _, entry := range entries {
+			if oldRoot, found := strings.CutPrefix(entry.Name(), prefix); found &&
+				identitySuffix.MatchString(oldRoot) && identityDir(joinPlanPath(root, entry.Name())) {
+				return "", fmt.Errorf("History root changed from %s to %s; pin Repo-ID under ## Identity in .agents/workflow.md or pass --new-identity.", oldRoot, id.root12())
+			}
+		}
+	}
+	return joinPlanPath(root, prefix+id.root12()), nil
+}
+
+func readPlanHeaders(path string) (map[string]string, error) {
+	headers := make(map[string]string)
+	if !identityFile(path) {
+		return headers, nil
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return nil, err
+	}
+	lines, err := pycompat.SplitLines(strings.ToValidUTF8(string(data), "\uFFFD"))
+	if err != nil {
+		return nil, err
+	}
+	for _, line := range lines[:min(25, len(lines))] {
+		field, value, found := strings.Cut(pythonTrim(line), ":")
+		field = lowerIdentityText(field)
+		if _, existing := headers[field]; found && !existing {
+			headers[field] = pythonTrim(value)
+		}
+	}
+	return headers, nil
+}
+
+func metadataPath(path, lane string) string {
+	if lane == "plan" {
+		return joinPlanPath(path, "README.md")
+	}
+	return path
+}
+
+func issueInHeaders(headers map[string]string) string {
+	if headers["issue"] != "" {
+		return headers["issue"]
+	}
+	return headers["source"]
+}
+
+const (
+	wrongPlanID    = "Plan Repo-ID does not match the current repository identity"
+	wrongPlanIssue = "Plan issue belongs to another repository; use --slug for a separate plan"
+)
+
+// ResolvePlan selects a canonical or existing legacy plan across the supported lanes.
+func ResolvePlan(planRoot, repoRoot string, remote *string, issue, branch, lane, slug string,
+	newIdentity, noLegacy bool) (map[string]any, error) {
+	root := joinPlanPath(planRoot)
+	if lane != "plan" && lane != "fastlane" && lane != "research" {
+		return nil, fmt.Errorf("Unsupported lane %s", pythonRepr(lane))
+	}
+	if lane == "research" {
+		if branch != "" {
+			return nil, fmt.Errorf("--branch is unavailable with --lane research")
+		}
+		if issue != "" {
+			return nil, fmt.Errorf("Standalone research uses --lane research --slug <slug> without --issue; planning-local research belongs in issue-<N>/RESEARCH.md")
+		}
+	}
+	if linear := pythonTrim(issue); linearKey.MatchString(linear) {
+		path := joinPlanPath(root, "PR-"+linear)
+		if lane == "fastlane" {
+			path = joinPlanPath(root, "FASTLANE", linear+".md")
+		}
+		return map[string]any{"kind": "linear", "lane": lane, "path": path, "canonical_path": path,
+			"source": "canonical", "issue": linear}, nil
+	}
+	id, err := readGitIdentity(repoRoot)
+	if err != nil {
+		return nil, err
+	}
+	byBranch := branch != "" && issue == "" && slug == ""
+	var namespace string
+	if !byBranch {
+		namespace, err = planNamespace(root, id, newIdentity)
+		if err != nil {
+			return nil, err
+		}
+	}
+	var origin *forgeIdentity
+	if remote := remoteForCheckout(repoRoot, remote); remote != nil {
+		origin, err = parseForgeRemote(*remote)
+		if err != nil {
+			return nil, err
+		}
+	}
+	if byBranch {
+		namespace, err = planNamespace(root, id, newIdentity)
+		if err != nil {
+			return nil, err
+		}
+		return resolveIdentityBranch(root, namespace, branch, id, origin)
+	}
+
+	var parsed forgeIssue
+	if issue != "" {
+		parsed, err = parseForgeIssue(issue)
+		if err != nil {
+			return nil, err
+		}
+	}
+	forge := origin
+	switch {
+	case parsed.forge != nil:
+		forge = parsed.forge
+	case parsed.parts != nil && origin == nil:
+		return nil, fmt.Errorf("Qualified issue reference requires a remote to identify the forge")
+	case parsed.parts != nil:
+		forge = &forgeIdentity{origin.host, origin.hostDir, parsed.parts}
+	}
+	var matchesRemote any
+	if forge != nil && origin != nil {
+		matchesRemote = forge.canonical() == origin.canonical()
+	}
+	kind, base := "forge", "issue-"+parsed.number
+	if parsed.number == "" {
+		if !planSlug.MatchString(slug) || (strings.HasPrefix(slug, "issue-") && issueDigits.MatchString(slug[6:])) {
+			quoted := pythonRepr(slug)
+			if slug == "" {
+				quoted = "None"
+			}
+			return nil, fmt.Errorf("Unsafe or invalid slug: %s", quoted)
+		}
+		kind, base = "forge-free-text", slug
+		if lane == "research" {
+			kind = "forge-research"
+		}
+	}
+	canonical := joinPlanPath(namespace, base)
+	switch lane {
+	case "fastlane":
+		canonical = joinPlanPath(namespace, "FASTLANE", base+".md")
+	case "research":
+		canonical = joinPlanPath(namespace, "RESEARCH", base+".md")
+	}
+	selected, source := canonical, "canonical"
+	if identityExists(canonical) {
+		headers, err := readPlanHeaders(metadataPath(canonical, lane))
+		if err != nil {
+			return nil, err
+		}
+		if found := headers["repo-id"]; found != "" && found != id.id {
+			return nil, errors.New(wrongPlanID)
+		}
+		if parsed.number != "" && !legacyIssueMatches(issueInHeaders(headers), parsed.number, forge, headers["repo"]) {
+			return nil, errors.New(wrongPlanIssue)
+		}
+	} else if forge != nil && !noLegacy {
+		path, legacySource, err := resolveLegacyPath(root, lane, slug, parsed.number, *forge)
+		if err != nil {
+			return nil, err
+		}
+		if path != "" {
+			selected, source = path, legacySource
+		}
+	}
+	result := map[string]any{"kind": kind, "lane": lane, "path": selected, "canonical_path": canonical,
+		"source": source, "identity": id.result(forge), "matches_remote": matchesRemote}
+	if parsed.number != "" {
+		issue := "#" + parsed.number
+		header := issue
+		if forge != nil {
+			header = strings.Join(forge.parts, "/") + issue
+		}
+		result["issue"], result["issue_header"] = issue, header
+	}
+	return result, nil
+}
+
+func resolveLegacyPath(root, lane, slug, number string, forge forgeIdentity) (string, string, error) {
+	oldRoot := forge.legacyRoot(root)
+	var old, flat string
+	switch {
+	case number != "" && lane == "plan":
+		old = joinPlanPath(oldRoot, "PR-"+number)
+		flat = joinPlanPath(root, "PR-"+forge.repo()+"-"+number)
+	case number != "" && lane == "fastlane":
+		old = joinPlanPath(oldRoot, "FASTLANE", "PR-"+number+".md")
+		flat = joinPlanPath(root, "FASTLANE", forge.repo()+"-"+number+".md")
+	case lane == "fastlane":
+		old = joinPlanPath(oldRoot, "FASTLANE", slug+".md")
+		flat = joinPlanPath(root, "FASTLANE", forge.repo()+"-"+slug+".md")
+	default:
+		return "", "", nil
+	}
+	for index, candidate := range []string{old, flat} {
+		if !identityExists(candidate) {
+			continue
+		}
+		headers, err := readPlanHeaders(metadataPath(candidate, lane))
+		if err != nil {
+			return "", "", err
+		}
+		var recorded *forgeIdentity
+		if repo := headers["repo"]; repo != "" {
+			recorded, err = parseForgeRemote(repo)
+			if err != nil {
+				return "", "", err
+			}
+		}
+		if recorded == nil || recorded.canonical() != forge.canonical() ||
+			(number != "" && !legacyIssueMatches(issueInHeaders(headers), number, &forge, "")) {
+			return "", "", fmt.Errorf("Legacy plan %s has a missing or mismatched repository or issue", candidate)
+		}
+		return candidate, []string{"legacy-namespaced", "legacy"}[index], nil
+	}
+	return "", "", nil
+}
+
+func resolveIdentityBranch(root, namespace, branch string, id gitIdentity, forge *forgeIdentity) (map[string]any, error) {
+	var candidates []string
+	var directories []string
+	for _, entry := range identityEntries(namespace, false) {
+		directories = append(directories, joinPlanPath(namespace, entry.Name()))
+	}
+	if forge != nil {
+		oldRoot := forge.legacyRoot(root)
+		for _, entry := range identityEntries(oldRoot, false) {
+			if strings.HasPrefix(entry.Name(), "PR-") {
+				directories = append(directories, joinPlanPath(oldRoot, entry.Name()))
+			}
+		}
+		entries := identityEntries(root, false)
+		for _, entry := range entries {
+			if strings.HasPrefix(entry.Name(), "PR-"+forge.repo()+"-") {
+				directories = append(directories, joinPlanPath(root, entry.Name()))
+			}
+		}
+		for _, entry := range entries {
+			if key, found := strings.CutPrefix(entry.Name(), "PR-"); found && linearKey.MatchString(key) {
+				directories = append(directories, joinPlanPath(root, entry.Name()))
+			}
+		}
+	}
+	for _, directory := range directories {
+		branchFile := joinPlanPath(directory, "BRANCH")
+		if !identityDir(directory) || !identityFile(branchFile) {
+			continue
+		}
+		data, err := os.ReadFile(branchFile)
+		if err != nil {
+			return nil, err
+		}
+		if !utf8.Valid(data) {
+			return nil, fmt.Errorf("%s: invalid UTF-8", branchFile)
+		}
+		if pythonTrim(string(data)) != pythonTrim(branch) {
+			continue
+		}
+		headers, err := readPlanHeaders(joinPlanPath(directory, "README.md"))
+		if err != nil {
+			return nil, err
+		}
+		wrongID := headers["repo-id"] != "" && headers["repo-id"] != id.id
+		if planParent(directory) != namespace {
+			recorded := parseOptionalRemote(headers["repo"])
+			if wrongID || recorded == nil || recorded.canonical() != forge.canonical() {
+				continue
+			}
+		} else {
+			if wrongID {
+				return nil, errors.New(wrongPlanID)
+			}
+			issue := canonicalIssueDir.FindStringSubmatch(filepath.Base(directory))
+			if forge != nil && issue != nil && !legacyIssueMatches(headers["issue"], issue[1], forge, headers["repo"]) {
+				return nil, errors.New(wrongPlanIssue)
+			}
+		}
+		if !slices.Contains(candidates, directory) {
+			candidates = append(candidates, directory)
+		}
+	}
+	if len(candidates) == 0 {
+		return nil, fmt.Errorf("No plan directory matches branch %s", pythonRepr(branch))
+	}
+	if len(candidates) > 1 {
+		return nil, fmt.Errorf("Ambiguous plan directories match branch %s: %s", pythonRepr(branch), strings.Join(candidates, ", "))
+	}
+	found := candidates[0]
+	source := "legacy"
+	relative, err := filepath.Rel(resolvedIdentityPath(namespace), resolvedIdentityPath(found))
+	if err == nil && relative != ".." && !strings.HasPrefix(relative, "../") {
+		source = "canonical"
+	} else if forge != nil && resolvedIdentityPath(planParent(found)) == resolvedIdentityPath(forge.legacyRoot(root)) {
+		source = "legacy-namespaced"
+	}
+	return map[string]any{"kind": "branch", "lane": "plan", "branch": pythonTrim(branch),
+		"path": found, "source": source, "identity": id.result(forge)}, nil
+}
+
+func planParent(path string) string {
+	if separator := strings.LastIndexByte(path, '/'); separator >= 0 {
+		if separator == 0 || path == "//" {
+			return path[:separator+1]
+		}
+		if separator == 1 && path[0] == '/' {
+			return "//"
+		}
+		return path[:separator]
+	}
+	return "."
+}
+
+func resolvedIdentityPath(path string) string {
+	if !filepath.IsAbs(path) {
+		if wd, err := os.Getwd(); err == nil {
+			path = joinPlanPath(wd, path)
+		}
+	}
+	resolved := "/"
+	for name := range strings.SplitSeq(path, "/") {
+		candidate := filepath.Join(resolved, name)
+		if actual, err := filepath.EvalSymlinks(candidate); err == nil {
+			resolved = actual
+		} else {
+			resolved = candidate
+		}
+	}
+	return resolved
+}
