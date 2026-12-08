@@ -61,6 +61,10 @@ python3 scripts/validate-workflow.py check-skills skills/
 python3 evals/runner.py --all --verify-fixtures
 ```
 
+The unreleased Go CLI scaffold embeds the repository version and runtime assets.
+See the [contributor checks](CONTRIBUTING.md#verification-gate) to build and test it.
+Current installations use the Python CLI.
+
 Plan validation can also resolve the repository paths a plan's stage files cite:
 `python3 scripts/validate-workflow.py check-plan <plan-dir> --repo-root .` is
 opt-in and exits non-zero on an unresolved path. See the
