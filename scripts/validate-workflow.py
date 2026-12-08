@@ -9,6 +9,8 @@ Draft 2020-12 validation.
 from __future__ import annotations
 
 import argparse
+import ctypes
+import errno
 import json
 import os
 import pathlib
@@ -16,6 +18,7 @@ import posixpath
 import re
 import subprocess
 import sys
+import tempfile
 import urllib.parse
 from typing import Any, Mapping
 
@@ -328,201 +331,233 @@ def _legacy_issue_matches(
     return True
 
 
-def resolve_plan_path(
-    plan_root: pathlib.Path,
-    issue_ref: str | None = None,
-    remote_url: str | None = None,
-    lane: str = "plan",
-    free_text_slug: str | None = None,
-    discover_legacy: bool = True,
-) -> dict[str, Any]:
-    """Resolve a namespaced workflow path and safely discover matching legacy plans and notes."""
-    if lane not in {"plan", "fastlane", "research"}:
-        raise ValueError(f"Unsupported lane {lane!r}; expected 'plan', 'fastlane', or 'research'")
-    if lane == "research" and issue_ref is not None:
-        raise ValueError(
-            "Standalone research uses --lane research --slug <slug> without --issue; "
-            "planning-local research belongs in PR-<N>/RESEARCH.md"
-        )
 
+def plan_namespace(plan_root: pathlib.Path, identity: dict[str, str], new_identity: bool = False) -> pathlib.Path:
+    matches = sorted(p for p in plan_root.glob(f"*-{identity['root12']}") if p.is_dir())
+    if len(matches) > 1:
+        raise ValueError(f"Multiple namespaces match repository identity: {', '.join(map(str, matches))}")
+    if matches:
+        return matches[0]
+    if identity['source'] != 'pinned' and not new_identity:
+        for sibling in plan_root.glob(f"{identity['name']}-*"):
+            if sibling.is_dir() and re.fullmatch(r"[0-9a-f]{12}", sibling.name[-12:]):
+                raise ValueError(f"History root changed from {sibling.name[-12:]} to {identity['root12']}; pin Repo-ID under ## Identity in .agents/workflow.md or pass --new-identity.")
+    return plan_root / f"{identity['name']}-{identity['root12']}"
+
+
+def resolve_plan_path(plan_root: pathlib.Path, issue_ref: str | None = None, remote_url: str | None = None,
+                      lane: str = 'plan', free_text_slug: str | None = None, discover_legacy: bool = True,
+                      repo_root: pathlib.Path | None = None, new_identity: bool = False) -> dict[str, Any]:
+    if lane not in {'plan', 'fastlane', 'research'}:
+        raise ValueError(f"Unsupported lane {lane!r}")
+    if lane == 'research' and issue_ref is not None:
+        raise ValueError('Standalone research uses --lane research --slug <slug> without --issue; planning-local research belongs in issue-<N>/RESEARCH.md')
     if issue_ref and LINEAR_KEY_RE.fullmatch(issue_ref.strip()):
         key = issue_ref.strip()
-        canonical = (plan_root / f"PR-{key}") if lane == "plan" else (plan_root / "FASTLANE" / f"{key}.md")
-        return {
-            "kind": "linear",
-            "lane": lane,
-            "path": str(canonical),
-            "canonical_path": str(canonical),
-            "source": "canonical",
-            "issue": key,
-        }
-
-    remote_ident = parse_remote_identity(remote_url) if remote_url is not None else None
-
-    if lane in {"fastlane", "research"} and not issue_ref:
-        if remote_ident is None:
-            raise ValueError("Forge plan resolution requires remote_url")
-        ident = remote_ident
-        repo_root = plan_root.joinpath(ident["host_dir"], *ident["owner_segments"], ident["repo"])
-        fastlane = lane == "fastlane"
-        label = "fast-lane" if fastlane else "research"
-        if not free_text_slug:
-            raise ValueError(f"{label.capitalize()} free-text resolution requires free_text_slug")
-        slug = free_text_slug.strip()
-        if fastlane:
-            slug = slug.lower()
-        if not SAFE_SLUG_RE.fullmatch(slug):
-            raise ValueError(f"Unsafe or invalid {label} slug: {free_text_slug!r}")
-        directory = "FASTLANE" if fastlane else "RESEARCH"
-        canonical = repo_root / directory / f"{slug}.md"
-        legacy = plan_root / "FASTLANE" / f"{ident['repo']}-{slug}.md"
-        if fastlane and not canonical.exists() and discover_legacy and legacy.is_file():
-            rec_repo = _extract_header_field(legacy, "Repo")
-            if not rec_repo:
-                raise ValueError(f"Legacy fast-lane note {legacy} is missing 'Repo:' header; refusing ambiguous reuse")
-            rec_ident = parse_remote_identity(rec_repo)
-            if rec_ident["canonical_id"] != ident["canonical_id"]:
-                raise ValueError(
-                    f"Legacy fast-lane note {legacy} belongs to {rec_ident['canonical_id']}, "
-                    f"not {ident['canonical_id']}"
-                )
-            return {
-                "kind": "forge-free-text",
-                "lane": lane,
-                "path": str(legacy),
-                "canonical_path": str(canonical),
-                "source": "legacy",
-                "identity": ident,
-            }
-        return {
-            "kind": "forge-free-text" if fastlane else "forge-research",
-            "lane": lane,
-            "path": str(canonical),
-            "canonical_path": str(canonical),
-            "source": "canonical",
-            "identity": ident,
-        }
-
-    if not issue_ref:
-        raise ValueError("Plan resolution requires issue_ref")
-
-    parsed_issue = _parse_forge_issue_ref(issue_ref)
-    issue_num = parsed_issue["number"]
-
-    if parsed_issue["kind"] == "url":
-        ident = parsed_issue["identity"]
-    elif parsed_issue["kind"] == "qualified":
-        if remote_ident is None:
-            raise ValueError("Qualified issue reference requires remote_url to determine forge host")
-        owner_segments = parsed_issue["owner_segments"]
-        repo = parsed_issue["repo"]
-        ident = {
-            "host": remote_ident["host"],
-            "host_dir": remote_ident["host_dir"],
-            "owner_segments": owner_segments,
-            "owner": "/".join(owner_segments),
-            "repo": repo,
-            "canonical_id": f"{remote_ident['host_dir']}/{'/'.join(owner_segments)}/{repo}",
-        }
+        path = plan_root / (f'PR-{key}' if lane == 'plan' else f'FASTLANE/{key}.md')
+        return {'kind': 'linear', 'lane': lane, 'path': str(path), 'canonical_path': str(path), 'source': 'canonical', 'issue': key}
+    checkout = repo_root or pathlib.Path.cwd()
+    git_identity = git_plan_identity(checkout)
+    namespace = plan_namespace(plan_root, git_identity, new_identity)
+    remote = parse_remote_identity(remote_url) if remote_url is not None else None
+    parsed = _parse_forge_issue_ref(issue_ref) if issue_ref else None
+    ident = remote
+    if parsed and parsed['kind'] == 'url':
+        ident = parsed['identity']
+    elif parsed and parsed['kind'] == 'qualified':
+        if remote is None:
+            raise ValueError('Qualified issue reference requires a remote to identify the forge')
+        ident = dict(remote, owner_segments=parsed['owner_segments'], owner='/'.join(parsed['owner_segments']), repo=parsed['repo'])
+        ident['canonical_id'] = f"{ident['host_dir']}/{ident['owner']}/{ident['repo']}"
+    identity = dict(git_identity)
+    if ident:
+        identity.update(ident)
+    matches_remote = ident['canonical_id'] == remote['canonical_id'] if ident and remote else None
+    if parsed:
+        number = parsed['number']
+        filename = f'issue-{number}'
+        canonical = namespace / filename if lane == 'plan' else namespace / 'FASTLANE' / f'{filename}.md'
+        issue = f'#{number}'
+        issue_header = f"{ident['owner']}/{ident['repo']}#{number}" if ident else issue
+        kind = 'forge'
     else:
-        if remote_ident is None:
-            raise ValueError("Forge plan resolution requires remote_url")
-        ident = remote_ident
-
-    matches_remote = (ident["canonical_id"] == remote_ident["canonical_id"]) if remote_ident is not None else None
-
-    repo_root = plan_root.joinpath(ident["host_dir"], *ident["owner_segments"], ident["repo"])
-    if lane == "plan":
-        canonical = repo_root / f"PR-{issue_num}"
-        legacy = plan_root / f"PR-{ident['repo']}-{issue_num}"
-        legacy_meta = legacy / "README.md"
-        legacy_exists = legacy.is_dir()
-    else:
-        canonical = repo_root / "FASTLANE" / f"PR-{issue_num}.md"
-        legacy = plan_root / "FASTLANE" / f"{ident['repo']}-{issue_num}.md"
-        legacy_meta = legacy
-        legacy_exists = legacy.is_file()
-
-    if not canonical.exists() and discover_legacy and legacy_exists:
-        rec_repo = _extract_header_field(legacy_meta, "Repo")
-        rec_issue = _extract_header_field(legacy_meta, "Issue") or _extract_header_field(legacy_meta, "Source")
-        if not rec_repo:
-            raise ValueError(f"Legacy plan {legacy} is missing 'Repo:' header; refusing ambiguous reuse")
-        rec_ident = parse_remote_identity(rec_repo)
-        if rec_ident["canonical_id"] != ident["canonical_id"] or not _legacy_issue_matches(rec_issue, issue_num, ident):
-            raise ValueError(
-                f"Legacy plan {legacy} belongs to {rec_ident['canonical_id']} ({rec_issue}), "
-                f"not {ident['canonical_id']} (#{issue_num})"
-            )
-        return {
-            "kind": "forge",
-            "lane": lane,
-            "path": str(legacy),
-            "canonical_path": str(canonical),
-            "source": "legacy",
-            "issue": f"#{issue_num}",
-            "identity": ident,
-            "matches_remote": matches_remote,
-        }
-
-    return {
-        "kind": "forge",
-        "lane": lane,
-        "path": str(canonical),
-        "canonical_path": str(canonical),
-        "source": "canonical",
-        "issue": f"#{issue_num}",
-        "identity": ident,
-        "matches_remote": matches_remote,
-    }
+        if not free_text_slug or not SAFE_SLUG_RE.fullmatch(free_text_slug) or re.fullmatch(r'issue-[0-9]+', free_text_slug):
+            raise ValueError(f'Unsafe or invalid slug: {free_text_slug!r}')
+        canonical = namespace / free_text_slug if lane == 'plan' else namespace / ('FASTLANE' if lane == 'fastlane' else 'RESEARCH') / f'{free_text_slug}.md'
+        kind = 'forge-research' if lane == 'research' else 'forge-free-text'
+    metadata = canonical / 'README.md' if lane == 'plan' else canonical
+    if canonical.exists():
+        recorded_id = _extract_header_field(metadata, 'Repo-ID')
+        if recorded_id and recorded_id != git_identity['repo_id']:
+            raise ValueError('Plan Repo-ID does not match the current repository identity')
+        if parsed and not _legacy_issue_matches(_extract_header_field(metadata, 'Issue'), number, ident):
+            raise ValueError('Plan issue belongs to another repository; use --slug for a separate plan')
+    selected, source = canonical, 'canonical'
+    if not canonical.exists() and discover_legacy and ident:
+        old_root = plan_root.joinpath(ident['host_dir'], *ident['owner_segments'], ident['repo'])
+        old = []
+        if parsed:
+            old.append((old_root / f'PR-{number}' if lane == 'plan' else old_root / 'FASTLANE' / f'PR-{number}.md', 'legacy-namespaced'))
+            old.append((plan_root / f"PR-{ident['repo']}-{number}" if lane == 'plan' else plan_root / 'FASTLANE' / f"{ident['repo']}-{number}.md", 'legacy'))
+        elif lane == 'fastlane':
+            old.append((old_root / 'FASTLANE' / f'{free_text_slug}.md', 'legacy-namespaced'))
+            old.append((plan_root / 'FASTLANE' / f"{ident['repo']}-{free_text_slug}.md", 'legacy'))
+        for candidate, candidate_source in old:
+            if not candidate.exists():
+                continue
+            meta = candidate / 'README.md' if lane == 'plan' else candidate
+            recorded_repo = _extract_header_field(meta, 'Repo')
+            recorded_issue = _extract_header_field(meta, 'Issue') or _extract_header_field(meta, 'Source')
+            if not recorded_repo or parse_remote_identity(recorded_repo)['canonical_id'] != ident['canonical_id'] or (parsed and not _legacy_issue_matches(recorded_issue, number, ident)):
+                raise ValueError(f'Legacy plan {candidate} has a missing or mismatched repository or issue')
+            selected, source = candidate, candidate_source
+            break
+    result = {'kind': kind, 'lane': lane, 'path': str(selected), 'canonical_path': str(canonical), 'source': source, 'identity': identity, 'matches_remote': matches_remote}
+    if parsed:
+        result.update(issue=issue, issue_header=issue_header)
+    return result
 
 
-def discover_plan_by_branch(
-    plan_root: pathlib.Path,
-    branch: str,
-    remote_url: str,
-) -> pathlib.Path | None:
-    """Find the unique plan directory (canonical or matching legacy flat) for branch + remote."""
-    ident = parse_remote_identity(remote_url)
-    candidates: list[pathlib.Path] = []
-    seen: set[pathlib.Path] = set()
-
-    def _check_dir(d: pathlib.Path, require_repo_match: bool) -> None:
-        resolved = d.resolve()
-        if resolved in seen or not d.is_dir():
-            return
-        branch_file = d / "BRANCH"
-        if not branch_file.is_file():
-            return
-        if branch_file.read_text(encoding="utf-8", errors="replace").strip() != branch.strip():
-            return
-        rec_repo = _extract_header_field(d / "README.md", "Repo")
-        if rec_repo:
-            try:
-                if parse_remote_identity(rec_repo)["canonical_id"] != ident["canonical_id"]:
-                    return
-            except ValueError:
-                return
-        elif require_repo_match:
-            return
-        seen.add(resolved)
-        candidates.append(d)
-
-    repo_root = plan_root.joinpath(ident["host_dir"], *ident["owner_segments"], ident["repo"])
-    if repo_root.is_dir():
-        for d in sorted(repo_root.glob("PR-*")):
-            _check_dir(d, require_repo_match=False)
-    if plan_root.is_dir():
-        for d in sorted(plan_root.glob(f"PR-{ident['repo']}-*")):
-            _check_dir(d, require_repo_match=True)
-        for d in sorted(plan_root.glob("PR-*")):
-            if LINEAR_KEY_RE.fullmatch(d.name.removeprefix("PR-")):
-                _check_dir(d, require_repo_match=True)
-
+def discover_plan_by_branch(plan_root: pathlib.Path, branch: str, remote_url: str | None,
+                            repo_root: pathlib.Path | None = None, new_identity: bool = False) -> pathlib.Path | None:
+    identity = git_plan_identity(repo_root or pathlib.Path.cwd())
+    namespace = plan_namespace(plan_root, identity, new_identity)
+    ident = parse_remote_identity(remote_url) if remote_url else None
+    candidates = []
+    directories = list(namespace.iterdir()) if namespace.is_dir() else []
+    if ident:
+        old_root = plan_root.joinpath(ident['host_dir'], *ident['owner_segments'], ident['repo'])
+        directories += list(old_root.glob('PR-*')) + list(plan_root.glob(f"PR-{ident['repo']}-*")) + list(plan_root.glob('PR-*'))
+    for directory in directories:
+        branch_file = directory / 'BRANCH'
+        if not directory.is_dir() or not branch_file.is_file() or branch_file.read_text(encoding='utf-8').strip() != branch.strip():
+            continue
+        metadata = directory / 'README.md'
+        recorded_id = _extract_header_field(metadata, 'Repo-ID')
+        if recorded_id and recorded_id != identity['repo_id']:
+            raise ValueError('Plan Repo-ID does not match the current repository identity')
+        issue_match = re.fullmatch(r'issue-([1-9][0-9]*)', directory.name)
+        if directory.parent == namespace and ident and issue_match and not _legacy_issue_matches(
+            _extract_header_field(metadata, 'Issue'), int(issue_match[1]), ident
+        ):
+            raise ValueError('Plan issue belongs to another repository; use --slug for a separate plan')
+        if directory.parent != namespace:
+            recorded_repo = _extract_header_field(metadata, 'Repo')
+            if not ident or not recorded_repo or parse_remote_identity(recorded_repo)['canonical_id'] != ident['canonical_id']:
+                continue
+        if directory not in candidates:
+            candidates.append(directory)
     if len(candidates) > 1:
-        names = ", ".join(str(c) for c in candidates)
-        raise ValueError(f"Ambiguous plan directories match branch {branch!r} for {ident['canonical_id']}: {names}")
+        raise ValueError(f"Ambiguous plan directories match branch {branch!r}: {', '.join(map(str, candidates))}")
     return candidates[0] if candidates else None
+
+
+def _rename_no_replace(source: pathlib.Path, target: pathlib.Path) -> None:
+    """Rename atomically without replacing a destination, or fail closed."""
+    if os.name == "nt":
+        os.rename(source, target)
+        return
+    libc = ctypes.CDLL(None, use_errno=True)
+    if sys.platform == "darwin" and hasattr(libc, "renamex_np"):
+        rename = libc.renamex_np
+        rename.argtypes = [ctypes.c_char_p, ctypes.c_char_p, ctypes.c_uint]
+        result = rename(os.fsencode(source), os.fsencode(target), 4)  # RENAME_EXCL
+    elif sys.platform.startswith("linux") and hasattr(libc, "renameat2"):
+        rename = libc.renameat2
+        rename.argtypes = [ctypes.c_int, ctypes.c_char_p, ctypes.c_int, ctypes.c_char_p, ctypes.c_uint]
+        result = rename(-100, os.fsencode(source), -100, os.fsencode(target), 1)  # RENAME_NOREPLACE
+    else:
+        raise OSError(errno.ENOTSUP, "Atomic no-replace rename is unavailable")
+    if result:
+        code = ctypes.get_errno()
+        raise OSError(code, os.strerror(code), str(target))
+
+
+def migrate_plans(plan_root: pathlib.Path, repo_root: pathlib.Path, remote_url: str | None,
+                  apply: bool = False) -> list[dict[str, str]]:
+    if not remote_url:
+        return []
+    ident = parse_remote_identity(remote_url)
+    identity = git_plan_identity(repo_root)
+    namespace = plan_namespace(plan_root, identity)
+    old_root = plan_root.joinpath(ident["host_dir"], *ident["owner_segments"], ident["repo"])
+    candidates: list[tuple[pathlib.Path, pathlib.Path, int | None]] = []
+    for source in sorted(old_root.glob("PR-*")):
+        match = re.fullmatch(r"PR-([1-9][0-9]*)", source.name)
+        if match and source.is_dir():
+            candidates.append((source, namespace / f"issue-{match[1]}", int(match[1])))
+    for source in sorted((old_root / "FASTLANE").glob("*.md")):
+        match = re.fullmatch(r"PR-([1-9][0-9]*)\.md", source.name)
+        candidates.append((source, namespace / "FASTLANE" / (f"issue-{match[1]}.md" if match else source.name), int(match[1]) if match else None))
+    for source in sorted((old_root / "RESEARCH").glob("*.md")):
+        candidates.append((source, namespace / "RESEARCH" / source.name, None))
+    for source in sorted(plan_root.glob(f"PR-{ident['repo']}-*")):
+        match = re.fullmatch(rf"PR-{re.escape(ident['repo'])}-([1-9][0-9]*)", source.name)
+        if match and source.is_dir():
+            candidates.append((source, namespace / f"issue-{match[1]}", int(match[1])))
+    for source in sorted((plan_root / "FASTLANE").glob(f"{ident['repo']}-*.md")):
+        match = re.fullmatch(rf"{re.escape(ident['repo'])}-([1-9][0-9]*)\.md", source.name)
+        if match:
+            candidates.append((source, namespace / "FASTLANE" / f"issue-{match[1]}.md", int(match[1])))
+
+    results = []
+    target_counts: dict[pathlib.Path, int] = {}
+    for _, target, _ in candidates:
+        target_counts[target] = target_counts.get(target, 0) + 1
+    for source, target, number in candidates:
+        meta = source / "README.md" if source.is_dir() else source
+        action = "move"
+        source_parts = [source] + [plan_root / part for part in source.relative_to(plan_root).parents]
+        target_parts = [target] + [plan_root / part for part in target.relative_to(plan_root).parents]
+        if any(path.is_symlink() for path in [meta, *source_parts, *target_parts]):
+            action = "symlink-refused"
+        elif target_counts[target] > 1:
+            action = "target-collision"
+        elif os.path.lexists(target):
+            action = "target-exists"
+        else:
+            recorded_repo = _extract_header_field(meta, "Repo")
+            recorded_issue = _extract_header_field(meta, "Issue") or _extract_header_field(meta, "Source")
+            recorded_id = _extract_header_field(meta, "Repo-ID")
+            recorded_target = _extract_header_field(meta, "Target") if source.parent == old_root / "RESEARCH" else None
+            if not recorded_repo and recorded_target:
+                target_repo, separator, revision = recorded_target.rpartition("@")
+                if (not separator or not re.fullmatch(r"[0-9a-fA-F]{7,64}", revision)
+                        or target_repo.lower() != f"{ident['owner']}/{ident['repo']}"):
+                    action = "repo-mismatch"
+            elif not recorded_repo:
+                action = "missing-repo-header"
+            else:
+                try:
+                    if parse_remote_identity(recorded_repo)["canonical_id"] != ident["canonical_id"]:
+                        action = "repo-mismatch"
+                except ValueError:
+                    action = "repo-mismatch"
+            if action == "move" and recorded_id and recorded_id != identity["repo_id"]:
+                action = "identity-mismatch"
+            if action == "move" and number and not _legacy_issue_matches(recorded_issue, number, ident):
+                action = "issue-mismatch"
+        if action == "move" and apply:
+            try:
+                target.parent.mkdir(parents=True, exist_ok=True)
+                _rename_no_replace(source, target)
+                moved_meta = target / "README.md" if target.is_dir() else target
+                if not _extract_header_field(moved_meta, "Repo-ID"):
+                    content = moved_meta.read_bytes()
+                    fd, temporary = tempfile.mkstemp(dir=moved_meta.parent, prefix=".repo-id-")
+                    try:
+                        with os.fdopen(fd, "wb") as writer:
+                            writer.write(f"Repo-ID: {identity['repo_id']}\n".encode() + content)
+                        os.chmod(temporary, moved_meta.stat().st_mode & 0o777)
+                        os.replace(temporary, moved_meta)
+                    finally:
+                        if os.path.exists(temporary):
+                            os.unlink(temporary)
+                action = "moved"
+            except OSError as exc:
+                action = f"failed: {exc.strerror or exc}"
+        results.append({"from": str(source), "to": str(target), "action": action})
+    return results
 
 
 def lint_upstream_text(text: str) -> list[str]:
@@ -771,8 +806,11 @@ def check_plan_dir(plan_dir: pathlib.Path, repo_root: pathlib.Path | None = None
 
     if readme.is_file():
         head = "\n".join(readme_text.splitlines()[:10])
-        if "Repo:" not in head:
-            errors.append("README.md missing 'Repo:' header")
+        repo_id = _extract_header_field(readme, "Repo-ID")
+        if "Repo:" not in head and "Repo-ID:" not in head:
+            errors.append("README.md missing 'Repo:' or 'Repo-ID:' header")
+        if repo_id is not None and not re.fullmatch(r"[0-9a-f]{40}", repo_id):
+            errors.append("README.md has invalid 'Repo-ID:' header")
         if "Issue:" not in head:
             errors.append("README.md missing 'Issue:' header")
 
@@ -1023,7 +1061,7 @@ def main(argv: list[str] | None = None) -> int:
     p_lint = sub.add_parser("lint-upstream", help="Check an issue/PR/review body for local-only leaks")
     p_lint.add_argument("file", type=pathlib.Path)
 
-    p_plan = sub.add_parser("check-plan", help="Validate a PR-<key>/ plan directory")
+    p_plan = sub.add_parser("check-plan", help="Validate a plan directory")
     p_plan.add_argument("plan_dir", type=pathlib.Path)
     p_plan.add_argument(
         "--repo-root",
@@ -1045,30 +1083,58 @@ def main(argv: list[str] | None = None) -> int:
     p_res.add_argument("--lane", choices=["plan", "fastlane", "research"], default="plan")
     p_res.add_argument("--slug", help="Kebab-case slug for free-text fast-lane tasks or research reports")
     p_res.add_argument("--plan-root", type=pathlib.Path, help="Override <plan-root>")
+    p_res.add_argument("--repo-root", type=pathlib.Path, default=pathlib.Path.cwd(), help="Checkout directory")
+    p_res.add_argument("--new-identity", action="store_true", help="Start a fresh repository namespace")
     p_res.add_argument("--no-legacy", action="store_true", help="Disable read-only legacy flat plan discovery")
 
+    p_migrate = sub.add_parser("migrate-plans", help="Preview or move previous-layout plans")
+    p_migrate.add_argument("--repo-root", type=pathlib.Path, default=pathlib.Path.cwd())
+    p_migrate.add_argument("--plan-root", type=pathlib.Path)
+    p_migrate.add_argument("--remote")
+    p_migrate.add_argument("--apply", action="store_true")
+
     args = parser.parse_args(argv)
+
+    if args.cmd == "migrate-plans":
+        try:
+            remote = args.remote
+            if remote is None:
+                result = subprocess.run(["git", "-C", str(args.repo_root), "remote", "get-url", "origin"], capture_output=True, text=True, timeout=30)
+                remote = result.stdout.strip() if result.returncode == 0 else None
+            items = migrate_plans(args.plan_root or resolve_plan_root(), args.repo_root, remote, args.apply)
+            print(json.dumps(items, indent=2))
+            return int(args.apply and any(item["action"] != "moved" for item in items))
+        except (ValueError, OSError, subprocess.TimeoutExpired) as exc:
+            print(f"ERROR: {exc}", file=sys.stderr)
+            return 1
 
     if args.cmd == "resolve-plan":
         try:
             root = args.plan_root or resolve_plan_root()
+            remote = args.remote
+            if remote is None:
+                try:
+                    result = subprocess.run(["git", "-C", str(args.repo_root), "remote", "get-url", "origin"], capture_output=True, text=True, timeout=30)
+                    remote = result.stdout.strip() if result.returncode == 0 else None
+                except (FileNotFoundError, subprocess.TimeoutExpired):
+                    remote = None
             if args.lane == "research" and args.branch is not None:
                 raise ValueError("--branch is unavailable with --lane research")
             if args.branch and not args.issue and not args.slug:
-                if not args.remote:
-                    raise ValueError("Branch-based plan resolution requires --remote")
-                ident = parse_remote_identity(args.remote)
-                found = discover_plan_by_branch(root, args.branch, args.remote)
+                ident = git_plan_identity(args.repo_root)
+                if remote:
+                    ident.update(parse_remote_identity(remote))
+                found = discover_plan_by_branch(root, args.branch, remote, args.repo_root, args.new_identity)
                 if found is None:
                     raise ValueError(
-                        f"No plan directory matches branch {args.branch!r} for {ident['canonical_id']}"
+                        f"No plan directory matches branch {args.branch!r}"
                     )
-                repo_root = root.joinpath(ident["host_dir"], *ident["owner_segments"], ident["repo"])
+                repo_root = plan_namespace(root, ident, args.new_identity)
                 try:
                     found.resolve().relative_to(repo_root.resolve())
                     source = "canonical"
                 except ValueError:
-                    source = "legacy"
+                    source = "legacy-namespaced" if remote and found.parent.name == ident.get("repo") else "legacy"
                 res = {
                     "kind": "branch",
                     "lane": "plan",
@@ -1082,10 +1148,12 @@ def main(argv: list[str] | None = None) -> int:
             res = resolve_plan_path(
                 root,
                 issue_ref=args.issue,
-                remote_url=args.remote,
+                remote_url=remote,
                 lane=args.lane,
                 free_text_slug=args.slug,
                 discover_legacy=not args.no_legacy,
+                repo_root=args.repo_root,
+                new_identity=args.new_identity,
             )
             print(json.dumps(res, indent=2))
             return 0

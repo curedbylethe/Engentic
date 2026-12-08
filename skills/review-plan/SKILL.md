@@ -4,7 +4,7 @@ description: >
   Audit the implementation of a plan on the current branch: correctness,
   safety, scale, tests, leftover code, and every acceptance criterion with
   evidence. Writes REVIEW-<head-sha>.md beside the plan files in
-  <plan-root>/<host>/<owner>/<repo>/PR-<N>/ (or matching legacy plan), then
+  <plan-root>/<name>-<root12>/issue-<N>/ (or matching legacy plan), then
   posts a standalone review comment if the branch has an open pull request.
   Takes an optional issue reference (#123 or
   legacy CUR-42) and pull request; infers both from the branch. Reads code;
@@ -46,8 +46,8 @@ The verification surface this review judges against is whatever the repository d
 
 ## Step 1 — Resolve the plan
 
-- Reference given → resolve the canonical namespaced plan directory (or matching legacy flat plan) via `WORKFLOW.md` section 3 (`scripts/validate-workflow.py resolve-plan --remote "$(git remote get-url origin)" --issue "<ref>"`). For forge references, verify `matches_remote` is `true` and the plan's `Repo:` matches the current checkout's `origin` remote before reviewing; on mismatch, stop and ask. If the plan directory does not exist, stop and tell the user to run `/plan-from-issue` first.
-- No reference → determine the target branch: `git branch --show-current`, or when `HEAD` is detached (e.g. a revision-pinned review worktree), the explicit `branch <name>` from the prompt/dispatch context (else the head branch of an explicit PR argument via `WORKFLOW.md` section 2). Resolve the plan directory via `scripts/validate-workflow.py resolve-plan --remote "$(git remote get-url origin)" --branch <branch>` (matching each plan directory's `BRANCH` file under the canonical repository namespace and matching legacy flat plans, requiring `Repo:` to normalize to the exact same canonical identity as `origin`). Exactly one match: use it. Zero, several, or detached `HEAD` with no issue, no branch, and no PR: list the plan directories and ask.
+- Reference given → resolve the canonical namespaced plan directory (or matching legacy flat plan) via `WORKFLOW.md` section 3 (`scripts/validate-workflow.py resolve-plan --issue "<ref>"`). For forge references, verify `matches_remote` is not `false` and the plan `Repo-ID` matches `identity.repo_id` before reviewing; on mismatch, stop and ask. If the plan directory does not exist, stop and tell the user to run `/plan-from-issue` first.
+- No reference → determine the target branch: `git branch --show-current`, or when `HEAD` is detached (e.g. a revision-pinned review worktree), the explicit `branch <name>` from the prompt/dispatch context (else the head branch of an explicit PR argument via `WORKFLOW.md` section 2). Resolve the plan directory via `scripts/validate-workflow.py resolve-plan --branch <branch>` (matching each plan directory's `BRANCH` file under the canonical repository namespace and matching legacy flat plans, requiring `Repo-ID` to match `identity.repo_id`). Exactly one match: use it. Zero, several, or detached `HEAD` with no issue, no branch, and no PR: list the plan directories and ask.
 - Target checkout check:
   - On an attached branch: if the plan records a different `BRANCH`, stop and ask — the implementation may live elsewhere.
   - On a detached `HEAD` (revision-pinned worktree): do not stop merely because `git branch --show-current` is empty. Verify that `HEAD` equals any requested pinned `commit <full-sha>` and is reachable from the plan's recorded branch or PR head (`git merge-base --is-ancestor HEAD <branch-or-pr-head>`); if `HEAD` does not match the requested commit or is unrelated to the plan's branch/PR, stop and ask.

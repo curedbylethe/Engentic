@@ -4,7 +4,7 @@ description: >
   Plan and implement a small task in one pass: a forge issue (#123), a legacy
   Linear key (CUR-231), or free text that fits one pull request and a bounded
   scope. Records the assumed scope under
-  <plan-root>/<host>/<owner>/<repo>/FASTLANE/ (or legacy FASTLANE/ for Linear
+  <plan-root>/<name>-<root12>/FASTLANE/ (or legacy FASTLANE/ for Linear
   and matching existing notes), does
   the work, runs the repository's gate, commits, and opens the pull request.
   Stops and hands off to plan-from-issue the moment the work grows past the
@@ -35,7 +35,7 @@ Do the orientation in `WORKFLOW.md` section 5: the rules file, `README.md`, the 
 
 Resolve the canonical plan and fast-lane paths for the current repository via `WORKFLOW.md` sections 0 and 3 (`scripts/validate-workflow.py resolve-plan`).
 
-If a plan directory exists for the issue (canonical `<plan-root>/<host>/<owner>/<repo>/PR-<N>/`, matching legacy flat plan, or `PR-<LINEAR-KEY>/`), stop: it already has a full plan or a finished attempt. Use `/implement-from-plan` instead.
+If a plan directory exists for the issue (canonical `<plan-root>/<name>-<root12>/issue-<N>/`, matching legacy flat plan, or `PR-<LINEAR-KEY>/`), stop: it already has a full plan or a finished attempt. Use `/implement-from-plan` instead.
 
 If the fast-lane scope note already exists for this task, read it, run the Step 1 open-pull-request check for a forge issue, and resume from the step it stopped at instead of rewriting it.
 
@@ -45,7 +45,7 @@ If the fast-lane scope note already exists for this task, read it, run the Step 
 - **Linear key** (legacy, `CUR-231`) — read it through the Linear tools. Record the same things.
 - **Free text** — use the user's words as given. Ask only if the goal is genuinely ambiguous. Otherwise state your reading in the scope note and proceed.
 
-Resolve the scope-note path via `WORKFLOW.md` section 3 (`scripts/validate-workflow.py resolve-plan --lane fastlane --remote "$(git remote get-url origin)"`): `PR-<N>.md` for a forge issue, `<kebab-slug>.md` for free text under `<plan-root>/<host>/<owner>/<repo>/FASTLANE/`, or `<LINEAR-KEY>.md` for legacy Linear. For forge issue references (`owner/repo#N` or URL), verify `matches_remote` is `true` (resolved issue repository matches the current checkout's `origin` remote) before planning or editing code; on mismatch, stop and ask.
+Resolve the scope-note path via `WORKFLOW.md` section 3 (`scripts/validate-workflow.py resolve-plan --lane fastlane`): `issue-<N>.md` for a forge issue, `<kebab-slug>.md` for free text under `<plan-root>/<name>-<root12>/FASTLANE/`, or `<LINEAR-KEY>.md` for legacy Linear. Stop if `matches_remote` is `false`. When resuming, compare `Repo-ID` with `identity.repo_id`.
 
 For a forge issue, search the open pull requests that reference it through the adapter (`WORKFLOW.md` section 2), and read their titles and bodies for the issue reference. Report every match and stop to ask before planning, editing, or branching. Free-text and legacy Linear tasks skip this check.
 
@@ -77,11 +77,12 @@ A gate line you judge acceptable anyway gets written in the scope note with the 
 
 ## Step 3 — Write the scope note
 
-One file, at the resolved fast-lane path (`<plan-root>/<host>/<owner>/<repo>/FASTLANE/<name>.md`, or matching legacy path per `WORKFLOW.md` section 3). Under a screen:
+One file, at the resolved fast-lane path (`<plan-root>/<name>-<root12>/FASTLANE/<name>.md`, or matching legacy path per `WORKFLOW.md` section 3). Under a screen:
 
 ```md
 # <task>
-Repo: <remote URL>
+Repo-ID: <40-hex identity>
+Repo: <origin URL | none>
 Source: <issue reference | user request>
 Assumed scope: <one paragraph — what changes, where>
 Files: <named list>

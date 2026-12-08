@@ -29,7 +29,7 @@ sequences existing skills.
 `check-plan --repo-root .`, `BRANCH`, `DEPENDENCIES.md`, `HANDOFF.md`,
 `DECISIONS.md`, `OPEN-QUESTIONS.md`, `REVIEW-*.md`, `git status`, `git log`.
 Resume at the matching phase; commits are not stage boundaries. Confirm
-`matches_remote` is true and the plan `Repo:` matches origin. Never silently
+plan `Repo-ID` matches the resolver and `matches_remote` is not false. Never silently
 overwrite a plan, rebase a diverged branch, or reset a dirty tree.
 
 **Step 1 — Triage and reuse.** Judge the five signals in `WORKFLOW.md` §8. If
@@ -42,7 +42,7 @@ always stops and asks.
 
 **Step 2 — Research and trade-offs.** Trigger `/research-feature` only on
 external uncertainty, unfamiliar mechanisms, or a build-versus-reuse choice;
-reuse `RESEARCH/` and `PR-<N>/RESEARCH.md` first. A report saves by default
+reuse `RESEARCH/` and `issue-<N>/RESEARCH.md` first. A report saves by default
 when it ends in a recommendation or issue candidates. Apply the Consequential
 Trade-Off Approval Gate in `WORKFLOW.md` §8 before planning or implementing,
 record approved choices and rejected alternatives in `DECISIONS.md`, and do not

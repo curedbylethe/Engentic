@@ -22,6 +22,153 @@ vw = _load("validate_workflow", "scripts/validate-workflow.py")
 
 
 class TestGitPlanIdentity(unittest.TestCase):
+    def test_migrate_plans_preview_apply_and_collision(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = pathlib.Path(temp)
+            repo = root / "checkout"
+            repo.mkdir()
+            subprocess.run(["git", "init", "-q", str(repo)], check=True)
+            subprocess.run(["git", "-C", str(repo), "-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "--allow-empty", "-qm", "first"], check=True)
+            plans = root / "plans"
+            old = plans / "github.com" / "o" / "r" / "PR-3"
+            old.mkdir(parents=True)
+            (old / "README.md").write_text("Repo: git@github.com:o/r.git\nIssue: o/r#3\n")
+            remote = "git@github.com:o/r.git"
+            preview = vw.migrate_plans(plans, repo, remote)
+            self.assertEqual(preview[0]["action"], "move")
+            self.assertTrue(old.is_dir())
+            target = pathlib.Path(preview[0]["to"])
+            target.mkdir(parents=True)
+            self.assertEqual(vw.migrate_plans(plans, repo, remote, apply=True)[0]["action"], "target-exists")
+            self.assertTrue(old.is_dir())
+            target.rmdir()
+            self.assertEqual(vw.migrate_plans(plans, repo, remote, apply=True)[0]["action"], "moved")
+            self.assertFalse(old.exists())
+            self.assertIn("Repo-ID: ", (target / "README.md").read_text())
+            self.assertEqual(vw.migrate_plans(plans, repo, remote, apply=True), [])
+
+    def test_migration_refuses_symlinked_destination_parent(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = pathlib.Path(temp)
+            repo = root / "checkout"
+            repo.mkdir()
+            subprocess.run(["git", "init", "-q", str(repo)], check=True)
+            subprocess.run(["git", "-C", str(repo), "-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "--allow-empty", "-qm", "first"], check=True)
+            plans = root / "plans"
+            source = plans / "github.com" / "o" / "r" / "PR-3"
+            source.mkdir(parents=True)
+            (source / "README.md").write_text("Repo: git@github.com:o/r.git\nIssue: #3\n")
+            identity = vw.git_plan_identity(repo)
+            outside = root / "outside"
+            outside.mkdir()
+            (plans / f"{identity['name']}-{identity['root12']}").symlink_to(outside, target_is_directory=True)
+            result = vw.migrate_plans(plans, repo, "git@github.com:o/r.git", apply=True)
+            self.assertNotEqual(result[0]["action"], "moved")
+            self.assertTrue(source.is_dir())
+            self.assertEqual(list(outside.iterdir()), [])
+
+    def test_atomic_rename_refuses_existing_empty_directory(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = pathlib.Path(temp)
+            source, target = root / "source", root / "target"
+            source.mkdir()
+            target.mkdir()
+            with self.assertRaises(OSError):
+                vw._rename_no_replace(source, target)
+            self.assertTrue(source.is_dir())
+            self.assertTrue(target.is_dir())
+
+    def test_migration_preview_refuses_duplicate_targets(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = pathlib.Path(temp)
+            repo = root / "checkout"
+            repo.mkdir()
+            subprocess.run(["git", "init", "-q", str(repo)], check=True)
+            subprocess.run(["git", "-C", str(repo), "-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "--allow-empty", "-qm", "first"], check=True)
+            plans = root / "plans"
+            for path in (plans / "github.com" / "o" / "r" / "PR-3", plans / "PR-r-3"):
+                path.mkdir(parents=True)
+                (path / "README.md").write_text("Repo: git@github.com:o/r.git\nIssue: #3\n")
+            actions = [item["action"] for item in vw.migrate_plans(plans, repo, "git@github.com:o/r.git")]
+            self.assertEqual(actions, ["target-collision", "target-collision"])
+
+    def test_migration_uses_research_target_header(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = pathlib.Path(temp)
+            repo = root / "checkout"
+            repo.mkdir()
+            subprocess.run(["git", "init", "-q", str(repo)], check=True)
+            subprocess.run(["git", "-C", str(repo), "-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "--allow-empty", "-qm", "first"], check=True)
+            plans = root / "plans"
+            reports = plans / "github.com" / "o" / "r" / "RESEARCH"
+            reports.mkdir(parents=True)
+            (reports / "good.md").write_text("Target: o/r@" + "a" * 40 + "\n")
+            (reports / "foreign.md").write_text("Target: other/r@" + "a" * 40 + "\n")
+            result = vw.migrate_plans(plans, repo, "git@github.com:o/r.git", apply=True)
+            self.assertEqual([x["action"] for x in result], ["repo-mismatch", "moved"])
+            self.assertTrue((reports / "foreign.md").exists())
+            self.assertFalse((reports / "good.md").exists())
+
+    def test_namespace_reuses_suffix_and_detects_changed_history(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = pathlib.Path(temp)
+            identity = {"name": "current", "root12": "a" * 12, "repo_id": "a" * 40, "source": "git"}
+            existing = root / ("oldname-" + "a" * 12)
+            existing.mkdir()
+            self.assertEqual(vw.plan_namespace(root, identity), existing)
+            existing.rmdir()
+            (root / ("current-" + "b" * 12)).mkdir()
+            with self.assertRaisesRegex(ValueError, "history|History"):
+                vw.plan_namespace(root, identity)
+            self.assertEqual(vw.plan_namespace(root, identity, new_identity=True), root / ("current-" + "a" * 12))
+            self.assertEqual(vw.plan_namespace(root, identity | {"source": "pinned"}), root / ("current-" + "a" * 12))
+
+    def test_legacy_namespaced_discovery_is_read_only(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = pathlib.Path(temp)
+            old = root / "github.com" / "o" / "r" / "PR-7"
+            old.mkdir(parents=True)
+            (old / "README.md").write_text("Repo: git@github.com:o/r.git\nIssue: o/r#7\n")
+            before = list(root.rglob("*"))
+            result = vw.resolve_plan_path(root, issue_ref="#7", remote_url="git@github.com:o/r.git")
+            self.assertEqual(result["source"], "legacy-namespaced")
+            self.assertEqual(result["path"], str(old))
+            self.assertEqual(list(root.rglob("*")), before)
+
+    def test_check_plan_accepts_identity_without_remote_header(self):
+        with tempfile.TemporaryDirectory() as temp:
+            plan = _write_plan(pathlib.Path(temp), _stage_text("- a", "Context", "- c\n"))
+            (plan / "README.md").write_text("Repo-ID: " + "a" * 40 + "\nIssue: #1\nGaps: none\nOpen questions: none\n")
+            self.assertFalse(any("header" in error for error in vw.check_plan_dir(plan)))
+            (plan / "README.md").write_text("Repo-ID: bad\nIssue: #1\nGaps: none\nOpen questions: none\n")
+            self.assertTrue(any("invalid 'Repo-ID:'" in error for error in vw.check_plan_dir(plan)))
+
+    def test_plan_paths_without_remote(self):
+        with tempfile.TemporaryDirectory() as temp:
+            repo = pathlib.Path(temp) / "repo"
+            repo.mkdir()
+            subprocess.run(["git", "init", "-q", str(repo)], check=True)
+            subprocess.run(["git", "-C", str(repo), "-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "--allow-empty", "-qm", "first"], check=True)
+            plans = pathlib.Path(temp) / "plans"
+            result = vw.resolve_plan_path(plans, issue_ref="#5", repo_root=repo)
+            self.assertEqual(pathlib.Path(result["path"]).name, "issue-5")
+            self.assertEqual(result["issue_header"], "#5")
+            self.assertEqual(pathlib.Path(vw.resolve_plan_path(plans, lane="plan", free_text_slug="idea", repo_root=repo)["path"]).name, "idea")
+            self.assertEqual(pathlib.Path(vw.resolve_plan_path(plans, lane="fastlane", issue_ref="#5", repo_root=repo)["path"]).name, "issue-5.md")
+            self.assertEqual(pathlib.Path(vw.resolve_plan_path(plans, lane="research", free_text_slug="idea", repo_root=repo)["path"]).name, "idea.md")
+            plan = pathlib.Path(result["path"])
+            plan.mkdir(parents=True)
+            (plan / "README.md").write_text(f"Repo-ID: {result['identity']['repo_id']}\nIssue: upstream/repo#5\n")
+            (plan / "BRANCH").write_text("feature/test\n")
+            self.assertEqual(vw.discover_plan_by_branch(plans, "feature/test", None, repo), plan)
+            with self.assertRaisesRegex(ValueError, "--slug"):
+                vw.resolve_plan_path(plans, issue_ref="#5", remote_url="git@github.com:fork/repo.git", repo_root=repo)
+            with self.assertRaisesRegex(ValueError, "--slug"):
+                vw.discover_plan_by_branch(plans, "feature/test", "git@github.com:fork/repo.git", repo)
+            self.assertEqual(vw.resolve_plan_path(plans, issue_ref="#5", remote_url="git@github.com:upstream/repo.git", repo_root=repo)["path"], str(plan))
+            with self.assertRaises(ValueError):
+                vw.resolve_plan_path(plans, lane="plan", free_text_slug="issue-5", repo_root=repo)
+
     def test_clone_worktree_move_and_shallow(self):
         with tempfile.TemporaryDirectory() as temp:
             root = pathlib.Path(temp)
@@ -490,9 +637,10 @@ class TestValidateWorkflow(unittest.TestCase):
             fork = vw.resolve_plan_path(root, issue_ref="#42", remote_url="https://github.com/another-owner/cmux.git")
             self.assertEqual(p1["path"], p2["path"])
             self.assertEqual(p1["path"], p3["path"])
-            self.assertNotEqual(p1["path"], fork["path"])
-            self.assertEqual(p1["path"], str(root / "github.com" / "curedbylethe" / "cmux" / "PR-42"))
-            self.assertEqual(fork["path"], str(root / "github.com" / "another-owner" / "cmux" / "PR-42"))
+            self.assertEqual(p1["path"], fork["path"])
+            self.assertNotEqual(p1["issue_header"], fork["issue_header"])
+            self.assertEqual(p1["path"], str(vw.plan_namespace(root, vw.git_plan_identity(REPO)) / "issue-42"))
+            self.assertEqual(fork["path"], str(vw.plan_namespace(root, vw.git_plan_identity(REPO)) / "issue-42"))
 
             # Custom forge host with non-default port and nested groups
             gitea = vw.resolve_plan_path(
@@ -502,7 +650,7 @@ class TestValidateWorkflow(unittest.TestCase):
             )
             self.assertEqual(
                 gitea["path"],
-                str(root / "git.corp.example_3000" / "team" / "sub" / "cmux" / "PR-7"),
+                str(vw.plan_namespace(root, vw.git_plan_identity(REPO)) / "issue-7"),
             )
 
             # Fast-lane free text and legacy Linear key
@@ -512,7 +660,7 @@ class TestValidateWorkflow(unittest.TestCase):
                 lane="fastlane",
                 free_text_slug="fix-parser",
             )
-            self.assertEqual(fl["path"], str(root / "github.com" / "curedbylethe" / "cmux" / "FASTLANE" / "fix-parser.md"))
+            self.assertEqual(fl["path"], str(vw.plan_namespace(root, vw.git_plan_identity(REPO)) / "FASTLANE" / "fix-parser.md"))
             lin = vw.resolve_plan_path(root, issue_ref="CUR-42")
             self.assertEqual(lin["path"], str(root / "PR-CUR-42"))
 
@@ -527,7 +675,7 @@ class TestValidateWorkflow(unittest.TestCase):
 
             result = vw.resolve_plan_path(root, lane="research", **options)
 
-            expected = root / "github.com" / "curedbylethe" / "cmux" / "RESEARCH" / "retry-policy.md"
+            expected = vw.plan_namespace(root, vw.git_plan_identity(REPO)) / "RESEARCH" / "retry-policy.md"
             self.assertEqual(result["path"], str(expected))
             self.assertEqual(result["canonical_path"], str(expected))
             self.assertEqual(result["kind"], "forge-research")
@@ -540,14 +688,13 @@ class TestValidateWorkflow(unittest.TestCase):
                 {"free_text_slug": "../x"},
                 {"free_text_slug": "Retry-policy"},
                 {"free_text_slug": None},
-                {"remote_url": None},
                 {"remote_url": "not-a-remote"},
             ):
                 with self.subTest(overrides=overrides), self.assertRaises(ValueError):
                     vw.resolve_plan_path(root, lane="research", **(options | overrides))
             for issue_ref in ("#42", "CUR-42"):
                 with self.subTest(issue_ref=issue_ref), self.assertRaisesRegex(
-                    ValueError, r"Standalone research uses --lane research --slug.*PR-<N>/RESEARCH\.md"
+                    ValueError, r"Standalone research uses --lane research --slug.*issue-<N>/RESEARCH\.md"
                 ):
                     vw.resolve_plan_path(root, issue_ref=issue_ref, lane="research", **options)
 
@@ -586,7 +733,7 @@ class TestValidateWorkflow(unittest.TestCase):
             matched = vw.resolve_plan_path(root, issue_ref="#42", remote_url="git@github.com:curedbylethe/cmux.git")
             self.assertEqual(matched["source"], "legacy")
             self.assertEqual(matched["path"], str(legacy))
-            self.assertEqual(matched["canonical_path"], str(root / "github.com" / "curedbylethe" / "cmux" / "PR-42"))
+            self.assertEqual(matched["canonical_path"], str(vw.plan_namespace(root, vw.git_plan_identity(REPO)) / "issue-42"))
 
             # Different fork hitting same legacy flat path fails with clear diagnostic
             with self.assertRaises(ValueError):
@@ -745,7 +892,7 @@ class TestValidateWorkflow(unittest.TestCase):
                 issue_ref="another-owner/cmux#42",
                 remote_url="git@github.com:curedbylethe/cmux.git",
             )
-            self.assertEqual(fork_ref["path"], str(root / "github.com" / "another-owner" / "cmux" / "PR-42"))
+            self.assertEqual(fork_ref["path"], str(vw.plan_namespace(root, vw.git_plan_identity(REPO)) / "issue-42"))
             self.assertEqual(fork_ref["identity"]["canonical_id"], "github.com/another-owner/cmux")
 
             # Nested subgroup qualified ref preserves subgroup path on custom forge host/port
@@ -756,7 +903,7 @@ class TestValidateWorkflow(unittest.TestCase):
             )
             self.assertEqual(
                 nested_ref["path"],
-                str(root / "git.corp.example_3000" / "team" / "sub" / "cmux" / "PR-7"),
+                str(vw.plan_namespace(root, vw.git_plan_identity(REPO)) / "issue-7"),
             )
 
             # Qualified ref without remote_url must fail because forge host is unknown
@@ -769,7 +916,7 @@ class TestValidateWorkflow(unittest.TestCase):
                 issue_ref="https://github.com/another-owner/cmux/issues/42",
                 remote_url="git@github.com:curedbylethe/cmux.git",
             )
-            self.assertEqual(url_cross["path"], str(root / "github.com" / "another-owner" / "cmux" / "PR-42"))
+            self.assertEqual(url_cross["path"], str(vw.plan_namespace(root, vw.git_plan_identity(REPO)) / "issue-42"))
             self.assertEqual(url_cross["identity"]["canonical_id"], "github.com/another-owner/cmux")
 
             # Full issue/PR URL resolves cleanly even without remote_url
@@ -780,7 +927,7 @@ class TestValidateWorkflow(unittest.TestCase):
             )
             self.assertEqual(
                 url_only["path"],
-                str(root / "git.corp.example_3000" / "team" / "sub" / "cmux" / "PR-9"),
+                str(vw.plan_namespace(root, vw.git_plan_identity(REPO)) / "issue-9"),
             )
             self.assertEqual(url_only["identity"]["canonical_id"], "git.corp.example_3000/team/sub/cmux")
 
@@ -835,7 +982,7 @@ class TestValidateWorkflow(unittest.TestCase):
                 remote_url="git@github.com:curedbylethe/cmux.git",
             )
             self.assertFalse(cross_fork["matches_remote"])
-            self.assertEqual(cross_fork["path"], str(root / "github.com" / "another-owner" / "cmux" / "PR-42"))
+            self.assertEqual(cross_fork["path"], str(vw.plan_namespace(root, vw.git_plan_identity(REPO)) / "issue-42"))
 
             cross_url = vw.resolve_plan_path(
                 root,
@@ -843,7 +990,7 @@ class TestValidateWorkflow(unittest.TestCase):
                 remote_url="git@github.com:curedbylethe/cmux.git",
             )
             self.assertFalse(cross_url["matches_remote"])
-            self.assertEqual(cross_url["path"], str(root / "github.com" / "another-owner" / "cmux" / "PR-42"))
+            self.assertEqual(cross_url["path"], str(vw.plan_namespace(root, vw.git_plan_identity(REPO)) / "issue-42"))
 
             url_no_remote = vw.resolve_plan_path(
                 root,
@@ -851,7 +998,7 @@ class TestValidateWorkflow(unittest.TestCase):
                 remote_url=None,
             )
             self.assertIsNone(url_no_remote["matches_remote"])
-            self.assertEqual(url_no_remote["path"], str(root / "github.com" / "another-owner" / "cmux" / "PR-42"))
+            self.assertEqual(url_no_remote["path"], str(vw.plan_namespace(root, vw.git_plan_identity(REPO)) / "issue-42"))
 
     def test_lifecycle_skills_require_checkout_repo_verification(self) -> None:
         required_skills = [
@@ -865,7 +1012,7 @@ class TestValidateWorkflow(unittest.TestCase):
         for skill in required_skills:
             text = (REPO / "skills" / skill / "SKILL.md").read_text(encoding="utf-8").lower()
             self.assertIn("matches_remote", text, f"{skill} must reference matches_remote checkout verification")
-            self.assertIn("origin", text, f"{skill} must verify against current checkout origin")
+            self.assertIn("repo-id", text, f"{skill} must verify the repository identity")
 
 
 class TestEngineerContract(unittest.TestCase):

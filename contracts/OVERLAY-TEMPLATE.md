@@ -38,3 +38,7 @@ Copy to `.agents/workflow.md` at the root of a repository and delete unused sect
 ## Outward actions
 
 - `<stricter push, comment, or release limits if needed>`
+
+## Identity
+
+- Repo-ID: <40-hex root commit, only for shallow, empty, or rewritten histories>

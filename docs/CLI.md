@@ -134,8 +134,12 @@ dry-run behavior belongs to `scripts/install.py`, not
 to the CLI. Every delegated script parses and validates its own arguments; the
 CLI adds no second interpretation of those flags.
 
-`validate` forwards all five operations verbatim: `lint-upstream`, `check-plan`,
-`check-skills`, `validate-artifact`, and `resolve-plan`.
+`validate` forwards six operations verbatim: `lint-upstream`, `check-plan`,
+`check-skills`, `validate-artifact`, `resolve-plan`, and `migrate-plans`.
+
+`resolve-plan` keys paths by the Git root commit and names issue plans `issue-<N>`. Use `--repo-root` to select a checkout, `--slug` for a plan without an issue, and `--new-identity` to start a new namespace after a history change. `--remote` overrides the checkout's origin and is optional. Pin a 40-character `Repo-ID` under `## Identity` in `.agents/workflow.md` for empty, shallow, or rewritten histories. Previous remote-keyed plans are discovered read-only.
+
+`migrate-plans` previews moves as JSON. Pass `--apply` to move plans without replacing targets. Items with mismatched or missing headers, existing targets, or symlinks are refused. Unsupported atomic rename operations fail closed. To reverse a completed move, move the plan back manually.
 
 `check-plan` accepts an optional `--repo-root <checkout>`. With it, each stage
 file's cited repository paths are resolved under that directory and an

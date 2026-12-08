@@ -74,9 +74,10 @@ def verify_workspace(directory, plan_check=False):
         validator = [sys.executable, str(REPO_ROOT / "scripts/validate-workflow.py")]
         resolved = json.loads(subprocess.check_output(
             [*validator, "resolve-plan", "--plan-root", str(repo / score_routing.PLAN_DIR_NAME),
-             "--remote", ORIGIN, "--issue", "#1"], text=True, timeout=30,
+             "--remote", ORIGIN, "--repo-root", str(repo), "--issue", "#1"], text=True, timeout=30,
         ))
-        if not resolved["matches_remote"] or pathlib.Path(resolved["path"]) != repo / PLAN_REL:
+        if (not resolved["matches_remote"] or resolved["source"] != "legacy-namespaced"
+                or pathlib.Path(resolved["path"]) != repo / PLAN_REL):
             raise RuntimeError("synthetic origin does not select the seeded plan")
         subprocess.run([*validator, "check-plan", str(repo / PLAN_REL)], check=True,
                        stdout=subprocess.DEVNULL, timeout=30)
