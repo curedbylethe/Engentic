@@ -110,6 +110,13 @@ class TestResearchContract(unittest.TestCase):
         )
         self.assertIn("`Research: <slug>`", plan_from_issue)
 
+        plan_format = (REPO / "contracts/PLAN-FORMAT.md").read_text(encoding="utf-8")
+        self.assertIn("Standalone research reports live", plan_format)
+        self.assertIn(
+            "issue-specific research done during targeted investigation", plan_format
+        )
+        self.assertNotIn("saved by `research-feature`", plan_format)
+
         combined = " ".join(
             (REPO / path).read_text(encoding="utf-8")
             for path in ("skills/research-feature/SKILL.md", "contracts/SOURCE-RESEARCH.md")
@@ -489,7 +496,9 @@ class TestValidateWorkflow(unittest.TestCase):
                 with self.subTest(overrides=overrides), self.assertRaises(ValueError):
                     vw.resolve_plan_path(root, lane="research", **(options | overrides))
             for issue_ref in ("#42", "CUR-42"):
-                with self.subTest(issue_ref=issue_ref), self.assertRaisesRegex(ValueError, r"PR-<N>/RESEARCH\.md"):
+                with self.subTest(issue_ref=issue_ref), self.assertRaisesRegex(
+                    ValueError, r"Standalone research uses --lane research --slug.*PR-<N>/RESEARCH\.md"
+                ):
                     vw.resolve_plan_path(root, issue_ref=issue_ref, lane="research", **options)
 
     def test_plan_identity_rejects_malformed_and_traversal_inputs(self) -> None:

@@ -293,7 +293,10 @@ def resolve_plan_path(
     if lane not in {"plan", "fastlane", "research"}:
         raise ValueError(f"Unsupported lane {lane!r}; expected 'plan', 'fastlane', or 'research'")
     if lane == "research" and issue_ref is not None:
-        raise ValueError("Issue-specific research belongs in PR-<N>/RESEARCH.md; omit --lane research")
+        raise ValueError(
+            "Standalone research uses --lane research --slug <slug> without --issue; "
+            "planning-local research belongs in PR-<N>/RESEARCH.md"
+        )
 
     if issue_ref and LINEAR_KEY_RE.fullmatch(issue_ref.strip()):
         key = issue_ref.strip()
