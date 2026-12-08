@@ -4,6 +4,7 @@
 
 ### Added
 
+- Run the one-way-door guard as `agent-kit hook one-way-door` in the unreleased Go CLI. It matches the Python guard's decisions, including Python's Unicode whitespace and word rules.
 - Run all six workflow validator commands directly in the unreleased Go CLI. Plan resolution retains existing namespaces, and migration previews by default and refuses to replace an existing target.
 
 ### Fixed

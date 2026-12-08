@@ -12,7 +12,7 @@ import (
 	agentkit "github.com/curedbylethe/agent-kit"
 )
 
-var commands = []string{"install", "uninstall", "rollback", "doctor", "audit", "validate", "init"}
+var commands = []string{"install", "uninstall", "rollback", "doctor", "audit", "validate", "init", "hook"}
 
 func main() {
 	os.Exit(run(os.Args[1:], os.Stdout, os.Stderr))
@@ -48,6 +48,9 @@ func run(args []string, stdout, stderr io.Writer) int {
 	}
 	if command == "validate" {
 		return runValidate(flags.Args()[1:], stdout, stderr)
+	}
+	if command == "hook" {
+		return runHook(flags.Args()[1:], stdout, stderr)
 	}
 	fmt.Fprintf(stderr, "agent-kit: %s is not implemented in the Go scaffold\n", command)
 	return 1
