@@ -37,7 +37,7 @@ Resolve the canonical plan and fast-lane paths for the current repository via `W
 
 If a plan directory exists for the issue (canonical `<plan-root>/<host>/<owner>/<repo>/PR-<N>/`, matching legacy flat plan, or `PR-<LINEAR-KEY>/`), stop: it already has a full plan or a finished attempt. Use `/implement-from-plan` instead.
 
-If the fast-lane scope note already exists for this task, read it and resume from the step it stopped at instead of rewriting it.
+If the fast-lane scope note already exists for this task, read it, run the Step 1 open-pull-request check for a forge issue, and resume from the step it stopped at instead of rewriting it.
 
 ## Step 1 — Resolve the task
 
