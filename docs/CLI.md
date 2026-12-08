@@ -76,6 +76,14 @@ symlink text, and ownership. If apply reports
 `retained_migration_directories`, inspect those staged originals before removing
 them. After interruption, use the backup timestamp to roll back.
 
+## Newer ownership manifest
+
+The installer reports the manifest version and the version supported by the
+current checkout when the manifest is newer. Use a checkout that supports the
+manifest version before applying, uninstalling, or rolling back. Rollback
+checks the ownership file and the saved ownership copy, including when
+`--force` is set.
+
 ## Moved-checkout diagnostic and recovery
 
 `doctor` compares the repo root recorded in the ownership manifest with the

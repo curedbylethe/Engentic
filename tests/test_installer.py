@@ -38,6 +38,65 @@ def _run_installer(*args: str) -> subprocess.CompletedProcess[str]:
 
 
 class TestInstaller(unittest.TestCase):
+    def test_ownership_manifest_version_compatibility(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            path = pathlib.Path(td) / "ownership.json"
+            supported = sa.OWNERSHIP_SCHEMA_VERSION
+            for fields, expected in (({"version": supported}, supported),
+                                     ({"version": supported - 1}, supported - 1),
+                                     ({}, supported)):
+                with self.subTest(fields=fields):
+                    path.write_text(json.dumps(fields))
+                    self.assertEqual(sa.load_ownership_manifest(path), {
+                        "version": expected, "managed_files": {}, "managed_symlinks": {},
+                    })
+            path.write_text(json.dumps({"version": supported + 1}))
+            with self.assertRaisesRegex(ValueError, rf"version {supported + 1}.*version {supported}"):
+                sa.load_ownership_manifest(path)
+
+    def test_newer_ownership_manifest_blocks_installer_mutations(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            home = pathlib.Path(td)
+            backups = home / ".agents/backups"
+            ownership = home / "custom-ownership.json"
+            ownership.write_text("{}")
+            install = inst.apply_install(home, backups, only=["codex"], ownership_path=ownership)
+            rule = home / ".codex/AGENTS.md"
+            skill = home / ".agents/skills/quick-task"
+            backup = pathlib.Path(install["manifest_path"])
+            compatible = ownership.read_bytes()
+            data = json.loads(ownership.read_bytes())
+            data["version"] = sa.OWNERSHIP_SCHEMA_VERSION + 1
+            ownership.write_text(json.dumps(data))
+            before = (ownership.read_bytes(), rule.read_bytes(), os.readlink(skill),
+                      backup.read_bytes(), sorted(backups.iterdir()))
+            for args in (("--apply",), ("--uninstall",),
+                         ("--rollback", install["timestamp"], "--force")):
+                with self.subTest(args=args):
+                    result = _run_installer("--home", str(home), "--only", "codex",
+                                            "--ownership-file", str(ownership), *args)
+                    self.assertEqual(result.returncode, 1, result.stdout)
+                    self.assertIn(f"version {data['version']}", result.stderr)
+                    self.assertIn(f"version {sa.OWNERSHIP_SCHEMA_VERSION}", result.stderr)
+                    self.assertIn("Use a newer agent-kit checkout", result.stderr)
+                    self.assertEqual((ownership.read_bytes(), rule.read_bytes(), os.readlink(skill),
+                                      backup.read_bytes(), sorted(backups.iterdir())), before)
+
+            ownership.write_bytes(compatible)
+            transaction = json.loads(backup.read_bytes())
+            record = transaction["ownership_backup"]
+            saved = pathlib.Path(record["backup_file"])
+            newer = json.dumps(data).encode()
+            saved.write_bytes(newer)
+            record["sha256_before"] = sa._sha256_bytes(newer)
+            backup.write_text(json.dumps(transaction))
+            before = (ownership.read_bytes(), rule.read_bytes(), os.readlink(skill),
+                      backup.read_bytes(), sorted(backups.iterdir()))
+            with self.assertRaisesRegex(ValueError, "Use a newer agent-kit checkout"):
+                sa.rollback_sync(backups, install["timestamp"], force=True)
+            self.assertEqual((ownership.read_bytes(), rule.read_bytes(), os.readlink(skill),
+                              backup.read_bytes(), sorted(backups.iterdir())), before)
+
     def test_in_place_upgrade_recovery_restores_rules_and_linked_assets(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             root = pathlib.Path(td)

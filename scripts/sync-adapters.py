@@ -497,6 +497,10 @@ def build_unified_diff(target: pathlib.Path, before: str, after: str, full_diff:
     return "".join(lines)
 
 
+class NewerOwnershipManifestError(ValueError):
+    """The ownership manifest requires a newer agent-kit checkout."""
+
+
 def load_ownership_manifest(path: pathlib.Path) -> dict[str, Any]:
     if not path.is_file():
         return {
@@ -508,7 +512,12 @@ def load_ownership_manifest(path: pathlib.Path) -> dict[str, Any]:
     data = json.loads(path.read_text(encoding="utf-8"))
     if not isinstance(data, dict):
         raise ValueError(f"Invalid ownership manifest (expected JSON object): {path}")
-    data.setdefault("version", OWNERSHIP_SCHEMA_VERSION)
+    version = data.setdefault("version", OWNERSHIP_SCHEMA_VERSION)
+    if isinstance(version, (int, float)) and version > OWNERSHIP_SCHEMA_VERSION:
+        raise NewerOwnershipManifestError(
+            f"Ownership manifest {path} uses version {version}, but this checkout supports "
+            f"version {OWNERSHIP_SCHEMA_VERSION}. Use a newer agent-kit checkout."
+        )
     data.setdefault("managed_files", {})
     data.setdefault("managed_symlinks", {})
     return data
@@ -783,8 +792,8 @@ def apply_sync(
     for item in staged_writes:
         _verify_unchanged_before_write(item["target"], item["existed"], item["expected_before_sha"])
 
-    ts, bdir, files_dir = _create_backup_dir(backup_root)
     ownership = load_ownership_manifest(own_path)
+    ts, bdir, files_dir = _create_backup_dir(backup_root)
 
     manifest: dict[str, Any] = {
         "timestamp": ts,
@@ -1025,8 +1034,8 @@ def apply_uninstall(
             "skipped_symlinks": plan["skipped_symlinks"],
         }
 
-    ts, bdir, files_dir = _create_backup_dir(backup_root)
     ownership = load_ownership_manifest(own_path)
+    ts, bdir, files_dir = _create_backup_dir(backup_root)
 
     manifest: dict[str, Any] = {
         "timestamp": ts,
@@ -1259,10 +1268,21 @@ def rollback_sync(
 
     # Preflight ownership backup integrity before mutating anything on disk
     own_bak = manifest.get("ownership_backup")
-    if isinstance(own_bak, dict) and own_bak.get("target") and own_bak.get("existed"):
-        own_bf = pathlib.Path(own_bak["backup_file"])
-        if not own_bf.is_file() or _sha256_file(own_bf) != own_bak.get("sha256_before"):
-            raise ValueError(f"Backup checksum mismatch for ownership backup {own_bf}")
+    if isinstance(own_bak, dict) and own_bak.get("target"):
+        ownership_paths = [pathlib.Path(own_bak["target"])]
+        if own_bak.get("existed"):
+            own_bf = pathlib.Path(own_bak["backup_file"])
+            if not own_bf.is_file() or _sha256_file(own_bf) != own_bak.get("sha256_before"):
+                raise ValueError(f"Backup checksum mismatch for ownership backup {own_bf}")
+            ownership_paths.append(own_bf)
+        for path in ownership_paths:
+            try:
+                load_ownership_manifest(path)
+            except NewerOwnershipManifestError:
+                raise
+            except ValueError:
+                # Rollback also repairs malformed ownership manifests.
+                pass
 
     directories_to_restore = []
     for rec in manifest.get("directories", []):
