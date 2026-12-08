@@ -19,13 +19,18 @@ func TestPrivateBackupAndRestore(t *testing.T) {
 	backupDir := filepath.Join(dir, "backup")
 	backup := filepath.Join(backupDir, "copy")
 	restored := filepath.Join(dir, "restored")
-	mode := fs.FileMode(0751) | fs.ModeSetgid | fs.ModeSetuid | fs.ModeSticky
+	requested := fs.FileMode(0751) | fs.ModeSetgid | fs.ModeSetuid | fs.ModeSticky
 	if err := os.WriteFile(src, []byte("private\x00data"), 0600); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.Chmod(src, mode); err != nil {
+	if err := os.Chmod(src, requested); err != nil {
 		t.Fatal(err)
 	}
+	info, err := os.Stat(src)
+	if err != nil {
+		t.Fatal(err)
+	}
+	mode := info.Mode() & permissionBits
 	// Umask is process-wide. Do not run this test in parallel.
 	old := syscall.Umask(0)
 	defer syscall.Umask(old)
@@ -59,6 +64,59 @@ func TestPrivateBackupAndRestore(t *testing.T) {
 		t.Errorf("creating existing backup file: %v", err)
 	}
 	assertContents(t, backup, "private\x00data")
+}
+
+func TestAtomicWriteDoesNotPublishWrongMode(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "file")
+	requested := fs.FileMode(0751) | fs.ModeSetgid | fs.ModeSetuid | fs.ModeSticky
+	if err := os.WriteFile(path, []byte("old"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(path, requested); err != nil {
+		t.Fatal(err)
+	}
+	info, err := os.Stat(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	err = AtomicWrite(path, []byte("new"), requested)
+	if info.Mode()&permissionBits != requested {
+		if err == nil {
+			t.Fatal("published despite filesystem stripping requested permission bits")
+		}
+		assertContents(t, path, "old")
+		return
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	assertContents(t, path, "new")
+	info, err = os.Stat(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if actual := info.Mode() & permissionBits; actual != requested {
+		t.Fatalf("published mode = %v, want %v", actual, requested)
+	}
+}
+
+func TestMkdirPrivateUnderSetgidParent(t *testing.T) {
+	parent := t.TempDir()
+	if err := os.Chmod(parent, 0700|fs.ModeSetgid); err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(parent, "backup")
+	if err := MkdirPrivate(path); err != nil {
+		t.Fatal(err)
+	}
+	info, err := os.Stat(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if actual := info.Mode() & permissionBits; actual != 0700 {
+		t.Fatalf("backup directory mode = %v, want 0700", actual)
+	}
 }
 
 func TestRefuseSymlinkEntries(t *testing.T) {
