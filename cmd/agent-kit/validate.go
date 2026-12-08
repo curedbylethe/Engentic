@@ -18,7 +18,7 @@ import (
 var validateCommands = []string{"lint-upstream", "check-plan", "check-skills", "validate-artifact", "resolve-plan", "migrate-plans"}
 var artifactKinds = []string{"handoff", "decisions", "aporia-proposal", "eval-fixture"}
 var validateLanes = []string{"plan", "fastlane", "research"}
-var negativeArgument = regexp.MustCompile(`^-(?:[0-9]+|[0-9]*\.[0-9]+)$`)
+var negativeArgument = regexp.MustCompile(`^-(?:\p{Nd}+|\p{Nd}*\.\p{Nd}+)$`)
 
 func runValidate(args []string, stdout, stderr io.Writer) int {
 	usage := "Usage: agent-kit validate {" + strings.Join(validateCommands, ",") + "} [arguments]"
@@ -60,14 +60,14 @@ func runValidate(args []string, stdout, stderr io.Writer) int {
 		}
 	}
 
-	positionals, err := parseValidateFlags(flags, args[1:])
+	required := len(strings.Fields(positionalUsage[command]))
+	positionals, err := parseValidateFlags(flags, args[1:], required)
 	if errors.Is(err, flag.ErrHelp) {
 		fmt.Fprintf(stdout, "Usage: agent-kit validate %s [options] %s\n", command, positionalUsage[command])
 		flags.SetOutput(stdout)
 		flags.PrintDefaults()
 		return 0
 	}
-	required := len(strings.Fields(positionalUsage[command]))
 	switch {
 	case err != nil:
 	case len(positionals) != required:
@@ -178,17 +178,20 @@ func runValidate(args []string, stdout, stderr io.Writer) int {
 	return 0
 }
 
-func parseValidateFlags(flags *flag.FlagSet, args []string) ([]string, error) {
+func parseValidateFlags(flags *flag.FlagSet, args []string, required int) ([]string, error) {
 	// flag stops at the first positional. Separate options together with their values.
 	var options, positionals []string
 	for len(args) > 0 {
 		arg := args[0]
 		args = args[1:]
 		if arg == "--" {
+			if required == 0 {
+				return nil, errors.New("unexpected argument --")
+			}
 			positionals = append(positionals, args...)
 			break
 		}
-		if !validateOptionToken(arg) {
+		if !validateOptionToken(flags, arg) {
 			positionals = append(positionals, arg)
 			continue
 		}
@@ -196,6 +199,12 @@ func parseValidateFlags(flags *flag.FlagSet, args []string) ([]string, error) {
 			return nil, fmt.Errorf("unknown option %q", arg)
 		}
 		name, _, attached := strings.Cut(strings.TrimPrefix(strings.TrimPrefix(arg, "-"), "-"), "=")
+		if arg == "-h" || strings.HasPrefix(arg, "--") && name != "" && strings.HasPrefix("help", name) {
+			if attached {
+				return nil, errors.New("option --help does not take a value")
+			}
+			return nil, flag.ErrHelp
+		}
 		option := flags.Lookup(name)
 		if option == nil && strings.HasPrefix(arg, "--") {
 			var matches []*flag.Flag
@@ -221,7 +230,7 @@ func parseValidateFlags(flags *flag.FlagSet, args []string) ([]string, error) {
 				return nil, fmt.Errorf("option --%s does not take a value", option.Name)
 			}
 		} else if !attached {
-			if len(args) == 0 || validateOptionToken(args[0]) {
+			if len(args) == 0 || validateOptionToken(flags, args[0]) {
 				return nil, fmt.Errorf("option --%s requires a value", option.Name)
 			}
 			options = append(options, args[0])
@@ -231,8 +240,24 @@ func parseValidateFlags(flags *flag.FlagSet, args []string) ([]string, error) {
 	return positionals, flags.Parse(options)
 }
 
-func validateOptionToken(arg string) bool {
-	return strings.HasPrefix(arg, "-") && arg != "-" && !negativeArgument.MatchString(arg)
+func validateOptionToken(flags *flag.FlagSet, arg string) bool {
+	if !strings.HasPrefix(arg, "-") || arg == "-" || negativeArgument.MatchString(arg) {
+		return false
+	}
+	if !strings.Contains(arg, " ") || strings.HasPrefix(arg, "-h") {
+		return true
+	}
+	// argparse accepts an unrecognized token with a literal space as an operand.
+	long, ok := strings.CutPrefix(arg, "--")
+	name, _, attached := strings.Cut(long, "=")
+	if !ok || !attached || name == "" {
+		return false
+	}
+	known := strings.HasPrefix("help", name)
+	flags.VisitAll(func(option *flag.Flag) {
+		known = known || strings.HasPrefix(option.Name, name)
+	})
+	return known
 }
 
 func readValidatorText(path string) (string, error) {

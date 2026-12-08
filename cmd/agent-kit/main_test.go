@@ -30,6 +30,9 @@ func TestDispatch(t *testing.T) {
 		{"nested unknown flag", []string{"validate", "check-plan", "plan", "--unknown"}, 2, ""},
 		{"missing option value", []string{"validate", "resolve-plan", "--issue", "#69", "--plan-root", "--new-identity"}, 2, ""},
 		{"option value before separator", []string{"validate", "check-plan", "--repo-root", "--", "plan"}, 2, ""},
+		{"abbreviated help", []string{"validate", "check-plan", "--hel"}, 0, "Usage:"},
+		{"help with attached value", []string{"validate", "check-plan", "--help=value"}, 2, ""},
+		{"help before malformed option", []string{"validate", "check-plan", "--help", "--repo-root"}, 0, "Usage:"},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			var stdout, stderr bytes.Buffer
@@ -56,12 +59,16 @@ func TestCheckPlanFlags(t *testing.T) {
 		{[]string{"--repo-root=/checkout", "plan"}, "plan", "/checkout"},
 		{[]string{"--repo-root=--", "plan"}, "plan", "--"},
 		{[]string{"--repo-root", "-1", "plan"}, "plan", "-1"},
+		{[]string{"--repo-root", "-٠.٥", "plan"}, "plan", "-٠.٥"},
+		{[]string{"-plan notes", "--repo-root", "-repo root"}, "-plan notes", "-repo root"},
+		{[]string{"plan", "--repo-root=-repo root"}, "plan", "-repo root"},
+		{[]string{"plan", "--repo=-repo root"}, "plan", "-repo root"},
 		{[]string{"--", "-plan"}, "-plan", ""},
 	} {
 		flags := flag.NewFlagSet("check-plan", flag.ContinueOnError)
 		flags.SetOutput(io.Discard)
 		root := flags.String("repo-root", "", "")
-		dirs, err := parseValidateFlags(flags, test.args)
+		dirs, err := parseValidateFlags(flags, test.args, 1)
 		if err != nil || len(dirs) != 1 || dirs[0] != test.dir || *root != test.root {
 			t.Errorf("parseValidateFlags(%q) = %q, %q, %v; want %q, %q, nil", test.args, dirs, *root, err, test.dir, test.root)
 		}
