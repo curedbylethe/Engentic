@@ -47,6 +47,21 @@ trap 'rm -rf "$TMP_HOME"' EXIT
 
 The installer smoke test runs the full lifecycle in an isolated temporary `HOME` and never touches your real configuration. CI runs the same steps (`.github/workflows/ci.yml`).
 
+Run these checks when changing the unreleased Go CLI or its embedded assets. Use Go 1.26.0 or later locally. CI runs the same checks with Go 1.27.4 on Linux and macOS.
+
+```sh
+go vet ./...
+go test -race ./...
+GO_BUILD_DIR="$(mktemp -d)"
+trap 'rm -rf "$GO_BUILD_DIR"' EXIT
+for target_os in darwin linux; do
+  for target_arch in amd64 arm64; do
+    CGO_ENABLED=0 GOOS="$target_os" GOARCH="$target_arch" go build -trimpath \
+      -o "$GO_BUILD_DIR/agent-kit-$target_os-$target_arch" ./cmd/agent-kit
+  done
+done
+```
+
 ## Proposing Changes and Workflow
 
 1. **Open an issue** describing the problem, root cause, and acceptance criteria (or comment on an existing issue).
