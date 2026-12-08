@@ -64,7 +64,7 @@ Record: reference, title, priority, description (the user story), acceptance cri
 
 ### Linked research reports
 
-Before planning, scan `Question:` and `Status:` headers in the repository namespace's `RESEARCH/` directory, then read reports whose `Issues:` line names this issue with a complete token scoped to the verified repository (`#N`, `owner/repo#N`, or an issue URL). Record each matching slug once, in stable order, as a `Research: <slug>` line in the plan `README.md`. A superseded report stays listed as provenance; its reuse checks decide which evidence applies. Reference reports; never copy them. The plan's own `RESEARCH.md` stays for research done during planning.
+Before planning, scan report headers (or `Issues:` lines) in the repository namespace's `RESEARCH/` directory, then read reports whose `Issues:` line names this issue with a complete token scoped to the verified repository (`#N`, `owner/repo#N`, or an issue URL). Record each matching slug once, in stable order, as a `Research: <slug>` line in the plan `README.md`. A superseded report stays listed as provenance; its reuse checks decide which evidence applies. Reference reports; never copy them. The plan's own `RESEARCH.md` stays for research done during planning.
 
 ## Step 2 — Cross-check the issue against the tree
 

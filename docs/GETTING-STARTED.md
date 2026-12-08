@@ -128,7 +128,7 @@ maintain the issue links. See the
 [artifact rules](../contracts/WORKFLOW.md#9-research-optional) for path
 resolution, the template, and existing report handling.
 
-Markdown reports and visualizations are optional. The skill keeps
+Visualizations are optional. The skill keeps
 repositories read-only and requires explicit
 authorization for any behavioral experiment. It checks source authorization,
 revision, and licensing before recommending reuse. The methodology supports
