@@ -5,6 +5,7 @@ package fsx
 import (
 	"bytes"
 	"errors"
+	"fmt"
 	"io"
 	"io/fs"
 	"os"
@@ -79,24 +80,33 @@ func BackupFile(src, dst string) (mode fs.FileMode, err error) {
 }
 
 // MkdirPrivate creates one private directory. It requires a trusted parent.
-func MkdirPrivate(path string) error {
+func MkdirPrivate(path string) (err error) {
 	path = strings.TrimRight(path, "/")
 	if err := os.Mkdir(path, 0700); err != nil {
 		return err
 	}
-	info, err := os.Lstat(path)
-	if err == nil {
-		if !info.IsDir() {
-			return &os.PathError{Op: "verify private directory", Path: path, Err: fs.ErrInvalid}
+	defer func() {
+		if err != nil {
+			err = errors.Join(err, os.Remove(path))
 		}
-		if info.Mode()&permissionBits != 0700 {
-			err = unix.Fchmodat(unix.AT_FDCWD, path, 0700, unix.AT_SYMLINK_NOFOLLOW)
+	}()
+
+	flags := os.O_RDONLY | unix.O_DIRECTORY | unix.O_NOFOLLOW
+	dir, err := os.OpenFile(path, flags, 0)
+	if errors.Is(err, fs.ErrPermission) {
+		// A restrictive umask can prevent opening the newly created directory.
+		if err := unix.Fchmodat(unix.AT_FDCWD, path, 0700, unix.AT_SYMLINK_NOFOLLOW); err != nil {
+			return &os.PathError{Op: "chmod private directory", Path: path, Err: err}
 		}
+		dir, err = os.OpenFile(path, flags, 0)
 	}
 	if err != nil {
-		return errors.Join(err, os.Remove(path))
+		return err
 	}
-	return nil
+	defer func() {
+		err = errors.Join(err, dir.Close())
+	}()
+	return chmodExact(dir, 0700)
 }
 
 // RestoreFile atomically restores a regular backup using its recorded mode.
@@ -147,8 +157,23 @@ func writeSynced(file *os.File, data io.Reader, mode fs.FileMode) (err error) {
 	if _, err := io.Copy(file, data); err != nil {
 		return err
 	}
-	if err := file.Chmod(mode & permissionBits); err != nil {
+	if err := chmodExact(file, mode); err != nil {
 		return err
 	}
 	return file.Sync()
+}
+
+func chmodExact(file *os.File, mode fs.FileMode) error {
+	mode &= permissionBits
+	if err := file.Chmod(mode); err != nil {
+		return err
+	}
+	info, err := file.Stat()
+	if err != nil {
+		return err
+	}
+	if actual := info.Mode() & permissionBits; actual != mode {
+		return fmt.Errorf("%s: permission mode is %v, want %v", file.Name(), actual, mode)
+	}
+	return nil
 }
