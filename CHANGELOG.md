@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased]
+## [0.3.1]
 
 ### Added
 
@@ -13,10 +13,30 @@
 
 - Plan storage uses the first-parent Git root identity and `issue-<N>` names. Existing remote-keyed plans remain discoverable without migration.
   Resolution supports local clone origins, resumes issue scope notes, and checks repository ownership of migrated bare issue references. Migration leaves standalone fast-lane artifacts and foreign flat plans in place.
-- Research saves a report by default when it ends in a recommendation or issue candidates for a target repository. Reports carry a `Question:`, `Target:`, `Sources:`, `Status:`, and `Issues:` header, a fixed decision-record body, canonical placement in the repository namespace's `RESEARCH/` directory, and reuse through header discovery. `file-issue` appends filed issue references to the report, and `plan-from-issue` records matching slugs in the plan index. Short question-and-answer research stays in the conversation.
+- Research saves a report by default when it ends in a recommendation or issue candidates for a target repository. Reports carry a `Question:`, `Target:`, `Sources:`, `Status:`, and `Issues:` header, a fixed decision-record body, canonical placement in the repository namespace's `RESEARCH/` directory, and reuse through header discovery. `file-issue` appends filed issue references to the report, and `plan-from-issue` records matching slugs in the plan index. Short question-and-answer research stays in the conversation. The reuse step lists report headers as a separate command before opening any matching report.
 - Cover `engineer` in `contracts/WORKFLOW.md`, including its outward-action scope, the Consequential Trade-Off Approval Gate with a dependency-free option, and the no-code completion outcome. `contracts/PLAN-FORMAT.md` records approved architectural, dependency, and build-versus-reuse choices with rejected alternatives so later sessions do not reopen them without material new evidence.
 - Tag `quick-task` escalations as `Reason: scope-growth` or `Reason: hard-stop`, carry a scope-growth branch and its committed green work into `plan-from-issue`, and run a local review at green `HEAD` before `implement-from-plan` opens a pull request when a clean-context reviewer is available.
 - `/quick-task` searches open pull requests that reference a forge issue before it plans, edits, or branches. A match is reported and the skill stops to ask, so it does not duplicate existing work or overlook a contributor's pull request.
+
+### Tests
+
+- Add an opt-in header-discovery smoke scenario (`evals/reuse/header-discovery.md`) with two synthetic reports under neutral slugs, a sparse checkout that hides the fixture sources, and a mechanical header-first pass condition. It is separate from the pinned reuse protocol and runs outside the per-commit gate.
+
+### Evidence and limitations
+
+Five authorized live header-discovery sessions ran on pre-release revisions with Codex CLI 0.174.0, `gpt-6.2-sol` and `low` reasoning effort. Runs 1–4 failed or were unverifiable. Run 5 passed: the agent listed both reports' headers in their own command, read only the matching report and cited its unique finding by close paraphrase. Its research instructions are identical to this release; other installed files changed afterwards with the plan-storage work. See the [release verification record](docs/RELEASE-VERIFICATION.md#v031-release).
+
+Not live-verified: the integrated release, `engineer`, plan storage and `migrate-plans`, citation verification, the quick-task pull-request check, and Claude Code, OpenCode, other models or other reasoning efforts. These changes are covered by the deterministic gate only.
+
+### Upgrading from v0.3.0
+
+Plans stored by v0.3.0 stay discoverable without migration. To move them to the Git-root layout, run `python3 <agent-kit>/scripts/validate-workflow.py migrate-plans` from each repository checkout to preview the moves, then add `--apply`; see the [CLI reference](docs/CLI.md). Then follow [Upgrading from v0.1.0](#upgrading-from-v010), including its recovery steps, with `v0.3.1` in place of `v0.2.0` in the `git fetch` and `git switch` commands and the v0.3.1 checkout used for rollback. The new `engineer` skill can collide with an existing skill of the same name; the installer preview reports it.
+
+### Release approval
+
+- [x] The full verification gate passes at the head under review.
+- [x] The verification record reflects that head and records its blind spots.
+- [x] The maintainer explicitly approves merge, the v0.3.1 tag and the release.
 
 ## [0.3.0]
 
