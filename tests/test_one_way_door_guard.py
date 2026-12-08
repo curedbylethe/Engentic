@@ -1,12 +1,21 @@
 import json
+import os
 import pathlib
+import shutil
 import subprocess
+import sys
+import tempfile
 import unittest
 
 from cli_test_support import PYTHON_HOOK, run_cli
 
 REPO = pathlib.Path(__file__).resolve().parent.parent
 CORPUS = REPO / "internal" / "guard" / "testdata" / "corpus.json"
+SHIM = REPO / "hooks" / "one-way-door-guard.sh"
+PREFIX_BINARIES = [path for path in (
+    "/opt/homebrew/bin/agent-kit", "/usr/local/bin/agent-kit", "/home/linuxbrew/.linuxbrew/bin/agent-kit",
+) if os.path.exists(path)]
+FORCE_PUSH = json.dumps({"tool_name": "Bash", "tool_input": {"command": "git push --force origin main"}})
 
 
 def run_hook(payload: str, *extra_args: str) -> dict | None:
@@ -198,6 +207,81 @@ class TestOneWayDoorGuard(unittest.TestCase):
             text=True,
         )
         self.assertEqual(res.returncode, 0, res.stderr)
+
+
+class TestOneWayDoorShim(unittest.TestCase):
+    """The shell hook finds the agent-kit binary and fails safe without it."""
+
+    def setUp(self) -> None:
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = pathlib.Path(tmp.name)
+        self.home = self.root / "home"
+        self.path_dir = self.root / "path"
+        self.python_dir = self.root / "python"
+        for directory in (self.home / ".local" / "bin", self.path_dir, self.python_dir):
+            directory.mkdir(parents=True)
+        (self.python_dir / "python3").symlink_to(sys.executable)
+
+    def install(self, directory: pathlib.Path, program: str) -> None:
+        # Links to system binaries stand in for a compiled agent-kit, as Homebrew links
+        # do; echo prints its arguments. macOS kills copies of platform binaries.
+        (directory / "agent-kit").symlink_to(shutil.which(program))
+
+    def run_shim(self, *args: str, payload: str = FORCE_PUSH, python: bool = True) -> subprocess.CompletedProcess:
+        path = [str(self.path_dir)] + ([str(self.python_dir)] if python else [])
+        return subprocess.run(
+            [shutil.which("bash"), str(SHIM), *args], input=payload, capture_output=True, text=True, check=True,
+            env={"PATH": os.pathsep.join(path), "HOME": str(self.home)},
+        )
+
+    def require_no_prefix_binary(self) -> None:
+        if PREFIX_BINARIES:
+            self.skipTest(f"an agent-kit binary is installed at {PREFIX_BINARIES[0]}")
+
+    def test_path_binary_runs_with_hook_arguments(self) -> None:
+        self.install(self.path_dir, "echo")
+        self.install(self.home / ".local" / "bin", "false")
+        self.assertEqual(self.run_shim().stdout, "hook one-way-door --decision ask\n")
+        self.assertEqual(self.run_shim("--decision", "deny").stdout, "hook one-way-door --decision deny\n")
+
+    def test_home_local_bin_is_the_last_candidate(self) -> None:
+        self.require_no_prefix_binary()
+        self.install(self.home / ".local" / "bin", "echo")
+        self.assertEqual(self.run_shim().stdout, "hook one-way-door --decision ask\n")
+
+    def test_script_candidates_fall_through_to_python(self) -> None:
+        self.require_no_prefix_binary()
+        launcher = self.path_dir / "agent-kit"
+        launcher.write_text("#!/bin/sh\necho launcher\n", encoding="utf-8")
+        launcher.chmod(0o755)
+        out = json.loads(self.run_shim().stdout)["hookSpecificOutput"]
+        self.assertEqual(out["permissionDecision"], "ask")
+        self.assertIn("force push", out["permissionDecisionReason"])
+
+    def test_failing_binary_fails_safe(self) -> None:
+        self.install(self.path_dir, "false")
+        for decision in ("ask", "deny"):
+            out = json.loads(self.run_shim("--decision", decision).stdout)["hookSpecificOutput"]
+            self.assertEqual(out["permissionDecision"], decision)
+            self.assertIn("could not run agent-kit", out["permissionDecisionReason"])
+
+    def test_no_binary_and_no_python_fails_safe_as_before(self) -> None:
+        self.require_no_prefix_binary()
+        for decision in ("ask", "deny"):
+            result = self.run_shim("--decision", decision, payload="{}", python=False)
+            self.assertEqual(json.loads(result.stdout), {"hookSpecificOutput": {
+                "hookEventName": "PreToolUse",
+                "permissionDecision": decision,
+                "permissionDecisionReason": "One-way-door guard needs python3 to inspect commands; interrupting by default.",
+            }})
+
+    def test_unsupported_decision_denies_before_lookup(self) -> None:
+        self.install(self.path_dir, "echo")
+        for args in [("--decision",), ("--decision=bogus",), ("--decision", "allow")]:
+            out = json.loads(self.run_shim(*args).stdout)["hookSpecificOutput"]
+            self.assertEqual(out["permissionDecision"], "deny")
+            self.assertIn("unsupported --decision", out["permissionDecisionReason"])
 
 
 if __name__ == "__main__":

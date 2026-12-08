@@ -7,6 +7,10 @@
 - Run the one-way-door guard as `agent-kit hook one-way-door` in the unreleased Go CLI. It matches the Python guard's decisions, including Python's Unicode whitespace and word rules.
 - Run all six workflow validator commands directly in the unreleased Go CLI. Plan resolution retains existing namespaces, and migration previews by default and refuses to replace an existing target.
 
+### Changed
+
+- The one-way-door hook runs a compiled `agent-kit` binary when it finds one on `PATH`, in a Homebrew prefix, or in `$HOME/.local/bin`, and falls back to the inline Python guard. If the binary fails, the hook returns the configured decision.
+
 ### Fixed
 
 - The one-way-door hook now denies when `--decision` has no value. Before, it exited with an error and printed no decision, so the harness let the tool call continue.
