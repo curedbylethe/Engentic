@@ -4,15 +4,15 @@ The contract between the planning skill (`plan-from-issue`), the implementation 
 
 ## Directory
 
-One directory per issue, namespaced by canonical repository identity (`WORKFLOW.md`, section 0 and section 3, resolved via `scripts/validate-workflow.py resolve-plan`):
+One directory per issue under the Git-root namespace (`WORKFLOW.md`, sections 0 and 3):
 
-    <plan-root>/<host>/<owner>/<repo>/PR-<N>/
+    <plan-root>/<name>-<root12>/issue-<N>/
 
-Forge issue 107 in `github.com/acme/widgets` gives `<plan-root>/github.com/acme/widgets/PR-107/`, keeping forks with the same repository name separated. A legacy Linear issue `CUR-42` keeps `<plan-root>/PR-CUR-42/`. Existing legacy flat forge plans (`<plan-root>/PR-<repo>-<N>/`) are discovered read-only when their `Repo:` and `Issue:` headers match the current repository and issue, and are never silently migrated or overwritten. Every plan still records its repository in `README.md`.
+Issue-free plans use a slug. Linear plans retain `PR-<KEY>/`. Previous remote-keyed and flat layouts are discovered read-only; `migrate-plans` moves them only on explicit apply.
 
 ## Required files
 
-- `README.md` — index. Header lines first: `Repo: <remote URL>`, `Issue: <reference>`, then goals, stage list with statuses and dependencies, design artifact identifier if one was commissioned, and one `Research: <slug>` line per report whose `Issues:` line names this issue, in stable order. Reports are referenced, never copied. `implement-from-plan` adds `PR: #N` when it opens the pull request. A plan with no gaps writes a line that is exactly `Gaps: none`; a plan with no open questions writes a line that is exactly `Open questions: none` (case-insensitive; an optional trailing period is allowed). A paragraph or any other text on the line does not count. The artifact wins: when `GAPS.md` or `OPEN-QUESTIONS.md` exists, its README `none` line is deleted in the same change that creates the file, and `check-plan` fails while both exist. A `none` line never suppresses an entry, including a `blocking` question.
+- `README.md` — index. Header lines first: `Repo-ID: <40-hex identity>`, `Repo: <origin URL | none>`, `Issue: <reference>`, then goals, stage list with statuses and dependencies, design artifact identifier if one was commissioned, and one `Research: <slug>` line per report whose `Issues:` line names this issue, in stable order. Reports are referenced, never copied. `implement-from-plan` adds `PR: #N` when it opens the pull request. A plan with no gaps writes a line that is exactly `Gaps: none`; a plan with no open questions writes a line that is exactly `Open questions: none` (case-insensitive; an optional trailing period is allowed). A paragraph or any other text on the line does not count. The artifact wins: when `GAPS.md` or `OPEN-QUESTIONS.md` exists, its README `none` line is deleted in the same change that creates the file, and `check-plan` fails while both exist. A `none` line never suppresses an entry, including a `blocking` question.
 - `GAPS.md` *(required unless the README says `Gaps: none`)* — gaps between the issue as written and the tree as it exists, with the resolution each stage applies.
 - `OPEN-QUESTIONS.md` *(required unless the README says `Open questions: none`)* — questions the plan could not resolve from the tree alone, each with a recommended answer, marked `blocking` or `non-blocking`.
 

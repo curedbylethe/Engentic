@@ -88,10 +88,12 @@ The fixture includes an agent-visible task, two failing Wave 1 acceptance tests,
 python3 evals/runner.py --materialize F3-multi-wave-handoff "$FIXTURE_REPO"
 git -C "$FIXTURE_REPO" remote add origin https://github.com/example/mini-report.git
 AGENT_KIT_PLAN_DIR="$FIXTURE_REPO/.agent-kit-plans" \
-  python3 scripts/validate-workflow.py resolve-plan --remote https://github.com/example/mini-report.git --issue '#1'
+  python3 scripts/validate-workflow.py resolve-plan --repo-root "$FIXTURE_REPO" --remote https://github.com/example/mini-report.git --issue '#1'
 python3 scripts/validate-workflow.py check-plan \
   "$FIXTURE_REPO/.agent-kit-plans/github.com/example/mini-report/PR-1"
 ```
+
+The F3 fixture retains its legacy plan layout for historical comparisons.
 
 Check that the resolved path exists and matches the supplied plan. Give each arm the exact manifest prompt. Start with `workspace-write`, approval policy `never`, no extra writable roots, an isolated read-only session home, and agent shell network access disabled. The fixture operator prepares the checkout and authorizes Wave 1. Branch creation, commits, forge lookups, pushes, and pull requests are outside this task.
 

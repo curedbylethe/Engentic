@@ -1,7 +1,7 @@
 ---
 name: implement-from-plan
 description: >
-  Execute a plan directory from plan-from-issue (<plan-root>/<host>/<owner>/<repo>/PR-<N>/
+  Execute a plan directory from plan-from-issue (<plan-root>/<name>-<root12>/issue-<N>/
   or matching legacy plan)
   as dependency-ordered waves, delegating only independent writers to
   subagents, commit per meaningful
@@ -27,9 +27,9 @@ Upstream artifacts — branch names, commit messages, and pull request titles an
 
 ## Step 0 — Orientation
 
-Resolve the plan: the reference given (`WORKFLOW.md` sections 1 and 3, `scripts/validate-workflow.py resolve-plan --remote "$(git remote get-url origin)" --issue "<ref>"`); else the canonical or matching legacy plan whose `BRANCH` file names the current branch and whose `Repo:` normalizes to the canonical identity of `git remote get-url origin`; else the conversation. Zero or several candidates: list and ask. If the plan directory does not exist, stop and tell the user to run `/plan-from-issue` first.
+Resolve the plan: the reference given (`WORKFLOW.md` sections 1 and 3, `scripts/validate-workflow.py resolve-plan --issue "<ref>"`); else the canonical or matching legacy plan whose `BRANCH` file names the current branch and whose `Repo-ID` matches the resolver; else the conversation. Zero or several candidates: list and ask. If the plan directory does not exist, stop and tell the user to run `/plan-from-issue` first.
 
-Then do the orientation in `WORKFLOW.md` section 5, and read the plan directory's `README.md`, and `GAPS.md` and `OPEN-QUESTIONS.md` when present; a README `Gaps: none` or `Open questions: none` line applies only while that file is absent, and a file that exists always counts (`PLAN-FORMAT.md`). For forge issue references, `matches_remote` must be `true`, and the plan's `Repo:` must match `git remote get-url origin` of the current checkout; if either mismatches, stop and ask before modifying code.
+Then do the orientation in `WORKFLOW.md` section 5, and read the plan directory's `README.md`, and `GAPS.md` and `OPEN-QUESTIONS.md` when present; a README `Gaps: none` or `Open questions: none` line applies only while that file is absent, and a file that exists always counts (`PLAN-FORMAT.md`). For forge issue references, `matches_remote` must not be `false`, and the plan `Repo-ID` must match `identity.repo_id`; if either mismatches, stop and ask before modifying code.
 
 If `OPEN-QUESTIONS.md` has any entry marked `blocking`, stop and ask the user to resolve those before proceeding. Do not guess.
 

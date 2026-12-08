@@ -73,15 +73,18 @@ the merge, not by a skill.
 
 ## 3. Plan key and plan directory
 
-Resolve canonical repository identity (`<host>/<owner>/<repo>`, normalizing SSH and HTTPS remotes, stripping `.git`, lowercasing, and sanitizing path segments) using `scripts/validate-workflow.py resolve-plan`. Qualified issue references (`owner/repo#N`) preserve and validate their repository segments on the remote's forge host, full issue/PR URLs preserve and validate their own host, port, owner, and repository (working with or without `--remote`), and `--branch <name> --remote <url>` resolves an existing plan directory by branch name (including from detached worktrees). When `--remote` is passed with a forge issue reference, `resolve-plan` also reports `matches_remote`; skills that plan, review, or modify code (`engineer`, `plan-from-issue`, `quick-task`, `implement-from-plan`, `review-plan`, `address-review`) must verify `matches_remote` is `true` (and plan `Repo:` matches `git remote get-url origin`) before proceeding, and stop and ask on mismatch.
+Resolve repository identity with `scripts/validate-workflow.py resolve-plan`. The identity is the first-parent root commit, or the `Repo-ID` pin in the checkout's optional `## Identity` overlay section. The namespace is `<plan-root>/<name>-<root12>/`; lookup uses the root suffix, so moving or renaming a checkout preserves its plans. `--repo-root` selects a checkout and `--remote` optionally overrides origin.
 
-- Forge issue (new plans): `<plan-root>/<host>/<owner>/<repo>/PR-<N>/`. Issue 42 of `github.com/curedbylethe/cmux` gives `<plan-root>/github.com/curedbylethe/cmux/PR-42/`; a fork `another-owner/cmux#42` gets its own `<plan-root>/github.com/another-owner/cmux/PR-42/`.
-- `quick-task` scope notes (new): `<plan-root>/<host>/<owner>/<repo>/FASTLANE/PR-<N>.md` for forge issues, or `<plan-root>/<host>/<owner>/<repo>/FASTLANE/<kebab-slug>.md` for free text.
-- Linear key (legacy): `<plan-root>/PR-<LINEAR-KEY>/` (for example `CUR-739` -> `<plan-root>/PR-CUR-739/`) and `<plan-root>/FASTLANE/<LINEAR-KEY>.md`.
-- Legacy flat forge plans (`<plan-root>/PR-<repo>-<N>/` and `<plan-root>/FASTLANE/<repo>-<N>.md`): discover read-only **only** when no canonical namespaced plan exists and the legacy plan's recorded `Repo:` normalizes to the exact same canonical `<host>/<owner>/<repo>` and its `Issue:`/`Source:` matches. Never silently migrate or overwrite legacy plans; stop with a diagnostic if a legacy plan has a mismatched or missing `Repo:`.
-- Files directly in the plan root (`<name>.md`, logs) predate this scheme. Leave them alone.
+- Forge plans use `issue-<N>/`; issue-free plans use `<slug>/`.
+- Fast-lane notes use `FASTLANE/issue-<N>.md` or `FASTLANE/<slug>.md`.
+- Research reports use `RESEARCH/<slug>.md`.
+- Linear plans and notes retain `PR-<LINEAR-KEY>/` and `FASTLANE/<LINEAR-KEY>.md`.
 
-Every plan records where it belongs. `README.md` of the plan carries `Repo: <remote URL>` and `Issue: <reference>`; a skill that resolves a plan from the current branch must match `Repo:` against the canonical identity of `git remote get-url origin`. Once work starts, `BRANCH` (one line) names the branch, and `README.md` gains `PR: #N`.
+New plans start with `Repo-ID: <40-hex identity>`, `Repo: <origin URL | none>`, and `Issue: <reference>`. Use the resolver's `issue_header` for the issue line. Skills compare the plan's `Repo-ID` with `identity.repo_id`; stop on mismatch or when `matches_remote` is `false`. A null `matches_remote` means no remote is known. Forge operations use the recorded issue reference. A fork cannot reuse another repository's issue plan: the resolver rejects mismatched qualified issue references and suggests `--slug`.
+
+Empty or shallow repositories need a `Repo-ID` pin; shallow clones may instead be unshallowed. If history changed, pin the previous identity or pass `--new-identity` to start a separate namespace. Multiple namespaces with the same root suffix are an error.
+
+Previous `<host>/<owner>/<repo>/PR-<N>/` and flat `PR-<repo>-<N>/` layouts are discovered read-only only when repository and issue headers match. Never silently move them. `migrate-plans` previews moves by default; `--apply` uses atomic no-replace rename where available and refuses unsupported platforms. Existing targets are never replaced. Migrate before modifying a discovered legacy plan. Once work starts, `BRANCH` names the branch, and `README.md` gains `PR: #N`.
 
 ## 4. Repository overlay
 
@@ -91,6 +94,7 @@ Step 0, right after `AGENTS.md` and `README.md`.
 
 | Section | Says | Used by |
 | :------ | :--- | :------ |
+| `Identity` | optional pinned `Repo-ID` | all |
 | `Tracker` | forge kind and host; label taxonomy (areas, kinds, status labels); priority mapping; title style; any issue template to follow; legacy Linear project, if any | all |
 | `Verification` | the gate (one command), the fast loop, anything that is not part of the gate, what a skip means | all |
 | `Escalate` | extra reasons a task is too big for `quick-task` | `quick-task` |
@@ -267,10 +271,10 @@ stays in the conversation. Use the plan root and canonical repository identity
 from sections 0 and 3.
 
 - For standalone research, resolve
-  `<plan-root>/<host>/<owner>/<repo>/RESEARCH/<kebab-slug>.md` with
-  `scripts/validate-workflow.py resolve-plan --lane research --slug <kebab-slug> --remote "$(git remote get-url origin)"`,
+  `<plan-root>/<name>-<root12>/RESEARCH/<kebab-slug>.md` with
+  `scripts/validate-workflow.py resolve-plan --lane research --slug <kebab-slug>`,
   even when an issue is already known. One report may feed several issues.
-  Stop path resolution if the remote identity cannot be verified.
+  Stop path resolution if the repository identity cannot be verified.
 - Research done while planning an issue stays in that plan's `RESEARCH.md`.
 - Without a target repository, use the conversation or a path the user
   selects outside external source checkouts.
