@@ -258,17 +258,20 @@ follows the same signals through the existing mechanisms, such as
 
 Research can inform a decision before issue intake or answer a targeted
 question during planning. Either path can end with findings alone. Follow
-[Source Research](SOURCE-RESEARCH.md) to check existing findings for relevance
-before investigating again.
+[Source Research](SOURCE-RESEARCH.md) for the reuse check, the report template,
+and superseding a report.
 
-Keep findings in the conversation by default. When saving a report, use the
-plan root and canonical repository identity from sections 0 and 3.
+Save a report without being asked when research ends in a recommendation or
+issue candidates for a target repository. Short question-and-answer research
+stays in the conversation. Use the plan root and canonical repository identity
+from sections 0 and 3.
 
-- Before an issue exists, resolve
+- For standalone research, resolve
   `<plan-root>/<host>/<owner>/<repo>/RESEARCH/<kebab-slug>.md` with
-  `scripts/validate-workflow.py resolve-plan --lane research --slug <kebab-slug> --remote "$(git remote get-url origin)"`.
+  `scripts/validate-workflow.py resolve-plan --lane research --slug <kebab-slug> --remote "$(git remote get-url origin)"`,
+  even when an issue is already known. One report may feed several issues.
   Stop path resolution if the remote identity cannot be verified.
-- For an issue, save `RESEARCH.md` in its canonical plan directory.
+- Research done while planning an issue stays in that plan's `RESEARCH.md`.
 - Without a target repository, use the conversation or a path the user
   selects outside external source checkouts.
 
@@ -276,8 +279,9 @@ If a report already exists, choose another descriptive name or ask before
 replacing it. Keep external source checkouts read-only.
 
 Offer issue candidates and invoke `file-issue` only at the user's request.
-Carry requirements, evidence, and unresolved questions through the plan's
-gaps, stage context, and open questions. Follow section 6 when sharing findings
-or permalinks upstream. Research permits reading and optional local artifacts.
-Branch, push, issue and PR creation, global configuration edits, and merges
-retain their authorization requirements in section 8.
+Pass the report slug and verified target when filing. Carry requirements,
+evidence, and unresolved questions through the plan's gaps, stage context, and
+open questions. Follow section 6 when sharing findings or permalinks upstream.
+Research permits reading and optional local artifacts. Branch, push, issue and
+PR creation, global configuration edits, and merges retain their authorization
+requirements in section 8.

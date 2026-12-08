@@ -42,7 +42,8 @@ always stops and asks.
 
 **Step 2 — Research and trade-offs.** Trigger `/research-feature` only on
 external uncertainty, unfamiliar mechanisms, or a build-versus-reuse choice;
-reuse `RESEARCH/` and `PR-<N>/RESEARCH.md` first. Apply the Consequential
+reuse `RESEARCH/` and `PR-<N>/RESEARCH.md` first. A report saves by default
+when it ends in a recommendation or issue candidates. Apply the Consequential
 Trade-Off Approval Gate in `WORKFLOW.md` §8 before planning or implementing,
 record approved choices and rejected alternatives in `DECISIONS.md`, and do not
 reopen them without material new evidence.
