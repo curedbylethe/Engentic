@@ -82,9 +82,9 @@ AGENT_KIT_BIN="$BUILD_DIR/agent-kit" python3 -m unittest discover -s tests -v
 ```
 
 With `AGENT_KIT_BIN` unset, the gate uses Python. Set it to one executable
-path or name. The suite reports explicit Go scaffold refusals as skips.
-Tests of Python internals and shell wrapper behavior use their original entry
-points.
+path or name. Validator CLI cases fail on a scaffold refusal. Other subprocess
+tests can report a scaffold refusal as a skip. Tests of Python internals and
+shell wrapper behavior use their original entry points.
 
 Capture a Python reference from synthetic fixtures, even when a candidate
 executable is configured.
