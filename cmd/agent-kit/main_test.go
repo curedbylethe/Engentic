@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"encoding/json"
 	"flag"
 	"io"
 	"os"
@@ -72,5 +73,57 @@ func TestCheckPlanFlags(t *testing.T) {
 		if err != nil || len(dirs) != 1 || dirs[0] != test.dir || *root != test.root {
 			t.Errorf("parseValidateFlags(%q) = %q, %q, %v; want %q, %q, nil", test.args, dirs, *root, err, test.dir, test.root)
 		}
+	}
+}
+
+func TestHookOneWayDoor(t *testing.T) {
+	const force = `{"tool_name": "Bash", "tool_input": {"command": "git push --force"}}`
+	for _, test := range []struct {
+		name     string
+		args     []string
+		payload  string
+		status   int
+		decision string
+		reason   string
+	}{
+		{"default ask", []string{"hook", "one-way-door"}, force, 0, "ask", "force push"},
+		{"deny", []string{"hook", "one-way-door", "--decision", "deny"}, force, 0, "deny", "force push"},
+		{"attached value", []string{"hook", "one-way-door", "--decision=deny"}, force, 0, "deny", "force push"},
+		{"allow prints nothing", []string{"hook", "one-way-door", "--decision", "deny"}, `{"tool_name": "Bash", "tool_input": {"command": "git status"}}`, 0, "", ""},
+		{"unsupported value", []string{"hook", "one-way-door", "--decision", "allow"}, "", 0, "deny", "unsupported --decision"},
+		{"missing value", []string{"hook", "one-way-door", "--decision"}, "", 0, "deny", "unsupported --decision"},
+		{"empty attached value", []string{"hook", "one-way-door", "--decision="}, "", 0, "deny", "unsupported --decision"},
+		{"unknown argument selects deny", []string{"hook", "one-way-door", "--verbose"}, force, 0, "deny", "force push"},
+		{"malformed payload", []string{"hook", "one-way-door"}, "{", 0, "ask", "could not parse"},
+		{"missing subcommand", []string{"hook"}, "", 2, "", ""},
+		{"unknown subcommand", []string{"hook", "other"}, "", 2, "", ""},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			stdin = strings.NewReader(test.payload)
+			defer func() { stdin = os.Stdin }()
+			var stdout, stderr bytes.Buffer
+			if status := run(test.args, &stdout, &stderr); status != test.status {
+				t.Fatalf("status = %d, want %d, stderr = %q", status, test.status, stderr.String())
+			}
+			if test.status != 0 || test.decision == "" {
+				if stdout.Len() != 0 {
+					t.Fatalf("stdout = %q, want empty", stdout.String())
+				}
+				return
+			}
+			var got struct {
+				HookSpecificOutput struct {
+					PermissionDecision       string
+					PermissionDecisionReason string
+				}
+			}
+			if err := json.Unmarshal(stdout.Bytes(), &got); err != nil {
+				t.Fatalf("stdout = %q: %v", stdout.String(), err)
+			}
+			if got.HookSpecificOutput.PermissionDecision != test.decision ||
+				!strings.Contains(got.HookSpecificOutput.PermissionDecisionReason, test.reason) {
+				t.Fatalf("output = %+v, want %s containing %q", got.HookSpecificOutput, test.decision, test.reason)
+			}
+		})
 	}
 }

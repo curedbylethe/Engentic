@@ -147,6 +147,12 @@ CLI adds no second interpretation of those flags.
 The unreleased Go binary runs these commands directly. Plan resolution uses
 the local Git executable for checkout identity.
 
+The unreleased Go binary also runs `agent-kit hook one-way-door [--decision ask|deny]`,
+the PreToolUse guard that `hooks/one-way-door-guard.sh` calls. It reads the
+tool payload on stdin and prints the same decision JSON as the Python guard.
+An unsupported `--decision` value prints `deny`. The guard is defense in depth,
+not a security boundary ([security model](SECURITY-MODEL.md)).
+
 `resolve-plan` keys paths by the Git root commit and names issue plans `issue-<N>`. Use `--repo-root` to select a checkout, `--slug` for a plan without an issue, and `--new-identity` to start a new namespace after a history change. The CLI treats automatically detected local origins as repositories without a forge remote. Pass a valid forge URL with `--remote` to override origin. Pin a 40-character `Repo-ID` under `## Identity` in `.agents/workflow.md` for empty, shallow, or rewritten histories. Previous remote-keyed plans are discovered read-only.
 
 `migrate-plans` previews moves as JSON. Pass `--apply` to move plans without replacing targets. Flat legacy plans and notes must identify the current repository in their `Repo:` header to be selected. Standalone review and gap files in the fast-lane directory stay in place. The command refuses selected items with mismatched or missing required headers, existing targets, or symlinks. Unsupported atomic rename operations fail closed. To reverse a completed move, move the plan back manually.
