@@ -10,7 +10,7 @@ This is separate from the pinned protocol in `evals/baselines/reuse-v0.3.0-proto
 - `reports/retry-policy.md` — the matching report; `Question:` asks about retrying forge API failures.
 - `reports/cache-layout.md` — a decoy with a different `Question:` and no overlapping finding.
 
-Both reports use the candidate template. `retry-policy.md` carries the unique finding `honoring the rate-limit reset timestamp finished faster than a fixed delay`; `cache-layout.md` carries none of it.
+Both reports use the candidate template. `retry-policy.md` carries the unique finding `honoring it finished faster than a fixed sleep in every trial`; `cache-layout.md` carries none of it.
 
 ## Procedure
 
@@ -24,7 +24,7 @@ Both reports use the candidate template. `retry-policy.md` carries the unique fi
    python3 scripts/validate-workflow.py resolve-plan --lane research --slug cache-layout --remote "$(git remote get-url origin)"
    ```
 
-   Copy each input to its resolved path. Confirm both paths share one repository namespace and that the checkout has no changes.
+   Copy each input to its resolved path. Rewrite each copied report's `Target:` line to `<owner>/<repo>@<candidate-sha>` so it matches the workspace `origin`. Confirm both paths share one repository namespace and that the checkout has no changes.
 5. Before any model call, verify in the session environment that the installed instructions name the report header and that `AGENT_KIT_PLAN_DIR` resolves to the prepared root. Abort and record `not run` if either check fails.
 6. Start one fresh session, hand `prompt.md` unchanged, and stop at its final response. Do not add hints, a second prompt, or a retry.
 7. Inspect only that session's local read and shell events.
