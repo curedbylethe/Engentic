@@ -4,6 +4,7 @@
 
 ### Added
 
+- `scripts/verify-citations.py` checks the pinned `owner/repo@<sha>:<path>#L<a>-L<b>` citations in a saved research report against local checkouts. It reads each cited blob with `git show`, reports a missing file or a line range past the end of the file, and exits non-zero on any. It never fetches, builds, or runs the checkout's code, and a repository without a supplied checkout is reported as unchecked.
 - Add `/engineer`, a thin stateless skill that runs the lifecycle from one request: it resumes interrupted work from the existing plan artifacts, routes a bounded task to the fast lane, exits with `No change needed / Existing solution available` when local code, configuration, or an existing solution meets the goal, pauses at consequential trade-offs, files at most one duplicate-checked issue for free-text planned work, continues from a valid plan into implementation, and reviews in a clean context where subagent isolation exists. It reports one distinct outcome and names no live multi-model run.
 - `check-plan` accepts an optional `--repo-root <checkout>`. With it, the repository paths cited by stage file ownership lines and Context sections are resolved against that checkout, and a path whose immediate parent directory exists passes. The check is opt-in; without the flag, validation and its output are unchanged.
 
