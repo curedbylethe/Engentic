@@ -24,7 +24,7 @@ from dataclasses import dataclass
 CITATION_RE = re.compile(
     r"(?P<repo>[A-Za-z0-9_.\-]+/[A-Za-z0-9_.\-]+)"
     r"@(?P<sha>[0-9a-fA-F]{7,40})"
-    r":(?P<path>[A-Za-z0-9_./\-]+)"
+    r":(?P<path>[^\s`#<>()\[\]]+)"
     r"(?:#L(?P<start>[0-9]+)(?:-L(?P<end>[0-9]+))?)?"
 )
 
@@ -53,7 +53,7 @@ def find_citations(text: str) -> list[Citation]:
             repo=match["repo"],
             sha=match["sha"].lower(),
             # Trailing sentence punctuation is not part of a path.
-            path=match["path"].rstrip(".-"),
+            path=match["path"].rstrip(".,;:-"),
             start=int(start) if start is not None else None,
             end=int(match["end"]) if match["end"] is not None else None,
         )
@@ -77,11 +77,19 @@ def check_citation(citation: Citation, checkouts: dict[str, pathlib.Path]) -> tu
     checkout = checkouts.get(citation.repo)
     if checkout is None:
         return "unchecked", f"no --checkout given for {citation.repo}"
+    revision = subprocess.run(
+        ["git", "-C", str(checkout), "cat-file", "-e", f"{citation.sha}^{{commit}}"],
+        capture_output=True,
+    )
+    if revision.returncode != 0:
+        return "unchecked", f"revision {citation.sha} is unavailable in {citation.repo}"
     count, problem = _blob_line_count(checkout, citation.sha, citation.path)
     if count is None:
         return "fail", f"cannot read {citation.path} at {citation.sha}: {problem}"
     if citation.start is None:
         return "ok", f"file exists ({count} lines)"
+    if citation.start < 1:
+        return "fail", "line numbers start at 1"
     limit = citation.end if citation.end is not None else citation.start
     if citation.end is not None and citation.end < citation.start:
         return "fail", f"range L{citation.start}-L{citation.end} ends before it starts"
