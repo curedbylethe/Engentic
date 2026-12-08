@@ -37,7 +37,7 @@ Stop when evidence supports the decision or authorization blocks it. State the r
 
 ## Reuse
 
-Before investigating, list the `Question:` and `Status:` lines of reports in the repository namespace's `RESEARCH/` directory. For each match, read the body and check source revision, target repository, feature scope, target changes, and material unverified findings. Reuse valid evidence, refresh stale parts, or save a successor and mark the old report superseded.
+Before investigating, list only `Question:` and `Status:` lines of the repository namespace's `RESEARCH/` reports as a separate command. Then open only matching reports and check source revision, target repository, feature scope, target changes, and material unverified findings. Reuse valid evidence, refresh stale parts, or save a successor and mark the old report superseded.
 
 ## Output
 

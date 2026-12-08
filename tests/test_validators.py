@@ -430,6 +430,7 @@ class TestResearchContract(unittest.TestCase):
         ):
             self.assertIn(line, contract)
         self.assertNotIn("Save Markdown only when requested", contract)
+        self.assertIn("`RESEARCH/` reports as a separate command", contract)
 
         file_issue = (REPO / "skills/file-issue/SKILL.md").read_text(encoding="utf-8")
         self.assertIn("append it once to that report's `Issues:` line", file_issue)
