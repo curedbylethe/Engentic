@@ -6,6 +6,7 @@ import unittest
 from cli_test_support import PYTHON_HOOK, run_cli
 
 REPO = pathlib.Path(__file__).resolve().parent.parent
+CORPUS = REPO / "internal" / "guard" / "testdata" / "corpus.json"
 
 
 def run_hook(payload: str, *extra_args: str) -> dict | None:
@@ -140,6 +141,23 @@ class TestOneWayDoorGuard(unittest.TestCase):
         codex_cmd = codex_snippet["hooks"]["PreToolUse"][0]["hooks"][0]["command"]
         self.assertNotIn("--decision deny", claude_cmd)
         self.assertIn("--decision deny", codex_cmd)
+
+    def test_shared_corpus_matches_recorded_python_decisions(self) -> None:
+        # The Go guard tests read the same corpus (internal/guard/guard_test.go).
+        cases = json.loads(CORPUS.read_text(encoding="utf-8"))
+        self.assertGreaterEqual(len(cases), 100)
+        for case in cases:
+            with self.subTest(case["name"]):
+                decision = ("--decision", case["decision"])
+                out = run_hook(case["stdin"], *decision)
+                if case["reason"] is None:
+                    self.assertIsNone(out)
+                else:
+                    self.assertEqual(out, {"hookSpecificOutput": {
+                        "hookEventName": "PreToolUse",
+                        "permissionDecision": case["decision"],
+                        "permissionDecisionReason": case["reason"],
+                    }})
 
     def test_opencode_ts_guard_matches_shell_and_patch_patterns(self) -> None:
         ts_path = (REPO / "adapters" / "opencode" / "one-way-door-guard.ts").resolve().as_uri()

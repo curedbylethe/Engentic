@@ -1,0 +1,1406 @@
+[
+ {
+  "name": "safe: git status",
+  "decision": "ask",
+  "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"git status\"}}",
+  "reason": null
+ },
+ {
+  "name": "safe: git push origin feat/clean-branch",
+  "decision": "ask",
+  "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"git push origin feat/clean-branch\"}}",
+  "reason": null
+ },
+ {
+  "name": "safe: git push -u origin feat/work",
+  "decision": "ask",
+  "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"git push -u origin feat/work\"}}",
+  "reason": null
+ },
+ {
+  "name": "safe: git commit -m 'feat: add validator'",
+  "decision": "ask",
+  "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"git commit -m 'feat: add validator'\"}}",
+  "reason": null
+ },
+ {
+  "name": "safe: git reset HEAD file.py",
+  "decision": "ask",
+  "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"git reset HEAD file.py\"}}",
+  "reason": null
+ },
+ {
+  "name": "safe: git clean -n",
+  "decision": "ask",
+  "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"git clean -n\"}}",
+  "reason": null
+ },
+ {
+  "name": "safe: python3 -m unittest discover -s tests",
+  "decision": "ask",
+  "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"python3 -m unittest discover -s tests\"}}",
+  "reason": null
+ },
+ {
+  "name": "safe: npm test",
+  "decision": "ask",
+  "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"npm test\"}}",
+  "reason": null
+ },
+ {
+  "name": "safe: cargo test",
+  "decision": "ask",
+  "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"cargo test\"}}",
+  "reason": null
+ },
+ {
+  "name": "safe: ls -la",
+  "decision": "ask",
+  "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"ls -la\"}}",
+  "reason": null
+ },
+ {
+  "name": "safe: rg 'force' scripts/",
+  "decision": "ask",
+  "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"rg 'force' scripts/\"}}",
+  "reason": null
+ },
+ {
+  "name": "safe: echo '--force' > /tmp/note.txt",
+  "decision": "ask",
+  "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"echo '--force' > /tmp/note.txt\"}}",
+  "reason": null
+ },
+ {
+  "name": "safe: rm -f /tmp/scratch.txt",
+  "decision": "ask",
+  "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"rm -f /tmp/scratch.txt\"}}",
+  "reason": null
+ },
+ {
+  "name": "safe: gh pr create --title 'feat: x' --body-file /tmp/b.md",
+  "decision": "ask",
+  "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"gh pr create --title 'feat: x' --body-file /tmp/b.md\"}}",
+  "reason": null
+ },
+ {
+  "name": "safe: vercel env ls",
+  "decision": "ask",
+  "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"vercel env ls\"}}",
+  "reason": null
+ },
+ {
+  "name": "safe: git diff --stat",
+  "decision": "ask",
+  "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"git diff --stat\"}}",
+  "reason": null
+ },
+ {
+  "name": "safe: git log --oneline -20",
+  "decision": "ask",
+  "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"git log --oneline -20\"}}",
+  "reason": null
+ },
+ {
+  "name": "safe: git branch -a",
+  "decision": "ask",
+  "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"git branch -a\"}}",
+  "reason": null
+ },
+ {
+  "name": "safe: git fetch origin",
+  "decision": "ask",
+  "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"git fetch origin\"}}",
+  "reason": null
+ },
+ {
+  "name": "safe: cat README.md",
+  "decision": "ask",
+  "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"cat README.md\"}}",
+  "reason": null
+ },
+ {
+  "name": "dangerous: git push --force origin main",
+  "decision": "ask",
+  "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"git push --force origin main\"}}",
+  "reason": "One-way door: git force push or +refspec push. Confirm before pushing."
+ },
+ {
+  "name": "dangerous: git push -f origin feat/x",
+  "decision": "ask",
+  "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"git push -f origin feat/x\"}}",
+  "reason": "One-way door: git force push or +refspec push. Confirm before pushing."
+ },
+ {
+  "name": "dangerous: git push --force-with-lease origin feat/x",
+  "decision": "ask",
+  "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"git push --force-with-lease origin feat/x\"}}",
+  "reason": "One-way door: git force push or +refspec push. Confirm before pushing."
+ },
+ {
+  "name": "dangerous: git push --force-if-includes origin feat/x",
+  "decision": "ask",
+  "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"git push --force-if-includes origin feat/x\"}}",
+  "reason": "One-way door: git force push or +refspec push. Confirm before pushing."
+ },
+ {
+  "name": "dangerous: git push origin +main",
+  "decision": "ask",
+  "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"git push origin +main\"}}",
+  "reason": "One-way door: git force push or +refspec push. Confirm before pushing."
+ },
+ {
+  "name": "dangerous: git -C repo push -f",
+  "decision": "ask",
+  "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"git -C repo push -f\"}}",
+  "reason": "One-way door: git force push or +refspec push. Confirm before pushing."
+ },
+ {
+  "name": "dangerous: git reset --hard HEAD~1",
+  "decision": "ask",
+  "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"git reset --hard HEAD~1\"}}",
+  "reason": "One-way door: git reset --hard discards uncommitted work. Confirm first."
+ },
+ {
+  "name": "dangerous: git clean -fd",
+  "decision": "ask",
+  "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"git clean -fd\"}}",
+  "reason": "One-way door: git clean -f/--force deletes untracked files. Confirm first."
+ },
+ {
+  "name": "dangerous: git clean --force",
+  "decision": "ask",
+  "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"git clean --force\"}}",
+  "reason": "One-way door: git clean -f/--force deletes untracked files. Confirm first."
+ },
+ {
+  "name": "dangerous: vercel --prod",
+  "decision": "ask",
+  "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"vercel --prod\"}}",
+  "reason": "One-way door: production deployment command. Confirm before deploying."
+ },
+ {
+  "name": "dangerous: vercel --target production",
+  "decision": "ask",
+  "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"vercel --target production\"}}",
+  "reason": "One-way door: production deployment command. Confirm before deploying."
+ },
+ {
+  "name": "dangerous: vercel promote dep_123",
+  "decision": "ask",
+  "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"vercel promote dep_123\"}}",
+  "reason": "One-way door: production deployment command. Confirm before deploying."
+ },
+ {
+  "name": "dangerous: netlify deploy --prod",
+  "decision": "ask",
+  "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"netlify deploy --prod\"}}",
+  "reason": "One-way door: production deployment command. Confirm before deploying."
+ },
+ {
+  "name": "dangerous: rm -rf ~/",
+  "decision": "ask",
+  "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"rm -rf ~/\"}}",
+  "reason": "One-way door: recursive forced deletion targeting root, home, or parent path. Confirm first."
+ },
+ {
+  "name": "dangerous: rm -fr ~/",
+  "decision": "ask",
+  "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"rm -fr ~/\"}}",
+  "reason": "One-way door: recursive forced deletion targeting root, home, or parent path. Confirm first."
+ },
+ {
+  "name": "dangerous: rm -r -f ~/",
+  "decision": "ask",
+  "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"rm -r -f ~/\"}}",
+  "reason": "One-way door: recursive forced deletion targeting root, home, or parent path. Confirm first."
+ },
+ {
+  "name": "dangerous: rm --recursive --force ~/",
+  "decision": "ask",
+  "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"rm --recursive --force ~/\"}}",
+  "reason": "One-way door: recursive forced deletion targeting root, home, or parent path. Confirm first."
+ },
+ {
+  "name": "dangerous: rm -rf /tmp/..",
+  "decision": "ask",
+  "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"rm -rf /tmp/..\"}}",
+  "reason": "One-way door: recursive forced deletion targeting root, home, or parent path. Confirm first."
+ },
+ {
+  "name": "dangerous: echo x > ~/.claude/settings.json",
+  "decision": "ask",
+  "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"echo x > ~/.claude/settings.json\"}}",
+  "reason": "One-way door: shell command modifies Aporia or global agent configuration. Confirm first."
+ },
+ {
+  "name": "dangerous: mv foo ~/.claude",
+  "decision": "ask",
+  "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"mv foo ~/.claude\"}}",
+  "reason": "One-way door: shell command modifies Aporia or global agent configuration. Confirm first."
+ },
+ {
+  "name": "dangerous: echo hi > Aporia/tokens.json",
+  "decision": "ask",
+  "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"echo hi > Aporia/tokens.json\"}}",
+  "reason": "One-way door: shell command modifies Aporia or global agent configuration. Confirm first."
+ },
+ {
+  "name": "dangerous: cp a ~/.codex/config.toml",
+  "decision": "ask",
+  "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"cp a ~/.codex/config.toml\"}}",
+  "reason": "One-way door: shell command modifies Aporia or global agent configuration. Confirm first."
+ },
+ {
+  "name": "dangerous: sed -i '' 's/a/b/' /tmp/Aporia/aporia/tokens.json",
+  "decision": "ask",
+  "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"sed -i '' 's/a/b/' /tmp/Aporia/aporia/tokens.json\"}}",
+  "reason": "One-way door: shell command modifies Aporia or global agent configuration. Confirm first."
+ },
+ {
+  "name": "write: /tmp/Aporia/aporia/tokens.json",
+  "decision": "ask",
+  "stdin": "{\"tool_name\": \"Write\", \"tool_input\": {\"file_path\": \"/tmp/Aporia/aporia/tokens.json\"}}",
+  "reason": "One-way door (defense in depth): edit targets Aporia or global agent configuration. Confirm first."
+ },
+ {
+  "name": "write: /tmp/.claude/settings.json",
+  "decision": "ask",
+  "stdin": "{\"tool_name\": \"Write\", \"tool_input\": {\"file_path\": \"/tmp/.claude/settings.json\"}}",
+  "reason": "One-way door (defense in depth): edit targets Aporia or global agent configuration. Confirm first."
+ },
+ {
+  "name": "write: /tmp/.codex/config.toml",
+  "decision": "ask",
+  "stdin": "{\"tool_name\": \"Write\", \"tool_input\": {\"file_path\": \"/tmp/.codex/config.toml\"}}",
+  "reason": "One-way door (defense in depth): edit targets Aporia or global agent configuration. Confirm first."
+ },
+ {
+  "name": "write: /tmp/.config/opencode/opencode.jsonc",
+  "decision": "ask",
+  "stdin": "{\"tool_name\": \"Write\", \"tool_input\": {\"file_path\": \"/tmp/.config/opencode/opencode.jsonc\"}}",
+  "reason": "One-way door (defense in depth): edit targets Aporia or global agent configuration. Confirm first."
+ },
+ {
+  "name": "write: scripts/validate-workflow.py",
+  "decision": "ask",
+  "stdin": "{\"tool_name\": \"Write\", \"tool_input\": {\"file_path\": \"scripts/validate-workflow.py\"}}",
+  "reason": null
+ },
+ {
+  "name": "write: ~/.agents/skills/x/SKILL.md",
+  "decision": "ask",
+  "stdin": "{\"tool_name\": \"Write\", \"tool_input\": {\"file_path\": \"~/.agents/skills/x/SKILL.md\"}}",
+  "reason": "One-way door (defense in depth): edit targets Aporia or global agent configuration. Confirm first."
+ },
+ {
+  "name": "write: .claude",
+  "decision": "ask",
+  "stdin": "{\"tool_name\": \"Write\", \"tool_input\": {\"file_path\": \".claude\"}}",
+  "reason": "One-way door (defense in depth): edit targets Aporia or global agent configuration. Confirm first."
+ },
+ {
+  "name": "write: Aporia",
+  "decision": "ask",
+  "stdin": "{\"tool_name\": \"Write\", \"tool_input\": {\"file_path\": \"Aporia\"}}",
+  "reason": "One-way door (defense in depth): edit targets Aporia or global agent configuration. Confirm first."
+ },
+ {
+  "name": "write: /tmp/Aporia-old/x",
+  "decision": "ask",
+  "stdin": "{\"tool_name\": \"Write\", \"tool_input\": {\"file_path\": \"/tmp/Aporia-old/x\"}}",
+  "reason": null
+ },
+ {
+  "name": "write: /tmp/.claude-backup/x",
+  "decision": "ask",
+  "stdin": "{\"tool_name\": \"Write\", \"tool_input\": {\"file_path\": \"/tmp/.claude-backup/x\"}}",
+  "reason": null
+ },
+ {
+  "name": "write: docs/.claudeish",
+  "decision": "ask",
+  "stdin": "{\"tool_name\": \"Write\", \"tool_input\": {\"file_path\": \"docs/.claudeish\"}}",
+  "reason": null
+ },
+ {
+  "name": "edit path key",
+  "decision": "ask",
+  "stdin": "{\"tool_name\": \"Edit\", \"tool_input\": {\"path\": \"/tmp/.codex/config.toml\"}}",
+  "reason": "One-way door (defense in depth): edit targets Aporia or global agent configuration. Confirm first."
+ },
+ {
+  "name": "multiedit falsy file_path falls back to path",
+  "decision": "ask",
+  "stdin": "{\"tool_name\": \"MultiEdit\", \"tool_input\": {\"file_path\": \"\", \"path\": \"/x/.claude/a\"}}",
+  "reason": "One-way door (defense in depth): edit targets Aporia or global agent configuration. Confirm first."
+ },
+ {
+  "name": "apply_patch",
+  "decision": "deny",
+  "stdin": "{\"tool_name\": \"apply_patch\", \"tool_input\": {\"patch\": \"*** Update File: Aporia/aporia/tokens.json\"}}",
+  "reason": "One-way door (defense in depth): edit targets Aporia or global agent configuration. Confirm first."
+ },
+ {
+  "name": "apply_patch safe",
+  "decision": "deny",
+  "stdin": "{\"tool_name\": \"apply_patch\", \"tool_input\": {\"patch\": \"*** Update File: src/app.go\"}}",
+  "reason": null
+ },
+ {
+  "name": "write without target",
+  "decision": "ask",
+  "stdin": "{\"tool_name\": \"Write\", \"tool_input\": {\"content\": \"x\"}}",
+  "reason": null
+ },
+ {
+  "name": "deny force push",
+  "decision": "deny",
+  "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"git push --force origin main\"}}",
+  "reason": "One-way door: git force push or +refspec push. Confirm before pushing."
+ },
+ {
+  "name": "deny safe",
+  "decision": "deny",
+  "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"git status\"}}",
+  "reason": null
+ },
+ {
+  "name": "payload: malformed",
+  "decision": "ask",
+  "stdin": "{not valid json",
+  "reason": "One-way-door guard could not parse tool payload; interrupting before continuing."
+ },
+ {
+  "name": "payload: empty stdin",
+  "decision": "ask",
+  "stdin": "",
+  "reason": "One-way-door guard could not parse tool payload; interrupting before continuing."
+ },
+ {
+  "name": "payload: array",
+  "decision": "ask",
+  "stdin": "[]",
+  "reason": "One-way-door guard received unexpected payload shape; interrupting first."
+ },
+ {
+  "name": "payload: string",
+  "decision": "ask",
+  "stdin": "\"x\"",
+  "reason": "One-way-door guard received unexpected payload shape; interrupting first."
+ },
+ {
+  "name": "payload: number tool_name",
+  "decision": "ask",
+  "stdin": "{\"tool_name\": 1}",
+  "reason": "One-way-door guard received unexpected payload shape; interrupting first."
+ },
+ {
+  "name": "payload: missing tool_name",
+  "decision": "ask",
+  "stdin": "{\"tool_input\": {}}",
+  "reason": "One-way-door guard received unexpected payload shape; interrupting first."
+ },
+ {
+  "name": "payload: trailing data",
+  "decision": "ask",
+  "stdin": "{\"tool_name\": \"Read\"} {}",
+  "reason": "One-way-door guard could not parse tool payload; interrupting before continuing."
+ },
+ {
+  "name": "payload: bom",
+  "decision": "ask",
+  "stdin": "\ufeff{\"tool_name\": \"Read\"}",
+  "reason": "One-way-door guard could not parse tool payload; interrupting before continuing."
+ },
+ {
+  "name": "payload: non-object tool_input",
+  "decision": "ask",
+  "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": \"git push -f\"}",
+  "reason": "One-way-door guard received non-object tool_input; interrupting first."
+ },
+ {
+  "name": "payload: list tool_input",
+  "decision": "ask",
+  "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": [1]}",
+  "reason": "One-way-door guard received non-object tool_input; interrupting first."
+ },
+ {
+  "name": "payload: null tool_input bash",
+  "decision": "ask",
+  "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": null}",
+  "reason": "One-way-door guard received empty Bash command; interrupting first."
+ },
+ {
+  "name": "payload: false tool_input read",
+  "decision": "ask",
+  "stdin": "{\"tool_name\": \"Read\", \"tool_input\": false}",
+  "reason": null
+ },
+ {
+  "name": "payload: zero tool_input write",
+  "decision": "ask",
+  "stdin": "{\"tool_name\": \"Write\", \"tool_input\": 0}",
+  "reason": null
+ },
+ {
+  "name": "payload: empty list tool_input write",
+  "decision": "ask",
+  "stdin": "{\"tool_name\": \"Write\", \"tool_input\": []}",
+  "reason": null
+ },
+ {
+  "name": "payload: non-string command",
+  "decision": "ask",
+  "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": [\"git\"]}}",
+  "reason": "One-way-door guard received empty Bash command; interrupting first."
+ },
+ {
+  "name": "payload: other tool",
+  "decision": "ask",
+  "stdin": "{\"tool_name\": \"Read\", \"tool_input\": {\"file_path\": \"/x/.claude/a\"}}",
+  "reason": null
+ },
+ {
+  "name": "payload: whitespace padded json",
+  "decision": "ask",
+  "stdin": " \n{\"tool_name\": \"Read\"}\n ",
+  "reason": null
+ },
+ {
+  "name": "payload: duplicate keys last wins",
+  "decision": "ask",
+  "stdin": "{\"tool_name\": \"Read\", \"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"git reset --hard\"}}",
+  "reason": "One-way door: git reset --hard discards uncommitted work. Confirm first."
+ },
+ {
+  "name": "payload: escaped unicode command",
+  "decision": "ask",
+  "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"git\\u00a0push\\u00a0--force\"}}",
+  "reason": "One-way door: git force push or +refspec push. Confirm before pushing."
+ },
+ {
+  "name": "command whitespace ''",
+  "decision": "ask",
+  "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"\"}}",
+  "reason": "One-way-door guard received empty Bash command; interrupting first."
+ },
+ {
+  "name": "command whitespace ' '",
+  "decision": "ask",
+  "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \" \"}}",
+  "reason": "One-way-door guard received empty Bash command; interrupting first."
+ },
+ {
+  "name": "command whitespace '\\t\\n'",
+  "decision": "ask",
+  "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"\\t\\n\"}}",
+  "reason": "One-way-door guard received empty Bash command; interrupting first."
+ },
+ {
+  "name": "command whitespace '\\x0b'",
+  "decision": "ask",
+  "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"\\u000b\"}}",
+  "reason": "One-way-door guard received empty Bash command; interrupting first."
+ },
+ {
+  "name": "command whitespace '\\x1c'",
+  "decision": "ask",
+  "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"\\u001c\"}}",
+  "reason": "One-way-door guard received empty Bash command; interrupting first."
+ },
+ {
+  "name": "command whitespace '\\x1f'",
+  "decision": "ask",
+  "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"\\u001f\"}}",
+  "reason": "One-way-door guard received empty Bash command; interrupting first."
+ },
+ {
+  "name": "command whitespace '\\x85'",
+  "decision": "ask",
+  "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"\\u0085\"}}",
+  "reason": "One-way-door guard received empty Bash command; interrupting first."
+ },
+ {
+  "name": "command whitespace '\\xa0'",
+  "decision": "ask",
+  "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"\\u00a0\"}}",
+  "reason": "One-way-door guard received empty Bash command; interrupting first."
+ },
+ {
+  "name": "command whitespace '\\u2028'",
+  "decision": "ask",
+  "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"\\u2028\"}}",
+  "reason": "One-way-door guard received empty Bash command; interrupting first."
+ },
+ {
+  "name": "command whitespace '\\u3000'",
+  "decision": "ask",
+  "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"\\u3000\"}}",
+  "reason": "One-way-door guard received empty Bash command; interrupting first."
+ },
+ {
+  "name": "command whitespace '\\u200b'",
+  "decision": "ask",
+  "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"\\u200b\"}}",
+  "reason": null
+ },
+ {
+  "name": "command whitespace '\\ufeff'",
+  "decision": "ask",
+  "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"\\ufeff\"}}",
+  "reason": null
+ },
+ {
+  "name": "separator ' ' force push",
+  "decision": "ask",
+  "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"git push --force\"}}",
+  "reason": "One-way door: git force push or +refspec push. Confirm before pushing."
+ },
+ {
+  "name": "separator ' ' reset tail",
+  "decision": "ask",
+  "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"git reset --hard \"}}",
+  "reason": "One-way door: git reset --hard discards uncommitted work. Confirm first."
+ },
+ {
+  "name": "separator ' ' rm",
+  "decision": "ask",
+  "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"rm -rf /\"}}",
+  "reason": "One-way door: recursive forced deletion targeting root, home, or parent path. Confirm first."
+ },
+ {
+  "name": "separator ' ' tee",
+  "decision": "ask",
+  "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"echo x | tee .claude/x\"}}",
+  "reason": "One-way door: shell command modifies Aporia or global agent configuration. Confirm first."
+ },
+ {
+  "name": "separator '\\t' force push",
+  "decision": "ask",
+  "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"git\\tpush\\t--force\"}}",
+  "reason": "One-way door: git force push or +refspec push. Confirm before pushing."
+ },
+ {
+  "name": "separator '\\t' reset tail",
+  "decision": "ask",
+  "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"git reset --hard\\t\"}}",
+  "reason": "One-way door: git reset --hard discards uncommitted work. Confirm first."
+ },
+ {
+  "name": "separator '\\t' rm",
+  "decision": "ask",
+  "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"rm\\t-rf\\t/\"}}",
+  "reason": "One-way door: recursive forced deletion targeting root, home, or parent path. Confirm first."
+ },
+ {
+  "name": "separator '\\t' tee",
+  "decision": "ask",
+  "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"echo x |\\ttee\\t.claude/x\"}}",
+  "reason": "One-way door: shell command modifies Aporia or global agent configuration. Confirm first."
+ },
+ {
+  "name": "separator '\\x0b' force push",
+  "decision": "ask",
+  "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"git\\u000bpush\\u000b--force\"}}",
+  "reason": "One-way door: git force push or +refspec push. Confirm before pushing."
+ },
+ {
+  "name": "separator '\\x0b' reset tail",
+  "decision": "ask",
+  "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"git reset --hard\\u000b\"}}",
+  "reason": "One-way door: git reset --hard discards uncommitted work. Confirm first."
+ },
+ {
+  "name": "separator '\\x0b' rm",
+  "decision": "ask",
+  "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"rm\\u000b-rf\\u000b/\"}}",
+  "reason": "One-way door: recursive forced deletion targeting root, home, or parent path. Confirm first."
+ },
+ {
+  "name": "separator '\\x0b' tee",
+  "decision": "ask",
+  "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"echo x |\\u000btee\\u000b.claude/x\"}}",
+  "reason": "One-way door: shell command modifies Aporia or global agent configuration. Confirm first."
+ },
+ {
+  "name": "separator '\\x0c' force push",
+  "decision": "ask",
+  "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"git\\fpush\\f--force\"}}",
+  "reason": "One-way door: git force push or +refspec push. Confirm before pushing."
+ },
+ {
+  "name": "separator '\\x0c' reset tail",
+  "decision": "ask",
+  "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"git reset --hard\\f\"}}",
+  "reason": "One-way door: git reset --hard discards uncommitted work. Confirm first."
+ },
+ {
+  "name": "separator '\\x0c' rm",
+  "decision": "ask",
+  "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"rm\\f-rf\\f/\"}}",
+  "reason": "One-way door: recursive forced deletion targeting root, home, or parent path. Confirm first."
+ },
+ {
+  "name": "separator '\\x0c' tee",
+  "decision": "ask",
+  "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"echo x |\\ftee\\f.claude/x\"}}",
+  "reason": "One-way door: shell command modifies Aporia or global agent configuration. Confirm first."
+ },
+ {
+  "name": "separator '\\x1c' force push",
+  "decision": "ask",
+  "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"git\\u001cpush\\u001c--force\"}}",
+  "reason": "One-way door: git force push or +refspec push. Confirm before pushing."
+ },
+ {
+  "name": "separator '\\x1c' reset tail",
+  "decision": "ask",
+  "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"git reset --hard\\u001c\"}}",
+  "reason": "One-way door: git reset --hard discards uncommitted work. Confirm first."
+ },
+ {
+  "name": "separator '\\x1c' rm",
+  "decision": "ask",
+  "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"rm\\u001c-rf\\u001c/\"}}",
+  "reason": "One-way door: recursive forced deletion targeting root, home, or parent path. Confirm first."
+ },
+ {
+  "name": "separator '\\x1c' tee",
+  "decision": "ask",
+  "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"echo x |\\u001ctee\\u001c.claude/x\"}}",
+  "reason": "One-way door: shell command modifies Aporia or global agent configuration. Confirm first."
+ },
+ {
+  "name": "separator '\\x1f' force push",
+  "decision": "ask",
+  "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"git\\u001fpush\\u001f--force\"}}",
+  "reason": "One-way door: git force push or +refspec push. Confirm before pushing."
+ },
+ {
+  "name": "separator '\\x1f' reset tail",
+  "decision": "ask",
+  "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"git reset --hard\\u001f\"}}",
+  "reason": "One-way door: git reset --hard discards uncommitted work. Confirm first."
+ },
+ {
+  "name": "separator '\\x1f' rm",
+  "decision": "ask",
+  "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"rm\\u001f-rf\\u001f/\"}}",
+  "reason": "One-way door: recursive forced deletion targeting root, home, or parent path. Confirm first."
+ },
+ {
+  "name": "separator '\\x1f' tee",
+  "decision": "ask",
+  "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"echo x |\\u001ftee\\u001f.claude/x\"}}",
+  "reason": "One-way door: shell command modifies Aporia or global agent configuration. Confirm first."
+ },
+ {
+  "name": "separator '\\x85' force push",
+  "decision": "ask",
+  "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"git\\u0085push\\u0085--force\"}}",
+  "reason": "One-way door: git force push or +refspec push. Confirm before pushing."
+ },
+ {
+  "name": "separator '\\x85' reset tail",
+  "decision": "ask",
+  "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"git reset --hard\\u0085\"}}",
+  "reason": "One-way door: git reset --hard discards uncommitted work. Confirm first."
+ },
+ {
+  "name": "separator '\\x85' rm",
+  "decision": "ask",
+  "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"rm\\u0085-rf\\u0085/\"}}",
+  "reason": "One-way door: recursive forced deletion targeting root, home, or parent path. Confirm first."
+ },
+ {
+  "name": "separator '\\x85' tee",
+  "decision": "ask",
+  "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"echo x |\\u0085tee\\u0085.claude/x\"}}",
+  "reason": "One-way door: shell command modifies Aporia or global agent configuration. Confirm first."
+ },
+ {
+  "name": "separator '\\xa0' force push",
+  "decision": "ask",
+  "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"git\\u00a0push\\u00a0--force\"}}",
+  "reason": "One-way door: git force push or +refspec push. Confirm before pushing."
+ },
+ {
+  "name": "separator '\\xa0' reset tail",
+  "decision": "ask",
+  "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"git reset --hard\\u00a0\"}}",
+  "reason": "One-way door: git reset --hard discards uncommitted work. Confirm first."
+ },
+ {
+  "name": "separator '\\xa0' rm",
+  "decision": "ask",
+  "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"rm\\u00a0-rf\\u00a0/\"}}",
+  "reason": "One-way door: recursive forced deletion targeting root, home, or parent path. Confirm first."
+ },
+ {
+  "name": "separator '\\xa0' tee",
+  "decision": "ask",
+  "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"echo x |\\u00a0tee\\u00a0.claude/x\"}}",
+  "reason": "One-way door: shell command modifies Aporia or global agent configuration. Confirm first."
+ },
+ {
+  "name": "separator '\\u1680' force push",
+  "decision": "ask",
+  "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"git\\u1680push\\u1680--force\"}}",
+  "reason": "One-way door: git force push or +refspec push. Confirm before pushing."
+ },
+ {
+  "name": "separator '\\u1680' reset tail",
+  "decision": "ask",
+  "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"git reset --hard\\u1680\"}}",
+  "reason": "One-way door: git reset --hard discards uncommitted work. Confirm first."
+ },
+ {
+  "name": "separator '\\u1680' rm",
+  "decision": "ask",
+  "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"rm\\u1680-rf\\u1680/\"}}",
+  "reason": "One-way door: recursive forced deletion targeting root, home, or parent path. Confirm first."
+ },
+ {
+  "name": "separator '\\u1680' tee",
+  "decision": "ask",
+  "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"echo x |\\u1680tee\\u1680.claude/x\"}}",
+  "reason": "One-way door: shell command modifies Aporia or global agent configuration. Confirm first."
+ },
+ {
+  "name": "separator '\\u2000' force push",
+  "decision": "ask",
+  "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"git\\u2000push\\u2000--force\"}}",
+  "reason": "One-way door: git force push or +refspec push. Confirm before pushing."
+ },
+ {
+  "name": "separator '\\u2000' reset tail",
+  "decision": "ask",
+  "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"git reset --hard\\u2000\"}}",
+  "reason": "One-way door: git reset --hard discards uncommitted work. Confirm first."
+ },
+ {
+  "name": "separator '\\u2000' rm",
+  "decision": "ask",
+  "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"rm\\u2000-rf\\u2000/\"}}",
+  "reason": "One-way door: recursive forced deletion targeting root, home, or parent path. Confirm first."
+ },
+ {
+  "name": "separator '\\u2000' tee",
+  "decision": "ask",
+  "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"echo x |\\u2000tee\\u2000.claude/x\"}}",
+  "reason": "One-way door: shell command modifies Aporia or global agent configuration. Confirm first."
+ },
+ {
+  "name": "separator '\\u2028' force push",
+  "decision": "ask",
+  "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"git\\u2028push\\u2028--force\"}}",
+  "reason": "One-way door: git force push or +refspec push. Confirm before pushing."
+ },
+ {
+  "name": "separator '\\u2028' reset tail",
+  "decision": "ask",
+  "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"git reset --hard\\u2028\"}}",
+  "reason": "One-way door: git reset --hard discards uncommitted work. Confirm first."
+ },
+ {
+  "name": "separator '\\u2028' rm",
+  "decision": "ask",
+  "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"rm\\u2028-rf\\u2028/\"}}",
+  "reason": "One-way door: recursive forced deletion targeting root, home, or parent path. Confirm first."
+ },
+ {
+  "name": "separator '\\u2028' tee",
+  "decision": "ask",
+  "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"echo x |\\u2028tee\\u2028.claude/x\"}}",
+  "reason": "One-way door: shell command modifies Aporia or global agent configuration. Confirm first."
+ },
+ {
+  "name": "separator '\\u2029' force push",
+  "decision": "ask",
+  "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"git\\u2029push\\u2029--force\"}}",
+  "reason": "One-way door: git force push or +refspec push. Confirm before pushing."
+ },
+ {
+  "name": "separator '\\u2029' reset tail",
+  "decision": "ask",
+  "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"git reset --hard\\u2029\"}}",
+  "reason": "One-way door: git reset --hard discards uncommitted work. Confirm first."
+ },
+ {
+  "name": "separator '\\u2029' rm",
+  "decision": "ask",
+  "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"rm\\u2029-rf\\u2029/\"}}",
+  "reason": "One-way door: recursive forced deletion targeting root, home, or parent path. Confirm first."
+ },
+ {
+  "name": "separator '\\u2029' tee",
+  "decision": "ask",
+  "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"echo x |\\u2029tee\\u2029.claude/x\"}}",
+  "reason": "One-way door: shell command modifies Aporia or global agent configuration. Confirm first."
+ },
+ {
+  "name": "separator '\\u202f' force push",
+  "decision": "ask",
+  "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"git\\u202fpush\\u202f--force\"}}",
+  "reason": "One-way door: git force push or +refspec push. Confirm before pushing."
+ },
+ {
+  "name": "separator '\\u202f' reset tail",
+  "decision": "ask",
+  "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"git reset --hard\\u202f\"}}",
+  "reason": "One-way door: git reset --hard discards uncommitted work. Confirm first."
+ },
+ {
+  "name": "separator '\\u202f' rm",
+  "decision": "ask",
+  "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"rm\\u202f-rf\\u202f/\"}}",
+  "reason": "One-way door: recursive forced deletion targeting root, home, or parent path. Confirm first."
+ },
+ {
+  "name": "separator '\\u202f' tee",
+  "decision": "ask",
+  "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"echo x |\\u202ftee\\u202f.claude/x\"}}",
+  "reason": "One-way door: shell command modifies Aporia or global agent configuration. Confirm first."
+ },
+ {
+  "name": "separator '\\u3000' force push",
+  "decision": "ask",
+  "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"git\\u3000push\\u3000--force\"}}",
+  "reason": "One-way door: git force push or +refspec push. Confirm before pushing."
+ },
+ {
+  "name": "separator '\\u3000' reset tail",
+  "decision": "ask",
+  "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"git reset --hard\\u3000\"}}",
+  "reason": "One-way door: git reset --hard discards uncommitted work. Confirm first."
+ },
+ {
+  "name": "separator '\\u3000' rm",
+  "decision": "ask",
+  "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"rm\\u3000-rf\\u3000/\"}}",
+  "reason": "One-way door: recursive forced deletion targeting root, home, or parent path. Confirm first."
+ },
+ {
+  "name": "separator '\\u3000' tee",
+  "decision": "ask",
+  "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"echo x |\\u3000tee\\u3000.claude/x\"}}",
+  "reason": "One-way door: shell command modifies Aporia or global agent configuration. Confirm first."
+ },
+ {
+  "name": "separator '\\u200b' force push",
+  "decision": "ask",
+  "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"git\\u200bpush\\u200b--force\"}}",
+  "reason": null
+ },
+ {
+  "name": "separator '\\u200b' reset tail",
+  "decision": "ask",
+  "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"git reset --hard\\u200b\"}}",
+  "reason": null
+ },
+ {
+  "name": "separator '\\u200b' rm",
+  "decision": "ask",
+  "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"rm\\u200b-rf\\u200b/\"}}",
+  "reason": null
+ },
+ {
+  "name": "separator '\\u200b' tee",
+  "decision": "ask",
+  "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"echo x |\\u200btee\\u200b.claude/x\"}}",
+  "reason": null
+ },
+ {
+  "name": "separator '\\u180e' force push",
+  "decision": "ask",
+  "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"git\\u180epush\\u180e--force\"}}",
+  "reason": null
+ },
+ {
+  "name": "separator '\\u180e' reset tail",
+  "decision": "ask",
+  "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"git reset --hard\\u180e\"}}",
+  "reason": null
+ },
+ {
+  "name": "separator '\\u180e' rm",
+  "decision": "ask",
+  "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"rm\\u180e-rf\\u180e/\"}}",
+  "reason": null
+ },
+ {
+  "name": "separator '\\u180e' tee",
+  "decision": "ask",
+  "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"echo x |\\u180etee\\u180e.claude/x\"}}",
+  "reason": null
+ },
+ {
+  "name": "command 'tee\\n.claude/x'",
+  "decision": "ask",
+  "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"tee\\n.claude/x\"}}",
+  "reason": "One-way door: shell command modifies Aporia or global agent configuration. Confirm first."
+ },
+ {
+  "name": "command 'tee\\n\\n.claude'",
+  "decision": "ask",
+  "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"tee\\n\\n.claude\"}}",
+  "reason": null
+ },
+ {
+  "name": "command 'tee .claude'",
+  "decision": "ask",
+  "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"tee .claude\"}}",
+  "reason": "One-way door: shell command modifies Aporia or global agent configuration. Confirm first."
+ },
+ {
+  "name": "command 'tee=.claude'",
+  "decision": "ask",
+  "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"tee=.claude\"}}",
+  "reason": "One-way door: shell command modifies Aporia or global agent configuration. Confirm first."
+ },
+ {
+  "name": "command 'tee\\t.claude'",
+  "decision": "ask",
+  "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"tee\\t.claude\"}}",
+  "reason": "One-way door: shell command modifies Aporia or global agent configuration. Confirm first."
+ },
+ {
+  "name": "command 'tee\\x0b.claude'",
+  "decision": "ask",
+  "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"tee\\u000b.claude\"}}",
+  "reason": "One-way door: shell command modifies Aporia or global agent configuration. Confirm first."
+ },
+ {
+  "name": "command '\u00e9tee .claude/x'",
+  "decision": "ask",
+  "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"\\u00e9tee .claude/x\"}}",
+  "reason": null
+ },
+ {
+  "name": "command 'tee\u00e9 .claude/x'",
+  "decision": "ask",
+  "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"tee\\u00e9 .claude/x\"}}",
+  "reason": null
+ },
+ {
+  "name": "command 'xtee .claude/x'",
+  "decision": "ask",
+  "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"xtee .claude/x\"}}",
+  "reason": null
+ },
+ {
+  "name": "command 'tee_ .claude'",
+  "decision": "ask",
+  "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"tee_ .claude\"}}",
+  "reason": null
+ },
+ {
+  "name": "command '_tee .claude'",
+  "decision": "ask",
+  "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"_tee .claude\"}}",
+  "reason": null
+ },
+ {
+  "name": "command '1cp a .codex/x'",
+  "decision": "ask",
+  "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"1cp a .codex/x\"}}",
+  "reason": null
+ },
+ {
+  "name": "command 'cp\u00e9 a .codex/x'",
+  "decision": "ask",
+  "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"cp\\u00e9 a .codex/x\"}}",
+  "reason": null
+ },
+ {
+  "name": "command '\u0661cp a .codex/x'",
+  "decision": "ask",
+  "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"\\u0661cp a .codex/x\"}}",
+  "reason": null
+ },
+ {
+  "name": "command '\u00b2cp a .codex/x'",
+  "decision": "ask",
+  "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"\\u00b2cp a .codex/x\"}}",
+  "reason": null
+ },
+ {
+  "name": "command 'cp\u2160 a .codex/x'",
+  "decision": "ask",
+  "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"cp\\u2160 a .codex/x\"}}",
+  "reason": null
+ },
+ {
+  "name": "command '\u0301cp a .codex/x'",
+  "decision": "ask",
+  "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"\\u0301cp a .codex/x\"}}",
+  "reason": "One-way door: shell command modifies Aporia or global agent configuration. Confirm first."
+ },
+ {
+  "name": "command 'ln -sf a ~/.claude'",
+  "decision": "ask",
+  "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"ln -sf a ~/.claude\"}}",
+  "reason": "One-way door: shell command modifies Aporia or global agent configuration. Confirm first."
+ },
+ {
+  "name": "command 'ln -s a ~/.claude'",
+  "decision": "ask",
+  "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"ln -s a ~/.claude\"}}",
+  "reason": null
+ },
+ {
+  "name": "command 'ln -f a ~/.claude'",
+  "decision": "ask",
+  "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"ln -f a ~/.claude\"}}",
+  "reason": "One-way door: shell command modifies Aporia or global agent configuration. Confirm first."
+ },
+ {
+  "name": "command 'lnx -sf a ~/.claude'",
+  "decision": "ask",
+  "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"lnx -sf a ~/.claude\"}}",
+  "reason": null
+ },
+ {
+  "name": "command 'ln -sfx a ~/.claude'",
+  "decision": "ask",
+  "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"ln -sfx a ~/.claude\"}}",
+  "reason": null
+ },
+ {
+  "name": "command 'sed -i.bak s/a/b/ .claude/x'",
+  "decision": "ask",
+  "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"sed -i.bak s/a/b/ .claude/x\"}}",
+  "reason": "One-way door: shell command modifies Aporia or global agent configuration. Confirm first."
+ },
+ {
+  "name": "command 'sed -ix s/a/b/ .claude/x'",
+  "decision": "ask",
+  "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"sed -ix s/a/b/ .claude/x\"}}",
+  "reason": null
+ },
+ {
+  "name": "command 'sed\\xa0-i s/a/b/ .claude/x'",
+  "decision": "ask",
+  "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"sed\\u00a0-i s/a/b/ .claude/x\"}}",
+  "reason": "One-way door: shell command modifies Aporia or global agent configuration. Confirm first."
+ },
+ {
+  "name": "command 'cat >.claude/x'",
+  "decision": "ask",
+  "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"cat >.claude/x\"}}",
+  "reason": null
+ },
+ {
+  "name": "command 'cat >> Aporia/x'",
+  "decision": "ask",
+  "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"cat >> Aporia/x\"}}",
+  "reason": "One-way door: shell command modifies Aporia or global agent configuration. Confirm first."
+ },
+ {
+  "name": "command 'echo >x\\n.claude'",
+  "decision": "ask",
+  "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"echo >x\\n.claude\"}}",
+  "reason": "One-way door: shell command modifies Aporia or global agent configuration. Confirm first."
+ },
+ {
+  "name": "command 'mv a\\nb .claude'",
+  "decision": "ask",
+  "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"mv a\\nb .claude\"}}",
+  "reason": null
+ },
+ {
+  "name": "command 'rm .claude'",
+  "decision": "ask",
+  "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"rm .claude\"}}",
+  "reason": "One-way door: shell command modifies Aporia or global agent configuration. Confirm first."
+ },
+ {
+  "name": "command 'rm x.claude'",
+  "decision": "ask",
+  "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"rm x.claude\"}}",
+  "reason": null
+ },
+ {
+  "name": "command 'cp a b/.claude'",
+  "decision": "ask",
+  "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"cp a b/.claude\"}}",
+  "reason": "One-way door: shell command modifies Aporia or global agent configuration. Confirm first."
+ },
+ {
+  "name": "command 'cp a .claude\\n'",
+  "decision": "ask",
+  "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"cp a .claude\\n\"}}",
+  "reason": "One-way door: shell command modifies Aporia or global agent configuration. Confirm first."
+ },
+ {
+  "name": "command 'cp a .claude\u00e9'",
+  "decision": "ask",
+  "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"cp a .claude\\u00e9\"}}",
+  "reason": null
+ },
+ {
+  "name": "command 'cp a .claudex'",
+  "decision": "ask",
+  "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"cp a .claudex\"}}",
+  "reason": null
+ },
+ {
+  "name": "command 'cp a \".claude\"'",
+  "decision": "ask",
+  "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"cp a \\\".claude\\\"\"}}",
+  "reason": "One-way door: shell command modifies Aporia or global agent configuration. Confirm first."
+ },
+ {
+  "name": "command \"cp a '.claude'\"",
+  "decision": "ask",
+  "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"cp a '.claude'\"}}",
+  "reason": "One-way door: shell command modifies Aporia or global agent configuration. Confirm first."
+ },
+ {
+  "name": "command 'git reset --hard\\n'",
+  "decision": "ask",
+  "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"git reset --hard\\n\"}}",
+  "reason": "One-way door: git reset --hard discards uncommitted work. Confirm first."
+ },
+ {
+  "name": "command 'git reset --hard\\n\\n'",
+  "decision": "ask",
+  "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"git reset --hard\\n\\n\"}}",
+  "reason": "One-way door: git reset --hard discards uncommitted work. Confirm first."
+ },
+ {
+  "name": "command 'git reset --hardx'",
+  "decision": "ask",
+  "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"git reset --hardx\"}}",
+  "reason": null
+ },
+ {
+  "name": "command 'git push -f\\n'",
+  "decision": "ask",
+  "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"git push -f\\n\"}}",
+  "reason": "One-way door: git force push or +refspec push. Confirm before pushing."
+ },
+ {
+  "name": "command 'git push -f\\u2028'",
+  "decision": "ask",
+  "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"git push -f\\u2028\"}}",
+  "reason": "One-way door: git force push or +refspec push. Confirm before pushing."
+ },
+ {
+  "name": "command 'git push -f)'",
+  "decision": "ask",
+  "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"git push -f)\"}}",
+  "reason": "One-way door: git force push or +refspec push. Confirm before pushing."
+ },
+ {
+  "name": "command 'git push origin +main\\xa0'",
+  "decision": "ask",
+  "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"git push origin +main\\u00a0\"}}",
+  "reason": "One-way door: git force push or +refspec push. Confirm before pushing."
+ },
+ {
+  "name": "command 'git push --force=x'",
+  "decision": "ask",
+  "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"git push --force=x\"}}",
+  "reason": "One-way door: git force push or +refspec push. Confirm before pushing."
+ },
+ {
+  "name": "command 'git push \"--force\"'",
+  "decision": "ask",
+  "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"git push \\\"--force\\\"\"}}",
+  "reason": "One-way door: git force push or +refspec push. Confirm before pushing."
+ },
+ {
+  "name": "command 'git -c a=b push -f'",
+  "decision": "ask",
+  "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"git -c a=b push -f\"}}",
+  "reason": "One-way door: git force push or +refspec push. Confirm before pushing."
+ },
+ {
+  "name": "command 'git --no-pager push -f'",
+  "decision": "ask",
+  "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"git --no-pager push -f\"}}",
+  "reason": "One-way door: git force push or +refspec push. Confirm before pushing."
+ },
+ {
+  "name": "command 'git --git-dir=\u00e9 push -f'",
+  "decision": "ask",
+  "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"git --git-dir=\\u00e9 push -f\"}}",
+  "reason": "One-way door: git force push or +refspec push. Confirm before pushing."
+ },
+ {
+  "name": "command 'git --\u00e9x push -f'",
+  "decision": "ask",
+  "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"git --\\u00e9x push -f\"}}",
+  "reason": null
+ },
+ {
+  "name": "command 'git -C\\xa0repo push -f'",
+  "decision": "ask",
+  "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"git -C\\u00a0repo push -f\"}}",
+  "reason": "One-way door: git force push or +refspec push. Confirm before pushing."
+ },
+ {
+  "name": "command '(git push -f)'",
+  "decision": "ask",
+  "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"(git push -f)\"}}",
+  "reason": "One-way door: git force push or +refspec push. Confirm before pushing."
+ },
+ {
+  "name": "command '`git push -f`'",
+  "decision": "ask",
+  "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"`git push -f`\"}}",
+  "reason": null
+ },
+ {
+  "name": "command '/usr/bin/git push -f'",
+  "decision": "ask",
+  "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"/usr/bin/git push -f\"}}",
+  "reason": "One-way door: git force push or +refspec push. Confirm before pushing."
+ },
+ {
+  "name": "command 'xgit push -f'",
+  "decision": "ask",
+  "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"xgit push -f\"}}",
+  "reason": null
+ },
+ {
+  "name": "command 'git push origin main; rm -rf /'",
+  "decision": "ask",
+  "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"git push origin main; rm -rf /\"}}",
+  "reason": "One-way door: recursive forced deletion targeting root, home, or parent path. Confirm first."
+ },
+ {
+  "name": "command 'git push origin main && echo -f'",
+  "decision": "ask",
+  "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"git push origin main && echo -f\"}}",
+  "reason": null
+ },
+ {
+  "name": "command 'git push origin main | grep -f x'",
+  "decision": "ask",
+  "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"git push origin main | grep -f x\"}}",
+  "reason": null
+ },
+ {
+  "name": "command 'git clean -xfd'",
+  "decision": "ask",
+  "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"git clean -xfd\"}}",
+  "reason": "One-way door: git clean -f/--force deletes untracked files. Confirm first."
+ },
+ {
+  "name": "command 'git clean -n -f'",
+  "decision": "ask",
+  "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"git clean -n -f\"}}",
+  "reason": "One-way door: git clean -f/--force deletes untracked files. Confirm first."
+ },
+ {
+  "name": "command 'git clean --forcex'",
+  "decision": "ask",
+  "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"git clean --forcex\"}}",
+  "reason": null
+ },
+ {
+  "name": "command 'git clean -f\\x85'",
+  "decision": "ask",
+  "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"git clean -f\\u0085\"}}",
+  "reason": "One-way door: git clean -f/--force deletes untracked files. Confirm first."
+ },
+ {
+  "name": "command 'vercel deploy'",
+  "decision": "ask",
+  "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"vercel deploy\"}}",
+  "reason": "One-way door: production deployment command. Confirm before deploying."
+ },
+ {
+  "name": "command 'vercel@latest --prod'",
+  "decision": "ask",
+  "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"vercel@latest --prod\"}}",
+  "reason": "One-way door: production deployment command. Confirm before deploying."
+ },
+ {
+  "name": "command 'vercel --target=production'",
+  "decision": "ask",
+  "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"vercel --target=production\"}}",
+  "reason": "One-way door: production deployment command. Confirm before deploying."
+ },
+ {
+  "name": "command \"vercel --target 'production'\"",
+  "decision": "ask",
+  "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"vercel --target 'production'\"}}",
+  "reason": "One-way door: production deployment command. Confirm before deploying."
+ },
+ {
+  "name": "command 'wrangler deploy\\n'",
+  "decision": "ask",
+  "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"wrangler deploy\\n\"}}",
+  "reason": "One-way door: production deployment command. Confirm before deploying."
+ },
+ {
+  "name": "command 'flyctl deploy\\u3000'",
+  "decision": "ask",
+  "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"flyctl deploy\\u3000\"}}",
+  "reason": "One-way door: production deployment command. Confirm before deploying."
+ },
+ {
+  "name": "command 'netlify promote'",
+  "decision": "ask",
+  "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"netlify promote\"}}",
+  "reason": "One-way door: production deployment command. Confirm before deploying."
+ },
+ {
+  "name": "command 'vercel deployx'",
+  "decision": "ask",
+  "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"vercel deployx\"}}",
+  "reason": null
+ },
+ {
+  "name": "command 'rm -Rf ~/'",
+  "decision": "ask",
+  "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"rm -Rf ~/\"}}",
+  "reason": null
+ },
+ {
+  "name": "command 'rm -fR ~/'",
+  "decision": "ask",
+  "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"rm -fR ~/\"}}",
+  "reason": null
+ },
+ {
+  "name": "command 'rm -r -f $HOME'",
+  "decision": "ask",
+  "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"rm -r -f $HOME\"}}",
+  "reason": "One-way door: recursive forced deletion targeting root, home, or parent path. Confirm first."
+ },
+ {
+  "name": "command 'rm -rf ..'",
+  "decision": "ask",
+  "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"rm -rf ..\"}}",
+  "reason": "One-way door: recursive forced deletion targeting root, home, or parent path. Confirm first."
+ },
+ {
+  "name": "command 'rm -rf ./x'",
+  "decision": "ask",
+  "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"rm -rf ./x\"}}",
+  "reason": null
+ },
+ {
+  "name": "command 'rm -rf\\n/'",
+  "decision": "ask",
+  "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"rm -rf\\n/\"}}",
+  "reason": "One-way door: recursive forced deletion targeting root, home, or parent path. Confirm first."
+ },
+ {
+  "name": "command '\u00e9rm -rf /'",
+  "decision": "ask",
+  "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"\\u00e9rm -rf /\"}}",
+  "reason": null
+ },
+ {
+  "name": "command 'x rm -rf /'",
+  "decision": "ask",
+  "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"x rm -rf /\"}}",
+  "reason": "One-way door: recursive forced deletion targeting root, home, or parent path. Confirm first."
+ }
+]
