@@ -53,3 +53,10 @@ The following projects are referenced externally or invoked read-only via CLI wh
 - **Source:** https://github.com/curedbylethe/watch-out-kitty
 - **Upstream license:** Apache License 2.0
 - **Relationship:** Optional read-only CLI integration (`wok`) invoked by `scripts/audit-agent-env.py` when present on `PATH`.
+
+## Go Module Dependencies
+
+- [golang.org/x/sys](https://pkg.go.dev/golang.org/x/sys) provides the macOS and
+  Linux system calls for exclusive renames and private filesystem operations.
+  The module is distributed under its
+  [BSD 3-Clause license](https://cs.opensource.google/go/x/sys/+/refs/tags/v0.49.0:LICENSE).

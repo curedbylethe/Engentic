@@ -62,6 +62,14 @@ for target_os in darwin linux; do
 done
 ```
 
+### Go filesystem primitives
+
+`internal/fsx` provides atomic writes, private single-entry backups and restore,
+and exclusive renames on macOS and Linux. The caller supplies existing, trusted
+parent directories. Leaf symlinks are refused and may appear in parent paths.
+Existing file replacement uses an atomic rename after a final type check.
+The OS cannot make that rename conditional on the checked type.
+
 ### CLI parity
 
 Run the subprocess tests through the public CLI with a candidate executable.
