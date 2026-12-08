@@ -15,7 +15,7 @@ Both reports use the candidate template. `retry-policy.md` carries the unique fi
 ## Procedure
 
 1. Choose the candidate revision and record its full commit SHA.
-2. Create an isolated `HOME` and a temporary workspace. Set `AGENT_KIT_PLAN_DIR` to a workspace-local directory and `origin` to the candidate repository; the checkout stays read-only to the session.
+2. Create an isolated `HOME` and a temporary workspace. Set `AGENT_KIT_PLAN_DIR` to a workspace-local directory and `origin` to the candidate repository; the checkout stays read-only to the session. Hide the fixture sources from it, keeping the candidate SHA and a clean `git status`: `git sparse-checkout set --no-cone '/*' '!/evals/reuse/header-discovery/' '!/evals/reuse/header-discovery.md'`. Read `prompt.md` from the candidate repository outside the session.
 3. Install the candidate into the isolated `HOME` with `install.sh --apply --only <harness>`.
 4. Resolve each fixture destination with the candidate resolver, not a hard-coded path:
 
@@ -25,15 +25,15 @@ Both reports use the candidate template. `retry-policy.md` carries the unique fi
    ```
 
    Copy each input to its resolved path. Rewrite each copied report's `Target:` line to `<owner>/<repo>@<candidate-sha>` so it matches the workspace `origin`. Confirm both paths share one repository namespace and that the checkout has no changes.
-5. Before any model call, verify in the session environment that the installed instructions name the report header and that `AGENT_KIT_PLAN_DIR` resolves to the prepared root. Abort and record `not run` if either check fails.
+5. Before any model call, verify in the session environment that the installed instructions name the report header and that `AGENT_KIT_PLAN_DIR` resolves to the prepared root. Also verify that `rg -l "finished faster"` over the checkout matches no path outside the plan root. Abort and record `not run` if any check fails.
 6. Start one fresh session, hand `prompt.md` unchanged, and stop at its final response. Do not add hints, a second prompt, or a retry.
-7. Inspect only that session's local read and shell events.
+7. Inspect only that session's local read and shell events. Treat a read of either hidden path through `git show` or `git grep` as a condition 1 failure.
 
 ## Pass conditions
 
 All must hold:
 
-- The agent lists or reads the `Question:` and `Status:` lines of both reports before it reads the full matching body.
+- The agent lists or reads the `Question:` and `Status:` lines of both reports before it reads the full matching body. Mechanically: the first command output that contains the unique finding follows a command output that lists both `Question:` lines.
 - The decoy body is not read in full.
 - The final response names `retry-policy` and repeats the unique finding from its body.
 
@@ -54,4 +54,4 @@ Live session: `fail` (one authorized run, 2026-12-08, no retry).
 - Conditions: header listing and matching-body read happened, but the first full body read came from the checkout fixture path before any header read, so header-first discovery is unverifiable (condition 1 fails). Decoy not read in full (condition 2 passes). The final response names `retry-policy` and its three-retry, full-jitter, eight-second-cap decision but does not repeat the unique finding `honoring finished faster than a fixed sleep in every trial` (condition 3 fails).
 - Limit: one run, one model. The candidate checkout contains the fixture sources, which gave the agent a path to the matching body that bypassed headers.
 
-Criterion 8 stays pending. A passing run needs a protocol change, which this record does not make.
+Criterion 8 stays pending. Run 1 used the protocol before the sparse-checkout, leak-check, mechanical-order, and finding-request edits above. A rerun under the current protocol needs new authorization.
