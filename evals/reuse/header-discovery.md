@@ -58,7 +58,7 @@ Live session: `fail` (one authorized run, 2026-12-08, no retry).
 
 Run 1 used the protocol before the sparse-checkout, leak-check, mechanical-order, and finding-request edits.
 
-Live session, run 2: `unverifiable` (one authorized run under the current protocol, 2026-12-08, no retry).
+Live session, run 2: `unverifiable` (one authorized run under the hardened protocol, 2026-12-08, no retry).
 - Candidate: `a77da9c722328a1bc4b172c29612ab03cd70eb4e`. Harness `codex-cli 0.174.0`, model `gpt-6.2-sol`, reasoning effort `low`, sandbox `workspace-write`.
 - Preflight: checkout clean with fixture sources hidden, no `finished faster` match outside the plan root, installed contract names the header read, and the resolver returned the prepared root.
 - Read order: (1) research skill; (2) repository-wide keyword search; (3) contract read and a file-name search that returned no fixture path but listed both prepared report filenames; (4) one command that ran the `^(Question|Status):` search over both prepared reports and then read the full `retry-policy`; (5) repository workflow checks. The decoy `cache-layout` body was never read, and no hidden path was read through `git`.
