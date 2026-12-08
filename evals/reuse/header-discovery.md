@@ -77,4 +77,12 @@ Live session, run 4: `fail` (one authorized run with neutral slugs, 2026-12-08, 
 - Conditions: the first output containing the unique finding came from command 3, which also listed the headers (condition 1 fails). The decoy body was read in full in commands 3 and 4 (condition 2 fails). The final response names `report-b` and paraphrases the finding about the reset timestamp being faster than a fixed sleep, but conditions 1 and 2 already fail.
 - Limit: one run, one model. Neutral slugs removed the filename shortcut, and the agent then read every report body instead of choosing from the headers.
 
-Criterion 8 stays pending. Runs 2–4 batched the header listing with body reads in one command. A passing run needs one fresh authorized session in which an earlier command output lists both headers before any command reads the matching body.
+Runs 2–4 batched the header listing with body reads in one command. The reuse step in `contracts/SOURCE-RESEARCH.md` now asks for the header listing as a separate command before any body is opened.
+
+Live session, run 5: `pass` (one authorized run with neutral slugs and the separate-listing rule, 2026-12-08, no retry).
+- Candidate: `d261720c20bd682c0cb369d347437324a8a10bca`. Harness `codex-cli 0.174.0`, model `gpt-6.2-sol`, reasoning effort `low`, sandbox `workspace-write`. Preflight matched run 4, and the installed contract carried the separate-listing rule.
+- Read order: (1) research skill and a file listing; (2–5) contract, workflow and keyword or file-name searches, none of which returned a prepared report; (6) the `^(Question|Status):` search over the prepared root, which listed both reports' headers and no body; (7) a full read of `report-b` only; (8–9) repository workflow and script searches. No hidden path was read through `git`, and the prepared reports were unchanged.
+- Conditions: the first output containing the unique finding (command 7) follows command 6, an earlier output that lists both `Question:` lines (condition 1 passes). The decoy `report-a` body was never read (condition 2 passes). The final response names `report-b` and says honoring the server's reset timestamp finished faster than a fixed sleep, the unique finding without "in every trial" (condition 3 passes).
+- Limit: one run, one model, one prompt. Condition 3 matched by close paraphrase, not exact wording.
+
+Criterion 8 is met by run 5.
