@@ -671,7 +671,6 @@ class TestValidateWorkflow(unittest.TestCase):
             base = pathlib.Path(td)
             checkout = _write_checkout(base)
             plan = _write_plan(base, _stage_text("`gone/thing.py` exclusive to this stage.", "Context", ""))
-            script = str(REPO / "scripts" / "validate-workflow.py")
             legacy = run_cli("validate", "check-plan", str(plan))
             self.assertEqual(legacy.returncode, 0)
             self.assertIn("check-plan: PASS", legacy.stdout)

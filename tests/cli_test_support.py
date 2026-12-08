@@ -12,7 +12,8 @@ import unittest
 
 REPO = pathlib.Path(__file__).resolve().parent.parent
 PYTHON_CLI = (sys.executable, str(REPO / "scripts" / "cli.py"))
-ALT_ONLY_COMMANDS = {"session"}
+PYTHON_HOOK = ("bash", str(REPO / "hooks" / "one-way-door-guard.sh"))
+ALT_ONLY_COMMANDS = {"hook", "session"}
 TIMESTAMP = re.compile(
     r"(?<!\w)(?:\d{8}T\d{6}(?:_\d{6})?Z|"
     r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|\+00:00))(?!\w)"

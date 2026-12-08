@@ -9,7 +9,7 @@ import subprocess
 import sys
 import tempfile
 
-from cli_test_support import REPO, run_cli
+from cli_test_support import PYTHON_HOOK, REPO, run_cli
 
 RESOLVE_CASES = {
     "resolve-https": ("https://github.com/acme/demo.git", "#7"),
@@ -108,10 +108,10 @@ def capture_case(name, root, *, baseline=True):
             }
         if name == "hook":
             payload = json.dumps({"tool_name": "Bash", "tool_input": {"command": "git push --force"}})
-            return (), {
-                "python_command": ("bash", str(REPO / "hooks/one-way-door-guard.sh"), "--decision", "deny"),
+            return ("hook", "one-way-door", "--decision", "deny"), {
+                "python_command": PYTHON_HOOK,
+                "python_args": ("--decision", "deny"),
                 "input": payload,
-                "baseline": True,
             }
         if name == "harness-audit":
             write(home, ".claude/settings.json", '{"permissions":{"deny":["Bash(git push --force:*)"]}}\n')
@@ -122,7 +122,7 @@ def capture_case(name, root, *, baseline=True):
 
     args, kwargs = inputs()
     before = snapshot(root)
-    result = run_cli(*args, cwd=root, env=env, **{"baseline": baseline, **kwargs})
+    result = run_cli(*args, baseline=baseline, cwd=root, env=env, **kwargs)
     after = snapshot(root)
     return {
         "fixture_root": str(root),

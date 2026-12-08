@@ -43,6 +43,13 @@ class TestCliRunner(unittest.TestCase):
             self.assertEqual(run_cli("install").returncode, 1)
 
 
+    def test_unregistered_hook_is_an_explicit_skip(self):
+        with patch.dict(os.environ, {"AGENT_KIT_BIN": sys.executable}), \
+                patch("cli_test_support.subprocess.run") as run:
+            run.return_value = subprocess.CompletedProcess([], 2, "", 'agent-kit: unknown command "hook"\n')
+            with self.assertRaises(unittest.SkipTest):
+                run_cli("hook", "one-way-door", "--decision", "deny")
+
     def test_installer_modes_forward_to_public_subcommands(self):
         for command, legacy, args in (
             ("install", ("--apply",), ("--apply",)),
@@ -80,7 +87,7 @@ class TestGoldenComparison(unittest.TestCase):
 class TestGoldenFixtures(unittest.TestCase):
     def test_python_fixture_results_match_selected_cli(self):
         for name in CASES:
-            if name in {"session-extract", "hook"}:
+            if name == "session-extract":
                 continue
             with self.subTest(fixture=name), tempfile.TemporaryDirectory() as temp:
                 root = pathlib.Path(temp).resolve() / "fixture"
@@ -88,6 +95,9 @@ class TestGoldenFixtures(unittest.TestCase):
                 self.assertEqual(expected["exit_code"], int(name == "session-refusal"), expected["stderr"])
                 if name == "init-apply":
                     self.assertIn(".agents/workflow.md", expected["files"])
+                if name == "hook":
+                    hook = json.loads(expected["stdout"])["hookSpecificOutput"]
+                    self.assertEqual(hook["permissionDecision"], "deny")
                 if name.startswith("resolve-"):
                     self.assertEqual(json.loads(expected["stdout"])["matches_remote"], name != "resolve-foreign")
                 shutil.rmtree(root)
@@ -104,18 +114,17 @@ class TestGoldenFixtures(unittest.TestCase):
             with self.assertRaises(AssertionError):
                 assert_result(self, expected, {**actual, "stdout": json.dumps(proposal)})
 
-    def test_capture_records_hook_payload_and_exact_session_artifacts(self):
+    def test_session_extraction_writes_a_digest_and_matching_manifest(self):
         with tempfile.TemporaryDirectory() as temp:
-            root = pathlib.Path(temp).resolve()
-            hook = capture_case("hook", root / "hook")
-            self.assertEqual(hook["exit_code"], 0, hook["stderr"])
-            self.assertEqual(json.loads(hook["stdout"])["hookSpecificOutput"]["permissionDecision"], "deny")
-
-            session = capture_case("session-extract", root / "session")
+            root = pathlib.Path(temp).resolve() / "fixture"
+            session = capture_case("session-extract", root, baseline=False)
             self.assertEqual(session["exit_code"], 0, session["stderr"])
             files = session["files"]
             self.assertEqual(set(files), {"digest.json", "digest.json.approval.json"})
             digest = base64.b64decode(files["digest.json"]["base64"])
             manifest = json.loads(base64.b64decode(files["digest.json.approval.json"]["base64"]))
-            self.assertEqual(hashlib.sha256(digest).hexdigest(), manifest["digest_sha256"])
+            digest_hash = hashlib.sha256(digest).hexdigest()
+            self.assertEqual(digest_hash, manifest["digest_sha256"])
+            self.assertEqual(json.loads(session["stdout"])["digest_sha256"], digest_hash)
             self.assertEqual(json.loads(digest)["sessions_scanned"], 1)
+            self.assertFalse(manifest["approved"])

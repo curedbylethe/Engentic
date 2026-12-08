@@ -4,6 +4,8 @@ import subprocess
 import tempfile
 import unittest
 
+from cli_test_support import run_cli
+
 REPO = pathlib.Path(__file__).resolve().parent.parent
 
 
@@ -253,26 +255,14 @@ class TestCmuxAdapter(unittest.TestCase):
             cur_br = subprocess.run(["git", "branch", "--show-current"], cwd=wt, capture_output=True, text=True, check=True).stdout.strip()
             self.assertEqual(cur_br, "")
 
-            # Running validate-workflow.py resolve-plan from the detached worktree using dispatched branch succeeds
-            vw_res = subprocess.run(
-                [
-                    "python3",
-                    str(REPO / "scripts" / "validate-workflow.py"),
-                    "resolve-plan",
-                    "--plan-root",
-                    str(plan_root),
-                    "--remote",
-                    "git@github.com:curedbylethe/demo.git",
-                    "--branch",
-                    res["branch"],
-                ],
-                cwd=wt,
-                capture_output=True,
-                text=True,
-                check=False,
-            )
-            self.assertEqual(vw_res.returncode, 0, vw_res.stderr)
-            self.assertIn(str(plan_dir), vw_res.stdout)
+            with self.subTest(cli="resolve-plan"):
+                vw_res = run_cli(
+                    "validate", "resolve-plan", "--plan-root", str(plan_root),
+                    "--remote", "git@github.com:curedbylethe/demo.git",
+                    "--branch", res["branch"], cwd=wt,
+                )
+                self.assertEqual(vw_res.returncode, 0, vw_res.stderr)
+                self.assertIn(str(plan_dir), vw_res.stdout)
 
             # Cleanup after failed cmux launch removes freshly created worktree
             def failing_cmux(cmd, capture_output=True, text=True):
