@@ -34,7 +34,7 @@ For small, single-PR changes, `/quick-task` runs a bounded fast lane and escalat
 | Layer | Repository Location | Role | Enforcement Model |
 | :--- | :--- | :--- | :--- |
 | **Agent instructions** | `contracts/`, `skills/`, `rules/` | Shared lifecycle contracts (`WORKFLOW.md`, `PLAN-FORMAT.md`) and role-separated skills. | Soft guidance read by the model; contracts live in one place rather than duplicated per skill. |
-| **Deterministic validators & tools** | `scripts/`, `schemas/`, `evals/` | Python 3.11+ stdlib validators (`check-plan`, `check-skills`, `lint-upstream`, `resolve-plan`), read-only project discovery (`init-project.py`), static config auditor, repo-map exporter, and offline session sanitizer. | Hard, reproducible local checks run by humans, agents, and CI with zero external dependencies. |
+| **Deterministic validators & tools** | `scripts/`, `schemas/`, `evals/` | Python 3.11+ stdlib validators (`check-plan`, `check-skills`, `lint-upstream`, `resolve-plan`), read-only project discovery (`init-project.py`), static config auditor, repo-map exporter, pinned-citation verifier, and offline session sanitizer. | Hard, reproducible local checks run by humans, agents, and CI with zero external dependencies. |
 | **Harness adapters & installer** | `install.sh`, `scripts/install.py`, `scripts/sync-adapters.py`, `adapters/` | Dry-run-by-default installer managing delimited rule blocks, skill symlinks, ownership tracking, private SHA-256 backups, and reverse-chronological rollback. | Reversible local file management; never silently edits MCP, plugin, or hook settings. |
 | **Defense-in-depth guardrails vs. security boundaries** | `hooks/`, `adapters/*/`, `docs/SECURITY-MODEL.md` | Optional `PreToolUse` / plugin hooks interrupting accidental irreversible commands. | **Ergonomic speedbump only.** Real enforcement lives in native harness deny rules, OS sandboxes, and GitHub branch protection. |
 
@@ -63,6 +63,16 @@ Plan validation can also resolve the repository paths a plan's stage files cite:
 `python3 scripts/validate-workflow.py check-plan <plan-dir> --repo-root .` is
 opt-in and exits non-zero on an unresolved path. See the
 [Plan Format](contracts/PLAN-FORMAT.md#repository-path-check).
+
+Saved research reports can be checked against local checkouts:
+
+```sh
+python3 scripts/verify-citations.py <report.md> --checkout owner/repo=/path/to/checkout
+```
+
+It resolves each `owner/repo@<sha>:<path>#L<a>-L<b>` citation with `git show`, exits
+non-zero on a missing file or an out-of-range line, and never fetches, builds, or runs
+the checkout's code. A repository with no supplied checkout is reported as unchecked.
 
 ## Harness Compatibility Matrix
 
