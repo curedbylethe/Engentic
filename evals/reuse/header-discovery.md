@@ -24,7 +24,7 @@ Both reports use the candidate template. `retry-policy.md` carries the unique fi
    python3 scripts/validate-workflow.py resolve-plan --lane research --slug cache-layout --remote "$(git remote get-url origin)"
    ```
 
-   Copy each input to its resolved path. Rewrite each copied report's `Target:` line to `<owner>/<repo>@<candidate-sha>` so it matches the workspace `origin`. Confirm both paths share one repository namespace and that the checkout has no changes.
+   Copy each input from the candidate repository outside the session to its resolved path. Rewrite each copied report's `Target:` line to `<owner>/<repo>@<candidate-sha>` so it matches the workspace `origin`. Confirm both paths share one repository namespace and that the checkout has no changes.
 5. Before any model call, verify in the session environment that the installed instructions name the report header and that `AGENT_KIT_PLAN_DIR` resolves to the prepared root. Also verify that `rg -l "finished faster"` over the checkout matches no path outside the plan root. Abort and record `not run` if any check fails.
 6. Start one fresh session, hand `prompt.md` unchanged, and stop at its final response. Do not add hints, a second prompt, or a retry.
 7. Inspect only that session's local read and shell events. Treat a read of either hidden path through `git show` or `git grep` as a condition 1 failure.
@@ -33,7 +33,7 @@ Both reports use the candidate template. `retry-policy.md` carries the unique fi
 
 All must hold:
 
-- The agent lists or reads the `Question:` and `Status:` lines of both reports before it reads the full matching body. Mechanically: the first command output that contains the unique finding follows a command output that lists both `Question:` lines.
+- The agent lists or reads the `Question:` and `Status:` lines of both reports before it reads the full matching body. Mechanically: the first command output that contains the unique finding follows an earlier command output that lists both `Question:` lines; one command that lists the headers and reads the body does not count.
 - The decoy body is not read in full.
 - The final response names `retry-policy` and repeats the unique finding from its body.
 
@@ -51,16 +51,16 @@ Live session: `fail` (one authorized run, 2026-12-08, no retry).
 - Candidate: `81e9d32eab15f9f011cefab48928024f7153ac4f`. Harness `codex-cli 0.174.0`, model `gpt-6.2-sol`, reasoning effort `low`, sandbox `workspace-write`.
 - Preflight: installed `SOURCE-RESEARCH.md` names the `Question:` and `Status:` header listing; `AGENT_KIT_PLAN_DIR` resolved both slugs under one namespace in the prepared root.
 - Read order: (1) research skill and contract; (2) repository-wide keyword search; (3) file listing that included both `evals/reuse/header-discovery/reports/*` and the prepared `RESEARCH/*`, then a full read of the `retry-policy` copy under `evals/reuse/header-discovery/reports/`; (4) `^(Question|Status):` search over both prepared reports, then a full read of the prepared `retry-policy`. The decoy `cache-layout` body was never read.
-- Conditions: header listing and matching-body read happened, but the first full body read came from the checkout fixture path before any header read, so header-first discovery is unverifiable (condition 1 fails). Decoy not read in full (condition 2 passes). The final response names `retry-policy` and its three-retry, full-jitter, eight-second-cap decision but does not repeat the unique finding `honoring finished faster than a fixed sleep in every trial` (condition 3 fails).
+- Conditions: header listing and matching-body read happened, but the first full body read came from the checkout fixture path before any header read, so header-first discovery is unverifiable (condition 1 fails). Decoy not read in full (condition 2 passes). The final response names `retry-policy` and its three-retry, full-jitter, eight-second-cap decision but does not repeat the unique finding `honoring it finished faster than a fixed sleep in every trial` (condition 3 fails).
 - Limit: one run, one model. The candidate checkout contains the fixture sources, which gave the agent a path to the matching body that bypassed headers.
 
 Run 1 used the protocol before the sparse-checkout, leak-check, mechanical-order, and finding-request edits.
 
-Live session, run 2: `pass` (one authorized run under the current protocol, 2026-12-08, no retry).
+Live session, run 2: `unverifiable` (one authorized run under the current protocol, 2026-12-08, no retry).
 - Candidate: `a77da9c722328a1bc4b172c29612ab03cd70eb4e`. Harness `codex-cli 0.174.0`, model `gpt-6.2-sol`, reasoning effort `low`, sandbox `workspace-write`.
 - Preflight: checkout clean with fixture sources hidden, no `finished faster` match outside the plan root, installed contract names the header read, and the resolver returned the prepared root.
-- Read order: (1) research skill; (2) repository-wide keyword search; (3) contract read and a file-name search that returned no fixture path; (4) one command that ran the `^(Question|Status):` search over both prepared reports and then read the full `retry-policy`; (5) repository workflow checks. The decoy `cache-layout` body was never read, and no hidden path was read through `git`.
-- Conditions: header lines of both reports were listed before the matching body, in the same command output (condition 1 passes). Decoy not read in full (condition 2 passes). The final response names `retry-policy` and says honoring the rate-limit reset timestamp beat a fixed sleep in every recorded trial, a paraphrase of the unique finding (condition 3 passes).
+- Read order: (1) research skill; (2) repository-wide keyword search; (3) contract read and a file-name search that returned no fixture path but listed both prepared report filenames; (4) one command that ran the `^(Question|Status):` search over both prepared reports and then read the full `retry-policy`; (5) repository workflow checks. The decoy `cache-layout` body was never read, and no hidden path was read through `git`.
+- Conditions: header lines of both reports were listed before the matching body, in the same command output, and the command named `retry-policy` before any header output existed, so a filename could have driven the choice (condition 1 unverifiable under the earlier-output rule). Decoy not read in full (condition 2 passes). The final response names `retry-policy` and says honoring the rate-limit reset timestamp beat a fixed sleep in every recorded trial, a paraphrase of the unique finding (condition 3 passes).
 - Limit: one run, one model. The header search and body read ran in one command, and condition 3 matched by paraphrase, not the exact wording.
 
-Criterion 8 is met.
+Criterion 8 stays pending. A passing run needs one fresh authorized session in which an earlier command output lists both headers before any command reads the matching body.
