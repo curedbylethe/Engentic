@@ -23,6 +23,26 @@ def _load(name: str, rel: str):
 vw = _load("validate_workflow", "scripts/validate-workflow.py")
 
 
+def run_required_validator(test, *args, **kwargs):
+    try:
+        return run_cli("validate", *args, **kwargs)
+    except unittest.SkipTest as exc:
+        test.fail(str(exc))
+
+
+def assert_validator_parity(test, *args):
+    actual = run_required_validator(test, *args)
+    if not os.environ.get("AGENT_KIT_BIN"):
+        return actual
+    expected = run_cli("validate", *args, baseline=True)
+    test.assertEqual((actual.returncode, actual.stderr), (expected.returncode, expected.stderr))
+    if actual.stdout.startswith(("{", "[")):
+        test.assertEqual(json.loads(actual.stdout), json.loads(expected.stdout))
+    else:
+        test.assertEqual(actual.stdout, expected.stdout)
+    return actual
+
+
 class TestGitPlanIdentity(unittest.TestCase):
     def test_resume_fastlane_issue_note(self):
         with tempfile.TemporaryDirectory() as temp:
@@ -43,9 +63,9 @@ class TestGitPlanIdentity(unittest.TestCase):
                     clone = root / str(index)
                     subprocess.run(["git", "clone", "-q", "--no-checkout", origin, str(clone)], check=True)
                     for command, args in (("resolve-plan", ["--issue", "#5"]), ("migrate-plans", [])):
-                        invocation = ("validate", command, "--repo-root", str(clone),
+                        invocation = (command, "--repo-root", str(clone),
                                       "--plan-root", str(root / "plans"), *args)
-                        result = run_cli(*invocation)
+                        result = run_required_validator(self, *invocation)
                         self.assertEqual(result.returncode, 0, result.stderr)
                         output = json.loads(result.stdout)
                         if command == "resolve-plan":
@@ -53,7 +73,7 @@ class TestGitPlanIdentity(unittest.TestCase):
                             self.assertEqual(output["identity"]["repo_id"], vw.git_plan_identity(REPO)["repo_id"])
                         else:
                             self.assertEqual(output, [])
-                        explicit = run_cli(*invocation, "--remote", origin)
+                        explicit = run_required_validator(self, *invocation, "--remote", origin)
                         self.assertEqual(explicit.returncode, 1, explicit.stdout)
 
     def test_namespace_ignores_longer_repository_name(self):
@@ -148,8 +168,8 @@ class TestGitPlanIdentity(unittest.TestCase):
                     directory.mkdir(parents=True)
                     (directory / "README.md").write_text("Repo: git@github.com:o/demo.git\n")
                     (directory / "BRANCH").write_text(f"{expected}\n")
-                    result = run_cli(
-                        "validate", "resolve-plan", "--plan-root", str(plans),
+                    result = run_required_validator(
+                        self, "resolve-plan", "--plan-root", str(plans),
                         "--branch", expected, "--remote", "git@github.com:o/demo.git", check=True,
                     )
                     self.assertEqual(json.loads(result.stdout)["source"], expected)
@@ -236,10 +256,32 @@ class TestGitPlanIdentity(unittest.TestCase):
             reports.mkdir(parents=True)
             (reports / "good.md").write_text("Target: o/r@" + "a" * 40 + "\n")
             (reports / "foreign.md").write_text("Target: other/r@" + "a" * 40 + "\n")
-            result = vw.migrate_plans(plans, repo, "git@github.com:o/r.git", apply=True)
-            self.assertEqual([x["action"] for x in result], ["repo-mismatch", "moved"])
+            args = ("migrate-plans", "--plan-root", str(plans), "--repo-root", str(repo),
+                    "--remote", "git@github.com:o/r.git")
+            preview = assert_validator_parity(self, *args)
+            self.assertEqual(preview.returncode, 0)
+            refused, expected = json.loads(preview.stdout)
+            self.assertEqual([refused["action"], expected["action"]], ["repo-mismatch", "move"])
+            good = reports / "good.md"
+            original = good.read_bytes()
+            target = pathlib.Path(expected["to"])
+            self.assertFalse(target.exists())
+
+            baseline = run_cli("validate", *args, "--apply", baseline=True)
+            self.assertEqual(baseline.returncode, 1, baseline.stderr)
+            baseline_bytes = target.read_bytes()
+            target.rename(good)
+            good.write_bytes(original)
+            applied = run_required_validator(self, *args, "--apply")
+            self.assertEqual(json.loads(applied.stdout), json.loads(baseline.stdout))
+            self.assertEqual(applied.stderr, baseline.stderr)
+            self.assertEqual(target.read_bytes(), baseline_bytes)
+            self.assertEqual(applied.returncode, 1)
+            self.assertEqual(json.loads(applied.stdout), [refused, expected | {"action": "moved"}])
             self.assertTrue((reports / "foreign.md").exists())
-            self.assertFalse((reports / "good.md").exists())
+            self.assertFalse(good.exists())
+            repo_id = vw.git_plan_identity(repo)["repo_id"]
+            self.assertEqual(target.read_bytes(), f"Repo-ID: {repo_id}\n".encode() + original)
 
     def test_namespace_reuses_suffix_and_detects_changed_history(self):
         with tempfile.TemporaryDirectory() as temp:
@@ -297,6 +339,13 @@ class TestGitPlanIdentity(unittest.TestCase):
                 vw.resolve_plan_path(plans, issue_ref="#5", remote_url="git@github.com:fork/repo.git", repo_root=repo)
             with self.assertRaisesRegex(ValueError, "--slug"):
                 vw.discover_plan_by_branch(plans, "feature/test", "git@github.com:fork/repo.git", repo)
+            for reference in (("--issue", "#5"), ("--branch", "feature/test")):
+                args = ("resolve-plan", "--plan-root", str(plans), "--repo-root", str(repo), *reference)
+                refused = assert_validator_parity(self, *args, "--remote", "git@github.com:fork/repo.git")
+                self.assertEqual(refused.returncode, 1)
+                self.assertIn("--slug", refused.stderr)
+                accepted = assert_validator_parity(self, *args, "--remote", "git@github.com:upstream/repo.git")
+                self.assertEqual(json.loads(accepted.stdout)["path"], str(plan))
             self.assertEqual(vw.resolve_plan_path(plans, issue_ref="#5", remote_url="git@github.com:upstream/repo.git", repo_root=repo)["path"], str(plan))
             with self.assertRaises(ValueError):
                 vw.resolve_plan_path(plans, lane="plan", free_text_slug="issue-5", repo_root=repo)
@@ -316,15 +365,43 @@ class TestGitPlanIdentity(unittest.TestCase):
             self.assertEqual(vw.git_plan_identity(clone)["repo_id"], expected)
             self.assertEqual(vw.git_plan_identity(worktree)["name"], "repo")
             self.assertEqual(vw.git_plan_identity(worktree)["repo_id"], expected)
+
+            plans = root / "plans"
+
+            def resolve(checkout, *flags):
+                return assert_validator_parity(
+                    self, "resolve-plan", "--plan-root", str(plans),
+                    "--repo-root", str(checkout), "--issue", "#5", *flags,
+                )
+
+            clone_plan = json.loads(resolve(clone).stdout)
+            pathlib.Path(clone_plan["path"]).parent.mkdir(parents=True)
+            worktree_plan = json.loads(resolve(worktree).stdout)
+            self.assertEqual(worktree_plan["identity"]["repo_id"], expected)
+            self.assertEqual(worktree_plan["path"], clone_plan["path"])
             moved = root / "moved"
             shutil.move(clone, moved)
             self.assertEqual(vw.git_plan_identity(moved)["repo_id"], expected)
+            self.assertEqual(json.loads(resolve(moved).stdout)["path"], clone_plan["path"])
             with self.assertRaisesRegex(ValueError, "unshallow"):
                 vw.git_plan_identity(shallow)
+            unpinned = resolve(shallow)
+            self.assertEqual(unpinned.returncode, 1)
+            self.assertIn("unshallow", unpinned.stderr)
             overlay = shallow / ".agents" / "workflow.md"
             overlay.parent.mkdir()
             overlay.write_text("## Identity\n- Repo-ID: " + expected + "\n")
             self.assertEqual(vw.git_plan_identity(shallow)["repo_id"], expected)
+            pinned = json.loads(resolve(shallow).stdout)
+            self.assertEqual(pinned["identity"]["source"], "pinned")
+            self.assertEqual(pinned["path"], clone_plan["path"])
+
+            pathlib.Path(clone_plan["path"]).parent.rmdir()
+            (plans / ("repo-" + "0" * 12)).mkdir()
+            changed = resolve(repo)
+            self.assertEqual(changed.returncode, 1)
+            self.assertIn("History root changed", changed.stderr)
+            self.assertEqual(json.loads(resolve(repo, "--new-identity").stdout)["identity"]["repo_id"], expected)
 
     def test_root_identity_and_pin(self):
         with tempfile.TemporaryDirectory() as temp:
@@ -385,20 +462,6 @@ def _write_checkout(root: pathlib.Path) -> pathlib.Path:
 
 
 class TestValidatorCLIParity(unittest.TestCase):
-    def assert_matches_python(self, *args):
-        invocation = ("validate", *args)
-        expected = run_cli(*invocation, baseline=True)
-        try:
-            actual = run_cli(*invocation)
-        except unittest.SkipTest as exc:
-            self.fail(str(exc))
-        self.assertEqual((actual.returncode, actual.stderr), (expected.returncode, expected.stderr))
-        if actual.stdout.startswith(("{", "[")):
-            self.assertEqual(json.loads(actual.stdout), json.loads(expected.stdout))
-        else:
-            self.assertEqual(actual.stdout, expected.stdout)
-        return actual
-
     def test_identity_url_and_reference_corpus(self):
         cases = (
             ("git@github.com:Owner/Repo.git", "#3"),
@@ -411,6 +474,12 @@ class TestValidatorCLIParity(unittest.TestCase):
             ("https://github.com/o/r%2Egit", "#3"),
             ("git@github.com:o/../r.git", "#3"),
             ("https://[::1]:80/o/r", "#3"),
+            ("https://user[foo@github.com/o/r", "#3"),
+            ("https://user／foo@github.com/o/r", "#3"),
+            ("https://user℀foo@github.com/o/r", "#3"),
+            ("https://user%2Ffoo@github.com/o/r", "#3"),
+            ("https://github.com/o/r", "https://user]foo@github.com/o/r/issues/3"),
+            ("https://github.com/o/r", "https://user＠foo@github.com/o/r/issues/3"),
             ("ssh://git@git.example/o/r.git", "https://git.example/o/r/issues/3?query=yes#comment"),
             ("https://github.com/o/r", "https://api.github.com/repos/o/r/issues/3"),
             ("https://github.com/o/r", "https://github.com/o/r/pull/3"),
@@ -419,7 +488,8 @@ class TestValidatorCLIParity(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp:
             for remote, issue in cases:
                 with self.subTest(remote=remote, issue=issue):
-                    self.assert_matches_python(
+                    assert_validator_parity(
+                        self,
                         "resolve-plan", "--plan-root", temp, "--repo-root", str(REPO),
                         "--remote", remote, "--issue", issue,
                     )
@@ -429,14 +499,14 @@ class TestValidatorCLIParity(unittest.TestCase):
             root = pathlib.Path(temp)
             note = root / "note.md"
             note.write_text("Use STAGE-01 from OPEN-QUESTIONS.md.\n")
-            self.assert_matches_python("lint-upstream", str(note))
+            assert_validator_parity(self, "lint-upstream", str(note))
             note.write_text("Ship SHA-256 support.\n")
-            self.assert_matches_python("lint-upstream", str(note))
-            self.assert_matches_python("check-skills", str(REPO / "skills"))
+            assert_validator_parity(self, "lint-upstream", str(note))
+            assert_validator_parity(self, "check-skills", str(REPO / "skills"))
             broken_skill = root / "bad" / "SKILL.md"
             broken_skill.parent.mkdir()
             broken_skill.write_text("---\nname: different\n---\n")
-            self.assert_matches_python("check-skills", str(root))
+            assert_validator_parity(self, "check-skills", str(root))
             for kind, data in (
                 ("handoff", {"head_sha": "NOT_HEX"}),
                 ("decisions", {"decisions": [None]}),
@@ -446,15 +516,23 @@ class TestValidatorCLIParity(unittest.TestCase):
                 with self.subTest(kind=kind):
                     artifact = root / "artifact.json"
                     artifact.write_text(json.dumps(data))
-                    self.assert_matches_python("validate-artifact", kind, str(artifact))
+                    assert_validator_parity(self, "validate-artifact", kind, str(artifact))
             checkout = _write_checkout(root)
             plan = _write_plan(root, _stage_text(
                 "`gone/thing.py` exclusive to this stage.",
                 "Context",
                 "`absent/place.go:2`\n",
             ))
-            self.assert_matches_python("check-plan", str(plan))
-            self.assert_matches_python("check-plan", "--repo-root", str(checkout), str(plan))
+            assert_validator_parity(self, "check-plan", str(plan))
+            assert_validator_parity(self, "check-plan", "--repo-root", str(checkout), str(plan))
+            readme = plan / "README.md"
+            readme.write_text("")
+            empty = assert_validator_parity(self, "check-plan", str(plan))
+            self.assertIn("README.md missing 'Issue:' header", empty.stderr)
+            readme.unlink()
+            absent = assert_validator_parity(self, "check-plan", str(plan))
+            self.assertIn("Missing required plan file: README.md", absent.stderr)
+            self.assertNotIn("README.md missing", absent.stderr)
 
     def test_migration_preview_apply_and_no_replace(self):
         remote = "git@github.com:o/r.git"
@@ -465,7 +543,7 @@ class TestValidatorCLIParity(unittest.TestCase):
             content = b"Repo: git@github.com:o/r.git\nIssue: o/r#3\n"
             (source / "README.md").write_bytes(content)
             args = ("migrate-plans", "--plan-root", temp, "--repo-root", str(REPO), "--remote", remote)
-            preview = self.assert_matches_python(*args)
+            preview = assert_validator_parity(self, *args)
             item, = json.loads(preview.stdout)
             self.assertEqual(item["action"], "move")
             self.assertEqual((source / "README.md").read_bytes(), content)
@@ -473,15 +551,22 @@ class TestValidatorCLIParity(unittest.TestCase):
             self.assertFalse(target.exists())
 
             for invalid_options in (("-apply",), ("--apply", "--")):
-                invalid = run_cli("validate", *args, *invalid_options)
+                invalid = run_required_validator(self, *args, *invalid_options)
                 self.assertEqual(invalid.returncode, 2, invalid.stderr)
+                self.assertFalse(target.exists())
+                self.assertEqual((source / "README.md").read_bytes(), content)
+
+            for malformed in ("https://user[foo@github.com/o/r", "https://user／foo@github.com/o/r"):
+                bad_args = (*args[:-1], malformed, "--apply")
+                refused = assert_validator_parity(self, *bad_args)
+                self.assertEqual(refused.returncode, 1)
                 self.assertFalse(target.exists())
                 self.assertEqual((source / "README.md").read_bytes(), content)
 
             target.mkdir(parents=True)
             sentinel = target / "keep"
             sentinel.write_bytes(b"existing destination")
-            blocked = self.assert_matches_python(*args, "--apply")
+            blocked = assert_validator_parity(self, *args, "--apply")
             self.assertEqual(blocked.returncode, 1)
             self.assertEqual(sentinel.read_bytes(), b"existing destination")
             self.assertEqual((source / "README.md").read_bytes(), content)
@@ -492,11 +577,11 @@ class TestValidatorCLIParity(unittest.TestCase):
             expected_header = (target / "README.md").read_bytes()
             target.rename(source)
             (source / "README.md").write_bytes(content)
-            moved = run_cli("validate", *args, "--apply", check=True)
+            moved = run_required_validator(self, *args, "--apply", check=True)
             self.assertEqual(json.loads(moved.stdout), json.loads(expected.stdout))
             self.assertFalse(source.exists())
             self.assertEqual((target / "README.md").read_bytes(), expected_header)
-            self.assert_matches_python(*args)
+            assert_validator_parity(self, *args)
 
 
 class TestResearchContract(unittest.TestCase):
@@ -603,12 +688,14 @@ class TestValidateWorkflow(unittest.TestCase):
             (p / "STAGE-02-b.md").write_text(body_tpl.format(n="02", dep="01"))
             errs = vw.check_plan_dir(p)
             self.assertTrue(any("Cyclic stage dependency" in e for e in errs))
+            assert_validator_parity(self, "check-plan", str(p))
 
             # Remove cycle -> now exclusive conflict on shared.py should surface
             (p / "STAGE-01-a.md").write_text(body_tpl.format(n="01", dep="none"))
             (p / "STAGE-02-b.md").write_text(body_tpl.format(n="02", dep="none"))
             errs2 = vw.check_plan_dir(p)
             self.assertTrue(any("exclusive file ownership conflict" in e for e in errs2))
+            assert_validator_parity(self, "check-plan", str(p))
 
     def test_check_plan_gaps_and_questions_optional_behind_readme_markers(self) -> None:
         with tempfile.TemporaryDirectory() as td:
@@ -674,10 +761,13 @@ class TestValidateWorkflow(unittest.TestCase):
             (p / "STAGE-03-c.md").write_text(tpl.format(n="03", dep="stages 1, 2", fname="core.py", mode="exclusive"))
             self.assertEqual(vw.check_plan_dir(p), [])
 
+            assert_validator_parity(self, "check-plan", str(p))
+
             # Parallel shared file edit without dependency MUST conflict
             (p / "STAGE-04-d.md").write_text(tpl.format(n="04", dep="none", fname="mid.py", mode="shared"))
             errs = vw.check_plan_dir(p)
             self.assertTrue(any("shared file ownership conflict" in e and "mid.py" in e for e in errs))
+            assert_validator_parity(self, "check-plan", str(p))
 
     def test_check_plan_repo_root_resolves_stage_citations(self) -> None:
         with tempfile.TemporaryDirectory() as td:
@@ -786,24 +876,24 @@ class TestValidateWorkflow(unittest.TestCase):
             base = pathlib.Path(td)
             checkout = _write_checkout(base)
             plan = _write_plan(base, _stage_text("`gone/thing.py` exclusive to this stage.", "Context", ""))
-            legacy = run_cli("validate", "check-plan", str(plan))
+            legacy = run_required_validator(self, "check-plan", str(plan))
             self.assertEqual(legacy.returncode, 0)
             self.assertIn("check-plan: PASS", legacy.stdout)
             self.assertEqual(legacy.stderr, "")
 
-            flagged = run_cli("validate", "check-plan", str(plan), "--repo-root", str(checkout))
+            flagged = run_required_validator(self, "check-plan", str(plan), "--repo-root", str(checkout))
             self.assertEqual(flagged.returncode, 1)
             self.assertIn("gone/thing.py", flagged.stderr)
 
-            invalid = run_cli("validate", "check-plan", str(plan), "--repo-root", str(base / "absent"))
+            invalid = run_required_validator(self, "check-plan", str(plan), "--repo-root", str(base / "absent"))
             self.assertEqual(invalid.returncode, 1)
             self.assertIn("Repository root is not a directory", invalid.stderr)
 
             # A relative root resolves from the caller's working directory.
             workdir = base / "work"
             workdir.mkdir()
-            relative = run_cli(
-                "validate", "check-plan", str(plan), "--repo-root",
+            relative = run_required_validator(
+                self, "check-plan", str(plan), "--repo-root",
                 os.path.relpath(checkout, workdir), cwd=workdir,
             )
             self.assertEqual(relative.returncode, 1)

@@ -262,13 +262,20 @@ func splitForgeURL(raw string) (scheme, host, port, path string, err error) {
 			path = path[:suffix]
 		}
 	}
-	authority = authority[strings.LastIndexByte(authority, '@')+1:]
-	if strings.HasPrefix(authority, "[") {
-		bracket := strings.IndexByte(authority, ']')
-		if bracket < 0 {
-			return "", "", "", "", fmt.Errorf("Invalid IPv6 URL")
+	hasBracket := strings.ContainsRune(authority, '[')
+	if hasBracket != strings.ContainsRune(authority, ']') {
+		return "", "", "", "", fmt.Errorf("Invalid IPv6 URL")
+	}
+	hostPort := authority[strings.LastIndexByte(authority, '@')+1:]
+	host, port, _ = strings.Cut(hostPort, ":")
+	if hasBracket {
+		if before, bracketed, found := strings.Cut(hostPort, "["); found {
+			address, suffix, closed := strings.Cut(bracketed, "]")
+			if before != "" || !closed || suffix != "" && !strings.HasPrefix(suffix, ":") {
+				return "", "", "", "", fmt.Errorf("Invalid IPv6 URL")
+			}
+			host, port = address, strings.TrimPrefix(suffix, ":")
 		}
-		host = authority[1:bracket]
 		if !ipvFutureHost.MatchString(host) {
 			ip, _, _ := strings.Cut(host, "%")
 			if net.ParseIP(ip) == nil {
@@ -278,12 +285,12 @@ func splitForgeURL(raw string) (scheme, host, port, path string, err error) {
 				return "", "", "", "", fmt.Errorf("An IPv4 address cannot be in brackets")
 			}
 		}
-		_, port, _ = strings.Cut(authority[bracket+1:], ":")
-	} else {
-		if strings.ContainsAny(authority, "[]") {
-			return "", "", "", "", fmt.Errorf("Invalid IPv6 URL")
-		}
-		host, port, _ = strings.Cut(authority, ":")
+	}
+	// These characters normalize to strings containing one of /?#@:. Like
+	// urlsplit, check the entire authority, including discarded user info.
+	const normalizedDelimiters = "\u2047\u2048\u2049\u2100\u2101\u2105\u2106\u2a74\ufe13\ufe16\ufe55\ufe56\ufe5f\ufe6b\uff03\uff0f\uff1a\uff1f\uff20"
+	if strings.ContainsAny(authority, normalizedDelimiters) {
+		return "", "", "", "", fmt.Errorf("netloc '%s' contains invalid characters under NFKC normalization", authority)
 	}
 	return scheme, lowerIdentityText(host), port, path, nil
 }
