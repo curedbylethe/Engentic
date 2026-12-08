@@ -1,6 +1,7 @@
 import importlib.util
 import os
 import pathlib
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -18,6 +19,55 @@ def _load(name: str, rel: str):
 
 
 vw = _load("validate_workflow", "scripts/validate-workflow.py")
+
+
+class TestGitPlanIdentity(unittest.TestCase):
+    def test_clone_worktree_move_and_shallow(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = pathlib.Path(temp)
+            repo = root / "repo"
+            subprocess.run(["git", "init", "-q", str(repo)], check=True)
+            for message in ("first", "second"):
+                subprocess.run(["git", "-C", str(repo), "-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "--allow-empty", "-qm", message], check=True)
+            expected = vw.git_plan_identity(repo)["repo_id"]
+            clone, worktree, shallow = root / "clone", root / "worktree", root / "shallow"
+            subprocess.run(["git", "clone", "-q", str(repo), str(clone)], check=True)
+            subprocess.run(["git", "-C", str(repo), "worktree", "add", "-q", str(worktree)], check=True)
+            subprocess.run(["git", "clone", "-q", "--depth", "1", repo.as_uri(), str(shallow)], check=True)
+            self.assertEqual(vw.git_plan_identity(clone)["repo_id"], expected)
+            self.assertEqual(vw.git_plan_identity(worktree)["name"], "repo")
+            self.assertEqual(vw.git_plan_identity(worktree)["repo_id"], expected)
+            moved = root / "moved"
+            shutil.move(clone, moved)
+            self.assertEqual(vw.git_plan_identity(moved)["repo_id"], expected)
+            with self.assertRaisesRegex(ValueError, "unshallow"):
+                vw.git_plan_identity(shallow)
+            overlay = shallow / ".agents" / "workflow.md"
+            overlay.parent.mkdir()
+            overlay.write_text("## Identity\n- Repo-ID: " + expected + "\n")
+            self.assertEqual(vw.git_plan_identity(shallow)["repo_id"], expected)
+
+    def test_root_identity_and_pin(self):
+        with tempfile.TemporaryDirectory() as temp:
+            repo = pathlib.Path(temp) / "repo"
+            repo.mkdir()
+            subprocess.run(["git", "init", "-q", str(repo)], check=True)
+            with self.assertRaisesRegex(ValueError, "Repo-ID"):
+                vw.git_plan_identity(repo)
+            overlay = repo / ".agents" / "workflow.md"
+            overlay.parent.mkdir()
+            overlay.write_text("## Identity\n- Repo-ID: " + "a" * 40 + "\n")
+            self.assertEqual(vw.git_plan_identity(repo)["repo_id"], "a" * 40)
+            overlay.unlink()
+            subprocess.run(["git", "-C", str(repo), "-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "--allow-empty", "-qm", "first"], check=True)
+            identity = vw.git_plan_identity(repo)
+            self.assertEqual(len(identity["repo_id"]), 40)
+            self.assertEqual(identity["source"], "git")
+            overlay.write_text("## Identity\n- Repo-ID: " + "a" * 40 + "\n")
+            self.assertEqual(vw.git_plan_identity(repo)["repo_id"], "a" * 40)
+            overlay.write_text("## Identity\n- Repo-ID: invalid\n")
+            with self.assertRaisesRegex(ValueError, "Repo-ID"):
+                vw.git_plan_identity(repo)
 
 
 def _stage_text(scope_line: str, context_heading: str, context_lines: str, tail: str = "") -> str:
