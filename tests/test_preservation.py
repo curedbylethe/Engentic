@@ -8,6 +8,8 @@ import sys
 import tempfile
 import unittest
 
+from cli_test_support import run_installer
+
 
 REPO = pathlib.Path(__file__).resolve().parent.parent
 START = b"<!-- agent-kit:managed-rules:start -->"
@@ -16,12 +18,16 @@ END = b"<!-- agent-kit:managed-rules:end -->"
 
 class TestPreservation(unittest.TestCase):
     def run_rules(self, home, *args, command=(str(REPO / "install.sh"),)):
-        result = subprocess.run(
-            [*command, "--home", str(home), "--only", "codex", *args],
-            capture_output=True,
-            text=True,
-            check=False,
-        )
+        arguments = ("--home", str(home), "--only", "codex", *args)
+        if command == (str(REPO / "install.sh"),):
+            result = run_installer(*arguments)
+        else:
+            result = subprocess.run(
+                [*command, *arguments],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
         self.assertEqual(result.returncode, 0, result.stderr)
         return json.loads(result.stdout)
 

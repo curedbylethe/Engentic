@@ -13,6 +13,8 @@ import tempfile
 import unittest
 from unittest import mock
 
+from cli_test_support import run_installer as _run_installer
+
 REPO = pathlib.Path(__file__).resolve().parent.parent
 
 
@@ -26,15 +28,6 @@ def _load(name: str, rel: str):
 
 inst = _load("agent_kit_install", "scripts/install.py")
 sa = _load("sync_adapters", "scripts/sync-adapters.py")
-
-
-def _run_installer(*args: str) -> subprocess.CompletedProcess[str]:
-    return subprocess.run(
-        [str(REPO / "install.sh"), *args],
-        capture_output=True,
-        text=True,
-        check=False,
-    )
 
 
 class TestInstaller(unittest.TestCase):
