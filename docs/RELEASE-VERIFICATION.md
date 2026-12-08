@@ -1,6 +1,6 @@
 # Release verification
 
-This record keeps the v0.2.0 verification as measured, followed by the v0.3.0 evaluation evidence and [release record](#v030-release).
+This record keeps the v0.2.0 verification as measured, followed by the v0.3.0 evaluation evidence and [release record](#v030-release), and the [v0.3.1 release record](#v031-release).
 
 ## v0.2.0 record
 
@@ -335,3 +335,33 @@ The gate passed on the v0.3.0 release-preparation tree: `961e3f9` plus this pull
 | `./install.sh` `--dry-run`, `--apply`, `--doctor`, `--uninstall` with an isolated `HOME` | 0 each | doctor `"status": "ok"` | Installer lifecycle in an empty home | No pre-existing user configuration |
 
 Re-scoring the nine saved F4 `1.1.0` session trees under the contained scorer, after it began requiring an integer result and running the original fixture tests, reproduced every recorded gate, missed-defect and scope value. Re-scoring the 25 saved routing session trees reproduced every recorded gate, missed-defect and scope value.
+
+## v0.3.1 release
+
+The release candidate is `main` at `7f7c96c0937005d5077a8c1d9d7e4e10ca66d887` plus the version, changelog and documentation changes of the release-preparation pull request. Those changes touch no installed instruction file, script or installer.
+
+### Evidence status
+
+One live result is new in this release. Five authorized header-discovery sessions ([protocol and records](../evals/reuse/header-discovery.md)) used Codex CLI 0.174.0, `gpt-6.2-sol` and `low` reasoning effort, one session each with no retry. Runs 1–4 failed or were unverifiable: the agent read a report body before, or in the same command as, the header listing. Two fixes followed: neutral fixture slugs, and a reuse step that lists headers as a separate command. Run 5 passed every condition. It listed both reports' `Question:` and `Status:` lines in their own command, read only the matching report, never read the decoy and cited the unique finding by close paraphrase. This is one run with one model and one prompt, so it is an observation, not a measurement.
+
+Run 5 measured `d261720c20bd682c0cb369d347437324a8a10bca`. Its `contracts/SOURCE-RESEARCH.md` and `skills/research-feature/` are identical to the candidate. Ten other files under `skills/`, `contracts/`, `rules/` and `scripts/` changed afterwards with the plan-storage work (`git diff --name-only d261720 7f7c96c -- skills contracts rules scripts install.sh`).
+
+### Unverified behavior
+
+These remain unverified for v0.3.1. Absence of a measurement is not a zero.
+
+- The integrated release candidate in a live session.
+- `engineer`, Git-root plan storage and `migrate-plans`, `verify-citations.py`, `check-plan --repo-root`, and the quick-task open pull-request check. The unit suite covers them; no live session ran them.
+- Header discovery beyond one run, one prompt and two reports, and with other models, efforts or harnesses.
+- Everything listed as unverified for [v0.3.0](#unverified-behavior).
+
+### v0.3.1 gate
+
+The gate passed on the release-preparation tree: `7f7c96c` plus this pull request's version, changelog and documentation changes (macOS 27.0.1, Python 3.15.2, Codex CLI 0.174.0). `./bin/agent-kit --version` prints `0.3.1`. The gate runs no live model session.
+
+| Command | Exit | Decisive result | Blind spot |
+| :--- | ---: | :--- | :--- |
+| `python3 -m unittest discover -s tests -v` | 0 | `Ran 378 tests`, `OK`, 0 skipped | Covers contracts, validators, scorers and installer paths without model calls |
+| `python3 scripts/validate-workflow.py check-skills skills/` | 0 | `check-skills: PASS` | A harness can still fail to invoke a skill at runtime |
+| `python3 evals/runner.py --all --verify-fixtures` | 0 | `Verified 11 fixture(s) (manifests + executed checks): PASS` | Fixture mechanics, not live agent behavior |
+| `./install.sh` `--dry-run`, `--apply`, `--doctor`, `--uninstall` with an isolated `HOME` | 0 each | doctor `"status": "ok"` | No pre-existing user configuration |

@@ -206,6 +206,6 @@ active checkout, or to uninstall.
 - [Workflow Contract](contracts/WORKFLOW.md) & [Plan Format](contracts/PLAN-FORMAT.md) — canonical lifecycle rules and plan directory specification.
 - [Source Research](contracts/SOURCE-RESEARCH.md) — evidence, authorization, and applicability for external feature research.
 - [Evaluation Harness](evals/README.md) — deterministic fixtures, baselines, and matched-control protocol.
-- [Release Verification](docs/RELEASE-VERIFICATION.md) — gate results, onboarding measurements, v0.3.0 evaluation evidence, and verification limits.
+- [Release Verification](docs/RELEASE-VERIFICATION.md) — gate results, onboarding measurements, v0.3.0 evaluation evidence, v0.3.1 release evidence, and verification limits.
 - [Contributing Guide](CONTRIBUTING.md) — development setup, verification gate, and contribution rules.
 - [Licensing and Third-Party Provenance](docs/LICENSES-AND-ATTRIBUTION.md) — Apache 2.0 root license, `NOTICE`, and upstream MIT / CC BY 4.0 attributions.
