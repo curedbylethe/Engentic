@@ -305,10 +305,32 @@ def _extract_header_field(md_path: pathlib.Path, field: str) -> str | None:
     return None
 
 
+def _remote_identity_or_none(remote_url: str | None) -> dict[str, Any] | None:
+    if remote_url:
+        try:
+            return parse_remote_identity(remote_url)
+        except ValueError:
+            pass
+    return None
+
+
+def _detect_origin_remote(repo_root: pathlib.Path) -> str | None:
+    try:
+        result = subprocess.run(
+            ["git", "-C", str(repo_root), "remote", "get-url", "origin"],
+            capture_output=True, text=True, timeout=30,
+        )
+    except (FileNotFoundError, subprocess.TimeoutExpired):
+        return None
+    remote = result.stdout.strip()
+    return remote if result.returncode == 0 and _remote_identity_or_none(remote) else None
+
+
 def _legacy_issue_matches(
     recorded: str | None,
     issue_num: int,
     expected_ident: dict[str, Any] | None = None,
+    recorded_repo: str | None = None,
 ) -> bool:
     if not recorded:
         return False
@@ -328,6 +350,9 @@ def _legacy_issue_matches(
                 or parsed["repo"] != expected_ident["repo"]
             ):
                 return False
+        elif recorded_repo and recorded_repo.lower() != "none":
+            recorded_ident = _remote_identity_or_none(recorded_repo)
+            return bool(recorded_ident and recorded_ident["canonical_id"] == expected_ident["canonical_id"])
     return True
 
 
@@ -340,7 +365,7 @@ def plan_namespace(plan_root: pathlib.Path, identity: dict[str, str], new_identi
         return matches[0]
     if identity['source'] != 'pinned' and not new_identity:
         for sibling in plan_root.glob(f"{identity['name']}-*"):
-            if sibling.is_dir() and re.fullmatch(r"[0-9a-f]{12}", sibling.name[-12:]):
+            if sibling.is_dir() and re.fullmatch(rf"{re.escape(identity['name'])}-[0-9a-f]{{12}}", sibling.name):
                 raise ValueError(f"History root changed from {sibling.name[-12:]} to {identity['root12']}; pin Repo-ID under ## Identity in .agents/workflow.md or pass --new-identity.")
     return plan_root / f"{identity['name']}-{identity['root12']}"
 
@@ -390,8 +415,10 @@ def resolve_plan_path(plan_root: pathlib.Path, issue_ref: str | None = None, rem
         recorded_id = _extract_header_field(metadata, 'Repo-ID')
         if recorded_id and recorded_id != git_identity['repo_id']:
             raise ValueError('Plan Repo-ID does not match the current repository identity')
-        if parsed and not _legacy_issue_matches(_extract_header_field(metadata, 'Issue'), number, ident):
-            raise ValueError('Plan issue belongs to another repository; use --slug for a separate plan')
+        if parsed:
+            recorded_issue = _extract_header_field(metadata, 'Issue') or _extract_header_field(metadata, 'Source')
+            if not _legacy_issue_matches(recorded_issue, number, ident, _extract_header_field(metadata, 'Repo')):
+                raise ValueError('Plan issue belongs to another repository; use --slug for a separate plan')
     selected, source = canonical, 'canonical'
     if not canonical.exists() and discover_legacy and ident:
         old_root = plan_root.joinpath(ident['host_dir'], *ident['owner_segments'], ident['repo'])
@@ -427,24 +454,27 @@ def discover_plan_by_branch(plan_root: pathlib.Path, branch: str, remote_url: st
     directories = list(namespace.iterdir()) if namespace.is_dir() else []
     if ident:
         old_root = plan_root.joinpath(ident['host_dir'], *ident['owner_segments'], ident['repo'])
-        directories += list(old_root.glob('PR-*')) + list(plan_root.glob(f"PR-{ident['repo']}-*")) + list(plan_root.glob('PR-*'))
+        directories += list(old_root.glob('PR-*')) + list(plan_root.glob(f"PR-{ident['repo']}-*"))
+        directories += [path for path in plan_root.glob('PR-*') if LINEAR_KEY_RE.fullmatch(path.name[3:])]
     for directory in directories:
         branch_file = directory / 'BRANCH'
         if not directory.is_dir() or not branch_file.is_file() or branch_file.read_text(encoding='utf-8').strip() != branch.strip():
             continue
         metadata = directory / 'README.md'
         recorded_id = _extract_header_field(metadata, 'Repo-ID')
-        if recorded_id and recorded_id != identity['repo_id']:
+        wrong_id = bool(recorded_id and recorded_id != identity['repo_id'])
+        recorded_repo = _extract_header_field(metadata, 'Repo')
+        if directory.parent != namespace:
+            recorded_ident = _remote_identity_or_none(recorded_repo)
+            if wrong_id or not recorded_ident or recorded_ident['canonical_id'] != ident['canonical_id']:
+                continue
+        elif wrong_id:
             raise ValueError('Plan Repo-ID does not match the current repository identity')
         issue_match = re.fullmatch(r'issue-([1-9][0-9]*)', directory.name)
         if directory.parent == namespace and ident and issue_match and not _legacy_issue_matches(
-            _extract_header_field(metadata, 'Issue'), int(issue_match[1]), ident
+            _extract_header_field(metadata, 'Issue'), int(issue_match[1]), ident, recorded_repo
         ):
             raise ValueError('Plan issue belongs to another repository; use --slug for a separate plan')
-        if directory.parent != namespace:
-            recorded_repo = _extract_header_field(metadata, 'Repo')
-            if not ident or not recorded_repo or parse_remote_identity(recorded_repo)['canonical_id'] != ident['canonical_id']:
-                continue
         if directory not in candidates:
             candidates.append(directory)
     if len(candidates) > 1:
@@ -475,7 +505,7 @@ def _rename_no_replace(source: pathlib.Path, target: pathlib.Path) -> None:
 
 def migrate_plans(plan_root: pathlib.Path, repo_root: pathlib.Path, remote_url: str | None,
                   apply: bool = False) -> list[dict[str, str]]:
-    if not remote_url:
+    if remote_url is None:
         return []
     ident = parse_remote_identity(remote_url)
     identity = git_plan_identity(repo_root)
@@ -488,7 +518,8 @@ def migrate_plans(plan_root: pathlib.Path, repo_root: pathlib.Path, remote_url: 
             candidates.append((source, namespace / f"issue-{match[1]}", int(match[1])))
     for source in sorted((old_root / "FASTLANE").glob("*.md")):
         match = re.fullmatch(r"PR-([1-9][0-9]*)\.md", source.name)
-        candidates.append((source, namespace / "FASTLANE" / (f"issue-{match[1]}.md" if match else source.name), int(match[1]) if match else None))
+        if match or SAFE_SLUG_RE.fullmatch(source.stem):
+            candidates.append((source, namespace / "FASTLANE" / (f"issue-{match[1]}.md" if match else source.name), int(match[1]) if match else None))
     for source in sorted((old_root / "RESEARCH").glob("*.md")):
         candidates.append((source, namespace / "RESEARCH" / source.name, None))
     for source in sorted(plan_root.glob(f"PR-{ident['repo']}-*")):
@@ -500,10 +531,8 @@ def migrate_plans(plan_root: pathlib.Path, repo_root: pathlib.Path, remote_url: 
         if match:
             candidates.append((source, namespace / "FASTLANE" / f"issue-{match[1]}.md", int(match[1])))
 
-    results = []
+    checked = []
     target_counts: dict[pathlib.Path, int] = {}
-    for _, target, _ in candidates:
-        target_counts[target] = target_counts.get(target, 0) + 1
     for source, target, number in candidates:
         meta = source / "README.md" if source.is_dir() else source
         action = "move"
@@ -511,12 +540,12 @@ def migrate_plans(plan_root: pathlib.Path, repo_root: pathlib.Path, remote_url: 
         target_parts = [target] + [plan_root / part for part in target.relative_to(plan_root).parents]
         if any(path.is_symlink() for path in [meta, *source_parts, *target_parts]):
             action = "symlink-refused"
-        elif target_counts[target] > 1:
-            action = "target-collision"
-        elif os.path.lexists(target):
-            action = "target-exists"
         else:
             recorded_repo = _extract_header_field(meta, "Repo")
+            recorded_ident = _remote_identity_or_none(recorded_repo)
+            repo_matches = bool(recorded_ident and recorded_ident["canonical_id"] == ident["canonical_id"])
+            if source.parent in {plan_root, plan_root / "FASTLANE"} and not repo_matches:
+                continue
             recorded_issue = _extract_header_field(meta, "Issue") or _extract_header_field(meta, "Source")
             recorded_id = _extract_header_field(meta, "Repo-ID")
             recorded_target = _extract_header_field(meta, "Target") if source.parent == old_root / "RESEARCH" else None
@@ -527,16 +556,22 @@ def migrate_plans(plan_root: pathlib.Path, repo_root: pathlib.Path, remote_url: 
                     action = "repo-mismatch"
             elif not recorded_repo:
                 action = "missing-repo-header"
-            else:
-                try:
-                    if parse_remote_identity(recorded_repo)["canonical_id"] != ident["canonical_id"]:
-                        action = "repo-mismatch"
-                except ValueError:
-                    action = "repo-mismatch"
+            elif not repo_matches:
+                action = "repo-mismatch"
             if action == "move" and recorded_id and recorded_id != identity["repo_id"]:
                 action = "identity-mismatch"
             if action == "move" and number and not _legacy_issue_matches(recorded_issue, number, ident):
                 action = "issue-mismatch"
+        checked.append((source, target, action))
+        if action == "move":
+            target_counts[target] = target_counts.get(target, 0) + 1
+    results = []
+    for source, target, action in checked:
+        if action == "move":
+            if target_counts[target] > 1:
+                action = "target-collision"
+            elif os.path.lexists(target):
+                action = "target-exists"
         if action == "move" and apply:
             try:
                 target.parent.mkdir(parents=True, exist_ok=True)
@@ -1097,10 +1132,7 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.cmd == "migrate-plans":
         try:
-            remote = args.remote
-            if remote is None:
-                result = subprocess.run(["git", "-C", str(args.repo_root), "remote", "get-url", "origin"], capture_output=True, text=True, timeout=30)
-                remote = result.stdout.strip() if result.returncode == 0 else None
+            remote = args.remote if args.remote is not None else _detect_origin_remote(args.repo_root)
             items = migrate_plans(args.plan_root or resolve_plan_root(), args.repo_root, remote, args.apply)
             print(json.dumps(items, indent=2))
             return int(args.apply and any(item["action"] != "moved" for item in items))
@@ -1111,18 +1143,12 @@ def main(argv: list[str] | None = None) -> int:
     if args.cmd == "resolve-plan":
         try:
             root = args.plan_root or resolve_plan_root()
-            remote = args.remote
-            if remote is None:
-                try:
-                    result = subprocess.run(["git", "-C", str(args.repo_root), "remote", "get-url", "origin"], capture_output=True, text=True, timeout=30)
-                    remote = result.stdout.strip() if result.returncode == 0 else None
-                except (FileNotFoundError, subprocess.TimeoutExpired):
-                    remote = None
+            remote = args.remote if args.remote is not None else _detect_origin_remote(args.repo_root)
             if args.lane == "research" and args.branch is not None:
                 raise ValueError("--branch is unavailable with --lane research")
             if args.branch and not args.issue and not args.slug:
                 ident = git_plan_identity(args.repo_root)
-                if remote:
+                if remote is not None:
                     ident.update(parse_remote_identity(remote))
                 found = discover_plan_by_branch(root, args.branch, remote, args.repo_root, args.new_identity)
                 if found is None:
@@ -1134,7 +1160,11 @@ def main(argv: list[str] | None = None) -> int:
                     found.resolve().relative_to(repo_root.resolve())
                     source = "canonical"
                 except ValueError:
-                    source = "legacy-namespaced" if remote and found.parent.name == ident.get("repo") else "legacy"
+                    source = "legacy"
+                    if remote is not None:
+                        legacy_root = root.joinpath(ident["host_dir"], *ident["owner_segments"], ident["repo"])
+                        if found.parent.resolve() == legacy_root.resolve():
+                            source = "legacy-namespaced"
                 res = {
                     "kind": "branch",
                     "lane": "plan",

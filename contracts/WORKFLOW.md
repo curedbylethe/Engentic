@@ -82,6 +82,8 @@ Resolve repository identity with `scripts/validate-workflow.py resolve-plan`. Th
 
 New plans start with `Repo-ID: <40-hex identity>`, `Repo: <origin URL | none>`, and `Issue: <reference>`. Use the resolver's `issue_header` for the issue line. Skills compare the plan's `Repo-ID` with `identity.repo_id`; stop on mismatch or when `matches_remote` is `false`. A null `matches_remote` means no remote is known. Forge operations use the recorded issue reference. A fork cannot reuse another repository's issue plan: the resolver rejects mismatched qualified issue references and suggests `--slug`.
 
+For a bare issue reference stored in an existing plan or fast-lane note, the resolver checks its recorded forge `Repo:` against the requested issue's repository.
+
 Empty or shallow repositories need a `Repo-ID` pin; shallow clones may instead be unshallowed. If history changed, pin the previous identity or pass `--new-identity` to start a separate namespace. Multiple namespaces with the same root suffix are an error.
 
 Previous `<host>/<owner>/<repo>/PR-<N>/` and flat `PR-<repo>-<N>/` layouts are discovered read-only only when repository and issue headers match. Never silently move them. `migrate-plans` previews moves by default; `--apply` uses atomic no-replace rename where available and refuses unsupported platforms. Existing targets are never replaced. Migrate before modifying a discovered legacy plan. Once work starts, `BRANCH` names the branch, and `README.md` gains `PR: #N`.

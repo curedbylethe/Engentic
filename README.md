@@ -27,7 +27,7 @@ For small, single-PR changes, `/quick-task` runs a bounded fast lane and escalat
 
 `/engineer` runs the whole lifecycle from one request. It routes a bounded task to the fast lane, exits without code when an existing solution already meets the goal, and otherwise keeps research, planning, implementation, and optional isolated review in one pass.
 
-Plan resolution uses the Git root commit, including in repositories without a remote. Existing remote-keyed plans remain discoverable read-only.
+Plan resolution uses the Git root commit, including in repositories without a forge remote and clones with local origins. Existing remote-keyed plans remain discoverable read-only.
 
 ## Architectural Layers
 
