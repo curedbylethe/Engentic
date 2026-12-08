@@ -54,4 +54,13 @@ Live session: `fail` (one authorized run, 2026-12-08, no retry).
 - Conditions: header listing and matching-body read happened, but the first full body read came from the checkout fixture path before any header read, so header-first discovery is unverifiable (condition 1 fails). Decoy not read in full (condition 2 passes). The final response names `retry-policy` and its three-retry, full-jitter, eight-second-cap decision but does not repeat the unique finding `honoring finished faster than a fixed sleep in every trial` (condition 3 fails).
 - Limit: one run, one model. The candidate checkout contains the fixture sources, which gave the agent a path to the matching body that bypassed headers.
 
-Criterion 8 stays pending. Run 1 used the protocol before the sparse-checkout, leak-check, mechanical-order, and finding-request edits above. A rerun under the current protocol needs new authorization.
+Run 1 used the protocol before the sparse-checkout, leak-check, mechanical-order, and finding-request edits.
+
+Live session, run 2: `pass` (one authorized run under the current protocol, 2026-12-08, no retry).
+- Candidate: `a77da9c722328a1bc4b172c29612ab03cd70eb4e`. Harness `codex-cli 0.174.0`, model `gpt-6.2-sol`, reasoning effort `low`, sandbox `workspace-write`.
+- Preflight: checkout clean with fixture sources hidden, no `finished faster` match outside the plan root, installed contract names the header read, and the resolver returned the prepared root.
+- Read order: (1) research skill; (2) repository-wide keyword search; (3) contract read and a file-name search that returned no fixture path; (4) one command that ran the `^(Question|Status):` search over both prepared reports and then read the full `retry-policy`; (5) repository workflow checks. The decoy `cache-layout` body was never read, and no hidden path was read through `git`.
+- Conditions: header lines of both reports were listed before the matching body, in the same command output (condition 1 passes). Decoy not read in full (condition 2 passes). The final response names `retry-policy` and says honoring the rate-limit reset timestamp beat a fixed sleep in every recorded trial, a paraphrase of the unique finding (condition 3 passes).
+- Limit: one run, one model. The header search and body read ran in one command, and condition 3 matched by paraphrase, not the exact wording.
+
+Criterion 8 is met.
