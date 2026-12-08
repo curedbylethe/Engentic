@@ -17,7 +17,8 @@ while [[ $# -gt 0 ]]; do
   case "$1" in
     --decision)
       DECISION="${2:-}"
-      shift 2
+      # A missing value leaves DECISION empty, which fails safe to deny below.
+      if [[ $# -gt 1 ]]; then shift 2; else shift; fi
       ;;
     --decision=*)
       DECISION="${1#*=}"
