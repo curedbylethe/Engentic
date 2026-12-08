@@ -36,6 +36,32 @@ if [[ "$DECISION" != "ask" && "$DECISION" != "deny" ]]; then
   exit 0
 fi
 
+# Never store the binary's absolute path in harness configuration: package
+# managers move it on upgrade. Look it up on every call instead.
+find_agent_kit() {
+  local candidate header
+  for candidate in "$(command -v agent-kit || true)" /opt/homebrew/bin/agent-kit \
+    /usr/local/bin/agent-kit /home/linuxbrew/.linuxbrew/bin/agent-kit "${HOME:-}/.local/bin/agent-kit"; do
+    [[ -n "$candidate" && -f "$candidate" && -x "$candidate" ]] || continue
+    header=""
+    IFS= read -r -n 2 header <"$candidate" || true
+    # Skip scripts. Before v0.4.0 the only agent-kit on most machines is the
+    # Python launcher, which has no hook command.
+    if [[ "$header" == "#!" ]]; then continue; fi
+    printf '%s\n' "$candidate"
+    return 0
+  done
+  return 1
+}
+
+if AGENT_KIT="$(find_agent_kit)"; then
+  # Not exec: if the binary cannot run or crashes, still print a decision.
+  "$AGENT_KIT" hook one-way-door --decision "$DECISION" && exit 0
+  printf '{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"%s","permissionDecisionReason":"One-way-door guard could not run agent-kit; interrupting by default."}}\n' "$DECISION"
+  exit 0
+fi
+
+# Transition fallback until the Go binary ships; removed in the v0.4.0 cut-over.
 if command -v python3 >/dev/null 2>&1; then
   exec python3 -c '
 import json, re, sys
