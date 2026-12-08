@@ -44,12 +44,16 @@ find_agent_kit() {
     /usr/local/bin/agent-kit /home/linuxbrew/.linuxbrew/bin/agent-kit "${HOME:-}/.local/bin/agent-kit"; do
     [[ -n "$candidate" && -f "$candidate" && -x "$candidate" ]] || continue
     header=""
-    IFS= read -r -n 2 header <"$candidate" || true
-    # Skip scripts. Before v0.4.0 the only agent-kit on most machines is the
-    # Python launcher, which has no hook command.
-    if [[ "$header" == "#!" ]]; then continue; fi
-    printf '%s\n' "$candidate"
-    return 0
+    LC_ALL=C IFS= read -r -n 4 header <"$candidate" || true
+    # Accept only ELF and Mach-O (thin or universal) executables. Bash runs any
+    # other file as a script: the Python launcher, which has no hook command,
+    # or an empty file, which would exit 0 and allow every call.
+    case "$header" in
+      $'\x7fELF' | $'\xcf\xfa\xed\xfe' | $'\xca\xfe\xba\xbe')
+        printf '%s\n' "$candidate"
+        return 0
+        ;;
+    esac
   done
   return 1
 }

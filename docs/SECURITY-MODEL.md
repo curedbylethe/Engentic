@@ -4,7 +4,7 @@
 
 `hooks/one-way-door-guard.sh` (Claude Code / Codex) and `adapters/opencode/one-way-door-guard.ts` (OpenCode) are ergonomic speedbumps designed to interrupt accidental irreversible actions. They **must never** be treated as an enforceable security boundary.
 
-The shell hook looks up a compiled `agent-kit` binary on `PATH`, then in the Homebrew prefixes, then in `$HOME/.local/bin`. It skips `#!` scripts such as the Python launcher. A found binary runs `agent-kit hook one-way-door`, which applies the same patterns. Without a binary, the hook uses the inline `python3` guard. Without either, or when the binary fails, the hook returns the configured decision instead of allowing the call. A binary earlier on `PATH` decides what the hook allows, so the lookup is a convenience, not a trust check.
+The shell hook looks up a compiled `agent-kit` binary on `PATH`, then in the Homebrew prefixes, then in `$HOME/.local/bin`. It accepts only native ELF or Mach-O executables, so it skips scripts such as the Python launcher. A found binary runs `agent-kit hook one-way-door`, which applies the same patterns. Without a binary, the hook uses the inline `python3` guard. Without either, or when the binary fails, the hook returns the configured decision instead of allowing the call. A binary earlier on `PATH` decides what the hook allows, so the lookup is a convenience, not a trust check.
 
 `bin/agent-kit` and the optional `$HOME/.local/bin/agent-kit` user-bin link are convenience wrappers, not a guardrail or a security boundary. They only resolve the checkout and delegate to existing scripts. Native harness permissions, OS/sandbox isolation, and remote branch protection remain the primary enforcement layers.
 
