@@ -72,7 +72,8 @@ python3 scripts/verify-citations.py <report.md> --checkout owner/repo=/path/to/c
 
 It resolves each `owner/repo@<sha>:<path>#L<a>-L<b>` citation with `git show`, exits
 non-zero on a missing file or an out-of-range line, and never fetches, builds, or runs
-the checkout's code. A repository with no supplied checkout is reported as unchecked.
+the checkout's code. A repository with no supplied checkout or an unavailable revision
+is reported as unchecked.
 
 ## Harness Compatibility Matrix
 

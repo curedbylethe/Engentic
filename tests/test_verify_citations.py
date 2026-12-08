@@ -4,6 +4,7 @@ import io
 import pathlib
 import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
 
@@ -14,6 +15,7 @@ def _load(name: str, rel: str):
     spec = importlib.util.spec_from_file_location(name, REPO / rel)
     mod = importlib.util.module_from_spec(spec)
     assert spec and spec.loader
+    sys.modules[name] = mod
     spec.loader.exec_module(mod)
     return mod
 
@@ -81,6 +83,23 @@ class VerifyCitationsTest(unittest.TestCase):
     def test_missing_checkout_is_reported_unchecked(self) -> None:
         report = self._report(f"example/lib@{self.sha}:src/mod.py#L1\n")
         code, output = self._main(report)
+        self.assertEqual(code, 0, output)
+        self.assertIn("unchecked", output)
+
+    def test_path_with_plus_is_not_truncated(self) -> None:
+        report = self._report(f"example/lib@{self.sha}:src/mod.py+missing#L99\n")
+        code, output = self._main(report, "--checkout", f"example/lib={self.checkout}")
+        self.assertEqual(code, 1, output)
+        self.assertIn("src/mod.py+missing", output)
+
+    def test_zero_line_fails(self) -> None:
+        report = self._report(f"example/lib@{self.sha}:src/mod.py#L0\n")
+        code, output = self._main(report, "--checkout", f"example/lib={self.checkout}")
+        self.assertEqual(code, 1, output)
+
+    def test_missing_revision_is_unchecked(self) -> None:
+        report = self._report("example/lib@0000000000000000000000000000000000000000:src/mod.py#L1\n")
+        code, output = self._main(report, "--checkout", f"example/lib={self.checkout}")
         self.assertEqual(code, 0, output)
         self.assertIn("unchecked", output)
 
