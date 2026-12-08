@@ -1,5 +1,11 @@
 # Changelog
 
+## [Unreleased]
+
+### Fixed
+
+- Refuse newer ownership manifests before apply, uninstall, or rollback can change files. The error shows both schema versions and directs users to a compatible checkout.
+
 ## [0.3.1]
 
 ### Added
