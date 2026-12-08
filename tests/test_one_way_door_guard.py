@@ -250,14 +250,17 @@ class TestOneWayDoorShim(unittest.TestCase):
         self.install(self.home / ".local" / "bin", "echo")
         self.assertEqual(self.run_shim().stdout, "hook one-way-door --decision ask\n")
 
-    def test_script_candidates_fall_through_to_python(self) -> None:
+    def test_non_native_candidates_fall_through_to_python(self) -> None:
+        # Bash runs any non-native executable as a script; an empty one would exit 0 and allow.
         self.require_no_prefix_binary()
         launcher = self.path_dir / "agent-kit"
-        launcher.write_text("#!/bin/sh\necho launcher\n", encoding="utf-8")
-        launcher.chmod(0o755)
-        out = json.loads(self.run_shim().stdout)["hookSpecificOutput"]
-        self.assertEqual(out["permissionDecision"], "ask")
-        self.assertIn("force push", out["permissionDecisionReason"])
+        for content in ("#!/bin/sh\necho launcher\n", "", "exit 0\n"):
+            with self.subTest(content=content):
+                launcher.write_text(content, encoding="utf-8")
+                launcher.chmod(0o755)
+                out = json.loads(self.run_shim().stdout)["hookSpecificOutput"]
+                self.assertEqual(out["permissionDecision"], "ask")
+                self.assertIn("force push", out["permissionDecisionReason"])
 
     def test_failing_binary_fails_safe(self) -> None:
         self.install(self.path_dir, "false")
