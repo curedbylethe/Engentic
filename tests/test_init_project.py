@@ -9,6 +9,7 @@ import tempfile
 import unittest
 from unittest import mock
 
+from cli_test_support import run_cli
 from evals import runner
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -45,11 +46,10 @@ def _init_git_repo(path: pathlib.Path, remote_url: str | None = None) -> None:
 
 
 def _run_cli(root: pathlib.Path, *extra: str) -> subprocess.CompletedProcess[str]:
-    return subprocess.run(
-        [sys.executable, str(SCRIPT_PATH), "--root", str(root), *extra],
-        capture_output=True,
-        text=True,
-        check=False,
+    return run_cli(
+        "init", "--root", str(root), *extra,
+        python_command=(sys.executable, str(SCRIPT_PATH)),
+        python_args=("--root", str(root), *extra),
     )
 
 

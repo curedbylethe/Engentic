@@ -8,6 +8,8 @@ import tempfile
 import unittest
 from unittest import mock
 
+from cli_test_support import run_cli as _run
+
 REPO = pathlib.Path(__file__).resolve().parent.parent
 
 
@@ -21,15 +23,6 @@ def _load(name: str, rel: str):
 
 cli = _load("agent_kit_cli", "scripts/cli.py")
 CLI = REPO / "scripts" / "cli.py"
-
-
-def _run(*args: str) -> subprocess.CompletedProcess[str]:
-    return subprocess.run(
-        [sys.executable, str(CLI), *args],
-        capture_output=True,
-        text=True,
-        check=False,
-    )
 
 
 def _argv(script: str, *extra: str) -> list[str]:
@@ -175,7 +168,8 @@ class TestCli(unittest.TestCase):
     def test_unknown_subcommand_exits_two(self) -> None:
         p = _run("bogus")
         self.assertEqual(p.returncode, 2)
-        self.assertIn("invalid choice", p.stderr)
+        self.assertRegex(p.stderr, r"invalid choice|unknown command")
+        self.assertIn("bogus", p.stderr)
 
     def test_init_delegate_entry_and_help(self) -> None:
         self.assertEqual(cli.DELEGATES.get("init"), ("init-project.py", []))
@@ -250,11 +244,9 @@ class TestCli(unittest.TestCase):
             proposal_file = pathlib.Path(td) / "proposal.json"
             proposal_file.write_text(propose.stdout, encoding="utf-8")
 
-            apply_first = subprocess.run(
-                [str(REPO / "bin" / "agent-kit"), "init", "--root", str(root), "--apply", str(proposal_file)],
-                capture_output=True,
-                text=True,
-                check=False,
+            apply_first = _run(
+                "init", "--root", str(root), "--apply", str(proposal_file),
+                python_command=(str(REPO / "bin" / "agent-kit"),),
             )
             self.assertEqual(apply_first.returncode, 0, apply_first.stderr)
             created = json.loads(apply_first.stdout)

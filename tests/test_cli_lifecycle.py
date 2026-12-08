@@ -7,25 +7,16 @@ import json
 import os
 import pathlib
 import subprocess
-import sys
 import tempfile
 import unittest
 
+from cli_test_support import run_cli as _run
+
 REPO = pathlib.Path(__file__).resolve().parent.parent
-CLI = REPO / "scripts" / "cli.py"
 LAUNCHER = REPO / "bin" / "agent-kit"
 START = "<!-- agent-kit:managed-rules:start -->"
 END = "<!-- agent-kit:managed-rules:end -->"
 VERSION = (REPO / "VERSION").read_text(encoding="utf-8").strip()
-
-
-def _run(*args: str) -> subprocess.CompletedProcess[str]:
-    return subprocess.run(
-        [sys.executable, str(CLI), *args],
-        capture_output=True,
-        text=True,
-        check=False,
-    )
 
 
 def _launch(*args: str) -> subprocess.CompletedProcess[str]:
@@ -331,7 +322,8 @@ class TestCliLifecycle(unittest.TestCase):
 
             unknown = _run("bogus")
             self.assertEqual(unknown.returncode, 2)
-            self.assertIn("invalid choice", unknown.stderr)
+            self.assertRegex(unknown.stderr, r"invalid choice|unknown command")
+            self.assertIn("bogus", unknown.stderr)
             self.assertEqual(unknown.stdout, "")
 
 

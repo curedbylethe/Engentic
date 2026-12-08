@@ -62,6 +62,34 @@ for target_os in darwin linux; do
 done
 ```
 
+### CLI parity
+
+Run the subprocess tests through the public CLI with a candidate executable.
+
+```sh
+BUILD_DIR="$(mktemp -d)"
+go build -o "$BUILD_DIR/agent-kit" ./cmd/agent-kit
+AGENT_KIT_BIN="$BUILD_DIR/agent-kit" python3 -m unittest discover -s tests -v
+```
+
+With `AGENT_KIT_BIN` unset, the gate uses Python. Set it to one executable
+path or name. The suite reports explicit Go scaffold refusals as skips.
+Tests of Python internals, shell wrappers, and hooks use their original entry
+points.
+
+Capture a Python reference from synthetic fixtures, even when a candidate
+executable is configured.
+
+```sh
+python3 tests/capture_cli_goldens.py > "$BUILD_DIR/python-goldens.json"
+```
+
+The capture lists stdout, stderr, exit status, and changed files per fixture.
+File contents are Base64-encoded. The parity tests rebuild both sides from
+the same input, normalize paths and timestamps in stdout JSON, and compare
+changed file bytes exactly. The capture also includes successful session
+extraction with its time-dependent digest and approval manifest.
+
 ## Proposing Changes and Workflow
 
 1. **Open an issue** describing the problem, root cause, and acceptance criteria (or comment on an existing issue).

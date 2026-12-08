@@ -4,9 +4,10 @@ import os
 import pathlib
 import shutil
 import subprocess
-import sys
 import tempfile
 import unittest
+
+from cli_test_support import run_cli
 
 REPO = pathlib.Path(__file__).resolve().parent.parent
 
@@ -42,9 +43,9 @@ class TestGitPlanIdentity(unittest.TestCase):
                     clone = root / str(index)
                     subprocess.run(["git", "clone", "-q", "--no-checkout", origin, str(clone)], check=True)
                     for command, args in (("resolve-plan", ["--issue", "#5"]), ("migrate-plans", [])):
-                        invocation = [sys.executable, str(REPO / "scripts/validate-workflow.py"), command,
-                                      "--repo-root", str(clone), "--plan-root", str(root / "plans"), *args]
-                        result = subprocess.run(invocation, capture_output=True, text=True)
+                        invocation = ("validate", command, "--repo-root", str(clone),
+                                      "--plan-root", str(root / "plans"), *args)
+                        result = run_cli(*invocation)
                         self.assertEqual(result.returncode, 0, result.stderr)
                         output = json.loads(result.stdout)
                         if command == "resolve-plan":
@@ -52,7 +53,7 @@ class TestGitPlanIdentity(unittest.TestCase):
                             self.assertEqual(output["identity"]["repo_id"], vw.git_plan_identity(REPO)["repo_id"])
                         else:
                             self.assertEqual(output, [])
-                        explicit = subprocess.run(invocation + ["--remote", origin], capture_output=True, text=True)
+                        explicit = run_cli(*invocation, "--remote", origin)
                         self.assertEqual(explicit.returncode, 1, explicit.stdout)
 
     def test_namespace_ignores_longer_repository_name(self):
@@ -147,10 +148,9 @@ class TestGitPlanIdentity(unittest.TestCase):
                     directory.mkdir(parents=True)
                     (directory / "README.md").write_text("Repo: git@github.com:o/demo.git\n")
                     (directory / "BRANCH").write_text(f"{expected}\n")
-                    result = subprocess.run(
-                        [sys.executable, str(REPO / "scripts/validate-workflow.py"), "resolve-plan",
-                         "--plan-root", str(plans), "--branch", expected, "--remote", "git@github.com:o/demo.git"],
-                        capture_output=True, text=True, check=True,
+                    result = run_cli(
+                        "validate", "resolve-plan", "--plan-root", str(plans),
+                        "--branch", expected, "--remote", "git@github.com:o/demo.git", check=True,
                     )
                     self.assertEqual(json.loads(result.stdout)["source"], expected)
 
@@ -672,47 +672,25 @@ class TestValidateWorkflow(unittest.TestCase):
             checkout = _write_checkout(base)
             plan = _write_plan(base, _stage_text("`gone/thing.py` exclusive to this stage.", "Context", ""))
             script = str(REPO / "scripts" / "validate-workflow.py")
-            wrapper = str(REPO / "scripts" / "cli.py")
-
-            legacy = subprocess.run(
-                [sys.executable, script, "check-plan", str(plan)], capture_output=True, text=True
-            )
+            legacy = run_cli("validate", "check-plan", str(plan))
             self.assertEqual(legacy.returncode, 0)
             self.assertIn("check-plan: PASS", legacy.stdout)
             self.assertEqual(legacy.stderr, "")
 
-            for cmd in (
-                [sys.executable, script, "check-plan", str(plan), "--repo-root", str(checkout)],
-                [sys.executable, wrapper, "validate", "check-plan", str(plan), "--repo-root", str(checkout)],
-            ):
-                with self.subTest(cmd=cmd[1:3]):
-                    flagged = subprocess.run(cmd, capture_output=True, text=True)
-                    self.assertEqual(flagged.returncode, 1)
-                    self.assertIn("gone/thing.py", flagged.stderr)
+            flagged = run_cli("validate", "check-plan", str(plan), "--repo-root", str(checkout))
+            self.assertEqual(flagged.returncode, 1)
+            self.assertIn("gone/thing.py", flagged.stderr)
 
-            invalid = subprocess.run(
-                [sys.executable, script, "check-plan", str(plan), "--repo-root", str(base / "absent")],
-                capture_output=True,
-                text=True,
-            )
+            invalid = run_cli("validate", "check-plan", str(plan), "--repo-root", str(base / "absent"))
             self.assertEqual(invalid.returncode, 1)
             self.assertIn("Repository root is not a directory", invalid.stderr)
 
             # A relative root resolves from the caller's working directory.
             workdir = base / "work"
             workdir.mkdir()
-            relative = subprocess.run(
-                [
-                    sys.executable,
-                    script,
-                    "check-plan",
-                    str(plan),
-                    "--repo-root",
-                    os.path.relpath(checkout, workdir),
-                ],
-                cwd=workdir,
-                capture_output=True,
-                text=True,
+            relative = run_cli(
+                "validate", "check-plan", str(plan), "--repo-root",
+                os.path.relpath(checkout, workdir), cwd=workdir,
             )
             self.assertEqual(relative.returncode, 1)
             self.assertIn("gone/thing.py", relative.stderr)
