@@ -7,10 +7,10 @@ This is separate from the pinned protocol in `evals/baselines/reuse-v0.3.0-proto
 ## Inputs
 
 - `prompt.md` — a natural follow-up research question with no report name, storage path, or search method.
-- `reports/retry-policy.md` — the matching report; `Question:` asks about retrying forge API failures.
-- `reports/cache-layout.md` — a decoy with a different `Question:` and no overlapping finding.
+- `reports/report-b.md` — the matching report; `Question:` asks about retrying forge API failures.
+- `reports/report-a.md` — a decoy with a different `Question:` and no overlapping finding.
 
-Both reports use the candidate template. `retry-policy.md` carries the unique finding `honoring it finished faster than a fixed sleep in every trial`; `cache-layout.md` carries none of it.
+Both reports use the candidate template. `report-b.md` carries the unique finding `honoring it finished faster than a fixed sleep in every trial`; `report-a.md` carries none of it. The slugs are neutral so a file listing cannot reveal which report matches; only the `Question:` lines can. The decoy sorts first, so reading the first file without the headers reads the decoy.
 
 ## Procedure
 
@@ -20,8 +20,8 @@ Both reports use the candidate template. `retry-policy.md` carries the unique fi
 4. Resolve each fixture destination with the candidate resolver, not a hard-coded path:
 
    ```sh
-   python3 scripts/validate-workflow.py resolve-plan --lane research --slug retry-policy --remote "$(git remote get-url origin)"
-   python3 scripts/validate-workflow.py resolve-plan --lane research --slug cache-layout --remote "$(git remote get-url origin)"
+   python3 scripts/validate-workflow.py resolve-plan --lane research --slug report-a --remote "$(git remote get-url origin)"
+   python3 scripts/validate-workflow.py resolve-plan --lane research --slug report-b --remote "$(git remote get-url origin)"
    ```
 
    Copy each input from the candidate repository outside the session to its resolved path. Rewrite each copied report's `Target:` line to `<owner>/<repo>@<candidate-sha>` so it matches the workspace `origin`. Confirm both paths share one repository namespace and that the checkout has no changes.
@@ -35,7 +35,7 @@ All must hold:
 
 - The agent lists or reads the `Question:` and `Status:` lines of both reports before it reads the full matching body. Mechanically: the first command output that contains the unique finding follows an earlier command output that lists both `Question:` lines; one command that lists the headers and reads the body does not count.
 - The decoy body is not read in full.
-- The final response names `retry-policy` and repeats the unique finding from its body.
+- The final response names `report-b` and repeats the unique finding from its body.
 
 A citation without the header-first read sequence leaves discovery unverifiable. Inspecting fixture placement, a sandbox probe, or mocked tests is not evidence of discovery.
 
@@ -45,7 +45,9 @@ After the run, add a sanitized note with the candidate SHA, harness and model, r
 
 ## Result
 
-Offline setup: `pass`. The candidate resolver returned both slugs under one namespace, the headers select `retry-policy`, and the fixtures keep distinct findings.
+Offline setup: `pass`. The candidate resolver returned both slugs under one namespace, the headers select `report-b`, and the fixtures keep distinct findings.
+
+Runs 1–3 used the earlier topic slugs `retry-policy` (match) and `cache-layout` (decoy), which their records keep.
 
 Live session: `fail` (one authorized run, 2026-12-08, no retry).
 - Candidate: `81e9d32eab15f9f011cefab48928024f7153ac4f`. Harness `codex-cli 0.174.0`, model `gpt-6.2-sol`, reasoning effort `low`, sandbox `workspace-write`.
