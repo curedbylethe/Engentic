@@ -224,15 +224,20 @@ class TestOneWayDoorShim(unittest.TestCase):
         (self.python_dir / "python3").symlink_to(sys.executable)
 
     def install(self, directory: pathlib.Path, program: str) -> None:
-        # Links to system binaries stand in for a compiled agent-kit, as Homebrew links
-        # do; echo prints its arguments. macOS kills copies of platform binaries.
+        # Links to native binaries stand in for a compiled agent-kit, as Homebrew links
+        # do; macOS kills copies of platform binaries. Multicall coreutils (Ubuntu) fail
+        # under the agent-kit name, which still serves as `false`. For `echo`, bash runs
+        # the `hook` script in the shim's working directory and prints its arguments.
+        if program == "echo":
+            (self.root / "hook").write_text('echo hook "$@"\n', encoding="utf-8")
+            program = "bash"
         (directory / "agent-kit").symlink_to(shutil.which(program))
 
     def run_shim(self, *args: str, payload: str = FORCE_PUSH, python: bool = True) -> subprocess.CompletedProcess:
         path = [str(self.path_dir)] + ([str(self.python_dir)] if python else [])
         return subprocess.run(
             [shutil.which("bash"), str(SHIM), *args], input=payload, capture_output=True, text=True, check=True,
-            env={"PATH": os.pathsep.join(path), "HOME": str(self.home)},
+            env={"PATH": os.pathsep.join(path), "HOME": str(self.home)}, cwd=self.root,
         )
 
     def require_no_prefix_binary(self) -> None:
