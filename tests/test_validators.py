@@ -1,4 +1,5 @@
 import importlib.util
+import json
 import os
 import pathlib
 import shutil
@@ -22,6 +23,137 @@ vw = _load("validate_workflow", "scripts/validate-workflow.py")
 
 
 class TestGitPlanIdentity(unittest.TestCase):
+    def test_resume_fastlane_issue_note(self):
+        with tempfile.TemporaryDirectory() as temp:
+            plans = pathlib.Path(temp)
+            remote = "git@github.com:o/r.git"
+            note = pathlib.Path(vw.resolve_plan_path(plans, "#5", remote, lane="fastlane")["path"])
+            note.parent.mkdir(parents=True)
+            note.write_text("Repo: git@github.com:o/r.git\nSource: o/r#5\n")
+            self.assertEqual(vw.resolve_plan_path(plans, "#5", remote, lane="fastlane")["path"], str(note))
+            with self.assertRaisesRegex(ValueError, "--slug"):
+                vw.resolve_plan_path(plans, "#5", "git@github.com:fork/r.git", lane="fastlane")
+
+    def test_cli_accepts_local_clone_origins(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = pathlib.Path(temp)
+            for index, origin in enumerate((str(REPO), REPO.as_uri())):
+                with self.subTest(origin=origin):
+                    clone = root / str(index)
+                    subprocess.run(["git", "clone", "-q", "--no-checkout", origin, str(clone)], check=True)
+                    for command, args in (("resolve-plan", ["--issue", "#5"]), ("migrate-plans", [])):
+                        invocation = [sys.executable, str(REPO / "scripts/validate-workflow.py"), command,
+                                      "--repo-root", str(clone), "--plan-root", str(root / "plans"), *args]
+                        result = subprocess.run(invocation, capture_output=True, text=True)
+                        self.assertEqual(result.returncode, 0, result.stderr)
+                        output = json.loads(result.stdout)
+                        if command == "resolve-plan":
+                            self.assertIsNone(output["matches_remote"])
+                            self.assertEqual(output["identity"]["repo_id"], vw.git_plan_identity(REPO)["repo_id"])
+                        else:
+                            self.assertEqual(output, [])
+                        explicit = subprocess.run(invocation + ["--remote", origin], capture_output=True, text=True)
+                        self.assertEqual(explicit.returncode, 1, explicit.stdout)
+
+    def test_namespace_ignores_longer_repository_name(self):
+        with tempfile.TemporaryDirectory() as temp:
+            plans = pathlib.Path(temp)
+            (plans / "demo-tools-bbbbbbbbbbbb").mkdir()
+            identity = {"name": "demo", "root12": "a" * 12, "source": "git"}
+            self.assertEqual(vw.plan_namespace(plans, identity), plans / "demo-aaaaaaaaaaaa")
+
+    def test_migration_preserves_fastlane_review_frontmatter(self):
+        with tempfile.TemporaryDirectory() as temp:
+            plans = pathlib.Path(temp)
+            lane = plans / "github.com" / "o" / "r" / "FASTLANE"
+            lane.mkdir(parents=True)
+            review = lane / "REVIEW-abcdef0.md"
+            content = "---\nhead: abcdef0\n---\n\n# Review\nRepo: git@github.com:o/r.git\n"
+            review.write_text(content)
+            gaps = lane / "GAPS.md"
+            gaps.write_text("# Gaps\n")
+            note = lane / "refactor.md"
+            note.write_text("Repo: git@github.com:o/r.git\nSource: refactor\n")
+            remote = "git@github.com:o/r.git"
+            for apply in (False, True):
+                items = vw.migrate_plans(plans, REPO, remote, apply=apply)
+                self.assertEqual([pathlib.Path(item["from"]).name for item in items], [note.name])
+                self.assertEqual(review.read_text(), content)
+                self.assertEqual(gaps.read_text(), "# Gaps\n")
+            self.assertEqual(items[0]["action"], "moved")
+
+    def test_branch_lookup_skips_foreign_legacy_plans(self):
+        with tempfile.TemporaryDirectory() as temp:
+            plans = pathlib.Path(temp)
+            remote = "git@github.com:o/r.git"
+            for name, metadata in (
+                ("PR-other-4", "Repo: none"),
+                ("PR-CUR-42", "Repo: none"),
+                ("PR-r-5", "Repo: git@github.com:other/r.git\nRepo-ID: " + "b" * 40),
+                ("PR-CUR-43", "Repo: git@github.com:o/r.git\nRepo-ID: " + "b" * 40),
+                ("PR-r-6", "Repo: git@github.com:o/r.git"),
+            ):
+                candidate = plans / name
+                candidate.mkdir()
+                (candidate / "README.md").write_text(metadata + "\n")
+                (candidate / "BRANCH").write_text("fix/demo\n")
+            self.assertEqual(vw.discover_plan_by_branch(plans, "fix/demo", remote), plans / "PR-r-6")
+
+    def test_migrated_bare_issue_refuses_fork(self):
+        with tempfile.TemporaryDirectory() as temp:
+            plans = pathlib.Path(temp)
+            old = plans / "github.com" / "upstream" / "r" / "PR-3"
+            old.mkdir(parents=True)
+            (old / "README.md").write_text("Repo: git@github.com:upstream/r.git\nIssue: #3\n")
+            (old / "BRANCH").write_text("fix/demo\n")
+            remote = "git@github.com:upstream/r.git"
+            item, = vw.migrate_plans(plans, REPO, remote, apply=True)
+            self.assertEqual(item["action"], "moved")
+            self.assertEqual(vw.resolve_plan_path(plans, "#3", remote)["path"], item["to"])
+            self.assertEqual(vw.discover_plan_by_branch(plans, "fix/demo", None), pathlib.Path(item["to"]))
+            fork = "git@github.com:fork/r.git"
+            with self.subTest(lookup="issue"), self.assertRaisesRegex(ValueError, "--slug"):
+                vw.resolve_plan_path(plans, "#3", fork)
+            with self.subTest(lookup="branch"), self.assertRaisesRegex(ValueError, "--slug"):
+                vw.discover_plan_by_branch(plans, "fix/demo", fork)
+
+    def test_foreign_flat_items_do_not_block_migration(self):
+        with tempfile.TemporaryDirectory() as temp:
+            plans = pathlib.Path(temp)
+            old = plans / "github.com" / "o" / "r"
+            for metadata, remote in (
+                (old / "PR-3" / "README.md", "o/r"),
+                (plans / "PR-r-3" / "README.md", "other/r"),
+                (old / "FASTLANE" / "PR-3.md", "o/r"),
+                (plans / "FASTLANE" / "r-3.md", "other/r"),
+            ):
+                metadata.parent.mkdir(parents=True, exist_ok=True)
+                metadata.write_text(f"Repo: git@github.com:{remote}.git\nIssue: #3\n")
+            remote = "git@github.com:o/r.git"
+            self.assertEqual([item["action"] for item in vw.migrate_plans(plans, REPO, remote)], ["move", "move"])
+            self.assertEqual([item["action"] for item in vw.migrate_plans(plans, REPO, remote, apply=True)], ["moved", "moved"])
+            self.assertTrue((plans / "PR-r-3").is_dir())
+            self.assertTrue((plans / "FASTLANE" / "r-3.md").is_file())
+            self.assertEqual(vw.migrate_plans(plans, REPO, remote, apply=True), [])
+
+    def test_branch_cli_classifies_legacy_by_full_path(self):
+        with tempfile.TemporaryDirectory() as temp:
+            plans = pathlib.Path(temp) / "demo"
+            for directory, expected in (
+                (plans / "PR-demo-1", "legacy"),
+                (plans / "github.com" / "o" / "demo" / "PR-1", "legacy-namespaced"),
+            ):
+                with self.subTest(expected=expected):
+                    directory.mkdir(parents=True)
+                    (directory / "README.md").write_text("Repo: git@github.com:o/demo.git\n")
+                    (directory / "BRANCH").write_text(f"{expected}\n")
+                    result = subprocess.run(
+                        [sys.executable, str(REPO / "scripts/validate-workflow.py"), "resolve-plan",
+                         "--plan-root", str(plans), "--branch", expected, "--remote", "git@github.com:o/demo.git"],
+                        capture_output=True, text=True, check=True,
+                    )
+                    self.assertEqual(json.loads(result.stdout)["source"], expected)
+
     def test_migrate_plans_preview_apply_and_collision(self):
         with tempfile.TemporaryDirectory() as temp:
             root = pathlib.Path(temp)

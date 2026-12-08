@@ -83,7 +83,7 @@ One file, at the resolved fast-lane path (`<plan-root>/<name>-<root12>/FASTLANE/
 # <task>
 Repo-ID: <40-hex identity>
 Repo: <origin URL | none>
-Source: <issue reference | user request>
+Source: <resolver's issue_header for forge issues | Linear key | user request>
 Assumed scope: <one paragraph — what changes, where>
 Files: <named list>
 Acceptance: <checkable statements>
