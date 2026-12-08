@@ -1,0 +1,237 @@
+package workflow
+
+import (
+	"fmt"
+	"os"
+	"regexp"
+	"sort"
+	"strings"
+	"unicode"
+	"unicode/utf8"
+
+	"github.com/curedbylethe/agent-kit/internal/pycompat"
+)
+
+var (
+	artifactLocalToken = regexp.MustCompile(`~/|/Users/|/home/|\.opencode|REVIEW-|STAGE-[0-9]|GAPS\.md|OPEN-QUESTIONS`)
+	artifactIssueToken = regexp.MustCompile(`[GQ]-[0-9]+|[A-Z][A-Z0-9]+-[0-9]{1,6}`)
+	artifactSkillName  = regexp.MustCompile(`(?m)^name:[` + pythonWhitespace + `]*([^` + pythonWhitespace + `#]+)`)
+	artifactSkillDesc  = regexp.MustCompile(`(?m)^description:[` + pythonWhitespace + `]*(.+)`)
+	artifactHeadSHA    = regexp.MustCompile(`^[0-9a-f]{7,40}$`)
+)
+
+func artifactWordCharacter(r rune) bool {
+	return r == '_' || unicode.IsLetter(r) || unicode.IsNumber(r)
+}
+
+// LintUpstream reports local paths and internal tokens in line order.
+func LintUpstream(text string) []string {
+	lines, err := pycompat.SplitLines(text)
+	if err != nil {
+		return []string{err.Error()}
+	}
+
+	var diagnostics []string
+	for i, line := range lines {
+		matches := artifactLocalToken.FindAllStringIndex(line, -1)
+		for _, match := range artifactIssueToken.FindAllStringIndex(line, -1) {
+			before, _ := utf8.DecodeLastRuneInString(line[:match[0]])
+			after, _ := utf8.DecodeRuneInString(line[match[1]:])
+			if !artifactWordCharacter(before) && !artifactWordCharacter(after) {
+				matches = append(matches, match)
+			}
+		}
+
+		// Literal alternatives take precedence at the same offset.
+		sort.SliceStable(matches, func(a, b int) bool { return matches[a][0] < matches[b][0] })
+		end := 0
+		for _, match := range matches {
+			if match[0] < end {
+				continue
+			}
+			end = match[1]
+			token := line[match[0]:end]
+			switch token {
+			case "SHA-256", "UTF-8", "CC-BY", "ASCII-7", "ISO-8601":
+				continue
+			}
+			diagnostics = append(diagnostics, fmt.Sprintf("line %d: forbidden local/internal token '%s'", i+1, token))
+		}
+	}
+	return diagnostics
+}
+
+// CheckSkills validates the frontmatter of each immediate child skill.
+func CheckSkills(dir string) []string {
+	dir = joinPlanPath(dir)
+	info, err := os.Stat(dir)
+	if err != nil || !info.IsDir() {
+		return []string{"Skills directory does not exist: " + dir}
+	}
+
+	children, _ := os.ReadDir(dir)
+	found := false
+	var diagnostics []string
+	seenNames := make(map[string]bool)
+	for _, child := range children {
+		if !child.IsDir() && child.Type()&os.ModeSymlink == 0 {
+			continue
+		}
+		path := joinPlanPath(dir, child.Name(), "SKILL.md")
+		if _, err := os.Lstat(path); err != nil {
+			continue
+		}
+		found = true
+		text, err := readWorkflowText(path)
+		if err != nil {
+			diagnostics = append(diagnostics, err.Error())
+			continue
+		}
+		if !strings.HasPrefix(text, "---\n") {
+			diagnostics = append(diagnostics, path+": missing YAML frontmatter")
+			continue
+		}
+		parts := strings.SplitN(text, "---\n", 3)
+		if len(parts) < 3 {
+			diagnostics = append(diagnostics, path+": unclosed YAML frontmatter")
+			continue
+		}
+		frontmatter := parts[1]
+		if match := artifactSkillName.FindStringSubmatch(frontmatter); match == nil {
+			diagnostics = append(diagnostics, path+": missing frontmatter 'name'")
+		} else {
+			name := strings.Trim(match[1], `"'`)
+			if name != child.Name() {
+				diagnostics = append(diagnostics, fmt.Sprintf("%s: frontmatter name %s != directory %s", path, pythonRepr(name), pythonRepr(child.Name())))
+			}
+			if seenNames[name] {
+				diagnostics = append(diagnostics, fmt.Sprintf("%s: duplicate skill name %s", path, pythonRepr(name)))
+			}
+			seenNames[name] = true
+		}
+		if !artifactSkillDesc.MatchString(frontmatter) {
+			diagnostics = append(diagnostics, path+": missing frontmatter 'description'")
+		}
+	}
+
+	if !found {
+		return []string{"No */SKILL.md files found under " + dir}
+	}
+	return diagnostics
+}
+
+func artifactNonBlank(value any) bool {
+	text, ok := value.(string)
+	return ok && pythonTrim(text) != ""
+}
+
+func artifactStringList(value any, nonEmpty bool) bool {
+	list, ok := value.([]any)
+	if !ok || nonEmpty && len(list) == 0 {
+		return false
+	}
+	for _, item := range list {
+		if _, ok := item.(string); !ok || nonEmpty && !artifactNonBlank(item) {
+			return false
+		}
+	}
+	return true
+}
+
+// ValidateArtifact checks the structure of a decoded JSON artifact.
+func ValidateArtifact(kind string, data any) []string {
+	object, ok := data.(map[string]any)
+	if !ok {
+		return []string{"Root JSON value must be an object"}
+	}
+
+	var diagnostics []string
+	textFields := func(prefix string, values map[string]any, keys ...string) {
+		for _, key := range keys {
+			if !artifactNonBlank(values[key]) {
+				diagnostics = append(diagnostics, prefix+"."+key+" must be a non-empty string")
+			}
+		}
+	}
+
+	switch kind {
+	case "handoff":
+		textFields(kind, object, "repo", "branch", "head_sha", "active_stage", "verification_status", "next_exact_step")
+		if sha, ok := object["head_sha"].(string); ok && !artifactHeadSHA.MatchString(sha) {
+			diagnostics = append(diagnostics, "handoff.head_sha must be a 7-40 char lowercase hex SHA")
+		}
+		status, _ := object["verification_status"].(string)
+		switch status {
+		case "pass", "fail", "partial", "not_run":
+		default:
+			diagnostics = append(diagnostics, "handoff.verification_status must be one of pass|fail|partial|not_run")
+		}
+		for _, key := range []string{"completed_commits", "failed_attempts", "open_blockers"} {
+			if value, present := object[key]; present && !artifactStringList(value, false) {
+				diagnostics = append(diagnostics, "handoff."+key+" must be a list of strings")
+			}
+		}
+	case "decisions":
+		decisions, ok := object["decisions"].([]any)
+		if !ok {
+			return []string{"decisions.decisions must be a list"}
+		}
+		for i, value := range decisions {
+			prefix := fmt.Sprintf("decisions[%d]", i)
+			decision, ok := value.(map[string]any)
+			if !ok {
+				diagnostics = append(diagnostics, prefix+" must be an object")
+				continue
+			}
+			textFields(prefix, decision, "summary", "choice", "rationale")
+			if _, ok := decision["needs_confirmation"].(bool); !ok {
+				diagnostics = append(diagnostics, prefix+".needs_confirmation must be a boolean")
+			}
+		}
+	case "aporia-proposal":
+		classification, _ := object["classification"].(string)
+		if classification != "project-exception" && classification != "aporia-candidate" {
+			diagnostics = append(diagnostics, "aporia-proposal.classification must be project-exception|aporia-candidate")
+		}
+		tag, _ := object["scope_tag"].(string)
+		switch tag {
+		case "CORE", "EDIT", "UI", "PLATFORM":
+		default:
+			diagnostics = append(diagnostics, "aporia-proposal.scope_tag must be CORE|EDIT|UI|PLATFORM")
+		}
+		textFields(kind, object, "rule_text", "rationale")
+		if !artifactStringList(object["evidence"], true) {
+			diagnostics = append(diagnostics, "aporia-proposal.evidence must be a non-empty list of strings")
+		}
+		if approved, ok := object["approved"].(bool); !ok || approved {
+			diagnostics = append(diagnostics, "aporia-proposal.approved must be false in staged proposals")
+		}
+	case "eval-fixture":
+		textFields(kind, object, "id", "version", "title", "prompt")
+		for _, key := range []string{"capabilities", "planted_defects", "checks", "milestone_groups"} {
+			if !artifactStringList(object[key], true) {
+				diagnostics = append(diagnostics, "eval-fixture."+key+" must be a non-empty list of strings")
+			}
+		}
+		status, _ := object["expected_initial_status"].(string)
+		switch status {
+		case "pass":
+		case "fail":
+			failures, ok := object["expected_failures"].([]any)
+			if !ok || len(failures) == 0 {
+				diagnostics = append(diagnostics, "eval-fixture.expected_failures must be a non-empty list when expected_initial_status='fail'")
+			}
+			for i, failure := range failures {
+				item, _ := failure.(map[string]any)
+				if !artifactNonBlank(item["expected_test_id"]) {
+					diagnostics = append(diagnostics, fmt.Sprintf("eval-fixture.expected_failures[%d].expected_test_id must be a non-empty string", i))
+				}
+			}
+		default:
+			diagnostics = append(diagnostics, "eval-fixture.expected_initial_status must be 'pass' or 'fail'")
+		}
+	default:
+		diagnostics = append(diagnostics, "Unknown artifact kind: "+kind)
+	}
+	return diagnostics
+}

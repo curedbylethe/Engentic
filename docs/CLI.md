@@ -144,6 +144,8 @@ CLI adds no second interpretation of those flags.
 
 `validate` forwards six operations verbatim: `lint-upstream`, `check-plan`,
 `check-skills`, `validate-artifact`, `resolve-plan`, and `migrate-plans`.
+The unreleased Go binary runs these commands directly. Plan resolution uses
+the local Git executable for checkout identity.
 
 `resolve-plan` keys paths by the Git root commit and names issue plans `issue-<N>`. Use `--repo-root` to select a checkout, `--slug` for a plan without an issue, and `--new-identity` to start a new namespace after a history change. The CLI treats automatically detected local origins as repositories without a forge remote. Pass a valid forge URL with `--remote` to override origin. Pin a 40-character `Repo-ID` under `## Identity` in `.agents/workflow.md` for empty, shallow, or rewritten histories. Previous remote-keyed plans are discovered read-only.
 

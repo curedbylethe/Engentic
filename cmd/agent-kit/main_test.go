@@ -2,6 +2,8 @@ package main
 
 import (
 	"bytes"
+	"flag"
+	"io"
 	"os"
 	"strings"
 	"testing"
@@ -53,9 +55,12 @@ func TestCheckPlanFlags(t *testing.T) {
 		{[]string{"--repo-root", "--", "plan"}, "plan", "--"},
 		{[]string{"--", "-plan"}, "-plan", ""},
 	} {
-		dir, root, err := checkPlanFlags(test.args, &bytes.Buffer{})
-		if err != nil || dir != test.dir || root != test.root {
-			t.Errorf("checkPlanFlags(%q) = %q, %q, %v; want %q, %q, nil", test.args, dir, root, err, test.dir, test.root)
+		flags := flag.NewFlagSet("check-plan", flag.ContinueOnError)
+		flags.SetOutput(io.Discard)
+		root := flags.String("repo-root", "", "")
+		dirs, err := parseValidateFlags(flags, test.args)
+		if err != nil || len(dirs) != 1 || dirs[0] != test.dir || *root != test.root {
+			t.Errorf("parseValidateFlags(%q) = %q, %q, %v; want %q, %q, nil", test.args, dirs, *root, err, test.dir, test.root)
 		}
 	}
 }

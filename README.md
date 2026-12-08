@@ -172,6 +172,8 @@ The bounded `agent-kit` CLI delegates to those same scripts; `install.sh` stays
 the bootstrap entry point. See [agent-kit CLI](docs/CLI.md) for the full command
 map, exit codes, PATH setup, and moved-checkout recovery.
 
+The unreleased Go binary runs all six `validate` commands directly.
+
 ```sh
 agent-kit --help
 agent-kit --version

@@ -78,6 +78,7 @@ Run the subprocess tests through the public CLI with a candidate executable.
 BUILD_DIR="$(mktemp -d)"
 go build -o "$BUILD_DIR/agent-kit" ./cmd/agent-kit
 AGENT_KIT_BIN="$BUILD_DIR/agent-kit" python3 -m unittest discover -s tests -v
+"$BUILD_DIR/agent-kit" validate check-skills skills/
 ```
 
 With `AGENT_KIT_BIN` unset, the gate uses Python. Set it to one executable
