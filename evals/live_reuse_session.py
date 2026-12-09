@@ -199,11 +199,11 @@ def load_pinned_record() -> bytes:
 
 
 def resolve_record_path(plan_dir: pathlib.Path, repo: pathlib.Path) -> pathlib.Path:
-    """Resolve the canonical research report path inside `plan_dir` via validate-workflow.py."""
+    """Resolve the canonical research report path inside `plan_dir` via agent-kit validate."""
     res = subprocess.run(
         [
-            sys.executable,
-            str(REPO_ROOT / "scripts" / "validate-workflow.py"),
+            os.environ.get("AGENT_KIT_BIN") or "agent-kit",
+            "validate",
             "resolve-plan",
             "--plan-root",
             str(plan_dir),
@@ -311,8 +311,8 @@ def sandbox_check(
             "resolve research path",
             allow,
             [
-                "python3",
-                "scripts/validate-workflow.py",
+                os.environ.get("AGENT_KIT_BIN") or "agent-kit",
+                "validate",
                 "resolve-plan",
                 "--lane",
                 "research",

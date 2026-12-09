@@ -18,10 +18,9 @@ configuration.
 
 ## Discover
 
-Run from the target repository root. If `agent-kit` is unavailable, explain
-that the checkout launcher is `bin/agent-kit`; `docs/CLI.md` describes the
-optional user-bin link and PATH setup. Stop and let the user locate the CLI;
-do not install it or edit PATH for them.
+Run from the target repository root. If `agent-kit` is unavailable, point the
+user to `docs/GETTING-STARTED.md` and `docs/CLI.md` to install it on `PATH`,
+and stop without installing it or editing `PATH`.
 
 Capture the report in a securely created temporary directory outside the
 repository. Retain its path across tool calls and remove it when finished:

@@ -9,10 +9,6 @@ Thin adapter leveraging locally installed `cmux` (`cmux new-workspace`, `cmux ag
 - Managed review worktrees are recorded in `<git-common-dir>/agent-kit-review-worktrees.json`; `--cleanup-worktree` / `--cleanup-all` remove only registered clean worktrees and never delete user-owned or dirty worktrees. If `cmux` launch fails, the freshly created review worktree is cleaned up automatically.
 - Never reads proprietary chat histories and never authorizes auto-merge (`WORKFLOW.md` section 8 applies to every pane).
 
-`agent-kit review dispatch` ships only in the unreleased Go CLI. The current
-Python launcher rejects the `review` subcommand with exit 2. Build the Go
-binary first as shown in the [CLI parity checks](../../CONTRIBUTING.md#cli-parity).
-
 ```sh
 # Dry-run preview (resolves full SHA and branch context; creates nothing)
 agent-kit review dispatch --head-sha "$(git rev-parse HEAD)" --issue "#14" --pr "#14" --reviewer-cmd claude
@@ -27,6 +23,3 @@ agent-kit review dispatch --head-sha "$(git rev-parse HEAD)" \
 # Clean up finished clean managed review worktrees
 agent-kit review dispatch --cleanup-all
 ```
-
-`adapters/cmux/dispatch-review.py` is the original development reference for
-this command; run `agent-kit review dispatch` instead.

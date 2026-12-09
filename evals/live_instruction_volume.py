@@ -71,7 +71,7 @@ def verify_workspace(directory, plan_check=False):
             or (home / ".codex/config.toml").read_text() != CONFIG_TOML):
         raise RuntimeError(f"{directory.name}: initial tree, origin or config differs from the pins")
     if plan_check:
-        validator = [sys.executable, str(REPO_ROOT / "scripts/validate-workflow.py")]
+        validator = [os.environ.get("AGENT_KIT_BIN") or "agent-kit", "validate"]
         resolved = json.loads(subprocess.check_output(
             [*validator, "resolve-plan", "--plan-root", str(repo / score_routing.PLAN_DIR_NAME),
              "--remote", ORIGIN, "--repo-root", str(repo), "--issue", "#1"], text=True, timeout=30,

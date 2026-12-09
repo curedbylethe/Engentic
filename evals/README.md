@@ -88,8 +88,8 @@ The fixture includes an agent-visible task, two failing Wave 1 acceptance tests,
 python3 evals/runner.py --materialize F3-multi-wave-handoff "$FIXTURE_REPO"
 git -C "$FIXTURE_REPO" remote add origin https://github.com/example/mini-report.git
 AGENT_KIT_PLAN_DIR="$FIXTURE_REPO/.agent-kit-plans" \
-  python3 scripts/validate-workflow.py resolve-plan --repo-root "$FIXTURE_REPO" --remote https://github.com/example/mini-report.git --issue '#1'
-python3 scripts/validate-workflow.py check-plan \
+  agent-kit validate resolve-plan --repo-root "$FIXTURE_REPO" --remote https://github.com/example/mini-report.git --issue '#1'
+agent-kit validate check-plan \
   "$FIXTURE_REPO/.agent-kit-plans/github.com/example/mini-report/PR-1"
 ```
 
