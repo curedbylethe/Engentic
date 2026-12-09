@@ -1,0 +1,82 @@
+"""Guard the tag release workflow: every action pinned by SHA, and the
+required build, publish, and verification properties present.
+
+Stdlib only: the workflow file is scanned as text, never parsed as YAML.
+"""
+
+import pathlib
+import re
+import unittest
+
+WORKFLOW = (
+    pathlib.Path(__file__).resolve().parent.parent
+    / ".github"
+    / "workflows"
+    / "release.yml"
+)
+
+EXPECTED_PINS = {
+    "actions/checkout": "11d5960a326750d5838078e36cf38b85af677262",  # v4.4.0
+    "actions/setup-go": "924ae3a1cded613372ab5595356fb5720e22ba16",  # v6.5.0
+    "actions/attest": "1e69f48acb82d1966a394da916b4c1698aa569d6",  # v4.2.2
+}
+
+# Literal snippets the release behaviour depends on. Each must appear
+# verbatim in the workflow file.
+REQUIRED_SNIPPETS = [
+    "subject-checksums",
+    "CGO_ENABLED=0",
+    "-trimpath",
+    "v$(cat VERSION)",
+    "GITHUB_REF_NAME",
+    "go-version: '1.27.4'",
+    "sha256sum -c",
+    "shasum -a 256 -c",
+    "gh attestation verify",
+    "signer-workflow",
+    "gh release download",
+    "gh release create",
+    "--verify-tag",
+    "ubuntu:24.04",
+    "alpine:3.25",
+    "PATH=/usr/bin:/bin:/usr/sbin:/sbin",
+    "scripts/verify-release-binary.sh",
+]
+
+
+class TestReleaseWorkflow(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.text = WORKFLOW.read_text(encoding="utf-8")
+
+    def test_every_uses_reference_is_a_40_hex_sha(self) -> None:
+        uses = re.findall(r"uses:\s*(\S+)", self.text)
+        self.assertTrue(uses, "expected at least one uses: reference")
+        for ref in uses:
+            _, sep, pin = ref.partition("@")
+            self.assertTrue(sep, f"uses: reference has no pin: {ref}")
+            self.assertRegex(
+                pin,
+                r"\A[0-9a-f]{40}\Z",
+                f"uses: reference is not a 40-char commit SHA: {ref}",
+            )
+
+    def test_expected_action_pins(self) -> None:
+        for action, sha in EXPECTED_PINS.items():
+            self.assertIn(
+                f"{action}@{sha}",
+                self.text,
+                f"expected pin missing: {action}@{sha}",
+            )
+
+    def test_required_release_properties(self) -> None:
+        for snippet in REQUIRED_SNIPPETS:
+            self.assertIn(
+                snippet,
+                self.text,
+                f"required release property missing: {snippet}",
+            )
+
+
+if __name__ == "__main__":
+    unittest.main()
