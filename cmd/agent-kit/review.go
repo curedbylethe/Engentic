@@ -68,8 +68,17 @@ func runReview(args []string, stdout, stderr io.Writer) int {
 		return 0
 	}
 
-	if *cleanupWorktree != "" || *cleanupAll {
-		res, err := cmux.CleanupManagedWorktrees(*repo, *cleanupWorktree, *cleanupAll)
+	present := make(map[string]bool)
+	flags.Visit(func(f *flag.Flag) { present[f.Name] = true })
+
+	cleanupTarget := *cleanupWorktree
+	if present["cleanup-worktree"] && cleanupTarget == "" {
+		// Mirror pathlib: an explicitly supplied empty path is the current
+		// directory, which no registry contains, so cleanup refuses it.
+		cleanupTarget = "."
+	}
+	if cleanupTarget != "" || *cleanupAll {
+		res, err := cmux.CleanupManagedWorktrees(*repo, cleanupTarget, *cleanupAll)
 		if err != nil {
 			fmt.Fprintln(stderr, "ERROR:", err)
 			return 1

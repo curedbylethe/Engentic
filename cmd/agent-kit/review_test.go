@@ -222,3 +222,31 @@ func TestReviewDispatchCleanup(t *testing.T) {
 	}
 	reviewTestGit(t, repo, "worktree", "remove", "--force", userWT)
 }
+
+func TestReviewDispatchEmptyCleanupWorktreeRefuses(t *testing.T) {
+	repo, sha := reviewTestRepo(t)
+	reviewFakeCmux(t, 0, "ok", "")
+	status, stdout, stderr := runReviewCmd(t, "dispatch", "--repo", repo, "--head-sha", sha, "--execute")
+	if status != 0 {
+		t.Fatalf("execute: %d %q", status, stderr)
+	}
+	var doc map[string]any
+	if err := json.Unmarshal([]byte(stdout), &doc); err != nil {
+		t.Fatal(err)
+	}
+	wt, _ := doc["review_worktree"].(string)
+	if wt == "" {
+		t.Fatal("no review worktree in result")
+	}
+	status, _, stderr = runReviewCmd(t, "dispatch", "--repo", repo, "--cleanup-worktree", "", "--cleanup-all")
+	if status != 1 {
+		t.Fatalf("empty cleanup target = %d, want 1", status)
+	}
+	if !strings.HasPrefix(stderr, "ERROR:") {
+		t.Fatalf("stderr = %q, want ERROR: prefix", stderr)
+	}
+	if _, err := os.Stat(wt); err != nil {
+		t.Fatalf("registered worktree removed: %v", err)
+	}
+	reviewTestGit(t, repo, "worktree", "remove", "--force", wt)
+}
