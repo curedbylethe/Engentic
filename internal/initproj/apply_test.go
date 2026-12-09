@@ -6,6 +6,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -117,21 +118,37 @@ func TestApplyRefusalOrder(t *testing.T) {
 		t.Fatal(err)
 	}
 	proposalPath := filepath.Join(t.TempDir(), "proposal.json")
-	if err := os.WriteFile(proposalPath, proposalBytes, 0o600); err != nil {
-		t.Fatal(err)
+	writeProposal := func(raw []byte) {
+		t.Helper()
+		if err := os.WriteFile(proposalPath, raw, 0o600); err != nil {
+			t.Fatal(err)
+		}
 	}
-	assertRefused := func(want string) {
+	assertRefused := func(want string, wantSHA any) {
 		t.Helper()
 		result, created := ApplyProposal(proposalPath, root)
-		if created || result["status"] != "refused" || result["reason"] != want || result["overlay_sha256"] != nil {
+		if created || result["status"] != "refused" || result["reason"] != want || result["overlay_sha256"] != wantSHA {
 			t.Fatalf("result = %v, created = %v, want refusal %q", result, created, want)
 		}
 	}
 
+	for _, raw := range []string{"{", "[]"} {
+		writeProposal([]byte(raw))
+		assertRefused("parse-error", nil)
+	}
+	writeProposal(proposalBytes)
 	agents := filepath.Join(root, ".agents")
-	assertRefused("no-overlay")
+	assertRefused("no-overlay", nil)
 	if _, err := os.Lstat(agents); !errors.Is(err, fs.ErrNotExist) {
 		t.Fatalf(".agents exists after refusal: %v", err)
+	}
+
+	if err := os.WriteFile(agents, []byte("existing file"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	assertRefused("unsafe-path", nil)
+	if err := os.Remove(agents); err != nil {
+		t.Fatal(err)
 	}
 
 	if err := os.Mkdir(filepath.Join(root, "sibling"), 0o755); err != nil {
@@ -144,11 +161,11 @@ func TestApplyRefusalOrder(t *testing.T) {
 	if err := os.WriteFile(manifest, []byte("module example.org/project\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	assertRefused("evidence-stale")
+	assertRefused("evidence-stale", nil)
 	if err := os.Remove(manifest); err != nil {
 		t.Fatal(err)
 	}
-	assertRefused("unsafe-path")
+	assertRefused("unsafe-path", nil)
 	if err := os.Remove(agents); err != nil {
 		t.Fatal(err)
 	}
@@ -160,10 +177,35 @@ func TestApplyRefusalOrder(t *testing.T) {
 	if err := os.Symlink("missing", workflow); err != nil {
 		t.Fatal(err)
 	}
-	assertRefused("overlay-exists")
+	assertRefused("overlay-exists", nil)
 	if got, err := os.Readlink(workflow); err != nil || got != "missing" {
 		t.Fatalf("workflow symlink = %q, error = %v", got, err)
 	}
+
+	overlayPath := filepath.Join(t.TempDir(), "reviewed.md")
+	if err := os.WriteFile(overlayPath, []byte("# Reviewed\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	prepared, problems := PrepareProposal(proposalPath, overlayPath)
+	if len(problems) != 0 {
+		t.Fatal(problems)
+	}
+	overlay := prepared["overlay"].(map[string]any)
+	assertDigestMismatch := func() {
+		t.Helper()
+		raw, err := json.Marshal(prepared)
+		if err != nil {
+			t.Fatal(err)
+		}
+		writeProposal(raw)
+		assertRefused("digest-mismatch", overlay["sha256"])
+	}
+	reviewed := overlay["text"]
+	overlay["text"] = "# Changed\n"
+	assertDigestMismatch()
+	overlay["text"] = reviewed
+	prepared["proposal_digest"] = strings.Repeat("0", 64)
+	assertDigestMismatch()
 }
 
 func TestApplyProposalWithReplacementCharacterAndExtension(t *testing.T) {
