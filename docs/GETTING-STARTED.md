@@ -32,6 +32,59 @@ agent-kit doctor
 This changes only the current shell. For a persistent launcher, see
 [PATH setup](CLI.md#path-setup).
 
+## Install from a prebuilt release (v0.4.0 and later)
+
+Tagged releases publish `agent-kit_<version>_<os>_<arch>.tar.gz` archives for
+darwin/linux on amd64/arm64, plus `checksums.txt` and artifact attestations.
+Replace `<version>` with the release number (for example `0.4.0`):
+
+```sh
+VERSION="<version>"
+OS="darwin"   # or "linux"
+ARCH="arm64"  # or "amd64"
+gh release download "v$VERSION" --repo curedbylethe/agent-kit \
+  --pattern "agent-kit_${VERSION}_${OS}_${ARCH}.tar.gz" \
+  --pattern "checksums.txt"
+```
+
+The manifest lists every archive, so check only the entry for the archive you
+downloaded (`sha256sum` on Linux, `shasum` on macOS), then verify its
+provenance:
+
+```sh
+ARCHIVE="agent-kit_${VERSION}_${OS}_${ARCH}.tar.gz"
+entry="$(grep "${ARCHIVE}$" checksums.txt)" || {
+  echo "checksums.txt has no entry for $ARCHIVE" >&2
+  exit 1
+}
+# Linux:
+echo "$entry" | sha256sum -c -
+# macOS:
+echo "$entry" | shasum -a 256 -c -
+gh attestation verify "$ARCHIVE" --repo curedbylethe/agent-kit
+```
+
+Extract the archive and confirm the version:
+
+```sh
+tar -xzf "$ARCHIVE"
+./agent-kit --version
+```
+
+Install with the binary itself (no checkout, Python, or Go needed). Preview
+first, then apply and validate:
+
+```sh
+./agent-kit install --dry-run
+./agent-kit install --apply
+./agent-kit doctor
+```
+
+macOS quarantine note: files downloaded through a browser or received by Mail
+carry a quarantine attribute, and Gatekeeper refuses to run an unnotarized
+binary from a quarantined path. Releases are not notarized, so prefer
+downloading with `gh` or `curl`, which do not attach the quarantine attribute.
+
 ## Initialize a repository with the CLI
 
 Change to the target repository. Keep the same shell for this workflow. Create
