@@ -22,8 +22,8 @@ Rollback restores the backed-up bytes.
 
 `bin/agent-kit` is a convenience launcher. It resolves its own directory,
 derives the repository root, and executes `scripts/cli.py` with `python3`.
-Running `python3 scripts/cli.py ...` directly has the same effect. Neither the
-installer nor the launcher edits shell startup files or changes `PATH`.
+Neither the installer nor the launcher edits shell startup files or changes
+`PATH`.
 
 ## PATH setup
 
@@ -136,6 +136,7 @@ prints that line unchanged.
 | `agent-kit doctor [--home H] [--only HARNESS] [--ownership-file PATH]` | `scripts/install.py --doctor [--home H] [--only HARNESS] [--ownership-file PATH]` |
 | `agent-kit audit [--home H] [--json]` | `scripts/audit-harness.py [--home H] [--json]` |
 | `agent-kit validate <sub> [...]` | `scripts/validate-workflow.py <sub> [...]` |
+| `agent-kit validate verify-citations <report> [--checkout OWNER/REPO=PATH ...]` | none; implemented directly in the unreleased Go CLI (no Python baseline) |
 | `agent-kit init [--root PATH] [--apply FILE \| --prepare FILE --overlay-file FILE] [--verbose]` | `scripts/init-project.py [--root PATH] [--apply FILE \| --prepare FILE --overlay-file FILE] [--verbose]` |
 | `agent-kit review dispatch [...]` | none; implemented directly in the unreleased Go CLI (no Python baseline) |
 
@@ -156,7 +157,11 @@ The unreleased Go binary runs `install`, `uninstall`, `rollback`, `doctor`, and 
 `validate` forwards six operations verbatim: `lint-upstream`, `check-plan`,
 `check-skills`, `validate-artifact`, `resolve-plan`, and `migrate-plans`.
 The unreleased Go binary runs these commands directly. Plan resolution uses
-the local Git executable for checkout identity.
+the local Git executable for checkout identity. The Go binary also runs
+`agent-kit validate verify-citations <report> --checkout OWNER/REPO=PATH`,
+which has no Python baseline: it reports a missing file, an out-of-range line,
+or a reversed range as a failure, an unavailable checkout or revision as
+unchecked, and prints a per-report summary.
 
 The unreleased Go binary also runs `agent-kit hook one-way-door [--decision ask|deny]`,
 the PreToolUse guard that `hooks/one-way-door-guard.sh` calls. It reads the

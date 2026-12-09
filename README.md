@@ -75,10 +75,11 @@ opt-in and exits non-zero on an unresolved path. See the
 Saved research reports can be checked against local checkouts:
 
 ```sh
-python3 scripts/verify-citations.py <report.md> --checkout owner/repo=/path/to/checkout
+agent-kit validate verify-citations <report.md> --checkout owner/repo=/path/to/checkout
 ```
 
-It resolves each `owner/repo@<sha>:<path>#L<a>-L<b>` citation with `git show`, exits
+The unreleased Go binary runs this check; `scripts/verify-citations.py` stays the
+development reference. It resolves each `owner/repo@<sha>:<path>#L<a>-L<b>` citation with `git show`, exits
 non-zero on a missing file or an out-of-range line, and never fetches, builds, or runs
 the checkout's code. A repository with no supplied checkout or an unavailable revision
 is reported as unchecked.
@@ -165,7 +166,7 @@ to restore the originals and prior ownership. If apply reports
 contain staged originals that could not be cleaned up safely. After an interrupted
 migration, use the backup timestamp with `--rollback` to recover.
 
-Inspect local harness configuration with the read-only Python audit:
+Inspect local harness configuration with the read-only audit:
 
 ```sh
 agent-kit audit

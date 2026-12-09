@@ -10,13 +10,13 @@
 - Run `agent-kit init` directly in the unreleased Go CLI. Discovery, prepare, and create-only apply share reviewed proposals with the Python CLI.
 
 - Run the one-way-door guard as `agent-kit hook one-way-door` in the unreleased Go CLI. It matches the Python guard's decisions, including Python's Unicode whitespace and word rules.
-- Run all six workflow validator commands directly in the unreleased Go CLI. Plan resolution retains existing namespaces, and migration previews by default and refuses to replace an existing target.
+- Run all seven workflow validator commands directly in the unreleased Go CLI. Plan resolution retains existing namespaces, and migration previews by default and refuses to replace an existing target. `verify-citations` matches the Python script's citation parsing, exit codes, and report lines.
 - Run opt-in independent review dispatch as `agent-kit review dispatch` in the unreleased Go CLI. Dry run resolves the full SHA and branch context without creating anything, `--execute` creates, registers, and verifies a pinned clean detached worktree before running `cmux`, and cleanup removes only registered clean worktrees (never user-owned or dirty ones).
 - Publish prebuilt `agent-kit` archives for darwin/linux on amd64/arm64 with `checksums.txt` and artifact attestations on every `v*` tag, and verify the published assets with an installer-lifecycle smoke test; see the prebuilt-release instructions in `docs/GETTING-STARTED.md`.
 
 ### Changed
 
-- Skills, contracts, and user docs invoke `agent-kit` commands (`agent-kit validate`, `agent-kit session`, `agent-kit audit`) instead of Python script paths, so the documented workflow runs without a Python runtime. `scripts/verify-citations.py` and `scripts/export-repo-map.py` stay Python until they are ported.
+- Skills, contracts, and user docs invoke `agent-kit` commands (`agent-kit validate`, `agent-kit session`, `agent-kit audit`) instead of Python script paths, so the migrated workflow commands run without a Python runtime. `scripts/export-repo-map.py` stays Python until it is ported.
 - The one-way-door hook runs a compiled `agent-kit` binary when it finds one on `PATH`, in a Homebrew prefix, or in `$HOME/.local/bin`, and falls back to the inline Python guard. If the binary fails, the hook returns the configured decision.
 
 ### Fixed
