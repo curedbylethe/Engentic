@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### Added
+- Run `agent-kit install`, `uninstall`, `rollback`, `doctor`, and `--migrate` directly in the unreleased Go CLI with Python-compatible backups, review tokens, byte preservation, and newer-manifest mutation guards (while read-only commands still work).
 - Run `agent-kit init` directly in the unreleased Go CLI. Discovery, prepare, and create-only apply share reviewed proposals with the Python CLI.
 
 - Run the one-way-door guard as `agent-kit hook one-way-door` in the unreleased Go CLI. It matches the Python guard's decisions, including Python's Unicode whitespace and word rules.
