@@ -410,9 +410,11 @@ All native checks ran in a temporary `TMP_HOME` + throwaway local Git repo with 
 
 ### Unverified / post-merge behavior
 
+On `2026-12-10`, the maintainer explicitly accepted the Claude Code isolated-`HOME` live-auth gap and fresh non-interactive Codex `PreToolUse` gap for `v0.4.0` ([decision on #81](https://github.com/curedbylethe/agent-kit/issues/81#issuecomment-7565936696)).
+
 These remain unverified prior to merge and `v0.4.0` tag push:
 
 - Live `claude` session skill discovery and `PreToolUse` interception in an authenticated isolated environment.
-- Interactive Codex `PreToolUse` hook invocation after `.hook-trust` confirmation in `codex-cli 0.175.0`, and upstream removal of `"_comment"` from `adapters/codex/hook-snippet.json` (tracked for follow-up).
+- Interactive Codex `PreToolUse` hook invocation after `.hook-trust` confirmation in `codex-cli 0.175.0`, and upstream removal of `"_comment"` from `adapters/codex/hook-snippet.json` ([#103](https://github.com/curedbylethe/agent-kit/issues/103)).
 - Live `cmux` detached-worktree review dispatch (`agent-kit review dispatch --execute`).
 - Tag-triggered `.github/workflows/release.yml` execution (`v0.4.0` archive publishing, GitHub artifact attestations, and `curedbylethe/homebrew-tap` formula bump when `TAP_TOKEN` is configured).

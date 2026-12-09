@@ -22,7 +22,7 @@
 - Cut over end-user runtime and documentation to the standalone Go `agent-kit` binary. Skills, contracts, schemas, and user docs invoke `agent-kit` commands directly with no end-user Python requirement (`scripts/verify-citations.py` and `scripts/measure-harness-runtime.py` remain contributor/eval helpers).
 - `install.sh` is now a minimal developer wrapper around `./cmd/agent-kit` that builds and runs installer flags in a temporary Go build directory while preserving caller `PWD`.
 - `hooks/one-way-door-guard.sh` requires a compiled `agent-kit` binary on `PATH`, in Homebrew prefixes, or in `$HOME/.local/bin`. If the binary is absent or fails to run, the hook returns the configured `--decision` (`ask` or `deny`) to interrupt by default instead of calling a Python fallback.
-- CI (`.github/workflows/ci.yml`) validates the Go binary (`go vet ./...`, `go test -race ./...`), Python test suite against both explicit and auto-built `AGENT_KIT_BIN`, `validate check-skills`, deterministic eval fixtures, `scripts/verify-release-binary.sh`, and isolated-HOME `./install.sh` lifecycle checks on Linux and macOS.
+- CI (`.github/workflows/ci.yml`) validates the Go binary (`go vet ./...`, `go test -race ./...`), Python test suite against `AGENT_KIT_BIN`, `validate check-skills`, deterministic eval fixtures, `scripts/verify-release-binary.sh`, and isolated-HOME `./install.sh` lifecycle checks on Linux and macOS.
 
 ### Removed
 
