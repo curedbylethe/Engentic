@@ -16,6 +16,7 @@
 
 ### Changed
 
+- Skills, contracts, and user docs invoke `agent-kit` commands (`agent-kit validate`, `agent-kit session`, `agent-kit audit`) instead of Python script paths, so the documented workflow runs without a Python runtime. `scripts/verify-citations.py` and `scripts/export-repo-map.py` stay Python until they are ported.
 - The one-way-door hook runs a compiled `agent-kit` binary when it finds one on `PATH`, in a Homebrew prefix, or in `$HOME/.local/bin`, and falls back to the inline Python guard. If the binary fails, the hook returns the configured decision.
 
 ### Fixed
