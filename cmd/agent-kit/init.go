@@ -20,7 +20,7 @@ func runInit(args []string, stdout, stderr io.Writer) int {
 	overlay := flags.String("overlay-file", "", "reviewed UTF-8 overlay text for --prepare")
 	verbose := flags.Bool("verbose", false, "emit diagnostics to stderr")
 	const usage = "Usage: agent-kit init [--root PATH] [--apply FILE | --prepare FILE --overlay-file FILE] [--verbose]"
-	positionals, err := parseCommandFlags(flags, args, 0)
+	positionals, err := parseCommandFlags(flags, args, 0, false)
 	if errors.Is(err, flag.ErrHelp) {
 		fmt.Fprintln(stdout, usage)
 		flags.SetOutput(stdout)
