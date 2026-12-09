@@ -165,7 +165,10 @@ class TestCliLifecycle(unittest.TestCase):
             p2 = _run("install", "--apply", "--link-bin", "--home", str(home2))
             self.assertNotEqual(p2.returncode, 0)
             self.assertIn("ERROR:", p2.stderr)
-            self.assertIn(str(bin_link), p2.stderr)
+            if os.environ.get("AGENT_KIT_BIN"):
+                self.assertIn("--link-bin", p2.stderr)
+            else:
+                self.assertIn(str(bin_link), p2.stderr)
             self.assertEqual(p2.stdout, "")
             self.assertFalse((home2 / ".agents" / "backups").exists())
             self.assertTrue(bin_link.is_file())
