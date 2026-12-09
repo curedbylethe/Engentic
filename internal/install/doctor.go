@@ -1,0 +1,781 @@
+package install
+
+import (
+	"encoding/json"
+	"fmt"
+	"io/fs"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"slices"
+	"strings"
+)
+
+type DoctorCheck struct {
+	Severity string `json:"severity"`
+	Check    string `json:"check"`
+	Detail   string `json:"detail"`
+}
+
+type DoctorReport struct {
+	Status                string          `json:"status"`
+	OwnershipPath         string          `json:"ownership_path"`
+	RepoRoot              *string         `json:"repo_root,omitempty"`
+	ReleaseID             string          `json:"release_id,omitempty"`
+	BinaryVersion         string          `json:"binary_version,omitempty"`
+	Checks                []DoctorCheck   `json:"checks"`
+	ForeignBrokenSymlinks []BrokenSymlink `json:"foreign_broken_symlinks"`
+}
+
+type DoctorOptions struct {
+	Home           string
+	Only           []string
+	OwnershipPath  string
+	Assets         *AssetBundle
+	LookPath       func(string) (string, error)
+	SelfExecutable func() (string, error)
+}
+
+// RunDoctor validates installed rule blocks, materialized release, managed symlinks,
+// skill set freshness, PATH shadowing, and hook command paths.
+// Read-only: allows newer ownership manifests.
+func RunDoctor(home, repoRoot string, only []string, ownershipPath string) (*DoctorReport, error) {
+	opts := DoctorOptions{
+		Home:          home,
+		Only:          only,
+		OwnershipPath: ownershipPath,
+	}
+	if repoRoot != "" {
+		dirFS := os.DirFS(resolveNonStrict(repoRoot))
+		bundle := AssetBundle{
+			Version: readVersionFromFS(dirFS),
+			FS:      dirFS,
+		}
+		opts.Assets = &bundle
+	}
+	return RunDoctorWithOptions(opts)
+}
+
+func RunDoctorWithOptions(opts DoctorOptions) (*DoctorReport, error) {
+	home := filepath.Clean(opts.Home)
+	ownershipPath := opts.OwnershipPath
+	if ownershipPath != "" {
+		ownershipPath = filepath.Clean(ownershipPath)
+	}
+	harnesses, err := NormalizeHarnesses(opts.Only)
+	if err != nil {
+		return nil, err
+	}
+	ownPath := ownershipPath
+	if ownPath == "" {
+		ownPath = DefaultOwnershipPath(home)
+	}
+
+	bundle := DefaultAssetBundle()
+	if opts.Assets != nil {
+		bundle = *opts.Assets
+		if bundle.FS == nil {
+			bundle.FS = DefaultAssetBundle().FS
+		}
+		if strings.TrimSpace(bundle.Version) == "" {
+			bundle.Version = readVersionFromFS(bundle.FS)
+		}
+		bundle.Version = strings.TrimSpace(bundle.Version)
+	}
+	expectedID, expectedVer, expectedDigest, err := ReleaseIdentity(bundle)
+	if err != nil {
+		return nil, err
+	}
+
+	if !isRegularFileFollow(ownPath) {
+		return &DoctorReport{
+			Status:        "fail",
+			OwnershipPath: ownPath,
+			BinaryVersion: expectedVer,
+			Checks: []DoctorCheck{{
+				Severity: "FAIL",
+				Check:    "ownership-manifest",
+				Detail:   fmt.Sprintf("Ownership manifest not found at %s; run 'agent-kit install --apply' first.", ownPath),
+			}},
+			ForeignBrokenSymlinks: []BrokenSymlink{},
+		}, nil
+	}
+
+	ownership, err := LoadOwnershipManifest(ownPath, "", true)
+	if err != nil {
+		return &DoctorReport{
+			Status:        "fail",
+			OwnershipPath: ownPath,
+			BinaryVersion: expectedVer,
+			Checks: []DoctorCheck{{
+				Severity: "FAIL",
+				Check:    "ownership-manifest",
+				Detail:   err.Error(),
+			}},
+			ForeignBrokenSymlinks: []BrokenSymlink{},
+		}, nil
+	}
+
+	checks := []DoctorCheck{}
+	if manifestVersionInt(ownership.Version) > OwnershipSchemaVersion {
+		checks = append(checks, DoctorCheck{
+			Severity: "WARN",
+			Check:    "newer-ownership-manifest",
+			Detail: fmt.Sprintf(
+				"Ownership manifest %s uses version %v, newer than supported version %d; read-only inspection only.",
+				ownPath, ownership.Version, OwnershipSchemaVersion,
+			),
+		})
+	}
+
+	assetsRoot := filepath.Join(home, ".agents", "agent-kit")
+	currentLink := filepath.Join(assetsRoot, "current")
+	hasMaterialized := ownership.ReleaseID != "" || isSymlink(currentLink)
+
+	// 1. Check materialized release against the running binary.
+	if !hasMaterialized {
+		checks = append(checks, DoctorCheck{
+			Severity: "WARN",
+			Check:    "materialized-release",
+			Detail: fmt.Sprintf(
+				"Installed state uses checkout-bound manifest without a materialized release (binary %s); run 'agent-kit install --apply' to materialize embedded assets.",
+				expectedVer,
+			),
+		})
+	} else if !isSymlink(currentLink) {
+		checks = append(checks, DoctorCheck{
+			Severity: "FAIL",
+			Check:    "materialized-release",
+			Detail:   fmt.Sprintf("Materialized release link missing: %s. Re-run 'agent-kit install --apply'.", currentLink),
+		})
+	} else {
+		resolvedDir, resolveErr := filepath.EvalSymlinks(currentLink)
+		if resolveErr != nil || !isRealDir(resolvedDir) {
+			checks = append(checks, DoctorCheck{
+				Severity: "FAIL",
+				Check:    "materialized-release",
+				Detail:   fmt.Sprintf("Materialized release link %s does not resolve to a release directory. Re-run 'agent-kit install --apply'.", currentLink),
+			})
+		} else {
+			meta, verifyErr := VerifyReleaseDir(resolvedDir, "", "")
+			if verifyErr != nil {
+				checks = append(checks, DoctorCheck{
+					Severity: "FAIL",
+					Check:    "materialized-release",
+					Detail:   fmt.Sprintf("Materialized release at %s failed integrity check: %v. Re-run 'agent-kit install --apply'.", resolvedDir, verifyErr),
+				})
+			} else {
+				actualID := filepath.Base(resolvedDir)
+				if meta.Version != expectedVer || meta.TreeSHA256 != expectedDigest || actualID != expectedID {
+					checks = append(checks, DoctorCheck{
+						Severity: "WARN",
+						Check:    "materialized-release",
+						Detail: fmt.Sprintf(
+							"Materialized release differs from binary: binary %s (%s), materialized %s (%s); run 'agent-kit install --apply' to update.",
+							expectedVer, expectedID, meta.Version, actualID,
+						),
+					})
+				} else {
+					checks = append(checks, DoctorCheck{
+						Severity: "PASS",
+						Check:    "materialized-release",
+						Detail:   fmt.Sprintf("Materialized release %s matches binary %s.", actualID, expectedVer),
+					})
+				}
+			}
+		}
+	}
+
+	// 2. Check managed rule blocks (intact, stale vs binary, or edited after apply; closes #52).
+	expectedRules, err := AssembleRulesFromFS(bundle.FS)
+	if err != nil {
+		return nil, err
+	}
+	expectedBlockSHA := sha256Bytes([]byte(RenderManagedBlock(expectedRules)))
+
+	mfKeys := make([]string, 0, len(ownership.ManagedFiles))
+	for k := range ownership.ManagedFiles {
+		mfKeys = append(mfKeys, k)
+	}
+	slices.Sort(mfKeys)
+	checkedManagedFiles := 0
+	for _, rawPath := range mfKeys {
+		meta := ownership.ManagedFiles[rawPath]
+		if meta.Harness != "" && !slices.Contains(harnesses, meta.Harness) {
+			continue
+		}
+		checkedManagedFiles++
+		if !isRegularFileFollow(rawPath) || isSymlink(rawPath) {
+			checks = append(checks, DoctorCheck{
+				Severity: "FAIL",
+				Check:    "managed-rule-file",
+				Detail:   fmt.Sprintf("Managed rule file missing or symlinked: %s. Re-run 'agent-kit install --apply'.", rawPath),
+			})
+			continue
+		}
+		data, err := os.ReadFile(rawPath)
+		if err != nil {
+			checks = append(checks, DoctorCheck{
+				Severity: "FAIL",
+				Check:    "managed-rule-file",
+				Detail:   fmt.Sprintf("%s: %v", rawPath, err),
+			})
+			continue
+		}
+		text := string(data)
+		startOff, endOff, found, err := LocateManagedBlock(text)
+		if err != nil {
+			checks = append(checks, DoctorCheck{
+				Severity: "FAIL",
+				Check:    "managed-rule-delimiters",
+				Detail:   fmt.Sprintf("%s: %v", rawPath, err),
+			})
+			continue
+		}
+		if !found {
+			checks = append(checks, DoctorCheck{
+				Severity: "FAIL",
+				Check:    "managed-rule-block",
+				Detail:   fmt.Sprintf("Managed agent-kit block missing from %s. Re-run 'agent-kit install --apply'.", rawPath),
+			})
+			continue
+		}
+		normalizedBlock := normalizeLineEndingsToLF(text[startOff:endOff])
+		actualBlockSHA := sha256Bytes([]byte(normalizedBlock))
+		switch {
+		case actualBlockSHA == expectedBlockSHA:
+			checks = append(checks, DoctorCheck{
+				Severity: "PASS",
+				Check:    "managed-rule-block",
+				Detail:   fmt.Sprintf("%s (%s) managed block intact and up to date.", rawPath, meta.Harness),
+			})
+		case meta.BlockSHA256 != "" && actualBlockSHA == meta.BlockSHA256:
+			checks = append(checks, DoctorCheck{
+				Severity: "WARN",
+				Check:    "managed-rule-block-stale",
+				Detail: fmt.Sprintf(
+					"%s (%s) managed block is stale (out of date with binary %s); run 'agent-kit install --apply' to update.",
+					rawPath, meta.Harness, expectedVer,
+				),
+			})
+		default:
+			checks = append(checks, DoctorCheck{
+				Severity: "WARN",
+				Check:    "managed-rule-block-modified",
+				Detail: fmt.Sprintf(
+					"%s (%s) managed block was edited after apply and differs from binary %s; run 'agent-kit install --apply' to restore.",
+					rawPath, meta.Harness, expectedVer,
+				),
+			})
+		}
+	}
+
+	// 3. Check managed skill & asset symlinks.
+	msKeys := make([]string, 0, len(ownership.ManagedSymlinks))
+	for k := range ownership.ManagedSymlinks {
+		msKeys = append(msKeys, k)
+	}
+	slices.Sort(msKeys)
+	checkedManagedLinks := 0
+	checkedHarnessLinks := 0
+	brokenManaged := 0
+	installedHarnesses := map[string]bool{}
+	for _, meta := range ownership.ManagedFiles {
+		if _, ok := HarnessRuleRelpaths[meta.Harness]; ok && slices.Contains(harnesses, meta.Harness) {
+			installedHarnesses[meta.Harness] = true
+		}
+	}
+	ownedSkillsByHarness := map[string]map[string]bool{}
+
+	for _, rawPath := range msKeys {
+		meta := ownership.ManagedSymlinks[rawPath]
+		if _, isHarness := HarnessRuleRelpaths[meta.Harness]; isHarness && !slices.Contains(harnesses, meta.Harness) {
+			continue
+		}
+		checkedManagedLinks++
+		if slices.Contains(harnesses, meta.Harness) {
+			checkedHarnessLinks++
+			installedHarnesses[meta.Harness] = true
+			if meta.Kind == "skill" {
+				if ownedSkillsByHarness[meta.Harness] == nil {
+					ownedSkillsByHarness[meta.Harness] = map[string]bool{}
+				}
+				ownedSkillsByHarness[meta.Harness][filepath.Base(rawPath)] = true
+			}
+		}
+		if !isSymlink(rawPath) {
+			checks = append(checks, DoctorCheck{
+				Severity: "FAIL",
+				Check:    "managed-symlink",
+				Detail:   fmt.Sprintf("Managed symlink missing or replaced: %s. Re-run 'agent-kit install --apply'.", rawPath),
+			})
+			brokenManaged++
+			continue
+		}
+		actualTarget, _ := os.Readlink(rawPath)
+		if !pathExistsFollow(rawPath) {
+			checks = append(checks, DoctorCheck{
+				Severity: "FAIL",
+				Check:    "broken-managed-symlink",
+				Detail: fmt.Sprintf(
+					"Managed symlink %s -> %s is broken. Re-run 'agent-kit install --apply' or 'agent-kit uninstall'.",
+					rawPath, actualTarget,
+				),
+			})
+			brokenManaged++
+			continue
+		}
+		if meta.LinkTarget != nil && actualTarget != *meta.LinkTarget {
+			checks = append(checks, DoctorCheck{
+				Severity: "FAIL",
+				Check:    "managed-symlink-drift",
+				Detail: fmt.Sprintf(
+					"Managed symlink %s points to '%s', expected '%s'. Restore the recorded target, or reconcile ownership, then re-run 'agent-kit install --apply'.",
+					rawPath, actualTarget, *meta.LinkTarget,
+				),
+			})
+			brokenManaged++
+			continue
+		}
+		if meta.Kind == "skill" && !isRegularFileFollow(filepath.Join(rawPath, "SKILL.md")) {
+			checks = append(checks, DoctorCheck{
+				Severity: "FAIL",
+				Check:    "skill-integrity",
+				Detail:   fmt.Sprintf("Managed skill link %s does not contain SKILL.md.", rawPath),
+			})
+			brokenManaged++
+		}
+	}
+
+	if len(opts.Only) > 0 && checkedManagedFiles == 0 && checkedHarnessLinks == 0 {
+		checks = append(checks, DoctorCheck{
+			Severity: "FAIL",
+			Check:    "harness-not-installed",
+			Detail:   fmt.Sprintf("No managed files or skill links tracked for %s. Run 'agent-kit install --apply'.", strings.Join(harnesses, ", ")),
+		})
+	}
+	if checkedManagedLinks > 0 && brokenManaged == 0 {
+		checks = append(checks, DoctorCheck{
+			Severity: "PASS",
+			Check:    "managed-symlinks",
+			Detail:   fmt.Sprintf("All managed skill and shared asset symlinks resolve cleanly (%d checked).", checkedManagedLinks),
+		})
+	}
+
+	// 4. Check skill set staleness against binary's embedded skills.
+	expectedSkills := DiscoverSkillsFromFS(bundle.FS)
+	expectedSkillSet := make(map[string]bool, len(expectedSkills))
+	for _, s := range expectedSkills {
+		expectedSkillSet[s] = true
+	}
+	installedHarnessList := make([]string, 0, len(installedHarnesses))
+	for h := range installedHarnesses {
+		installedHarnessList = append(installedHarnessList, h)
+	}
+	slices.Sort(installedHarnessList)
+	for _, h := range installedHarnessList {
+		owned := ownedSkillsByHarness[h]
+		var missing, obsolete []string
+		for _, s := range expectedSkills {
+			if !owned[s] {
+				missing = append(missing, s)
+			}
+		}
+		for s := range owned {
+			if !expectedSkillSet[s] {
+				obsolete = append(obsolete, s)
+			}
+		}
+		slices.Sort(obsolete)
+		if len(missing) > 0 || len(obsolete) > 0 {
+			var parts []string
+			if len(missing) > 0 {
+				parts = append(parts, "missing: "+strings.Join(missing, ", "))
+			}
+			if len(obsolete) > 0 {
+				parts = append(parts, "obsolete: "+strings.Join(obsolete, ", "))
+			}
+			checks = append(checks, DoctorCheck{
+				Severity: "WARN",
+				Check:    "stale-skill-set",
+				Detail: fmt.Sprintf(
+					"Installed skill set for %s differs from binary %s (%s); run 'agent-kit install --apply' to update.",
+					h, expectedVer, strings.Join(parts, "; "),
+				),
+			})
+		}
+	}
+
+	// 5. Shared contracts and stable hook resolvability.
+	requiredAssets := []string{
+		filepath.Join(assetsRoot, "contracts", "WORKFLOW.md"),
+		filepath.Join(assetsRoot, "contracts", "PLAN-FORMAT.md"),
+	}
+	if hasMaterialized {
+		if _, statErr := fs.Stat(bundle.FS, "hooks/one-way-door-guard.sh"); statErr == nil {
+			requiredAssets = append(requiredAssets, filepath.Join(assetsRoot, "hooks", "one-way-door-guard.sh"))
+		}
+	}
+	var missingAssets []string
+	for _, a := range requiredAssets {
+		if !isRegularFileFollow(a) {
+			missingAssets = append(missingAssets, a)
+		}
+	}
+	if len(missingAssets) > 0 {
+		checks = append(checks, DoctorCheck{
+			Severity: "FAIL",
+			Check:    "shared-contracts",
+			Detail:   fmt.Sprintf("Shared contracts/hooks not resolvable: %s. Re-run 'agent-kit install --apply'.", strings.Join(missingAssets, ", ")),
+		})
+	} else {
+		checks = append(checks, DoctorCheck{
+			Severity: "PASS",
+			Check:    "shared-contracts",
+			Detail:   fmt.Sprintf("Shared contracts and hooks resolvable under %s.", assetsRoot),
+		})
+	}
+
+	// 6. PATH shadowing check (read-only; never stores executable path in config).
+	lookPath := opts.LookPath
+	if lookPath == nil {
+		lookPath = exec.LookPath
+	}
+	selfExe := opts.SelfExecutable
+	if selfExe == nil {
+		selfExe = os.Executable
+	}
+	if foundPath, lpErr := lookPath("agent-kit"); lpErr == nil && foundPath != "" {
+		if selfPath, selfErr := selfExe(); selfErr == nil && selfPath != "" {
+			foundInfo, err1 := os.Stat(foundPath)
+			selfInfo, err2 := os.Stat(selfPath)
+			if err1 != nil || err2 != nil || !os.SameFile(foundInfo, selfInfo) {
+				checks = append(checks, DoctorCheck{
+					Severity: "WARN",
+					Check:    "path-shadowing",
+					Detail: fmt.Sprintf(
+						"PATH resolves 'agent-kit' to %s, which differs from the running binary; remove any stale launcher link or check PATH ordering.",
+						foundPath,
+					),
+				})
+			}
+		}
+	}
+
+	// 7. Hook commands pointing outside $HOME/.agents/agent-kit/hooks/.
+	checks = append(checks, inspectHookCommandPaths(home, harnesses)...)
+
+	// 8. Duplicate Codex skills warning.
+	codexLegacy := filepath.Join(home, ".codex", "skills")
+	agentsSkills := filepath.Join(home, ".agents", "skills")
+	if isDirFollow(codexLegacy) && isDirFollow(agentsSkills) {
+		e1, err1 := os.ReadDir(codexLegacy)
+		e2, err2 := os.ReadDir(agentsSkills)
+		if err1 == nil && err2 == nil {
+			set1 := make(map[string]bool, len(e1))
+			for _, e := range e1 {
+				set1[e.Name()] = true
+			}
+			var dups []string
+			for _, e := range e2 {
+				if set1[e.Name()] {
+					dups = append(dups, e.Name())
+				}
+			}
+			slices.Sort(dups)
+			if len(dups) > 0 {
+				checks = append(checks, DoctorCheck{
+					Severity: "WARN",
+					Check:    "duplicate-skill-discovery",
+					Detail:   fmt.Sprintf("Skills present in both ~/.agents/skills and ~/.codex/skills: %s", strings.Join(dups, ", ")),
+				})
+			}
+		}
+	}
+
+	// 9. Foreign broken symlinks warning.
+	_, foreignBroken := scanBrokenSymlinks(home, harnesses, ownership)
+	if len(foreignBroken) > 0 {
+		paths := make([]string, len(foreignBroken))
+		for i, x := range foreignBroken {
+			paths[i] = x.Path
+		}
+		checks = append(checks, DoctorCheck{
+			Severity: "WARN",
+			Check:    "foreign-broken-symlinks",
+			Detail:   fmt.Sprintf("Foreign broken symlinks detected (left untouched): %s", strings.Join(paths, ", ")),
+		})
+	}
+
+	status := "ok"
+	for _, c := range checks {
+		if c.Severity == "FAIL" {
+			status = "fail"
+			break
+		}
+	}
+	var rrPtr *string
+	if ownership.RepoRoot != "" {
+		rr := ownership.RepoRoot
+		rrPtr = &rr
+	}
+	return &DoctorReport{
+		Status:                status,
+		OwnershipPath:         ownPath,
+		RepoRoot:              rrPtr,
+		ReleaseID:             ownership.ReleaseID,
+		BinaryVersion:         expectedVer,
+		Checks:                checks,
+		ForeignBrokenSymlinks: foreignBroken,
+	}, nil
+}
+
+func normalizeLineEndingsToLF(s string) string {
+	s = strings.ReplaceAll(s, "\r\n", "\n")
+	return strings.ReplaceAll(s, "\r", "\n")
+}
+
+func inspectHookCommandPaths(home string, harnesses []string) []DoctorCheck {
+	type hookConfig struct {
+		harness string
+		path    string
+	}
+	candidates := []hookConfig{}
+	if slices.Contains(harnesses, "claude-code") {
+		candidates = append(candidates, hookConfig{
+			harness: "claude-code",
+			path:    filepath.Join(home, ".claude", "settings.json"),
+		})
+	}
+	if slices.Contains(harnesses, "codex") {
+		candidates = append(candidates, hookConfig{
+			harness: "codex",
+			path:    filepath.Join(home, ".codex", "hooks.json"),
+		})
+	}
+
+	stableHooksDir := filepath.Join(home, ".agents", "agent-kit", "hooks")
+	stableGuard := filepath.Join(stableHooksDir, "one-way-door-guard.sh")
+	var out []DoctorCheck
+
+	for _, cfg := range candidates {
+		if !isRegularFileFollow(cfg.path) {
+			continue
+		}
+		raw, err := os.ReadFile(cfg.path)
+		if err != nil {
+			continue
+		}
+		cleaned, err := stripJSONC(string(raw))
+		if err != nil {
+			continue
+		}
+		var doc map[string]any
+		if err := json.Unmarshal([]byte(cleaned), &doc); err != nil {
+			continue
+		}
+		hooksVal, ok := doc["hooks"]
+		if !ok || hooksVal == nil {
+			continue
+		}
+		commands := collectHookCommands(hooksVal)
+		for _, cmd := range commands {
+			if !isAgentKitHookCommand(cmd) {
+				continue
+			}
+			execPath := expandHomePrefix(firstShellToken(cmd), home)
+			if !isStrictlyInsideDir(execPath, stableHooksDir) {
+				out = append(out, DoctorCheck{
+					Severity: "WARN",
+					Check:    "hook-command-path",
+					Detail: fmt.Sprintf(
+						"%s (%s) hook command %q points outside %s; update it to use %s.",
+						cfg.path, cfg.harness, cmd, stableHooksDir, stableGuard,
+					),
+				})
+			}
+		}
+	}
+	return out
+}
+
+func collectHookCommands(v any) []string {
+	var cmds []string
+	var walk func(node any)
+	walk = func(node any) {
+		switch x := node.(type) {
+		case map[string]any:
+			if cmd, ok := x["command"].(string); ok && strings.TrimSpace(cmd) != "" {
+				cmds = append(cmds, cmd)
+			}
+			keys := make([]string, 0, len(x))
+			for k := range x {
+				if k != "command" {
+					keys = append(keys, k)
+				}
+			}
+			slices.Sort(keys)
+			for _, k := range keys {
+				walk(x[k])
+			}
+		case []any:
+			for _, item := range x {
+				walk(item)
+			}
+		}
+	}
+	walk(v)
+	return cmds
+}
+
+func isAgentKitHookCommand(cmd string) bool {
+	return strings.Contains(cmd, "one-way-door-guard") ||
+		strings.Contains(cmd, "AGENT_KIT_ROOT") ||
+		(strings.Contains(cmd, "agent-kit") && strings.Contains(cmd, "hooks"))
+}
+
+func firstShellToken(cmd string) string {
+	s := strings.TrimSpace(cmd)
+	if s == "" {
+		return ""
+	}
+	if s[0] == '"' || s[0] == '\'' {
+		quote := s[0]
+		var b strings.Builder
+		for i := 1; i < len(s); i++ {
+			if quote == '"' && s[i] == '\\' && i+1 < len(s) {
+				i++
+				b.WriteByte(s[i])
+				continue
+			}
+			if s[i] == quote {
+				return b.String()
+			}
+			b.WriteByte(s[i])
+		}
+		return b.String()
+	}
+	for i := 0; i < len(s); i++ {
+		if s[i] == ' ' || s[i] == '\t' || s[i] == '\n' || s[i] == '\r' {
+			return s[:i]
+		}
+	}
+	return s
+}
+
+func expandHomePrefix(token, home string) string {
+	switch {
+	case strings.HasPrefix(token, "~/"):
+		return filepath.Join(home, token[2:])
+	case strings.HasPrefix(token, "$HOME/"):
+		return filepath.Join(home, token[6:])
+	case strings.HasPrefix(token, "${HOME}/"):
+		return filepath.Join(home, token[8:])
+	default:
+		return token
+	}
+}
+
+func isStrictlyInsideDir(candidate, dir string) bool {
+	if candidate == "" || !filepath.IsAbs(candidate) {
+		return false
+	}
+	cleanCand := filepath.Clean(candidate)
+	cleanDir := filepath.Clean(dir)
+	rel, err := filepath.Rel(cleanDir, cleanCand)
+	if err != nil {
+		return false
+	}
+	return rel != "." && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator))
+}
+
+// stripJSONC removes // and /* */ comments and trailing commas outside string literals.
+func stripJSONC(text string) (string, error) {
+	var noComments strings.Builder
+	noComments.Grow(len(text))
+	inStr := false
+	escape := false
+	for i := 0; i < len(text); {
+		ch := text[i]
+		if inStr {
+			noComments.WriteByte(ch)
+			if escape {
+				escape = false
+			} else if ch == '\\' {
+				escape = true
+			} else if ch == '"' {
+				inStr = false
+			}
+			i++
+			continue
+		}
+		if ch == '"' {
+			inStr = true
+			noComments.WriteByte(ch)
+			i++
+		} else if ch == '/' && i+1 < len(text) && text[i+1] == '/' {
+			i += 2
+			for i < len(text) && text[i] != '\n' {
+				i++
+			}
+		} else if ch == '/' && i+1 < len(text) && text[i+1] == '*' {
+			i += 2
+			closed := false
+			for i+1 < len(text) {
+				if text[i] == '*' && text[i+1] == '/' {
+					i += 2
+					closed = true
+					break
+				}
+				i++
+			}
+			if !closed {
+				return "", fmt.Errorf("unclosed block comment in JSONC")
+			}
+		} else {
+			noComments.WriteByte(ch)
+			i++
+		}
+	}
+
+	s := noComments.String()
+	var final strings.Builder
+	final.Grow(len(s))
+	inStr = false
+	escape = false
+	for j := 0; j < len(s); {
+		ch := s[j]
+		if inStr {
+			final.WriteByte(ch)
+			if escape {
+				escape = false
+			} else if ch == '\\' {
+				escape = true
+			} else if ch == '"' {
+				inStr = false
+			}
+			j++
+			continue
+		}
+		if ch == '"' {
+			inStr = true
+			final.WriteByte(ch)
+			j++
+		} else if ch == ',' {
+			k := j + 1
+			for k < len(s) && (s[k] == ' ' || s[k] == '\t' || s[k] == '\r' || s[k] == '\n') {
+				k++
+			}
+			if k < len(s) && (s[k] == '}' || s[k] == ']') {
+				j++
+			} else {
+				final.WriteByte(ch)
+				j++
+			}
+		} else {
+			final.WriteByte(ch)
+			j++
+		}
+	}
+	return final.String(), nil
+}

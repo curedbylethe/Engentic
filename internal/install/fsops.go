@@ -570,6 +570,9 @@ func restoreBackupDirectory(rec *BackupDirRecord) error {
 			return replaceDirectory(rec.StagedDirectory, target)
 		}
 	}
+	if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
+		return err
+	}
 	stage, err := os.MkdirTemp(filepath.Dir(target), "."+filepath.Base(target)+".")
 	if err != nil {
 		return err
@@ -765,6 +768,58 @@ func snapshotsEqual(a, b []MigrationSnapshotEntry) bool {
 		}
 	}
 	return true
+}
+
+// embeddedSkillSnapshot builds a canonical MigrationSnapshotEntry slice for skills/<name>
+// directly from an embedded AssetBundle filesystem using materialized modes (0755 dirs, 0644 files).
+func embeddedSkillSnapshot(assets fs.FS, skillName string) ([]MigrationSnapshotEntry, error) {
+	if assets == nil {
+		return nil, errors.New("asset filesystem is nil")
+	}
+	root := "skills/" + skillName
+	if _, err := fs.Stat(assets, root); err != nil {
+		return nil, err
+	}
+	entries := []MigrationSnapshotEntry{}
+	var scan func(dir, relPrefix string) error
+	scan = func(dir, relPrefix string) error {
+		items, err := fs.ReadDir(assets, dir)
+		if err != nil {
+			return err
+		}
+		names := make([]string, 0, len(items))
+		byName := make(map[string]fs.DirEntry, len(items))
+		for _, it := range items {
+			names = append(names, it.Name())
+			byName[it.Name()] = it
+		}
+		slices.Sort(names)
+		for _, name := range names {
+			it := byName[name]
+			rel := name
+			if relPrefix != "" {
+				rel = relPrefix + "/" + name
+			}
+			full := dir + "/" + name
+			if it.IsDir() {
+				entries = append(entries, MigrationSnapshotEntry{rel, "directory", 0o755, nil})
+				if err := scan(full, rel); err != nil {
+					return err
+				}
+			} else {
+				data, err := fs.ReadFile(assets, full)
+				if err != nil {
+					return err
+				}
+				entries = append(entries, MigrationSnapshotEntry{rel, "file", 0o644, sha256Bytes(data)})
+			}
+		}
+		return nil
+	}
+	if err := scan(root, ""); err != nil {
+		return nil, err
+	}
+	return entries, nil
 }
 
 func checkMigrationAncestors(path, home string) error {

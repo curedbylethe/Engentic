@@ -167,8 +167,11 @@ func runInstallerCommand(command string, args []string, stdout, stderr io.Writer
 		return emitJSON(res)
 
 	case *doctor:
-		repoRoot, _ := install.ResolveCheckoutRoot()
-		res, err := install.RunDoctor(*home, repoRoot, only, *ownershipFile)
+		res, err := install.RunDoctorWithOptions(install.DoctorOptions{
+			Home:          *home,
+			Only:          only,
+			OwnershipPath: *ownershipFile,
+		})
 		if err != nil {
 			fmt.Fprintln(stderr, "ERROR:", err)
 			return 1
@@ -190,15 +193,9 @@ func runInstallerCommand(command string, args []string, stdout, stderr io.Writer
 		return emitJSON(res)
 
 	case *apply:
-		repoRoot, err := install.ResolveCheckoutRoot()
-		if err != nil {
-			fmt.Fprintln(stderr, "ERROR:", err)
-			return 1
-		}
 		res, err := install.ApplyInstall(install.ApplyOptions{
 			PlanOptions: install.PlanOptions{
 				Home:               *home,
-				RepoRoot:           repoRoot,
 				Only:               only,
 				OwnershipPath:      *ownershipFile,
 				PruneManagedBroken: *pruneManagedBroken,
@@ -218,14 +215,8 @@ func runInstallerCommand(command string, args []string, stdout, stderr io.Writer
 
 	default:
 		_ = *dryRun
-		repoRoot, err := install.ResolveCheckoutRoot()
-		if err != nil {
-			fmt.Fprintln(stderr, "ERROR:", err)
-			return 1
-		}
 		opts := install.PlanOptions{
 			Home:               *home,
-			RepoRoot:           repoRoot,
 			Only:               only,
 			OwnershipPath:      *ownershipFile,
 			PruneManagedBroken: *pruneManagedBroken,
