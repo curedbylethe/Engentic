@@ -11,15 +11,18 @@ Thin adapter leveraging locally installed `cmux` (`cmux new-workspace`, `cmux ag
 
 ```sh
 # Dry-run preview (resolves full SHA and branch context; creates nothing)
-python3 adapters/cmux/dispatch-review.py --head-sha "$(git rev-parse HEAD)" --issue "#14" --pr "#14" --reviewer-cmd claude
+agent-kit review dispatch --head-sha "$(git rev-parse HEAD)" --issue "#14" --pr "#14" --reviewer-cmd claude
 
 # Execute pinned review in a clean detached worktree
-python3 adapters/cmux/dispatch-review.py --head-sha "$(git rev-parse HEAD)" --issue "#14" --pr "#14" --reviewer-cmd claude --execute
+agent-kit review dispatch --head-sha "$(git rev-parse HEAD)" --issue "#14" --pr "#14" --reviewer-cmd claude --execute
 
 # Send to an existing cmux reviewer surface after verifying its checkout identity and cleanliness
-python3 adapters/cmux/dispatch-review.py --head-sha "$(git rev-parse HEAD)" \
+agent-kit review dispatch --head-sha "$(git rev-parse HEAD)" \
   --target-surface surface:2 --surface-cwd /path/to/clean-review-worktree --execute
 
 # Clean up finished clean managed review worktrees
-python3 adapters/cmux/dispatch-review.py --cleanup-all
+agent-kit review dispatch --cleanup-all
 ```
+
+`adapters/cmux/dispatch-review.py` is the original development reference for
+this command; run `agent-kit review dispatch` instead.

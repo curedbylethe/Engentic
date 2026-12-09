@@ -31,7 +31,7 @@ The smallest fix that works wins; prefer fixes that delete code.
 
 ## Arguments
 
-All optional, in any order: an issue reference (`#123`, `owner/repo#123`, issue URL, or a legacy Linear key such as `CUR-42`), a pull request (`PR #N` or URL), and—for revision-pinned detached worktrees such as `adapters/cmux/dispatch-review.py`—a target branch (`branch <name>`) and pinned commit (`commit <full-sha>`). Anything else in the prompt is context for the review, not an argument.
+All optional, in any order: an issue reference (`#123`, `owner/repo#123`, issue URL, or a legacy Linear key such as `CUR-42`), a pull request (`PR #N` or URL), and—for revision-pinned detached worktrees such as `agent-kit review dispatch`—a target branch (`branch <name>`) and pinned commit (`commit <full-sha>`). Anything else in the prompt is context for the review, not an argument.
 
 ## Step 0 — Orientation
 

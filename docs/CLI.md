@@ -2,6 +2,9 @@
 
 `agent-kit` is a bounded command-line entry point. It owns no installer logic:
 every operational subcommand delegates to an existing script in `scripts/`.
+The unreleased Go binary additionally runs `validate`, `audit`, `init`,
+`hook`, `session`, and `review dispatch` directly without Python; those
+sections call that out.
 The CLI itself depends only on Python 3.11+ and the checkout.
 
 ## Bootstrap and launcher
@@ -134,6 +137,7 @@ prints that line unchanged.
 | `agent-kit audit [--home H] [--json]` | `scripts/audit-harness.py [--home H] [--json]` |
 | `agent-kit validate <sub> [...]` | `scripts/validate-workflow.py <sub> [...]` |
 | `agent-kit init [--root PATH] [--apply FILE \| --prepare FILE --overlay-file FILE] [--verbose]` | `scripts/init-project.py [--root PATH] [--apply FILE \| --prepare FILE --overlay-file FILE] [--verbose]` |
+| `agent-kit review dispatch [...]` | none; implemented directly in the unreleased Go CLI (no Python baseline) |
 
 `install` forwards its flags verbatim: `--apply`, `--only`, `--with-hooks`,
 `--home`, `--backup-root`, `--ownership-file`, `--prune-managed-broken`,
@@ -297,6 +301,33 @@ Extraction streams one LF-delimited JSON record at a time. It keeps literal Unic
 Run extraction from the intended workspace. The Go binary uses `evals/staging/` relative to the working directory. For in-staging extraction, Git must report both the digest and its approval sidecar as ignored. Extraction fails if either file is tracked or Git cannot verify the ignore rules. The Go binary enforces mode `0700` on managed staging directories and refuses symlinked staging directories. Use `--allow-outside-staging` to explicitly choose another directory. The flag does not bypass the check for in-staging paths. Digest and sidecar files use mode `0600`.
 
 Manually review the digest before approval. Approval binds to the SHA-256 of the exact digest bytes. The Go and Python implementations accept each other's approval manifests. `check-approval` prints only status and metadata. Commands exit `0` on success, `1` on an operational error or failed approval check, and `2` for invalid arguments.
+
+## Independent review dispatch (`review dispatch`)
+
+The unreleased Go CLI dispatches read-only `/review-plan` passes to an
+independent model pane. It is Go-only: there is no Python baseline, and
+`adapters/cmux/dispatch-review.py` remains only as the development reference.
+
+Flags: `--repo PATH` (default `.`), `--head-sha REF` (required unless cleaning
+up), `--issue REF`, `--pr REF`, `--branch NAME` (auto-detected when the commit
+is reachable from the current branch), `--handoff FILE`, `--reviewer-cmd CMD`
+(default `claude`), `--worktree-root DIR`, `--target-surface NAME` (requires
+`--surface-cwd DIR`), `--execute`, `--cleanup-worktree PATH`, `--cleanup-all`.
+No positional arguments are accepted.
+
+Dry run is the default: it resolves the full SHA and branch context and prints
+`{"mode":"dry-run", ...plan}` without creating anything. `--execute` creates
+the pinned review worktree, registers it, verifies it, and runs `cmux`,
+printing `{"mode":"executed", ...result}`; if `cmux` fails, the freshly created
+worktree is removed and the registry is left consistent. Cleanup prints the
+cleanup document with no `mode` key.
+
+Managed review worktrees are recorded in
+`<git-common-dir>/agent-kit-review-worktrees.json`. Cleanup removes only
+registered clean worktrees: unregistered, user-owned, and dirty worktrees are
+refused or skipped, and a cleanup that skips dirty worktrees exits `1`.
+A missing `--head-sha` without a cleanup flag is a usage error (exit `2`);
+runtime failures print `ERROR: <message>` to stderr and exit `1`.
 
 ## Output and exit codes
 
