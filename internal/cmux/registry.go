@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/curedbylethe/agent-kit/internal/fsx"
+	"golang.org/x/sys/unix"
 )
 
 // RegistryFilename is the managed worktree registry kept in the git common dir.
@@ -28,6 +29,28 @@ type RegistryEntry struct {
 
 func registryPath(commonDir string) string {
 	return filepath.Join(commonDir, RegistryFilename)
+}
+
+const registryLockFilename = "agent-kit-review-worktrees.lock"
+
+// acquireRegistryLock takes the exclusive registry lock in the git common
+// dir; the returned func must be called exactly once to release it.
+func acquireRegistryLock(commonDir string) (func(), error) {
+	if err := os.MkdirAll(commonDir, 0755); err != nil {
+		return nil, err
+	}
+	f, err := os.OpenFile(filepath.Join(commonDir, registryLockFilename), os.O_CREATE|os.O_RDWR, 0600)
+	if err != nil {
+		return nil, err
+	}
+	if err := unix.Flock(int(f.Fd()), unix.LOCK_EX); err != nil {
+		_ = f.Close()
+		return nil, err
+	}
+	return func() {
+		_ = unix.Flock(int(f.Fd()), unix.LOCK_UN)
+		_ = f.Close()
+	}, nil
 }
 
 // LoadManagedWorktrees returns the registry entries, or an empty list when the

@@ -7,6 +7,9 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
+
+	"golang.org/x/sys/unix"
 )
 
 func cmuxExecTestGit(t *testing.T, dir string, args ...string) string {
@@ -132,6 +135,59 @@ func TestExecuteDispatchCmuxFailureRollsBack(t *testing.T) {
 	list := cmuxExecTestGit(t, repo, "worktree", "list", "--porcelain")
 	if strings.Contains(list, "review-") {
 		t.Fatalf("worktree still listed: %q", list)
+	}
+}
+
+func TestExecuteDispatchBlockedByRegistryLock(t *testing.T) {
+	repo, sha := cmuxExecTestRepo(t)
+	cmuxCleanupManaged(t, repo)
+	writeFakeCmux(t, 0, "ok", "")
+	common := resolveAgainst(repo, cmuxExecTestGit(t, repo, "rev-parse", "--git-common-dir"))
+	lockFile, err := os.OpenFile(filepath.Join(common, "agent-kit-review-worktrees.lock"), os.O_CREATE|os.O_RDWR, 0600)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := unix.Flock(int(lockFile.Fd()), unix.LOCK_EX); err != nil {
+		t.Fatal(err)
+	}
+	done := make(chan error, 1)
+	go func() {
+		_, err := ExecuteDispatch(PlanOptions{Repo: repo, HeadSHA: sha, ReviewerCmd: "opencode"})
+		done <- err
+	}()
+	select {
+	case err := <-done:
+		t.Fatalf("dispatch finished while lock held: %v", err)
+	case <-time.After(500 * time.Millisecond):
+	}
+	if list := cmuxExecTestGit(t, repo, "worktree", "list", "--porcelain"); strings.Contains(list, "review-"+sha[:12]) {
+		t.Fatalf("checkout created while lock held: %q", list)
+	}
+	if err := unix.Flock(int(lockFile.Fd()), unix.LOCK_UN); err != nil {
+		t.Fatal(err)
+	}
+	_ = lockFile.Close()
+	if err := <-done; err != nil {
+		t.Fatal(err)
+	}
+	entries, err := LoadManagedWorktrees(common)
+	if err != nil || len(entries) != 2 {
+		t.Fatalf("registry = %+v, %v; want pre-existing + new entry", entries, err)
+	}
+}
+
+func TestExecuteDispatchMalformedRegistryCreatesNothing(t *testing.T) {
+	repo, sha := cmuxExecTestRepo(t)
+	writeFakeCmux(t, 0, "ok", "")
+	common := resolveAgainst(repo, cmuxExecTestGit(t, repo, "rev-parse", "--git-common-dir"))
+	if err := os.WriteFile(filepath.Join(common, RegistryFilename), []byte("{not json"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ExecuteDispatch(PlanOptions{Repo: repo, HeadSHA: sha, ReviewerCmd: "opencode"}); err == nil {
+		t.Fatal("malformed registry dispatch succeeded, want error")
+	}
+	if list := cmuxExecTestGit(t, repo, "worktree", "list", "--porcelain"); strings.Contains(list, "review-"+sha[:12]) {
+		t.Fatalf("checkout created despite malformed registry: %q", list)
 	}
 }
 

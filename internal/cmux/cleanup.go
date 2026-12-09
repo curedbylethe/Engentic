@@ -29,6 +29,11 @@ func CleanupManagedWorktrees(repo, targetPath string, cleanupAll bool) (*Cleanup
 	if err != nil {
 		return nil, err
 	}
+	releaseLock, err := acquireRegistryLock(commonDir)
+	if err != nil {
+		return nil, err
+	}
+	defer releaseLock()
 	entries, err := LoadManagedWorktrees(commonDir)
 	if err != nil {
 		return nil, err

@@ -64,17 +64,24 @@ func ExecuteDispatch(opts PlanOptions) (*ExecuteResult, error) {
 		if wt == "" {
 			return nil, fmt.Errorf("Failed to create detached review worktree: empty worktree path")
 		}
-		if err := os.MkdirAll(filepath.Dir(wt), 0755); err != nil {
-			return nil, err
-		}
-		if _, stderr, code := runReviewCommand(plan.WorktreeCommand); code != 0 {
-			return nil, fmt.Errorf("Failed to create detached review worktree: %s", strings.TrimSpace(stderr))
-		}
-		createdWT = wt
-		entries, err := LoadManagedWorktrees(commonDir)
+		releaseLock, err := acquireRegistryLock(commonDir)
 		if err != nil {
 			return nil, err
 		}
+		entries, err := LoadManagedWorktrees(commonDir)
+		if err != nil {
+			releaseLock()
+			return nil, err
+		}
+		if err := os.MkdirAll(filepath.Dir(wt), 0755); err != nil {
+			releaseLock()
+			return nil, err
+		}
+		if _, stderr, code := runReviewCommand(plan.WorktreeCommand); code != 0 {
+			releaseLock()
+			return nil, fmt.Errorf("Failed to create detached review worktree: %s", strings.TrimSpace(stderr))
+		}
+		createdWT = wt
 		entries = append(entries, RegistryEntry{
 			Path:      resolvePath(wt),
 			HeadSHA:   fullSHA,
@@ -84,8 +91,11 @@ func ExecuteDispatch(opts PlanOptions) (*ExecuteResult, error) {
 			CreatedAt: time.Now().UTC().Format("2006-01-02T15:04:05Z"),
 		})
 		if err := SaveManagedWorktrees(commonDir, entries); err != nil {
+			_, _, _ = runReviewCommand([]string{"git", "-C", resolvePath(opts.Repo), "worktree", "remove", wt})
+			releaseLock()
 			return nil, err
 		}
+		releaseLock()
 		v, err := VerifyCheckoutIdentity(wt, commonDir, fullSHA)
 		if err != nil {
 			// Parity with the Python reference: a post-create verification
