@@ -1024,6 +1024,9 @@ func ApplyInstall(opts ApplyOptions) (*ApplyResult, error) {
 	}
 
 	// TOCTOU verification before backup/mutation.
+	if beforeTOCTOUCheckHook != nil {
+		beforeTOCTOUCheckHook()
+	}
 	for _, item := range stagedWrites {
 		if err := verifyUnchangedBeforeWrite(item.target, item.existed, item.expectedBeforeSHA); err != nil {
 			return nil, err
@@ -1065,7 +1068,7 @@ func ApplyInstall(opts ApplyOptions) (*ApplyResult, error) {
 		if err != nil {
 			return nil, err
 		}
-		ownSHA, err := sha256File(ownPath)
+		ownSHA, err := sha256File(ownBak)
 		if err != nil {
 			return nil, err
 		}
@@ -1099,9 +1102,12 @@ func ApplyInstall(opts ApplyOptions) (*ApplyResult, error) {
 			if err != nil {
 				return nil, err
 			}
-			beforeSHA, err := sha256File(item.target)
+			beforeSHA, err := sha256File(backupFile)
 			if err != nil {
 				return nil, err
+			}
+			if item.expectedBeforeSHA != nil && beforeSHA != *item.expectedBeforeSHA {
+				return nil, fmt.Errorf("Target changed between planning and mutation: %s", item.target)
 			}
 			uMode := unixModeFromFS(origMode)
 			rec.BackupFile = backupFile
@@ -1781,7 +1787,7 @@ func ApplyUninstall(home, backupRoot string, only []string, ownershipPath string
 		if err != nil {
 			return nil, err
 		}
-		ownSHA, err := sha256File(ownPath)
+		ownSHA, err := sha256File(ownBak)
 		if err != nil {
 			return nil, err
 		}
@@ -1806,9 +1812,12 @@ func ApplyUninstall(home, backupRoot string, only []string, ownershipPath string
 		if err != nil {
 			return nil, err
 		}
-		beforeSHA, err := sha256File(act.Target)
+		beforeSHA, err := sha256File(backupFile)
 		if err != nil {
 			return nil, err
+		}
+		if act.BeforeSHA256 != "" && beforeSHA != act.BeforeSHA256 {
+			return nil, fmt.Errorf("Target changed between planning and mutation: %s", act.Target)
 		}
 		uMode := unixModeFromFS(origMode)
 		manifest.Files = append(manifest.Files, BackupFileRecord{
@@ -2028,7 +2037,11 @@ func Rollback(backupRoot, timestamp string, force, recoverMode bool) (*RollbackR
 			if err != nil {
 				return nil, err
 			}
-			var other BackupManifest
+			var other struct {
+				Timestamp string `json:"timestamp"`
+				Home      string `json:"home"`
+				Status    string `json:"status"`
+			}
 			if err := json.Unmarshal(otherBytes, &other); err != nil {
 				return nil, err
 			}
