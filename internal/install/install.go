@@ -1431,6 +1431,32 @@ func ApplyInstall(opts ApplyOptions) (*ApplyResult, error) {
 			}
 		}
 
+		// 0b. Create the release selector symlink (current) before any link, including
+		// migration targets, points through it.
+		for _, ref := range createRefs {
+			if ref.sym.Kind != "release" {
+				continue
+			}
+			srec := &manifest.Symlinks[ref.idx]
+			if err := os.MkdirAll(filepath.Dir(ref.sym.Path), 0o755); err != nil {
+				return err
+			}
+			if err := createSymlink(ref.sym.LinkTarget, ref.sym.Path); err != nil {
+				return err
+			}
+			srec.Applied = true
+			if err := writeBackupManifest(manifestPath, manifest); err != nil {
+				return err
+			}
+			ltCopy := ref.sym.LinkTarget
+			ownership.ManagedSymlinks[ref.sym.Path] = ManagedSymlinkMeta{
+				Harness:    ref.sym.Harness,
+				Kind:       ref.sym.Kind,
+				LinkTarget: &ltCopy,
+			}
+			createdCount++
+		}
+
 		for _, mref := range migrationRefs {
 			p := mref.desired.Path
 			if err := checkMigrationAncestors(p, opts.Home); err != nil {
@@ -1509,32 +1535,7 @@ func ApplyInstall(opts ApplyOptions) (*ApplyResult, error) {
 			}
 		}
 
-		// 2a. Create new release selector symlink (current) before updating links that point through it.
-		for _, ref := range createRefs {
-			if ref.sym.Kind != "release" {
-				continue
-			}
-			srec := &manifest.Symlinks[ref.idx]
-			if err := os.MkdirAll(filepath.Dir(ref.sym.Path), 0o755); err != nil {
-				return err
-			}
-			if err := createSymlink(ref.sym.LinkTarget, ref.sym.Path); err != nil {
-				return err
-			}
-			srec.Applied = true
-			if err := writeBackupManifest(manifestPath, manifest); err != nil {
-				return err
-			}
-			ltCopy := ref.sym.LinkTarget
-			ownership.ManagedSymlinks[ref.sym.Path] = ManagedSymlinkMeta{
-				Harness:    ref.sym.Harness,
-				Kind:       ref.sym.Kind,
-				LinkTarget: &ltCopy,
-			}
-			createdCount++
-		}
-
-		// 2b. Update owned symlinks atomically
+		// 2. Update owned symlinks atomically
 		for _, ref := range updateRefs {
 			srec := &manifest.Symlinks[ref.idx]
 			lt, err := os.Readlink(ref.sym.Path)
@@ -2202,7 +2203,18 @@ func ApplyUninstall(home, backupRoot string, only []string, ownershipPath string
 	}
 
 	removedReleases := 0
+	assetsRoot := filepath.Join(home, ".agents", "agent-kit")
+	releasesDir := filepath.Join(assetsRoot, "releases")
+	unsafeReleaseParent := isSymlink(assetsRoot) || isSymlink(releasesDir)
+	skippedReleases := plan.SkippedReleases
 	for _, relDir := range plan.RemoveReleases {
+		if unsafeReleaseParent || filepath.Dir(relDir) != releasesDir {
+			skippedReleases = append(skippedReleases, SkippedSymlink{
+				Path:   relDir,
+				Reason: "release parent became a symlink or moved outside the release store",
+			})
+			continue
+		}
 		if isRealDir(relDir) && !isSymlink(relDir) {
 			if err := os.RemoveAll(relDir); err != nil {
 				return nil, err
@@ -2220,8 +2232,6 @@ func ApplyUninstall(home, backupRoot string, only []string, ownershipPath string
 			ownership.ReleaseVersion = ""
 			ownership.ReleaseDigest = ""
 		}
-		assetsRoot := filepath.Join(home, ".agents", "agent-kit")
-		releasesDir := filepath.Join(assetsRoot, "releases")
 		if isRealDir(releasesDir) && !isSymlink(releasesDir) {
 			_ = os.Remove(releasesDir)
 		}
@@ -2249,7 +2259,7 @@ func ApplyUninstall(home, backupRoot string, only []string, ownershipPath string
 		RemovedSymlinks: removedSymlinks,
 		RemovedReleases: removedReleases,
 		SkippedSymlinks: plan.SkippedSymlinks,
-		SkippedReleases: plan.SkippedReleases,
+		SkippedReleases: skippedReleases,
 	}, nil
 }
 

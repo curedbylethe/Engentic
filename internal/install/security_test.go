@@ -359,10 +359,14 @@ func TestMidApplyFailureAndCrashBeforeAppliedFlagRollsBackCleanly(t *testing.T) 
 		_ = os.WriteFile(p, []byte(text), 0o644)
 	}
 
-	writes := 0
 	writeManifestHook = func(path string, manifest *BackupManifest) error {
-		writes++
-		if writes == 2 {
+		appliedFiles := 0
+		for _, f := range manifest.Files {
+			if f.Applied {
+				appliedFiles++
+			}
+		}
+		if appliedFiles == 1 {
 			return errors.New("simulated crash right after first atomic write")
 		}
 		return writeBackupManifestDirect(path, manifest)
