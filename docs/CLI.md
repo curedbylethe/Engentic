@@ -141,7 +141,13 @@ prints that line unchanged.
 dry-run behavior belongs to `scripts/install.py`, not
 to the CLI. Every delegated script parses and validates its own arguments; the
 CLI adds no second interpretation of those flags.
-The unreleased Go binary runs `install`, `uninstall`, `rollback`, `doctor`, and `--migrate` directly with the same dry-run default, review tokens, private backups, byte preservation, and rollback compatibility; it refuses to mutate manifests with a newer schema version while allowing read-only inspection (`--dry-run` and `doctor`).
+The unreleased Go binary runs `install`, `uninstall`, `rollback`, `doctor`, and `--migrate` directly without requiring a source checkout or Python:
+- `install --apply` writes an immutable release directory under `$HOME/.agents/agent-kit/releases/<version>-<digest12>/` (with `RELEASE.json`) through a temporary directory and a no-replace rename, and refuses an existing release whose digest differs.
+- A `current` symlink selects the active release (`releases/<id>`). Owned `contracts`, `rules`, `schemas`, and `hooks` links plus harness skill links point through `current`, so upgrades only swap `current`. `--link-bin` is refused by the standalone binary, and the resolved executable path is never stored in configuration.
+- Applying over a v0.3.1 or v0.3.2 Python install converts owned links to store targets, removes the owned `scripts` link, removes `$HOME/.local/bin/agent-kit` only when the manifest records it as owned and its current target matches the recorded target (leaving unowned or drifted launchers untouched and reported), and writes ownership manifest version 2. Every change rolls back with the returned timestamp.
+- `doctor` reports a materialized release older than or different from the binary, a managed rule block that is stale (out of date with the binary) vs edited after apply (distinct warnings, both naming `agent-kit install --apply`), an up-to-date block as `PASS`, a stale skill set, `PATH` resolving `agent-kit` to a different executable, and agent-kit hook commands outside `$HOME/.agents/agent-kit/hooks/`.
+- `uninstall` removes owned release directories and `current` along with the other owned entries (preserving unrelated files, with rollback support).
+- Mutating commands refuse ownership manifests newer than schema version 2 while read-only inspection (`--dry-run` and `doctor`) still works.
 
 `validate` forwards six operations verbatim: `lint-upstream`, `check-plan`,
 `check-skills`, `validate-artifact`, `resolve-plan`, and `migrate-plans`.

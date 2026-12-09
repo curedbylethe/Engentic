@@ -65,7 +65,7 @@ python3 evals/runner.py --all --verify-fixtures
 
 The unreleased Go CLI scaffold embeds the repository version and runtime assets.
 See the [CLI parity checks](CONTRIBUTING.md#cli-parity) to run tests against the Go binary and capture Python baselines.
-The Go binary runs `agent-kit init`, `validate`, `hook one-way-door`, `install`, `uninstall`, `rollback`, and `doctor` directly. Current installations use the Python CLI.
+The Go binary runs `agent-kit init`, `validate`, `hook one-way-door`, `install`, `uninstall`, `rollback`, and `doctor` directly. `agent-kit install --apply` in the Go binary materializes embedded assets into an immutable store under `~/.agents/agent-kit/releases/<version>-<digest12>/` selected by a `current` symlink, migrates v0.3.x Python installations to manifest version 2 (removing owned `scripts` and verified owned `$HOME/.local/bin/agent-kit` launcher links with rollback), and removes the store on `uninstall`. `agent-kit doctor` reports stale materialized releases, stale or hand-edited managed rule blocks, stale skill sets, `PATH` shadowing, and hook commands pointing outside `$HOME/.agents/agent-kit/hooks/`. Current installations use the Python CLI.
 
 Plan validation can also resolve the repository paths a plan's stage files cite:
 `python3 scripts/validate-workflow.py check-plan <plan-dir> --repo-root .` is

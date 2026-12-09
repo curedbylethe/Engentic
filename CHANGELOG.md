@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### Added
+- Materialize embedded assets from the unreleased Go binary into an immutable release store (`$HOME/.agents/agent-kit/releases/<version>-<digest12>/`) selected by a `current` symlink, migrate v0.3.x Python installations to manifest version 2 (converting owned links, removing owned `scripts` and verified owned `$HOME/.local/bin/agent-kit` launcher links with full rollback), clean up owned store releases on `uninstall` with rollback, and extend `doctor` to report stale releases, stale vs hand-edited rule blocks, stale skill sets, `PATH` shadowing, and hook commands outside `$HOME/.agents/agent-kit/hooks/`.
 - Run `agent-kit install`, `uninstall`, `rollback`, `doctor`, and `--migrate` directly in the unreleased Go CLI with Python-compatible backups, review tokens, byte preservation, and newer-manifest mutation guards (while read-only commands still work).
 - Add `agent-kit session` to the unreleased Go CLI for offline JSONL extraction and SHA-256 approval. The Go command preserves Python manifest compatibility. In-staging extraction requires Git to ignore both the digest and its approval sidecar.
 - Run `agent-kit init` directly in the unreleased Go CLI. Discovery, prepare, and create-only apply share reviewed proposals with the Python CLI.
