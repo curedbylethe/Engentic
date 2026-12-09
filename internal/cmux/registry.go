@@ -31,7 +31,9 @@ func registryPath(commonDir string) string {
 }
 
 // LoadManagedWorktrees returns the registry entries, or an empty list when the
-// file is missing or does not hold a JSON list.
+// file is missing or does not hold a JSON list. Accepted divergence: the
+// round-trip is a fixed six-key schema, so unknown keys are dropped and a
+// non-object entry fails the load, where Python tolerates them.
 func LoadManagedWorktrees(commonDir string) ([]RegistryEntry, error) {
 	data, err := os.ReadFile(registryPath(commonDir))
 	if err != nil {

@@ -48,7 +48,9 @@ func cleanedOrNil(s string) *string {
 	return nil
 }
 
-// splitCommand splits reviewer_cmd with POSIX shell words.
+// splitCommand splits reviewer_cmd with POSIX shell words. Accepted
+// divergence: this approximates shlex.split and may differ on contrived
+// quoting, which reviewer launch commands do not use.
 func splitCommand(s string) ([]string, error) {
 	var tokens []string
 	var cur strings.Builder

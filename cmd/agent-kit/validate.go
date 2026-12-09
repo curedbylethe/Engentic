@@ -187,6 +187,8 @@ func parseCommandFlags(flags *flag.FlagSet, args []string, required int, session
 		arg := args[0]
 		args = args[1:]
 		if arg == "--" {
+			// Accepted divergence: a lone "--" is rejected by this shared
+			// parser where argparse accepts it as a separator.
 			if required == 0 {
 				return nil, errors.New("unexpected argument --")
 			}

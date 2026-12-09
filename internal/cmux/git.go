@@ -53,6 +53,8 @@ func resolvePath(p string) string {
 	if resolved, err := filepath.EvalSymlinks(abs); err == nil {
 		return resolved
 	}
+	// Accepted divergence: a broken symlink resolves via its parent chain,
+	// unlike pathlib.resolve() which keeps the leaf link itself.
 	// Mirror pathlib resolve(strict=False): resolve the existing parent
 	// chain (e.g. the /var -> /private/var symlink) and rejoin the rest.
 	parent := filepath.Dir(abs)

@@ -88,6 +88,8 @@ func ExecuteDispatch(opts PlanOptions) (*ExecuteResult, error) {
 		}
 		v, err := VerifyCheckoutIdentity(wt, commonDir, fullSHA)
 		if err != nil {
+			// Parity with the Python reference: a post-create verification
+			// failure leaves the worktree and registry entry behind.
 			return nil, err
 		}
 		verified = &v

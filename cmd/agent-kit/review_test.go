@@ -161,6 +161,21 @@ func TestReviewDispatchExecute(t *testing.T) {
 	if status != 1 || !strings.Contains(stderr, "ERROR: cmux dispatch failed (exit 1): boom") {
 		t.Fatalf("failing cmux = %d %q, want 1 + rollback message", status, stderr)
 	}
+	common := reviewTestGit(t, repo, "rev-parse", "--git-common-dir")
+	regData, err := os.ReadFile(filepath.Join(repo, common, "agent-kit-review-worktrees.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var regEntries []map[string]any
+	if err := json.Unmarshal(regData, &regEntries); err != nil {
+		t.Fatal(err)
+	}
+	if len(regEntries) != 1 || regEntries[0]["path"] != wt {
+		t.Fatalf("registry after rollback = %v, want exactly the first worktree", regEntries)
+	}
+	if _, err := os.Stat(wt); err != nil {
+		t.Fatalf("registered worktree missing after rollback: %v", err)
+	}
 	var stdoutBuf bytes.Buffer
 	if status := runReview([]string{"dispatch", "--repo", repo, "--cleanup-all"}, &stdoutBuf, &bytes.Buffer{}); status != 0 {
 		t.Fatalf("cleanup-all after rollback = %d, want 0 (only the first worktree remains)", status)
@@ -249,4 +264,36 @@ func TestReviewDispatchEmptyCleanupWorktreeRefuses(t *testing.T) {
 		t.Fatalf("registered worktree removed: %v", err)
 	}
 	reviewTestGit(t, repo, "worktree", "remove", "--force", wt)
+}
+
+func TestReviewDispatchEmptyOptionalValuesRefused(t *testing.T) {
+	repo, sha := reviewTestRepo(t)
+	for _, extra := range [][]string{
+		{"--branch", ""},
+		{"--handoff", ""},
+		{"--target-surface", "s1", "--surface-cwd", ""},
+		{"--worktree-root", ""},
+	} {
+		args := append([]string{"dispatch", "--repo", repo, "--head-sha", sha}, extra...)
+		status, _, stderr := runReviewCmd(t, args...)
+		if status != 1 || !strings.HasPrefix(stderr, "ERROR:") {
+			t.Errorf("dispatch %q = %d %q, want 1 + ERROR:", extra, status, stderr)
+		}
+	}
+}
+
+func TestReviewDispatchHandoffPathNormalized(t *testing.T) {
+	repo, sha := reviewTestRepo(t)
+	status, stdout, stderr := runReviewCmd(t, "dispatch", "--repo", repo, "--head-sha", sha, "--handoff", "./HANDOFF.md")
+	if status != 0 {
+		t.Fatalf("status = %d, stderr = %q", status, stderr)
+	}
+	var doc map[string]any
+	if err := json.Unmarshal([]byte(stdout), &doc); err != nil {
+		t.Fatal(err)
+	}
+	msg, _ := doc["handoff_message"].(string)
+	if !strings.Contains(msg, "Current handoff context: HANDOFF.md") || strings.Contains(msg, "./HANDOFF.md") {
+		t.Fatalf("handoff_message = %q, want normalized HANDOFF.md", msg)
+	}
 }

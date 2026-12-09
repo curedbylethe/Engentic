@@ -6,6 +6,8 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"path/filepath"
+	"strings"
 
 	"github.com/curedbylethe/agent-kit/internal/cmux"
 )
@@ -59,6 +61,8 @@ func runReview(args []string, stdout, stderr io.Writer) int {
 
 	encode := func(v any) int {
 		encoder := json.NewEncoder(stdout)
+		// Accepted divergence: Go emits non-ASCII as UTF-8 where Python
+		// escapes \uXXXX; both decode identically.
 		encoder.SetEscapeHTML(false)
 		encoder.SetIndent("", "  ")
 		if err := encoder.Encode(v); err != nil {
@@ -97,8 +101,25 @@ func runReview(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintln(stderr, "agent-kit review dispatch: --head-sha is required unless --cleanup-worktree or --cleanup-all is specified")
 		return 2
 	}
+	// An explicitly supplied empty path or branch is a refusal, not an
+	// absent value: pathlib would resolve "" to the current directory.
+	for _, refused := range []struct{ name, value string }{
+		{"branch", *branch},
+		{"handoff", *handoff},
+		{"surface-cwd", *surfaceCwd},
+		{"worktree-root", *worktreeRoot},
+	} {
+		if present[refused.name] && strings.TrimSpace(refused.value) == "" {
+			fmt.Fprintf(stderr, "ERROR: %s must be a non-empty string when specified\n", refused.name)
+			return 1
+		}
+	}
+	handoffText := *handoff
+	if handoffText != "" {
+		handoffText = filepath.Clean(handoffText)
+	}
 	opts := cmux.PlanOptions{
-		Repo: *repo, HeadSHA: *headSHA, Handoff: *handoff, ReviewerCmd: *reviewerCmd,
+		Repo: *repo, HeadSHA: *headSHA, Handoff: handoffText, ReviewerCmd: *reviewerCmd,
 		TargetSurface: *targetSurface, SurfaceCwd: *surfaceCwd, WorktreeRoot: *worktreeRoot,
 		Issue: *issue, PR: *pr, Branch: *branch,
 	}
