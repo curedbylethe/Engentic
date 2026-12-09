@@ -65,7 +65,7 @@ python3 evals/runner.py --all --verify-fixtures
 
 The unreleased Go CLI scaffold embeds the repository version and runtime assets.
 See the [CLI parity checks](CONTRIBUTING.md#cli-parity) to run tests against the Go binary and capture Python baselines.
-The Go binary runs `agent-kit init`, `validate`, `hook one-way-door`, `install`, `uninstall`, `rollback`, and `doctor` directly. Current installations use the Python CLI.
+The Go binary runs `agent-kit init`, `validate`, `hook one-way-door`, `install`, `uninstall`, `rollback`, `doctor`, `audit`, and `audit env` directly. Current installations use the Python CLI.
 
 Plan validation can also resolve the repository paths a plan's stage files cite:
 `python3 scripts/validate-workflow.py check-plan <plan-dir> --repo-root .` is
@@ -162,11 +162,13 @@ to restore the originals and prior ownership. If apply reports
 contain staged originals that could not be cleaned up safely. After an interrupted
 migration, use the backup timestamp with `--rollback` to recover.
 
-Inspect local harness configuration read-only without changing any files:
+Inspect local harness configuration with the read-only Python audit:
 
 ```sh
 python3 scripts/audit-harness.py
 ```
+
+The unreleased Go binary also runs [both read-only audit commands](docs/CLI.md#read-only-audits-audit).
 
 ### CLI
 
