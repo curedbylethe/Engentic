@@ -38,11 +38,6 @@ Third-party material incorporated or adapted in this repository **retains its or
 - **Copyright:** Copyright (c) 2026 Emil Kowalski
 - **License:** [MIT License](../LICENSES/MIT-Emil-Kowalski.txt) (`LICENSE` upstream).
 
-## Linked Go dependencies
-
-- [BurntSushi/toml v1.5.0](https://github.com/BurntSushi/toml/tree/v1.5.0) decodes
-  TOML manifests for the native initializer. [MIT license](../LICENSES/MIT-TOML.txt).
-
 ## External References & Optional CLI Integrations (Not Vendored)
 
 The following projects are referenced externally or invoked read-only via CLI when installed by the user. None of their source code is vendored in `agent-kit`, so no redistribution obligations are introduced by referencing them:
@@ -61,6 +56,8 @@ The following projects are referenced externally or invoked read-only via CLI wh
 
 ## Go Module Dependencies
 
+- [BurntSushi/toml v1.5.0](https://github.com/BurntSushi/toml/tree/v1.5.0) decodes
+  TOML manifests for the native initializer. [MIT license](../LICENSES/MIT-TOML.txt).
 - [golang.org/x/sys](https://pkg.go.dev/golang.org/x/sys) provides the macOS and
   Linux system calls for exclusive renames and private filesystem operations.
   The module is distributed under its
