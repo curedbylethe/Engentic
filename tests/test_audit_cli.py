@@ -106,3 +106,34 @@ class TestAuditCLI(unittest.TestCase):
                             python_args=python_args,
                         )
             self.assertEqual(snapshot(repo), before)
+
+    def test_harness_keeps_parent_segment_after_symlink(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = pathlib.Path(temp)
+            home = root / "home"
+            (home / "inside").mkdir(parents=True)
+            (root / "link").symlink_to(home / "inside")
+            (home / ".codex").mkdir()
+            (home / ".codex" / "config.toml").write_text(
+                '[mcp_servers.tool]\ncommand = "/tmp/Downloads/tool"\n'
+            )
+            self.assert_audit_matches(
+                ("audit", "--home", str(root / "link" / "..")),
+                json_output=True,
+                status=1,
+            )
+
+    def test_environment_finds_system_git_when_path_is_unset(self):
+        with tempfile.TemporaryDirectory() as temp:
+            repo = pathlib.Path(temp).resolve()
+            subprocess.run(["git", "init", "-q", str(repo)], check=True)
+            env = dict(os.environ)
+            env.pop("PATH", None)
+            self.assert_audit_matches(
+                ("audit", "env"),
+                json_output=True,
+                cwd=repo,
+                env=env,
+                python_command=(sys.executable, str(REPO / "scripts" / "audit-agent-env.py")),
+                python_args=["--json"],
+            )

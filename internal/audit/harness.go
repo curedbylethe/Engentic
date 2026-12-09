@@ -38,7 +38,15 @@ type HarnessFinding struct {
 	Detail   string `json:"detail"`
 }
 
+// Preserve parent segments for filesystem resolution after a symlink.
+func harnessPath(base, name string) string {
+	return strings.TrimRight(base, string(filepath.Separator)) + string(filepath.Separator) + name
+}
+
 func Harness(home string) (HarnessReport, error) {
+	if home == "" {
+		home = "."
+	}
 	report := HarnessReport{Note: harnessNote}
 	for _, spec := range []struct {
 		name, root, instruction, sizeWarning string
@@ -52,9 +60,9 @@ func Harness(home string) (HarnessReport, error) {
 		{"codex", ".codex", "AGENTS.md", "Codex AGENTS.md is %d bytes (>6000B).", auditCodex},
 		{"opencode", ".config/opencode", "AGENTS.md", "OpenCode AGENTS.md is %d bytes (>6000B).", auditOpenCode},
 	} {
-		root := filepath.Join(home, spec.root)
+		root := harnessPath(home, spec.root)
 		result := HarnessResult{Harness: spec.name, Findings: []HarnessFinding{}}
-		instructions, err := statHarnessPath(filepath.Join(root, spec.instruction))
+		instructions, err := statHarnessPath(harnessPath(root, spec.instruction))
 		if err != nil {
 			return HarnessReport{}, err
 		}
@@ -110,7 +118,7 @@ func (r *HarnessResult) add(severity, kind, check, detail string) {
 }
 
 func auditClaude(root string, result *HarnessResult) error {
-	broken, err := scanBrokenSymlinks(filepath.Join(root, "skills"))
+	broken, err := scanBrokenSymlinks(harnessPath(root, "skills"))
 	if err != nil {
 		return err
 	}
@@ -118,7 +126,7 @@ func auditClaude(root string, result *HarnessResult) error {
 		result.add("FAIL", "static", "broken-symlinks", "Broken skill symlinks in .claude/skills: "+strings.Join(broken, ", "))
 	}
 
-	path := filepath.Join(root, "settings.json")
+	path := harnessPath(root, "settings.json")
 	settings, err := readHarnessJSON(path)
 	if err != nil {
 		return err
@@ -153,7 +161,7 @@ func auditClaude(root string, result *HarnessResult) error {
 }
 
 func auditCodex(root string, result *HarnessResult) error {
-	path := filepath.Join(root, "config.toml")
+	path := harnessPath(root, "config.toml")
 	raw, err := readHarnessConfig(path)
 	if err != nil {
 		return err
@@ -200,7 +208,7 @@ func auditCodex(root string, result *HarnessResult) error {
 			"Custom model_provider configured; measure actual Responses API cached_tokens ratio at runtime.")
 	}
 
-	path = filepath.Join(root, "hooks.json")
+	path = harnessPath(root, "hooks.json")
 	configuredHooks, err := readHarnessJSON(path)
 	if err != nil {
 		return err
@@ -221,7 +229,7 @@ func hasDownloadsPath(value any) bool {
 }
 
 func auditOpenCode(root string, result *HarnessResult) error {
-	config, err := readHarnessJSON(filepath.Join(root, "opencode.jsonc"))
+	config, err := readHarnessJSON(harnessPath(root, "opencode.jsonc"))
 	if err != nil {
 		return err
 	}
@@ -276,7 +284,7 @@ func scanBrokenSymlinks(path string) ([]string, error) {
 		if entry.Type()&fs.ModeSymlink == 0 {
 			continue
 		}
-		target, err := statHarnessPath(filepath.Join(path, entry.Name()))
+		target, err := statHarnessPath(harnessPath(path, entry.Name()))
 		if err != nil {
 			return nil, err
 		}

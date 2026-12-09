@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"syscall"
 	"unicode/utf8"
@@ -78,7 +79,7 @@ func Environment(repos []string) (EnvReport, error) {
 }
 
 func queryWok() (WokStatus, error) {
-	path, err := exec.LookPath("wok")
+	path, err := auditLookPath("wok")
 	if errors.Is(err, exec.ErrNotFound) {
 		return WokStatus{Status: "wok binary not found on PATH"}, nil
 	}
@@ -132,7 +133,11 @@ func scanEnvRepo(repo string) (EnvRepo, error) {
 		return entry, err
 	}
 
-	stdout, _, ok, err := envCommand("git", "-C", repo, "worktree", "list", "--porcelain")
+	git, err := auditLookPath("git")
+	if err != nil {
+		return entry, err
+	}
+	stdout, _, ok, err := envCommand(git, "-C", repo, "worktree", "list", "--porcelain")
 	if err != nil {
 		return entry, err
 	}
@@ -228,6 +233,23 @@ func resolveEnvRepo(path string) (string, error) {
 		parts = append(strings.Split(target, separator), parts...)
 	}
 	return repo, nil
+}
+
+func auditLookPath(name string) (string, error) {
+	if _, set := os.LookupEnv("PATH"); set {
+		return exec.LookPath(name)
+	}
+	// Match the Python reference's POSIX default search when PATH is absent.
+	dirs := []string{"/bin", "/usr/bin"}
+	if runtime.GOOS == "darwin" {
+		dirs = []string{"/usr/bin", "/bin", "/usr/sbin", "/sbin"}
+	}
+	for _, dir := range dirs {
+		if path, err := exec.LookPath(filepath.Join(dir, name)); err == nil {
+			return path, nil
+		}
+	}
+	return "", &exec.Error{Name: name, Err: exec.ErrNotFound}
 }
 
 func envCommand(path string, args ...string) (stdout, stderr string, ok bool, err error) {
