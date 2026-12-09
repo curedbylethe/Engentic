@@ -23,9 +23,9 @@ type reviewExecutedDoc struct {
 	*cmux.ExecuteResult
 }
 
-// normalizeHandoffPath matches Python str(pathlib.Path(...)): drop redundant
+// normalizePathOperand matches Python str(pathlib.Path(...)): drop redundant
 // separators and "." components and any trailing slash, but keep ".." parts.
-func normalizeHandoffPath(p string) string {
+func normalizePathOperand(p string) string {
 	absolute := strings.HasPrefix(p, "/")
 	var parts []string
 	for _, comp := range strings.Split(p, "/") {
@@ -138,7 +138,7 @@ func runReview(args []string, stdout, stderr io.Writer) int {
 	}
 	handoffText := *handoff
 	if handoffText != "" {
-		handoffText = normalizeHandoffPath(handoffText)
+		handoffText = normalizePathOperand(handoffText)
 	}
 	opts := cmux.PlanOptions{
 		Repo: *repo, HeadSHA: *headSHA, Handoff: handoffText, ReviewerCmd: *reviewerCmd,

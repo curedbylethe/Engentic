@@ -51,8 +51,8 @@ func runRepoMap(args []string, stdout, stderr io.Writer) int {
 		return 2
 	}
 	flags.Visit(func(f *flag.Flag) {
-		if f.Name == "output" && *output == "" {
-			*output = "."
+		if f.Name == "output" {
+			*output = normalizePathOperand(*output)
 		}
 	})
 
