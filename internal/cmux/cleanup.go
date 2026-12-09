@@ -37,7 +37,7 @@ func CleanupManagedWorktrees(repo, targetPath string, cleanupAll bool) (*Cleanup
 		if e.Path == "" {
 			continue
 		}
-		key := resolvePath(e.Path)
+		key := e.Path
 		if _, ok := managed[key]; !ok {
 			order = append(order, key)
 		}
@@ -46,11 +46,14 @@ func CleanupManagedWorktrees(repo, targetPath string, cleanupAll bool) (*Cleanup
 
 	var candidates []string
 	if targetPath != "" {
-		resolved := resolvePath(targetPath)
-		if _, ok := managed[resolved]; !ok {
+		cand := targetPath
+		if _, ok := managed[cand]; !ok {
+			cand = resolvePath(targetPath)
+		}
+		if _, ok := managed[cand]; !ok {
 			return nil, fmt.Errorf("Refusing cleanup: %s is not a registered managed review worktree", targetPath)
 		}
-		candidates = []string{resolved}
+		candidates = []string{cand}
 	} else {
 		candidates = append([]string{}, order...)
 		sort.Strings(candidates)
@@ -65,6 +68,11 @@ func CleanupManagedWorktrees(repo, targetPath string, cleanupAll bool) (*Cleanup
 	for _, key := range order {
 		entry := managed[key]
 		if !inCandidates[key] {
+			remainingEntries = append(remainingEntries, entry)
+			continue
+		}
+		if resolvePath(key) != key {
+			res.SkippedDirty = append(res.SkippedDirty, key)
 			remainingEntries = append(remainingEntries, entry)
 			continue
 		}

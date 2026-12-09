@@ -26,6 +26,29 @@ func cmuxCleanupManaged(t *testing.T, repo string) string {
 	return wt
 }
 
+func TestCleanupSymlinkSwapSkipsAndRetains(t *testing.T) {
+	repo, _ := cmuxExecTestRepo(t)
+	wt := cmuxCleanupManaged(t, repo)
+	cmuxExecTestGit(t, repo, "worktree", "remove", wt)
+	other := filepath.Join(repo, ".worktrees", "other-live")
+	cmuxExecTestGit(t, repo, "worktree", "add", "--detach", other, "HEAD")
+	other = resolvePath(other)
+	link := filepath.Join(repo, ".worktrees", "review-managed")
+	if err := os.Symlink(other, link); err != nil {
+		t.Fatal(err)
+	}
+	res, err := CleanupManagedWorktrees(repo, "", true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(res.SkippedDirty) != 1 || res.SkippedDirty[0] != wt || len(res.Remaining) != 1 || res.Remaining[0] != wt || len(res.Removed) != 0 {
+		t.Fatalf("result = %+v, want skipped+retained %q", res, wt)
+	}
+	if _, err := os.Stat(other); err != nil {
+		t.Fatalf("target worktree removed: %v", err)
+	}
+}
+
 func TestCleanupRefusesUnregistered(t *testing.T) {
 	repo, _ := cmuxExecTestRepo(t)
 	stranger := filepath.Join(t.TempDir(), "stranger")
