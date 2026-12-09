@@ -286,7 +286,7 @@ func parseExactInstallerFlags(flags *flag.FlagSet, args []string, allowedPos int
 				return nil, fmt.Errorf("option --%s does not take a value", option.Name)
 			}
 		} else if !attached {
-			if len(args) == 0 {
+			if len(args) == 0 || args[0] == "--" || commandOptionToken(flags, args[0]) {
 				return nil, fmt.Errorf("option --%s requires a value", option.Name)
 			}
 			options = append(options, args[0])
