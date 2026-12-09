@@ -692,3 +692,44 @@ func TestPlanMigrateEmitsEmptyMigrationsListOnCleanHome(t *testing.T) {
 		t.Fatalf("plain PlanInstall should omit migrations key: %s", plainRaw)
 	}
 }
+
+func TestTrailingSlashOnHomePreservesRollbackOrder(t *testing.T) {
+	repo := makeSyntheticRepo(t)
+	home := t.TempDir()
+	backups := filepath.Join(home, ".agents", "backups")
+
+	r1, err := ApplyInstall(ApplyOptions{
+		PlanOptions: PlanOptions{Home: home + "/", RepoRoot: repo, Only: []string{"claude-code"}},
+		BackupRoot:  backups + "/",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	r2, err := ApplyInstall(ApplyOptions{
+		PlanOptions: PlanOptions{Home: home, RepoRoot: repo, Only: []string{"codex"}},
+		BackupRoot:  backups,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// Simulate an already-persisted manifest with a trailing slash in home.
+	raw, err := os.ReadFile(*r1.ManifestPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var man map[string]any
+	_ = json.Unmarshal(raw, &man)
+	if man["home"] != filepath.Clean(home) {
+		t.Fatalf("manifest recorded uncleaned home %q, want %q", man["home"], filepath.Clean(home))
+	}
+	man["home"] = home + "/"
+	patched, _ := json.Marshal(man)
+	if err := os.WriteFile(*r1.ManifestPath, patched, 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := Rollback(backups, *r1.Timestamp, false, false); err == nil || !strings.Contains(err.Error(), *r2.Timestamp) {
+		t.Fatalf("expected out-of-order rollback refusal naming %s, got %v", *r2.Timestamp, err)
+	}
+}

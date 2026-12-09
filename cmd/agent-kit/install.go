@@ -124,10 +124,17 @@ func runInstallerCommand(command string, args []string, stdout, stderr io.Writer
 
 	if *home == "" {
 		*home = "."
+	} else {
+		*home = filepath.Clean(*home)
 	}
 	bRoot := *backupRoot
 	if bRoot == "" {
 		bRoot = filepath.Join(*home, ".agents", "backups")
+	} else {
+		bRoot = filepath.Clean(bRoot)
+	}
+	if *ownershipFile != "" {
+		*ownershipFile = filepath.Clean(*ownershipFile)
 	}
 
 	if *migrate && (*rollback != "" || *doctor || *uninstall) {

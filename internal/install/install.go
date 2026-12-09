@@ -471,6 +471,10 @@ func PlanInstall(opts PlanOptions) (*InstallPlan, error) {
 }
 
 func planInstallInternal(opts PlanOptions, allowNewer bool) (*InstallPlan, error) {
+	opts.Home = filepath.Clean(opts.Home)
+	if opts.OwnershipPath != "" {
+		opts.OwnershipPath = filepath.Clean(opts.OwnershipPath)
+	}
 	harnesses, err := NormalizeHarnesses(opts.Only)
 	if err != nil {
 		return nil, err
@@ -790,14 +794,19 @@ type ApplyResult struct {
 }
 
 func ApplyInstall(opts ApplyOptions) (*ApplyResult, error) {
+	opts.Home = filepath.Clean(opts.Home)
 	ownPath := opts.OwnershipPath
 	if ownPath == "" {
 		ownPath = DefaultOwnershipPath(opts.Home)
+	} else {
+		ownPath = filepath.Clean(ownPath)
 	}
 	opts.OwnershipPath = ownPath
 	backupRoot := opts.BackupRoot
 	if backupRoot == "" {
 		backupRoot = filepath.Join(opts.Home, ".agents", "backups")
+	} else {
+		backupRoot = filepath.Clean(backupRoot)
 	}
 
 	var plan *InstallPlan
@@ -1511,6 +1520,7 @@ type UninstallPlan struct {
 }
 
 func planUninstallInternal(home string, only []string, ownershipPath string, fullDiff, allowNewer bool) (*UninstallPlan, error) {
+	home = filepath.Clean(home)
 	harnesses, err := NormalizeHarnesses(only)
 	if err != nil {
 		return nil, err
@@ -1518,6 +1528,8 @@ func planUninstallInternal(home string, only []string, ownershipPath string, ful
 	ownPath := ownershipPath
 	if ownPath == "" {
 		ownPath = DefaultOwnershipPath(home)
+	} else {
+		ownPath = filepath.Clean(ownPath)
 	}
 	ownership, err := LoadOwnershipManifest(ownPath, "", allowNewer)
 	if err != nil {
@@ -1701,12 +1713,17 @@ type UninstallResult struct {
 }
 
 func ApplyUninstall(home, backupRoot string, only []string, ownershipPath string) (*UninstallResult, error) {
+	home = filepath.Clean(home)
 	ownPath := ownershipPath
 	if ownPath == "" {
 		ownPath = DefaultOwnershipPath(home)
+	} else {
+		ownPath = filepath.Clean(ownPath)
 	}
 	if backupRoot == "" {
 		backupRoot = filepath.Join(home, ".agents", "backups")
+	} else {
+		backupRoot = filepath.Clean(backupRoot)
 	}
 
 	plan, err := planUninstallInternal(home, only, ownPath, false, false)
@@ -2018,7 +2035,7 @@ func Rollback(backupRoot, timestamp string, force, recoverMode bool) (*RollbackR
 			if other.Status == "rolled_back" {
 				continue
 			}
-			if targetHome != "" && other.Home != "" && other.Home != targetHome {
+			if targetHome != "" && other.Home != "" && filepath.Clean(other.Home) != filepath.Clean(targetHome) {
 				continue
 			}
 			otherTS := other.Timestamp
@@ -2398,6 +2415,10 @@ type DoctorReport struct {
 // RunDoctor validates installed rule blocks, managed symlinks, contract resolvability, and checkout health.
 // Read-only: allows newer ownership manifests.
 func RunDoctor(home, repoRoot string, only []string, ownershipPath string) (*DoctorReport, error) {
+	home = filepath.Clean(home)
+	if ownershipPath != "" {
+		ownershipPath = filepath.Clean(ownershipPath)
+	}
 	harnesses, err := NormalizeHarnesses(only)
 	if err != nil {
 		return nil, err
