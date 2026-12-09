@@ -4,7 +4,7 @@
 
 ## Installation store and developer wrapper
 
-`install.sh` is a minimal developer wrapper in a source checkout: when invoked (`./install.sh [args...]`), it builds a temporary Go binary using `go run` / `go build` from `./cmd/agent-kit` and forwards installer subcommand flags (`install`, `--dry-run`, `--apply`, `--doctor`, `--uninstall`, `--rollback`).
+`install.sh` is a minimal developer wrapper in a source checkout: when invoked (`./install.sh [args...]`), it builds a temporary Go binary using `go build` from `./cmd/agent-kit` and forwards installer flags (`--dry-run`, `--apply`, `--doctor`, `--uninstall`, `--rollback`).
 
 Install and sync keep user text and line endings outside managed rules blocks.
 The preview hashes the original file bytes, including CRLF. Uninstall removes

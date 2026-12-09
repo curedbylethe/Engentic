@@ -42,7 +42,7 @@ TMP_BIN="$(mktemp -d)"
 TMP_HOME="$(mktemp -d)"
 trap 'rm -rf "$TMP_BIN" "$TMP_HOME"' EXIT
 
-go build -ldflags="-s -w -X main.version=$(cat VERSION)" -trimpath \
+go build -ldflags="-s -w" -trimpath \
   -o "$TMP_BIN/agent-kit" ./cmd/agent-kit
 AGENT_KIT_BIN="$TMP_BIN/agent-kit" python3 -m unittest discover -s tests -v
 "$TMP_BIN/agent-kit" validate check-skills skills/
@@ -65,7 +65,7 @@ trap 'rm -rf "$GO_BUILD_DIR"' EXIT
 for target_os in darwin linux; do
   for target_arch in amd64 arm64; do
     CGO_ENABLED=0 GOOS="$target_os" GOARCH="$target_arch" go build -trimpath \
-      -ldflags="-s -w -X main.version=$(cat VERSION)" \
+      -ldflags="-s -w" \
       -o "$GO_BUILD_DIR/agent-kit-$target_os-$target_arch" ./cmd/agent-kit
   done
 done

@@ -372,7 +372,7 @@ The gate passed on the release-preparation tree: `7f7c96c` plus this pull reques
 
 ### Binary and release-store footprint
 
-Built from `./cmd/agent-kit` with `CGO_ENABLED=0` and `-ldflags="-s -w -X main.version=0.4.0" -trimpath`:
+Built from `./cmd/agent-kit` with `CGO_ENABLED=0` and `-ldflags="-s -w" -trimpath`:
 
 | Target | Built artifact size |
 | :--- | ---: |

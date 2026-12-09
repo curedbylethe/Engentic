@@ -17,11 +17,7 @@ func printFlagDefaults(w io.Writer, fs *flag.FlagSet) {
 			b.WriteByte(' ')
 			b.WriteString(name)
 		}
-		if b.Len() <= 4 {
-			b.WriteByte('\t')
-		} else {
-			b.WriteString("\n    \t")
-		}
+		b.WriteString("\n    \t")
 		b.WriteString(strings.ReplaceAll(usage, "\n", "\n    \t"))
 		if f.DefValue != "" && f.DefValue != "false" && f.DefValue != "0" {
 			if name == "string" {
