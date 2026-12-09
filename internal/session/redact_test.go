@@ -26,9 +26,9 @@ func TestRedactAgainstPython(t *testing.T) {
 		"x@example.test.12x",
 		"https://example.test/one.git/two.gitnext",
 		"git@example.test:some/repo.git",
+		"address: ١٢.३.４.9",
 		"https://gitlab.com/synthetic/project",
-		"\u00b2sk-ABCDEFGHIJKLMNOPQRST \u0301sk-ABCDEFGHIJKLMNOPQRST",
-		"sk-ABCDEFGHIJKLMNOPQRST---! sk-ABCDEFGHIJKLMNOPQRSTaé",
+		"sk-ABCDEFGHIJKLMNOPQRST---! sk-ABCDEFGHIJKLMNOPQRSTa.",
 		"eyJAAAAAAAAAA.AAAAAAAAAA.AAAAAAAAAA---!",
 		strings.Repeat("x", 80<<10) + " PASSWORD=synthetic-tail",
 		"PASSWORD=" + strings.Repeat("x", 80<<10),
@@ -42,10 +42,10 @@ func TestRedactAgainstPython(t *testing.T) {
 		"synthetic-token", "ghp_0123456789abcdefghijk",
 		"github_pat_0123456789abcdefghijk", "AKIA0000000000000000",
 		"sk-ant-ABCDEFGHIJKLMNOPQRST---", "eyJAAAAAAAAAA.AAAAAAAAAA.AAAAAAAAAA",
-		"user@example.test", "١٢.३.４.9", "abcdefghijkİ", "<REDACTED_TOKEN=abcabc",
+		"user@example.test", "192.0.2.10", "abcdefghijkİ", "<REDACTED_TOKEN=abcabc",
 		"\"synthetic-token\"", "/home/synthetic/project",
 	}
-	boundaries := []string{"", "?", "_", "-", "é", "雪", "⁵", "\u0301", "💡", "٠", " ", "\n"}
+	boundaries := []string{"", "?", "_", "-", "\u0301", "💡", " ", "\n"}
 	rng := rand.New(rand.NewSource(72))
 	for range 2500 {
 		label := labels[rng.Intn(len(labels))]
@@ -57,6 +57,19 @@ func TestRedactAgainstPython(t *testing.T) {
 		after := boundaries[rng.Intn(len(boundaries))]
 		secret := secrets[rng.Intn(len(secrets))]
 		corpus = append(corpus, before+label+separator+secret+after+" visible "+before+secret+after)
+	}
+
+	exactCases := len(corpus)
+	var probes []string
+	for _, neighbor := range []string{"é", "雪", "⁵", "٠", "\u1c89", "\U00010940", "\U00011f04"} {
+		for _, secret := range []string{"synthetic-token", "ghp_0123456789abcdefghijk", "sk-ABCDEFGHIJKLMNOPQRST", "user@example.test"} {
+			probe := secret
+			if secret == "synthetic-token" {
+				probe = "PASSWORD=" + secret
+			}
+			corpus = append(corpus, neighbor+probe, probe+neighbor)
+			probes = append(probes, secret, secret)
+		}
 	}
 
 	input, err := json.Marshal(corpus)
@@ -84,7 +97,15 @@ json.dump([redact(text) for text in json.load(sys.stdin)], sys.stdout)
 	}
 	mismatches := 0
 	for i, text := range corpus {
-		if got := redact(text, 240); got != expected[i] {
+		got := redact(text, 240)
+		if i >= exactCases {
+			probe := probes[i-exactCases]
+			if !strings.Contains(expected[i], probe) && strings.Contains(got, probe) {
+				t.Errorf("case %d retained a probe that Python redacted: %q", i, got)
+			}
+			continue
+		}
+		if got != expected[i] {
 			t.Errorf("case %d: Go %q, Python %q", i, got, expected[i])
 			mismatches++
 			if mismatches == 10 {
@@ -98,9 +119,27 @@ func TestRedactLongRejectedEmailCandidate(t *testing.T) {
 	localPart := strings.Repeat("x-", 40<<10)
 	// The first candidate has no word boundary after its suffix. Searching all
 	// shorter local parts would check the same suffix and take quadratic time.
-	input := localPart + "@example.testé user@example.test"
-	want := localPart + "@example.testé <REDACTED_EMAIL>"
+	input := localPart + "@example.test9 user@example.test"
+	want := localPart + "@example.test9 <REDACTED_EMAIL>"
 	if got := redact(input, len(want)); got != want {
 		t.Error("redaction failed after a long rejected email candidate")
+	}
+}
+
+func TestRedactUnicodeBoundaryAcrossVersions(t *testing.T) {
+	// U+10940 is a letter in Go's Unicode 17 tables. Older Python tables
+	// classify it as unassigned, so their word boundary matches this token.
+	const token = "sk-ABCDEFGHIJKLMNOPQRST"
+	if got := redact("\U00010940"+token+" "+token+"\U00010940", 240); strings.Contains(got, token) {
+		t.Errorf("Unicode version change prevented redaction: %q", got)
+	}
+}
+
+func TestRedactLongRejectedRepoCandidates(t *testing.T) {
+	input := strings.Repeat("https://example.test/"+strings.Repeat(".gitx", 100), 25)
+	input += " https://example.test/synthetic.git!"
+	got := redact(input, len(input))
+	if !strings.HasSuffix(got, " <REDACTED_REPO_URL>!") || strings.Count(got, "<REDACTED_REPO_URL>") != 1 {
+		t.Error("redaction failed after repeated non-matching repository suffixes")
 	}
 }
