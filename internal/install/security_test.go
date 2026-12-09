@@ -791,3 +791,172 @@ func TestMigrationRefusesDanglingSymlinkResolvingInsideTarget(t *testing.T) {
 	_ = os.Symlink(loopA, loopB)
 	_ = resolveNonStrict(filepath.Join(loopA, "missing"))
 }
+
+func TestTOCTOUAbortBetweenPlanAndApplyLeavesNoBackup(t *testing.T) {
+	repo := makeSyntheticRepo(t)
+	home := t.TempDir()
+	backups := filepath.Join(home, ".agents", "backups")
+	cMD := filepath.Join(home, ".claude", "CLAUDE.md")
+	_ = os.MkdirAll(filepath.Dir(cMD), 0o755)
+	_ = os.WriteFile(cMD, []byte("before\n"), 0o644)
+
+	beforeTOCTOUCheckHook = func() {
+		_ = os.WriteFile(cMD, []byte("concurrent edit\n"), 0o644)
+	}
+	defer func() { beforeTOCTOUCheckHook = nil }()
+
+	_, err := ApplyInstall(ApplyOptions{
+		PlanOptions: PlanOptions{Home: home, RepoRoot: repo, Only: []string{"claude-code"}},
+		BackupRoot:  backups,
+	})
+	if err == nil || !strings.Contains(err.Error(), "changed between planning and mutation") {
+		t.Fatalf("expected TOCTOU refusal, got %v", err)
+	}
+	if data, _ := os.ReadFile(cMD); string(data) != "concurrent edit\n" {
+		t.Fatalf("concurrent edit overwritten: %q", data)
+	}
+	if pathExistsNoFollow(backups) {
+		t.Fatal("backup directory created despite TOCTOU abort")
+	}
+}
+
+func TestMigrationRechecksReviewTokenAfterBackups(t *testing.T) {
+	repo := makeSyntheticRepo(t)
+	home := t.TempDir()
+	backups := filepath.Join(home, ".agents", "backups")
+	target := filepath.Join(home, ".claude", "skills", "quick-task")
+	_ = os.MkdirAll(target, 0o755)
+	skillFile := filepath.Join(target, "SKILL.md")
+	_ = os.WriteFile(skillFile, []byte("original"), 0o644)
+
+	plan, err := PlanMigrate(PlanOptions{Home: home, RepoRoot: repo, Only: []string{"claude-code"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	firstWrite := true
+	writeManifestHook = func(path string, manifest *BackupManifest) error {
+		if err := writeBackupManifestDirect(path, manifest); err != nil {
+			return err
+		}
+		if firstWrite {
+			firstWrite = false
+			_ = os.WriteFile(skillFile, []byte("changed during backup"), 0o644)
+		}
+		return nil
+	}
+	defer func() { writeManifestHook = nil }()
+
+	_, err = ApplyInstall(ApplyOptions{
+		PlanOptions: PlanOptions{Home: home, RepoRoot: repo, Only: []string{"claude-code"}},
+		BackupRoot:  backups,
+		Migrate:     true,
+		ReviewToken: plan.ReviewToken,
+	})
+	if err == nil || !strings.Contains(err.Error(), "changed after preview") {
+		t.Fatalf("expected post-backup review_token error, got %v", err)
+	}
+	if isSymlink(target) {
+		t.Fatal("target replaced despite post-backup token mismatch")
+	}
+	if data, _ := os.ReadFile(skillFile); string(data) != "changed during backup" {
+		t.Fatalf("skill file = %q", data)
+	}
+	if pathExistsNoFollow(filepath.Join(home, ".claude", "CLAUDE.md")) {
+		t.Fatal("rule file written despite post-backup token mismatch")
+	}
+}
+
+func TestRollbackForceRejectsNewerSavedOwnershipBackup(t *testing.T) {
+	repo := makeSyntheticRepo(t)
+	home := t.TempDir()
+	backups := filepath.Join(home, ".agents", "backups")
+	ownPath := filepath.Join(home, "custom-ownership.json")
+	_ = os.WriteFile(ownPath, []byte("{}"), 0o600)
+
+	res, err := ApplyInstall(ApplyOptions{
+		PlanOptions: PlanOptions{Home: home, RepoRoot: repo, Only: []string{"codex"}, OwnershipPath: ownPath},
+		BackupRoot:  backups,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	rawMan, err := os.ReadFile(*res.ManifestPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var man map[string]any
+	_ = json.Unmarshal(rawMan, &man)
+	ownBakRec := man["ownership_backup"].(map[string]any)
+	savedPath := ownBakRec["backup_file"].(string)
+	newerBytes := []byte(`{"version":2,"managed_files":{},"managed_symlinks":{}}`)
+	_ = os.WriteFile(savedPath, newerBytes, 0o600)
+	ownBakRec["sha256_before"] = sha256Bytes(newerBytes)
+	patchedMan, _ := json.Marshal(man)
+	_ = os.WriteFile(*res.ManifestPath, patchedMan, 0o600)
+
+	rule := filepath.Join(home, ".codex", "AGENTS.md")
+	ruleBefore, _ := os.ReadFile(rule)
+	if _, err := Rollback(backups, *res.Timestamp, true, false); err == nil || !strings.Contains(err.Error(), "Use a newer agent-kit checkout") {
+		t.Fatalf("expected newer manifest refusal on saved ownership backup, got %v", err)
+	}
+	if ruleAfter, _ := os.ReadFile(rule); string(ruleAfter) != string(ruleBefore) {
+		t.Fatal("rule file mutated despite saved ownership backup refusal")
+	}
+}
+
+func TestTempCleanupOnSymlinkReplaceAndForcedWriteFailure(t *testing.T) {
+	dir := t.TempDir()
+	link := filepath.Join(dir, "skill-link")
+	_ = os.Symlink("old-target", link)
+
+	replacePathHook = func(src, dst string) error {
+		return errors.New("simulated rename error")
+	}
+	defer func() { replacePathHook = nil }()
+
+	if err := atomicSymlinkReplace(link, "new-target"); err == nil {
+		t.Fatal("expected atomicSymlinkReplace failure")
+	}
+	if lt, _ := os.Readlink(link); lt != "old-target" {
+		t.Fatalf("symlink changed: %q", lt)
+	}
+	if err := atomicWriteBytesDirect(link, []byte("forced"), 0o600, true); err == nil {
+		t.Fatal("expected forced symlink-replace failure")
+	}
+	if lt, _ := os.Readlink(link); lt != "old-target" {
+		t.Fatalf("symlink changed after forced write failure: %q", lt)
+	}
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(entries) != 1 || entries[0].Name() != "skill-link" {
+		t.Fatalf("temp files leaked in %s: %v", dir, entries)
+	}
+}
+
+func TestRollbackIgnoresUnrelatedSiblingManifestWithUnknownFilesSchema(t *testing.T) {
+	repo := makeSyntheticRepo(t)
+	home := t.TempDir()
+	backups := filepath.Join(home, ".agents", "backups")
+
+	res, err := ApplyInstall(ApplyOptions{
+		PlanOptions: PlanOptions{Home: home, RepoRoot: repo, Only: []string{"codex"}},
+		BackupRoot:  backups,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Sibling backup for another home with an incompatible "files" field shape.
+	siblingDir := filepath.Join(backups, "20990101T000000_000000Z")
+	_ = os.MkdirAll(siblingDir, 0o700)
+	_ = os.WriteFile(
+		filepath.Join(siblingDir, "manifest.json"),
+		[]byte(`{"timestamp":"20990101T000000_000000Z","home":"/other/home","status":"completed","files":"future-shape"}`),
+		0o600,
+	)
+
+	if _, err := Rollback(backups, *res.Timestamp, false, false); err != nil {
+		t.Fatalf("rollback failed due to unrelated sibling manifest schema: %v", err)
+	}
+}

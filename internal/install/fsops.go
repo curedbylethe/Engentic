@@ -28,6 +28,7 @@ var (
 	replacePathHook         func(src, dst string) error
 	symlinkHook             func(oldname, newname string) error
 	removeAllStagedHook     func(path string) error
+	beforeTOCTOUCheckHook   func()
 )
 
 func unixModeFromFS(m fs.FileMode) uint32 {
