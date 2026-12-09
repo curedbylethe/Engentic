@@ -47,22 +47,27 @@ gh release download "v$VERSION" --repo curedbylethe/agent-kit \
   --pattern "checksums.txt"
 ```
 
-Verify the checksum in the download directory (`sha256sum` on Linux,
-`shasum` on macOS), then verify the archive provenance:
+The manifest lists every archive, so check only the entry for the archive you
+downloaded (`sha256sum` on Linux, `shasum` on macOS), then verify its
+provenance:
 
 ```sh
+ARCHIVE="agent-kit_${VERSION}_${OS}_${ARCH}.tar.gz"
+entry="$(grep "${ARCHIVE}$" checksums.txt)" || {
+  echo "checksums.txt has no entry for $ARCHIVE" >&2
+  exit 1
+}
 # Linux:
-sha256sum -c checksums.txt
+echo "$entry" | sha256sum -c -
 # macOS:
-shasum -a 256 -c checksums.txt
-gh attestation verify "agent-kit_${VERSION}_${OS}_${ARCH}.tar.gz" \
-  --repo curedbylethe/agent-kit
+echo "$entry" | shasum -a 256 -c -
+gh attestation verify "$ARCHIVE" --repo curedbylethe/agent-kit
 ```
 
 Extract the archive and confirm the version:
 
 ```sh
-tar -xzf "agent-kit_${VERSION}_${OS}_${ARCH}.tar.gz"
+tar -xzf "$ARCHIVE"
 ./agent-kit --version
 ```
 
