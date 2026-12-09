@@ -55,10 +55,10 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return runValidate(flags.Args()[1:], stdout, stderr)
 	case "hook":
 		return runHook(flags.Args()[1:], stdout, stderr)
-	}
-	if command == "session" {
+	case "session":
 		return runSession(flags.Args()[1:], stdout, stderr)
+	case "audit":
+		return runAudit(flags.Args()[1:], stdout, stderr)
 	}
-	fmt.Fprintf(stderr, "agent-kit: %s is not implemented in the Go scaffold\n", command)
 	return 1
 }

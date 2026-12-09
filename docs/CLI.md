@@ -172,6 +172,15 @@ unresolved path exits 1. Without it, only the structural checks run.
 agent-kit validate check-plan <plan-dir> --repo-root .
 ```
 
+## Read-only audits (`audit`)
+
+The unreleased Go binary runs both audits directly.
+
+- `agent-kit audit [--home PATH] [--json]` checks Claude Code, Codex, and OpenCode configuration. It defaults to your home directory. Exit status `1` indicates a failed check or an audit error.
+- `agent-kit audit env [repos...] [--json]` reports Git worktrees, CodeGraph index and lock files, and optional Watch Out Kitty status and suggestions. It defaults to the current directory. If `wok` is absent or offline, the Git and CodeGraph checks still run.
+
+The harness audit reports static findings. Measure runtime cache and tool discovery behavior separately.
+
 ## Project discovery and overlay initialization (`init`)
 
 The unreleased Go binary runs discovery, prepare, and apply directly. Both runtimes
