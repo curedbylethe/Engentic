@@ -1,0 +1,297 @@
+package main
+
+import (
+	"encoding/json"
+	"errors"
+	"flag"
+	"fmt"
+	"io"
+	"os"
+	"path/filepath"
+	"strings"
+
+	"github.com/curedbylethe/agent-kit/internal/install"
+)
+
+type stringSliceFlag []string
+
+func (s *stringSliceFlag) String() string { return strings.Join(*s, ",") }
+func (s *stringSliceFlag) Set(v string) error {
+	*s = append(*s, v)
+	return nil
+}
+
+func runInstallerCommand(command string, args []string, stdout, stderr io.Writer) int {
+	flags := flag.NewFlagSet(command, flag.ContinueOnError)
+	flags.SetOutput(io.Discard)
+
+	defaultHome, err := os.UserHomeDir()
+	if err != nil {
+		defaultHome = ""
+	}
+
+	home := flags.String("home", defaultHome, "target home directory")
+	backupRoot := flags.String("backup-root", "", "Backup directory (default: <home>/.agents/backups)")
+	ownershipFile := flags.String("ownership-file", "", "Ownership manifest path")
+	var only stringSliceFlag
+	flags.Var(&only, "only", "Limit to harness(es): claude-code, codex, opencode")
+	withHooks := flags.Bool("with-hooks", false, "Report opt-in guardrail hook snippets without auto-editing configs")
+	pruneManagedBroken := flags.Bool("prune-managed-broken", false, "Remove broken symlinks owned by agent-kit")
+	fullDiff := flags.Bool("full-diff", false, "Include surrounding lines in dry-run diffs")
+	linkBin := flags.Bool("link-bin", false, "Create an owned symlink at <home>/.local/bin/agent-kit (default: off)")
+	force := flags.Bool("force", false, "Allow --rollback to overwrite post-install edits")
+	migrate := flags.Bool("migrate", false, "Preview or replace colliding skill installations with a backup")
+	reviewToken := flags.String("review-token", "", "Token returned by --migrate --dry-run")
+
+	dryRun := flags.Bool("dry-run", false, "Preview install plan without modifying disk (default)")
+	apply := flags.Bool("apply", false, "Install managed rule blocks, skill links, and shared contracts")
+	doctor := flags.Bool("doctor", false, "Validate installed state and checkout health")
+	uninstall := flags.Bool("uninstall", false, "Remove managed rule blocks and owned symlinks")
+	rollback := flags.String("rollback", "", "Restore exact prior state from backup timestamp")
+
+	requiredPos := 0
+	usage := "Usage: agent-kit install [options]"
+	switch command {
+	case "uninstall":
+		usage = "Usage: agent-kit uninstall [options]"
+	case "doctor":
+		usage = "Usage: agent-kit doctor [options]"
+	case "rollback":
+		usage = "Usage: agent-kit rollback <timestamp> [options]"
+		requiredPos = 1
+	}
+
+	positionals, parseErr := parseExactInstallerFlags(flags, args, requiredPos)
+	if errors.Is(parseErr, flag.ErrHelp) {
+		fmt.Fprintln(stdout, usage)
+		flags.SetOutput(stdout)
+		flags.PrintDefaults()
+		return 0
+	}
+
+	present := map[string]bool{}
+	flags.Visit(func(f *flag.Flag) { present[f.Name] = true })
+
+	if command == "rollback" && parseErr == nil {
+		if len(positionals) == 1 && !present["rollback"] {
+			*rollback = positionals[0]
+			present["rollback"] = true
+			positionals = nil
+		}
+	}
+
+	if parseErr == nil {
+		switch command {
+		case "uninstall":
+			if present["dry-run"] || present["apply"] || present["doctor"] || present["rollback"] {
+				parseErr = errors.New("mode flags are mutually exclusive with uninstall")
+			}
+			*uninstall = true
+			present["uninstall"] = true
+		case "doctor":
+			if present["dry-run"] || present["apply"] || present["uninstall"] || present["rollback"] {
+				parseErr = errors.New("mode flags are mutually exclusive with doctor")
+			}
+			*doctor = true
+			present["doctor"] = true
+		case "rollback":
+			if present["dry-run"] || present["apply"] || present["doctor"] || present["uninstall"] {
+				parseErr = errors.New("mode flags are mutually exclusive with rollback")
+			}
+			if !present["rollback"] || *rollback == "" {
+				parseErr = errors.New("rollback requires a timestamp")
+			}
+		case "install":
+			modeCount := 0
+			for _, m := range []string{"dry-run", "apply", "doctor", "uninstall", "rollback"} {
+				if present[m] {
+					modeCount++
+				}
+			}
+			if modeCount > 1 {
+				parseErr = errors.New("--dry-run, --apply, --doctor, --uninstall, and --rollback are mutually exclusive")
+			}
+		}
+		if parseErr == nil && len(positionals) != 0 {
+			parseErr = fmt.Errorf("unexpected argument %q", positionals[0])
+		}
+	}
+	if parseErr != nil {
+		fmt.Fprintln(stderr, usage)
+		fmt.Fprintf(stderr, "agent-kit %s: %v\n", command, parseErr)
+		return 2
+	}
+
+	if *home == "" {
+		*home = "."
+	}
+	bRoot := *backupRoot
+	if bRoot == "" {
+		bRoot = filepath.Join(*home, ".agents", "backups")
+	}
+
+	if *migrate && (*rollback != "" || *doctor || *uninstall) {
+		fmt.Fprintln(stderr, "ERROR: --migrate requires --dry-run or --apply")
+		return 1
+	}
+	if present["review-token"] && *reviewToken != "" && (!*migrate || !*apply) {
+		fmt.Fprintln(stderr, "ERROR: --review-token requires --migrate --apply")
+		return 1
+	}
+
+	emitJSON := func(v any) int {
+		enc := json.NewEncoder(stdout)
+		enc.SetEscapeHTML(false)
+		enc.SetIndent("", "  ")
+		if err := enc.Encode(v); err != nil {
+			fmt.Fprintln(stderr, "ERROR:", err)
+			return 1
+		}
+		return 0
+	}
+
+	switch {
+	case *rollback != "":
+		res, err := install.Rollback(bRoot, *rollback, *force, false)
+		if err != nil {
+			fmt.Fprintln(stderr, "ERROR:", err)
+			return 1
+		}
+		return emitJSON(res)
+
+	case *doctor:
+		repoRoot, _ := install.ResolveCheckoutRoot()
+		res, err := install.RunDoctor(*home, repoRoot, only, *ownershipFile)
+		if err != nil {
+			fmt.Fprintln(stderr, "ERROR:", err)
+			return 1
+		}
+		if code := emitJSON(res); code != 0 {
+			return code
+		}
+		if res.Status == "ok" {
+			return 0
+		}
+		return 1
+
+	case *uninstall:
+		res, err := install.ApplyUninstall(*home, bRoot, only, *ownershipFile)
+		if err != nil {
+			fmt.Fprintln(stderr, "ERROR:", err)
+			return 1
+		}
+		return emitJSON(res)
+
+	case *apply:
+		repoRoot, err := install.ResolveCheckoutRoot()
+		if err != nil {
+			fmt.Fprintln(stderr, "ERROR:", err)
+			return 1
+		}
+		res, err := install.ApplyInstall(install.ApplyOptions{
+			PlanOptions: install.PlanOptions{
+				Home:               *home,
+				RepoRoot:           repoRoot,
+				Only:               only,
+				OwnershipPath:      *ownershipFile,
+				PruneManagedBroken: *pruneManagedBroken,
+				WithHooks:          *withHooks,
+				FullDiff:           *fullDiff,
+				LinkBin:            *linkBin,
+			},
+			BackupRoot:  bRoot,
+			Migrate:     *migrate,
+			ReviewToken: *reviewToken,
+		})
+		if err != nil {
+			fmt.Fprintln(stderr, "ERROR:", err)
+			return 1
+		}
+		return emitJSON(res)
+
+	default:
+		_ = *dryRun
+		repoRoot, err := install.ResolveCheckoutRoot()
+		if err != nil {
+			fmt.Fprintln(stderr, "ERROR:", err)
+			return 1
+		}
+		opts := install.PlanOptions{
+			Home:               *home,
+			RepoRoot:           repoRoot,
+			Only:               only,
+			OwnershipPath:      *ownershipFile,
+			PruneManagedBroken: *pruneManagedBroken,
+			WithHooks:          *withHooks,
+			FullDiff:           *fullDiff,
+			LinkBin:            *linkBin,
+		}
+		var plan *install.InstallPlan
+		if *migrate {
+			plan, err = install.PlanMigrate(opts)
+		} else {
+			plan, err = install.PlanInstall(opts)
+		}
+		if err != nil {
+			fmt.Fprintln(stderr, "ERROR:", err)
+			return 1
+		}
+		out := struct {
+			Mode string `json:"mode"`
+			*install.InstallPlan
+		}{
+			Mode:        "dry-run",
+			InstallPlan: plan,
+		}
+		return emitJSON(out)
+	}
+}
+
+func parseExactInstallerFlags(flags *flag.FlagSet, args []string, allowedPos int) ([]string, error) {
+	var options, positionals []string
+	for len(args) > 0 {
+		arg := args[0]
+		args = args[1:]
+		if arg == "--" {
+			if allowedPos == 0 {
+				return nil, errors.New("unexpected argument --")
+			}
+			positionals = append(positionals, args...)
+			break
+		}
+		if arg == "-h" || arg == "--help" {
+			return nil, flag.ErrHelp
+		}
+		if !strings.HasPrefix(arg, "-") || arg == "-" {
+			positionals = append(positionals, arg)
+			continue
+		}
+		if !strings.HasPrefix(arg, "--") {
+			return nil, fmt.Errorf("unknown option %q", arg)
+		}
+		name, _, attached := strings.Cut(strings.TrimPrefix(arg, "--"), "=")
+		if name == "help" {
+			if attached {
+				return nil, errors.New("option --help does not take a value")
+			}
+			return nil, flag.ErrHelp
+		}
+		option := flags.Lookup(name)
+		if option == nil {
+			return nil, fmt.Errorf("unknown option %q", arg)
+		}
+		options = append(options, arg)
+		if _, boolean := option.Value.(interface{ IsBoolFlag() bool }); boolean {
+			if attached {
+				return nil, fmt.Errorf("option --%s does not take a value", option.Name)
+			}
+		} else if !attached {
+			if len(args) == 0 {
+				return nil, fmt.Errorf("option --%s requires a value", option.Name)
+			}
+			options = append(options, args[0])
+			args = args[1:]
+		}
+	}
+	return positionals, flags.Parse(options)
+}

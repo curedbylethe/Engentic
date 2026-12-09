@@ -46,13 +46,14 @@ func run(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintf(stderr, "agent-kit: unknown command %q\n", command)
 		return 2
 	}
-	if command == "init" {
+	switch command {
+	case "install", "uninstall", "rollback", "doctor":
+		return runInstallerCommand(command, flags.Args()[1:], stdout, stderr)
+	case "init":
 		return runInit(flags.Args()[1:], stdout, stderr)
-	}
-	if command == "validate" {
+	case "validate":
 		return runValidate(flags.Args()[1:], stdout, stderr)
-	}
-	if command == "hook" {
+	case "hook":
 		return runHook(flags.Args()[1:], stdout, stderr)
 	}
 	fmt.Fprintf(stderr, "agent-kit: %s is not implemented in the Go scaffold\n", command)
