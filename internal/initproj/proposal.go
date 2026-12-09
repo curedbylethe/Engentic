@@ -66,13 +66,14 @@ func decodeProposal(raw []byte) (map[string]any, error) {
 	// malformed overlay become different bytes during preparation.
 	if overlay, ok := proposal["overlay"].(map[string]any); ok {
 		if decoded, ok := overlay["text"].(string); ok && strings.ContainsRune(decoded, utf8.RuneError) {
-			var original struct {
-				Overlay map[string]json.RawMessage `json:"overlay"`
-			}
-			if err := json.Unmarshal(raw, &original); err != nil {
+			var top, original map[string]json.RawMessage
+			if err := json.Unmarshal(raw, &top); err != nil {
 				return nil, err
 			}
-			canonical, err := pycompat.CanonicalJSON(original.Overlay["text"])
+			if err := json.Unmarshal(top["overlay"], &original); err != nil {
+				return nil, err
+			}
+			canonical, err := pycompat.CanonicalJSON(original["text"])
 			if err != nil {
 				return nil, err
 			}
