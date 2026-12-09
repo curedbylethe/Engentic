@@ -1,7 +1,9 @@
 package cmux
 
 import (
+	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"sort"
 	"strings"
@@ -77,7 +79,12 @@ func CleanupManagedWorktrees(repo, targetPath string, cleanupAll bool) (*Cleanup
 			continue
 		}
 		if _, err := os.Stat(key); err != nil {
-			res.Removed = append(res.Removed, key)
+			if errors.Is(err, fs.ErrNotExist) {
+				res.Removed = append(res.Removed, key)
+			} else {
+				res.SkippedDirty = append(res.SkippedDirty, key)
+				remainingEntries = append(remainingEntries, entry)
+			}
 			continue
 		}
 		if stdout, _, code := runReviewCommand([]string{"git", "-C", key, "status", "--porcelain", "--ignored", "--untracked-files=all"}); code != 0 || strings.TrimSpace(stdout) != "" {

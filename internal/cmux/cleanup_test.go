@@ -77,6 +77,26 @@ func TestCleanupIgnoredFileSkipped(t *testing.T) {
 	}
 }
 
+func TestCleanupStatPermissionErrorSkips(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("root ignores permission bits")
+	}
+	repo, _ := cmuxExecTestRepo(t)
+	wt := cmuxCleanupManaged(t, repo)
+	parent := filepath.Dir(wt)
+	if err := os.Chmod(parent, 0000); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(parent, 0755) })
+	res, err := CleanupManagedWorktrees(repo, "", true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(res.SkippedDirty) != 1 || len(res.Remaining) != 1 || len(res.Removed) != 0 {
+		t.Fatalf("result = %+v, want skipped on stat error", res)
+	}
+}
+
 func TestCleanupRefusesUnregistered(t *testing.T) {
 	repo, _ := cmuxExecTestRepo(t)
 	stranger := filepath.Join(t.TempDir(), "stranger")
