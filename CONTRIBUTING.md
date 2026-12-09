@@ -34,7 +34,7 @@ This section is the canonical verification gate. Run all of it before committing
 ```sh
 set -e
 python3 -m unittest discover -s tests -v
-python3 scripts/validate-workflow.py check-skills skills/
+agent-kit validate check-skills skills/
 python3 evals/runner.py --all --verify-fixtures
 
 TMP_HOME="$(mktemp -d)"
@@ -45,7 +45,7 @@ trap 'rm -rf "$TMP_HOME"' EXIT
 ./install.sh --uninstall --home "$TMP_HOME"
 ```
 
-The installer smoke test runs the full lifecycle in an isolated temporary `HOME` and never touches your real configuration. CI runs the same steps (`.github/workflows/ci.yml`).
+The metadata check needs `agent-kit` on `PATH`; build it as shown under [CLI parity](#cli-parity). The installer smoke test runs the full lifecycle in an isolated temporary `HOME` and never touches your real configuration. CI runs the same steps (`.github/workflows/ci.yml`).
 
 Run these checks when changing the unreleased Go CLI or its embedded assets. Use Go 1.26.0 or later locally. CI runs the same checks with Go 1.27.4 on Linux and macOS.
 
@@ -111,7 +111,7 @@ of the digest bytes written by the selected CLI.
 
 ## Adding or Modifying Skills
 
-- Define YAML frontmatter (`name`, `description`) matching `scripts/validate-workflow.py check-skills skills/`.
+- Define YAML frontmatter (`name`, `description`) matching `agent-kit validate check-skills skills/`.
 - Reference `contracts/WORKFLOW.md` and `contracts/PLAN-FORMAT.md` instead of restating forge commands, plan-root resolution, or upstream hygiene rules inside individual skills.
 - Keep optional third-party tools strictly opt-in with clean fallback behavior on vanilla harnesses.
 
