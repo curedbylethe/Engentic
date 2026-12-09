@@ -108,6 +108,8 @@ agent-kit repo-map
 
 If the index is missing, run `codegraph init` in the target checkout first. Pass a checkout path to map another repository. The command opens the index read-only and prints the path to a private temporary report.
 
+Some macOS system SQLite builds cannot open a read-only WAL index after CodeGraph closes it. If SQLite reports `unable to open database file` for an accessible WAL index, put a SQLite build with read-only WAL support, such as Homebrew's `sqlite`, first on `PATH`.
+
 ```sh
 agent-kit repo-map /path/to/checkout -o /path/to/map.html --theme neutral
 ```

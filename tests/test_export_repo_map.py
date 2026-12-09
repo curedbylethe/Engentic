@@ -204,7 +204,11 @@ class TestGoRepoMap(unittest.TestCase):
         _make_fixture_db(self.repo)
         db = self.repo / ".codegraph/codegraph.db"
         with sqlite3.connect(db) as conn:
-            conn.execute("INSERT INTO files VALUES (?, ?, NULL)", ('src/api/<!-- </script>.py', 'python'))
+            conn.executemany("INSERT INTO files VALUES (?, ?, NULL)", [
+                ('src/api/<!-- </script>.py', 'python'),
+                ('src/api/unknown', None),
+                ('docs/blank', ''),
+            ])
             conn.executemany("INSERT INTO edges VALUES (?, ?, ?, ?)", [
                 ('n1', 'n2', 'uses', None), ('n1', 'n2', 'calls', 14),
                 ('n2', 'n2', 'calls', 20), ('missing', 'n1', 'calls', 6),
@@ -252,6 +256,57 @@ class TestGoRepoMap(unittest.TestCase):
             paths.add(path)
             self.assertEqual(stat.S_IMODE(path.stat().st_mode), 0o600)
         self.assertEqual(len(paths), 2)
+
+    def test_output_path_matches_pathlib(self):
+        self.link_sqlite()
+        _make_fixture_db(self.repo)
+        for force in ((), ("--force",)):
+            with self.subTest(force=force):
+                output = self.root / f"map-{bool(force)}.html"
+                operand = "./" + output.name + "//./"
+                python = self.run_export("-o", operand, *force, baseline=True)
+                expected = self.repo / output.name
+                self.assertEqual(python.returncode, 0, python.stderr)
+                expected.rename(output)
+                go = self.run_export("-o", operand, *force)
+                self.assertEqual(go.returncode, 0, go.stderr)
+                self.assertEqual(go.stdout, python.stdout)
+                self.assertEqual(expected.read_bytes(), output.read_bytes())
+
+    def test_wal_index_or_actionable_sqlite_error(self):
+        self.link_sqlite()
+        _make_fixture_db(self.repo)
+        db = self.repo / ".codegraph/codegraph.db"
+        conn = sqlite3.connect(db)
+        self.assertEqual(conn.execute("PRAGMA journal_mode=WAL").fetchone(), ("wal",))
+        conn.execute("UPDATE files SET node_count = node_count + 1")
+        conn.commit()
+        conn.close()
+        self.assertFalse(db.with_name("codegraph.db-wal").exists())
+
+        actual = self.root / "wal-go.html"
+        index_bytes = db.read_bytes()
+        probe_db = self.root / "wal-probe.db"
+        probe_db.write_bytes(index_bytes)
+        probe = subprocess.run(
+            [str(self.tools / "sqlite3"), "-batch", "-bail", "-init", os.devnull,
+             "-readonly", "-json", str(probe_db), "SELECT path FROM files"],
+            capture_output=True, text=True,
+        )
+        go = self.run_export("-o", str(actual))
+        self.assertEqual(db.read_bytes(), index_bytes)
+        if probe.returncode:
+            self.assertIn("unable to open database file", probe.stderr)
+            self.assertEqual(go.returncode, 1, go.stderr)
+            self.assertIn("unable to open database file", go.stderr)
+            self.assertIn("read-only WAL support on PATH", go.stderr)
+            self.assertFalse(actual.exists())
+        else:
+            expected = self.root / "wal-python.html"
+            python = self.run_export("-o", str(expected), baseline=True)
+            self.assertEqual(go.returncode, 0, go.stderr)
+            self.assertEqual(python.returncode, 0, python.stderr)
+            self.assertEqual(actual.read_bytes(), expected.read_bytes())
 
 
 if __name__ == "__main__":

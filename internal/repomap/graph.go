@@ -74,7 +74,11 @@ func query(sqlite, db, sql string, rows any) error {
 	if err != nil {
 		var exit *exec.ExitError
 		if errors.As(err, &exit) && len(exit.Stderr) > 0 {
-			return fmt.Errorf("read CodeGraph index with sqlite3: %s", strings.TrimSpace(string(exit.Stderr)))
+			detail := strings.TrimSpace(string(exit.Stderr))
+			if strings.Contains(detail, "unable to open database file") {
+				return fmt.Errorf("read CodeGraph index with sqlite3: %s. Check index permissions. For a WAL index, put a sqlite3 build with read-only WAL support on PATH", detail)
+			}
+			return fmt.Errorf("read CodeGraph index with sqlite3: %s", detail)
 		}
 		return fmt.Errorf("run sqlite3: %w", err)
 	}
@@ -139,12 +143,12 @@ func Load(repo string) (Graph, error) {
 		id := moduleOf(file.Path)
 		mod := modules[id]
 		if mod == nil {
-			mod = &Module{ID: id}
+			mod = &Module{ID: id, Languages: []string{}}
 			modules[id] = mod
 		}
 		mod.FileCount++
 		mod.NodeCount += file.NodeCount
-		if !slices.Contains(mod.Languages, file.Language) {
+		if file.Language != "" && !slices.Contains(mod.Languages, file.Language) {
 			mod.Languages = append(mod.Languages, file.Language)
 		}
 		if len(mod.Files) < 30 {
