@@ -138,4 +138,13 @@ func TestSessionExtractArgparseCompatibility(t *testing.T) {
 	}
 	sessionCommand(t, 2, append(slices.Clone(args), "second.jsonl")...)
 	sessionCommand(t, 2, append(slices.Clone(args), "--max-snippets", "1__0")...)
+	sessionCommand(t, 2, append(slices.Clone(args), "--max-snippets", "invalid", "--help")...)
+	sessionCommand(t, 2, append(slices.Clone(args), "--max-snippets", strings.Repeat("9", 4301))...)
+	sessionCommand(t, 0, append(slices.Clone(args), "--help", "--max-snippets", "invalid")...)
+	sessionCommand(t, 0, append(slices.Clone(args), "-x", "--help")...)
+	sessionCommand(t, 2, append(slices.Clone(args), "-h=foo", "--help")...)
+	sessionCommand(t, 0, append(slices.Clone(args), "-hh")...)
+	sessionCommand(t, 0, "-hh")
+	sessionCommand(t, 2, "-h=foo")
+	sessionCommand(t, 0, "approve", "-x", "--help")
 }
