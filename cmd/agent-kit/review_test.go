@@ -253,6 +253,7 @@ func TestReviewDispatchEmptyCleanupWorktreeRefuses(t *testing.T) {
 	if wt == "" {
 		t.Fatal("no review worktree in result")
 	}
+	t.Chdir(wt)
 	status, _, stderr = runReviewCmd(t, "dispatch", "--repo", repo, "--cleanup-worktree", "", "--cleanup-all")
 	if status != 1 {
 		t.Fatalf("empty cleanup target = %d, want 1", status)

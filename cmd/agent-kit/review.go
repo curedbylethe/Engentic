@@ -100,9 +100,8 @@ func runReview(args []string, stdout, stderr io.Writer) int {
 
 	cleanupTarget := *cleanupWorktree
 	if present["cleanup-worktree"] && cleanupTarget == "" {
-		// Mirror pathlib: an explicitly supplied empty path is the current
-		// directory, which no registry contains, so cleanup refuses it.
-		cleanupTarget = "."
+		fmt.Fprintln(stderr, "ERROR: --cleanup-worktree must be a non-empty string when specified")
+		return 1
 	}
 	if cleanupTarget != "" || *cleanupAll {
 		res, err := cmux.CleanupManagedWorktrees(*repo, cleanupTarget, *cleanupAll)
