@@ -305,8 +305,9 @@ Manually review the digest before approval. Approval binds to the SHA-256 of the
 ## Independent review dispatch (`review dispatch`)
 
 The unreleased Go CLI dispatches read-only `/review-plan` passes to an
-independent model pane. It is Go-only: there is no Python baseline, and
-`adapters/cmux/dispatch-review.py` remains only as the development reference.
+independent model pane. It is Go-only: there is no Python runtime path, only
+the Go command. `adapters/cmux/dispatch-review.py` remains as the development
+reference the Go implementation was ported from.
 
 Flags: `--repo PATH` (default `.`), `--head-sha REF` (required unless cleaning
 up), `--issue REF`, `--pr REF`, `--branch NAME` (auto-detected when the commit
