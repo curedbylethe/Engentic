@@ -1,25 +1,37 @@
-import contextlib
-import importlib.util
-import io
 import json
 import os
 import pathlib
 import stat
+import subprocess
 import tempfile
 import unittest
 
-REPO = pathlib.Path(__file__).resolve().parent.parent
+from cli_test_support import run_cli
 
 
-def _load(name: str, rel: str):
-    spec = importlib.util.spec_from_file_location(name, REPO / rel)
-    mod = importlib.util.module_from_spec(spec)
-    assert spec and spec.loader
-    spec.loader.exec_module(mod)
-    return mod
+def _init_staging_repo(root: pathlib.Path) -> pathlib.Path:
+    subprocess.run(["git", "init", "-q"], cwd=root, check=True)
+    (root / ".gitignore").write_text("/evals/staging/\n", encoding="utf-8")
+    staging = root / "evals" / "staging"
+    return staging
 
 
-ess = _load("extract_session_signals", "scripts/extract-session-signals.py")
+def _extract(
+    inputs: list[pathlib.Path],
+    output: pathlib.Path,
+    *,
+    cwd: pathlib.Path,
+    include_excerpts: bool = False,
+    allow_outside_staging: bool = False,
+) -> dict:
+    args = ["session", "extract", *(str(p) for p in inputs), "-o", str(output)]
+    if include_excerpts:
+        args.append("--include-excerpts")
+    if allow_outside_staging:
+        args.append("--allow-outside-staging")
+    res = run_cli(*args, cwd=cwd)
+    assert res.returncode == 0, res.stderr
+    return json.loads(output.read_text(encoding="utf-8"))
 
 
 class TestSessionSanitizer(unittest.TestCase):
@@ -31,7 +43,13 @@ class TestSessionSanitizer(unittest.TestCase):
             "https://github.com/acme/secret-repo alice@example.com 192.168.1.42 "
             "```python\nsecret_logic = 42\n```"
         )
-        red = ess.redact_text(raw, max_chars=500)
+        with tempfile.TemporaryDirectory() as td:
+            root = pathlib.Path(td)
+            log = root / "sess.jsonl"
+            out = root / "digest.json"
+            log.write_text(json.dumps({"role": "user", "text": raw}) + "\n", encoding="utf-8")
+            digest = _extract([log], out, cwd=root, include_excerpts=True, allow_outside_staging=True)
+        red = digest["redacted_user_excerpts"][0]["excerpt"]
         for forbidden in [
             "gho_1234",
             "sk-proj-",
@@ -50,7 +68,9 @@ class TestSessionSanitizer(unittest.TestCase):
 
     def test_default_output_is_structural_only_with_no_excerpts_or_raw_error_summaries(self) -> None:
         with tempfile.TemporaryDirectory() as td:
-            log = pathlib.Path(td) / "sess.jsonl"
+            root = pathlib.Path(td)
+            log = root / "sess.jsonl"
+            out = root / "digest.json"
             log.write_text(
                 json.dumps({"role": "user", "text": "Proprietary prose about /plan-from-issue on /Users/bob/app"}) + "\n"
                 + json.dumps({
@@ -65,7 +85,7 @@ class TestSessionSanitizer(unittest.TestCase):
                 }) + "\n",
                 encoding="utf-8",
             )
-            digest = ess.extract_jsonl_signals([log])
+            digest = _extract([log], out, cwd=root, allow_outside_staging=True)
             self.assertFalse(digest["include_excerpts"])
             self.assertNotIn("user_approved_for_hosted_model", digest)
             self.assertNotIn("redacted_user_excerpts", digest)
@@ -76,7 +96,6 @@ class TestSessionSanitizer(unittest.TestCase):
                 "sessions": 1,
                 "session_ids": ["session-001"],
             })
-            # Dynamic path-like tool label sanitized to "unknown"
             tool_names = [row["tool"] for row in digest["tool_error_counts"]]
             self.assertIn("Bash", tool_names)
             self.assertIn("unknown", tool_names)
@@ -93,12 +112,14 @@ class TestSessionSanitizer(unittest.TestCase):
 
     def test_opt_in_include_excerpts_adds_redacted_excerpts(self) -> None:
         with tempfile.TemporaryDirectory() as td:
-            s1 = pathlib.Path(td) / "a.jsonl"
-            s2 = pathlib.Path(td) / "b.jsonl"
+            root = pathlib.Path(td)
+            s1 = root / "a.jsonl"
+            s2 = root / "b.jsonl"
+            out = root / "digest.json"
             s1.write_text(json.dumps({"role": "user", "text": "Run /review-plan on /Users/alice/app"}) + "\n", encoding="utf-8")
             s2.write_text(json.dumps({"role": "user", "text": "Run /review-plan again"}) + "\n", encoding="utf-8")
 
-            digest = ess.extract_jsonl_signals([s1, s2], include_excerpts=True)
+            digest = _extract([s1, s2], out, cwd=root, include_excerpts=True, allow_outside_staging=True)
             self.assertTrue(digest["include_excerpts"])
             self.assertEqual(len(digest["redacted_user_excerpts"]), 2)
             self.assertEqual(digest["redacted_user_excerpts"][0]["session_id"], "session-001")
@@ -106,73 +127,69 @@ class TestSessionSanitizer(unittest.TestCase):
 
     def test_separate_approval_manifest_sha256_gate_and_no_content_leak(self) -> None:
         with tempfile.TemporaryDirectory() as td:
-            root = pathlib.Path(td)
-            staging = root / "staging"
+            root = pathlib.Path(td).resolve()
+            staging = _init_staging_repo(root)
             log = root / "synth.jsonl"
             secret_marker = "SYNTHETIC_UNIQUE_MARKER_9911"
             log.write_text(
                 json.dumps({"role": "user", "text": f"{secret_marker} /review-plan"}) + "\n",
                 encoding="utf-8",
             )
-            digest = ess.extract_jsonl_signals([log], include_excerpts=True)
 
             # Writing outside staging fails without explicit acknowledgement
             outside = root / "outside.json"
-            with self.assertRaises(ValueError):
-                ess.write_digest_and_manifest(digest, outside, staging_root=staging)
+            refused = run_cli("session", "extract", str(log), "-o", str(outside), "--include-excerpts", cwd=root)
+            self.assertEqual(refused.returncode, 1)
             self.assertFalse(outside.exists())
 
             # Writing inside staging succeeds with 0600 permissions and unapproved sidecar manifest
-            out = staging / "digest.json"
-            out_path, man_path, man = ess.write_digest_and_manifest(digest, out, staging_root=staging)
+            out_path = staging / "digest.json"
+            man_path = staging / "digest.json.approval.json"
+            _extract([log], out_path, cwd=root, include_excerpts=True)
+            man = json.loads(man_path.read_text(encoding="utf-8"))
             self.assertFalse(man["approved"])
             self.assertEqual(stat.S_IMODE(out_path.stat().st_mode), 0o600)
             self.assertEqual(stat.S_IMODE(man_path.stat().st_mode), 0o600)
-            # Sidecar manifest itself contains zero digest excerpts
             self.assertNotIn(secret_marker, man_path.read_text(encoding="utf-8"))
 
             # check-approval rejects unapproved digest without printing its contents
-            buf = io.StringIO()
-            with contextlib.redirect_stdout(buf):
-                rc = ess.main(["check-approval", str(out_path)])
-            self.assertEqual(rc, 1)
-            self.assertEqual(json.loads(buf.getvalue())["status"], "unapproved")
-            self.assertNotIn(secret_marker, buf.getvalue())
+            unapp = run_cli("session", "check-approval", str(out_path), cwd=root)
+            self.assertEqual(unapp.returncode, 1)
+            self.assertEqual(json.loads(unapp.stdout)["status"], "unapproved")
+            self.assertNotIn(secret_marker, unapp.stdout)
 
             # approve binds exact SHA-256 without printing digest contents
-            buf = io.StringIO()
-            with contextlib.redirect_stdout(buf):
-                rc = ess.main(["approve", str(out_path)])
-            self.assertEqual(rc, 0)
-            self.assertNotIn(secret_marker, buf.getvalue())
+            app = run_cli("session", "approve", str(out_path), cwd=root)
+            self.assertEqual(app.returncode, 0, app.stderr)
+            self.assertNotIn(secret_marker, app.stdout)
 
             # check-approval now passes (exit 0) for exact approved bytes
-            buf = io.StringIO()
-            with contextlib.redirect_stdout(buf):
-                rc = ess.main(["check-approval", str(out_path)])
-            self.assertEqual(rc, 0)
-            self.assertEqual(json.loads(buf.getvalue())["status"], "approved")
-            self.assertNotIn(secret_marker, buf.getvalue())
+            ok = run_cli("session", "check-approval", str(out_path), cwd=root)
+            self.assertEqual(ok.returncode, 0, ok.stderr)
+            self.assertEqual(json.loads(ok.stdout)["status"], "approved")
+            self.assertNotIn(secret_marker, ok.stdout)
 
             # Altering even 1 byte invalidates approval (stale)
             out_path.write_bytes(out_path.read_bytes() + b" ")
-            buf = io.StringIO()
-            with contextlib.redirect_stdout(buf):
-                rc = ess.main(["check-approval", str(out_path)])
-            self.assertEqual(rc, 1)
-            self.assertEqual(json.loads(buf.getvalue())["status"], "stale")
-            self.assertNotIn(secret_marker, buf.getvalue())
+            stale = run_cli("session", "check-approval", str(out_path), cwd=root)
+            self.assertEqual(stale.returncode, 1)
+            self.assertEqual(json.loads(stale.stdout)["status"], "stale")
+            self.assertNotIn(secret_marker, stale.stdout)
 
             # Re-approve then revoke -> rejected again
-            self.assertEqual(ess.main(["approve", str(out_path)]), 0)
-            self.assertEqual(ess.main(["revoke", str(out_path)]), 0)
-            res = ess.check_digest_approval(out_path)
+            self.assertEqual(run_cli("session", "approve", str(out_path), cwd=root).returncode, 0)
+            self.assertEqual(run_cli("session", "revoke", str(out_path), cwd=root).returncode, 0)
+            revoked = run_cli("session", "check-approval", str(out_path), cwd=root)
+            self.assertEqual(revoked.returncode, 1)
+            res = json.loads(revoked.stdout)
             self.assertFalse(res["approved"])
             self.assertEqual(res["status"], "unapproved")
 
             # Missing manifest -> rejected
             man_path.unlink()
-            res_missing = ess.check_digest_approval(out_path)
+            missing = run_cli("session", "check-approval", str(out_path), cwd=root)
+            self.assertEqual(missing.returncode, 1)
+            res_missing = json.loads(missing.stdout)
             self.assertFalse(res_missing["approved"])
             self.assertEqual(res_missing["status"], "missing_manifest")
 
@@ -185,7 +202,19 @@ class TestSessionSanitizer(unittest.TestCase):
             "AKIAIOSFODNN7EXAMPLE "
             "Authorization: Basic dXNlcjpzZWNyZXRwYXNzd29yZA=="
         )
-        red = ess.redact_text(pem_complete, max_chars=2000)
+        pem_truncated = "before -----BEGIN EC PRIVATE KEY-----\nMHcCAQEEIPartialKeyTruncated"
+        with tempfile.TemporaryDirectory() as td:
+            root = pathlib.Path(td)
+            log = root / "secrets.jsonl"
+            out = root / "digest.json"
+            log.write_text(
+                json.dumps({"role": "user", "text": pem_complete}) + "\n"
+                + json.dumps({"role": "user", "text": pem_truncated}) + "\n",
+                encoding="utf-8",
+            )
+            digest = _extract([log], out, cwd=root, include_excerpts=True, allow_outside_staging=True)
+        red = digest["redacted_user_excerpts"][0]["excerpt"]
+        red_trunc = digest["redacted_user_excerpts"][1]["excerpt"]
         for forbidden in [
             "MIIEvgIBADAN",
             "my_live_secret_value_123",
@@ -200,15 +229,14 @@ class TestSessionSanitizer(unittest.TestCase):
         self.assertIn("<REDACTED_GH_TOKEN>", red)
         self.assertIn("<REDACTED_AWS_KEY>", red)
         self.assertIn("<REDACTED_AUTH_HEADER>", red)
-
-        pem_truncated = "before -----BEGIN EC PRIVATE KEY-----\nMHcCAQEEIPartialKeyTruncated"
-        red_trunc = ess.redact_text(pem_truncated, max_chars=2000)
         self.assertNotIn("MHcCAQEEIPartial", red_trunc)
         self.assertIn("<REDACTED_PEM_KEY>", red_trunc)
 
     def test_filesystem_paths_and_assistant_turns_do_not_leak_into_skill_invocations(self) -> None:
         with tempfile.TemporaryDirectory() as td:
-            log = pathlib.Path(td) / "paths.jsonl"
+            root = pathlib.Path(td)
+            log = root / "paths.jsonl"
+            out = root / "digest.json"
             log.write_text(
                 json.dumps({
                     "role": "user",
@@ -220,7 +248,7 @@ class TestSessionSanitizer(unittest.TestCase):
                 }) + "\n",
                 encoding="utf-8",
             )
-            digest = ess.extract_jsonl_signals([log])
+            digest = _extract([log], out, cwd=root, allow_outside_staging=True)
             self.assertEqual(digest["skill_invocations"], {
                 "review-plan": {"mentions": 1, "sessions": 1, "session_ids": ["session-001"]},
             })
@@ -230,20 +258,20 @@ class TestSessionSanitizer(unittest.TestCase):
 
     def test_distinguishes_single_session_repetition_from_multi_session_recurrence(self) -> None:
         with tempfile.TemporaryDirectory() as td:
-            p = pathlib.Path(td)
-            single = p / "secret-client-single.jsonl"
+            root = pathlib.Path(td)
+            single = root / "secret-client-single.jsonl"
             single.write_text(
                 json.dumps({"role": "user", "text": "Run /review-plan"}) + "\n"
                 + json.dumps({"role": "user", "text": "Run /review-plan again"}) + "\n",
                 encoding="utf-8",
             )
-            s1 = p / "secret-client-a.jsonl"
-            s2 = p / "secret-client-b.jsonl"
+            s1 = root / "secret-client-a.jsonl"
+            s2 = root / "secret-client-b.jsonl"
             s1.write_text(json.dumps({"role": "user", "text": "Run /review-plan"}) + "\n", encoding="utf-8")
             s2.write_text(json.dumps({"role": "user", "text": "Run /review-plan"}) + "\n", encoding="utf-8")
 
-            d_rep = ess.extract_jsonl_signals([single])
-            d_rec = ess.extract_jsonl_signals([s1, s2])
+            d_rep = _extract([single], root / "rep.json", cwd=root, allow_outside_staging=True)
+            d_rec = _extract([s1, s2], root / "rec.json", cwd=root, allow_outside_staging=True)
 
             self.assertEqual(d_rep["skill_invocations"]["review-plan"]["mentions"], 2)
             self.assertEqual(d_rep["skill_invocations"]["review-plan"]["sessions"], 1)
@@ -259,25 +287,24 @@ class TestSessionSanitizer(unittest.TestCase):
 
     def test_duplicate_input_paths_and_symlinks_count_as_one_session(self) -> None:
         with tempfile.TemporaryDirectory() as td:
-            p = pathlib.Path(td)
-            log = p / "session-dup.jsonl"
+            root = pathlib.Path(td)
+            log = root / "session-dup.jsonl"
             log.write_text(json.dumps({"role": "user", "text": "Run /review-plan"}) + "\n", encoding="utf-8")
-            alias = p / "alias.jsonl"
+            alias = root / "alias.jsonl"
             alias.symlink_to(log)
 
-            digest = ess.extract_jsonl_signals([log, log, alias])
+            digest = _extract([log, log, alias], root / "digest.json", cwd=root, allow_outside_staging=True)
             self.assertEqual(digest["sessions_scanned"], 1)
             self.assertEqual(digest["skill_invocations"]["review-plan"]["mentions"], 1)
             self.assertEqual(digest["skill_invocations"]["review-plan"]["sessions"], 1)
             self.assertEqual(digest["recurring_skills"], [])
 
-    def test_private_staging_permissions_symlink_refusal_and_interrupted_write_cleanup(self) -> None:
-        import os
-        import stat
-
+    def test_private_staging_permissions_and_symlink_refusal(self) -> None:
         with tempfile.TemporaryDirectory() as td:
-            root = pathlib.Path(td)
-            staging_root = root / "evals" / "staging"
+            root = pathlib.Path(td).resolve()
+            staging_root = _init_staging_repo(root)
+            log = root / "event.jsonl"
+            log.write_text(json.dumps({"role": "user", "text": "Run /review-plan"}) + "\n", encoding="utf-8")
             nested_out = staging_root / "sub" / "digest.json"
             outside_dir = root / "user-owned-dir"
             outside_dir.mkdir()
@@ -285,56 +312,27 @@ class TestSessionSanitizer(unittest.TestCase):
 
             old_umask = os.umask(0o000)
             try:
-                digest = {"schema_version": 2, "include_excerpts": False, "sessions_scanned": 0}
-                out_p, man_p, _ = ess.write_digest_and_manifest(
-                    digest, nested_out, staging_root=staging_root, allow_outside_staging=False
-                )
-                # Staging dir + subdirs enforced 0700; digest + approval manifest enforced 0600
+                _extract([log], nested_out, cwd=root)
+                man_p = staging_root / "sub" / "digest.json.approval.json"
                 self.assertEqual(stat.S_IMODE(staging_root.stat().st_mode), 0o700)
                 self.assertEqual(stat.S_IMODE((staging_root / "sub").stat().st_mode), 0o700)
-                self.assertEqual(stat.S_IMODE(out_p.stat().st_mode), 0o600)
+                self.assertEqual(stat.S_IMODE(nested_out.stat().st_mode), 0o600)
                 self.assertEqual(stat.S_IMODE(man_p.stat().st_mode), 0o600)
 
                 # Outside staging must NOT silently chmod unrelated user-owned directory
                 outside_file = outside_dir / "out.json"
-                ess.write_digest_and_manifest(
-                    digest, outside_file, staging_root=staging_root, allow_outside_staging=True
-                )
+                _extract([log], outside_file, cwd=root, allow_outside_staging=True)
                 self.assertEqual(stat.S_IMODE(outside_dir.stat().st_mode), 0o755)
                 self.assertEqual(stat.S_IMODE(outside_file.stat().st_mode), 0o600)
 
-                # Pre-created predictable PID temp symlink cannot redirect writes
+                # Direct symlink target is refused
                 victim = root / "victim.txt"
                 victim.write_text("untouched", encoding="utf-8")
-                pred_tmp = staging_root / f".safe.json.{os.getpid()}.tmp"
-                pred_tmp.symlink_to(victim)
-                safe_out = staging_root / "safe.json"
-                ess._write_private_bytes(safe_out, b'{"ok":true}\n')
-                self.assertEqual(victim.read_text(encoding="utf-8"), "untouched")
-                self.assertEqual(safe_out.read_text(encoding="utf-8"), '{"ok":true}\n')
-
-                # Direct symlink target is refused
                 sym_target = staging_root / "sym.json"
                 sym_target.symlink_to(victim)
-                with self.assertRaises(OSError):
-                    ess._write_private_bytes(sym_target, b"bad")
+                refused = run_cli("session", "extract", str(log), "-o", str(sym_target), cwd=root)
+                self.assertEqual(refused.returncode, 1)
                 self.assertEqual(victim.read_text(encoding="utf-8"), "untouched")
-
-                # Interrupted write cleans up its temp file
-                fail_target = staging_root / "interrupted.json"
-                before_entries = set(os.listdir(staging_root))
-                orig_replace = ess.os.replace
-
-                def boom(src, dst):
-                    raise OSError("simulated interruption")
-
-                ess.os.replace = boom
-                try:
-                    with self.assertRaises(OSError):
-                        ess._write_private_bytes(fail_target, b"partial")
-                finally:
-                    ess.os.replace = orig_replace
-                self.assertEqual(set(os.listdir(staging_root)), before_entries)
             finally:
                 os.umask(old_umask)
 

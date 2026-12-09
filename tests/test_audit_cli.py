@@ -1,4 +1,4 @@
-"""Compare the public audit commands with their Python references."""
+"""Black-box tests for the public `agent-kit audit` and `agent-kit audit env` commands."""
 
 import json
 import os
@@ -6,35 +6,26 @@ import pathlib
 import shlex
 import shutil
 import subprocess
-import sys
 import tempfile
 import unittest
 
 from capture_cli_goldens import snapshot
-from cli_test_support import REPO, run_cli
+from cli_test_support import run_cli
 
 
 class TestAuditCLI(unittest.TestCase):
-    def assert_audit_matches(self, args, *, json_output, status=0, **kwargs):
-        if json_output:
-            args = (*args, "--json")
-        expected = run_cli(*args, baseline=True, **kwargs)
-        actual = run_cli(*args, **kwargs)
-        self.assertEqual(expected.returncode, status, expected.stderr)
-        self.assertEqual(actual.returncode, expected.returncode, actual.stderr)
-        self.assertEqual(actual.stderr, expected.stderr)
-        if json_output:
-            self.assertEqual(json.loads(actual.stdout), json.loads(expected.stdout))
-        else:
-            self.assertEqual(actual.stdout, expected.stdout)
-
-    def test_harness_reports_match(self):
+    def test_harness_reports_clean_and_findings(self):
         with tempfile.TemporaryDirectory() as temp:
             home = pathlib.Path(temp).resolve() / "home"
             home.mkdir()
             args = ("audit", "--home", str(home))
-            for json_output in (False, True):
-                self.assert_audit_matches(args, json_output=json_output, cwd=home)
+            clean_text = run_cli(*args, cwd=home)
+            self.assertEqual(clean_text.returncode, 0, clean_text.stderr)
+            self.assertIn("Static config checks only.", clean_text.stdout)
+            clean_json = run_cli(*args, "--json", cwd=home)
+            self.assertEqual(clean_json.returncode, 0, clean_json.stderr)
+            clean_data = json.loads(clean_json.stdout)
+            self.assertFalse(any(f["severity"] == "FAIL" for h in clean_data["harnesses"] for f in h["findings"]))
 
             claude = home / ".claude"
             codex = home / ".codex"
@@ -60,11 +51,23 @@ class TestAuditCLI(unittest.TestCase):
             )
 
             before = snapshot(home)
-            for json_output in (False, True):
-                self.assert_audit_matches(args, json_output=json_output, status=1, cwd=home)
+            text_res = run_cli(*args, cwd=home)
+            self.assertEqual(text_res.returncode, 1, text_res.stderr)
+            self.assertIn("broken-symlinks", text_res.stdout)
+
+            json_res = run_cli(*args, "--json", cwd=home)
+            self.assertEqual(json_res.returncode, 1, json_res.stderr)
+            report = json.loads(json_res.stdout)
+            by_h = {h["harness"]: h["findings"] for h in report["harnesses"]}
+            self.assertTrue(any(f["check"] == "broken-symlinks" for f in by_h["claude-code"]))
+            self.assertTrue(any(f["kind"] == "runtime-unmeasured" for f in by_h["claude-code"]))
+            self.assertTrue(any(f["check"] == "stale-downloads-path" for f in by_h["codex"]))
+            self.assertTrue(any(f["check"] == "nested-mcp-servers" for f in by_h["opencode"]))
+            self.assertTrue(any(f["check"] == "dual-plugin-keys" for f in by_h["opencode"]))
+            self.assertTrue(any(f["check"] == "dynamic-context-pruning" for f in by_h["opencode"]))
             self.assertEqual(snapshot(home), before)
 
-    def test_environment_reports_match(self):
+    def test_environment_reports_with_absent_offline_and_online_wok(self):
         with tempfile.TemporaryDirectory() as temp:
             root = pathlib.Path(temp).resolve()
             repo = root / "repo"
@@ -83,28 +86,30 @@ class TestAuditCLI(unittest.TestCase):
             git_wrapper.chmod(0o755)
             env = dict(os.environ, PATH=str(commands))
             wok = commands / "wok"
-            expected_command = (sys.executable, str(REPO / "scripts" / "audit-agent-env.py"))
 
             before = snapshot(repo)
-            for name, script in (
-                ("absent", None),
-                ("offline", "echo 'daemon offline' >&2\nexit 1\n"),
-                ("online", 'if [ "$1" = status ]; then\n  echo ready\nelse\n  echo "review list"\nfi\n'),
+            for name, script, expect_online in (
+                ("absent", None, False),
+                ("offline", "echo 'daemon offline' >&2\nexit 1\n", False),
+                ("online", 'if [ "$1" = status ]; then\n  echo ready\nelse\n  echo "review list"\nfi\n', True),
             ):
                 with self.subTest(wok=name):
                     if script:
                         wok.write_text("#!/bin/sh\n" + script)
                         wok.chmod(0o755)
-                    for json_output in (False, True):
-                        python_args = ["repo", "missing"] + (["--json"] if json_output else [])
-                        self.assert_audit_matches(
-                            ("audit", "env", "repo", "missing"),
-                            json_output=json_output,
-                            cwd=root,
-                            env=env,
-                            python_command=expected_command,
-                            python_args=python_args,
-                        )
+                    text_res = run_cli("audit", "env", "repo", "missing", cwd=root, env=env)
+                    self.assertEqual(text_res.returncode, 0, text_res.stderr)
+                    self.assertIn("== watch-out-kitty (wok) ::", text_res.stdout)
+
+                    json_res = run_cli("audit", "env", "repo", "missing", "--json", cwd=root, env=env)
+                    self.assertEqual(json_res.returncode, 0, json_res.stderr)
+                    payload = json.loads(json_res.stdout)
+                    self.assertEqual(payload["wok"]["available"], script is not None)
+                    self.assertEqual(payload["wok"]["online"], expect_online)
+                    repo_info = payload["repos"][0]
+                    self.assertEqual(repo_info["codegraph_locks"], ["daemon.sock", "index.lock", "writer.pid"])
+                    self.assertEqual(repo_info["extra_worktree_dirs"][0]["entries"], ["local"])
+                    self.assertEqual(payload["repos"][1]["worktrees"], [])
             self.assertEqual(snapshot(repo), before)
 
     def test_harness_keeps_parent_segment_after_symlink(self):
@@ -117,11 +122,11 @@ class TestAuditCLI(unittest.TestCase):
             (home / ".codex" / "config.toml").write_text(
                 '[mcp_servers.tool]\ncommand = "/tmp/Downloads/tool"\n'
             )
-            self.assert_audit_matches(
-                ("audit", "--home", str(root / "link" / "..")),
-                json_output=True,
-                status=1,
-            )
+            res = run_cli("audit", "--home", str(root / "link" / ".."), "--json")
+            self.assertEqual(res.returncode, 1, res.stderr)
+            report = json.loads(res.stdout)
+            codex = next(h for h in report["harnesses"] if h["harness"] == "codex")
+            self.assertTrue(any(f["check"] == "stale-downloads-path" for f in codex["findings"]))
 
     def test_environment_finds_system_git_when_path_is_unset(self):
         with tempfile.TemporaryDirectory() as temp:
@@ -129,11 +134,8 @@ class TestAuditCLI(unittest.TestCase):
             subprocess.run(["git", "init", "-q", str(repo)], check=True)
             env = dict(os.environ)
             env.pop("PATH", None)
-            self.assert_audit_matches(
-                ("audit", "env"),
-                json_output=True,
-                cwd=repo,
-                env=env,
-                python_command=(sys.executable, str(REPO / "scripts" / "audit-agent-env.py")),
-                python_args=["--json"],
-            )
+            res = run_cli("audit", "env", "--json", cwd=repo, env=env)
+            self.assertEqual(res.returncode, 0, res.stderr)
+            payload = json.loads(res.stdout)
+            self.assertEqual(len(payload["repos"][0]["worktrees"]), 1)
+            self.assertNotIn("error", payload["repos"][0])

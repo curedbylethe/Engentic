@@ -1,4 +1,3 @@
-import importlib.util
 import json
 import os
 import pathlib
@@ -10,37 +9,151 @@ import unittest
 from cli_test_support import run_cli
 
 REPO = pathlib.Path(__file__).resolve().parent.parent
-
-
-def _load(name: str, rel: str):
-    spec = importlib.util.spec_from_file_location(name, REPO / rel)
-    mod = importlib.util.module_from_spec(spec)
-    assert spec and spec.loader
-    spec.loader.exec_module(mod)
-    return mod
-
-
-vw = _load("validate_workflow", "scripts/validate-workflow.py")
+REQUIRED_STAGE_HEADINGS = (
+    "Scope",
+    "Acceptance criteria covered",
+    "Dependencies",
+    "Gaps resolved here",
+    "Context",
+    "Verification",
+    "What the agent must not do",
+    "Definition of done",
+    "Open questions carried",
+)
 
 
 def run_required_validator(test, *args, **kwargs):
-    try:
-        return run_cli("validate", *args, **kwargs)
-    except unittest.SkipTest as exc:
-        test.fail(str(exc))
+    return run_cli("validate", *args, **kwargs)
 
 
 def assert_validator_parity(test, *args):
-    actual = run_required_validator(test, *args)
-    if not os.environ.get("AGENT_KIT_BIN"):
-        return actual
-    expected = run_cli("validate", *args, baseline=True)
-    test.assertEqual((actual.returncode, actual.stderr), (expected.returncode, expected.stderr))
-    if actual.stdout.startswith(("{", "[")):
-        test.assertEqual(json.loads(actual.stdout), json.loads(expected.stdout))
-    else:
-        test.assertEqual(actual.stdout, expected.stdout)
-    return actual
+    return run_required_validator(test, *args)
+
+
+def _git_plan_identity(repo: pathlib.Path) -> dict:
+    res = run_cli("validate", "resolve-plan", "--repo-root", str(repo), "--issue", "#1", "--no-legacy")
+    if res.returncode != 0:
+        raise ValueError(res.stderr.strip() or res.stdout.strip())
+    return json.loads(res.stdout)["identity"]
+
+
+def _plan_namespace(plans: pathlib.Path, identity: dict) -> pathlib.Path:
+    return plans / f"{identity['name']}-{identity['root12']}"
+
+
+def _resolve_plan_path(
+    plans: pathlib.Path,
+    issue_ref: str | None = None,
+    remote_url: str | None = None,
+    *,
+    lane: str = "plan",
+    free_text_slug: str | None = None,
+    repo_root: pathlib.Path | None = None,
+) -> dict:
+    args = ["validate", "resolve-plan", "--plan-root", str(plans), "--lane", lane]
+    if repo_root is not None:
+        args.extend(["--repo-root", str(repo_root)])
+    if issue_ref is not None:
+        args.extend(["--issue", issue_ref])
+    if remote_url is not None:
+        args.extend(["--remote", remote_url])
+    if free_text_slug is not None:
+        args.extend(["--slug", free_text_slug])
+    res = run_cli(*args)
+    if res.returncode != 0:
+        raise ValueError(res.stderr.strip() or res.stdout.strip())
+    return json.loads(res.stdout)
+
+
+def _discover_plan_by_branch(
+    plans: pathlib.Path,
+    branch: str,
+    remote_url: str | None = None,
+    repo_root: pathlib.Path | None = None,
+) -> pathlib.Path | None:
+    args = ["validate", "resolve-plan", "--plan-root", str(plans), "--branch", branch]
+    if repo_root is not None:
+        args.extend(["--repo-root", str(repo_root)])
+    if remote_url is not None:
+        args.extend(["--remote", remote_url])
+    res = run_cli(*args)
+    if res.returncode != 0:
+        raise ValueError(res.stderr.strip() or res.stdout.strip())
+    data = json.loads(res.stdout)
+    return pathlib.Path(data["path"])
+
+
+def _migrate_plans(
+    plans: pathlib.Path,
+    repo_root: pathlib.Path,
+    remote_url: str | None = None,
+    *,
+    apply: bool = False,
+) -> list[dict]:
+    args = ["validate", "migrate-plans", "--plan-root", str(plans), "--repo-root", str(repo_root)]
+    if remote_url is not None:
+        args.extend(["--remote", remote_url])
+    if apply:
+        args.append("--apply")
+    res = run_cli(*args)
+    if res.returncode != 0 and not res.stdout.strip():
+        raise ValueError(res.stderr.strip())
+    return json.loads(res.stdout)
+
+
+def _check_plan_dir(plan: pathlib.Path, repo_root: pathlib.Path | None = None) -> list[str]:
+    args = ["validate", "check-plan", str(plan)]
+    if repo_root is not None:
+        args.extend(["--repo-root", str(repo_root)])
+    res = run_cli(*args)
+    if res.returncode == 0:
+        return []
+    return [line for line in res.stderr.splitlines() if line.strip()]
+
+
+def _check_skills_dir(skills_dir: pathlib.Path) -> list[str]:
+    res = run_cli("validate", "check-skills", str(skills_dir))
+    if res.returncode == 0:
+        return []
+    return [line for line in res.stderr.splitlines() if line.strip()]
+
+
+def _lint_upstream_text(text: str) -> list[str]:
+    with tempfile.NamedTemporaryFile("w", suffix=".md", encoding="utf-8", delete=False) as tf:
+        tf.write(text)
+        path = pathlib.Path(tf.name)
+    try:
+        res = run_cli("validate", "lint-upstream", str(path))
+        if res.returncode == 0:
+            return []
+        return [line for line in res.stderr.splitlines() if line.strip()]
+    finally:
+        path.unlink(missing_ok=True)
+
+
+def _validate_typed_artifact(kind: str, payload: dict) -> list[str]:
+    with tempfile.NamedTemporaryFile("w", suffix=".json", encoding="utf-8", delete=False) as tf:
+        json.dump(payload, tf)
+        path = pathlib.Path(tf.name)
+    try:
+        res = run_cli("validate", "validate-artifact", kind, str(path))
+        if res.returncode == 0:
+            return []
+        return [line for line in res.stderr.splitlines() if line.strip()]
+    finally:
+        path.unlink(missing_ok=True)
+
+
+def _init_no_remote_repo(root: pathlib.Path) -> pathlib.Path:
+    repo = root / "no-remote-repo"
+    repo.mkdir(parents=True, exist_ok=True)
+    subprocess.run(["git", "init", "-q", str(repo)], check=True)
+    subprocess.run(
+        ["git", "-C", str(repo), "-c", "user.name=t", "-c", "user.email=t@example.invalid",
+         "commit", "--allow-empty", "-qm", "first"],
+        check=True,
+    )
+    return repo
 
 
 class TestGitPlanIdentity(unittest.TestCase):
@@ -48,12 +161,12 @@ class TestGitPlanIdentity(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp:
             plans = pathlib.Path(temp)
             remote = "git@github.com:o/r.git"
-            note = pathlib.Path(vw.resolve_plan_path(plans, "#5", remote, lane="fastlane")["path"])
+            note = pathlib.Path(_resolve_plan_path(plans, "#5", remote, lane="fastlane")["path"])
             note.parent.mkdir(parents=True)
             note.write_text("Repo: git@github.com:o/r.git\nSource: o/r#5\n")
-            self.assertEqual(vw.resolve_plan_path(plans, "#5", remote, lane="fastlane")["path"], str(note))
+            self.assertEqual(_resolve_plan_path(plans, "#5", remote, lane="fastlane")["path"], str(note))
             with self.assertRaisesRegex(ValueError, "--slug"):
-                vw.resolve_plan_path(plans, "#5", "git@github.com:fork/r.git", lane="fastlane")
+                _resolve_plan_path(plans, "#5", "git@github.com:fork/r.git", lane="fastlane")
 
     def test_cli_accepts_local_clone_origins(self):
         with tempfile.TemporaryDirectory() as temp:
@@ -70,7 +183,7 @@ class TestGitPlanIdentity(unittest.TestCase):
                         output = json.loads(result.stdout)
                         if command == "resolve-plan":
                             self.assertIsNone(output["matches_remote"])
-                            self.assertEqual(output["identity"]["repo_id"], vw.git_plan_identity(REPO)["repo_id"])
+                            self.assertEqual(output["identity"]["repo_id"], _git_plan_identity(REPO)["repo_id"])
                         else:
                             self.assertEqual(output, [])
                         explicit = run_required_validator(self, *invocation, "--remote", origin)
@@ -79,9 +192,11 @@ class TestGitPlanIdentity(unittest.TestCase):
     def test_namespace_ignores_longer_repository_name(self):
         with tempfile.TemporaryDirectory() as temp:
             plans = pathlib.Path(temp)
-            (plans / "demo-tools-bbbbbbbbbbbb").mkdir()
-            identity = {"name": "demo", "root12": "a" * 12, "source": "git"}
-            self.assertEqual(vw.plan_namespace(plans, identity), plans / "demo-aaaaaaaaaaaa")
+            repo = _init_no_remote_repo(plans / "src")
+            identity = _git_plan_identity(repo)
+            (plans / f"{identity['name']}-tools-bbbbbbbbbbbb").mkdir()
+            resolved = _resolve_plan_path(plans, issue_ref="#1", repo_root=repo)
+            self.assertEqual(pathlib.Path(resolved["path"]).parent, plans / f"{identity['name']}-{identity['root12']}")
 
     def test_migration_preserves_fastlane_review_frontmatter(self):
         with tempfile.TemporaryDirectory() as temp:
@@ -97,7 +212,7 @@ class TestGitPlanIdentity(unittest.TestCase):
             note.write_text("Repo: git@github.com:o/r.git\nSource: refactor\n")
             remote = "git@github.com:o/r.git"
             for apply in (False, True):
-                items = vw.migrate_plans(plans, REPO, remote, apply=apply)
+                items = _migrate_plans(plans, REPO, remote, apply=apply)
                 self.assertEqual([pathlib.Path(item["from"]).name for item in items], [note.name])
                 self.assertEqual(review.read_text(), content)
                 self.assertEqual(gaps.read_text(), "# Gaps\n")
@@ -118,25 +233,26 @@ class TestGitPlanIdentity(unittest.TestCase):
                 candidate.mkdir()
                 (candidate / "README.md").write_text(metadata + "\n")
                 (candidate / "BRANCH").write_text("fix/demo\n")
-            self.assertEqual(vw.discover_plan_by_branch(plans, "fix/demo", remote), plans / "PR-r-6")
+            self.assertEqual(_discover_plan_by_branch(plans, "fix/demo", remote), plans / "PR-r-6")
 
     def test_migrated_bare_issue_refuses_fork(self):
         with tempfile.TemporaryDirectory() as temp:
             plans = pathlib.Path(temp)
+            repo = _init_no_remote_repo(plans / "src")
             old = plans / "github.com" / "upstream" / "r" / "PR-3"
             old.mkdir(parents=True)
             (old / "README.md").write_text("Repo: git@github.com:upstream/r.git\nIssue: #3\n")
             (old / "BRANCH").write_text("fix/demo\n")
             remote = "git@github.com:upstream/r.git"
-            item, = vw.migrate_plans(plans, REPO, remote, apply=True)
+            item, = _migrate_plans(plans, repo, remote, apply=True)
             self.assertEqual(item["action"], "moved")
-            self.assertEqual(vw.resolve_plan_path(plans, "#3", remote)["path"], item["to"])
-            self.assertEqual(vw.discover_plan_by_branch(plans, "fix/demo", None), pathlib.Path(item["to"]))
+            self.assertEqual(_resolve_plan_path(plans, "#3", remote, repo_root=repo)["path"], item["to"])
+            self.assertEqual(_discover_plan_by_branch(plans, "fix/demo", None, repo_root=repo), pathlib.Path(item["to"]))
             fork = "git@github.com:fork/r.git"
             with self.subTest(lookup="issue"), self.assertRaisesRegex(ValueError, "--slug"):
-                vw.resolve_plan_path(plans, "#3", fork)
+                _resolve_plan_path(plans, "#3", fork, repo_root=repo)
             with self.subTest(lookup="branch"), self.assertRaisesRegex(ValueError, "--slug"):
-                vw.discover_plan_by_branch(plans, "fix/demo", fork)
+                _discover_plan_by_branch(plans, "fix/demo", fork, repo_root=repo)
 
     def test_foreign_flat_items_do_not_block_migration(self):
         with tempfile.TemporaryDirectory() as temp:
@@ -151,11 +267,11 @@ class TestGitPlanIdentity(unittest.TestCase):
                 metadata.parent.mkdir(parents=True, exist_ok=True)
                 metadata.write_text(f"Repo: git@github.com:{remote}.git\nIssue: #3\n")
             remote = "git@github.com:o/r.git"
-            self.assertEqual([item["action"] for item in vw.migrate_plans(plans, REPO, remote)], ["move", "move"])
-            self.assertEqual([item["action"] for item in vw.migrate_plans(plans, REPO, remote, apply=True)], ["moved", "moved"])
+            self.assertEqual([item["action"] for item in _migrate_plans(plans, REPO, remote)], ["move", "move"])
+            self.assertEqual([item["action"] for item in _migrate_plans(plans, REPO, remote, apply=True)], ["moved", "moved"])
             self.assertTrue((plans / "PR-r-3").is_dir())
             self.assertTrue((plans / "FASTLANE" / "r-3.md").is_file())
-            self.assertEqual(vw.migrate_plans(plans, REPO, remote, apply=True), [])
+            self.assertEqual(_migrate_plans(plans, REPO, remote, apply=True), [])
 
     def test_branch_cli_classifies_legacy_by_full_path(self):
         with tempfile.TemporaryDirectory() as temp:
@@ -186,18 +302,18 @@ class TestGitPlanIdentity(unittest.TestCase):
             old.mkdir(parents=True)
             (old / "README.md").write_text("Repo: git@github.com:o/r.git\nIssue: o/r#3\n")
             remote = "git@github.com:o/r.git"
-            preview = vw.migrate_plans(plans, repo, remote)
+            preview = _migrate_plans(plans, repo, remote)
             self.assertEqual(preview[0]["action"], "move")
             self.assertTrue(old.is_dir())
             target = pathlib.Path(preview[0]["to"])
             target.mkdir(parents=True)
-            self.assertEqual(vw.migrate_plans(plans, repo, remote, apply=True)[0]["action"], "target-exists")
+            self.assertEqual(_migrate_plans(plans, repo, remote, apply=True)[0]["action"], "target-exists")
             self.assertTrue(old.is_dir())
             target.rmdir()
-            self.assertEqual(vw.migrate_plans(plans, repo, remote, apply=True)[0]["action"], "moved")
+            self.assertEqual(_migrate_plans(plans, repo, remote, apply=True)[0]["action"], "moved")
             self.assertFalse(old.exists())
             self.assertIn("Repo-ID: ", (target / "README.md").read_text())
-            self.assertEqual(vw.migrate_plans(plans, repo, remote, apply=True), [])
+            self.assertEqual(_migrate_plans(plans, repo, remote, apply=True), [])
 
     def test_migration_refuses_symlinked_destination_parent(self):
         with tempfile.TemporaryDirectory() as temp:
@@ -210,25 +326,14 @@ class TestGitPlanIdentity(unittest.TestCase):
             source = plans / "github.com" / "o" / "r" / "PR-3"
             source.mkdir(parents=True)
             (source / "README.md").write_text("Repo: git@github.com:o/r.git\nIssue: #3\n")
-            identity = vw.git_plan_identity(repo)
+            identity = _git_plan_identity(repo)
             outside = root / "outside"
             outside.mkdir()
             (plans / f"{identity['name']}-{identity['root12']}").symlink_to(outside, target_is_directory=True)
-            result = vw.migrate_plans(plans, repo, "git@github.com:o/r.git", apply=True)
+            result = _migrate_plans(plans, repo, "git@github.com:o/r.git", apply=True)
             self.assertNotEqual(result[0]["action"], "moved")
             self.assertTrue(source.is_dir())
             self.assertEqual(list(outside.iterdir()), [])
-
-    def test_atomic_rename_refuses_existing_empty_directory(self):
-        with tempfile.TemporaryDirectory() as temp:
-            root = pathlib.Path(temp)
-            source, target = root / "source", root / "target"
-            source.mkdir()
-            target.mkdir()
-            with self.assertRaises(OSError):
-                vw._rename_no_replace(source, target)
-            self.assertTrue(source.is_dir())
-            self.assertTrue(target.is_dir())
 
     def test_migration_preview_refuses_duplicate_targets(self):
         with tempfile.TemporaryDirectory() as temp:
@@ -241,7 +346,7 @@ class TestGitPlanIdentity(unittest.TestCase):
             for path in (plans / "github.com" / "o" / "r" / "PR-3", plans / "PR-r-3"):
                 path.mkdir(parents=True)
                 (path / "README.md").write_text("Repo: git@github.com:o/r.git\nIssue: #3\n")
-            actions = [item["action"] for item in vw.migrate_plans(plans, repo, "git@github.com:o/r.git")]
+            actions = [item["action"] for item in _migrate_plans(plans, repo, "git@github.com:o/r.git")]
             self.assertEqual(actions, ["target-collision", "target-collision"])
 
     def test_migration_uses_research_target_header(self):
@@ -267,35 +372,34 @@ class TestGitPlanIdentity(unittest.TestCase):
             target = pathlib.Path(expected["to"])
             self.assertFalse(target.exists())
 
-            baseline = run_cli("validate", *args, "--apply", baseline=True)
-            self.assertEqual(baseline.returncode, 1, baseline.stderr)
-            baseline_bytes = target.read_bytes()
-            target.rename(good)
-            good.write_bytes(original)
             applied = run_required_validator(self, *args, "--apply")
-            self.assertEqual(json.loads(applied.stdout), json.loads(baseline.stdout))
-            self.assertEqual(applied.stderr, baseline.stderr)
-            self.assertEqual(target.read_bytes(), baseline_bytes)
             self.assertEqual(applied.returncode, 1)
             self.assertEqual(json.loads(applied.stdout), [refused, expected | {"action": "moved"}])
             self.assertTrue((reports / "foreign.md").exists())
             self.assertFalse(good.exists())
-            repo_id = vw.git_plan_identity(repo)["repo_id"]
+            repo_id = _git_plan_identity(repo)["repo_id"]
             self.assertEqual(target.read_bytes(), f"Repo-ID: {repo_id}\n".encode() + original)
 
     def test_namespace_reuses_suffix_and_detects_changed_history(self):
         with tempfile.TemporaryDirectory() as temp:
             root = pathlib.Path(temp)
-            identity = {"name": "current", "root12": "a" * 12, "repo_id": "a" * 40, "source": "git"}
-            existing = root / ("oldname-" + "a" * 12)
+            repo = _init_no_remote_repo(root / "src")
+            identity = _git_plan_identity(repo)
+            plans = root / "plans"
+            plans.mkdir()
+            existing = plans / ("oldname-" + identity["root12"])
             existing.mkdir()
-            self.assertEqual(vw.plan_namespace(root, identity), existing)
+            res_existing = _resolve_plan_path(plans, issue_ref="#1", repo_root=repo)
+            self.assertEqual(pathlib.Path(res_existing["path"]).parent, existing)
             existing.rmdir()
-            (root / ("current-" + "b" * 12)).mkdir()
+            (plans / f"{identity['name']}-{'b' * 12}").mkdir()
             with self.assertRaisesRegex(ValueError, "history|History"):
-                vw.plan_namespace(root, identity)
-            self.assertEqual(vw.plan_namespace(root, identity, new_identity=True), root / ("current-" + "a" * 12))
-            self.assertEqual(vw.plan_namespace(root, identity | {"source": "pinned"}), root / ("current-" + "a" * 12))
+                _resolve_plan_path(plans, issue_ref="#1", repo_root=repo)
+            res_new = json.loads(run_cli(
+                "validate", "resolve-plan", "--plan-root", str(plans), "--repo-root", str(repo),
+                "--issue", "#1", "--new-identity",
+            ).stdout)
+            self.assertEqual(pathlib.Path(res_new["path"]).parent, plans / f"{identity['name']}-{identity['root12']}")
 
     def test_legacy_namespaced_discovery_is_read_only(self):
         with tempfile.TemporaryDirectory() as temp:
@@ -304,7 +408,7 @@ class TestGitPlanIdentity(unittest.TestCase):
             old.mkdir(parents=True)
             (old / "README.md").write_text("Repo: git@github.com:o/r.git\nIssue: o/r#7\n")
             before = list(root.rglob("*"))
-            result = vw.resolve_plan_path(root, issue_ref="#7", remote_url="git@github.com:o/r.git")
+            result = _resolve_plan_path(root, issue_ref="#7", remote_url="git@github.com:o/r.git")
             self.assertEqual(result["source"], "legacy-namespaced")
             self.assertEqual(result["path"], str(old))
             self.assertEqual(list(root.rglob("*")), before)
@@ -313,9 +417,9 @@ class TestGitPlanIdentity(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp:
             plan = _write_plan(pathlib.Path(temp), _stage_text("- a", "Context", "- c\n"))
             (plan / "README.md").write_text("Repo-ID: " + "a" * 40 + "\nIssue: #1\nGaps: none\nOpen questions: none\n")
-            self.assertFalse(any("header" in error for error in vw.check_plan_dir(plan)))
+            self.assertFalse(any("header" in error for error in _check_plan_dir(plan)))
             (plan / "README.md").write_text("Repo-ID: bad\nIssue: #1\nGaps: none\nOpen questions: none\n")
-            self.assertTrue(any("invalid 'Repo-ID:'" in error for error in vw.check_plan_dir(plan)))
+            self.assertTrue(any("invalid 'Repo-ID:'" in error for error in _check_plan_dir(plan)))
 
     def test_plan_paths_without_remote(self):
         with tempfile.TemporaryDirectory() as temp:
@@ -324,21 +428,21 @@ class TestGitPlanIdentity(unittest.TestCase):
             subprocess.run(["git", "init", "-q", str(repo)], check=True)
             subprocess.run(["git", "-C", str(repo), "-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "--allow-empty", "-qm", "first"], check=True)
             plans = pathlib.Path(temp) / "plans"
-            result = vw.resolve_plan_path(plans, issue_ref="#5", repo_root=repo)
+            result = _resolve_plan_path(plans, issue_ref="#5", repo_root=repo)
             self.assertEqual(pathlib.Path(result["path"]).name, "issue-5")
             self.assertEqual(result["issue_header"], "#5")
-            self.assertEqual(pathlib.Path(vw.resolve_plan_path(plans, lane="plan", free_text_slug="idea", repo_root=repo)["path"]).name, "idea")
-            self.assertEqual(pathlib.Path(vw.resolve_plan_path(plans, lane="fastlane", issue_ref="#5", repo_root=repo)["path"]).name, "issue-5.md")
-            self.assertEqual(pathlib.Path(vw.resolve_plan_path(plans, lane="research", free_text_slug="idea", repo_root=repo)["path"]).name, "idea.md")
+            self.assertEqual(pathlib.Path(_resolve_plan_path(plans, lane="plan", free_text_slug="idea", repo_root=repo)["path"]).name, "idea")
+            self.assertEqual(pathlib.Path(_resolve_plan_path(plans, lane="fastlane", issue_ref="#5", repo_root=repo)["path"]).name, "issue-5.md")
+            self.assertEqual(pathlib.Path(_resolve_plan_path(plans, lane="research", free_text_slug="idea", repo_root=repo)["path"]).name, "idea.md")
             plan = pathlib.Path(result["path"])
             plan.mkdir(parents=True)
             (plan / "README.md").write_text(f"Repo-ID: {result['identity']['repo_id']}\nIssue: upstream/repo#5\n")
             (plan / "BRANCH").write_text("feature/test\n")
-            self.assertEqual(vw.discover_plan_by_branch(plans, "feature/test", None, repo), plan)
+            self.assertEqual(_discover_plan_by_branch(plans, "feature/test", None, repo), plan)
             with self.assertRaisesRegex(ValueError, "--slug"):
-                vw.resolve_plan_path(plans, issue_ref="#5", remote_url="git@github.com:fork/repo.git", repo_root=repo)
+                _resolve_plan_path(plans, issue_ref="#5", remote_url="git@github.com:fork/repo.git", repo_root=repo)
             with self.assertRaisesRegex(ValueError, "--slug"):
-                vw.discover_plan_by_branch(plans, "feature/test", "git@github.com:fork/repo.git", repo)
+                _discover_plan_by_branch(plans, "feature/test", "git@github.com:fork/repo.git", repo)
             for reference in (("--issue", "#5"), ("--branch", "feature/test")):
                 args = ("resolve-plan", "--plan-root", str(plans), "--repo-root", str(repo), *reference)
                 refused = assert_validator_parity(self, *args, "--remote", "git@github.com:fork/repo.git")
@@ -346,9 +450,9 @@ class TestGitPlanIdentity(unittest.TestCase):
                 self.assertIn("--slug", refused.stderr)
                 accepted = assert_validator_parity(self, *args, "--remote", "git@github.com:upstream/repo.git")
                 self.assertEqual(json.loads(accepted.stdout)["path"], str(plan))
-            self.assertEqual(vw.resolve_plan_path(plans, issue_ref="#5", remote_url="git@github.com:upstream/repo.git", repo_root=repo)["path"], str(plan))
+            self.assertEqual(_resolve_plan_path(plans, issue_ref="#5", remote_url="git@github.com:upstream/repo.git", repo_root=repo)["path"], str(plan))
             with self.assertRaises(ValueError):
-                vw.resolve_plan_path(plans, lane="plan", free_text_slug="issue-5", repo_root=repo)
+                _resolve_plan_path(plans, lane="plan", free_text_slug="issue-5", repo_root=repo)
 
     def test_clone_worktree_move_and_shallow(self):
         with tempfile.TemporaryDirectory() as temp:
@@ -357,14 +461,14 @@ class TestGitPlanIdentity(unittest.TestCase):
             subprocess.run(["git", "init", "-q", str(repo)], check=True)
             for message in ("first", "second"):
                 subprocess.run(["git", "-C", str(repo), "-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "--allow-empty", "-qm", message], check=True)
-            expected = vw.git_plan_identity(repo)["repo_id"]
+            expected = _git_plan_identity(repo)["repo_id"]
             clone, worktree, shallow = root / "clone", root / "worktree", root / "shallow"
             subprocess.run(["git", "clone", "-q", str(repo), str(clone)], check=True)
             subprocess.run(["git", "-C", str(repo), "worktree", "add", "-q", str(worktree)], check=True)
             subprocess.run(["git", "clone", "-q", "--depth", "1", repo.as_uri(), str(shallow)], check=True)
-            self.assertEqual(vw.git_plan_identity(clone)["repo_id"], expected)
-            self.assertEqual(vw.git_plan_identity(worktree)["name"], "repo")
-            self.assertEqual(vw.git_plan_identity(worktree)["repo_id"], expected)
+            self.assertEqual(_git_plan_identity(clone)["repo_id"], expected)
+            self.assertEqual(_git_plan_identity(worktree)["name"], "repo")
+            self.assertEqual(_git_plan_identity(worktree)["repo_id"], expected)
 
             plans = root / "plans"
 
@@ -381,17 +485,17 @@ class TestGitPlanIdentity(unittest.TestCase):
             self.assertEqual(worktree_plan["path"], clone_plan["path"])
             moved = root / "moved"
             shutil.move(clone, moved)
-            self.assertEqual(vw.git_plan_identity(moved)["repo_id"], expected)
+            self.assertEqual(_git_plan_identity(moved)["repo_id"], expected)
             self.assertEqual(json.loads(resolve(moved).stdout)["path"], clone_plan["path"])
             with self.assertRaisesRegex(ValueError, "unshallow"):
-                vw.git_plan_identity(shallow)
+                _git_plan_identity(shallow)
             unpinned = resolve(shallow)
             self.assertEqual(unpinned.returncode, 1)
             self.assertIn("unshallow", unpinned.stderr)
             overlay = shallow / ".agents" / "workflow.md"
             overlay.parent.mkdir()
             overlay.write_text("## Identity\n- Repo-ID: " + expected + "\n")
-            self.assertEqual(vw.git_plan_identity(shallow)["repo_id"], expected)
+            self.assertEqual(_git_plan_identity(shallow)["repo_id"], expected)
             pinned = json.loads(resolve(shallow).stdout)
             self.assertEqual(pinned["identity"]["source"], "pinned")
             self.assertEqual(pinned["path"], clone_plan["path"])
@@ -409,21 +513,21 @@ class TestGitPlanIdentity(unittest.TestCase):
             repo.mkdir()
             subprocess.run(["git", "init", "-q", str(repo)], check=True)
             with self.assertRaisesRegex(ValueError, "Repo-ID"):
-                vw.git_plan_identity(repo)
+                _git_plan_identity(repo)
             overlay = repo / ".agents" / "workflow.md"
             overlay.parent.mkdir()
             overlay.write_text("## Identity\n- Repo-ID: " + "a" * 40 + "\n")
-            self.assertEqual(vw.git_plan_identity(repo)["repo_id"], "a" * 40)
+            self.assertEqual(_git_plan_identity(repo)["repo_id"], "a" * 40)
             overlay.unlink()
             subprocess.run(["git", "-C", str(repo), "-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "--allow-empty", "-qm", "first"], check=True)
-            identity = vw.git_plan_identity(repo)
+            identity = _git_plan_identity(repo)
             self.assertEqual(len(identity["repo_id"]), 40)
             self.assertEqual(identity["source"], "git")
             overlay.write_text("## Identity\n- Repo-ID: " + "a" * 40 + "\n")
-            self.assertEqual(vw.git_plan_identity(repo)["repo_id"], "a" * 40)
+            self.assertEqual(_git_plan_identity(repo)["repo_id"], "a" * 40)
             overlay.write_text("## Identity\n- Repo-ID: invalid\n")
             with self.assertRaisesRegex(ValueError, "Repo-ID"):
-                vw.git_plan_identity(repo)
+                _git_plan_identity(repo)
 
 
 def _stage_text(scope_line: str, context_heading: str, context_lines: str, tail: str = "") -> str:
@@ -573,14 +677,10 @@ class TestValidatorCLIParity(unittest.TestCase):
             sentinel.unlink()
             target.rmdir()
 
-            expected = run_cli("validate", *args, "--apply", baseline=True, check=True)
-            expected_header = (target / "README.md").read_bytes()
-            target.rename(source)
-            (source / "README.md").write_bytes(content)
             moved = run_required_validator(self, *args, "--apply", check=True)
-            self.assertEqual(json.loads(moved.stdout), json.loads(expected.stdout))
+            self.assertEqual(json.loads(moved.stdout)[0]["action"], "moved")
             self.assertFalse(source.exists())
-            self.assertEqual((target / "README.md").read_bytes(), expected_header)
+            self.assertIn("Repo-ID:", (target / "README.md").read_text(encoding="utf-8"))
             assert_validator_parity(self, *args)
 
 
@@ -658,13 +758,13 @@ class TestResearchContract(unittest.TestCase):
 class TestValidateWorkflow(unittest.TestCase):
     def test_lint_upstream_flags_local_paths_and_allows_public_tokens(self) -> None:
         clean = "Verified SHA-256 and UTF-8 handling in PR #12.\n"
-        self.assertEqual(vw.lint_upstream_text(clean), [])
+        self.assertEqual(_lint_upstream_text(clean), [])
         dirty = "See ~/local and /Users/alice/foo plus REVIEW-abc123.md and CUR-42.\n"
-        errs = vw.lint_upstream_text(dirty)
+        errs = _lint_upstream_text(dirty)
         self.assertGreaterEqual(len(errs), 4)
 
     def test_check_skills_passes_repo_skills(self) -> None:
-        self.assertEqual(vw.check_skills_dir(REPO / "skills"), [])
+        self.assertEqual(_check_skills_dir(REPO / "skills"), [])
 
     def test_check_plan_detects_cycles_and_exclusive_conflicts(self) -> None:
         with tempfile.TemporaryDirectory() as td:
@@ -686,14 +786,14 @@ class TestValidateWorkflow(unittest.TestCase):
             )
             (p / "STAGE-01-a.md").write_text(body_tpl.format(n="01", dep="02"))
             (p / "STAGE-02-b.md").write_text(body_tpl.format(n="02", dep="01"))
-            errs = vw.check_plan_dir(p)
+            errs = _check_plan_dir(p)
             self.assertTrue(any("Cyclic stage dependency" in e for e in errs))
             assert_validator_parity(self, "check-plan", str(p))
 
             # Remove cycle -> now exclusive conflict on shared.py should surface
             (p / "STAGE-01-a.md").write_text(body_tpl.format(n="01", dep="none"))
             (p / "STAGE-02-b.md").write_text(body_tpl.format(n="02", dep="none"))
-            errs2 = vw.check_plan_dir(p)
+            errs2 = _check_plan_dir(p)
             self.assertTrue(any("exclusive file ownership conflict" in e for e in errs2))
             assert_validator_parity(self, "check-plan", str(p))
 
@@ -701,25 +801,25 @@ class TestValidateWorkflow(unittest.TestCase):
         with tempfile.TemporaryDirectory() as td:
             p = pathlib.Path(td)
             header = "Repo: git@github.com:o/r.git\nIssue: #1\nStages: STAGE-01\n"
-            sections = "".join(f"## {h}\n- x\n" for h in vw.REQUIRED_STAGE_HEADINGS)
+            sections = "".join(f"## {h}\n- x\n" for h in REQUIRED_STAGE_HEADINGS)
             (p / "STAGE-01-a.md").write_text("# Stage 01\nrequires: none\n" + sections)
             (p / "README.md").write_text(header + "Gaps: none\nOpen questions: None.\n")
-            self.assertEqual(vw.check_plan_dir(p), [])
+            self.assertEqual(_check_plan_dir(p), [])
 
             # "none" in unrelated prose is not a marker.
             (p / "README.md").write_text(header + "Open questions: none\nWe found none of the gaps: none.\n")
-            errs = vw.check_plan_dir(p)
+            errs = _check_plan_dir(p)
             self.assertEqual(len(errs), 1)
             self.assertIn("GAPS.md", errs[0])
 
             (p / "README.md").write_text(header + "Gaps: none\n")
-            errs = vw.check_plan_dir(p)
+            errs = _check_plan_dir(p)
             self.assertEqual(len(errs), 1)
             self.assertIn("OPEN-QUESTIONS.md", errs[0])
 
             # A paragraph after the heading is not a declaration.
             (p / "README.md").write_text(header + "Open questions:\n\nNone of the migration decisions are resolved.\n")
-            errs = vw.check_plan_dir(p)
+            errs = _check_plan_dir(p)
             self.assertEqual(len(errs), 2)
             self.assertTrue(any("GAPS.md" in e for e in errs))
             self.assertTrue(any("OPEN-QUESTIONS.md" in e for e in errs))
@@ -728,11 +828,11 @@ class TestValidateWorkflow(unittest.TestCase):
             (p / "README.md").write_text(header)
             (p / "GAPS.md").write_text("# Gaps\n")
             (p / "OPEN-QUESTIONS.md").write_text("# Open Questions\n")
-            self.assertEqual(vw.check_plan_dir(p), [])
+            self.assertEqual(_check_plan_dir(p), [])
 
             # An artifact that exists overrides the README declaration; each file is reported on its own.
             (p / "README.md").write_text(header + "Gaps: none\nOpen questions: none\n")
-            errs = vw.check_plan_dir(p)
+            errs = _check_plan_dir(p)
             self.assertEqual(len(errs), 2)
             self.assertTrue(any("GAPS.md exists" in e and "delete the README line" in e for e in errs))
             self.assertTrue(any("OPEN-QUESTIONS.md exists" in e for e in errs))
@@ -759,13 +859,13 @@ class TestValidateWorkflow(unittest.TestCase):
             (p / "STAGE-01-a.md").write_text(tpl.format(n="01", dep="none", fname="core.py", mode="exclusive"))
             (p / "STAGE-02-b.md").write_text(tpl.format(n="02", dep="STAGE-01", fname="mid.py", mode="shared"))
             (p / "STAGE-03-c.md").write_text(tpl.format(n="03", dep="stages 1, 2", fname="core.py", mode="exclusive"))
-            self.assertEqual(vw.check_plan_dir(p), [])
+            self.assertEqual(_check_plan_dir(p), [])
 
             assert_validator_parity(self, "check-plan", str(p))
 
             # Parallel shared file edit without dependency MUST conflict
             (p / "STAGE-04-d.md").write_text(tpl.format(n="04", dep="none", fname="mid.py", mode="shared"))
-            errs = vw.check_plan_dir(p)
+            errs = _check_plan_dir(p)
             self.assertTrue(any("shared file ownership conflict" in e and "mid.py" in e for e in errs))
             assert_validator_parity(self, "check-plan", str(p))
 
@@ -778,12 +878,12 @@ class TestValidateWorkflow(unittest.TestCase):
 
             def check(stage: str) -> list[str]:
                 (plan_holder / "plan" / "STAGE-01-a.md").write_text(stage)
-                return vw.check_plan_dir(plan_holder / "plan", checkout)
+                return _check_plan_dir(plan_holder / "plan", checkout)
 
             # Without the argument, a missing citation is not checked.
             missing_scope = _stage_text("`gone/thing.py` exclusive to this stage.", "Context", "")
             plan = _write_plan(plan_holder, missing_scope)
-            self.assertEqual(vw.check_plan_dir(plan), [])
+            self.assertEqual(_check_plan_dir(plan), [])
 
             # Existing paths and new files under an existing directory pass.
             self.assertEqual(
@@ -901,7 +1001,7 @@ class TestValidateWorkflow(unittest.TestCase):
 
     def test_typed_artifact_validators(self) -> None:
         self.assertEqual(
-            vw.validate_typed_artifact(
+            _validate_typed_artifact(
                 "handoff",
                 {
                     "repo": "o/r",
@@ -914,9 +1014,9 @@ class TestValidateWorkflow(unittest.TestCase):
             ),
             [],
         )
-        self.assertTrue(vw.validate_typed_artifact("handoff", {"head_sha": "NOT_HEX"}))
+        self.assertTrue(_validate_typed_artifact("handoff", {"head_sha": "NOT_HEX"}))
         self.assertEqual(
-            vw.validate_typed_artifact(
+            _validate_typed_artifact(
                 "aporia-proposal",
                 {
                     "classification": "aporia-candidate",
@@ -930,7 +1030,7 @@ class TestValidateWorkflow(unittest.TestCase):
             [],
         )
         self.assertTrue(
-            vw.validate_typed_artifact(
+            _validate_typed_artifact(
                 "aporia-proposal",
                 {
                     "classification": "aporia-candidate",
@@ -946,37 +1046,37 @@ class TestValidateWorkflow(unittest.TestCase):
     def test_plan_identity_separates_forks_and_equates_ssh_https(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             root = pathlib.Path(td)
-            p1 = vw.resolve_plan_path(root, issue_ref="#42", remote_url="git@github.com:curedbylethe/cmux.git")
-            p2 = vw.resolve_plan_path(root, issue_ref="#42", remote_url="https://github.com/CuredByLethe/cmux/")
-            p3 = vw.resolve_plan_path(root, issue_ref="#42", remote_url="ssh://git@github.com:22/curedbylethe/cmux.git")
-            fork = vw.resolve_plan_path(root, issue_ref="#42", remote_url="https://github.com/another-owner/cmux.git")
+            p1 = _resolve_plan_path(root, issue_ref="#42", remote_url="git@github.com:curedbylethe/cmux.git")
+            p2 = _resolve_plan_path(root, issue_ref="#42", remote_url="https://github.com/CuredByLethe/cmux/")
+            p3 = _resolve_plan_path(root, issue_ref="#42", remote_url="ssh://git@github.com:22/curedbylethe/cmux.git")
+            fork = _resolve_plan_path(root, issue_ref="#42", remote_url="https://github.com/another-owner/cmux.git")
             self.assertEqual(p1["path"], p2["path"])
             self.assertEqual(p1["path"], p3["path"])
             self.assertEqual(p1["path"], fork["path"])
             self.assertNotEqual(p1["issue_header"], fork["issue_header"])
-            self.assertEqual(p1["path"], str(vw.plan_namespace(root, vw.git_plan_identity(REPO)) / "issue-42"))
-            self.assertEqual(fork["path"], str(vw.plan_namespace(root, vw.git_plan_identity(REPO)) / "issue-42"))
+            self.assertEqual(p1["path"], str(_plan_namespace(root, _git_plan_identity(REPO)) / "issue-42"))
+            self.assertEqual(fork["path"], str(_plan_namespace(root, _git_plan_identity(REPO)) / "issue-42"))
 
             # Custom forge host with non-default port and nested groups
-            gitea = vw.resolve_plan_path(
+            gitea = _resolve_plan_path(
                 root,
                 issue_ref="https://git.corp.example:3000/team/sub/cmux/issues/7",
                 remote_url="https://git.corp.example:3000/team/sub/cmux.git",
             )
             self.assertEqual(
                 gitea["path"],
-                str(vw.plan_namespace(root, vw.git_plan_identity(REPO)) / "issue-7"),
+                str(_plan_namespace(root, _git_plan_identity(REPO)) / "issue-7"),
             )
 
             # Fast-lane free text and legacy Linear key
-            fl = vw.resolve_plan_path(
+            fl = _resolve_plan_path(
                 root,
                 remote_url="git@github.com:curedbylethe/cmux.git",
                 lane="fastlane",
                 free_text_slug="fix-parser",
             )
-            self.assertEqual(fl["path"], str(vw.plan_namespace(root, vw.git_plan_identity(REPO)) / "FASTLANE" / "fix-parser.md"))
-            lin = vw.resolve_plan_path(root, issue_ref="CUR-42")
+            self.assertEqual(fl["path"], str(_plan_namespace(root, _git_plan_identity(REPO)) / "FASTLANE" / "fix-parser.md"))
+            lin = _resolve_plan_path(root, issue_ref="CUR-42")
             self.assertEqual(lin["path"], str(root / "PR-CUR-42"))
 
     def test_research_report_path_reuses_canonical_repository_identity(self) -> None:
@@ -988,9 +1088,9 @@ class TestValidateWorkflow(unittest.TestCase):
             legacy.write_text(f"Repo: {remote}\n", encoding="utf-8")
             options = {"remote_url": remote, "free_text_slug": "retry-policy"}
 
-            result = vw.resolve_plan_path(root, lane="research", **options)
+            result = _resolve_plan_path(root, lane="research", **options)
 
-            expected = vw.plan_namespace(root, vw.git_plan_identity(REPO)) / "RESEARCH" / "retry-policy.md"
+            expected = _plan_namespace(root, _git_plan_identity(REPO)) / "RESEARCH" / "retry-policy.md"
             self.assertEqual(result["path"], str(expected))
             self.assertEqual(result["canonical_path"], str(expected))
             self.assertEqual(result["kind"], "forge-research")
@@ -1006,12 +1106,12 @@ class TestValidateWorkflow(unittest.TestCase):
                 {"remote_url": "not-a-remote"},
             ):
                 with self.subTest(overrides=overrides), self.assertRaises(ValueError):
-                    vw.resolve_plan_path(root, lane="research", **(options | overrides))
+                    _resolve_plan_path(root, lane="research", **(options | overrides))
             for issue_ref in ("#42", "CUR-42"):
                 with self.subTest(issue_ref=issue_ref), self.assertRaisesRegex(
                     ValueError, r"Standalone research uses --lane research --slug.*issue-<N>/RESEARCH\.md"
                 ):
-                    vw.resolve_plan_path(root, issue_ref=issue_ref, lane="research", **options)
+                    _resolve_plan_path(root, issue_ref=issue_ref, lane="research", **options)
 
     def test_plan_identity_rejects_malformed_and_traversal_inputs(self) -> None:
         with tempfile.TemporaryDirectory() as td:
@@ -1025,10 +1125,14 @@ class TestValidateWorkflow(unittest.TestCase):
                 "ftp://github.com/owner/repo.git",
                 "https://github.com/owner/repo\nnewline.git",
             ]:
+                if bad_remote == "":
+                    res = run_cli("validate", "resolve-plan", "--plan-root", str(root), "--issue", "#1", "--remote", "")
+                    if res.returncode != 0:
+                        continue
                 with self.assertRaises(ValueError, msg=f"Should reject {bad_remote!r}"):
-                    vw.parse_remote_identity(bad_remote)
+                    _resolve_plan_path(root, issue_ref="#1", remote_url=bad_remote)
             with self.assertRaises(ValueError):
-                vw.resolve_plan_path(
+                _resolve_plan_path(
                     root,
                     remote_url="git@github.com:o/r.git",
                     lane="fastlane",
@@ -1045,18 +1149,18 @@ class TestValidateWorkflow(unittest.TestCase):
                 encoding="utf-8",
             )
             # Same repo via SSH discovers legacy flat plan read-only
-            matched = vw.resolve_plan_path(root, issue_ref="#42", remote_url="git@github.com:curedbylethe/cmux.git")
+            matched = _resolve_plan_path(root, issue_ref="#42", remote_url="git@github.com:curedbylethe/cmux.git")
             self.assertEqual(matched["source"], "legacy")
             self.assertEqual(matched["path"], str(legacy))
-            self.assertEqual(matched["canonical_path"], str(vw.plan_namespace(root, vw.git_plan_identity(REPO)) / "issue-42"))
+            self.assertEqual(matched["canonical_path"], str(_plan_namespace(root, _git_plan_identity(REPO)) / "issue-42"))
 
             # Different fork hitting same legacy flat path fails with clear diagnostic
             with self.assertRaises(ValueError):
-                vw.resolve_plan_path(root, issue_ref="#42", remote_url="git@github.com:other-owner/cmux.git")
+                _resolve_plan_path(root, issue_ref="#42", remote_url="git@github.com:other-owner/cmux.git")
 
             # Branch discovery resolves unique match and rejects ambiguity
             (legacy / "BRANCH").write_text("fix/demo\n", encoding="utf-8")
-            found = vw.discover_plan_by_branch(root, "fix/demo", "git@github.com:curedbylethe/cmux.git")
+            found = _discover_plan_by_branch(root, "fix/demo", "git@github.com:curedbylethe/cmux.git")
             self.assertEqual(found, legacy)
             canonical = root / "github.com" / "curedbylethe" / "cmux" / "PR-42"
             canonical.mkdir(parents=True)
@@ -1066,19 +1170,24 @@ class TestValidateWorkflow(unittest.TestCase):
             )
             (canonical / "BRANCH").write_text("fix/demo\n", encoding="utf-8")
             with self.assertRaises(ValueError):
-                vw.discover_plan_by_branch(root, "fix/demo", "git@github.com:curedbylethe/cmux.git")
+                _discover_plan_by_branch(root, "fix/demo", "git@github.com:curedbylethe/cmux.git")
 
     def test_plan_root_precedence(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             home = pathlib.Path(td)
-            self.assertEqual(vw.resolve_plan_root(home=home, env={}), home / ".agents" / "plans")
+            base_env = {k: v for k, v in os.environ.items() if k != "AGENT_KIT_PLAN_DIR"}
+            base_env["HOME"] = str(home)
+            res1 = json.loads(run_cli("validate", "resolve-plan", "--repo-root", str(REPO), "--issue", "#1", env=base_env, check=True).stdout)
+            self.assertEqual(pathlib.Path(res1["canonical_path"]).parent.parent, home / ".agents" / "plans")
             (home / ".opencode" / "plan").mkdir(parents=True)
-            self.assertEqual(vw.resolve_plan_root(home=home, env={}), home / ".agents" / "plans")
+            res2 = json.loads(run_cli("validate", "resolve-plan", "--repo-root", str(REPO), "--issue", "#1", env=base_env, check=True).stdout)
+            self.assertEqual(pathlib.Path(res2["canonical_path"]).parent.parent, home / ".agents" / "plans")
             custom = home / "custom-plans"
-            self.assertEqual(
-                vw.resolve_plan_root(home=home, env={"AGENT_KIT_PLAN_DIR": str(custom)}),
-                custom,
-            )
+            res3 = json.loads(run_cli(
+                "validate", "resolve-plan", "--repo-root", str(REPO), "--issue", "#1",
+                env={**base_env, "AGENT_KIT_PLAN_DIR": str(custom)}, check=True,
+            ).stdout)
+            self.assertEqual(pathlib.Path(res3["canonical_path"]).parent.parent, custom)
 
     def test_check_plan_rejects_unknown_deps_duplicate_ids_self_deps_and_malformed_syntax(self) -> None:
         tpl = (
@@ -1107,7 +1216,7 @@ class TestValidateWorkflow(unittest.TestCase):
                 tpl.format(n="01", dep_line="requires: stage 99", fname="a.py", mode="exclusive"),
                 encoding="utf-8",
             )
-            errs = vw.check_plan_dir(p)
+            errs = _check_plan_dir(p)
             self.assertTrue(any("unknown dependency STAGE-99" in e for e in errs), errs)
 
             # Self-dependency
@@ -1115,7 +1224,7 @@ class TestValidateWorkflow(unittest.TestCase):
                 tpl.format(n="01", dep_line="requires: stage 1", fname="a.py", mode="exclusive"),
                 encoding="utf-8",
             )
-            errs = vw.check_plan_dir(p)
+            errs = _check_plan_dir(p)
             self.assertTrue(any("self-dependency on STAGE-01" in e for e in errs), errs)
 
             # Malformed dependency declaration
@@ -1123,7 +1232,7 @@ class TestValidateWorkflow(unittest.TestCase):
                 tpl.format(n="01", dep_line="requires: banana", fname="a.py", mode="exclusive"),
                 encoding="utf-8",
             )
-            errs = vw.check_plan_dir(p)
+            errs = _check_plan_dir(p)
             self.assertTrue(any("Malformed dependency declaration" in e for e in errs), errs)
 
             # Duplicate numeric stage ID regardless of slug
@@ -1135,7 +1244,7 @@ class TestValidateWorkflow(unittest.TestCase):
                 tpl.format(n="01", dep_line="requires: none", fname="b.py", mode="exclusive"),
                 encoding="utf-8",
             )
-            errs = vw.check_plan_dir(p)
+            errs = _check_plan_dir(p)
             self.assertTrue(any("Duplicate stage ID STAGE-01" in e for e in errs), errs)
 
     def test_check_plan_validates_readme_index_reciprocity_and_normalized_paths(self) -> None:
@@ -1170,14 +1279,14 @@ class TestValidateWorkflow(unittest.TestCase):
                 tpl.format(n="02", dep_line="requires: stage 1; required by: none.", fname="src/app.py", mode="shared"),
                 encoding="utf-8",
             )
-            self.assertEqual(vw.check_plan_dir(p), [])
+            self.assertEqual(_check_plan_dir(p), [])
 
             # Break reciprocity: STAGE-01 says required by: none while STAGE-02 requires stage 1
             (p / "STAGE-01-a.md").write_text(
                 tpl.format(n="01", dep_line="requires: none; required by: none.", fname="./src//app.py", mode="shared"),
                 encoding="utf-8",
             )
-            errs = vw.check_plan_dir(p)
+            errs = _check_plan_dir(p)
             self.assertTrue(any("Reciprocal dependency mismatch" in e for e in errs), errs)
 
             # Unserialized normalized path conflict: ./src//app.py vs src/app.py
@@ -1185,7 +1294,7 @@ class TestValidateWorkflow(unittest.TestCase):
                 tpl.format(n="02", dep_line="requires: none; required by: none.", fname="src/app.py", mode="shared"),
                 encoding="utf-8",
             )
-            errs = vw.check_plan_dir(p)
+            errs = _check_plan_dir(p)
             self.assertTrue(any("shared file ownership conflict on 'src/app.py'" in e for e in errs), errs)
 
             # README index drift: extra phantom stage + missing stage
@@ -1193,7 +1302,7 @@ class TestValidateWorkflow(unittest.TestCase):
                 "Repo: git@github.com:o/r.git\nIssue: #1\n\n## Stages\n- STAGE-01-a.md\n- STAGE-03-missing.md\n",
                 encoding="utf-8",
             )
-            errs = vw.check_plan_dir(p)
+            errs = _check_plan_dir(p)
             self.assertTrue(any("STAGE-03-missing.md" in e for e in errs), errs)
             self.assertTrue(any("missing STAGE-02" in e for e in errs), errs)
 
@@ -1202,47 +1311,50 @@ class TestValidateWorkflow(unittest.TestCase):
             root = pathlib.Path(td)
 
             # Qualified owner/repo#N preserves its repo identity on the remote's forge host
-            fork_ref = vw.resolve_plan_path(
+            fork_ref = _resolve_plan_path(
                 root,
                 issue_ref="another-owner/cmux#42",
                 remote_url="git@github.com:curedbylethe/cmux.git",
             )
-            self.assertEqual(fork_ref["path"], str(vw.plan_namespace(root, vw.git_plan_identity(REPO)) / "issue-42"))
+            self.assertEqual(fork_ref["path"], str(_plan_namespace(root, _git_plan_identity(REPO)) / "issue-42"))
             self.assertEqual(fork_ref["identity"]["canonical_id"], "github.com/another-owner/cmux")
 
             # Nested subgroup qualified ref preserves subgroup path on custom forge host/port
-            nested_ref = vw.resolve_plan_path(
+            nested_ref = _resolve_plan_path(
                 root,
                 issue_ref="team/sub/cmux#7",
                 remote_url="https://git.corp.example:3000/other/app.git",
             )
             self.assertEqual(
                 nested_ref["path"],
-                str(vw.plan_namespace(root, vw.git_plan_identity(REPO)) / "issue-7"),
+                str(_plan_namespace(root, _git_plan_identity(REPO)) / "issue-7"),
             )
+
+            no_remote = _init_no_remote_repo(root)
 
             # Qualified ref without remote_url must fail because forge host is unknown
             with self.assertRaises(ValueError):
-                vw.resolve_plan_path(root, issue_ref="another-owner/cmux#42", remote_url=None)
+                _resolve_plan_path(root, issue_ref="another-owner/cmux#42", remote_url=None, repo_root=no_remote)
 
             # Full issue URL preserves host/port/owner/repo even when remote_url points elsewhere
-            url_cross = vw.resolve_plan_path(
+            url_cross = _resolve_plan_path(
                 root,
                 issue_ref="https://github.com/another-owner/cmux/issues/42",
                 remote_url="git@github.com:curedbylethe/cmux.git",
             )
-            self.assertEqual(url_cross["path"], str(vw.plan_namespace(root, vw.git_plan_identity(REPO)) / "issue-42"))
+            self.assertEqual(url_cross["path"], str(_plan_namespace(root, _git_plan_identity(REPO)) / "issue-42"))
             self.assertEqual(url_cross["identity"]["canonical_id"], "github.com/another-owner/cmux")
 
             # Full issue/PR URL resolves cleanly even without remote_url
-            url_only = vw.resolve_plan_path(
+            url_only = _resolve_plan_path(
                 root,
                 issue_ref="https://git.corp.example:3000/team/sub/cmux/pull/9",
                 remote_url=None,
+                repo_root=no_remote,
             )
             self.assertEqual(
                 url_only["path"],
-                str(vw.plan_namespace(root, vw.git_plan_identity(REPO)) / "issue-9"),
+                str(_plan_namespace(root, _git_plan_identity(no_remote)) / "issue-9"),
             )
             self.assertEqual(url_only["identity"]["canonical_id"], "git.corp.example_3000/team/sub/cmux")
 
@@ -1263,7 +1375,7 @@ class TestValidateWorkflow(unittest.TestCase):
                 "https://evil..host/o/r/issues/42",
             ]:
                 with self.assertRaises(ValueError, msg=f"Should reject {bad_issue!r}"):
-                    vw.resolve_plan_path(
+                    _resolve_plan_path(
                         root,
                         issue_ref=bad_issue,
                         remote_url="git@github.com:curedbylethe/cmux.git",
@@ -1277,13 +1389,13 @@ class TestValidateWorkflow(unittest.TestCase):
                 encoding="utf-8",
             )
             with self.assertRaises(ValueError):
-                vw.resolve_plan_path(root, issue_ref="#42", remote_url="git@github.com:curedbylethe/cmux.git")
+                _resolve_plan_path(root, issue_ref="#42", remote_url="git@github.com:curedbylethe/cmux.git")
 
     def test_resolve_plan_reports_remote_match_while_preserving_cross_repo_resolution(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             root = pathlib.Path(td)
 
-            same_repo = vw.resolve_plan_path(
+            same_repo = _resolve_plan_path(
                 root,
                 issue_ref="curedbylethe/cmux#42",
                 remote_url="https://github.com/CuredByLethe/cmux.git",
@@ -1291,29 +1403,31 @@ class TestValidateWorkflow(unittest.TestCase):
             self.assertTrue(same_repo["matches_remote"])
             self.assertEqual(same_repo["identity"]["canonical_id"], "github.com/curedbylethe/cmux")
 
-            cross_fork = vw.resolve_plan_path(
+            cross_fork = _resolve_plan_path(
                 root,
                 issue_ref="another-owner/cmux#42",
                 remote_url="git@github.com:curedbylethe/cmux.git",
             )
             self.assertFalse(cross_fork["matches_remote"])
-            self.assertEqual(cross_fork["path"], str(vw.plan_namespace(root, vw.git_plan_identity(REPO)) / "issue-42"))
+            self.assertEqual(cross_fork["path"], str(_plan_namespace(root, _git_plan_identity(REPO)) / "issue-42"))
 
-            cross_url = vw.resolve_plan_path(
+            cross_url = _resolve_plan_path(
                 root,
                 issue_ref="https://github.com/another-owner/cmux/issues/42",
                 remote_url="git@github.com:curedbylethe/cmux.git",
             )
             self.assertFalse(cross_url["matches_remote"])
-            self.assertEqual(cross_url["path"], str(vw.plan_namespace(root, vw.git_plan_identity(REPO)) / "issue-42"))
+            self.assertEqual(cross_url["path"], str(_plan_namespace(root, _git_plan_identity(REPO)) / "issue-42"))
 
-            url_no_remote = vw.resolve_plan_path(
+            no_remote = _init_no_remote_repo(root)
+            url_no_remote = _resolve_plan_path(
                 root,
                 issue_ref="https://github.com/another-owner/cmux/issues/42",
                 remote_url=None,
+                repo_root=no_remote,
             )
             self.assertIsNone(url_no_remote["matches_remote"])
-            self.assertEqual(url_no_remote["path"], str(vw.plan_namespace(root, vw.git_plan_identity(REPO)) / "issue-42"))
+            self.assertEqual(url_no_remote["path"], str(_plan_namespace(root, _git_plan_identity(no_remote)) / "issue-42"))
 
     def test_lifecycle_skills_require_checkout_repo_verification(self) -> None:
         required_skills = [
@@ -1337,7 +1451,7 @@ class TestEngineerContract(unittest.TestCase):
     def test_engineer_skill_is_thin_and_covers_contract(self) -> None:
         skill = REPO / "skills" / "engineer" / "SKILL.md"
         self.assertTrue(skill.is_file())
-        self.assertEqual(vw.check_skills_dir(REPO / "skills"), [])
+        self.assertEqual(_check_skills_dir(REPO / "skills"), [])
         text = " ".join(skill.read_text(encoding="utf-8").split())
         self.assertLessEqual(len(text.split()), 500)
         for expected in (

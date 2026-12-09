@@ -1,4 +1,4 @@
-"""Capture Python CLI reference results from synthetic fixtures as JSON."""
+"""Capture CLI reference results from synthetic fixtures as JSON."""
 
 import base64
 import json
@@ -6,10 +6,9 @@ import os
 import pathlib
 import shutil
 import subprocess
-import sys
 import tempfile
 
-from cli_test_support import PYTHON_HOOK, REPO, run_cli
+from cli_test_support import REPO, run_cli
 
 RESOLVE_CASES = {
     "resolve-https": ("https://github.com/acme/demo.git", "#7"),
@@ -43,7 +42,7 @@ def snapshot(root):
     return files
 
 
-def capture_case(name, root, *, baseline=True):
+def capture_case(name, root):
     root.mkdir()
     home = root / "home"
     home.mkdir()
@@ -94,7 +93,7 @@ def capture_case(name, root, *, baseline=True):
             write(root, "package.json", '{"name":"demo","scripts":{"test":"node --test"}}\n')
             if name == "init-proposal":
                 return ("init", "--root", "."), {}
-            proposed = run_cli("init", "--root", ".", baseline=baseline, cwd=root, env=env, check=True)
+            proposed = run_cli("init", "--root", ".", cwd=root, env=env, check=True)
             write(root, "proposal.json", proposed.stdout)
             return ("init", "--root", ".", "--apply", "proposal.json"), {}
         if name.startswith("session-"):
@@ -102,17 +101,10 @@ def capture_case(name, root, *, baseline=True):
             args = ("extract", "session.jsonl", "--output", "digest.json")
             if name == "session-extract":
                 args += ("--allow-outside-staging",)
-            return ("session", *args), {
-                "python_command": (sys.executable, str(REPO / "scripts/extract-session-signals.py")),
-                "python_args": args,
-            }
+            return ("session", *args), {}
         if name == "hook":
             payload = json.dumps({"tool_name": "Bash", "tool_input": {"command": "git push --force"}})
-            return ("hook", "one-way-door", "--decision", "deny"), {
-                "python_command": PYTHON_HOOK,
-                "python_args": ("--decision", "deny"),
-                "input": payload,
-            }
+            return ("hook", "one-way-door", "--decision", "deny"), {"input": payload}
         if name == "harness-audit":
             write(home, ".claude/settings.json", '{"permissions":{"deny":["Bash(git push --force:*)"]}}\n')
             write(home, ".codex/config.toml", 'approval_policy = "on-request"\n')
@@ -122,7 +114,7 @@ def capture_case(name, root, *, baseline=True):
 
     args, kwargs = inputs()
     before = snapshot(root)
-    result = run_cli(*args, baseline=baseline, cwd=root, env=env, **kwargs)
+    result = run_cli(*args, cwd=root, env=env, **kwargs)
     after = snapshot(root)
     return {
         "fixture_root": str(root),

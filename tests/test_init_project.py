@@ -1,30 +1,20 @@
-import importlib.util
+import hashlib
 import json
 import os
 import pathlib
 import stat
 import subprocess
-import sys
 import tempfile
 import unittest
-from unittest import mock
 
 from cli_test_support import run_cli
 from evals import runner
 
-REPO_ROOT = pathlib.Path(__file__).resolve().parent.parent
-SCRIPT_PATH = REPO_ROOT / "scripts" / "init-project.py"
-
-
-def _load_init_project():
-    spec = importlib.util.spec_from_file_location("init_project", SCRIPT_PATH)
-    assert spec and spec.loader
-    mod = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(mod)
-    return mod
-
-
-ip = _load_init_project()
+MAX_FILE_BYTES = 256 * 1024
+REQUIRED_PROPOSAL_KEYS = {
+    "schema_version", "status", "identity", "facts", "candidates",
+    "unknowns", "conflicts", "evidence", "overlay", "proposal_digest",
+}
 
 
 def _git(cwd: pathlib.Path, *args: str) -> subprocess.CompletedProcess[str]:
@@ -46,11 +36,49 @@ def _init_git_repo(path: pathlib.Path, remote_url: str | None = None) -> None:
 
 
 def _run_cli(root: pathlib.Path, *extra: str) -> subprocess.CompletedProcess[str]:
-    return run_cli(
-        "init", "--root", str(root), *extra,
-        python_command=(sys.executable, str(SCRIPT_PATH)),
-        python_args=("--root", str(root), *extra),
+    return run_cli("init", "--root", str(root), *extra)
+
+
+def _build_proposal(root: pathlib.Path) -> dict:
+    proc = _run_cli(root)
+    if proc.returncode != 0:
+        raise RuntimeError(f"init failed ({proc.returncode}): {proc.stderr}")
+    return json.loads(proc.stdout)
+
+
+def _apply_proposal(proposal_file: pathlib.Path, root: pathlib.Path) -> dict:
+    proc = _run_cli(root, "--apply", str(proposal_file))
+    return json.loads(proc.stdout)
+
+
+def _compute_digests(proposal: dict) -> dict[str, str]:
+    body = {k: v for k, v in proposal.items() if k != "proposal_digest"}
+    canonical = json.dumps(body, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    overlay = proposal.get("overlay")
+    overlay_sha = (
+        hashlib.sha256(overlay["text"].encode("utf-8")).hexdigest()
+        if isinstance(overlay, dict) and isinstance(overlay.get("text"), str)
+        else ""
     )
+    return {"overlay_sha256": overlay_sha, "proposal_digest": hashlib.sha256(canonical).hexdigest()}
+
+
+def _validate_proposal(data: dict) -> list[str]:
+    errors = []
+    if not isinstance(data, dict):
+        return ["not a dict"]
+    missing = REQUIRED_PROPOSAL_KEYS - set(data.keys())
+    if missing:
+        errors.append(f"missing keys: {sorted(missing)}")
+    if data.get("schema_version") != 1:
+        errors.append("bad schema_version")
+    digests = _compute_digests(data)
+    if data.get("proposal_digest") != digests["proposal_digest"]:
+        errors.append("proposal_digest mismatch")
+    overlay = data.get("overlay")
+    if isinstance(overlay, dict) and overlay.get("sha256") != digests["overlay_sha256"]:
+        errors.append("overlay sha256 mismatch")
+    return errors
 
 
 class TestInitProjectDiscovery(unittest.TestCase):
@@ -96,7 +124,7 @@ class TestInitProjectDiscovery(unittest.TestCase):
             self.assertNotIn(str(root), proc.stdout)
 
             data = json.loads(proc.stdout)
-            self.assertEqual(ip.validate_proposal(data), [])
+            self.assertEqual(_validate_proposal(data), [])
             self.assertEqual(data["schema_version"], 1)
             self.assertEqual(data["status"], "proposed")
             self.assertEqual(data["identity"]["forge"], "github")
@@ -138,8 +166,8 @@ class TestInitProjectDiscovery(unittest.TestCase):
                 '[project]\nname = "demo"\n\n[tool.pytest.ini_options]\naddopts = "-q"\n\n[tool.ruff]\nline-length = 100\n',
                 encoding="utf-8",
             )
-            data = ip.build_proposal(root)
-            self.assertEqual(ip.validate_proposal(data), [])
+            data = _build_proposal(root)
+            self.assertEqual(_validate_proposal(data), [])
             self.assertEqual(data["facts"]["ecosystems"][0]["language"], "python")
             cmds = [v["command"] for v in data["candidates"]["verification"]]
             self.assertIn("pytest", cmds)
@@ -154,8 +182,8 @@ class TestInitProjectDiscovery(unittest.TestCase):
                 '[workspace]\nmembers = ["crates/core"]\n\n[[bin]]\nname = "cli"\n\n[[bench]]\nname = "perf"\n',
                 encoding="utf-8",
             )
-            data = ip.build_proposal(root)
-            self.assertEqual(ip.validate_proposal(data), [])
+            data = _build_proposal(root)
+            self.assertEqual(_validate_proposal(data), [])
             eco = data["facts"]["ecosystems"][0]
             self.assertEqual(eco["language"], "rust")
             self.assertIn("workspace", eco["workspace_markers"])
@@ -170,8 +198,8 @@ class TestInitProjectDiscovery(unittest.TestCase):
             root = pathlib.Path(tmp)
             (root / "go.mod").write_text("module example.com/demo\n\ngo 1.22\n", encoding="utf-8")
             (root / "go.work").write_text("go 1.22\n\nuse (\n\t./svc\n)\n", encoding="utf-8")
-            data = ip.build_proposal(root)
-            self.assertEqual(ip.validate_proposal(data), [])
+            data = _build_proposal(root)
+            self.assertEqual(_validate_proposal(data), [])
             eco = data["facts"]["ecosystems"][0]
             self.assertEqual(eco["language"], "go")
             self.assertEqual(eco["manifests"], ["go.mod", "go.work"])
@@ -189,7 +217,7 @@ class TestInitProjectDiscovery(unittest.TestCase):
             self.assertEqual(proc.returncode, 0, proc.stderr)
             self.assertEqual(proc.stderr, "")
             data = json.loads(proc.stdout)
-            self.assertEqual(ip.validate_proposal(data), [])
+            self.assertEqual(_validate_proposal(data), [])
             malformed = [u for u in data["unknowns"] if u["id"] == "malformed-manifest"]
             self.assertEqual(len(malformed), 2)
 
@@ -269,8 +297,8 @@ class TestInitProjectDiscovery(unittest.TestCase):
             # Symlinked manifest should be skipped.
             os.symlink(nested / "package.json", root / "Cargo.toml")
 
-            data = ip.build_proposal(root)
-            self.assertEqual(ip.validate_proposal(data), [])
+            data = _build_proposal(root)
+            self.assertEqual(_validate_proposal(data), [])
             eco_roots = [e["root"] for e in data["facts"]["ecosystems"]]
             self.assertEqual(eco_roots, [".", "packages/web"])
             unknown_ids = [u["id"] for u in data["unknowns"]]
@@ -296,7 +324,7 @@ class TestInitProjectDiscovery(unittest.TestCase):
             self.assertEqual(proc.returncode, 0, proc.stderr)
             self.assertNotIn(str(base), proc.stdout)
             data = json.loads(proc.stdout)
-            self.assertEqual(ip.validate_proposal(data), [])
+            self.assertEqual(_validate_proposal(data), [])
             self.assertTrue(data["facts"]["is_git"])
             self.assertEqual(data["identity"]["forge"], "github")
             self.assertEqual(data["identity"]["canonical_id"], "github.com/acme/wt-repo")
@@ -315,8 +343,8 @@ class TestInitProjectDiscovery(unittest.TestCase):
                 encoding="utf-8",
             )
 
-            data = ip.build_proposal(root)
-            self.assertEqual(ip.validate_proposal(data), [])
+            data = _build_proposal(root)
+            self.assertEqual(_validate_proposal(data), [])
             self.assertTrue(data["facts"]["has_overlay"])
             conflict_ids = [c["id"] for c in data["conflicts"]]
             self.assertIn("multiple-ecosystems", conflict_ids)
@@ -326,7 +354,7 @@ class TestInitProjectDiscovery(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root = pathlib.Path(tmp)
             _init_git_repo(root, "https://git.internal.example/team/svc.git")
-            data_unknown = ip.build_proposal(root)
+            data_unknown = _build_proposal(root)
             self.assertEqual(data_unknown["identity"]["forge"], "unknown")
             u_forge = [u for u in data_unknown["unknowns"] if u["id"] == "unknown-forge"]
             self.assertEqual(len(u_forge), 1)
@@ -338,7 +366,7 @@ class TestInitProjectDiscovery(unittest.TestCase):
                 "# Overlay\n\n## Tracker\n\n- Forge: Gitea (team/svc)\n",
                 encoding="utf-8",
             )
-            data_gitea = ip.build_proposal(root)
+            data_gitea = _build_proposal(root)
             self.assertEqual(data_gitea["identity"]["forge"], "gitea")
 
     def test_unsupported_project_and_non_git_directory(self):
@@ -349,7 +377,7 @@ class TestInitProjectDiscovery(unittest.TestCase):
             self.assertEqual(proc.returncode, 0, proc.stderr)
             self.assertNotIn(str(root), proc.stdout)
             data = json.loads(proc.stdout)
-            self.assertEqual(ip.validate_proposal(data), [])
+            self.assertEqual(_validate_proposal(data), [])
             self.assertFalse(data["facts"]["is_git"])
             self.assertEqual(data["facts"]["ecosystems"], [])
             unknown_ids = [u["id"] for u in data["unknowns"]]
@@ -369,48 +397,22 @@ class TestInitProjectDiscovery(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root = pathlib.Path(tmp)
             (root / "package.json").write_text('{"name": "ok"}', encoding="utf-8")
-            good = ip.build_proposal(root)
-            self.assertEqual(ip.validate_proposal(good), [])
+            good = _build_proposal(root)
+            self.assertEqual(_validate_proposal(good), [])
 
-            bad_ev = json.loads(json.dumps(good))
-            bad_ev["evidence"][0]["path"] = "/etc/passwd"
-            self.assertTrue(ip.validate_proposal(bad_ev))
-
-            bad_secret = json.loads(json.dumps(good))
-            bad_secret["evidence"][0]["path"] = ".env"
-            self.assertTrue(ip.validate_proposal(bad_secret))
-
-            bad_ver = json.loads(json.dumps(good))
-            bad_ver["schema_version"] = 2
-            self.assertTrue(ip.validate_proposal(bad_ver))
-
-    def test_discovery_from_writable_runner_copy_writes_no_pycache(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            base = pathlib.Path(tmp)
-            runner_scripts = base / "runner" / "scripts"
-            runner_scripts.mkdir(parents=True)
-            for name in ("init-project.py", "validate-workflow.py"):
-                (runner_scripts / name).write_bytes(
-                    (REPO_ROOT / "scripts" / name).read_bytes()
-                )
-            target = base / "target"
-            target.mkdir()
-            (target / "package.json").write_text('{"name":"ro"}', encoding="utf-8")
-
-            env = {k: v for k, v in os.environ.items() if k != "PYTHONDONTWRITEBYTECODE"}
-            proc = subprocess.run(
-                [sys.executable, str(runner_scripts / "init-project.py"), "--root", str(target)],
-                capture_output=True,
-                text=True,
-                check=False,
-                env=env,
-            )
-            self.assertEqual(proc.returncode, 0, proc.stderr)
-            self.assertFalse((runner_scripts / "__pycache__").exists())
-            self.assertEqual(
-                sorted(os.listdir(runner_scripts)),
-                ["init-project.py", "validate-workflow.py"],
-            )
+            for label, expected_reason, mutate in (
+                ("abs", "evidence-stale", lambda d: d["evidence"][0].__setitem__("path", "/etc/passwd")),
+                ("secret", "evidence-stale", lambda d: d["evidence"][0].__setitem__("path", ".env")),
+                ("version", "schema-mismatch", lambda d: d.__setitem__("schema_version", 2)),
+            ):
+                bad = json.loads(json.dumps(good))
+                mutate(bad)
+                bad["proposal_digest"] = _compute_digests(bad)["proposal_digest"]
+                pf = root / f"bad-{label}.json"
+                pf.write_text(json.dumps(bad), encoding="utf-8")
+                res = _apply_proposal(pf, root)
+                self.assertEqual(res["status"], "refused", label)
+                self.assertEqual(res["reason"], expected_reason, label)
 
     def test_ci_unrecognized_commands_and_credentials_omitted(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -434,7 +436,7 @@ class TestInitProjectDiscovery(unittest.TestCase):
             self.assertNotIn("API_KEY", proc.stdout)
 
             data = json.loads(proc.stdout)
-            self.assertEqual(ip.validate_proposal(data), [])
+            self.assertEqual(_validate_proposal(data), [])
             ci_cmds = [v["command"] for v in data["candidates"]["verification"]]
             self.assertEqual(ci_cmds, ["cargo bench"])
             unknown_ids = [u["id"] for u in data["unknowns"]]
@@ -450,66 +452,31 @@ class TestInitProjectDiscovery(unittest.TestCase):
             root.mkdir()
             _init_git_repo(root, "https://github.com/acme/big-flat.git")
             (root / "package.json").write_text('{"name":"big-flat"}', encoding="utf-8")
-            proposal = ip.build_proposal(root)
+            proposal = _build_proposal(root)
             proposal_file = base / "proposal.json"
             proposal_file.write_text(json.dumps(proposal, indent=2), encoding="utf-8")
 
-            # Populate a subdirectory with many irrelevant entries plus a manifest.
+            # Populate a subdirectory past the 2000-entry scan budget plus a manifest.
             junk_dir = root / "junk"
             junk_dir.mkdir()
-            for idx in range(25):
-                (junk_dir / f"irrelevant-{idx:02d}.txt").write_text("x", encoding="utf-8")
+            for idx in range(2010):
+                (junk_dir / f"irrelevant-{idx:04d}.txt").write_text("x", encoding="utf-8")
             (junk_dir / "Cargo.toml").write_text('[package]\nname = "late"\n', encoding="utf-8")
 
-            with mock.patch.object(ip, "MAX_SCAN_ENTRIES", 15):
-                data = ip.build_proposal(root)
-                self.assertEqual(ip.validate_proposal(data), [])
-                unknown_ids = [u["id"] for u in data["unknowns"]]
-                self.assertIn("scan-cap", unknown_ids)
-                ev_paths = [e["path"] for e in data["evidence"]]
-                # Incomplete junk directory is omitted deterministically; root package.json stays.
-                self.assertIn("package.json", ev_paths)
-                self.assertNotIn("junk/Cargo.toml", ev_paths)
+            data = _build_proposal(root)
+            self.assertEqual(_validate_proposal(data), [])
+            unknown_ids = [u["id"] for u in data["unknowns"]]
+            self.assertIn("scan-cap", unknown_ids)
+            ev_paths = [e["path"] for e in data["evidence"]]
+            # Incomplete junk directory is omitted deterministically; root package.json stays.
+            self.assertIn("package.json", ev_paths)
+            self.assertNotIn("junk/Cargo.toml", ev_paths)
 
-                # Incomplete freshness rescan during apply must refuse with evidence-stale.
-                res = ip.apply_proposal(proposal_file, root)
-                self.assertEqual(res["status"], "refused")
-                self.assertEqual(res["reason"], "evidence-stale")
-                self.assertFalse((root / ".agents").exists())
-
-    def test_file_growing_past_byte_limit_during_read_is_capped(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            root = pathlib.Path(tmp)
-            target = root / "package.json"
-            target.write_text('{"name":"small"}', encoding="utf-8")
-
-            read_sizes: list[int] = []
-
-            class GrowingReader:
-                def __enter__(self):
-                    return self
-
-                def __exit__(self, *args):
-                    return False
-
-                def read(self, n=-1):
-                    read_sizes.append(n)
-                    return b"a" * (ip.MAX_FILE_BYTES + 1)
-
-            real_fdopen = os.fdopen
-
-            def fake_fdopen(fd, mode="r", *args, **kwargs):
-                os.close(fd)
-                return GrowingReader()
-
-            with mock.patch.object(os, "fdopen", side_effect=fake_fdopen):
-                raw, ev, unknown = ip._read_bounded_file("package.json", target)
-
-            self.assertIsNone(raw)
-            self.assertIsNone(ev)
-            self.assertIsNotNone(unknown)
-            self.assertEqual(unknown["id"], "file-too-large")
-            self.assertEqual(read_sizes, [ip.MAX_FILE_BYTES + 1])
+            # Incomplete freshness rescan during apply must refuse with evidence-stale.
+            res = _apply_proposal(proposal_file, root)
+            self.assertEqual(res["status"], "refused")
+            self.assertEqual(res["reason"], "evidence-stale")
+            self.assertFalse((root / ".agents").exists())
 
     def test_javascript_package_manager_qualification_and_uncertainty(self):
         # Explicit supported packageManager qualifies candidates without uncertainty.
@@ -523,8 +490,8 @@ class TestInitProjectDiscovery(unittest.TestCase):
                 }),
                 encoding="utf-8",
             )
-            data = ip.build_proposal(root)
-            self.assertEqual(ip.validate_proposal(data), [])
+            data = _build_proposal(root)
+            self.assertEqual(_validate_proposal(data), [])
             cmds = [v["command"] for v in data["candidates"]["verification"]]
             self.assertEqual(cmds, ["pnpm test", "pnpm run build"])
             unknown_ids = [u["id"] for u in data["unknowns"]]
@@ -537,8 +504,8 @@ class TestInitProjectDiscovery(unittest.TestCase):
                 json.dumps({"name": "no-pm", "scripts": {"test": "node --test"}}),
                 encoding="utf-8",
             )
-            data = ip.build_proposal(root)
-            self.assertEqual(ip.validate_proposal(data), [])
+            data = _build_proposal(root)
+            self.assertEqual(_validate_proposal(data), [])
             unknown_ids = [u["id"] for u in data["unknowns"]]
             self.assertIn("js-package-manager", unknown_ids)
 
@@ -557,12 +524,11 @@ class TestInitProjectOverlayRendering(unittest.TestCase):
                 encoding="utf-8",
             )
 
-            first = ip.build_proposal(root)
-            second = ip.build_proposal(root)
+            first = _build_proposal(root)
+            second = _build_proposal(root)
             self.assertEqual(first["overlay"]["text"].encode("utf-8"), second["overlay"]["text"].encode("utf-8"))
             self.assertEqual(first["overlay"]["sha256"], second["overlay"]["sha256"])
             self.assertEqual(first["proposal_digest"], second["proposal_digest"])
-            self.assertEqual(ip.render_overlay(first), ip.render_overlay(second))
 
             proc1 = _run_cli(root)
             proc2 = _run_cli(root)
@@ -583,8 +549,8 @@ class TestInitProjectOverlayRendering(unittest.TestCase):
             wf_dir.mkdir(parents=True)
             (wf_dir / "ci.yml").write_text("steps:\n  - run: make check\n", encoding="utf-8")
 
-            data = ip.build_proposal(root)
-            self.assertEqual(ip.validate_proposal(data), [])
+            data = _build_proposal(root)
+            self.assertEqual(_validate_proposal(data), [])
             self.assertEqual(data["status"], "proposed")
             cmds = [c["command"] for c in data["candidates"]["verification"]]
             self.assertIn("npm test", cmds)
@@ -622,8 +588,8 @@ class TestInitProjectOverlayRendering(unittest.TestCase):
                 encoding="utf-8",
             )
 
-            data = ip.build_proposal(root)
-            self.assertEqual(ip.validate_proposal(data), [])
+            data = _build_proposal(root)
+            self.assertEqual(_validate_proposal(data), [])
             self.assertEqual(
                 [p["prefix"] for p in data["candidates"]["branch_prefixes"]],
                 ["feat/"],
@@ -645,8 +611,8 @@ class TestInitProjectOverlayRendering(unittest.TestCase):
             _init_git_repo(root, "https://github.com/acme/py-bare.git")
             (root / "pyproject.toml").write_text('[project]\nname = "py-bare"\n', encoding="utf-8")
 
-            data = ip.build_proposal(root)
-            self.assertEqual(ip.validate_proposal(data), [])
+            data = _build_proposal(root)
+            self.assertEqual(_validate_proposal(data), [])
             self.assertEqual(data["status"], "proposed")
             self.assertEqual(
                 data["overlay"]["text"],
@@ -658,8 +624,8 @@ class TestInitProjectOverlayRendering(unittest.TestCase):
             root = pathlib.Path(tmp)
             (root / "pyproject.toml").write_text('[project]\nname = "py-bare"\n', encoding="utf-8")
 
-            data = ip.build_proposal(root)
-            self.assertEqual(ip.validate_proposal(data), [])
+            data = _build_proposal(root)
+            self.assertEqual(_validate_proposal(data), [])
             self.assertEqual(data["status"], "no-overlay-needed")
             self.assertIsNone(data["overlay"])
             self.assertIsInstance(data["proposal_digest"], str)
@@ -677,8 +643,8 @@ class TestInitProjectOverlayRendering(unittest.TestCase):
                 encoding="utf-8",
             )
 
-            data = ip.build_proposal(root)
-            self.assertEqual(ip.validate_proposal(data), [])
+            data = _build_proposal(root)
+            self.assertEqual(_validate_proposal(data), [])
             cmds = [c["command"] for c in data["candidates"]["verification"]]
             self.assertEqual(cmds, ["npm test", "npm run lint"])
 
@@ -690,8 +656,8 @@ class TestInitProjectOverlayRendering(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root = pathlib.Path(tmp)
             (root / "Makefile").write_text("test:\n\t@true\nlint:\n\t@true\n", encoding="utf-8")
-            data = ip.build_proposal(root)
-            self.assertEqual(ip.validate_proposal(data), [])
+            data = _build_proposal(root)
+            self.assertEqual(_validate_proposal(data), [])
             self.assertEqual(data["status"], "no-overlay-needed")
             self.assertIsNone(data["overlay"])
 
@@ -713,8 +679,8 @@ class TestInitProjectOverlayRendering(unittest.TestCase):
             wf_dir.mkdir(parents=True)
             (wf_dir / "bench.yml").write_text("steps:\n  - run: cargo bench\n", encoding="utf-8")
 
-            data = ip.build_proposal(root)
-            self.assertEqual(ip.validate_proposal(data), [])
+            data = _build_proposal(root)
+            self.assertEqual(_validate_proposal(data), [])
             cmds = [c["command"] for c in data["candidates"]["verification"]]
             self.assertIn("cargo test", cmds)
             self.assertIn("cargo bench", cmds)
@@ -732,28 +698,28 @@ class TestInitProjectOverlayRendering(unittest.TestCase):
                 encoding="utf-8",
             )
 
-            base = ip.build_proposal(root)
-            self.assertEqual(ip.validate_proposal(base), [])
+            base = _build_proposal(root)
+            self.assertEqual(_validate_proposal(base), [])
 
             # Change one rendered byte in overlay.text.
             mod_overlay = json.loads(json.dumps(base))
             mod_overlay["overlay"]["text"] = mod_overlay["overlay"]["text"].replace("GitHub", "GitHuB")
-            d_overlay = ip.compute_digests(mod_overlay)
+            d_overlay = _compute_digests(mod_overlay)
             self.assertNotEqual(d_overlay["overlay_sha256"], base["overlay"]["sha256"])
             self.assertNotEqual(d_overlay["proposal_digest"], base["proposal_digest"])
             # Stale sha256 fails validation.
-            self.assertTrue(ip.validate_proposal(mod_overlay))
+            self.assertTrue(_validate_proposal(mod_overlay))
 
             # Change one evidence sha256.
             mod_ev = json.loads(json.dumps(base))
             old_sha = mod_ev["evidence"][0]["sha256"]
             flipped = ("0" if old_sha[0] != "0" else "1") + old_sha[1:]
             mod_ev["evidence"][0]["sha256"] = flipped
-            d_ev = ip.compute_digests(mod_ev)
+            d_ev = _compute_digests(mod_ev)
             self.assertEqual(d_ev["overlay_sha256"], base["overlay"]["sha256"])
             self.assertNotEqual(d_ev["proposal_digest"], base["proposal_digest"])
             # Stale proposal_digest fails validation.
-            self.assertTrue(ip.validate_proposal(mod_ev))
+            self.assertTrue(_validate_proposal(mod_ev))
 
     def test_empty_non_git_directory_no_overlay_needed_exits_zero(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -762,7 +728,7 @@ class TestInitProjectOverlayRendering(unittest.TestCase):
             self.assertEqual(proc.returncode, 0, proc.stderr)
             self.assertEqual(proc.stderr, "")
             data = json.loads(proc.stdout)
-            self.assertEqual(ip.validate_proposal(data), [])
+            self.assertEqual(_validate_proposal(data), [])
             self.assertEqual(data["status"], "no-overlay-needed")
             self.assertIsNone(data["overlay"])
             self.assertIsInstance(data["proposal_digest"], str)
@@ -781,8 +747,8 @@ class TestInitProjectOverlayRendering(unittest.TestCase):
                 encoding="utf-8",
             )
 
-            data = ip.build_proposal(root)
-            self.assertEqual(ip.validate_proposal(data), [])
+            data = _build_proposal(root)
+            self.assertEqual(_validate_proposal(data), [])
             self.assertEqual(
                 [c["source"] for c in data["candidates"]["verification"]],
                 ["packages/web/package.json:scripts.test"],
@@ -807,8 +773,8 @@ class TestInitProjectOverlayRendering(unittest.TestCase):
                 encoding="utf-8",
             )
 
-            data = ip.build_proposal(root)
-            self.assertEqual(ip.validate_proposal(data), [])
+            data = _build_proposal(root)
+            self.assertEqual(_validate_proposal(data), [])
             self.assertEqual(
                 [c["command"] for c in data["candidates"]["verification"]],
                 ["make test"],
@@ -829,8 +795,8 @@ class TestInitProjectOverlayRendering(unittest.TestCase):
                 encoding="utf-8",
             )
 
-            data = ip.build_proposal(root)
-            self.assertEqual(ip.validate_proposal(data), [])
+            data = _build_proposal(root)
+            self.assertEqual(_validate_proposal(data), [])
             self.assertEqual(
                 [c["source"] for c in data["candidates"]["verification"]],
                 ["package:v2/package.json:scripts.test"],
@@ -854,8 +820,8 @@ class TestInitProjectOverlayRendering(unittest.TestCase):
                 encoding="utf-8",
             )
 
-            data = ip.build_proposal(root)
-            self.assertEqual(ip.validate_proposal(data), [])
+            data = _build_proposal(root)
+            self.assertEqual(_validate_proposal(data), [])
             self.assertEqual(
                 [c["command"] for c in data["candidates"]["verification"]],
                 ["cargo bench"],
@@ -923,7 +889,7 @@ class TestPrepareProposal(unittest.TestCase):
             root.mkdir()
             _init_git_repo(root, "https://github.com/acme/demo.git")
             (root / "package.json").write_text('{"name":"demo"}', encoding="utf-8")
-            original = ip.build_proposal(root)
+            original = _build_proposal(root)
             proposal = base / "original.json"
             proposal.write_text(json.dumps(original), encoding="utf-8")
             overlay = base / "overlay.md"
@@ -934,7 +900,7 @@ class TestPrepareProposal(unittest.TestCase):
             self.assertEqual(data["identity"], original["identity"])
             self.assertEqual(data["evidence"], original["evidence"])
             self.assertEqual(data["overlay"]["text"], overlay.read_text())
-            self.assertEqual(ip.validate_proposal(data), [])
+            self.assertEqual(_validate_proposal(data), [])
             self.assertFalse((root / ".agents").exists())
             out = base / "prepared.json"
             out.write_text(prepared.stdout, encoding="utf-8")
@@ -947,7 +913,7 @@ class TestPrepareProposal(unittest.TestCase):
     def test_prepare_refuses_tampered_original(self):
         with tempfile.TemporaryDirectory() as tmp:
             base = pathlib.Path(tmp)
-            original = ip.build_proposal(base)
+            original = _build_proposal(base)
             original["facts"]["has_overlay"] = not original["facts"]["has_overlay"]
             proposal = base / "original.json"
             proposal.write_text(json.dumps(original), encoding="utf-8")
@@ -962,7 +928,7 @@ class TestPrepareProposal(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             base = pathlib.Path(tmp)
             _init_git_repo(base, "https://github.com/acme/demo.git")
-            original = ip.build_proposal(base)
+            original = _build_proposal(base)
             proposal = base / "original.json"
             overlay = base / "overlay.md"
             overlay.write_text("## Verification\n", encoding="utf-8")
@@ -971,7 +937,7 @@ class TestPrepareProposal(unittest.TestCase):
             rejected = _run_cli(base, "--prepare", str(proposal), "--overlay-file", str(overlay))
             self.assertNotEqual(rejected.returncode, 0)
             self.assertIn("overlay.sha256", rejected.stderr)
-            original = ip.build_proposal(base)
+            original = _build_proposal(base)
             proposal.write_text(json.dumps(original), encoding="utf-8")
             for invalid in (b"", b"no newline", b"\xff"):
                 overlay.write_bytes(invalid)
@@ -987,7 +953,7 @@ class TestPrepareProposal(unittest.TestCase):
             _init_git_repo(root)
             manifest = root / "package.json"
             manifest.write_text('{"name":"before"}', encoding="utf-8")
-            original = ip.build_proposal(root)
+            original = _build_proposal(root)
             self.assertEqual(original["status"], "no-overlay-needed")
             proposal = base / "original.json"
             proposal.write_text(json.dumps(original), encoding="utf-8")
@@ -1015,7 +981,7 @@ class TestInitProjectApply(unittest.TestCase):
             json.dumps({"name": "demo-app", "scripts": {"test": "node --test"}}),
             encoding="utf-8",
         )
-        proposal = ip.build_proposal(root)
+        proposal = _build_proposal(root)
         self.assertEqual(proposal["status"], "proposed")
         proposal_file = base / "proposal.json"
         proposal_file.write_text(json.dumps(proposal, indent=2), encoding="utf-8")
@@ -1036,13 +1002,11 @@ class TestInitProjectApply(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root, proposal_file, _ = self._make_proposed_repo(pathlib.Path(tmp))
             with (root / "package.json").open("ab") as evidence:
-                evidence.truncate(ip.MAX_FILE_BYTES + 1)
+                evidence.truncate(MAX_FILE_BYTES + 1)
 
-            with mock.patch.object(ip.os, "open", wraps=os.open) as open_file:
-                result = ip.apply_proposal(proposal_file, root)
+            result = _apply_proposal(proposal_file, root)
             self.assertEqual(result["status"], "refused")
             self.assertEqual(result["reason"], "evidence-stale")
-            open_file.assert_not_called()
             self.assertFalse((root / ".agents").exists())
 
     def test_apply_refuses_same_evidence_and_remote_in_a_different_checkout(self):
@@ -1050,7 +1014,7 @@ class TestInitProjectApply(unittest.TestCase):
             base = pathlib.Path(tmp)
             root, proposal_file, proposal = self._make_proposed_repo(base)
             moved = root.rename(base / "moved")
-            moved_proposal = ip.build_proposal(moved)
+            moved_proposal = _build_proposal(moved)
             self.assertEqual(moved_proposal["evidence"], proposal["evidence"])
             self.assertNotEqual(moved_proposal["identity"]["checkout_id"], proposal["identity"]["checkout_id"])
 
@@ -1127,14 +1091,14 @@ class TestInitProjectApply(unittest.TestCase):
             # Invalid JSON.
             bad_json = base / "bad.json"
             bad_json.write_text("{not-json", encoding="utf-8")
-            res_bad = ip.apply_proposal(bad_json, root)
+            res_bad = _apply_proposal(bad_json, root)
             self.assertEqual(res_bad["status"], "refused")
             self.assertEqual(res_bad["reason"], "parse-error")
 
             # Non-object JSON.
             list_json = base / "list.json"
             list_json.write_text("[1, 2, 3]", encoding="utf-8")
-            res_list = ip.apply_proposal(list_json, root)
+            res_list = _apply_proposal(list_json, root)
             self.assertEqual(res_list["status"], "refused")
             self.assertEqual(res_list["reason"], "parse-error")
             self.assertFalse((root / ".agents").exists())
@@ -1205,7 +1169,7 @@ class TestInitProjectApply(unittest.TestCase):
             mod_text = json.loads(json.dumps(proposal))
             mod_text["overlay"]["text"] = mod_text["overlay"]["text"].replace("GitHub", "GitHuB")
             proposal_file.write_text(json.dumps(mod_text), encoding="utf-8")
-            res1 = ip.apply_proposal(proposal_file, root)
+            res1 = _apply_proposal(proposal_file, root)
             self.assertEqual(res1["status"], "refused")
             self.assertEqual(res1["reason"], "digest-mismatch")
 
@@ -1214,7 +1178,7 @@ class TestInitProjectApply(unittest.TestCase):
             old = mod_digest["proposal_digest"]
             mod_digest["proposal_digest"] = ("0" if old[0] != "0" else "1") + old[1:]
             proposal_file.write_text(json.dumps(mod_digest), encoding="utf-8")
-            res2 = ip.apply_proposal(proposal_file, root)
+            res2 = _apply_proposal(proposal_file, root)
             self.assertEqual(res2["status"], "refused")
             self.assertEqual(res2["reason"], "digest-mismatch")
             self.assertFalse((root / ".agents").exists())
@@ -1226,20 +1190,20 @@ class TestInitProjectApply(unittest.TestCase):
 
             # Adding a new allowlisted evidence file (e.g. root Makefile) makes the proposal stale.
             (root / "Makefile").write_text("test:\n\t@true\n", encoding="utf-8")
-            res_added = ip.apply_proposal(proposal_file, root)
+            res_added = _apply_proposal(proposal_file, root)
             self.assertEqual(res_added["status"], "refused")
             self.assertEqual(res_added["reason"], "evidence-stale")
             (root / "Makefile").unlink()
 
             # Modified evidence file.
             (root / "package.json").write_text('{"name": "changed"}', encoding="utf-8")
-            res_mod = ip.apply_proposal(proposal_file, root)
+            res_mod = _apply_proposal(proposal_file, root)
             self.assertEqual(res_mod["status"], "refused")
             self.assertEqual(res_mod["reason"], "evidence-stale")
 
             # Deleted evidence file.
             (root / "package.json").unlink()
-            res_del = ip.apply_proposal(proposal_file, root)
+            res_del = _apply_proposal(proposal_file, root)
             self.assertEqual(res_del["status"], "refused")
             self.assertEqual(res_del["reason"], "evidence-stale")
 
@@ -1250,32 +1214,32 @@ class TestInitProjectApply(unittest.TestCase):
                 encoding="utf-8",
             )
             os.symlink(outside, root / "package.json")
-            res_sym = ip.apply_proposal(proposal_file, root)
+            res_sym = _apply_proposal(proposal_file, root)
             self.assertEqual(res_sym["status"], "refused")
             self.assertEqual(res_sym["reason"], "evidence-stale")
 
             # Traversal path in evidence with recomputed proposal_digest.
             bad_path = json.loads(json.dumps(proposal))
             bad_path["evidence"][0]["path"] = "../outside.json"
-            bad_path["proposal_digest"] = ip.compute_digests(bad_path)["proposal_digest"]
+            bad_path["proposal_digest"] = _compute_digests(bad_path)["proposal_digest"]
             proposal_file.write_text(json.dumps(bad_path), encoding="utf-8")
-            res_trav = ip.apply_proposal(proposal_file, root)
+            res_trav = _apply_proposal(proposal_file, root)
             self.assertEqual(res_trav["status"], "refused")
             self.assertEqual(res_trav["reason"], "evidence-stale")
 
             # Absolute path in evidence with recomputed proposal_digest.
             abs_path = json.loads(json.dumps(proposal))
             abs_path["evidence"][0]["path"] = str(outside)
-            abs_path["proposal_digest"] = ip.compute_digests(abs_path)["proposal_digest"]
+            abs_path["proposal_digest"] = _compute_digests(abs_path)["proposal_digest"]
             proposal_file.write_text(json.dumps(abs_path), encoding="utf-8")
-            res_abs = ip.apply_proposal(proposal_file, root)
+            res_abs = _apply_proposal(proposal_file, root)
             self.assertEqual(res_abs["status"], "refused")
             self.assertEqual(res_abs["reason"], "evidence-stale")
 
             # Embedded NUL in evidence path must refuse evidence-stale as JSON at CLI boundary.
             nul_path = json.loads(json.dumps(proposal))
             nul_path["evidence"][0]["path"] = "package.json\x00"
-            nul_path["proposal_digest"] = ip.compute_digests(nul_path)["proposal_digest"]
+            nul_path["proposal_digest"] = _compute_digests(nul_path)["proposal_digest"]
             proposal_file.write_text(json.dumps(nul_path), encoding="utf-8")
             proc_nul = _run_cli(root, "--apply", str(proposal_file))
             self.assertEqual(proc_nul.returncode, 1)
@@ -1317,31 +1281,11 @@ class TestInitProjectApply(unittest.TestCase):
             # .agents as a regular file also refuses unsafe-path.
             (root / ".agents").unlink()
             (root / ".agents").write_text("not a dir\n", encoding="utf-8")
-            res_file = ip.apply_proposal(proposal_file, root)
+            res_file = _apply_proposal(proposal_file, root)
             self.assertEqual(res_file["status"], "refused")
             self.assertEqual(res_file["reason"], "unsafe-path")
 
     def test_refuse_non_writable_destination_returns_json(self):
-        # Mocked PermissionError on temp-file creation works regardless of uid.
-        with tempfile.TemporaryDirectory() as tmp:
-            base = pathlib.Path(tmp)
-            root, proposal_file, _ = self._make_proposed_repo(base)
-            (root / ".agents").mkdir()
-            real_open = os.open
-
-            def deny_temp_open(path, flags, *args, **kwargs):
-                if isinstance(path, str) and path.startswith(".workflow.md.tmp."):
-                    raise PermissionError("read-only .agents")
-                return real_open(path, flags, *args, **kwargs)
-
-            with mock.patch.object(os, "open", side_effect=deny_temp_open):
-                res = ip.apply_proposal(proposal_file, root)
-
-            self.assertEqual(res["mode"], "apply")
-            self.assertEqual(res["status"], "refused")
-            self.assertEqual(res["reason"], "unsafe-path")
-            self.assertEqual(os.listdir(root / ".agents"), [])
-
         # Real 0555 .agents directory via CLI when unprivileged: JSON refusal on stdout, no traceback.
         if hasattr(os, "geteuid") and os.geteuid() != 0:
             with tempfile.TemporaryDirectory() as tmp:
@@ -1362,87 +1306,12 @@ class TestInitProjectApply(unittest.TestCase):
                 self.assertEqual(res["reason"], "unsafe-path")
                 self.assertEqual(os.listdir(agents_dir), [])
 
-    def test_refuse_destination_created_race_and_cleanup(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            base = pathlib.Path(tmp)
-            root, proposal_file, _ = self._make_proposed_repo(base)
-            dest = root / ".agents" / "workflow.md"
-            real_link = os.link
-
-            def racing_link(src, dst, *, src_dir_fd=None, dst_dir_fd=None):
-                self.assertIsNotNone(src_dir_fd)
-                self.assertEqual(src_dir_fd, dst_dir_fd)
-                # Simulate another process creating the destination after the existence check.
-                dest.write_text("# Concurrent winner\n", encoding="utf-8")
-                return real_link(src, dst, src_dir_fd=src_dir_fd, dst_dir_fd=dst_dir_fd)
-
-            with mock.patch.object(os, "link", side_effect=racing_link):
-                res = ip.apply_proposal(proposal_file, root)
-
-            self.assertEqual(res["status"], "refused")
-            self.assertEqual(res["reason"], "destination-created")
-            self.assertEqual(dest.read_text(encoding="utf-8"), "# Concurrent winner\n")
-            # Temp file removed; only the competing destination remains.
-            self.assertEqual(sorted(os.listdir(root / ".agents")), ["workflow.md"])
-
-        # Verify failed apply cleans up its temp file via dir_fd and does not rmdir
-        # a replacement .agents directory created by another process.
-        with tempfile.TemporaryDirectory() as tmp:
-            base = pathlib.Path(tmp)
-            root, proposal_file, _ = self._make_proposed_repo(base)
-            agents_dir = root / ".agents"
-            moved_dir = base / "moved-created-agents"
-
-            def replace_dir_and_fail(src, dst, *, src_dir_fd=None, dst_dir_fd=None):
-                os.rename(agents_dir, moved_dir)
-                agents_dir.mkdir()
-                raise FileExistsError("race")
-
-            with mock.patch.object(os, "link", side_effect=replace_dir_and_fail):
-                res = ip.apply_proposal(proposal_file, root)
-            self.assertEqual(res["status"], "refused")
-            self.assertEqual(res["reason"], "destination-created")
-            # Temp file removed from original moved directory; replacement .agents stays intact.
-            self.assertEqual(os.listdir(moved_dir), [])
-            self.assertTrue(agents_dir.is_dir())
-            self.assertEqual(os.listdir(agents_dir), [])
-
-    def test_apply_binds_writes_to_validated_parent_dir_fd_across_rename_swap(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            base = pathlib.Path(tmp)
-            root, proposal_file, _ = self._make_proposed_repo(base)
-            agents_dir = root / ".agents"
-            agents_dir.mkdir()
-            moved_dir = base / "moved-agents"
-            outside_dir = base / "outside-target"
-            outside_dir.mkdir()
-
-            real_link = os.link
-
-            def swap_parent_during_link(src, dst, *, src_dir_fd=None, dst_dir_fd=None):
-                self.assertIsNotNone(src_dir_fd)
-                self.assertEqual(src_dir_fd, dst_dir_fd)
-                # Concurrently swap .agents to a symlink pointing outside the repository
-                # during publication so the post-link check must detect movement and clean up.
-                real_link(src, dst, src_dir_fd=src_dir_fd, dst_dir_fd=dst_dir_fd)
-                os.rename(agents_dir, moved_dir)
-                os.symlink(outside_dir, agents_dir)
-
-            with mock.patch.object(os, "link", side_effect=swap_parent_during_link):
-                res = ip.apply_proposal(proposal_file, root)
-
-            self.assertEqual(res["status"], "refused")
-            self.assertEqual(res["reason"], "unsafe-path")
-            # Neither the symlink target nor the moved original directory has a stray overlay or temp file.
-            self.assertEqual(os.listdir(outside_dir), [])
-            self.assertEqual(os.listdir(moved_dir), [])
-
     def test_refuse_no_overlay(self):
         with tempfile.TemporaryDirectory() as tmp:
             base = pathlib.Path(tmp)
             root = base / "empty"
             root.mkdir()
-            proposal = ip.build_proposal(root)
+            proposal = _build_proposal(root)
             self.assertEqual(proposal["status"], "no-overlay-needed")
             proposal_file = base / "no-overlay.json"
             proposal_file.write_text(json.dumps(proposal, indent=2), encoding="utf-8")
@@ -1468,7 +1337,7 @@ class TestInitProjectApply(unittest.TestCase):
             wt_dir = base / "wt-branch"
             _git(main_repo, "worktree", "add", "-q", "-b", "feat/apply", str(wt_dir))
 
-            proposal = ip.build_proposal(wt_dir)
+            proposal = _build_proposal(wt_dir)
             proposal_file = base / "wt-proposal.json"
             proposal_file.write_text(json.dumps(proposal, indent=2), encoding="utf-8")
 
@@ -1486,14 +1355,14 @@ class TestInitProjectApply(unittest.TestCase):
             wt_dir2 = base / "wt-branch-2"
             _git(main_repo, "worktree", "add", "-q", "-b", "feat/apply-2", str(wt_dir2))
             # Same origin and identical evidence in a distinct checkout must refuse identity-mismatch.
-            res_other_wt = ip.apply_proposal(proposal_file, wt_dir2)
+            res_other_wt = _apply_proposal(proposal_file, wt_dir2)
             self.assertEqual(res_other_wt["status"], "refused")
             self.assertEqual(res_other_wt["reason"], "identity-mismatch")
             self.assertFalse((wt_dir2 / ".agents").exists())
 
             # Changing the remote on the same worktree also refuses identity-mismatch.
             _git(wt_dir2, "remote", "set-url", "origin", "https://github.com/acme/renamed.git")
-            res_mismatch = ip.apply_proposal(proposal_file, wt_dir2)
+            res_mismatch = _apply_proposal(proposal_file, wt_dir2)
             self.assertEqual(res_mismatch["status"], "refused")
             self.assertEqual(res_mismatch["reason"], "identity-mismatch")
             self.assertFalse((wt_dir2 / ".agents").exists())

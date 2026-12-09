@@ -11,43 +11,6 @@ permissions:
 
 jobs:
   verify:
-    runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        python-version: ["3.11", "3.12"]
-
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-
-      - name: Set up Python ${{ matrix.python-version }}
-        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
-        with:
-          python-version: ${{ matrix.python-version }}
-
-      - name: Run unit test suite
-        run: python3 -m unittest discover -s tests -v
-
-      - name: Validate skill frontmatter
-        run: python3 scripts/validate-workflow.py check-skills skills/
-
-      - name: Verify deterministic evaluation fixtures
-        run: python3 evals/runner.py --all --verify-fixtures
-
-      - name: Smoke-test installer in isolated temporary HOME
-        run: |
-          TMP_HOME="$(mktemp -d)"
-          trap 'rm -rf "$TMP_HOME"' EXIT
-          ./install.sh --dry-run --home "$TMP_HOME"
-          ./install.sh --apply --home "$TMP_HOME"
-          ./install.sh --doctor --home "$TMP_HOME"
-          ./install.sh --uninstall --home "$TMP_HOME"
-
-  verify-go:
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -67,26 +30,38 @@ jobs:
           go-version: '1.27.4'
           cache: false
 
+      - name: Set up Python 3.12
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: '3.12'
+
       - name: Vet and test Go
         run: |
           go vet ./...
           go test -race ./...
 
-      - name: Check native CLI parity and skill frontmatter
+      - name: Build CLI and run black-box conformance suite
         run: |
           go build -o "$RUNNER_TEMP/agent-kit" ./cmd/agent-kit
-          AGENT_KIT_BIN="$RUNNER_TEMP/agent-kit" python3 -m unittest discover -s tests -p test_validators.py -v
-          AGENT_KIT_BIN="$RUNNER_TEMP/agent-kit" python3 -m unittest discover -s tests -p test_one_way_door_guard.py -v
-          AGENT_KIT_BIN="$RUNNER_TEMP/agent-kit" python3 -m unittest discover -s tests -p test_init_project.py -v
-          AGENT_KIT_BIN="$RUNNER_TEMP/agent-kit" python3 -m unittest discover -s tests -p test_preservation.py -v
-          AGENT_KIT_BIN="$RUNNER_TEMP/agent-kit" python3 -m unittest discover -s tests -p test_cli_lifecycle.py -v
-          AGENT_KIT_BIN="$RUNNER_TEMP/agent-kit" python3 -m unittest discover -s tests -p test_audit_cli.py -v
-          AGENT_KIT_BIN="$RUNNER_TEMP/agent-kit" python3 -m unittest discover -s tests -p test_installer.py -v
-          AGENT_KIT_BIN="$RUNNER_TEMP/agent-kit" python3 -m unittest discover -s tests -p test_cmux_adapter.py -v
           sqlite3 -json :memory: 'SELECT 1' >/dev/null
-          AGENT_KIT_BIN="$RUNNER_TEMP/agent-kit" python3 -m unittest discover -s tests -p test_export_repo_map.py -v
-          AGENT_KIT_BIN="$RUNNER_TEMP/agent-kit" PYTHONPATH=tests python3 -m unittest test_cli_parity.TestGoldenFixtures.test_init_cross_applies_proposals_on_same_checkout test_cli_parity.TestGoldenFixtures.test_installer_cross_runtime_rollback_review_token_and_newer_manifest test_cli_parity.TestGoldenFixtures.test_go_migrates_python_v1_install_and_rolls_back -v
+          AGENT_KIT_BIN="$RUNNER_TEMP/agent-kit" python3 -m unittest discover -s tests -v
+
+      - name: Validate skill frontmatter
+        run: |
           "$RUNNER_TEMP/agent-kit" validate check-skills skills/
+
+      - name: Verify deterministic evaluation fixtures
+        run: python3 evals/runner.py --all --verify-fixtures
+
+      - name: Smoke-test binary and developer install wrapper in isolated HOME
+        run: |
+          sh scripts/verify-release-binary.sh "$RUNNER_TEMP/agent-kit" "$(cat VERSION)"
+          TMP_HOME="$(mktemp -d)"
+          trap 'rm -rf "$TMP_HOME"' EXIT
+          ./install.sh --dry-run --home "$TMP_HOME"
+          ./install.sh --apply --home "$TMP_HOME"
+          AGENT_KIT_BIN="$RUNNER_TEMP/agent-kit" ./install.sh --doctor --home "$TMP_HOME"
+          AGENT_KIT_BIN="$RUNNER_TEMP/agent-kit" ./install.sh --uninstall --home "$TMP_HOME"
 
       - name: Cross-build the Go CLI
         env:
