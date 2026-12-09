@@ -165,3 +165,37 @@ func TestApplyRefusalOrder(t *testing.T) {
 		t.Fatalf("workflow symlink = %q, error = %v", got, err)
 	}
 }
+
+func TestApplyProposalWithReplacementCharacterAndExtension(t *testing.T) {
+	root := t.TempDir()
+	proposal, err := BuildProposal(root, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const reviewed = "# Review \uFFFD\n"
+	overlay := map[string]any{"text": reviewed}
+	proposal["status"] = "proposed"
+	proposal["overlay"] = overlay
+	proposal["Overlay"] = 123
+	overlaySHA, digest, err := computeDigests(proposal)
+	if err != nil {
+		t.Fatal(err)
+	}
+	overlay["sha256"] = overlaySHA
+	proposal["proposal_digest"] = digest
+	raw, err := json.Marshal(proposal)
+	if err != nil {
+		t.Fatal(err)
+	}
+	proposalPath := filepath.Join(t.TempDir(), "proposal.json")
+	if err := os.WriteFile(proposalPath, raw, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if result, created := ApplyProposal(proposalPath, root); !created {
+		t.Fatalf("valid proposal refused: %v", result)
+	}
+	got, err := os.ReadFile(filepath.Join(root, ".agents", "workflow.md"))
+	if err != nil || string(got) != reviewed {
+		t.Fatalf("workflow bytes = %q, error = %v", got, err)
+	}
+}
