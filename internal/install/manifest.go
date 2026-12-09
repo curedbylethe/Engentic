@@ -1,0 +1,412 @@
+package install
+
+import (
+	"bytes"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"unicode/utf8"
+)
+
+const OwnershipSchemaVersion = 1
+
+// NewerOwnershipManifestError signals that an ownership manifest requires a newer binary.
+type NewerOwnershipManifestError struct {
+	Path    string
+	Version string
+}
+
+func (e *NewerOwnershipManifestError) Error() string {
+	return fmt.Sprintf(
+		"Ownership manifest %s uses version %s, but this checkout supports version %d. Use a newer agent-kit checkout.",
+		e.Path, e.Version, OwnershipSchemaVersion,
+	)
+}
+
+type ManagedFileMeta struct {
+	Harness           string `json:"harness"`
+	CreatedByAgentKit bool   `json:"created_by_agent_kit"`
+	BlockSHA256       string `json:"block_sha256,omitempty"`
+	FileSHA256        string `json:"file_sha256,omitempty"`
+}
+
+type ManagedSymlinkMeta struct {
+	Harness    string  `json:"harness,omitempty"`
+	Kind       string  `json:"kind,omitempty"`
+	LinkTarget *string `json:"link_target,omitempty"`
+}
+
+type OwnershipManifest struct {
+	Version         any                           `json:"version"`
+	RepoRoot        string                        `json:"repo_root,omitempty"`
+	ManagedFiles    map[string]ManagedFileMeta    `json:"managed_files"`
+	ManagedSymlinks map[string]ManagedSymlinkMeta `json:"managed_symlinks"`
+}
+
+func DefaultOwnershipPath(home string) string {
+	return filepath.Join(home, ".agents", "agent-kit-ownership.json")
+}
+
+// LoadOwnershipManifest loads an ownership manifest from path.
+// When allowNewer is false, any manifest whose numeric version exceeds OwnershipSchemaVersion
+// returns NewerOwnershipManifestError.
+func LoadOwnershipManifest(path, defaultRepoRoot string, allowNewer bool) (*OwnershipManifest, error) {
+	info, err := os.Stat(path)
+	if err != nil {
+		if errors.Is(err, os.ErrNotExist) {
+			return &OwnershipManifest{
+				Version:         OwnershipSchemaVersion,
+				RepoRoot:        defaultRepoRoot,
+				ManagedFiles:    map[string]ManagedFileMeta{},
+				ManagedSymlinks: map[string]ManagedSymlinkMeta{},
+			}, nil
+		}
+		return nil, err
+	}
+	if !info.Mode().IsRegular() {
+		return &OwnershipManifest{
+			Version:         OwnershipSchemaVersion,
+			RepoRoot:        defaultRepoRoot,
+			ManagedFiles:    map[string]ManagedFileMeta{},
+			ManagedSymlinks: map[string]ManagedSymlinkMeta{},
+		}, nil
+	}
+
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return nil, err
+	}
+	if !utf8.Valid(data) {
+		return nil, fmt.Errorf("Invalid UTF-8 in ownership manifest: %s", path)
+	}
+
+	dec := json.NewDecoder(bytes.NewReader(data))
+	dec.UseNumber()
+	var raw any
+	if err := dec.Decode(&raw); err != nil {
+		return nil, err
+	}
+	obj, ok := raw.(map[string]any)
+	if !ok {
+		return nil, fmt.Errorf("Invalid ownership manifest (expected JSON object): %s", path)
+	}
+
+	var version any = OwnershipSchemaVersion
+	if v, exists := obj["version"]; exists {
+		version = v
+		if num, ok := v.(json.Number); ok {
+			f, err := num.Float64()
+			if err == nil && f > float64(OwnershipSchemaVersion) {
+				if !allowNewer {
+					return nil, &NewerOwnershipManifestError{Path: path, Version: num.String()}
+				}
+			}
+		}
+	}
+
+	m := &OwnershipManifest{
+		Version:         version,
+		ManagedFiles:    map[string]ManagedFileMeta{},
+		ManagedSymlinks: map[string]ManagedSymlinkMeta{},
+	}
+	if rr, ok := obj["repo_root"].(string); ok {
+		m.RepoRoot = rr
+	}
+	if mfRaw, exists := obj["managed_files"]; exists && mfRaw != nil {
+		mfMap, ok := mfRaw.(map[string]any)
+		if !ok {
+			return nil, fmt.Errorf("Invalid ownership manifest (managed_files must be object): %s", path)
+		}
+		for k, v := range mfMap {
+			entry, ok := v.(map[string]any)
+			if !ok {
+				continue
+			}
+			var meta ManagedFileMeta
+			if s, ok := entry["harness"].(string); ok {
+				meta.Harness = s
+			}
+			if b, ok := entry["created_by_agent_kit"].(bool); ok {
+				meta.CreatedByAgentKit = b
+			}
+			if s, ok := entry["block_sha256"].(string); ok {
+				meta.BlockSHA256 = s
+			}
+			if s, ok := entry["file_sha256"].(string); ok {
+				meta.FileSHA256 = s
+			}
+			m.ManagedFiles[k] = meta
+		}
+	}
+	if msRaw, exists := obj["managed_symlinks"]; exists && msRaw != nil {
+		msMap, ok := msRaw.(map[string]any)
+		if !ok {
+			return nil, fmt.Errorf("Invalid ownership manifest (managed_symlinks must be object): %s", path)
+		}
+		for k, v := range msMap {
+			entry, ok := v.(map[string]any)
+			if !ok {
+				continue
+			}
+			var meta ManagedSymlinkMeta
+			if s, ok := entry["harness"].(string); ok {
+				meta.Harness = s
+			}
+			if s, ok := entry["kind"].(string); ok {
+				meta.Kind = s
+			}
+			if lt, exists := entry["link_target"]; exists && lt != nil {
+				if s, ok := lt.(string); ok {
+					meta.LinkTarget = &s
+				}
+			}
+			m.ManagedSymlinks[k] = meta
+		}
+	}
+	return m, nil
+}
+
+// SaveOwnershipManifest atomically writes the ownership manifest with mode 0600 and sorted keys.
+func SaveOwnershipManifest(path string, m *OwnershipManifest) error {
+	payload := map[string]any{
+		"version":          m.Version,
+		"managed_files":    m.ManagedFiles,
+		"managed_symlinks": m.ManagedSymlinks,
+	}
+	if m.RepoRoot != "" {
+		payload["repo_root"] = m.RepoRoot
+	}
+	data, err := marshalPrettyJSON(payload)
+	if err != nil {
+		return err
+	}
+	return atomicWriteBytes(path, data, 0o600, false)
+}
+
+func marshalPrettyJSON(v any) ([]byte, error) {
+	var buf bytes.Buffer
+	enc := json.NewEncoder(&buf)
+	enc.SetEscapeHTML(false)
+	enc.SetIndent("", "  ")
+	if err := enc.Encode(v); err != nil {
+		return nil, err
+	}
+	return buf.Bytes(), nil
+}
+
+type OwnershipBackupRecord struct {
+	Target       string  `json:"target"`
+	Existed      bool    `json:"existed"`
+	BackupFile   string  `json:"backup_file,omitempty"`
+	SHA256Before string  `json:"sha256_before,omitempty"`
+	ModeBefore   *uint32 `json:"mode_before,omitempty"`
+}
+
+type BackupFileRecord struct {
+	Target       string  `json:"target"`
+	Harness      string  `json:"harness,omitempty"`
+	Action       string  `json:"action,omitempty"`
+	Existed      bool    `json:"existed"`
+	Applied      bool    `json:"applied"`
+	BackupFile   string  `json:"backup_file,omitempty"`
+	SHA256Before *string `json:"sha256_before,omitempty"`
+	SHA256After  *string `json:"sha256_after"`
+	ModeBefore   *uint32 `json:"mode_before,omitempty"`
+}
+
+type BackupSymlinkRecord struct {
+	Path         string  `json:"path"`
+	BeforeTarget *string `json:"before_target"`
+	AfterTarget  *string `json:"after_target"`
+	Applied      bool    `json:"applied"`
+}
+
+type BackupDirEntry struct {
+	Path       string `json:"path"`
+	Mode       uint32 `json:"mode"`
+	Type       string `json:"type"`
+	SHA256     string `json:"sha256,omitempty"`
+	LinkTarget string `json:"link_target,omitempty"`
+}
+
+type BackupDirRecord struct {
+	Target          string           `json:"target"`
+	BackupDir       string           `json:"backup_dir"`
+	ModeBefore      uint32           `json:"mode_before"`
+	Entries         []BackupDirEntry `json:"entries"`
+	AfterTarget     string           `json:"after_target,omitempty"`
+	StagedDirectory string           `json:"staged_directory,omitempty"`
+}
+
+type BackupManifest struct {
+	Timestamp       string                 `json:"timestamp"`
+	Home            string                 `json:"home"`
+	Operation       string                 `json:"operation"`
+	Status          string                 `json:"status"`
+	RolledBackAt    string                 `json:"rolled_back_at,omitempty"`
+	Files           []BackupFileRecord     `json:"files"`
+	Symlinks        []BackupSymlinkRecord  `json:"symlinks"`
+	Directories     []BackupDirRecord      `json:"directories,omitempty"`
+	OwnershipBackup *OwnershipBackupRecord `json:"ownership_backup"`
+}
+
+func writeBackupManifest(path string, manifest *BackupManifest) error {
+	if writeManifestHook != nil {
+		return writeManifestHook(path, manifest)
+	}
+	return writeBackupManifestDirect(path, manifest)
+}
+
+func writeBackupManifestDirect(path string, manifest *BackupManifest) error {
+	data, err := marshalPrettyJSON(manifest)
+	if err != nil {
+		return err
+	}
+	return atomicWriteBytes(path, data, 0o600, false)
+}
+
+// NormalizeManifestSymlinks extracts unified before/after symlink records from either
+// modern "symlinks" manifests or legacy "removed_symlinks"+"created_symlinks" manifests.
+func NormalizeManifestSymlinks(raw map[string]any) ([]BackupSymlinkRecord, error) {
+	if symRaw, exists := raw["symlinks"]; exists {
+		list, ok := symRaw.([]any)
+		if !ok {
+			return nil, errors.New("Malformed backup manifest: 'symlinks' must be a list")
+		}
+		seen := make(map[string]bool, len(list))
+		records := make([]BackupSymlinkRecord, 0, len(list))
+		for idx, item := range list {
+			obj, ok := item.(map[string]any)
+			if !ok {
+				return nil, fmt.Errorf("Malformed symlink transaction at symlinks[%d]", idx)
+			}
+			path, ok := obj["path"].(string)
+			if !ok || path == "" {
+				return nil, fmt.Errorf("Malformed symlink transaction at symlinks[%d]", idx)
+			}
+			if seen[path] {
+				return nil, fmt.Errorf("Duplicate symlink transaction for path %q", path)
+			}
+			seen[path] = true
+			var beforeTarget, afterTarget *string
+			if v, ok := obj["before_target"].(string); ok {
+				beforeTarget = &v
+			}
+			if v, ok := obj["after_target"].(string); ok {
+				afterTarget = &v
+			}
+			if beforeTarget == nil && afterTarget == nil {
+				return nil, fmt.Errorf("Symlink transaction for %q missing both before_target and after_target", path)
+			}
+			applied, _ := obj["applied"].(bool)
+			records = append(records, BackupSymlinkRecord{
+				Path:         path,
+				BeforeTarget: beforeTarget,
+				AfterTarget:  afterTarget,
+				Applied:      applied,
+			})
+		}
+		return records, nil
+	}
+
+	merged := map[string]*BackupSymlinkRecord{}
+	var order []string
+	if remRaw, ok := raw["removed_symlinks"].([]any); ok {
+		for _, item := range remRaw {
+			obj, ok := item.(map[string]any)
+			if !ok {
+				continue
+			}
+			path, _ := obj["path"].(string)
+			lt, _ := obj["link_target"].(string)
+			removed, _ := obj["removed"].(bool)
+			if rec, exists := merged[path]; !exists {
+				ltCopy := lt
+				merged[path] = &BackupSymlinkRecord{
+					Path:         path,
+					BeforeTarget: &ltCopy,
+					AfterTarget:  nil,
+					Applied:      removed,
+				}
+				order = append(order, path)
+			} else {
+				ltCopy := lt
+				rec.BeforeTarget = &ltCopy
+				rec.Applied = rec.Applied || removed
+			}
+		}
+	}
+	if creRaw, ok := raw["created_symlinks"].([]any); ok {
+		for _, item := range creRaw {
+			obj, ok := item.(map[string]any)
+			if !ok {
+				continue
+			}
+			path, _ := obj["path"].(string)
+			lt, _ := obj["link_target"].(string)
+			created, _ := obj["created"].(bool)
+			if rec, exists := merged[path]; !exists {
+				ltCopy := lt
+				merged[path] = &BackupSymlinkRecord{
+					Path:         path,
+					BeforeTarget: nil,
+					AfterTarget:  &ltCopy,
+					Applied:      created,
+				}
+				order = append(order, path)
+			} else {
+				ltCopy := lt
+				rec.AfterTarget = &ltCopy
+				rec.Applied = rec.Applied || created
+			}
+		}
+	}
+	records := make([]BackupSymlinkRecord, 0, len(order))
+	for _, p := range order {
+		records = append(records, *merged[p])
+	}
+	return records, nil
+}
+
+type TimestampKey struct {
+	Base   string
+	Suffix int
+}
+
+// ParseBackupTimestamp parses '<base>_<suffix>' or '<base>' for exact chronological ordering.
+func ParseBackupTimestamp(ts string) TimestampKey {
+	idx := strings.LastIndex(ts, "_")
+	if idx > 0 && idx+1 < len(ts) {
+		base := ts[:idx]
+		tail := ts[idx+1:]
+		if strings.HasSuffix(base, "Z") && isAllASCII(tail) {
+			if n, err := strconv.Atoi(tail); err == nil {
+				return TimestampKey{Base: base, Suffix: n}
+			}
+		}
+	}
+	return TimestampKey{Base: ts, Suffix: 0}
+}
+
+func (a TimestampKey) GreaterThan(b TimestampKey) bool {
+	if a.Base != b.Base {
+		return a.Base > b.Base
+	}
+	return a.Suffix > b.Suffix
+}
+
+func isAllASCII(s string) bool {
+	if s == "" {
+		return false
+	}
+	for i := 0; i < len(s); i++ {
+		if s[i] < '0' || s[i] > '9' {
+			return false
+		}
+	}
+	return true
+}

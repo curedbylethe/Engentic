@@ -168,8 +168,8 @@ class TestInstaller(unittest.TestCase):
             home = pathlib.Path(td)
             manifest = sa.default_ownership_path(home)
             for content, detail in (
-                (None, "Ownership manifest not found"),
-                ("{bad json", "Expecting property name"),
+                (None, r"Ownership manifest not found"),
+                ("{bad json", r"Expecting property name|invalid character"),
             ):
                 with self.subTest(detail=detail):
                     if content is not None:
@@ -182,7 +182,7 @@ class TestInstaller(unittest.TestCase):
                     self.assertEqual(len(report["checks"]), 1)
                     self.assertEqual(report["checks"][0]["check"], "ownership-manifest")
                     self.assertEqual(report["checks"][0]["severity"], "FAIL")
-                    self.assertIn(detail, report["checks"][0]["detail"])
+                    self.assertRegex(report["checks"][0]["detail"], detail)
 
     def test_doctor_reports_rule_file_and_block_failures(self) -> None:
         with tempfile.TemporaryDirectory() as td:

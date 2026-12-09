@@ -166,6 +166,98 @@ class TestGoldenFixtures(unittest.TestCase):
             with self.assertRaises(AssertionError):
                 assert_result(self, expected, {**actual, "stdout": json.dumps(proposal)})
 
+    def test_installer_cross_runtime_rollback_review_token_and_newer_manifest(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = pathlib.Path(temp)
+            home = root / "home"
+            rule = home / ".claude" / "CLAUDE.md"
+            rule.parent.mkdir(parents=True)
+            original_rule = b"# Personal rules\r\n\r\nKeep me.\r\n"
+            rule.write_bytes(original_rule)
+            os.chmod(rule, 0o640)
+
+            codex_skill = home / ".agents" / "skills" / "quick-task"
+            codex_skill.mkdir(parents=True)
+            skill_file = codex_skill / "SKILL.md"
+            skill_file.write_text("custom codex skill\n", encoding="utf-8")
+            os.chmod(skill_file, 0o640)
+            os.chmod(codex_skill, 0o750)
+            (codex_skill / "rel-link").symlink_to("../../outside")
+
+            claude_skills = home / ".claude" / "skills"
+            claude_skills.mkdir(parents=True)
+            rel_target = os.path.relpath(codex_skill, claude_skills)
+            claude_skill = claude_skills / "quick-task"
+            claude_skill.symlink_to(rel_target)
+
+            opencode_skills = home / ".config" / "opencode" / "skills"
+            opencode_skills.mkdir(parents=True)
+            abs_dir = root / "foreign-opencode-skill"
+            abs_dir.mkdir()
+            (abs_dir / "SKILL.md").write_text("abs foreign\n", encoding="utf-8")
+            opencode_skill = opencode_skills / "quick-task"
+            opencode_skill.symlink_to(abs_dir)
+
+            def invoke(baseline, *args, code=0):
+                try:
+                    result = run_cli(*args, baseline=baseline)
+                except unittest.SkipTest as error:
+                    self.fail(str(error))
+                self.assertEqual(result.returncode, code, result.stderr)
+                return json.loads(result.stdout) if result.stdout else None
+
+            # Review tokens match byte-for-byte between Python and candidate CLI.
+            py_preview = invoke(True, "install", "--home", str(home), "--migrate", "--dry-run")
+            cand_preview = invoke(False, "install", "--home", str(home), "--migrate", "--dry-run")
+            self.assertEqual(cand_preview["review_token"], py_preview["review_token"])
+
+            # Python creates the migration backup; candidate CLI rolls it back with exact modes and links.
+            py_applied = invoke(
+                True, "install", "--home", str(home), "--migrate", "--apply",
+                "--review-token", cand_preview["review_token"],
+            )
+            self.assertEqual(py_applied["migrated_skills"], 3)
+            self.assertTrue(codex_skill.is_symlink())
+            self.assertTrue(claude_skill.is_symlink())
+            self.assertTrue(opencode_skill.is_symlink())
+
+            rb = invoke(False, "rollback", py_applied["timestamp"], "--home", str(home))
+            self.assertGreater(rb["restored_files"], 0)
+            self.assertEqual(rb["restored_directories"], 1)
+            self.assertEqual(rule.read_bytes(), original_rule)
+            self.assertEqual(rule.stat().st_mode & 0o777, 0o640)
+            self.assertTrue(codex_skill.is_dir() and not codex_skill.is_symlink())
+            self.assertEqual(codex_skill.stat().st_mode & 0o777, 0o750)
+            self.assertEqual(skill_file.read_text(encoding="utf-8"), "custom codex skill\n")
+            self.assertEqual(skill_file.stat().st_mode & 0o777, 0o640)
+            self.assertEqual(os.readlink(codex_skill / "rel-link"), "../../outside")
+            self.assertEqual(os.readlink(claude_skill), rel_target)
+            self.assertEqual(os.readlink(opencode_skill), str(abs_dir))
+
+            # Candidate CLI applies using Python's review_token; read-only commands work on v2 manifest.
+            cand_applied = invoke(
+                False, "install", "--home", str(home), "--migrate", "--apply",
+                "--review-token", py_preview["review_token"],
+            )
+            self.assertEqual(cand_applied["migrated_skills"], 3)
+            if os.environ.get("AGENT_KIT_BIN"):
+                own_path = home / ".agents" / "agent-kit-ownership.json"
+                own = json.loads(own_path.read_text(encoding="utf-8"))
+                own["version"] = 2
+                own_path.write_text(json.dumps(own), encoding="utf-8")
+                dry = invoke(False, "install", "--dry-run", "--home", str(home))
+                self.assertEqual(dry["mode"], "dry-run")
+                doc = invoke(False, "doctor", "--home", str(home))
+                self.assertEqual(doc["status"], "ok")
+                for cmd in (
+                    ("install", "--apply", "--home", str(home)),
+                    ("uninstall", "--home", str(home)),
+                    ("rollback", cand_applied["timestamp"], "--home", str(home), "--force"),
+                ):
+                    refused = run_cli(*cmd, baseline=False)
+                    self.assertEqual(refused.returncode, 1, refused.stdout)
+                    self.assertIn("version 2", refused.stderr)
+
     def test_session_extraction_writes_a_digest_and_matching_manifest(self):
         with tempfile.TemporaryDirectory() as temp:
             root = pathlib.Path(temp).resolve() / "fixture"

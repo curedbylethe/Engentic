@@ -141,6 +141,7 @@ prints that line unchanged.
 dry-run behavior belongs to `scripts/install.py`, not
 to the CLI. Every delegated script parses and validates its own arguments; the
 CLI adds no second interpretation of those flags.
+The unreleased Go binary runs `install`, `uninstall`, `rollback`, `doctor`, and `--migrate` directly with the same dry-run default, review tokens, private backups, byte preservation, and rollback compatibility; it refuses to mutate manifests with a newer schema version while allowing read-only inspection (`--dry-run` and `doctor`).
 
 `validate` forwards six operations verbatim: `lint-upstream`, `check-plan`,
 `check-skills`, `validate-artifact`, `resolve-plan`, and `migrate-plans`.
