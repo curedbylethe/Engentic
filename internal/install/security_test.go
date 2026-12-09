@@ -733,3 +733,61 @@ func TestTrailingSlashOnHomePreservesRollbackOrder(t *testing.T) {
 		t.Fatalf("expected out-of-order rollback refusal naming %s, got %v", *r2.Timestamp, err)
 	}
 }
+
+func TestMigrationRefusesDanglingSymlinkResolvingInsideTarget(t *testing.T) {
+	repo := makeSyntheticRepo(t)
+	home := t.TempDir()
+	backups := filepath.Join(home, ".agents", "backups")
+	target := filepath.Join(home, ".claude", "skills", "quick-task")
+	if err := os.MkdirAll(target, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(target, "SKILL.md"), []byte("custom"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	// Dangling symlink outside target whose target resolves inside the migration directory.
+	danglingOwn := filepath.Join(home, "outside-own.json")
+	if err := os.Symlink(filepath.Join(target, "ownership.json"), danglingOwn); err != nil {
+		t.Fatal(err)
+	}
+
+	plan, err := PlanMigrate(PlanOptions{
+		Home:          home,
+		RepoRoot:      repo,
+		Only:          []string{"claude-code"},
+		OwnershipPath: danglingOwn,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = ApplyInstall(ApplyOptions{
+		PlanOptions: PlanOptions{
+			Home:          home,
+			RepoRoot:      repo,
+			Only:          []string{"claude-code"},
+			OwnershipPath: danglingOwn,
+		},
+		BackupRoot:  backups,
+		Migrate:     true,
+		ReviewToken: plan.ReviewToken,
+	})
+	if err == nil || !strings.Contains(err.Error(), "ownership manifest resolves inside target") {
+		t.Fatalf("expected overlap refusal before backup, got %v", err)
+	}
+	if pathExistsNoFollow(backups) {
+		t.Fatal("backups directory created despite migration overlap refusal")
+	}
+	if isSymlink(target) {
+		t.Fatal("migration target replaced despite overlap refusal")
+	}
+	if data, _ := os.ReadFile(filepath.Join(target, "SKILL.md")); string(data) != "custom" {
+		t.Fatalf("skill file modified: %q", data)
+	}
+	// Symlink loop does not hang resolveNonStrict.
+	loopA := filepath.Join(home, "loop-a")
+	loopB := filepath.Join(home, "loop-b")
+	_ = os.Symlink(loopB, loopA)
+	_ = os.Symlink(loopA, loopB)
+	_ = resolveNonStrict(filepath.Join(loopA, "missing"))
+}

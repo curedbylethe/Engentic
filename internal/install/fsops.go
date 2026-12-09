@@ -782,29 +782,50 @@ func checkMigrationAncestors(path, home string) error {
 	return nil
 }
 
-// resolveNonStrict mirrors Python's Path.resolve(strict=False).
+// resolveNonStrict mirrors Python's Path.resolve(strict=False), following
+// symlinks (including dangling ones) up to a bounded hop limit.
 func resolveNonStrict(p string) string {
 	abs, err := filepath.Abs(p)
 	if err != nil {
 		return filepath.Clean(p)
 	}
-	var tail []string
-	cur := abs
-	for {
-		resolved, err := filepath.EvalSymlinks(cur)
-		if err == nil {
-			for i := len(tail) - 1; i >= 0; i-- {
-				resolved = filepath.Join(resolved, tail[i])
-			}
-			return resolved
-		}
-		parent := filepath.Dir(cur)
-		if parent == cur {
-			return abs
-		}
-		tail = append(tail, filepath.Base(cur))
-		cur = parent
+	if resolved, err := filepath.EvalSymlinks(abs); err == nil {
+		return resolved
 	}
+	const maxSymlinkHops = 40
+	resolved := string(filepath.Separator)
+	queue := strings.Split(strings.TrimPrefix(abs, string(filepath.Separator)), string(filepath.Separator))
+	hops := 0
+	for len(queue) > 0 {
+		part := queue[0]
+		queue = queue[1:]
+		if part == "" || part == "." {
+			continue
+		}
+		if part == ".." {
+			resolved = filepath.Dir(resolved)
+			continue
+		}
+		next := filepath.Join(resolved, part)
+		info, err := os.Lstat(next)
+		if err == nil && info.Mode()&os.ModeSymlink != 0 && hops < maxSymlinkHops {
+			linkTarget, readErr := os.Readlink(next)
+			if readErr == nil {
+				hops++
+				if filepath.IsAbs(linkTarget) {
+					resolved = string(filepath.Separator)
+					targetParts := strings.Split(strings.TrimPrefix(linkTarget, string(filepath.Separator)), string(filepath.Separator))
+					queue = append(targetParts, queue...)
+				} else {
+					targetParts := strings.Split(linkTarget, string(filepath.Separator))
+					queue = append(targetParts, queue...)
+				}
+				continue
+			}
+		}
+		resolved = next
+	}
+	return filepath.Clean(resolved)
 }
 
 func targetIdentity(p string) string {
