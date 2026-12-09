@@ -49,6 +49,34 @@ func TestCleanupSymlinkSwapSkipsAndRetains(t *testing.T) {
 	}
 }
 
+func TestCleanupIgnoredFileSkipped(t *testing.T) {
+	repo, _ := cmuxExecTestRepo(t)
+	gi := filepath.Join(repo, ".gitignore")
+	data, err := os.ReadFile(gi)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(gi, append(data, []byte("ignored.txt\n")...), 0644); err != nil {
+		t.Fatal(err)
+	}
+	cmuxExecTestGit(t, repo, "add", ".gitignore")
+	cmuxExecTestGit(t, repo, "commit", "-qm", "ignore ignored.txt")
+	wt := cmuxCleanupManaged(t, repo)
+	if err := os.WriteFile(filepath.Join(wt, "ignored.txt"), []byte("x"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	res, err := CleanupManagedWorktrees(repo, "", true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(res.SkippedDirty) != 1 || len(res.Remaining) != 1 || len(res.Removed) != 0 {
+		t.Fatalf("result = %+v, want skipped with ignored file", res)
+	}
+	if _, err := os.Stat(filepath.Join(wt, "ignored.txt")); err != nil {
+		t.Fatalf("ignored file removed: %v", err)
+	}
+}
+
 func TestCleanupRefusesUnregistered(t *testing.T) {
 	repo, _ := cmuxExecTestRepo(t)
 	stranger := filepath.Join(t.TempDir(), "stranger")

@@ -80,7 +80,7 @@ func CleanupManagedWorktrees(repo, targetPath string, cleanupAll bool) (*Cleanup
 			res.Removed = append(res.Removed, key)
 			continue
 		}
-		if stdout, _, code := runReviewCommand([]string{"git", "-C", key, "status", "--porcelain"}); code != 0 || strings.TrimSpace(stdout) != "" {
+		if stdout, _, code := runReviewCommand([]string{"git", "-C", key, "status", "--porcelain", "--ignored", "--untracked-files=all"}); code != 0 || strings.TrimSpace(stdout) != "" {
 			res.SkippedDirty = append(res.SkippedDirty, key)
 			remainingEntries = append(remainingEntries, entry)
 			continue
