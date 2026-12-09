@@ -63,7 +63,7 @@ python3 evals/runner.py --all --verify-fixtures
 
 The unreleased Go CLI scaffold embeds the repository version and runtime assets.
 See the [CLI parity checks](CONTRIBUTING.md#cli-parity) to run tests against the Go binary and capture Python baselines.
-Current installations use the Python CLI.
+The Go binary runs `agent-kit init` without Python or an agent-kit checkout. Current installations use the Python CLI.
 
 Plan validation can also resolve the repository paths a plan's stage files cite:
 `python3 scripts/validate-workflow.py check-plan <plan-dir> --repo-root .` is

@@ -104,6 +104,58 @@ class TestGoldenFixtures(unittest.TestCase):
                 actual = capture_case(name, root, baseline=False)
                 assert_result(self, expected, actual)
 
+    def test_init_cross_applies_proposals_on_same_checkout(self):
+        with tempfile.TemporaryDirectory() as temp:
+            directory = pathlib.Path(temp)
+            root = directory / "repo"
+            root.mkdir()
+            for args in (("init", "-q"), ("remote", "add", "origin", "git@github.com:Owner/Repo.git")):
+                subprocess.run(("git", *args), cwd=root, check=True, capture_output=True)
+            (root / "pyproject.toml").write_text(
+                '[project]\nname = "deck"\n[tool.pytest.ini_options]\naddopts = "-q"\n',
+                encoding="utf-8",
+            )
+            (root / "Cargo.toml").write_text(
+                '[package]\nname = "deck"\n[workspace]\nmembers = []\n',
+                encoding="utf-8",
+            )
+            overlay = directory / "reviewed.md"
+            overlay.write_bytes("## Verification\n\n- Gate for café 🚀\n".encode())
+            proposal = directory / "proposal.json"
+            original = directory / "original.json"
+            args = ("init", "--root", str(root))
+
+            def invoke(baseline, *flags, code=0):
+                try:
+                    result = run_cli(*args, *flags, baseline=baseline)
+                except unittest.SkipTest as error:
+                    self.fail(str(error))
+                self.assertEqual(result.returncode, code, result.stderr)
+                return json.loads(result.stdout) if result.stdout else None
+
+            python_proposal = invoke(True)
+            self.assertEqual(invoke(False), python_proposal)
+            original.write_text(json.dumps(python_proposal), encoding="utf-8")
+            prepare_args = ("--prepare", str(original), "--overlay-file", str(overlay))
+            python_prepared = invoke(True, *prepare_args)
+            self.assertEqual(invoke(False, *prepare_args), python_prepared)
+            for producer in (True, False):
+                prepared = invoke(producer, *prepare_args)
+                proposal.write_text(json.dumps(prepared), encoding="utf-8")
+                result = invoke(not producer, "--apply", str(proposal))
+                self.assertEqual(result["status"], "created")
+                self.assertEqual(result["overlay_sha256"], prepared["overlay"]["sha256"])
+                output = root / ".agents" / "workflow.md"
+                self.assertEqual(output.read_bytes(), overlay.read_bytes())
+                refusal = invoke(not producer, "--apply", str(proposal), code=1)
+                self.assertEqual(refusal["reason"], "overlay-exists")
+                output.unlink()
+                output.parent.rmdir()
+
+            for baseline in (True, False):
+                self.assertIsNone(invoke(baseline, "--prepare", str(original), code=2))
+                self.assertIsNone(invoke(baseline, "--apply", str(proposal), *prepare_args, code=2))
+
     def test_saved_init_proposal_comparison_across_fixture_roots(self):
         with tempfile.TemporaryDirectory() as first, tempfile.TemporaryDirectory() as second:
             expected = capture_case("init-proposal", pathlib.Path(first).resolve() / "fixture")

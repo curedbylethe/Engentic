@@ -167,6 +167,9 @@ agent-kit validate check-plan <plan-dir> --repo-root .
 
 ## Project discovery and overlay initialization (`init`)
 
+The unreleased Go binary runs discovery, prepare, and apply directly. Both runtimes
+accept the same reviewed proposals and write the same overlay bytes.
+
 `agent-kit init` runs read-only by default. It inspects allowlisted manifests,
 root documentation, and workflow YAML text lines, executes only `git`
 (`rev-parse` and `remote get-url`), never accesses the network or a model, never
@@ -276,7 +279,7 @@ CLI prints nothing of its own on a successful delegation.
 
 ## Initializer integration seam
 
-`agent-kit init` fulfills this seam by delegating to `scripts/init-project.py`
+The released Python CLI fulfills the `agent-kit init` seam by delegating to `scripts/init-project.py`
 through `scripts/cli.py`. External bootstrap wrappers may hand off to
 `scripts/cli.py` instead of calling worker scripts directly. The handoff
 contract is the command map above plus the exit-code table. The CLI assumes

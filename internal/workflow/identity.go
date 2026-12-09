@@ -117,7 +117,8 @@ func (id gitIdentity) result(forge *forgeIdentity) map[string]any {
 	return result
 }
 
-func gitIdentityCommand(repoRoot string, args ...string) (string, bool, error) {
+// GitIdentityCommand runs a local Git identity query without a shell.
+func GitIdentityCommand(repoRoot string, args ...string) (string, bool, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 	if repoRoot == "" {
@@ -137,7 +138,7 @@ func gitIdentityCommand(repoRoot string, args ...string) (string, bool, error) {
 func readGitIdentity(repoRoot string) (gitIdentity, error) {
 	const hint = "Pin Repo-ID under ## Identity in .agents/workflow.md"
 	unavailable := fmt.Errorf("Git is missing or unavailable. %s.", hint)
-	top, ok, err := gitIdentityCommand(repoRoot, "rev-parse", "--show-toplevel")
+	top, ok, err := GitIdentityCommand(repoRoot, "rev-parse", "--show-toplevel")
 	if err != nil {
 		return gitIdentity{}, unavailable
 	}
@@ -148,9 +149,9 @@ func readGitIdentity(repoRoot string) (gitIdentity, error) {
 	if err != nil {
 		return gitIdentity{}, err
 	}
-	common, ok, err := gitIdentityCommand(repoRoot, "rev-parse", "--path-format=absolute", "--git-common-dir")
+	common, ok, err := GitIdentityCommand(repoRoot, "rev-parse", "--path-format=absolute", "--git-common-dir")
 	if err == nil && !ok {
-		common, _, err = gitIdentityCommand(repoRoot, "rev-parse", "--git-common-dir")
+		common, _, err = GitIdentityCommand(repoRoot, "rev-parse", "--git-common-dir")
 	}
 	if err != nil {
 		return gitIdentity{}, unavailable
@@ -158,7 +159,7 @@ func readGitIdentity(repoRoot string) (gitIdentity, error) {
 	if !filepath.IsAbs(common) {
 		common = filepath.Join(repoRoot, common)
 	}
-	common = resolvedIdentityPath(common)
+	common = ResolvedIdentityPath(common)
 	name := filepath.Base(common)
 	if name == ".git" {
 		name = filepath.Base(filepath.Dir(common))
@@ -175,14 +176,14 @@ func readGitIdentity(repoRoot string) (gitIdentity, error) {
 	if pin != "" {
 		return gitIdentity{pin, name, "pinned"}, nil
 	}
-	shallow, _, err := gitIdentityCommand(repoRoot, "rev-parse", "--is-shallow-repository")
+	shallow, _, err := GitIdentityCommand(repoRoot, "rev-parse", "--is-shallow-repository")
 	if err != nil {
 		return gitIdentity{}, unavailable
 	}
 	if shallow == "true" {
 		return gitIdentity{}, fmt.Errorf("Shallow repository; run git fetch --unshallow. %s.", hint)
 	}
-	roots, ok, err := gitIdentityCommand(repoRoot, "rev-list", "--first-parent", "--max-parents=0", "HEAD")
+	roots, ok, err := GitIdentityCommand(repoRoot, "rev-list", "--first-parent", "--max-parents=0", "HEAD")
 	if err != nil {
 		return gitIdentity{}, unavailable
 	}
@@ -370,6 +371,18 @@ func parseForgeRemote(original string) (*forgeIdentity, error) {
 	return &forgeIdentity{host, hostDir, parts}, nil
 }
 
+// ParseRemoteIdentity returns the canonical identity without the original URL.
+func ParseRemoteIdentity(raw string) (map[string]string, error) {
+	forge, err := parseForgeRemote(raw)
+	if err != nil {
+		return nil, err
+	}
+	return map[string]string{
+		"host": forge.host, "owner": forge.owner(), "repo": forge.repo(),
+		"canonical_id": forge.canonical(),
+	}, nil
+}
+
 type forgeIssue struct {
 	number string
 	forge  *forgeIdentity
@@ -472,7 +485,7 @@ func remoteForCheckout(repoRoot string, remote *string) *string {
 	if remote != nil {
 		return remote
 	}
-	origin, ok, _ := gitIdentityCommand(repoRoot, "remote", "get-url", "origin")
+	origin, ok, _ := GitIdentityCommand(repoRoot, "remote", "get-url", "origin")
 	if ok && parseOptionalRemote(origin) != nil {
 		return &origin
 	}
@@ -840,10 +853,10 @@ func resolveIdentityBranch(root, namespace, branch string, id gitIdentity, forge
 	}
 	found := candidates[0]
 	source := "legacy"
-	relative, err := filepath.Rel(resolvedIdentityPath(namespace), resolvedIdentityPath(found))
+	relative, err := filepath.Rel(ResolvedIdentityPath(namespace), ResolvedIdentityPath(found))
 	if err == nil && relative != ".." && !strings.HasPrefix(relative, "../") {
 		source = "canonical"
-	} else if forge != nil && resolvedIdentityPath(planParent(found)) == resolvedIdentityPath(forge.legacyRoot(root)) {
+	} else if forge != nil && ResolvedIdentityPath(planParent(found)) == ResolvedIdentityPath(forge.legacyRoot(root)) {
 		source = "legacy-namespaced"
 	}
 	return map[string]any{"kind": "branch", "lane": "plan", "branch": pythonTrim(branch),
@@ -863,7 +876,8 @@ func planParent(path string) string {
 	return "."
 }
 
-func resolvedIdentityPath(path string) string {
+// ResolvedIdentityPath resolves symlinks before cleaning parent path segments.
+func ResolvedIdentityPath(path string) string {
 	if !filepath.IsAbs(path) {
 		if wd, err := os.Getwd(); err == nil {
 			path = joinPlanPath(wd, path)

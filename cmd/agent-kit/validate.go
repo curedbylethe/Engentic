@@ -61,7 +61,7 @@ func runValidate(args []string, stdout, stderr io.Writer) int {
 	}
 
 	required := len(strings.Fields(positionalUsage[command]))
-	positionals, err := parseValidateFlags(flags, args[1:], required)
+	positionals, err := parseCommandFlags(flags, args[1:], required)
 	if errors.Is(err, flag.ErrHelp) {
 		fmt.Fprintf(stdout, "Usage: agent-kit validate %s [options] %s\n", command, positionalUsage[command])
 		flags.SetOutput(stdout)
@@ -178,7 +178,7 @@ func runValidate(args []string, stdout, stderr io.Writer) int {
 	return 0
 }
 
-func parseValidateFlags(flags *flag.FlagSet, args []string, required int) ([]string, error) {
+func parseCommandFlags(flags *flag.FlagSet, args []string, required int) ([]string, error) {
 	// flag stops at the first positional. Separate options together with their values.
 	var options, positionals []string
 	for len(args) > 0 {
@@ -191,7 +191,7 @@ func parseValidateFlags(flags *flag.FlagSet, args []string, required int) ([]str
 			positionals = append(positionals, args...)
 			break
 		}
-		if !validateOptionToken(flags, arg) {
+		if !commandOptionToken(flags, arg) {
 			positionals = append(positionals, arg)
 			continue
 		}
@@ -230,7 +230,7 @@ func parseValidateFlags(flags *flag.FlagSet, args []string, required int) ([]str
 				return nil, fmt.Errorf("option --%s does not take a value", option.Name)
 			}
 		} else if !attached {
-			if len(args) == 0 || validateOptionToken(flags, args[0]) {
+			if len(args) == 0 || commandOptionToken(flags, args[0]) {
 				return nil, fmt.Errorf("option --%s requires a value", option.Name)
 			}
 			options = append(options, args[0])
@@ -240,7 +240,7 @@ func parseValidateFlags(flags *flag.FlagSet, args []string, required int) ([]str
 	return positionals, flags.Parse(options)
 }
 
-func validateOptionToken(flags *flag.FlagSet, arg string) bool {
+func commandOptionToken(flags *flag.FlagSet, arg string) bool {
 	if !strings.HasPrefix(arg, "-") || arg == "-" || negativeArgument.MatchString(arg) {
 		return false
 	}
