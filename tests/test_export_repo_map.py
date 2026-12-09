@@ -1,11 +1,17 @@
 import importlib.util
+import os
 import pathlib
 import re
+import shutil
 import sqlite3
+import stat
 import subprocess
+import sys
 import tempfile
 import unittest
 from types import SimpleNamespace
+
+from cli_test_support import run_cli
 
 REPO = pathlib.Path(__file__).resolve().parent.parent
 
@@ -105,9 +111,6 @@ class TestExportRepoMap(unittest.TestCase):
         self.assertIn("&lt;script&gt;alert(1)&lt;/script&gt;", html)
 
     def test_default_output_is_unique_private_and_never_clobbers(self) -> None:
-        import os
-        import stat
-
         old_umask = os.umask(0o000)
         p1 = p2 = None
         try:
@@ -125,9 +128,6 @@ class TestExportRepoMap(unittest.TestCase):
                     p.unlink()
 
     def test_explicit_output_refuses_symlinks_and_requires_force_to_overwrite(self) -> None:
-        import os
-        import stat
-
         with tempfile.TemporaryDirectory() as td:
             root = pathlib.Path(td)
             existing = root / "map.html"
@@ -155,6 +155,103 @@ class TestExportRepoMap(unittest.TestCase):
             with self.assertRaises(OSError):
                 erm.write_html_output("hijack", "demo", output=link, force=True)
             self.assertEqual(victim.read_text(encoding="utf-8"), "keep-me")
+
+
+@unittest.skipUnless(os.environ.get("AGENT_KIT_BIN"), "requires the Go candidate")
+class TestGoRepoMap(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.root = pathlib.Path(temp.name).resolve()
+        self.repo = self.root / "demo é 😀'&"
+        self.repo.mkdir()
+        self.tools = self.root / "bin"
+        self.tools.mkdir()
+        self.env = dict(os.environ, PATH=str(self.tools))
+        codegraph = self.tools / "codegraph"
+        codegraph.write_text("#!/bin/sh\nprintf 'api -> db -> api\\n'\nexit 1\n")
+        codegraph.chmod(0o700)
+
+    def run_export(self, *args, baseline=False):
+        return run_cli(
+            "repo-map", *args, baseline=baseline, env=self.env, cwd=self.repo,
+            python_command=(sys.executable, str(REPO / "scripts/export-repo-map.py")),
+            python_args=args,
+        )
+
+    def link_sqlite(self):
+        sqlite = shutil.which("sqlite3")
+        if not sqlite:
+            self.skipTest("sqlite3 CLI unavailable")
+        (self.tools / "sqlite3").symlink_to(sqlite)
+
+    def test_missing_prerequisites(self):
+        missing = self.run_export()
+        self.assertEqual(missing.returncode, 1, missing.stderr)
+        self.assertIn("codegraph init", missing.stderr)
+        _make_fixture_db(self.repo)
+        missing = self.run_export()
+        self.assertEqual(missing.returncode, 1, missing.stderr)
+        self.assertIn("Install sqlite3", missing.stderr)
+        self.link_sqlite()
+        (self.tools / "codegraph").unlink()
+        missing = self.run_export()
+        self.assertEqual(missing.returncode, 1, missing.stderr)
+        self.assertIn("Install CodeGraph", missing.stderr)
+
+    def test_html_parity_and_private_output(self):
+        self.link_sqlite()
+        _make_fixture_db(self.repo)
+        db = self.repo / ".codegraph/codegraph.db"
+        with sqlite3.connect(db) as conn:
+            conn.execute("INSERT INTO files VALUES (?, ?, NULL)", ('src/api/<!-- </script>.py', 'python'))
+            conn.executemany("INSERT INTO edges VALUES (?, ?, ?, ?)", [
+                ('n1', 'n2', 'uses', None), ('n1', 'n2', 'calls', 14),
+                ('n2', 'n2', 'calls', 20), ('missing', 'n1', 'calls', 6),
+            ])
+        index_bytes = db.read_bytes()
+        overlay = self.repo / ".agents"
+        overlay.mkdir()
+        (overlay / "workflow.md").write_text("## Design\n- Design: Aporia\n")
+        expected = self.root / "python.html"
+        actual = self.root / "nested/map.html"
+        for theme in ("auto", "neutral", "aporia"):
+            options = ("--theme", theme, "--force", ".")
+            python = self.run_export("-o", str(expected), *options, baseline=True)
+            go = self.run_export(*options, "--output", str(actual))
+            self.assertEqual(python.returncode, 0, python.stderr)
+            self.assertEqual(go.returncode, 0, go.stderr)
+            self.assertEqual(actual.read_bytes(), expected.read_bytes())
+            self.assertEqual(stat.S_IMODE(actual.stat().st_mode), 0o600)
+
+        child = self.repo / "child"
+        child.mkdir()
+        alias = self.root / "alias"
+        alias.symlink_to(child, target_is_directory=True)
+        via_alias = self.run_export(f"{alias}/..", "-o", str(actual), "--force", "--theme", "aporia")
+        self.assertEqual(via_alias.returncode, 0, via_alias.stderr)
+        self.assertEqual(actual.read_bytes(), expected.read_bytes())
+
+        refused = self.run_export("-o", str(actual))
+        self.assertEqual(refused.returncode, 1, refused.stderr)
+        self.assertIn("--force", refused.stderr)
+        link = self.root / "link.html"
+        link.symlink_to(actual)
+        refused = self.run_export("-o", str(link), "--force")
+        self.assertEqual(refused.returncode, 1, refused.stderr)
+        self.assertIn("symlink", refused.stderr)
+        self.assertEqual(actual.read_bytes(), expected.read_bytes())
+        self.assertEqual(db.read_bytes(), index_bytes)
+
+        paths = set()
+        for _ in range(2):
+            result = self.run_export()
+            self.assertEqual(result.returncode, 0, result.stderr)
+            path = pathlib.Path(result.stdout.split(" -> ", 1)[1].split(" (", 1)[0])
+            self.addCleanup(path.unlink, missing_ok=True)
+            paths.add(path)
+            self.assertEqual(stat.S_IMODE(path.stat().st_mode), 0o600)
+        self.assertEqual(len(paths), 2)
 
 
 if __name__ == "__main__":

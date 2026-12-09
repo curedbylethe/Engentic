@@ -12,7 +12,7 @@ import (
 	agentkit "github.com/curedbylethe/agent-kit"
 )
 
-var commands = []string{"install", "uninstall", "rollback", "doctor", "audit", "validate", "init", "hook", "session", "review"}
+var commands = []string{"install", "uninstall", "rollback", "doctor", "audit", "validate", "init", "hook", "session", "review", "repo-map"}
 
 func main() {
 	os.Exit(run(os.Args[1:], os.Stdout, os.Stderr))
@@ -61,6 +61,8 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return runAudit(flags.Args()[1:], stdout, stderr)
 	case "review":
 		return runReview(flags.Args()[1:], stdout, stderr)
+	case "repo-map":
+		return runRepoMap(flags.Args()[1:], stdout, stderr)
 	}
 	return 1
 }

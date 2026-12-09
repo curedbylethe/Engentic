@@ -104,7 +104,7 @@ A vanilla Claude Code, Codex, or OpenCode installation works out of the box with
 
 | Tool / Integration | Purpose | Required? | Detection | Fallback When Unavailable |
 | :--- | :--- | :--- | :--- | :--- |
-| **CodeGraph** (`codegraph_explore`, `codegraph`) | Call-graph queries and `.codegraph/codegraph.db` export (`scripts/export-repo-map.py`). | No | Checks `.codegraph/codegraph.db` or MCP availability. | Standard file search/read tools; `export-repo-map.py` exits cleanly with a missing-index message. |
+| **CodeGraph** (`codegraph_explore`, `codegraph`) | Call-graph queries and [offline repository maps](docs/GETTING-STARTED.md#export-a-repository-map) (`agent-kit repo-map` in the Go CLI). | No | Map export checks `.codegraph/codegraph.db`, `codegraph`, and `sqlite3` on `PATH`. | Standard file search and read tools. Map export reports missing prerequisites. |
 | **Context Mode** (`ctx_*`) | Sandbox execution and indexing for large logs or multi-source analysis. | No | MCP tool presence in harness. | Standard host read/search commands. |
 | **Project Memory** (`projectmem`) | Cross-session issue, attempt, fix, and decision log. | No | MCP tool presence in harness. | Plan directory artifacts (`DECISIONS.md`, `HANDOFF.md`) and git history. |
 | **Ponytail** (`ponytail-review`) | On-demand simplicity/bloat review discipline. | No | Skill/plugin presence in harness. | Built-in `review-plan` and `rules/core.md` simplicity principles. |
