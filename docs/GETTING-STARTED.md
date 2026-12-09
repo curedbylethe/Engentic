@@ -98,6 +98,22 @@ carry a quarantine attribute, and Gatekeeper refuses to run an unnotarized
 binary from a quarantined path. Releases are not notarized, so prefer
 downloading with `gh` or `curl`, which do not attach the quarantine attribute.
 
+## Export a repository map
+
+The Go CLI uses an existing CodeGraph index to generate a self-contained HTML report. Install CodeGraph and a `sqlite3` CLI with `-json` support, then run this from an indexed checkout:
+
+```sh
+agent-kit repo-map
+```
+
+If the index is missing, run `codegraph init` in the target checkout first. Pass a checkout path to map another repository. The command opens the index read-only and prints the path to a private temporary report.
+
+```sh
+agent-kit repo-map /path/to/checkout -o /path/to/map.html --theme neutral
+```
+
+An explicit output path requires `--force` to replace an existing file. The report has mode `0600`. The default theme is `auto`, which uses the Aporia palette when the checkout's `.agents/workflow.md` declares `Design: Aporia`. Use `--theme aporia` or `--theme neutral` to select a palette directly.
+
 ## Initialize a repository with the CLI
 
 Change to the target repository. Keep the same shell for this workflow. Create

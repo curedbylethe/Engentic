@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>@@TITLE@@</title>
+<style>
+@@COLORS@@
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:400 14.5px/1.5 var(--font-body)}
+header{padding:16px 24px;border-bottom:1px solid var(--fg);display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+h1{margin:0;font-family:var(--font-disp);font-size:18px;text-transform:uppercase;letter-spacing:-0.01em}
+.meta{font-family:var(--font-mono);font-size:11px;text-transform:uppercase;letter-spacing:0.08em;color:var(--muted)}
+main{max-width:1240px;margin:0 auto;padding:24px;display:grid;grid-template-columns:1.2fr 1fr;gap:20px}
+.box{background:var(--surface);border:1px solid var(--border);padding:16px;border-radius:var(--rad)}
+input[type=search]{width:100%;height:34px;padding:0 10px;border:1px solid var(--border);background:var(--bg);color:var(--fg);border-radius:2px;margin-bottom:12px}
+.item{width:100%;text-align:left;padding:8px 10px;border:0;border-bottom:1px solid var(--border);background:none;color:var(--fg);cursor:pointer;display:flex;justify-content:space-between;font-family:var(--font-mono);font-size:12px}
+.item[aria-selected=true]{background:var(--bg);border-left:3px solid var(--accent);font-weight:700}
+.warn{color:var(--accent);font-weight:600}
+ul{margin:6px 0 0;padding-left:18px;font-family:var(--font-mono);font-size:12px}
+@media(max-width:860px){main{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header>
+  <h1>@@TITLE@@</h1>
+  <span class="meta">On-demand Codegraph export · theme=@@THEME@@ · untracked artifact</span>
+</header>
+<main>
+  <section class="box">
+    <input id="q" type="search" placeholder="Filter modules or files" aria-label="Filter modules">
+    <div id="mods" role="listbox"></div>
+  </section>
+  <aside id="detail" class="box" aria-live="polite"></aside>
+</main>
+<script>
+const DATA = @@PAYLOAD@@;
+let selected = DATA.nodes.length ? DATA.nodes[0].id : null;
+const modsEl = document.getElementById("mods");
+const detailEl = document.getElementById("detail");
+const qEl = document.getElementById("q");
+
+function esc(s) {
+  return String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c]);
+}
+
+function renderList() {
+  const q = qEl.value.trim().toLowerCase();
+  const list = DATA.nodes.filter(n => !q || n.id.toLowerCase().includes(q) || n.files.some(f => f.toLowerCase().includes(q)));
+  modsEl.innerHTML = list.map(n => `<button class="item" role="option" aria-selected="${n.id===selected}" data-id="${esc(n.id)}"><span>${esc(n.id)}</span><span>${n.file_count}f / ${n.node_count}n</span></button>`).join("") || "<p>No matching modules.</p>";
+  modsEl.querySelectorAll(".item").forEach(b => b.addEventListener("click", () => { selected = b.dataset.id; renderList(); renderDetail(); }));
+}
+
+function renderDetail() {
+  const n = DATA.nodes.find(x => x.id === selected);
+  if (!n) { detailEl.innerHTML = "<p>Select a module.</p>"; return; }
+  const outgoing = DATA.edges.filter(e => e.from === n.id);
+  const incoming = DATA.edges.filter(e => e.to === n.id);
+  detailEl.innerHTML = `
+    <div class="meta">Module Inspector</div>
+    <h2 style="margin:6px 0;font-family:var(--font-mono)">${esc(n.id)}</h2>
+    <p class="meta">Files: ${n.file_count} · Symbols: ${n.node_count} · Languages: ${esc(n.languages.join(", ") || "unknown")}</p>
+    ${DATA.cycles.length ? `<p class="warn">Detected import cycles (${DATA.cycles.length}): ${DATA.cycles.map(esc).join(" | ")}</p>` : ""}
+    <div class="meta" style="margin-top:12px">Upstream Callers (${incoming.length})</div>
+    <ul>${incoming.map(e => `<li>${esc(e.from)} --[${esc(e.kind)} x${e.count}]--> ${esc(e.to)} (${e.evidence.map(esc).join(", ")})</li>`).join("") || "<li>none</li>"}</ul>
+    <div class="meta" style="margin-top:12px">Downstream Dependencies (${outgoing.length})</div>
+    <ul>${outgoing.map(e => `<li>${esc(e.from)} --[${esc(e.kind)} x${e.count}]--> ${esc(e.to)} (${e.evidence.map(esc).join(", ")})</li>`).join("") || "<li>none</li>"}</ul>
+    <div class="meta" style="margin-top:12px">Files (up to 30)</div>
+    <ul>${n.files.map(f => `<li>${esc(f)}</li>`).join("")}</ul>`;
+}
+qEl.addEventListener("input", renderList);
+renderList();
+renderDetail();
+</script>
+</body>
+</html>
