@@ -265,6 +265,23 @@ on stdout. It refuses with exit code `1` and one of nine `reason` values:
 - Canonical remote identity lowercases `owner` and `repo` segments (matching `scripts/validate-workflow.py`).
 - A first-time Gitea checkout on a custom hostname with no existing `.agents/workflow.md` reports `identity.forge: "unknown"` (preserving sanitized `host`, `owner`, `repo`, and `canonical_id`); confirm the forge interactively or declare `Forge: Gitea` in the overlay.
 
+## Offline session sanitizer (`session`)
+
+The unreleased Go binary provides four offline commands.
+
+```sh
+agent-kit session extract input.jsonl -o evals/staging/digest.json
+agent-kit session approve evals/staging/digest.json
+agent-kit session check-approval evals/staging/digest.json
+agent-kit session revoke evals/staging/digest.json
+```
+
+Extraction streams one LF-delimited JSON record at a time. It keeps literal Unicode line separators inside JSON strings. Output defaults to structural counts. Use `--include-excerpts` to opt in to redacted excerpts and `--max-snippets` to set the limit for each excerpt type (default 40). Structured error values are replaced with a redaction marker.
+
+Run extraction from the intended workspace. The Go binary uses `evals/staging/` relative to the working directory. It enforces mode `0700` on managed staging directories and refuses symlinked staging directories. Use `--allow-outside-staging` to explicitly choose another directory. Digest and sidecar files use mode `0600`.
+
+Manually review the digest before approval. Approval binds to the SHA-256 of the exact digest bytes. The Go and Python implementations accept each other's approval manifests. `check-approval` prints only status and metadata. Commands exit `0` on success, `1` on an operational error or failed approval check, and `2` for invalid arguments.
+
 ## Output and exit codes
 
 Standard input, output, and error are inherited. Delegated stdout and stderr

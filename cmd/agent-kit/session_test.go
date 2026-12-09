@@ -1,0 +1,130 @@
+package main
+
+import (
+	"bytes"
+	"encoding/json"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+func sessionCommand(t *testing.T, want int, args ...string) map[string]any {
+	t.Helper()
+	var stdout, stderr bytes.Buffer
+	if status := run(append([]string{"session"}, args...), &stdout, &stderr); status != want {
+		t.Fatalf("session %v exited %d, want %d: %s %s", args, status, want, stdout.String(), stderr.String())
+	}
+	var result map[string]any
+	if want != 2 && stdout.Len() > 0 && !strings.Contains(stdout.String(), "Usage:") {
+		if err := json.Unmarshal(stdout.Bytes(), &result); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return result
+}
+
+func TestSessionExtractAndApprove(t *testing.T) {
+	root := t.TempDir()
+	t.Chdir(root)
+	input := filepath.Join(root, "events.jsonl")
+	// The long record must be read in full, and its literal U+2028 is inside a JSON string.
+	data := `{"text":"/alpha` + "\u2028" + `/beta PASSWORD=synthetic-secret ` + strings.Repeat("x", 80<<10) + `"}` + "\n" +
+		`{"exit_code":7,"tool":"safe.run","error":"TOKEN=synthetic-error"}`
+	if err := os.WriteFile(input, []byte(data), 0600); err != nil {
+		t.Fatal(err)
+	}
+	output := "evals/staging/nested/digest.json"
+	sidecar := output + ".approval.json"
+	sessionCommand(t, 0, "extract", input, "-o", output, "--include-excerpts")
+	digest, err := os.ReadFile(output)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, mustAppear := range []string{`"alpha"`, `"beta"`, `"safe.run"`, "<REDACTED_SECRET>"} {
+		if !strings.Contains(string(digest), mustAppear) {
+			t.Errorf("digest lacks %q", mustAppear)
+		}
+	}
+	if strings.Contains(string(digest), "synthetic-") {
+		t.Error("digest contains synthetic secret")
+	}
+	for path, mode := range map[string]os.FileMode{
+		"evals/staging": 0700, "evals/staging/nested": 0700, output: 0600, sidecar: 0600,
+	} {
+		info, err := os.Stat(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if info.Mode().Perm() != mode {
+			t.Errorf("%s mode = %o, want %o", path, info.Mode().Perm(), mode)
+		}
+	}
+	if got := sessionCommand(t, 1, "check-approval", output)["status"]; got != "unapproved" {
+		t.Errorf("status = %v", got)
+	}
+	sessionCommand(t, 0, "approve", output)
+	sessionCommand(t, 0, "check-approval", output)
+	if err := os.WriteFile(output, append(digest, '\n'), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if got := sessionCommand(t, 1, "check-approval", output)["status"]; got != "stale" {
+		t.Errorf("status = %v", got)
+	}
+	sessionCommand(t, 0, "revoke", output)
+	sessionCommand(t, 1, "check-approval", output)
+	sessionCommand(t, 2, "extract", input)
+	sessionCommand(t, 2, "approve")
+	sessionCommand(t, 1, "extract", input, "-o", "outside.json")
+	sessionCommand(t, 0, input, "--output=outside.json", "--allow-outside-staging")
+	defaultDigest, err := os.ReadFile("outside.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if bytes.Contains(defaultDigest, []byte("excerpts\": [")) {
+		t.Error("default digest contains excerpts")
+	}
+	if err := os.Symlink(root, "evals/staging/escape"); err != nil {
+		t.Fatal(err)
+	}
+	sessionCommand(t, 1, "extract", input, "-o", "evals/staging/escape/refused.json")
+	if err := os.Symlink(sidecar, "evals/staging/nested/refused.json"); err != nil {
+		t.Fatal(err)
+	}
+	sessionCommand(t, 1, "extract", input, "-o", "evals/staging/nested/refused.json")
+}
+
+func TestSessionPythonManifestInterop(t *testing.T) {
+	python, err := exec.LookPath("python3")
+	if err != nil {
+		t.Skip("Python reference implementation unavailable")
+	}
+	script, err := filepath.Abs("../../scripts/extract-session-signals.py")
+	if err != nil {
+		t.Fatal(err)
+	}
+	root := t.TempDir()
+	t.Chdir(root)
+	input := "event.jsonl"
+	if err := os.WriteFile(input, []byte(`{"text":"/alpha"}`), 0600); err != nil {
+		t.Fatal(err)
+	}
+	pythonCommand := func(args ...string) {
+		t.Helper()
+		cmd := exec.Command(python, append([]string{script}, args...)...)
+		if data, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("Python %v: %v: %s", args, err, data)
+		}
+	}
+
+	const goDigest = "evals/staging/go.json"
+	sessionCommand(t, 0, "extract", input, "--output", goDigest)
+	pythonCommand("approve", goDigest)
+	sessionCommand(t, 0, "check-approval", goDigest)
+
+	const pythonDigest = "python.json"
+	pythonCommand("extract", input, "--output", pythonDigest, "--allow-outside-staging")
+	sessionCommand(t, 0, "approve", pythonDigest)
+	pythonCommand("check-approval", pythonDigest)
+}
