@@ -26,9 +26,26 @@ func sessionCommand(t *testing.T, want int, args ...string) map[string]any {
 	return result
 }
 
+func sessionGit(t *testing.T, args ...string) {
+	t.Helper()
+	output, err := exec.Command("git", args...).CombinedOutput()
+	if err != nil {
+		t.Fatalf("git %v: %v: %s", args, err, output)
+	}
+}
+
+func sessionIgnore(t *testing.T, rules string) {
+	t.Helper()
+	if err := os.WriteFile(".gitignore", []byte(rules), 0600); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestSessionExtractAndApprove(t *testing.T) {
 	root := t.TempDir()
 	t.Chdir(root)
+	sessionGit(t, "init", "-q")
+	sessionIgnore(t, "/evals/staging/\n")
 	input := filepath.Join(root, "events.jsonl")
 	// The long record must be read in full, and its literal U+2028 is inside a JSON string.
 	data := `{"text":"/alpha` + "\u2028" + `/beta PASSWORD=synthetic-secret ` + strings.Repeat("x", 80<<10) + `"}` + "\n" +
@@ -107,6 +124,8 @@ func TestSessionPythonManifestInterop(t *testing.T) {
 	}
 	root := t.TempDir()
 	t.Chdir(root)
+	sessionGit(t, "init", "-q")
+	sessionIgnore(t, "/evals/staging/\n")
 	input := "event.jsonl"
 	if err := os.WriteFile(input, []byte(`{"text":"/alpha"}`), 0600); err != nil {
 		t.Fatal(err)
@@ -147,4 +166,66 @@ func TestSessionExtractArgparseCompatibility(t *testing.T) {
 	sessionCommand(t, 0, "-hh")
 	sessionCommand(t, 2, "-h=foo")
 	sessionCommand(t, 0, "approve", "-x", "--help")
+}
+
+func TestSessionStagingMustBeGitIgnored(t *testing.T) {
+	const digest = "evals/staging/digest.json"
+	const manifest = digest + ".approval.json"
+	const ignored = "/evals/staging/\n"
+
+	for _, test := range []struct {
+		name, rules, tracked       string
+		repo, missingGit, override bool
+	}{
+		{name: "unignored", repo: true},
+		{name: "unignored with outside flag", repo: true, override: true},
+		{name: "digest only", repo: true, rules: "/" + digest + "\n"},
+		{name: "sidecar only", repo: true, rules: "/" + manifest + "\n"},
+		{name: "tracked digest", repo: true, rules: ignored, tracked: digest},
+		{name: "tracked sidecar", repo: true, rules: ignored, tracked: manifest},
+		{name: "no repository"},
+		{name: "no Git", repo: true, rules: ignored, missingGit: true},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			root := t.TempDir()
+			t.Chdir(root)
+			t.Setenv("GIT_CONFIG_GLOBAL", os.DevNull)
+			t.Setenv("GIT_CONFIG_NOSYSTEM", "1")
+			t.Setenv("GIT_CEILING_DIRECTORIES", filepath.Dir(root))
+			if test.repo {
+				sessionGit(t, "init", "-q")
+				sessionIgnore(t, test.rules)
+			}
+			if test.tracked != "" {
+				if err := os.MkdirAll(filepath.Dir(test.tracked), 0700); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.WriteFile(test.tracked, []byte("before"), 0600); err != nil {
+					t.Fatal(err)
+				}
+				sessionGit(t, "add", "-f", "--", test.tracked)
+			}
+			if test.missingGit {
+				t.Setenv("PATH", t.TempDir())
+			}
+			if err := os.WriteFile("input.jsonl", []byte(`{"text":"/alpha"}`), 0600); err != nil {
+				t.Fatal(err)
+			}
+			args := []string{"extract", "input.jsonl", "--include-excerpts", "-o", digest}
+			if test.override {
+				args = append(args, "--allow-outside-staging")
+			}
+			sessionCommand(t, 1, args...)
+			for _, path := range []string{digest, manifest} {
+				data, err := os.ReadFile(path)
+				if path == test.tracked {
+					if err != nil || string(data) != "before" {
+						t.Errorf("tracked file changed: %s", path)
+					}
+				} else if !os.IsNotExist(err) {
+					t.Errorf("expected no file at %s, got %v", path, err)
+				}
+			}
+		})
+	}
 }

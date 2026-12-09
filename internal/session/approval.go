@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"unicode/utf8"
@@ -82,6 +83,11 @@ func prepareOutput(output string, allowOutside bool) (string, error) {
 		}
 		return target, os.MkdirAll(filepath.Dir(target), 0755)
 	}
+	for _, path := range []string{target, sidecar(target)} {
+		if err := requireGitIgnored(path); err != nil {
+			return "", err
+		}
+	}
 	if err := ensureDirectory(filepath.Dir(staging), false); err != nil {
 		return "", err
 	}
@@ -98,6 +104,22 @@ func prepareOutput(output string, allowOutside bool) (string, error) {
 		}
 	}
 	return target, nil
+}
+
+func requireGitIgnored(path string) error {
+	command := exec.Command("git", "check-ignore", "--quiet", "--", path)
+	output, err := command.CombinedOutput()
+	if err == nil {
+		return nil
+	}
+	var exit *exec.ExitError
+	if errors.As(err, &exit) && exit.ExitCode() == 1 {
+		return fmt.Errorf("refusing to write staging output that Git does not ignore: %s", path)
+	}
+	if detail := strings.TrimSpace(string(output)); detail != "" {
+		return fmt.Errorf("cannot verify Git ignore status for %s: %w (%s)", path, err, detail)
+	}
+	return fmt.Errorf("cannot verify Git ignore status for %s: %w", path, err)
 }
 
 func manifest(path, hash string, excerpts bool, approvedAt any) map[string]any {

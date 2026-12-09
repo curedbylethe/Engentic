@@ -278,7 +278,7 @@ agent-kit session revoke evals/staging/digest.json
 
 Extraction streams one LF-delimited JSON record at a time. It keeps literal Unicode line separators inside JSON strings. Output defaults to structural counts. Use `--include-excerpts` to opt in to redacted excerpts and `--max-snippets` to set the limit for each excerpt type (default 40). Structured error values are replaced with a redaction marker.
 
-Run extraction from the intended workspace. The Go binary uses `evals/staging/` relative to the working directory. It enforces mode `0700` on managed staging directories and refuses symlinked staging directories. Use `--allow-outside-staging` to explicitly choose another directory. Digest and sidecar files use mode `0600`.
+Run extraction from the intended workspace. The Go binary uses `evals/staging/` relative to the working directory. For in-staging extraction, Git must report both the digest and its approval sidecar as ignored. Extraction fails if either file is tracked or Git cannot verify the ignore rules. The Go binary enforces mode `0700` on managed staging directories and refuses symlinked staging directories. Use `--allow-outside-staging` to explicitly choose another directory. The flag does not bypass the check for in-staging paths. Digest and sidecar files use mode `0600`.
 
 Manually review the digest before approval. Approval binds to the SHA-256 of the exact digest bytes. The Go and Python implementations accept each other's approval manifests. `check-approval` prints only status and metadata. Commands exit `0` on success, `1` on an operational error or failed approval check, and `2` for invalid arguments.
 
