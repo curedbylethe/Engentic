@@ -30,7 +30,7 @@ Command-string and path-string pattern hooks can be bypassed by:
 
 Locally stored session transcripts (`.jsonl`, `.sqlite`, and agent logs) **leave the local machine** the moment a remotely hosted model reads them.
 
-The installed skills use `scripts/extract-session-signals.py`. The unreleased Go binary provides [`agent-kit session`](CLI.md#offline-session-sanitizer-session). Both implementations can verify approval manifests written by the other.
+The installed skills use [`agent-kit session`](CLI.md#offline-session-sanitizer-session). The Python extractor remains the development reference. Both implementations can verify approval manifests written by the other.
 
 1. **Mandatory offline pre-processing (structural stats by default):** The sanitizer runs locally and emits bounded structural counts (sanitized tool labels, integer exit codes, anonymous session counts) into git-ignored `evals/staging/` with `0600` permissions. The Go binary uses `git check-ignore` before writing either staged file. It refuses to write if Git cannot confirm that both files are ignored. Natural-language excerpts and redacted error summaries are omitted unless `--include-excerpts` is explicitly passed.
 2. **Redaction tests are NOT a disclosure guarantee:** Automated pattern matching cannot guarantee zero leakage of subtle proprietary or personal details.
