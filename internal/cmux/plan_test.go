@@ -282,6 +282,33 @@ func TestBuildDispatchPlanExistingSurface(t *testing.T) {
 	}
 }
 
+func TestRegistryNonASCIIAndAmpersandBytes(t *testing.T) {
+	dir := t.TempDir()
+	path := "/tmp/réview & tests/wt"
+	entries := []RegistryEntry{{Path: path, HeadSHA: strings.Repeat("a", 40), CreatedAt: "2024-01-02T03:04:05Z"}}
+	if err := SaveManagedWorktrees(dir, entries); err != nil {
+		t.Fatal(err)
+	}
+	raw, err := os.ReadFile(filepath.Join(dir, RegistryFilename))
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := string(raw)
+	if !strings.Contains(s, `r\u00e9view & tests`) {
+		t.Fatalf("registry bytes = %q, want literal \\u00e9 and &", s)
+	}
+	if strings.Contains(s, `\u0026`) || strings.Contains(s, "é") {
+		t.Fatalf("registry bytes = %q, want escaped non-ASCII and literal &", s)
+	}
+	if !strings.HasPrefix(s, "[\n  {\n") || !strings.HasSuffix(s, "]\n") || strings.HasSuffix(s, "\n\n") {
+		t.Fatalf("registry bytes = %q, want 2-space indent and one trailing newline", s)
+	}
+	loaded, err := LoadManagedWorktrees(dir)
+	if err != nil || len(loaded) != 1 || loaded[0].Path != path {
+		t.Fatalf("loaded = %+v, %v; want path %q", loaded, err, path)
+	}
+}
+
 func TestRegistryRoundTripByteShape(t *testing.T) {
 	dir := t.TempDir()
 	branch, pr := "main", "7"

@@ -1,6 +1,7 @@
 package cmux
 
 import (
+	"bytes"
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
@@ -92,15 +93,37 @@ func SaveManagedWorktrees(commonDir string, entries []RegistryEntry) error {
 	if entries == nil {
 		entries = []RegistryEntry{}
 	}
-	data, err := json.MarshalIndent(entries, "", "  ")
-	if err != nil {
+	var buf bytes.Buffer
+	enc := json.NewEncoder(&buf)
+	enc.SetEscapeHTML(false)
+	enc.SetIndent("", "  ")
+	if err := enc.Encode(entries); err != nil {
 		return err
 	}
-	data = append(data, '\n')
+	data := escapeNonASCII(buf.Bytes())
 	if err := os.MkdirAll(commonDir, 0755); err != nil {
 		return err
 	}
 	return fsx.AtomicWrite(registryPath(commonDir), data, 0600)
+}
+
+// escapeNonASCII rewrites runes >= 0x80 as \uXXXX (surrogate pairs above
+// U+FFFF), matching Python json.dumps ensure_ascii=True. JSON text outside
+// string literals is ASCII, so a whole-text pass is safe.
+func escapeNonASCII(data []byte) []byte {
+	var buf bytes.Buffer
+	for _, r := range string(data) {
+		switch {
+		case r < 0x80:
+			buf.WriteRune(r)
+		case r > 0xFFFF:
+			r -= 0x10000
+			fmt.Fprintf(&buf, `\u%04x\u%04x`, 0xD800+(r>>10), 0xDC00+(r&0x3FF))
+		default:
+			fmt.Fprintf(&buf, `\u%04x`, r)
+		}
+	}
+	return buf.Bytes()
 }
 
 func isInside(path, parent string) bool {
