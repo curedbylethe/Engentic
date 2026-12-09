@@ -554,7 +554,8 @@ func inspectHookCommandPaths(home string, harnesses []string) []DoctorCheck {
 		})
 	}
 
-	stableHooksDir := filepath.Join(home, ".agents", "agent-kit", "hooks")
+	resolvedHome := resolveNonStrict(home)
+	stableHooksDir := filepath.Join(resolvedHome, ".agents", "agent-kit", "hooks")
 	stableGuard := filepath.Join(stableHooksDir, "one-way-door-guard.sh")
 	var out []DoctorCheck
 
@@ -583,7 +584,7 @@ func inspectHookCommandPaths(home string, harnesses []string) []DoctorCheck {
 			if !isAgentKitHookCommand(cmd) {
 				continue
 			}
-			execPath := expandHomePrefix(firstShellToken(cmd), home)
+			execPath := expandHomePrefix(extractHookScriptToken(cmd), resolvedHome)
 			if !isStrictlyInsideDir(execPath, stableHooksDir) {
 				out = append(out, DoctorCheck{
 					Severity: "WARN",
@@ -634,33 +635,94 @@ func isAgentKitHookCommand(cmd string) bool {
 		(strings.Contains(cmd, "agent-kit") && strings.Contains(cmd, "hooks"))
 }
 
-func firstShellToken(cmd string) string {
-	s := strings.TrimSpace(cmd)
-	if s == "" {
+// splitShellWords splits a command string into shell words across adjacent quoted/unquoted segments.
+func splitShellWords(cmd string) []string {
+	var words []string
+	var cur strings.Builder
+	inWord := false
+	i := 0
+	for i < len(cmd) {
+		ch := cmd[i]
+		if ch == ' ' || ch == '\t' || ch == '\n' || ch == '\r' {
+			if inWord {
+				words = append(words, cur.String())
+				cur.Reset()
+				inWord = false
+			}
+			i++
+			continue
+		}
+		inWord = true
+		if ch == '\'' {
+			i++
+			for i < len(cmd) && cmd[i] != '\'' {
+				cur.WriteByte(cmd[i])
+				i++
+			}
+			if i < len(cmd) {
+				i++
+			}
+			continue
+		}
+		if ch == '"' {
+			i++
+			for i < len(cmd) && cmd[i] != '"' {
+				if cmd[i] == '\\' && i+1 < len(cmd) {
+					i++
+				}
+				cur.WriteByte(cmd[i])
+				i++
+			}
+			if i < len(cmd) {
+				i++
+			}
+			continue
+		}
+		if ch == '\\' && i+1 < len(cmd) {
+			i++
+			cur.WriteByte(cmd[i])
+			i++
+			continue
+		}
+		cur.WriteByte(ch)
+		i++
+	}
+	if inWord {
+		words = append(words, cur.String())
+	}
+	return words
+}
+
+// extractHookScriptToken returns the hook script path from a shell command, advancing past
+// leading shell interpreter wrappers such as "bash", "sh", or "env bash".
+func extractHookScriptToken(cmd string) string {
+	words := splitShellWords(cmd)
+	if len(words) == 0 {
 		return ""
 	}
-	if s[0] == '"' || s[0] == '\'' {
-		quote := s[0]
-		var b strings.Builder
-		for i := 1; i < len(s); i++ {
-			if quote == '"' && s[i] == '\\' && i+1 < len(s) {
-				i++
-				b.WriteByte(s[i])
-				continue
-			}
-			if s[i] == quote {
-				return b.String()
-			}
-			b.WriteByte(s[i])
-		}
-		return b.String()
-	}
-	for i := 0; i < len(s); i++ {
-		if s[i] == ' ' || s[i] == '\t' || s[i] == '\n' || s[i] == '\r' {
-			return s[:i]
+	idx := 0
+	if filepath.Base(words[idx]) == "env" {
+		idx++
+		for idx < len(words) && (strings.HasPrefix(words[idx], "-") || strings.Contains(words[idx], "=")) {
+			idx++
 		}
 	}
-	return s
+	if idx < len(words) {
+		base := filepath.Base(words[idx])
+		if base == "sh" || base == "bash" || base == "zsh" {
+			idx++
+			for idx < len(words) && strings.HasPrefix(words[idx], "-") && words[idx] != "--" {
+				idx++
+			}
+			if idx < len(words) && words[idx] == "--" {
+				idx++
+			}
+		}
+	}
+	if idx < len(words) {
+		return words[idx]
+	}
+	return words[0]
 }
 
 func expandHomePrefix(token, home string) string {
@@ -680,8 +742,10 @@ func isStrictlyInsideDir(candidate, dir string) bool {
 	if candidate == "" || !filepath.IsAbs(candidate) {
 		return false
 	}
-	cleanCand := filepath.Clean(candidate)
-	cleanDir := filepath.Clean(dir)
+	// Resolve existing ancestor symlinks (e.g. macOS /var -> /private/var) without following the leaf hook symlink.
+	candDir := resolveNonStrict(filepath.Dir(filepath.Clean(candidate)))
+	cleanCand := filepath.Join(candDir, filepath.Base(filepath.Clean(candidate)))
+	cleanDir := resolveNonStrict(dir)
 	rel, err := filepath.Rel(cleanDir, cleanCand)
 	if err != nil {
 		return false

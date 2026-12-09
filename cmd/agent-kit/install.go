@@ -38,14 +38,14 @@ func runInstallerCommand(command string, args []string, stdout, stderr io.Writer
 	withHooks := flags.Bool("with-hooks", false, "Report opt-in guardrail hook snippets without auto-editing configs")
 	pruneManagedBroken := flags.Bool("prune-managed-broken", false, "Remove broken symlinks owned by agent-kit")
 	fullDiff := flags.Bool("full-diff", false, "Include surrounding lines in dry-run diffs")
-	linkBin := flags.Bool("link-bin", false, "Create an owned symlink at <home>/.local/bin/agent-kit (default: off)")
+	linkBin := flags.Bool("link-bin", false, "Unsupported in standalone binary (refused; install binary on PATH directly)")
 	force := flags.Bool("force", false, "Allow --rollback to overwrite post-install edits")
 	migrate := flags.Bool("migrate", false, "Preview or replace colliding skill installations with a backup")
 	reviewToken := flags.String("review-token", "", "Token returned by --migrate --dry-run")
 
 	dryRun := flags.Bool("dry-run", false, "Preview install plan without modifying disk (default)")
 	apply := flags.Bool("apply", false, "Install managed rule blocks, skill links, and shared contracts")
-	doctor := flags.Bool("doctor", false, "Validate installed state and checkout health")
+	doctor := flags.Bool("doctor", false, "Validate installed state, release freshness, PATH, and hooks")
 	uninstall := flags.Bool("uninstall", false, "Remove managed rule blocks and owned symlinks")
 	rollback := flags.String("rollback", "", "Restore exact prior state from backup timestamp")
 

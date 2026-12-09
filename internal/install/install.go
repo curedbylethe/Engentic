@@ -39,47 +39,10 @@ var HarnessSkillDirs = map[string][]string{
 	"opencode":    {".config", "opencode", "skills"},
 }
 
-var SharedAssetNames = []string{"contracts", "scripts", "rules", "schemas"}
-
 var HookSnippetRelpaths = map[string]string{
 	"claude-code": "adapters/claude-code/hook-snippet.json",
 	"codex":       "adapters/codex/hook-snippet.json",
 	"opencode":    "adapters/opencode/one-way-door-guard.ts",
-}
-
-func isCheckoutRoot(dir string) bool {
-	return isRegularFileFollow(filepath.Join(dir, "VERSION")) &&
-		isDirFollow(filepath.Join(dir, "skills")) &&
-		isDirFollow(filepath.Join(dir, "rules")) &&
-		isDirFollow(filepath.Join(dir, "contracts"))
-}
-
-// ResolveCheckoutRoot locates the active agent-kit checkout from cwd or executable ancestors.
-func ResolveCheckoutRoot() (string, error) {
-	candidates := []string{}
-	if wd, err := os.Getwd(); err == nil && wd != "" {
-		candidates = append(candidates, wd)
-	}
-	if exe, err := os.Executable(); err == nil && exe != "" {
-		candidates = append(candidates, filepath.Dir(exe))
-		if resolved, err := filepath.EvalSymlinks(exe); err == nil {
-			candidates = append(candidates, filepath.Dir(resolved))
-		}
-	}
-	for _, start := range candidates {
-		cur := resolveNonStrict(start)
-		for {
-			if isCheckoutRoot(cur) {
-				return cur, nil
-			}
-			parent := filepath.Dir(cur)
-			if parent == cur {
-				break
-			}
-			cur = parent
-		}
-	}
-	return "", errors.New("cannot locate agent-kit checkout root")
 }
 
 func NormalizeHarnesses(only []string) ([]string, error) {
@@ -99,23 +62,6 @@ func NormalizeHarnesses(only []string) ([]string, error) {
 		}
 	}
 	return selected, nil
-}
-
-func DiscoverRepoSkills(repoRoot string) []string {
-	skillsDir := filepath.Join(repoRoot, "skills")
-	entries, err := os.ReadDir(skillsDir)
-	if err != nil {
-		return nil
-	}
-	var dirs []string
-	for _, entry := range entries {
-		skillDir := filepath.Join(skillsDir, entry.Name())
-		if isRegularFileFollow(filepath.Join(skillDir, "SKILL.md")) {
-			dirs = append(dirs, skillDir)
-		}
-	}
-	slices.Sort(dirs)
-	return dirs
 }
 
 type SymlinkSpec struct {
@@ -197,8 +143,19 @@ func scanBrokenSymlinks(home string, harnesses []string, ownership *OwnershipMan
 		}
 		p := filepath.Clean(rawPath)
 		seen[p] = true
+		if meta.Kind == "bin" {
+			// Launcher link removal is governed strictly by planInstallInternal's
+			// verified target-equality check; never auto-prune via --prune-managed-broken.
+			continue
+		}
 		if isSymlink(p) && !pathExistsFollow(p) {
-			lt, _ := os.Readlink(p)
+			lt, err := os.Readlink(p)
+			if err != nil {
+				continue
+			}
+			if meta.LinkTarget != nil && lt != *meta.LinkTarget {
+				continue
+			}
 			managed = append(managed, BrokenSymlink{
 				Path:       p,
 				LinkTarget: lt,
@@ -578,7 +535,6 @@ func planInstallInternal(opts PlanOptions, allowNewer bool) (*InstallPlan, error
 		ownedKeys = append(ownedKeys, k)
 	}
 	slices.Sort(ownedKeys)
-	storeSkillsPrefix := filepath.Join(assetsRoot, "current", "skills") + string(filepath.Separator)
 	binLinkPath := filepath.Join(opts.Home, ".local", "bin", "agent-kit")
 	binOwned := false
 
@@ -672,7 +628,7 @@ func planInstallInternal(opts PlanOptions, allowNewer bool) (*InstallPlan, error
 				})
 			}
 
-		case meta.Kind == "skill" && (filepath.Base(cleanPath) == "logo-generator" || (meta.LinkTarget != nil && strings.HasPrefix(*meta.LinkTarget, storeSkillsPrefix))):
+		case meta.Kind == "skill":
 			if isSymlink(cleanPath) {
 				actualTarget, err := os.Readlink(cleanPath)
 				if err != nil {
@@ -686,6 +642,14 @@ func planInstallInternal(opts PlanOptions, allowNewer bool) (*InstallPlan, error
 						Obsolete:   "true",
 					})
 					seenRemove[cleanPath] = true
+				} else {
+					driftedManaged = append(driftedManaged, SymlinkSpec{
+						Path:           cleanPath,
+						LinkTarget:     *meta.LinkTarget,
+						Harness:        meta.Harness,
+						Kind:           meta.Kind,
+						PreviousTarget: actualTarget,
+					})
 				}
 			}
 		}
@@ -1151,12 +1115,24 @@ func ApplyInstall(opts ApplyOptions) (*ApplyResult, error) {
 		}
 	}
 
-	// Prune dead ownership entries for obsolete bin/scripts links that are already absent on disk.
+	// Prune dead ownership entries for obsolete bin, scripts, or removed skill links already absent on disk.
+	desiredSet := make(map[string]bool, len(desired))
+	for _, item := range desired {
+		desiredSet[filepath.Clean(item.Path)] = true
+	}
 	var staleOwnershipKeys []string
 	for rawPath, meta := range ownership.ManagedSymlinks {
 		cleanPath := filepath.Clean(rawPath)
-		if (meta.Kind == "bin" || (meta.Kind == "asset" && filepath.Base(cleanPath) == "scripts")) &&
-			!isSymlink(cleanPath) && !pathExistsNoFollow(cleanPath) {
+		if desiredSet[cleanPath] {
+			continue
+		}
+		if _, isHarness := HarnessRuleRelpaths[meta.Harness]; isHarness && !slices.Contains(plan.Harnesses, meta.Harness) {
+			continue
+		}
+		obsoleteKind := meta.Kind == "bin" ||
+			(meta.Kind == "asset" && filepath.Base(cleanPath) == "scripts") ||
+			meta.Kind == "skill"
+		if obsoleteKind && !isSymlink(cleanPath) && !pathExistsNoFollow(cleanPath) {
 			staleOwnershipKeys = append(staleOwnershipKeys, rawPath)
 		}
 	}
@@ -1242,6 +1218,9 @@ func ApplyInstall(opts ApplyOptions) (*ApplyResult, error) {
 		Files:       []BackupFileRecord{},
 		Symlinks:    []BackupSymlinkRecord{},
 		Directories: []BackupDirRecord{},
+	}
+	if releaseMissing {
+		manifest.CreatedReleases = []string{releaseDir}
 	}
 
 	if isRegularFileFollow(ownPath) {
@@ -1438,12 +1417,18 @@ func ApplyInstall(opts ApplyOptions) (*ApplyResult, error) {
 	var updatedCount, createdCount, removedBroken int
 	mutateErr := func() error {
 		// 0. Materialize immutable embedded release directory before linking through current.
-		matDir, matID, matSHA, _, err := MaterializeRelease(opts.Home, bundle)
+		matDir, matID, matSHA, matCreated, err := MaterializeRelease(opts.Home, bundle)
 		if err != nil {
 			return err
 		}
 		if matDir != releaseDir || matID != plan.ReleaseID || matSHA != plan.ReleaseDigest {
 			return fmt.Errorf("Materialized release identity mismatch: got %s, want %s", matID, plan.ReleaseID)
+		}
+		if !matCreated && len(manifest.CreatedReleases) > 0 {
+			manifest.CreatedReleases = nil
+			if err := writeBackupManifest(manifestPath, manifest); err != nil {
+				return err
+			}
 		}
 
 		for _, mref := range migrationRefs {
@@ -1524,7 +1509,32 @@ func ApplyInstall(opts ApplyOptions) (*ApplyResult, error) {
 			}
 		}
 
-		// 2. Update owned symlinks atomically
+		// 2a. Create new release selector symlink (current) before updating links that point through it.
+		for _, ref := range createRefs {
+			if ref.sym.Kind != "release" {
+				continue
+			}
+			srec := &manifest.Symlinks[ref.idx]
+			if err := os.MkdirAll(filepath.Dir(ref.sym.Path), 0o755); err != nil {
+				return err
+			}
+			if err := createSymlink(ref.sym.LinkTarget, ref.sym.Path); err != nil {
+				return err
+			}
+			srec.Applied = true
+			if err := writeBackupManifest(manifestPath, manifest); err != nil {
+				return err
+			}
+			ltCopy := ref.sym.LinkTarget
+			ownership.ManagedSymlinks[ref.sym.Path] = ManagedSymlinkMeta{
+				Harness:    ref.sym.Harness,
+				Kind:       ref.sym.Kind,
+				LinkTarget: &ltCopy,
+			}
+			createdCount++
+		}
+
+		// 2b. Update owned symlinks atomically
 		for _, ref := range updateRefs {
 			srec := &manifest.Symlinks[ref.idx]
 			lt, err := os.Readlink(ref.sym.Path)
@@ -1547,8 +1557,11 @@ func ApplyInstall(opts ApplyOptions) (*ApplyResult, error) {
 			updatedCount++
 		}
 
-		// 3. Create new symlinks
+		// 3. Create remaining new symlinks
 		for _, ref := range createRefs {
+			if ref.sym.Kind == "release" {
+				continue
+			}
 			srec := &manifest.Symlinks[ref.idx]
 			if err := os.MkdirAll(filepath.Dir(ref.sym.Path), 0o755); err != nil {
 				return err
@@ -1915,6 +1928,9 @@ func planUninstallInternal(home string, only []string, ownershipPath string, ful
 	pruneStaleReleases := []string{}
 	skippedReleases := []SkippedSymlink{}
 	if includeShared && len(ownership.ManagedReleases) > 0 {
+		assetsRoot := filepath.Join(home, ".agents", "agent-kit")
+		releasesDir := filepath.Join(assetsRoot, "releases")
+		unsafeParent := isSymlink(assetsRoot) || isSymlink(releasesDir)
 		relKeys := make([]string, 0, len(ownership.ManagedReleases))
 		for k := range ownership.ManagedReleases {
 			relKeys = append(relKeys, k)
@@ -1922,6 +1938,13 @@ func planUninstallInternal(home string, only []string, ownershipPath string, ful
 		slices.Sort(relKeys)
 		for _, rawDir := range relKeys {
 			relDir := filepath.Clean(rawDir)
+			if unsafeParent || filepath.Dir(relDir) != releasesDir {
+				skippedReleases = append(skippedReleases, SkippedSymlink{
+					Path:   relDir,
+					Reason: "release path outside store or through symlinked parent",
+				})
+				continue
+			}
 			switch {
 			case isSymlink(relDir):
 				skippedReleases = append(skippedReleases, SkippedSymlink{
@@ -2689,6 +2712,26 @@ func Rollback(backupRoot, timestamp string, force, recoverMode bool) (*RollbackR
 			if err := os.Remove(ownTarget); err != nil {
 				return nil, err
 			}
+		}
+	}
+
+	if len(manifest.CreatedReleases) > 0 && targetHome != "" {
+		assetsRoot := filepath.Join(filepath.Clean(targetHome), ".agents", "agent-kit")
+		releasesDir := filepath.Join(assetsRoot, "releases")
+		if !isSymlink(assetsRoot) && isRealDir(assetsRoot) && !isSymlink(releasesDir) && isRealDir(releasesDir) {
+			for _, rawRel := range manifest.CreatedReleases {
+				relDir := filepath.Clean(rawRel)
+				if filepath.Dir(relDir) != releasesDir {
+					continue
+				}
+				if !isSymlink(relDir) && isRealDir(relDir) {
+					if err := os.RemoveAll(relDir); err != nil {
+						return nil, err
+					}
+				}
+			}
+			_ = os.Remove(releasesDir)
+			_ = os.Remove(assetsRoot)
 		}
 	}
 

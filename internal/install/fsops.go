@@ -954,26 +954,3 @@ func verifyUnchangedBeforeWrite(target string, existed bool, expectedBeforeSHA *
 	}
 	return nil
 }
-
-// shellQuote matches Python's shlex.quote.
-func shellQuote(s string) string {
-	if s == "" {
-		return "''"
-	}
-	safe := true
-	for i := 0; i < len(s); i++ {
-		c := s[i]
-		isSafe := (c >= 'a' && c <= 'z') ||
-			(c >= 'A' && c <= 'Z') ||
-			(c >= '0' && c <= '9') ||
-			strings.ContainsRune("_@%+=:,./-", rune(c))
-		if !isSafe {
-			safe = false
-			break
-		}
-	}
-	if safe {
-		return s
-	}
-	return "'" + strings.ReplaceAll(s, "'", `'"'"'`) + "'"
-}

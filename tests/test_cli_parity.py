@@ -312,12 +312,13 @@ class TestGoldenFixtures(unittest.TestCase):
                 post_checks,
             )
 
-            # 4. Go rollback restores exact v1 Python installation, and Python doctor passes again.
+            # 4. Go rollback restores exact v1 Python installation, removes newly created release, and Python doctor passes again.
             rb = run_cli("rollback", go_data["timestamp"], "--home", str(home), baseline=False)
             self.assertEqual(rb.returncode, 0, rb.stderr)
             self.assertEqual(os.readlink(bin_link), bin_target_before)
             self.assertEqual(os.readlink(scripts_link), scripts_target_before)
             self.assertFalse(current_link.exists() or current_link.is_symlink())
+            self.assertFalse((home / ".agents" / "agent-kit" / "releases").exists())
             self.assertEqual(json.loads(own_path.read_text(encoding="utf-8"))["version"], 1)
             py_doc = run_cli("doctor", "--home", str(home), baseline=True)
             self.assertEqual(py_doc.returncode, 0, py_doc.stdout)

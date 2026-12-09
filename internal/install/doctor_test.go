@@ -257,3 +257,53 @@ func TestDoctorReportsPathShadowingAndHookCommandsOutsideStableDir(t *testing.T)
 		t.Fatalf("unrelated hook command must not be flagged: %+v", hookWarns)
 	}
 }
+
+func TestDoctorHookCommandPathHandlesRelativeHomeQuotedHomeAndBashWrapper(t *testing.T) {
+	parent := t.TempDir()
+	t.Chdir(parent)
+	homeAbs := filepath.Join(parent, "rel-home")
+	bundle := makeBundle("0.4.0", "# Core\n", map[string]string{
+		"quick-task": "---\nname: quick-task\ndescription: Quick.\n---\n",
+	})
+	if _, err := ApplyInstall(ApplyOptions{
+		PlanOptions: PlanOptions{Home: homeAbs, Assets: &bundle, Only: []string{"claude-code", "codex"}},
+		BackupRoot:  filepath.Join(homeAbs, ".agents", "backups"),
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	claudeSettings := filepath.Join(homeAbs, ".claude", "settings.json")
+	if err := os.WriteFile(claudeSettings, []byte(`{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {"type": "command", "command": "$HOME/.agents/agent-kit/hooks/one-way-door-guard.sh"},
+          {"type": "command", "command": "\"$HOME\"/.agents/agent-kit/hooks/one-way-door-guard.sh"},
+          {"type": "command", "command": "bash $HOME/.agents/agent-kit/hooks/one-way-door-guard.sh"}
+        ]
+      }
+    ]
+  }
+}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	// Pass relative --home "./rel-home" to ensure no false positives on official/quoted/bash hook commands.
+	doc, err := RunDoctorWithOptions(DoctorOptions{
+		Home:           "./rel-home",
+		Only:           []string{"claude-code"},
+		Assets:         &bundle,
+		LookPath:       func(string) (string, error) { return "", os.ErrNotExist },
+		SelfExecutable: func() (string, error) { return "/usr/local/bin/agent-kit", nil },
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range doc.Checks {
+		if c.Check == "hook-command-path" {
+			t.Fatalf("unexpected false-positive hook-command-path warning: %+v", c)
+		}
+	}
+}

@@ -304,6 +304,7 @@ type BackupManifest struct {
 	Files           []BackupFileRecord     `json:"files"`
 	Symlinks        []BackupSymlinkRecord  `json:"symlinks"`
 	Directories     []BackupDirRecord      `json:"directories,omitempty"`
+	CreatedReleases []string               `json:"created_releases,omitempty"`
 	OwnershipBackup *OwnershipBackupRecord `json:"ownership_backup"`
 }
 

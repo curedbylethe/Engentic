@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"os"
 	"path"
@@ -203,6 +204,23 @@ func materializedFileMode(relSlash string) fs.FileMode {
 	return 0o644
 }
 
+func readRegularNoFollow(p string) ([]byte, error) {
+	fd, err := unix.Open(p, unix.O_RDONLY|unix.O_NOFOLLOW|unix.O_NONBLOCK, 0)
+	if err != nil {
+		return nil, err
+	}
+	f := os.NewFile(uintptr(fd), p)
+	defer f.Close()
+	info, err := f.Stat()
+	if err != nil {
+		return nil, err
+	}
+	if !info.Mode().IsRegular() {
+		return nil, fmt.Errorf("not a regular file: %s", p)
+	}
+	return io.ReadAll(f)
+}
+
 // VerifyReleaseDir validates RELEASE.json and recomputes the on-disk tree digest of releaseDir,
 // refusing symlinks, non-regular entries, or any digest/version mismatch.
 func VerifyReleaseDir(releaseDir, expectedVersion, expectedDigest string) (*ReleaseMeta, error) {
@@ -210,23 +228,9 @@ func VerifyReleaseDir(releaseDir, expectedVersion, expectedDigest string) (*Rele
 		return nil, fmt.Errorf("release path is not a real directory: %s", releaseDir)
 	}
 	metaPath := filepath.Join(releaseDir, "RELEASE.json")
-	metaFD, err := unix.Open(metaPath, unix.O_RDONLY|unix.O_NOFOLLOW|unix.O_NONBLOCK, 0)
+	rawMeta, err := readRegularNoFollow(metaPath)
 	if err != nil {
-		return nil, fmt.Errorf("cannot open RELEASE.json in %s: %w", releaseDir, err)
-	}
-	metaFile := os.NewFile(uintptr(metaFD), metaPath)
-	metaInfo, statErr := metaFile.Stat()
-	if statErr != nil || !metaInfo.Mode().IsRegular() {
-		_ = metaFile.Close()
-		if statErr != nil {
-			return nil, statErr
-		}
-		return nil, fmt.Errorf("RELEASE.json is not a regular file: %s", metaPath)
-	}
-	rawMeta, readErr := os.ReadFile(metaPath)
-	_ = metaFile.Close()
-	if readErr != nil {
-		return nil, readErr
+		return nil, fmt.Errorf("cannot read RELEASE.json in %s: %w", releaseDir, err)
 	}
 	var meta ReleaseMeta
 	if err := json.Unmarshal(rawMeta, &meta); err != nil {
@@ -285,7 +289,7 @@ func VerifyReleaseDir(releaseDir, expectedVersion, expectedDigest string) (*Rele
 	slices.Sort(relPaths)
 	h := sha256.New()
 	for _, rel := range relPaths {
-		data, err := os.ReadFile(filepath.Join(releaseDir, filepath.FromSlash(rel)))
+		data, err := readRegularNoFollow(filepath.Join(releaseDir, filepath.FromSlash(rel)))
 		if err != nil {
 			return nil, err
 		}

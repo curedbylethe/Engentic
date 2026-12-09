@@ -395,6 +395,9 @@ func TestMidApplyFailureAndCrashBeforeAppliedFlagRollsBackCleanly(t *testing.T) 
 	if data, _ := os.ReadFile(xMD); string(data) != "orig codex\n" {
 		t.Fatalf("codex changed: %q", data)
 	}
+	if pathExistsNoFollow(filepath.Join(home, ".agents", "agent-kit", "releases")) {
+		t.Fatal("mid-apply rollback must remove newly materialized release store")
+	}
 }
 
 func TestOutOfOrderRollbackAndForceSemantics(t *testing.T) {
