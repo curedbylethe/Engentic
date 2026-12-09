@@ -1,16 +1,10 @@
 # agent-kit CLI
 
-`agent-kit` is a bounded command-line entry point. It owns no installer logic:
-every operational subcommand delegates to an existing script in `scripts/`.
-The unreleased Go binary additionally runs `validate`, `audit`, `init`,
-`hook`, `session`, and `review dispatch` directly without Python; those
-sections call that out.
-The CLI itself depends only on Python 3.11+ and the checkout.
+`agent-kit` is a standalone compiled Go binary with embedded runtime assets (`skills/`, `contracts/`, `rules/`, `schemas/`, `hooks/`, `adapters/`). It requires no source checkout or Python runtime for end-user installation or day-to-day operation. Subcommand `--help` renders standard double-dash GNU flags (e.g. `--dry-run`, `--apply`, `--home`).
 
-## Bootstrap and launcher
+## Installation store and developer wrapper
 
-`install.sh` remains the bootstrap entry point and is unchanged. It executes
-`scripts/install.py` directly.
+`install.sh` is a minimal developer wrapper in a source checkout: when invoked (`./install.sh [args...]`), it builds a temporary Go binary using `go run` / `go build` from `./cmd/agent-kit` and forwards installer subcommand flags (`install`, `--dry-run`, `--apply`, `--doctor`, `--uninstall`, `--rollback`).
 
 Install and sync keep user text and line endings outside managed rules blocks.
 The preview hashes the original file bytes, including CRLF. Uninstall removes
@@ -20,35 +14,21 @@ break after preceding user text. When only whitespace remains, uninstall deletes
 files created by agent-kit and preserves the whitespace in pre-existing files.
 Rollback restores the backed-up bytes.
 
-`bin/agent-kit` is a convenience launcher. It resolves its own directory,
-derives the repository root, and executes `scripts/cli.py` with `python3`.
-Neither the installer nor the launcher edits shell startup files or changes
-`PATH`.
+Neither the binary nor `./install.sh` edits shell startup files or modifies `PATH`.
 
 ## PATH setup
 
-The CLI is not installed into a system directory. To run `agent-kit` by name,
-add this line to your shell startup file yourself:
+Install `agent-kit` via Homebrew (`brew install curedbylethe/tap/agent-kit`), a prebuilt release binary on `PATH` (for example `$HOME/.local/bin` or `/opt/homebrew/bin`), or `go install ./cmd/agent-kit` from a checkout. To run a user-installed binary under `$HOME/.local/bin` by name, ensure it is on `PATH`:
 
 ```sh
 export PATH="$HOME/.local/bin:$PATH"
 ```
 
-The installer never edits shell startup files. Without that line, run the
-checkout entry points directly as `./bin/agent-kit` and `./install.sh`.
-
-### Optional user-bin link
-
-`install --apply --link-bin` (or `install.sh --apply --link-bin`) creates an owned
-symlink at `$HOME/.local/bin/agent-kit` pointing to `<checkout>/bin/agent-kit`.
-The link is off by default and recorded in the ownership manifest, so a default
-`uninstall` removes it. The launcher resolves symlinks before deriving the
-repository root, so the user-bin link works from any current directory.
+Note: `--link-bin` is no longer supported (and is refused by the standalone binary) because v0.4.0 embeds all runtime assets directly rather than symlinking a source checkout. During an upgrade from `v0.3.x`, `agent-kit install --apply` removes an owned `$HOME/.local/bin/agent-kit` checkout symlink only when the manifest owns it and its target still matches the recorded checkout path.
 
 ### Partial success
 
-`install --apply` exits zero even when it leaves launcher links alone. Check
-two JSON fields:
+`install --apply` exits zero while reporting any unowned or drifted links in JSON:
 
 - `preexisting_unmanaged_links`: an existing link already matched the desired
   target but agent-kit does not own it. It stays unowned, so `uninstall` leaves
@@ -56,8 +36,8 @@ two JSON fields:
 - `drifted_managed_links`: an owned link's current target no longer matches the
   ownership record. It is reported and left unchanged.
 
-Run `doctor` after `apply` when either list is non-empty, and resolve its
-failure before relying on the link.
+Run `agent-kit doctor` after `apply` when either list is non-empty, and resolve its
+failure before relying on the installation.
 
 ### Existing skill migration
 
@@ -87,87 +67,72 @@ manifest version before applying, uninstalling, or rolling back. Rollback
 checks the ownership file and the saved ownership copy, including when
 `--force` is set.
 
-## Moved-checkout diagnostic and recovery
+## Older-checkout recovery and store checks
 
-`doctor` compares the repo root recorded in the ownership manifest with the
-active checkout. When they differ it fails with:
-
-```
-checkout moved: run ./install.sh --apply [--link-bin] [--only HARNESS]... [--ownership-file PATH] --home <home>
-```
-
-The full message includes the recorded and current repo roots. It repeats the
-harness selection recorded in the ownership manifest and omits `--only` when
-all default harnesses are installed. It includes `--ownership-file` when one
-was passed to `doctor`, and `--link-bin` when the manifest records a user-bin
-link. Brackets mark optional flags; `<home>` is the home directory passed to
-`--home`. Paths are shell-quoted. `doctor` also fails on managed symlinks that
-are broken or whose target drifted, for example after a checkout is moved or
-deleted.
-
-Recover by re-running apply from the active checkout with the same `--home`
-plus the `--link-bin`, `--only`, and `--ownership-file` values shown in the
-doctor message:
+`agent-kit doctor` validates the materialized release directory under
+`~/.agents/agent-kit/releases/<version>-<digest12>/`, the `current` symlink,
+managed rule blocks, managed skill symlinks, `PATH` shadowing, and agent-kit hook
+paths. When a stale v0.3.x checkout installation or drifted state is detected,
+run apply with your selected flags:
 
 ```sh
-./install.sh --apply --home "$HOME"
+agent-kit install --apply --home "$HOME"
 ```
 
 Or remove the managed state entirely:
 
 ```sh
-./install.sh --uninstall --home "$HOME"
+agent-kit uninstall --home "$HOME"
 ```
 
 ## Version
 
-`VERSION` at the repository root is the single source of truth. `--version`
-prints that line unchanged.
+`VERSION` at the repository root is embedded into the binary at build time. `--version`
+prints that version string unchanged.
 
 ## Command map
 
-| CLI | Delegated script and arguments |
-| :-- | :----------------------------- |
-| `agent-kit --version` | none; prints `VERSION` |
-| `agent-kit --help` | none; native argparse help |
-| `agent-kit install [...]` | `scripts/install.py [...]` |
-| `agent-kit uninstall [...]` | `scripts/install.py --uninstall [...]` |
-| `agent-kit rollback <ts> [--force]` | `scripts/install.py --rollback <ts> [--force]` |
-| `agent-kit doctor [--home H] [--only HARNESS] [--ownership-file PATH]` | `scripts/install.py --doctor [--home H] [--only HARNESS] [--ownership-file PATH]` |
-| `agent-kit audit [--home H] [--json]` | `scripts/audit-harness.py [--home H] [--json]` |
-| `agent-kit validate <sub> [...]` | `scripts/validate-workflow.py <sub> [...]` |
-| `agent-kit validate verify-citations <report> [--checkout OWNER/REPO=PATH ...]` | none; implemented directly in the unreleased Go CLI (no Python baseline) |
-| `agent-kit init [--root PATH] [--apply FILE \| --prepare FILE --overlay-file FILE] [--verbose]` | `scripts/init-project.py [--root PATH] [--apply FILE \| --prepare FILE --overlay-file FILE] [--verbose]` |
-| `agent-kit review dispatch [...]` | none; implemented directly in the unreleased Go CLI (no Python baseline) |
+| CLI | Purpose |
+| :-- | :------ |
+| `agent-kit --version` | Prints the embedded `VERSION` string |
+| `agent-kit --help` | Prints top-level command overview and exit |
+| `agent-kit install [...]` | Dry-run-by-default harness rule/skill/store installer (or `--apply`, `--migrate`) |
+| `agent-kit uninstall [...]` | Removes managed rule blocks, skill symlinks, and owned release stores |
+| `agent-kit rollback <ts> [--force]` | Restores a private SHA-256 backup by timestamp |
+| `agent-kit doctor [--home H] [--only HARNESS] [--ownership-file PATH]` | Verifies materialized release, managed blocks, symlinks, `PATH`, and hooks |
+| `agent-kit audit [--home H] [--json]` | Audits Claude Code, Codex, and OpenCode static configuration |
+| `agent-kit audit env [repos...] [--json]` | Audits git worktrees, CodeGraph indexes, locks, and optional `wok` status |
+| `agent-kit repo-map [REPO] [-o PATH] [--theme auto\|aporia\|neutral] [--force]` | Exports a self-contained HTML repository map from `.codegraph/codegraph.db` |
+| `agent-kit validate <sub> [...]` | Runs `lint-upstream`, `check-plan`, `check-skills`, `validate-artifact`, `resolve-plan`, `migrate-plans`, or `verify-citations` |
+| `agent-kit init [--root PATH] [--apply FILE \| --prepare FILE --overlay-file FILE] [--verbose]` | Read-only project discovery, proposal preparation, and atomic `.agents/workflow.md` apply |
+| `agent-kit session <extract\|approve\|check-approval\|revoke> [...]` | Offline session sanitizer and SHA-256-bound approval manifests |
+| `agent-kit hook one-way-door [--decision ask\|deny]` | `PreToolUse` guardrail evaluator invoked by `hooks/one-way-door-guard.sh` |
+| `agent-kit review dispatch [...]` | Opt-in detached worktree review dispatch for `cmux` |
 
-`install` forwards its flags verbatim: `--apply`, `--only`, `--with-hooks`,
+`install` supports `--dry-run` (default), `--apply`, `--only`, `--with-hooks`,
 `--home`, `--backup-root`, `--ownership-file`, `--prune-managed-broken`,
-`--full-diff`, `--link-bin`, `--migrate`, and `--review-token`. `rollback` forwards `--force`. The default
-dry-run behavior belongs to `scripts/install.py`, not
-to the CLI. Every delegated script parses and validates its own arguments; the
-CLI adds no second interpretation of those flags.
-The unreleased Go binary runs `install`, `uninstall`, `rollback`, `doctor`, and `--migrate` directly without requiring a source checkout or Python:
+`--full-diff`, `--migrate`, and `--review-token`. `rollback` supports `--force`:
 - `install --apply` writes an immutable release directory under `$HOME/.agents/agent-kit/releases/<version>-<digest12>/` (with `RELEASE.json`) through a temporary directory and a no-replace rename, and refuses an existing release whose digest differs.
-- A `current` symlink selects the active release (`releases/<id>`). Owned `contracts`, `rules`, `schemas`, and `hooks` links plus harness skill links point through `current`, so upgrades only swap `current`. `--link-bin` is refused by the standalone binary, and the resolved executable path is never stored in configuration.
-- Applying over a v0.3.1 or v0.3.2 Python install converts owned links to store targets, removes the owned `scripts` link, removes `$HOME/.local/bin/agent-kit` only when the manifest records it as owned and its current target matches the recorded target (leaving unowned or drifted launchers untouched and reported), and writes ownership manifest version 2. Every change rolls back with the returned timestamp.
+- A `current` symlink selects the active release (`releases/<id>`). Owned `contracts`, `rules`, `schemas`, and `hooks` links plus harness skill links point through `current`, so upgrades only swap `current`. `--link-bin` is refused by the binary, and the resolved executable path is never stored in configuration.
+- Applying over a v0.3.x Python install converts owned links to store targets, removes the owned `scripts` link, removes `$HOME/.local/bin/agent-kit` only when the manifest records it as owned and its current target matches the recorded target (leaving unowned or drifted launchers untouched and reported), and writes ownership manifest version 2. Every change rolls back with the returned timestamp.
 - `doctor` reports a materialized release older than or different from the binary, a managed rule block that is stale (out of date with the binary) vs edited after apply (distinct warnings, both naming `agent-kit install --apply`), an up-to-date block as `PASS`, a stale skill set, `PATH` resolving `agent-kit` to a different executable, and agent-kit hook commands outside `$HOME/.agents/agent-kit/hooks/`.
 - `uninstall` removes owned release directories and `current` along with the other owned entries (preserving unrelated files, with rollback support).
 - Mutating commands refuse ownership manifests newer than schema version 2 while read-only inspection (`--dry-run` and `doctor`) still works.
 
-`validate` forwards six operations verbatim: `lint-upstream`, `check-plan`,
-`check-skills`, `validate-artifact`, `resolve-plan`, and `migrate-plans`.
-The unreleased Go binary runs these commands directly. Plan resolution uses
-the local Git executable for checkout identity. The Go binary also runs
-`agent-kit validate verify-citations <report> --checkout OWNER/REPO=PATH`,
-which has no Python baseline: it reports a missing file, an out-of-range line,
-or a reversed range as a failure, an unavailable checkout or revision as
-unchecked, and prints a per-report summary.
+`validate` supports seven operations: `lint-upstream`, `check-plan`,
+`check-skills`, `validate-artifact`, `resolve-plan`, `migrate-plans`, and
+`verify-citations`. Plan resolution uses the local Git executable for checkout
+identity. `agent-kit validate verify-citations <report> --checkout OWNER/REPO=PATH`
+reports a missing file, an out-of-range line, or a reversed range as a failure, an
+unavailable checkout or revision as unchecked, and prints a per-report summary.
 
-The unreleased Go binary also runs `agent-kit hook one-way-door [--decision ask|deny]`,
-the PreToolUse guard that `hooks/one-way-door-guard.sh` calls. It reads the
-tool payload on stdin and prints the same decision JSON as the Python guard.
-An unsupported `--decision` value prints `deny`. The guard is defense in depth,
-not a security boundary ([security model](SECURITY-MODEL.md)).
+`agent-kit hook one-way-door [--decision ask|deny]` is the `PreToolUse` guard
+that `hooks/one-way-door-guard.sh` calls. It reads the tool payload on stdin and
+prints JSON with `"permissionDecision": "ask"` or `"deny"` when triggered. An
+unsupported `--decision` value prints `deny`. When the `agent-kit` binary is
+absent from `PATH` or fails to execute, `hooks/one-way-door-guard.sh` interrupts
+the call with the configured `--decision` instead of running a Python fallback.
+The guard is defense in depth, not a security boundary ([security model](SECURITY-MODEL.md)).
 
 `resolve-plan` keys paths by the Git root commit and names issue plans `issue-<N>`. Use `--repo-root` to select a checkout, `--slug` for a plan without an issue, and `--new-identity` to start a new namespace after a history change. The CLI treats automatically detected local origins as repositories without a forge remote. Pass a valid forge URL with `--remote` to override origin. Pin a 40-character `Repo-ID` under `## Identity` in `.agents/workflow.md` for empty, shallow, or rewritten histories. Previous remote-keyed plans are discovered read-only.
 
@@ -183,8 +148,6 @@ agent-kit validate check-plan <plan-dir> --repo-root .
 
 ## Read-only audits (`audit`)
 
-The unreleased Go binary runs both audits directly.
-
 - `agent-kit audit [--home PATH] [--json]` checks Claude Code, Codex, and OpenCode configuration. It defaults to your home directory. Exit status `1` indicates a failed check or an audit error.
 - `agent-kit audit env [repos...] [--json]` reports Git worktrees, CodeGraph index and lock files, and optional Watch Out Kitty status and suggestions. It defaults to the current directory. If `wok` is absent or offline, the Git and CodeGraph checks still run.
 
@@ -192,8 +155,7 @@ The harness audit reports static findings. Measure runtime cache and tool discov
 
 ## Project discovery and overlay initialization (`init`)
 
-The unreleased Go binary runs discovery, prepare, and apply directly. Both runtimes
-accept the same reviewed proposals and write the same overlay bytes.
+`agent-kit init` runs discovery, prepare, and apply directly in the Go binary with no external runtime dependencies.
 
 `agent-kit init` runs read-only by default. It inspects allowlisted manifests,
 root documentation, and workflow YAML text lines, executes only `git`
@@ -285,14 +247,14 @@ on stdout. It refuses with exit code `1` and one of nine `reason` values:
 
 ### Known limitations
 
-- On POSIX, the Go initializer skips evidence under directory names containing a backslash. Python can reject discovery in those checkouts and refuse Go proposals with `evidence-stale` during cross-runtime apply.
+- On POSIX, directories whose names contain a backslash are skipped during evidence scanning.
 - The overlay renderer emits only authoritative offline facts (`## Tracker` when the forge is known) and leaves candidate verification commands and prose convention matches in `candidates` for review. It targets the 8 sections defined in `contracts/OVERLAY-TEMPLATE.md` and never invents the `Performance` section listed in `contracts/WORKFLOW.md`.
-- Canonical remote identity lowercases `owner` and `repo` segments (matching `scripts/validate-workflow.py`).
+- Canonical remote identity lowercases `owner` and `repo` segments.
 - A first-time Gitea checkout on a custom hostname with no existing `.agents/workflow.md` reports `identity.forge: "unknown"` (preserving sanitized `host`, `owner`, `repo`, and `canonical_id`); confirm the forge interactively or declare `Forge: Gitea` in the overlay.
 
 ## Offline session sanitizer (`session`)
 
-The unreleased Go binary provides four offline commands.
+`agent-kit session` provides four offline commands:
 
 ```sh
 agent-kit session extract input.jsonl -o evals/staging/digest.json
@@ -303,16 +265,14 @@ agent-kit session revoke evals/staging/digest.json
 
 Extraction streams one LF-delimited JSON record at a time. It keeps literal Unicode line separators inside JSON strings. Output defaults to structural counts. Use `--include-excerpts` to opt in to redacted excerpts and `--max-snippets` to set the limit for each excerpt type (default 40). Structured error values are replaced with a redaction marker.
 
-Run extraction from the intended workspace. The Go binary uses `evals/staging/` relative to the working directory. For in-staging extraction, Git must report both the digest and its approval sidecar as ignored. Extraction fails if either file is tracked or Git cannot verify the ignore rules. The Go binary enforces mode `0700` on managed staging directories and refuses symlinked staging directories. Use `--allow-outside-staging` to explicitly choose another directory. The flag does not bypass the check for in-staging paths. Digest and sidecar files use mode `0600`.
+Run extraction from the intended workspace. The binary uses `evals/staging/` relative to the working directory. For in-staging extraction, Git must report both the digest and its approval sidecar as ignored. Extraction fails if either file is tracked or Git cannot verify the ignore rules. The binary enforces mode `0700` on managed staging directories and refuses symlinked staging directories. Use `--allow-outside-staging` to explicitly choose another directory. The flag does not bypass the check for in-staging paths. Digest and sidecar files use mode `0600`.
 
-Manually review the digest before approval. Approval binds to the SHA-256 of the exact digest bytes. The Go and Python implementations accept each other's approval manifests. `check-approval` prints only status and metadata. Commands exit `0` on success, `1` on an operational error or failed approval check, and `2` for invalid arguments.
+Manually review the digest before approval. Approval binds to the SHA-256 of the exact digest bytes (`check-approval` prints only status and metadata). Commands exit `0` on success, `1` on an operational error or failed approval check, and `2` for invalid arguments.
 
 ## Independent review dispatch (`review dispatch`)
 
-The unreleased Go CLI dispatches read-only `/review-plan` passes to an
-independent model pane. It is Go-only: there is no Python runtime path, only
-the Go command. `adapters/cmux/dispatch-review.py` remains as the development
-reference the Go implementation was ported from.
+`agent-kit review dispatch` dispatches read-only `/review-plan` passes to an
+independent model pane in `cmux`.
 
 Flags: `--repo PATH` (default `.`), `--head-sha REF` (required unless cleaning
 up), `--issue REF`, `--pr REF`, `--branch NAME` (auto-detected when the commit
@@ -337,22 +297,16 @@ runtime failures print `ERROR: <message>` to stderr and exit `1`.
 
 ## Output and exit codes
 
-Standard input, output, and error are inherited. Delegated stdout and stderr
-pass through unchanged, including JSON emitted by the underlying scripts. The
-CLI prints nothing of its own on a successful delegation.
+Standard input, output, and error are used directly by the Go subcommands (or inherited when dispatching sub-processes such as `git`, `cmux`, or `sqlite3`).
 
 | Exit code | Meaning |
 | :-------- | :------ |
-| `0` | Success: native `--help`/`--version`, delegated success, or `init` proposal emitted / overlay created |
-| `1` | CLI precondition failure (required files missing) or delegated error / `init --apply` refusal |
-| `2` | Argparse usage error, such as an unknown subcommand or invalid flag |
-| other nonzero | Returned unchanged from the delegated script |
+| `0` | Success (`--help`/`--version`, passing check, or completed operation) |
+| `1` | Operational error, check failure, or `init --apply` refusal |
+| `2` | Usage error, such as an unknown subcommand or invalid flag |
 
 ## Initializer integration seam
 
-The released Python CLI fulfills the `agent-kit init` seam by delegating to `scripts/init-project.py`
-through `scripts/cli.py`. External bootstrap wrappers may hand off to
-`scripts/cli.py` instead of calling worker scripts directly. The handoff
-contract is the command map above plus the exit-code table. The CLI assumes
-only `python3` and a complete checkout. It needs no model credentials and no
-optional MCP integrations, and it never edits global configuration on its own.
+External callers and wrappers may invoke `agent-kit init` directly. The CLI
+needs no model credentials, no Python runtime, and no optional MCP
+integrations, and it never edits global configuration on its own.

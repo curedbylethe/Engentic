@@ -7,12 +7,12 @@
 
 ## Verification
 
-- Gate: the complete local gate in [`CONTRIBUTING.md`](../CONTRIBUTING.md#verification-gate) — unit suite, skill metadata check, deterministic evaluation fixtures, and the isolated-HOME installer smoke test.
+- Gate: the complete local gate in [`CONTRIBUTING.md`](../CONTRIBUTING.md#verification-gate) — Go vet and race tests, Python unit suite, skill metadata check, deterministic evaluation fixtures, release-binary check, and isolated-HOME installer smoke test.
 - Outside gate: live multi-model LLM evaluation sessions (`evals/runner.py --materialize` + manual fresh-session runs).
 
 ## Review rules
 
-- Python scripts under `scripts/` and `evals/` must import Python standard library modules only.
+- Remaining Python scripts under `scripts/`, `evals/`, and `tests/` must import Python standard library modules only.
 - Scripts that touch harness configs must default to `--dry-run` and support `--rollback`.
 - No secrets, tokens, auth files, or local absolute home paths in tracked files or tests.
 - All third-party adaptations must be credited in `docs/LICENSES-AND-ATTRIBUTION.md`.
