@@ -30,38 +30,50 @@ func runGit(args ...string) (string, int) {
 	return strings.TrimSpace(stdout.String()), code
 }
 
+// absoluteUncleaned makes p absolute without folding "." or ".." components.
+func absoluteUncleaned(p string) string {
+	if filepath.IsAbs(p) {
+		return p
+	}
+	cwd, err := os.Getwd()
+	if err != nil {
+		return p
+	}
+	return cwd + "/" + p
+}
+
 // resolveAgainst resolves raw against base the way pathlib's resolve() does:
 // absolute paths stand alone, relative paths join onto base, symlinks resolved.
 func resolveAgainst(base, raw string) string {
 	p := raw
 	if !filepath.IsAbs(p) {
-		absBase, err := filepath.Abs(base)
-		if err != nil {
-			absBase = base
-		}
-		p = filepath.Join(absBase, raw)
+		p = absoluteUncleaned(base) + "/" + raw
 	}
 	return resolvePath(p)
 }
 
+// resolvePath mirrors pathlib resolve(strict=False): walk components left to
+// right, resolving symlinks before folding ".." against the resolved prefix.
 func resolvePath(p string) string {
-	abs, err := filepath.Abs(p)
-	if err != nil {
-		return filepath.Clean(p)
+	abs := absoluteUncleaned(p)
+	resolved := "/"
+	for _, comp := range strings.Split(abs, "/") {
+		switch comp {
+		case "", ".":
+		case "..":
+			if resolved != "/" {
+				resolved = filepath.Dir(resolved)
+			}
+		default:
+			candidate := strings.TrimSuffix(resolved, "/") + "/" + comp
+			if r, err := filepath.EvalSymlinks(candidate); err == nil {
+				resolved = r
+			} else {
+				resolved = candidate
+			}
+		}
 	}
-	abs = filepath.Clean(abs)
-	if resolved, err := filepath.EvalSymlinks(abs); err == nil {
-		return resolved
-	}
-	// Accepted divergence: a broken symlink resolves via its parent chain,
-	// unlike pathlib.resolve() which keeps the leaf link itself.
-	// Mirror pathlib resolve(strict=False): resolve the existing parent
-	// chain (e.g. the /var -> /private/var symlink) and rejoin the rest.
-	parent := filepath.Dir(abs)
-	if parent == abs {
-		return abs
-	}
-	return filepath.Join(resolvePath(parent), filepath.Base(abs))
+	return resolved
 }
 
 func resolveGitDir(repo, flag string) (string, error) {

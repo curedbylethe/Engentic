@@ -296,4 +296,16 @@ func TestReviewDispatchHandoffPathNormalized(t *testing.T) {
 	if !strings.Contains(msg, "Current handoff context: HANDOFF.md") || strings.Contains(msg, "./HANDOFF.md") {
 		t.Fatalf("handoff_message = %q, want normalized HANDOFF.md", msg)
 	}
+
+	status, stdout, stderr = runReviewCmd(t, "dispatch", "--repo", repo, "--head-sha", sha, "--handoff", "folder/../note.md")
+	if status != 0 {
+		t.Fatalf("status = %d, stderr = %q", status, stderr)
+	}
+	if err := json.Unmarshal([]byte(stdout), &doc); err != nil {
+		t.Fatal(err)
+	}
+	msg, _ = doc["handoff_message"].(string)
+	if !strings.Contains(msg, "Current handoff context: folder/../note.md") {
+		t.Fatalf("handoff_message = %q, want preserved folder/../note.md", msg)
+	}
 }

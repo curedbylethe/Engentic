@@ -6,7 +6,6 @@ import (
 	"flag"
 	"fmt"
 	"io"
-	"path/filepath"
 	"strings"
 
 	"github.com/curedbylethe/agent-kit/internal/cmux"
@@ -22,6 +21,30 @@ type reviewDryRunDoc struct {
 type reviewExecutedDoc struct {
 	Mode string `json:"mode"`
 	*cmux.ExecuteResult
+}
+
+// normalizeHandoffPath matches Python str(pathlib.Path(...)): drop redundant
+// separators and "." components and any trailing slash, but keep ".." parts.
+func normalizeHandoffPath(p string) string {
+	absolute := strings.HasPrefix(p, "/")
+	var parts []string
+	for _, comp := range strings.Split(p, "/") {
+		if comp == "" || comp == "." {
+			continue
+		}
+		parts = append(parts, comp)
+	}
+	if len(parts) == 0 {
+		if absolute {
+			return "/"
+		}
+		return "."
+	}
+	joined := strings.Join(parts, "/")
+	if absolute {
+		return "/" + joined
+	}
+	return joined
 }
 
 func runReview(args []string, stdout, stderr io.Writer) int {
@@ -116,7 +139,7 @@ func runReview(args []string, stdout, stderr io.Writer) int {
 	}
 	handoffText := *handoff
 	if handoffText != "" {
-		handoffText = filepath.Clean(handoffText)
+		handoffText = normalizeHandoffPath(handoffText)
 	}
 	opts := cmux.PlanOptions{
 		Repo: *repo, HeadSHA: *headSHA, Handoff: handoffText, ReviewerCmd: *reviewerCmd,
