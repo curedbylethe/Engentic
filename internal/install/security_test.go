@@ -656,3 +656,39 @@ func TestNewerOwnershipManifestBlocksMutationsButAllowsReadOnly(t *testing.T) {
 		t.Fatalf("Rollback --force should refuse v2 manifest, got %v", err)
 	}
 }
+
+func TestPlanMigrateEmitsEmptyMigrationsListOnCleanHome(t *testing.T) {
+	repo := makeSyntheticRepo(t)
+	home := t.TempDir()
+	plan, err := PlanMigrate(PlanOptions{Home: home, RepoRoot: repo, Only: []string{"claude-code"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, err := json.Marshal(plan)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var obj map[string]any
+	if err := json.Unmarshal(raw, &obj); err != nil {
+		t.Fatal(err)
+	}
+	migs, exists := obj["migrations"]
+	if !exists {
+		t.Fatalf("missing migrations key in JSON: %s", raw)
+	}
+	list, ok := migs.([]any)
+	if !ok || len(list) != 0 {
+		t.Fatalf("migrations = %#v, want empty []", migs)
+	}
+	// Plain PlanInstall omits migrations.
+	plain, err := PlanInstall(PlanOptions{Home: home, RepoRoot: repo, Only: []string{"claude-code"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	plainRaw, _ := json.Marshal(plain)
+	var plainObj map[string]any
+	_ = json.Unmarshal(plainRaw, &plainObj)
+	if _, exists := plainObj["migrations"]; exists {
+		t.Fatalf("plain PlanInstall should omit migrations key: %s", plainRaw)
+	}
+}

@@ -331,10 +331,16 @@ type InstallPlan struct {
 	RemoveBrokenSymlinks      []BrokenSymlink `json:"remove_broken_symlinks"`
 	ManagedBrokenSymlinks     []BrokenSymlink `json:"managed_broken_symlinks"`
 	ForeignBrokenSymlinks     []BrokenSymlink `json:"foreign_broken_symlinks"`
-	OptInHooks                []OptInHook     `json:"opt_in_hooks"`
-	Migrations                []MigrationItem `json:"migrations,omitempty"`
-	ReviewToken               string          `json:"review_token,omitempty"`
-	hasMigrations             bool
+	OptInHooks                []OptInHook      `json:"opt_in_hooks"`
+	Migrations                *[]MigrationItem `json:"migrations,omitempty"`
+	ReviewToken               string           `json:"review_token,omitempty"`
+}
+
+func (p *InstallPlan) migrationItems() []MigrationItem {
+	if p == nil || p.Migrations == nil {
+		return nil
+	}
+	return *p.Migrations
 }
 
 type syncPlanResult struct {
@@ -742,8 +748,7 @@ func planMigrateInternal(opts PlanOptions, allowNewer bool) (*InstallPlan, error
 		reviewed = append(reviewed, state)
 	}
 
-	plan.Migrations = migrations
-	plan.hasMigrations = true
+	plan.Migrations = &migrations
 
 	payload := map[string]any{
 		"harnesses":  plan.Harnesses,
@@ -807,8 +812,9 @@ func ApplyInstall(opts ApplyOptions) (*ApplyResult, error) {
 	}
 
 	var blocked []Collision
+	migrations := plan.migrationItems()
 	if opts.Migrate {
-		for _, item := range plan.Migrations {
+		for _, item := range migrations {
 			if item.Action != "replace" {
 				blocked = append(blocked, Collision{Path: item.Path, Reason: item.Reason})
 			}
@@ -848,7 +854,7 @@ func ApplyInstall(opts ApplyOptions) (*ApplyResult, error) {
 			{"backup root", backupRoot},
 			{"repo root", opts.RepoRoot},
 		}
-		for _, item := range plan.Migrations {
+		for _, item := range migrations {
 			target := targetIdentity(item.Path)
 			for _, p := range protected {
 				if within(target, resolveNonStrict(p.path)) {
@@ -876,7 +882,7 @@ func ApplyInstall(opts ApplyOptions) (*ApplyResult, error) {
 		for _, s := range plan.RemoveBrokenSymlinks {
 			ancestorCheckPaths = append(ancestorCheckPaths, s.Path)
 		}
-		for _, m := range plan.Migrations {
+		for _, m := range migrations {
 			ancestorCheckPaths = append(ancestorCheckPaths, m.Path)
 		}
 		for _, p := range ancestorCheckPaths {
@@ -885,7 +891,7 @@ func ApplyInstall(opts ApplyOptions) (*ApplyResult, error) {
 			}
 		}
 
-		for _, item := range plan.Migrations {
+		for _, item := range migrations {
 			if item.Type == "directory" {
 				info, err := os.Stat(item.Path)
 				if err != nil {
@@ -992,7 +998,7 @@ func ApplyInstall(opts ApplyOptions) (*ApplyResult, error) {
 		len(plan.UpdateSymlinks) == 0 &&
 		len(plan.RemoveBrokenSymlinks) == 0 &&
 		len(missingOwnershipLinks) == 0 &&
-		len(plan.Migrations) == 0 {
+		len(migrations) == 0 {
 		return &ApplyResult{
 			Timestamp:                 nil,
 			ManifestPath:              nil,
@@ -1149,8 +1155,8 @@ func ApplyInstall(opts ApplyOptions) (*ApplyResult, error) {
 		symIdx  int
 		desired SymlinkSpec
 	}
-	migrationRefs := make([]migrationRef, 0, len(plan.Migrations))
-	for idx, item := range plan.Migrations {
+	migrationRefs := make([]migrationRef, 0, len(migrations))
+	for idx, item := range migrations {
 		desiredItem := desiredByPath[item.Path]
 		if err := checkMigrationAncestors(item.Path, opts.Home); err != nil {
 			return nil, err
