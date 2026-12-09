@@ -46,14 +46,19 @@ func (c Citation) Label() string {
 
 // FindCitations returns unique citations in first-appearance order.
 func FindCitations(text string) []Citation {
+	// Go's \s is ASCII-only; Python ends the path at any Unicode space.
+	// Normalize those spaces first, or a second citation after one is
+	// swallowed into the first path.
+	normalized := strings.Map(func(r rune) rune {
+		if pycompat.PythonSpace(r) {
+			return ' '
+		}
+		return r
+	}, text)
 	var ordered []Citation
 	seen := map[string]bool{}
-	for _, match := range citationPattern.FindAllStringSubmatch(text, -1) {
+	for _, match := range citationPattern.FindAllStringSubmatch(normalized, -1) {
 		path := match[citationPattern.SubexpIndex("path")]
-		// Go's \s is ASCII-only; Python ends the path at any Unicode space.
-		if idx := strings.IndexFunc(path, pycompat.PythonSpace); idx >= 0 {
-			path = path[:idx]
-		}
 		cite := Citation{
 			Repo: match[citationPattern.SubexpIndex("repo")],
 			SHA:  strings.ToLower(match[citationPattern.SubexpIndex("sha")]),

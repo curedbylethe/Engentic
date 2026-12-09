@@ -108,6 +108,47 @@ func TestCitationNonbreakingSpaceAfterPathPasses(t *testing.T) {
 	}
 }
 
+func TestCitationUnicodeSpaceBetweenCitationsFindsBoth(t *testing.T) {
+	sha := "abcdef1234"
+	for _, sep := range []string{"\u00A0", "\v", "\u2028"} {
+		text := "example/lib@" + sha + ":src/mod.py" + sep + "example/lib@" + sha + ":missing.txt#L1"
+		citations := FindCitations(text)
+		if len(citations) != 2 {
+			t.Fatalf("sep %q: expected 2 citations, got %d: %+v", sep, len(citations), citations)
+		}
+		if citations[0].Path != "src/mod.py" || citations[0].Start != nil || citations[0].End != nil {
+			t.Fatalf("sep %q: unexpected first citation %+v", sep, citations[0])
+		}
+		if citations[1].Path != "missing.txt" {
+			t.Fatalf("sep %q: unexpected second path %+v", sep, citations[1])
+		}
+		if citations[1].Start == nil || *citations[1].Start != 1 || citations[1].End != nil {
+			t.Fatalf("sep %q: unexpected second line range %+v", sep, citations[1])
+		}
+		if want := "example/lib@" + sha + ":missing.txt#L1"; citations[1].Label() != want {
+			t.Fatalf("sep %q: second label %q, want %q", sep, citations[1].Label(), want)
+		}
+	}
+}
+
+func TestCitationUnicodeSpaceSecondMissingCitationFailsVerify(t *testing.T) {
+	repo, sha := citationTestRepo(t)
+	for _, sep := range []string{"\u00A0", "\v", "\u2028"} {
+		text := "example/lib@" + sha + ":src/mod.py" + sep + "example/lib@" + sha + ":missing.txt#L1\n"
+		report := citationReport(t, text)
+		code, output := runVerify(t, report, "example/lib="+repo)
+		if code != 1 {
+			t.Fatalf("sep %q: expected failure, got %d: %s", sep, code, output)
+		}
+		if !strings.Contains(output, "missing.txt") {
+			t.Fatalf("sep %q: output does not mention missing.txt: %s", sep, output)
+		}
+		if !strings.Contains(output, "2 checked (1 failed), 0 unchecked, 2 total") {
+			t.Fatalf("sep %q: unexpected summary: %s", sep, output)
+		}
+	}
+}
+
 func TestCitationCROnlyFileLinePasses(t *testing.T) {
 	repo, sha := citationTestRepo(t)
 	report := citationReport(t, "example/lib@"+sha+":src/cr.txt#L2\n")
