@@ -4,7 +4,7 @@
 
 ### Added
 
-- Add `agent-kit session` to the unreleased Go CLI for offline JSONL extraction and SHA-256 approval. The Go command preserves Python manifest compatibility.
+- Add `agent-kit session` to the unreleased Go CLI for offline JSONL extraction and SHA-256 approval. The Go command preserves Python manifest compatibility. In-staging extraction requires Git to ignore both the digest and its approval sidecar.
 - Run `agent-kit init` directly in the unreleased Go CLI. Discovery, prepare, and create-only apply share reviewed proposals with the Python CLI.
 
 - Run the one-way-door guard as `agent-kit hook one-way-door` in the unreleased Go CLI. It matches the Python guard's decisions, including Python's Unicode whitespace and word rules.
@@ -15,8 +15,6 @@
 - The one-way-door hook runs a compiled `agent-kit` binary when it finds one on `PATH`, in a Homebrew prefix, or in `$HOME/.local/bin`, and falls back to the inline Python guard. If the binary fails, the hook returns the configured decision.
 
 ### Fixed
-
-- Refuse Go session extraction into staging unless Git ignores both the digest and its approval sidecar.
 
 - The one-way-door hook now denies when `--decision` has no value. Before, it exited with an error and printed no decision, so the harness let the tool call continue.
 - Refuse newer ownership manifests before apply, uninstall, or rollback can change files. The error shows both schema versions and directs users to a compatible checkout.
