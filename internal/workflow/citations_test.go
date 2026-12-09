@@ -20,6 +20,9 @@ func citationTestRepo(t *testing.T) (string, string) {
 	if err := os.WriteFile(module, []byte("one\ntwo\nthree\n"), 0644); err != nil {
 		t.Fatal(err)
 	}
+	if err := os.WriteFile(filepath.Join(repo, "src", "cr.txt"), []byte("first\rsecond\r"), 0644); err != nil {
+		t.Fatal(err)
+	}
 	identityTestGit(t, "-C", repo, "-c", "user.name=Tester", "-c", "user.email=t@example.invalid",
 		"add", ".")
 	identityTestGit(t, "-C", repo, "-c", "user.name=Tester", "-c", "user.email=t@example.invalid",
@@ -76,6 +79,38 @@ func TestCitationBareHeaderIgnored(t *testing.T) {
 func TestCitationValidRangePasses(t *testing.T) {
 	repo, sha := citationTestRepo(t)
 	report := citationReport(t, "example/lib@"+sha+":src/mod.py#L2-L3\n")
+	code, output := runVerify(t, report, "example/lib="+repo)
+	if code != 0 {
+		t.Fatalf("expected pass, got %d: %s", code, output)
+	}
+	if !strings.Contains(output, "1 checked (0 failed)") {
+		t.Fatalf("unexpected summary: %s", output)
+	}
+}
+
+func TestCitationNonbreakingSpaceAfterPathPasses(t *testing.T) {
+	repo, sha := citationTestRepo(t)
+	text := "example/lib@" + sha + ":src/mod.py\u00A0next\n"
+	citations := FindCitations(text)
+	if len(citations) != 1 {
+		t.Fatalf("expected 1 citation, got %d", len(citations))
+	}
+	if citations[0].Path != "src/mod.py" || citations[0].Label() != "example/lib@"+sha+":src/mod.py" {
+		t.Fatalf("unexpected citation %+v label %q", citations[0], citations[0].Label())
+	}
+	report := citationReport(t, text)
+	code, output := runVerify(t, report, "example/lib="+repo)
+	if code != 0 {
+		t.Fatalf("expected pass, got %d: %s", code, output)
+	}
+	if !strings.Contains(output, "1 checked (0 failed)") {
+		t.Fatalf("unexpected summary: %s", output)
+	}
+}
+
+func TestCitationCROnlyFileLinePasses(t *testing.T) {
+	repo, sha := citationTestRepo(t)
+	report := citationReport(t, "example/lib@"+sha+":src/cr.txt#L2\n")
 	code, output := runVerify(t, report, "example/lib="+repo)
 	if code != 0 {
 		t.Fatalf("expected pass, got %d: %s", code, output)
