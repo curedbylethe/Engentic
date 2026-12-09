@@ -1,0 +1,259 @@
+package install
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+func findCheck(checks []DoctorCheck, name string) (DoctorCheck, bool) {
+	for _, c := range checks {
+		if c.Check == name {
+			return c, true
+		}
+	}
+	return DoctorCheck{}, false
+}
+
+func TestDoctorUpToDatePassesOnLFAndCRLF(t *testing.T) {
+	bundle := makeBundle("0.4.0", "# Core\n\nRule one.\n", map[string]string{
+		"quick-task": "---\nname: quick-task\ndescription: Quick.\n---\n",
+	})
+	selfBin := filepath.Join(t.TempDir(), "agent-kit")
+	if err := os.WriteFile(selfBin, []byte("bin"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+
+	for _, tc := range []struct {
+		name  string
+		prior string
+	}{
+		{"lf", "# User LF\n"},
+		{"crlf", "# User CRLF\r\n\r\nKeep.\r\n"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			home := t.TempDir()
+			rule := filepath.Join(home, ".codex", "AGENTS.md")
+			if err := os.MkdirAll(filepath.Dir(rule), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(rule, []byte(tc.prior), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := ApplyInstall(ApplyOptions{
+				PlanOptions: PlanOptions{Home: home, Assets: &bundle, Only: []string{"codex"}},
+				BackupRoot:  filepath.Join(home, ".agents", "backups"),
+			}); err != nil {
+				t.Fatal(err)
+			}
+			doc, err := RunDoctorWithOptions(DoctorOptions{
+				Home:           home,
+				Only:           []string{"codex"},
+				Assets:         &bundle,
+				LookPath:       func(string) (string, error) { return selfBin, nil },
+				SelfExecutable: func() (string, error) { return selfBin, nil },
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if doc.Status != "ok" {
+				t.Fatalf("expected ok status, got %+v", doc)
+			}
+			for _, c := range doc.Checks {
+				if c.Severity != "PASS" {
+					t.Fatalf("unexpected non-PASS check on up-to-date %s install: %+v", tc.name, c)
+				}
+			}
+		})
+	}
+}
+
+func TestDoctorReportsStaleReleaseRuleBlockAndSkillSet(t *testing.T) {
+	home := t.TempDir()
+	v1 := makeBundle("0.4.0", "# Core 0.4.0\n", map[string]string{
+		"quick-task": "---\nname: quick-task\ndescription: Quick.\n---\n",
+		"old-skill":  "---\nname: old-skill\ndescription: Old.\n---\n",
+	})
+	v2 := makeBundle("0.4.1", "# Core 0.4.1\n", map[string]string{
+		"quick-task": "---\nname: quick-task\ndescription: Quick.\n---\n",
+		"new-skill":  "---\nname: new-skill\ndescription: New.\n---\n",
+	})
+
+	if _, err := ApplyInstall(ApplyOptions{
+		PlanOptions: PlanOptions{Home: home, Assets: &v1, Only: []string{"codex"}},
+		BackupRoot:  filepath.Join(home, ".agents", "backups"),
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	doc, err := RunDoctorWithOptions(DoctorOptions{
+		Home:           home,
+		Only:           []string{"codex"},
+		Assets:         &v2,
+		LookPath:       func(string) (string, error) { return "", os.ErrNotExist },
+		SelfExecutable: func() (string, error) { return "/usr/local/bin/agent-kit", nil },
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if doc.Status != "ok" {
+		t.Fatalf("expected advisory WARN status=ok, got %+v", doc)
+	}
+
+	relCheck, ok := findCheck(doc.Checks, "materialized-release")
+	if !ok || relCheck.Severity != "WARN" || !strings.Contains(relCheck.Detail, "binary 0.4.1") || !strings.Contains(relCheck.Detail, "materialized 0.4.0") || !strings.Contains(relCheck.Detail, "agent-kit install --apply") {
+		t.Fatalf("expected stale materialized-release WARN, got %+v", relCheck)
+	}
+
+	ruleCheck, ok := findCheck(doc.Checks, "managed-rule-block-stale")
+	if !ok || ruleCheck.Severity != "WARN" || !strings.Contains(ruleCheck.Detail, "0.4.1") || !strings.Contains(ruleCheck.Detail, "agent-kit install --apply") {
+		t.Fatalf("expected managed-rule-block-stale WARN, got %+v", ruleCheck)
+	}
+	if _, modified := findCheck(doc.Checks, "managed-rule-block-modified"); modified {
+		t.Fatal("stale unmodified block must not be reported as hand-edited")
+	}
+
+	skillCheck, ok := findCheck(doc.Checks, "stale-skill-set")
+	if !ok || skillCheck.Severity != "WARN" || !strings.Contains(skillCheck.Detail, "missing: new-skill") || !strings.Contains(skillCheck.Detail, "obsolete: old-skill") || !strings.Contains(skillCheck.Detail, "agent-kit install --apply") {
+		t.Fatalf("expected stale-skill-set WARN naming missing and obsolete skills, got %+v", skillCheck)
+	}
+}
+
+func TestDoctorDistinguishesHandEditedRuleBlockFromStaleBlock(t *testing.T) {
+	home := t.TempDir()
+	v1 := makeBundle("0.4.0", "# Core 0.4.0\n", map[string]string{
+		"quick-task": "---\nname: quick-task\ndescription: Quick.\n---\n",
+	})
+
+	if _, err := ApplyInstall(ApplyOptions{
+		PlanOptions: PlanOptions{Home: home, Assets: &v1, Only: []string{"codex"}},
+		BackupRoot:  filepath.Join(home, ".agents", "backups"),
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	rulePath := filepath.Join(home, ".codex", "AGENTS.md")
+	raw, err := os.ReadFile(rulePath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	edited := strings.Replace(string(raw), "# Core 0.4.0", "# Hand edited by user", 1)
+	if err := os.WriteFile(rulePath, []byte(edited), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	doc, err := RunDoctorWithOptions(DoctorOptions{
+		Home:           home,
+		Only:           []string{"codex"},
+		Assets:         &v1,
+		LookPath:       func(string) (string, error) { return "", os.ErrNotExist },
+		SelfExecutable: func() (string, error) { return "/usr/local/bin/agent-kit", nil },
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	modCheck, ok := findCheck(doc.Checks, "managed-rule-block-modified")
+	if !ok || modCheck.Severity != "WARN" || !strings.Contains(modCheck.Detail, "edited after apply") || !strings.Contains(modCheck.Detail, "agent-kit install --apply") {
+		t.Fatalf("expected managed-rule-block-modified WARN, got %+v (all=%+v)", modCheck, doc.Checks)
+	}
+	if _, stale := findCheck(doc.Checks, "managed-rule-block-stale"); stale {
+		t.Fatal("hand-edited block must be reported distinctly from stale block")
+	}
+}
+
+func TestDoctorReportsPathShadowingAndHookCommandsOutsideStableDir(t *testing.T) {
+	home := t.TempDir()
+	bundle := makeBundle("0.4.0", "# Core\n", map[string]string{
+		"quick-task": "---\nname: quick-task\ndescription: Quick.\n---\n",
+	})
+	if _, err := ApplyInstall(ApplyOptions{
+		PlanOptions: PlanOptions{Home: home, Assets: &bundle, Only: []string{"claude-code", "codex"}},
+		BackupRoot:  filepath.Join(home, ".agents", "backups"),
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	binDir := t.TempDir()
+	selfBin := filepath.Join(binDir, "brew-agent-kit")
+	shadowBin := filepath.Join(binDir, "old-launcher-agent-kit")
+	if err := os.WriteFile(selfBin, []byte("new"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(shadowBin, []byte("old"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+
+	// Claude settings.json (JSONC) with one stale checkout hook, one stable hook, and one unrelated hook.
+	claudeSettings := filepath.Join(home, ".claude", "settings.json")
+	claudeJSONC := `{
+  // comment allowed
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {"type": "command", "command": "/old/checkout/hooks/one-way-door-guard.sh"},
+          {"type": "command", "command": "$HOME/.agents/agent-kit/hooks/one-way-door-guard.sh"},
+          {"type": "command", "command": "tokless hook pre-tool"},
+        ]
+      }
+    ]
+  }
+}`
+	if err := os.WriteFile(claudeSettings, []byte(claudeJSONC), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	// Codex hooks.json with unexpanded <AGENT_KIT_ROOT> and tilde stable path.
+	codexHooks := filepath.Join(home, ".codex", "hooks.json")
+	codexJSON := `{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {"type": "command", "command": "<AGENT_KIT_ROOT>/hooks/one-way-door-guard.sh --decision deny"},
+          {"type": "command", "command": "~/.agents/agent-kit/hooks/one-way-door-guard.sh --decision deny"}
+        ]
+      }
+    ]
+  }
+}`
+	if err := os.WriteFile(codexHooks, []byte(codexJSON), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	doc, err := RunDoctorWithOptions(DoctorOptions{
+		Home:           home,
+		Only:           []string{"claude-code", "codex"},
+		Assets:         &bundle,
+		LookPath:       func(string) (string, error) { return shadowBin, nil },
+		SelfExecutable: func() (string, error) { return selfBin, nil },
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	shadowCheck, ok := findCheck(doc.Checks, "path-shadowing")
+	if !ok || shadowCheck.Severity != "WARN" || !strings.Contains(shadowCheck.Detail, shadowBin) {
+		t.Fatalf("expected path-shadowing WARN naming %s, got %+v", shadowBin, shadowCheck)
+	}
+
+	var hookWarns []DoctorCheck
+	for _, c := range doc.Checks {
+		if c.Check == "hook-command-path" {
+			hookWarns = append(hookWarns, c)
+		}
+	}
+	if len(hookWarns) != 2 {
+		t.Fatalf("expected exactly 2 hook-command-path warnings (checkout + AGENT_KIT_ROOT), got %+v", hookWarns)
+	}
+	joined := hookWarns[0].Detail + "\n" + hookWarns[1].Detail
+	if !strings.Contains(joined, "/old/checkout/hooks/one-way-door-guard.sh") || !strings.Contains(joined, "<AGENT_KIT_ROOT>/hooks/one-way-door-guard.sh") {
+		t.Fatalf("unexpected hook warnings: %+v", hookWarns)
+	}
+	if strings.Contains(joined, "tokless") {
+		t.Fatalf("unrelated hook command must not be flagged: %+v", hookWarns)
+	}
+}

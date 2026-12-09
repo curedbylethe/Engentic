@@ -6,6 +6,7 @@ import (
 	"flag"
 	"io"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -135,5 +136,69 @@ func TestHookOneWayDoor(t *testing.T) {
 				t.Fatalf("output = %+v, want %s containing %q", got.HookSpecificOutput, test.decision, test.reason)
 			}
 		})
+	}
+}
+
+func TestStandaloneInstallRunsOutsideCheckoutAndRefusesLinkBin(t *testing.T) {
+	t.Chdir(t.TempDir())
+	home := t.TempDir()
+
+	// --link-bin must be refused before creating anything.
+	var stdout, stderr bytes.Buffer
+	if status := run([]string{"install", "--apply", "--link-bin", "--home", home}, &stdout, &stderr); status != 1 {
+		t.Fatalf("--link-bin status = %d, want 1 (stdout=%q stderr=%q)", status, stdout.String(), stderr.String())
+	}
+	if !strings.Contains(stderr.String(), "--link-bin") {
+		t.Fatalf("unexpected --link-bin stderr: %q", stderr.String())
+	}
+
+	// Dry-run, apply, doctor, uninstall, rollback must all work outside any checkout.
+	for _, tc := range []struct {
+		args []string
+	}{
+		{[]string{"install", "--dry-run", "--home", home, "--only", "codex"}},
+		{[]string{"install", "--apply", "--home", home, "--only", "codex"}},
+		{[]string{"doctor", "--home", home, "--only", "codex"}},
+	} {
+		stdout.Reset()
+		stderr.Reset()
+		if status := run(tc.args, &stdout, &stderr); status != 0 {
+			t.Fatalf("%v failed with %d: stdout=%s stderr=%s", tc.args, status, stdout.String(), stderr.String())
+		}
+	}
+
+	ownBytes, err := os.ReadFile(filepath.Join(home, ".agents", "agent-kit-ownership.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if exe, err := os.Executable(); err == nil && exe != "" && strings.Contains(string(ownBytes), exe) {
+		t.Fatalf("ownership manifest must not contain executable path %q", exe)
+	}
+	if !strings.Contains(string(ownBytes), `"version": 2`) {
+		t.Fatalf("expected v2 ownership manifest, got %s", string(ownBytes))
+	}
+
+	stdout.Reset()
+	stderr.Reset()
+	if status := run([]string{"uninstall", "--home", home, "--only", "codex"}, &stdout, &stderr); status != 0 {
+		t.Fatalf("uninstall failed: %d %s", status, stderr.String())
+	}
+	var un struct {
+		Timestamp       string `json:"timestamp"`
+		RemovedReleases int    `json:"removed_releases"`
+	}
+	if err := json.Unmarshal(stdout.Bytes(), &un); err != nil || un.Timestamp == "" || un.RemovedReleases != 1 {
+		t.Fatalf("unexpected uninstall output: %s (err=%v)", stdout.String(), err)
+	}
+
+	stdout.Reset()
+	stderr.Reset()
+	if status := run([]string{"rollback", un.Timestamp, "--home", home}, &stdout, &stderr); status != 0 {
+		t.Fatalf("rollback failed: %d %s", status, stderr.String())
+	}
+	stdout.Reset()
+	stderr.Reset()
+	if status := run([]string{"doctor", "--home", home, "--only", "codex"}, &stdout, &stderr); status != 0 {
+		t.Fatalf("doctor after rollback failed: %d stdout=%s stderr=%s", status, stdout.String(), stderr.String())
 	}
 }
