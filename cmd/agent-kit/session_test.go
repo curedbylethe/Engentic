@@ -114,39 +114,58 @@ func TestSessionExtractAndApprove(t *testing.T) {
 }
 
 func TestSessionPythonManifestInterop(t *testing.T) {
-	python, err := exec.LookPath("python3")
-	if err != nil {
-		t.Skip("Python reference implementation unavailable")
-	}
-	script, err := filepath.Abs("../../scripts/extract-session-signals.py")
+	fixtureDir, err := filepath.Abs(filepath.Join("testdata", "python_session_manifest"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	root := t.TempDir()
 	t.Chdir(root)
-	sessionGit(t, "init", "-q")
-	sessionIgnore(t, "/evals/staging/\n")
-	input := "event.jsonl"
-	if err := os.WriteFile(input, []byte(`{"text":"/alpha"}`), 0600); err != nil {
-		t.Fatal(err)
-	}
-	pythonCommand := func(args ...string) {
+	copyFixture := func(name string) {
 		t.Helper()
-		cmd := exec.Command(python, append([]string{script}, args...)...)
-		if data, err := cmd.CombinedOutput(); err != nil {
-			t.Fatalf("Python %v: %v: %s", args, err, data)
+		data, err := os.ReadFile(filepath.Join(fixtureDir, name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(name, data, 0600); err != nil {
+			t.Fatal(err)
 		}
 	}
+	for _, name := range []string{
+		"unapproved.json", "unapproved.json.approval.json",
+		"approved.json", "approved.json.approval.json",
+	} {
+		copyFixture(name)
+	}
 
-	const goDigest = "evals/staging/go.json"
-	sessionCommand(t, 0, "extract", input, "--output", goDigest)
-	pythonCommand("approve", goDigest)
-	sessionCommand(t, 0, "check-approval", goDigest)
+	if got := sessionCommand(t, 1, "check-approval", "unapproved.json")["status"]; got != "unapproved" {
+		t.Errorf("unapproved fixture status = %v, want unapproved", got)
+	}
+	sessionCommand(t, 0, "approve", "unapproved.json")
+	if got := sessionCommand(t, 0, "check-approval", "unapproved.json")["status"]; got != "approved" {
+		t.Errorf("after approve status = %v, want approved", got)
+	}
 
-	const pythonDigest = "python.json"
-	pythonCommand("extract", input, "--output", pythonDigest, "--allow-outside-staging")
-	sessionCommand(t, 0, "approve", pythonDigest)
-	pythonCommand("check-approval", pythonDigest)
+	if got := sessionCommand(t, 0, "check-approval", "approved.json")["status"]; got != "approved" {
+		t.Errorf("approved fixture status = %v, want approved", got)
+	}
+	sessionCommand(t, 0, "revoke", "approved.json")
+	if got := sessionCommand(t, 1, "check-approval", "approved.json")["status"]; got != "unapproved" {
+		t.Errorf("after revoke status = %v, want unapproved", got)
+	}
+
+	// Tampered digest bytes must fail approval check even with a valid Python sidecar.
+	copyFixture("approved.json.approval.json")
+	sessionCommand(t, 0, "check-approval", "approved.json")
+	orig, err := os.ReadFile("approved.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile("approved.json", append(orig, ' '), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if got := sessionCommand(t, 1, "check-approval", "approved.json")["status"]; got != "stale" {
+		t.Errorf("tampered digest status = %v, want stale", got)
+	}
 }
 
 func TestSessionExtractArgparseCompatibility(t *testing.T) {

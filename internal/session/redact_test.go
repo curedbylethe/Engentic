@@ -1,19 +1,15 @@
 package session
 
 import (
-	"bytes"
 	"encoding/json"
 	"math/rand"
-	"os/exec"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
 
 func TestRedactAgainstPython(t *testing.T) {
-	python, err := exec.LookPath("python3")
-	if err != nil {
-		t.Skip("Python reference implementation unavailable")
-	}
 	corpus := []string{
 		"-----BEGIN OPENSSH PRIVATE KEY-----\nfixture\n-----END OPENSSH PRIVATE KEY-----",
 		"-----BEGIN PRIVATE KEY-----\nfixture",
@@ -72,19 +68,7 @@ func TestRedactAgainstPython(t *testing.T) {
 		}
 	}
 
-	input, err := json.Marshal(corpus)
-	if err != nil {
-		t.Fatal(err)
-	}
-	cmd := exec.Command(python, "-c", `
-import json
-import runpy
-import sys
-redact = runpy.run_path("../../scripts/extract-session-signals.py")["redact_text"]
-json.dump([redact(text) for text in json.load(sys.stdin)], sys.stdout)
-`)
-	cmd.Stdin = bytes.NewReader(input)
-	output, err := cmd.Output()
+	output, err := os.ReadFile(filepath.Join("testdata", "python_redact_goldens.json"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -93,7 +77,7 @@ json.dump([redact(text) for text in json.load(sys.stdin)], sys.stdout)
 		t.Fatal(err)
 	}
 	if len(expected) != len(corpus) {
-		t.Fatalf("Python oracle returned %d results for %d samples", len(expected), len(corpus))
+		t.Fatalf("Python golden fixture has %d results for %d samples", len(expected), len(corpus))
 	}
 	mismatches := 0
 	for i, text := range corpus {
