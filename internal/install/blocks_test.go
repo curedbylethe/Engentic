@@ -192,7 +192,18 @@ func TestBuildUnifiedDiffHidesUnrelatedLinesByDefault(t *testing.T) {
 func TestOwnershipManifestVersionGuard(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "ownership.json")
-	if err := os.WriteFile(path, []byte(`{"version":2,"managed_files":{},"managed_symlinks":{}}`), 0o600); err != nil {
+	for _, raw := range []string{
+		`{"version":1,"managed_files":{},"managed_symlinks":{}}`,
+		`{"version":2,"managed_files":{},"managed_symlinks":{}}`,
+	} {
+		if err := os.WriteFile(path, []byte(raw), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := LoadOwnershipManifest(path, "", false); err != nil {
+			t.Fatalf("expected compatible manifest %s to load, got %v", raw, err)
+		}
+	}
+	if err := os.WriteFile(path, []byte(`{"version":3,"managed_files":{},"managed_symlinks":{}}`), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	_, err := LoadOwnershipManifest(path, "/repo", false)
@@ -200,7 +211,7 @@ func TestOwnershipManifestVersionGuard(t *testing.T) {
 	if !errors.As(err, &newerErr) {
 		t.Fatalf("expected NewerOwnershipManifestError, got %v", err)
 	}
-	if !strings.Contains(err.Error(), "version 2") || !strings.Contains(err.Error(), "version 1") {
+	if !strings.Contains(err.Error(), "version 3") || !strings.Contains(err.Error(), "version 2") {
 		t.Fatalf("unexpected error text: %v", err)
 	}
 	m, err := LoadOwnershipManifest(path, "/repo", true)

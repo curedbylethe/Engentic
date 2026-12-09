@@ -7,7 +7,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "<AGENT_KIT_ROOT>/hooks/one-way-door-guard.sh --decision deny",
+            "command": "$HOME/.agents/agent-kit/hooks/one-way-door-guard.sh --decision deny",
             "timeout": 5
           }
         ]

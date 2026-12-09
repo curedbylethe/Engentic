@@ -12,7 +12,7 @@ import (
 	"unicode/utf8"
 )
 
-const OwnershipSchemaVersion = 1
+const OwnershipSchemaVersion = 2
 
 // NewerOwnershipManifestError signals that an ownership manifest requires a newer binary.
 type NewerOwnershipManifestError struct {
@@ -40,11 +40,20 @@ type ManagedSymlinkMeta struct {
 	LinkTarget *string `json:"link_target,omitempty"`
 }
 
+type ManagedReleaseMeta struct {
+	Version    string `json:"version"`
+	TreeSHA256 string `json:"tree_sha256"`
+}
+
 type OwnershipManifest struct {
 	Version         any                           `json:"version"`
 	RepoRoot        string                        `json:"repo_root,omitempty"`
+	ReleaseID       string                        `json:"release_id,omitempty"`
+	ReleaseVersion  string                        `json:"release_version,omitempty"`
+	ReleaseDigest   string                        `json:"release_digest,omitempty"`
 	ManagedFiles    map[string]ManagedFileMeta    `json:"managed_files"`
 	ManagedSymlinks map[string]ManagedSymlinkMeta `json:"managed_symlinks"`
+	ManagedReleases map[string]ManagedReleaseMeta `json:"managed_releases,omitempty"`
 }
 
 func DefaultOwnershipPath(home string) string {
@@ -63,6 +72,7 @@ func LoadOwnershipManifest(path, defaultRepoRoot string, allowNewer bool) (*Owne
 				RepoRoot:        defaultRepoRoot,
 				ManagedFiles:    map[string]ManagedFileMeta{},
 				ManagedSymlinks: map[string]ManagedSymlinkMeta{},
+				ManagedReleases: map[string]ManagedReleaseMeta{},
 			}, nil
 		}
 		return nil, err
@@ -73,6 +83,7 @@ func LoadOwnershipManifest(path, defaultRepoRoot string, allowNewer bool) (*Owne
 			RepoRoot:        defaultRepoRoot,
 			ManagedFiles:    map[string]ManagedFileMeta{},
 			ManagedSymlinks: map[string]ManagedSymlinkMeta{},
+			ManagedReleases: map[string]ManagedReleaseMeta{},
 		}, nil
 	}
 
@@ -112,9 +123,19 @@ func LoadOwnershipManifest(path, defaultRepoRoot string, allowNewer bool) (*Owne
 		Version:         version,
 		ManagedFiles:    map[string]ManagedFileMeta{},
 		ManagedSymlinks: map[string]ManagedSymlinkMeta{},
+		ManagedReleases: map[string]ManagedReleaseMeta{},
 	}
 	if rr, ok := obj["repo_root"].(string); ok {
 		m.RepoRoot = rr
+	}
+	if rid, ok := obj["release_id"].(string); ok {
+		m.ReleaseID = rid
+	}
+	if rv, ok := obj["release_version"].(string); ok {
+		m.ReleaseVersion = rv
+	}
+	if rd, ok := obj["release_digest"].(string); ok {
+		m.ReleaseDigest = rd
 	}
 	if mfRaw, exists := obj["managed_files"]; exists && mfRaw != nil {
 		mfMap, ok := mfRaw.(map[string]any)
@@ -167,6 +188,26 @@ func LoadOwnershipManifest(path, defaultRepoRoot string, allowNewer bool) (*Owne
 			m.ManagedSymlinks[k] = meta
 		}
 	}
+	if mrRaw, exists := obj["managed_releases"]; exists && mrRaw != nil {
+		mrMap, ok := mrRaw.(map[string]any)
+		if !ok {
+			return nil, fmt.Errorf("Invalid ownership manifest (managed_releases must be object): %s", path)
+		}
+		for k, v := range mrMap {
+			entry, ok := v.(map[string]any)
+			if !ok {
+				continue
+			}
+			var meta ManagedReleaseMeta
+			if s, ok := entry["version"].(string); ok {
+				meta.Version = s
+			}
+			if s, ok := entry["tree_sha256"].(string); ok {
+				meta.TreeSHA256 = s
+			}
+			m.ManagedReleases[k] = meta
+		}
+	}
 	return m, nil
 }
 
@@ -179,6 +220,18 @@ func SaveOwnershipManifest(path string, m *OwnershipManifest) error {
 	}
 	if m.RepoRoot != "" {
 		payload["repo_root"] = m.RepoRoot
+	}
+	if m.ReleaseID != "" {
+		payload["release_id"] = m.ReleaseID
+	}
+	if m.ReleaseVersion != "" {
+		payload["release_version"] = m.ReleaseVersion
+	}
+	if m.ReleaseDigest != "" {
+		payload["release_digest"] = m.ReleaseDigest
+	}
+	if len(m.ManagedReleases) > 0 {
+		payload["managed_releases"] = m.ManagedReleases
 	}
 	data, err := marshalPrettyJSON(payload)
 	if err != nil {
@@ -251,6 +304,7 @@ type BackupManifest struct {
 	Files           []BackupFileRecord     `json:"files"`
 	Symlinks        []BackupSymlinkRecord  `json:"symlinks"`
 	Directories     []BackupDirRecord      `json:"directories,omitempty"`
+	CreatedReleases []string               `json:"created_releases,omitempty"`
 	OwnershipBackup *OwnershipBackupRecord `json:"ownership_backup"`
 }
 

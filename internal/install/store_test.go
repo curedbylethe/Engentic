@@ -1,0 +1,801 @@
+package install
+
+import (
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"strings"
+	"syscall"
+	"testing"
+	"testing/fstest"
+)
+
+func makeBundle(version, ruleCore string, skills map[string]string) AssetBundle {
+	mfs := fstest.MapFS{
+		"VERSION":                               &fstest.MapFile{Data: []byte(version + "\n")},
+		"rules/core.md":                         &fstest.MapFile{Data: []byte(ruleCore)},
+		"rules/style.md":                        &fstest.MapFile{Data: []byte("# Style\n")},
+		"rules/tools.md":                        &fstest.MapFile{Data: []byte("# Tools\n")},
+		"contracts/WORKFLOW.md":                 &fstest.MapFile{Data: []byte("# Workflow " + version + "\n")},
+		"contracts/PLAN-FORMAT.md":              &fstest.MapFile{Data: []byte("# Plan Format " + version + "\n")},
+		"schemas/handoff.schema.json":           &fstest.MapFile{Data: []byte("{}\n")},
+		"hooks/one-way-door-guard.sh":           &fstest.MapFile{Data: []byte("#!/usr/bin/env bash\nexit 0\n")},
+		"adapters/claude-code/hook-snippet.json": &fstest.MapFile{Data: []byte(`{"hooks":{}}`)},
+	}
+	for name, body := range skills {
+		mfs["skills/"+name+"/SKILL.md"] = &fstest.MapFile{Data: []byte(body)}
+	}
+	return AssetBundle{Version: version, FS: mfs}
+}
+
+func TestMaterializeReleaseNoReplacePermissionsAndDigestMismatchRefusal(t *testing.T) {
+	home := t.TempDir()
+	bundle := makeBundle("0.4.0", "# Core v1\n", map[string]string{
+		"quick-task": "---\nname: quick-task\ndescription: Quick.\n---\n",
+	})
+
+	oldUmask := syscall.Umask(0o000)
+	relDir, relID, treeSHA, created, err := MaterializeRelease(home, bundle)
+	syscall.Umask(oldUmask)
+	if err != nil {
+		t.Fatalf("MaterializeRelease failed: %v", err)
+	}
+	if !created {
+		t.Fatal("expected initial MaterializeRelease to create release dir")
+	}
+	wantPrefix := "0.4.0-"
+	if !strings.HasPrefix(relID, wantPrefix) || len(relID) != len(wantPrefix)+12 {
+		t.Fatalf("unexpected release ID format: %q", relID)
+	}
+	wantDir := filepath.Join(home, ".agents", "agent-kit", "releases", relID)
+	if relDir != wantDir {
+		t.Fatalf("release dir = %q, want %q", relDir, wantDir)
+	}
+
+	// Verify explicit permissions under umask 000.
+	if info, err := os.Lstat(relDir); err != nil || info.Mode().Perm() != 0o755 {
+		t.Fatalf("release dir mode = %o (err=%v), want 0755", info.Mode().Perm(), err)
+	}
+	hookPath := filepath.Join(relDir, "hooks", "one-way-door-guard.sh")
+	if info, err := os.Lstat(hookPath); err != nil || info.Mode().Perm() != 0o755 {
+		t.Fatalf("hook mode = %o (err=%v), want 0755", info.Mode().Perm(), err)
+	}
+	wfPath := filepath.Join(relDir, "contracts", "WORKFLOW.md")
+	if info, err := os.Lstat(wfPath); err != nil || info.Mode().Perm() != 0o644 {
+		t.Fatalf("contract mode = %o (err=%v), want 0644", info.Mode().Perm(), err)
+	}
+
+	// Verify RELEASE.json metadata.
+	rawMeta, err := os.ReadFile(filepath.Join(relDir, "RELEASE.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var meta ReleaseMeta
+	if err := json.Unmarshal(rawMeta, &meta); err != nil {
+		t.Fatal(err)
+	}
+	if meta.Version != "0.4.0" || meta.TreeSHA256 != treeSHA {
+		t.Fatalf("RELEASE.json mismatch: %+v want version=0.4.0 sha=%s", meta, treeSHA)
+	}
+
+	// Re-materializing identical bundle reuses existing release cleanly.
+	relDir2, _, _, created2, err := MaterializeRelease(home, bundle)
+	if err != nil || created2 || relDir2 != relDir {
+		t.Fatalf("expected idempotent reuse: dir=%q created=%v err=%v", relDir2, created2, err)
+	}
+
+	// Tampering with a file inside the existing release dir must be refused.
+	if err := os.WriteFile(wfPath, []byte("# tampered\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, _, _, err := MaterializeRelease(home, bundle); err == nil || !strings.Contains(err.Error(), "differs") {
+		t.Fatalf("expected digest mismatch refusal on tampered release, got %v", err)
+	}
+	// ApplyInstall must also refuse before creating any backup.
+	if _, err := ApplyInstall(ApplyOptions{
+		PlanOptions: PlanOptions{Home: home, Assets: &bundle, Only: []string{"codex"}},
+		BackupRoot:  filepath.Join(home, ".agents", "backups"),
+	}); err == nil || !strings.Contains(err.Error(), "differs") {
+		t.Fatalf("ApplyInstall should refuse tampered release, got %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(home, ".agents", "backups")); !os.IsNotExist(err) {
+		t.Fatalf("backup dir should not be created when release preflight fails")
+	}
+
+	// Symlink at releases/ must be refused.
+	homeSym := t.TempDir()
+	outside := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(homeSym, ".agents", "agent-kit"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(outside, filepath.Join(homeSym, ".agents", "agent-kit", "releases")); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, _, _, err := MaterializeRelease(homeSym, bundle); err == nil || !strings.Contains(err.Error(), "symlink") {
+		t.Fatalf("expected symlink refusal for releases dir, got %v", err)
+	}
+}
+
+func TestInstallAndUpgradeSwapsOnlyCurrentAndNeverStoresExecutablePath(t *testing.T) {
+	home := t.TempDir()
+	backups := filepath.Join(home, ".agents", "backups")
+	v1 := makeBundle("0.4.0", "# Core 0.4.0\n", map[string]string{
+		"quick-task": "---\nname: quick-task\ndescription: Quick v1.\n---\n",
+	})
+	v2 := makeBundle("0.4.1", "# Core 0.4.1\n", map[string]string{
+		"quick-task": "---\nname: quick-task\ndescription: Quick v2.\n---\n",
+	})
+
+	// Dry-run must not materialize any directory.
+	dry, err := PlanInstall(PlanOptions{Home: home, Assets: &v1, Only: []string{"claude-code", "codex"}, WithHooks: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if pathExistsNoFollow(filepath.Join(home, ".agents")) {
+		t.Fatal("dry-run must not create .agents or materialize release")
+	}
+	if len(dry.OptInHooks) == 0 || !strings.Contains(dry.OptInHooks[0].SnippetPath, filepath.Join(".agents", "agent-kit", "current", "adapters")) {
+		t.Fatalf("expected --with-hooks snippet path through current, got %+v", dry.OptInHooks)
+	}
+
+	res1, err := ApplyInstall(ApplyOptions{
+		PlanOptions: PlanOptions{Home: home, Assets: &v1, Only: []string{"claude-code", "codex"}},
+		BackupRoot:  backups,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	assetsRoot := filepath.Join(home, ".agents", "agent-kit")
+	currentLink := filepath.Join(assetsRoot, "current")
+	curTarget1, err := os.Readlink(currentLink)
+	if err != nil || curTarget1 != filepath.Join("releases", res1.ReleaseID) {
+		t.Fatalf("current symlink = %q (err=%v), want %q", curTarget1, err, filepath.Join("releases", res1.ReleaseID))
+	}
+	for _, asset := range SharedStoreAssets {
+		lt, err := os.Readlink(filepath.Join(assetsRoot, asset))
+		if err != nil || lt != filepath.Join("current", asset) {
+			t.Fatalf("asset %s target = %q (err=%v), want %q", asset, lt, err, filepath.Join("current", asset))
+		}
+	}
+	if pathExistsNoFollow(filepath.Join(assetsRoot, "scripts")) {
+		t.Fatal("standalone install must not create scripts link")
+	}
+	skillTarget, err := os.Readlink(filepath.Join(home, ".claude", "skills", "quick-task"))
+	if err != nil || skillTarget != filepath.Join(currentLink, "skills", "quick-task") {
+		t.Fatalf("skill link = %q (err=%v)", skillTarget, err)
+	}
+
+	// Verify ownership manifest v2 and absence of repo_root or executable path.
+	ownBytes, err := os.ReadFile(DefaultOwnershipPath(home))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if exe, exeErr := os.Executable(); exeErr == nil && exe != "" && strings.Contains(string(ownBytes), exe) {
+		t.Fatalf("ownership manifest must never contain executable path %q", exe)
+	}
+	own, err := LoadOwnershipManifest(DefaultOwnershipPath(home), "", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if manifestVersionInt(own.Version) != 2 || own.RepoRoot != "" || own.ReleaseID != res1.ReleaseID {
+		t.Fatalf("unexpected v2 ownership manifest: %+v", own)
+	}
+	if _, ok := own.ManagedReleases[res1.ReleaseDir]; !ok {
+		t.Fatalf("expected release dir %q in managed_releases: %+v", res1.ReleaseDir, own.ManagedReleases)
+	}
+
+	// Second apply with same bundle is an exact no-op.
+	noop, err := ApplyInstall(ApplyOptions{
+		PlanOptions: PlanOptions{Home: home, Assets: &v1, Only: []string{"claude-code", "codex"}},
+		BackupRoot:  backups,
+	})
+	if err != nil || noop.Timestamp != nil || noop.AppliedFiles != 0 || noop.UpdatedSymlinks != 0 {
+		t.Fatalf("expected idempotent no-op, got %+v err=%v", noop, err)
+	}
+
+	// Upgrade to v2: ONLY current symlink is updated (skills and shared asset links stay unchanged).
+	plan2, err := PlanInstall(PlanOptions{Home: home, Assets: &v2, Only: []string{"claude-code", "codex"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(plan2.UpdateSymlinks) != 1 || plan2.UpdateSymlinks[0].Path != currentLink {
+		t.Fatalf("upgrade should update ONLY current symlink, got %+v", plan2.UpdateSymlinks)
+	}
+	if len(plan2.CreateSymlinks) != 0 {
+		t.Fatalf("upgrade should create 0 symlinks, got %+v", plan2.CreateSymlinks)
+	}
+	res2, err := ApplyInstall(ApplyOptions{
+		PlanOptions: PlanOptions{Home: home, Assets: &v2, Only: []string{"claude-code", "codex"}},
+		BackupRoot:  backups,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res2.UpdatedSymlinks != 1 || res2.CreatedSymlinks != 0 {
+		t.Fatalf("expected 1 updated symlink (current) and 0 created, got %+v", res2)
+	}
+	curTarget2, _ := os.Readlink(currentLink)
+	if curTarget2 != filepath.Join("releases", res2.ReleaseID) {
+		t.Fatalf("current after upgrade = %q, want %q", curTarget2, filepath.Join("releases", res2.ReleaseID))
+	}
+
+	// Rollback of upgrade restores current to v1 release and removes the newly created v2 release.
+	if _, err := Rollback(backups, *res2.Timestamp, false, false); err != nil {
+		t.Fatal(err)
+	}
+	curAfterRB, _ := os.Readlink(currentLink)
+	if curAfterRB != curTarget1 {
+		t.Fatalf("current after rollback = %q, want %q", curAfterRB, curTarget1)
+	}
+	if !isRealDir(res1.ReleaseDir) {
+		t.Fatal("prior v1 release directory must remain after rolling back v2 upgrade")
+	}
+	if pathExistsNoFollow(res2.ReleaseDir) {
+		t.Fatal("newly created v2 release directory must be removed when rolling back v2 upgrade")
+	}
+	// Subsequent uninstall must clean up the remaining v1 release and leave no orphaned store directories.
+	if _, err := ApplyUninstall(home, backups, nil, ""); err != nil {
+		t.Fatal(err)
+	}
+	if pathExistsNoFollow(filepath.Join(home, ".agents", "agent-kit")) {
+		t.Fatal("uninstall after rolled-back upgrade must leave no orphaned release store")
+	}
+}
+
+func TestMigratePythonV1InstallRemovesScriptsAndVerifiedLauncherAndRollsBack(t *testing.T) {
+	home := t.TempDir()
+	backups := filepath.Join(home, ".agents", "backups")
+	checkout := makeSyntheticRepo(t)
+	assetsRoot := filepath.Join(home, ".agents", "agent-kit")
+	if err := os.MkdirAll(assetsRoot, 0o755); err != nil {
+		t.Fatal(err)
+	}
+
+	// Construct a realistic v0.3.2 Python v1 checkout-bound installation.
+	v1Links := map[string]ManagedSymlinkMeta{}
+	addV1Link := func(linkPath, target, harness, kind string) {
+		t.Helper()
+		if err := os.MkdirAll(filepath.Dir(linkPath), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Symlink(target, linkPath); err != nil {
+			t.Fatal(err)
+		}
+		tgt := target
+		v1Links[linkPath] = ManagedSymlinkMeta{Harness: harness, Kind: kind, LinkTarget: &tgt}
+	}
+	for _, name := range []string{"contracts", "scripts", "rules", "schemas"} {
+		addV1Link(filepath.Join(assetsRoot, name), filepath.Join(checkout, name), "shared", "asset")
+	}
+	skillLink := filepath.Join(home, ".agents", "skills", "quick-task")
+	addV1Link(skillLink, filepath.Join(checkout, "skills", "quick-task"), "codex", "skill")
+	binLink := filepath.Join(home, ".local", "bin", "agent-kit")
+	binTarget := filepath.Join(checkout, "bin", "agent-kit")
+	addV1Link(binLink, binTarget, "shared", "bin")
+
+	rulePath := filepath.Join(home, ".codex", "AGENTS.md")
+	if err := os.MkdirAll(filepath.Dir(rulePath), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	origRule := "# User header\n\n" + RenderManagedBlock("# Old v0.3.2 rules\n") + "\n"
+	if err := os.WriteFile(rulePath, []byte(origRule), 0o640); err != nil {
+		t.Fatal(err)
+	}
+	ownPath := DefaultOwnershipPath(home)
+	v1Own := &OwnershipManifest{
+		Version:  1,
+		RepoRoot: checkout,
+		ManagedFiles: map[string]ManagedFileMeta{
+			rulePath: {
+				Harness:           "codex",
+				CreatedByAgentKit: false,
+				BlockSHA256:       sha256Bytes([]byte(RenderManagedBlock("# Old v0.3.2 rules\n"))),
+				FileSHA256:        sha256Bytes([]byte(origRule)),
+			},
+		},
+		ManagedSymlinks: v1Links,
+	}
+	if err := SaveOwnershipManifest(ownPath, v1Own); err != nil {
+		t.Fatal(err)
+	}
+	v1OwnBytes, _ := os.ReadFile(ownPath)
+
+	bundle := makeBundle("0.4.0", "# New v0.4.0 rules\n", map[string]string{
+		"quick-task": "---\nname: quick-task\ndescription: Quick.\n---\n",
+	})
+
+	applied, err := ApplyInstall(ApplyOptions{
+		PlanOptions: PlanOptions{Home: home, Assets: &bundle, Only: []string{"codex"}},
+		BackupRoot:  backups,
+	})
+	if err != nil {
+		t.Fatalf("migrating v1 install failed: %v", err)
+	}
+	// Owned links converted to store targets; scripts and verified bin link removed.
+	if lt, _ := os.Readlink(skillLink); lt != filepath.Join(assetsRoot, "current", "skills", "quick-task") {
+		t.Fatalf("skill link after migration = %q", lt)
+	}
+	if lt, _ := os.Readlink(filepath.Join(assetsRoot, "contracts")); lt != filepath.Join("current", "contracts") {
+		t.Fatalf("contracts link after migration = %q", lt)
+	}
+	if pathExistsNoFollow(filepath.Join(assetsRoot, "scripts")) {
+		t.Fatal("owned scripts link must be removed during v1 migration")
+	}
+	if pathExistsNoFollow(binLink) {
+		t.Fatal("owned verified launcher link must be removed during v1 migration")
+	}
+	if applied.RemovedSymlinks != 2 {
+		t.Fatalf("expected 2 removed symlinks (scripts + bin), got %d", applied.RemovedSymlinks)
+	}
+
+	migratedOwn, err := LoadOwnershipManifest(ownPath, "", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if manifestVersionInt(migratedOwn.Version) != 2 || migratedOwn.RepoRoot != "" {
+		t.Fatalf("expected v2 manifest with empty repo_root, got %+v", migratedOwn)
+	}
+	if _, ok := migratedOwn.ManagedSymlinks[binLink]; ok {
+		t.Fatal("bin link should be removed from ownership manifest")
+	}
+	if _, ok := migratedOwn.ManagedSymlinks[filepath.Join(assetsRoot, "scripts")]; ok {
+		t.Fatal("scripts link should be removed from ownership manifest")
+	}
+
+	// Rollback must restore exact v1 state, including scripts, launcher link, rule bytes, and v1 manifest.
+	if _, err := Rollback(backups, *applied.Timestamp, false, false); err != nil {
+		t.Fatalf("rollback of v1 migration failed: %v", err)
+	}
+	if lt, err := os.Readlink(binLink); err != nil || lt != binTarget {
+		t.Fatalf("launcher link after rollback = %q (err=%v), want %q", lt, err, binTarget)
+	}
+	if lt, err := os.Readlink(filepath.Join(assetsRoot, "scripts")); err != nil || lt != filepath.Join(checkout, "scripts") {
+		t.Fatalf("scripts link after rollback = %q (err=%v)", lt, err)
+	}
+	if lt, err := os.Readlink(skillLink); err != nil || lt != filepath.Join(checkout, "skills", "quick-task") {
+		t.Fatalf("skill link after rollback = %q (err=%v)", lt, err)
+	}
+	if pathExistsNoFollow(filepath.Join(assetsRoot, "current")) {
+		t.Fatal("current link should be removed on rollback of v1 migration")
+	}
+	if pathExistsNoFollow(applied.ReleaseDir) || pathExistsNoFollow(filepath.Join(assetsRoot, "releases")) {
+		t.Fatal("newly materialized release store should be removed on rollback of v1 migration")
+	}
+	if gotRule, _ := os.ReadFile(rulePath); string(gotRule) != origRule {
+		t.Fatalf("rule bytes not restored on rollback")
+	}
+	if gotOwn, _ := os.ReadFile(ownPath); string(gotOwn) != string(v1OwnBytes) {
+		t.Fatalf("v1 ownership manifest bytes not restored on rollback")
+	}
+}
+
+func TestLauncherLinkPreservedWhenDriftedUnownedOrReplaced(t *testing.T) {
+	bundle := makeBundle("0.4.0", "# Core\n", map[string]string{
+		"quick-task": "---\nname: quick-task\ndescription: Quick.\n---\n",
+	})
+
+	t.Run("owned launcher drifted to another target", func(t *testing.T) {
+		home := t.TempDir()
+		binLink := filepath.Join(home, ".local", "bin", "agent-kit")
+		if err := os.MkdirAll(filepath.Dir(binLink), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		actualTarget := "/opt/homebrew/bin/agent-kit"
+		recordedTarget := "/old/checkout/bin/agent-kit"
+		if err := os.Symlink(actualTarget, binLink); err != nil {
+			t.Fatal(err)
+		}
+		own := &OwnershipManifest{
+			Version:      1,
+			ManagedFiles: map[string]ManagedFileMeta{},
+			ManagedSymlinks: map[string]ManagedSymlinkMeta{
+				binLink: {Harness: "shared", Kind: "bin", LinkTarget: &recordedTarget},
+			},
+		}
+		if err := SaveOwnershipManifest(DefaultOwnershipPath(home), own); err != nil {
+			t.Fatal(err)
+		}
+
+		res, err := ApplyInstall(ApplyOptions{
+			PlanOptions: PlanOptions{Home: home, Assets: &bundle, Only: []string{"codex"}},
+			BackupRoot:  filepath.Join(home, ".agents", "backups"),
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if lt, err := os.Readlink(binLink); err != nil || lt != actualTarget {
+			t.Fatalf("drifted launcher must be left untouched, got %q (err=%v)", lt, err)
+		}
+		if len(res.DriftedManagedLinks) != 1 || res.DriftedManagedLinks[0].Path != binLink {
+			t.Fatalf("expected drifted launcher reported, got %+v", res.DriftedManagedLinks)
+		}
+	})
+
+	t.Run("owned launcher missing recorded link_target", func(t *testing.T) {
+		home := t.TempDir()
+		binLink := filepath.Join(home, ".local", "bin", "agent-kit")
+		if err := os.MkdirAll(filepath.Dir(binLink), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Symlink("/custom/agent-kit", binLink); err != nil {
+			t.Fatal(err)
+		}
+		own := &OwnershipManifest{
+			Version:      1,
+			ManagedFiles: map[string]ManagedFileMeta{},
+			ManagedSymlinks: map[string]ManagedSymlinkMeta{
+				binLink: {Harness: "shared", Kind: "bin", LinkTarget: nil},
+			},
+		}
+		if err := SaveOwnershipManifest(DefaultOwnershipPath(home), own); err != nil {
+			t.Fatal(err)
+		}
+
+		res, err := ApplyInstall(ApplyOptions{
+			PlanOptions: PlanOptions{Home: home, Assets: &bundle, Only: []string{"codex"}},
+			BackupRoot:  filepath.Join(home, ".agents", "backups"),
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if lt, err := os.Readlink(binLink); err != nil || lt != "/custom/agent-kit" {
+			t.Fatalf("launcher without recorded target must be left untouched, got %q (err=%v)", lt, err)
+		}
+		if len(res.DriftedManagedLinks) != 1 || res.DriftedManagedLinks[0].Path != binLink {
+			t.Fatalf("expected launcher reported in drifted_managed_links, got %+v", res.DriftedManagedLinks)
+		}
+	})
+
+	t.Run("owned launcher replaced by regular file", func(t *testing.T) {
+		home := t.TempDir()
+		binLink := filepath.Join(home, ".local", "bin", "agent-kit")
+		if err := os.MkdirAll(filepath.Dir(binLink), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(binLink, []byte("#!/bin/sh\necho user\n"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		recordedTarget := "/old/checkout/bin/agent-kit"
+		own := &OwnershipManifest{
+			Version:      1,
+			ManagedFiles: map[string]ManagedFileMeta{},
+			ManagedSymlinks: map[string]ManagedSymlinkMeta{
+				binLink: {Harness: "shared", Kind: "bin", LinkTarget: &recordedTarget},
+			},
+		}
+		if err := SaveOwnershipManifest(DefaultOwnershipPath(home), own); err != nil {
+			t.Fatal(err)
+		}
+
+		res, err := ApplyInstall(ApplyOptions{
+			PlanOptions: PlanOptions{Home: home, Assets: &bundle, Only: []string{"codex"}},
+			BackupRoot:  filepath.Join(home, ".agents", "backups"),
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if data, err := os.ReadFile(binLink); err != nil || string(data) != "#!/bin/sh\necho user\n" {
+			t.Fatalf("regular file at bin path must be left untouched, got %q (err=%v)", string(data), err)
+		}
+		if len(res.DriftedManagedLinks) != 1 || res.DriftedManagedLinks[0].Path != binLink {
+			t.Fatalf("expected regular file reported in drifted_managed_links, got %+v", res.DriftedManagedLinks)
+		}
+	})
+
+	t.Run("unowned launcher on disk", func(t *testing.T) {
+		home := t.TempDir()
+		binLink := filepath.Join(home, ".local", "bin", "agent-kit")
+		if err := os.MkdirAll(filepath.Dir(binLink), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Symlink("/user/bin/agent-kit", binLink); err != nil {
+			t.Fatal(err)
+		}
+
+		res, err := ApplyInstall(ApplyOptions{
+			PlanOptions: PlanOptions{Home: home, Assets: &bundle, Only: []string{"codex"}},
+			BackupRoot:  filepath.Join(home, ".agents", "backups"),
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if lt, err := os.Readlink(binLink); err != nil || lt != "/user/bin/agent-kit" {
+			t.Fatalf("unowned launcher must be left untouched, got %q (err=%v)", lt, err)
+		}
+		if len(res.PreexistingUnmanagedLinks) != 1 || res.PreexistingUnmanagedLinks[0] != binLink {
+			t.Fatalf("expected unowned launcher reported in preexisting_unmanaged_links, got %+v", res.PreexistingUnmanagedLinks)
+		}
+	})
+}
+
+func TestUninstallRemovesStoreAndCurrentPreservesForeignAndRollsBack(t *testing.T) {
+	home := t.TempDir()
+	backups := filepath.Join(home, ".agents", "backups")
+	v1 := makeBundle("0.4.0", "# Core v1\n", map[string]string{
+		"quick-task": "---\nname: quick-task\ndescription: Quick.\n---\n",
+	})
+	v2 := makeBundle("0.4.1", "# Core v2\n", map[string]string{
+		"quick-task": "---\nname: quick-task\ndescription: Quick v2.\n---\n",
+	})
+
+	res1, err := ApplyInstall(ApplyOptions{
+		PlanOptions: PlanOptions{Home: home, Assets: &v1, Only: []string{"claude-code", "codex"}},
+		BackupRoot:  backups,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	res2, err := ApplyInstall(ApplyOptions{
+		PlanOptions: PlanOptions{Home: home, Assets: &v2, Only: []string{"claude-code", "codex"}},
+		BackupRoot:  backups,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// Place a foreign directory inside releases/ to verify uninstall never deletes unowned files.
+	foreignDir := filepath.Join(home, ".agents", "agent-kit", "releases", "foreign-user-dir")
+	if err := os.MkdirAll(foreignDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	foreignFile := filepath.Join(foreignDir, "keep.txt")
+	if err := os.WriteFile(foreignFile, []byte("keep me\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	// Selective uninstall of codex keeps current and both releases intact for claude-code.
+	sel, err := ApplyUninstall(home, backups, []string{"codex"}, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if sel.RemovedReleases != 0 {
+		t.Fatalf("selective uninstall must not remove releases, got %d", sel.RemovedReleases)
+	}
+	currentLink := filepath.Join(home, ".agents", "agent-kit", "current")
+	if !isSymlink(currentLink) || !isRealDir(res1.ReleaseDir) || !isRealDir(res2.ReleaseDir) {
+		t.Fatal("selective uninstall must preserve current and release directories")
+	}
+
+	// Uninstalling remaining harness removes current and BOTH owned releases while keeping foreignDir.
+	full, err := ApplyUninstall(home, backups, []string{"claude-code"}, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if full.RemovedReleases != 2 {
+		t.Fatalf("expected 2 removed releases, got %d", full.RemovedReleases)
+	}
+	if pathExistsNoFollow(currentLink) || pathExistsNoFollow(res1.ReleaseDir) || pathExistsNoFollow(res2.ReleaseDir) {
+		t.Fatal("full uninstall must remove current and all owned release directories")
+	}
+	if data, err := os.ReadFile(foreignFile); err != nil || string(data) != "keep me\n" {
+		t.Fatalf("foreign file inside releases/ must be preserved, got %q (err=%v)", string(data), err)
+	}
+
+	// Rollback of uninstall restores both release directories, current, links, and passes doctor.
+	rb, err := Rollback(backups, *full.Timestamp, false, false)
+	if err != nil {
+		t.Fatalf("rollback of uninstall failed: %v", err)
+	}
+	if rb.RestoredDirectories != 2 {
+		t.Fatalf("expected 2 restored release directories, got %d", rb.RestoredDirectories)
+	}
+	if !isSymlink(currentLink) || !isRealDir(res1.ReleaseDir) || !isRealDir(res2.ReleaseDir) {
+		t.Fatal("rollback of uninstall must restore current and owned release directories")
+	}
+	doc, err := RunDoctorWithOptions(DoctorOptions{
+		Home:           home,
+		Only:           []string{"claude-code"},
+		Assets:         &v2,
+		LookPath:       func(string) (string, error) { return "", os.ErrNotExist },
+		SelfExecutable: func() (string, error) { return "/usr/local/bin/agent-kit", nil },
+	})
+	if err != nil || doc.Status != "ok" {
+		t.Fatalf("doctor after rollback of uninstall failed: status=%q err=%v checks=%+v", doc.Status, err, doc.Checks)
+	}
+}
+
+func TestLinkBinRefusedBeforeMutation(t *testing.T) {
+	home := t.TempDir()
+	bundle := makeBundle("0.4.0", "# Core\n", map[string]string{
+		"quick-task": "---\nname: quick-task\ndescription: Quick.\n---\n",
+	})
+	if _, err := PlanInstall(PlanOptions{Home: home, Assets: &bundle, LinkBin: true}); err == nil || !strings.Contains(err.Error(), "--link-bin") {
+		t.Fatalf("expected --link-bin refusal in PlanInstall, got %v", err)
+	}
+	if _, err := ApplyInstall(ApplyOptions{
+		PlanOptions: PlanOptions{Home: home, Assets: &bundle, LinkBin: true},
+		BackupRoot:  filepath.Join(home, ".agents", "backups"),
+	}); err == nil || !strings.Contains(err.Error(), "--link-bin") {
+		t.Fatalf("expected --link-bin refusal in ApplyInstall, got %v", err)
+	}
+	if pathExistsNoFollow(filepath.Join(home, ".agents")) || pathExistsNoFollow(filepath.Join(home, ".local")) {
+		t.Fatal("--link-bin refusal must not create any files or backups")
+	}
+}
+
+func TestPruneManagedBrokenPreservesBrokenDriftedLauncherLink(t *testing.T) {
+	home := t.TempDir()
+	binLink := filepath.Join(home, ".local", "bin", "agent-kit")
+	if err := os.MkdirAll(filepath.Dir(binLink), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	// User repointed owned launcher link to a currently-missing custom target.
+	customMissing := filepath.Join(home, "custom-missing-binary")
+	recordedTarget := "/old/checkout/bin/agent-kit"
+	if err := os.Symlink(customMissing, binLink); err != nil {
+		t.Fatal(err)
+	}
+	own := &OwnershipManifest{
+		Version:      1,
+		ManagedFiles: map[string]ManagedFileMeta{},
+		ManagedSymlinks: map[string]ManagedSymlinkMeta{
+			binLink: {Harness: "shared", Kind: "bin", LinkTarget: &recordedTarget},
+		},
+	}
+	if err := SaveOwnershipManifest(DefaultOwnershipPath(home), own); err != nil {
+		t.Fatal(err)
+	}
+
+	bundle := makeBundle("0.4.0", "# Core\n", map[string]string{
+		"quick-task": "---\nname: quick-task\ndescription: Quick.\n---\n",
+	})
+	res, err := ApplyInstall(ApplyOptions{
+		PlanOptions: PlanOptions{Home: home, Assets: &bundle, Only: []string{"codex"}, PruneManagedBroken: true},
+		BackupRoot:  filepath.Join(home, ".agents", "backups"),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if lt, err := os.Readlink(binLink); err != nil || lt != customMissing {
+		t.Fatalf("--prune-managed-broken must not delete broken drifted launcher link: got %q (err=%v)", lt, err)
+	}
+	if len(res.DriftedManagedLinks) != 1 || res.DriftedManagedLinks[0].Path != binLink {
+		t.Fatalf("expected drifted broken launcher reported, got %+v", res.DriftedManagedLinks)
+	}
+}
+
+func TestAbsentAndV1ObsoleteSkillsArePrunedOnApply(t *testing.T) {
+	home := t.TempDir()
+	backups := filepath.Join(home, ".agents", "backups")
+
+	// 1. Install v1 with old-skill, delete old-skill symlink on disk, then upgrade to v2 without old-skill.
+	v1 := makeBundle("0.4.0", "# Core\n", map[string]string{
+		"quick-task": "---\nname: quick-task\ndescription: Quick.\n---\n",
+		"old-skill":  "---\nname: old-skill\ndescription: Old.\n---\n",
+	})
+	v2 := makeBundle("0.4.1", "# Core\n", map[string]string{
+		"quick-task": "---\nname: quick-task\ndescription: Quick.\n---\n",
+	})
+	if _, err := ApplyInstall(ApplyOptions{
+		PlanOptions: PlanOptions{Home: home, Assets: &v1, Only: []string{"codex"}},
+		BackupRoot:  backups,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	oldSkillLink := filepath.Join(home, ".agents", "skills", "old-skill")
+	if err := os.Remove(oldSkillLink); err != nil {
+		t.Fatal(err)
+	}
+
+	// Also add a v1 checkout-era retired skill (not named logo-generator) still present on disk.
+	retiredLink := filepath.Join(home, ".agents", "skills", "retired-v1-skill")
+	retiredTarget := "/old/checkout/skills/retired-v1-skill"
+	if err := os.Symlink(retiredTarget, retiredLink); err != nil {
+		t.Fatal(err)
+	}
+	ownPath := DefaultOwnershipPath(home)
+	own, err := LoadOwnershipManifest(ownPath, "", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	own.ManagedSymlinks[retiredLink] = ManagedSymlinkMeta{Harness: "codex", Kind: "skill", LinkTarget: &retiredTarget}
+	if err := SaveOwnershipManifest(ownPath, own); err != nil {
+		t.Fatal(err)
+	}
+
+	res, err := ApplyInstall(ApplyOptions{
+		PlanOptions: PlanOptions{Home: home, Assets: &v2, Only: []string{"codex"}},
+		BackupRoot:  backups,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.Timestamp == nil {
+		t.Fatal("apply must not be a no-op when obsolete skill entries need pruning")
+	}
+	if pathExistsNoFollow(retiredLink) {
+		t.Fatal("v1-era obsolete skill link must be removed on apply")
+	}
+	updatedOwn, err := LoadOwnershipManifest(ownPath, "", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, exists := updatedOwn.ManagedSymlinks[oldSkillLink]; exists {
+		t.Fatal("absent obsolete skill must be pruned from ownership manifest")
+	}
+	if _, exists := updatedOwn.ManagedSymlinks[retiredLink]; exists {
+		t.Fatal("removed obsolete skill must be pruned from ownership manifest")
+	}
+	doc, err := RunDoctorWithOptions(DoctorOptions{
+		Home:           home,
+		Only:           []string{"codex"},
+		Assets:         &v2,
+		LookPath:       func(string) (string, error) { return "", os.ErrNotExist },
+		SelfExecutable: func() (string, error) { return "/usr/local/bin/agent-kit", nil },
+	})
+	if err != nil || doc.Status != "ok" {
+		t.Fatalf("doctor must pass after pruning absent/obsolete skills: status=%q err=%v checks=%+v", doc.Status, err, doc.Checks)
+	}
+}
+
+func TestVerifyReleaseDirRefusesSymlinkedReleaseJSON(t *testing.T) {
+	home := t.TempDir()
+	bundle := makeBundle("0.4.0", "# Core\n", map[string]string{
+		"quick-task": "---\nname: quick-task\ndescription: Quick.\n---\n",
+	})
+	relDir, _, treeSHA, _, err := MaterializeRelease(home, bundle)
+	if err != nil {
+		t.Fatal(err)
+	}
+	metaPath := filepath.Join(relDir, "RELEASE.json")
+	outside := filepath.Join(t.TempDir(), "RELEASE.json")
+	raw, err := os.ReadFile(metaPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(outside, raw, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(metaPath); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(outside, metaPath); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := VerifyReleaseDir(relDir, "0.4.0", treeSHA); err == nil {
+		t.Fatal("VerifyReleaseDir must refuse symlinked RELEASE.json")
+	}
+}
+
+func TestUninstallSkipsReleaseBehindSymlinkedReleasesDir(t *testing.T) {
+	home := t.TempDir()
+	backups := filepath.Join(home, ".agents", "backups")
+	bundle := makeBundle("0.4.0", "# Core\n", map[string]string{
+		"quick-task": "---\nname: quick-task\ndescription: Quick.\n---\n",
+	})
+	res, err := ApplyInstall(ApplyOptions{
+		PlanOptions: PlanOptions{Home: home, Assets: &bundle, Only: []string{"codex"}},
+		BackupRoot:  backups,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Replace releases/ with a symlink to an external directory containing the same release name.
+	releasesDir := filepath.Join(home, ".agents", "agent-kit", "releases")
+	outside := t.TempDir()
+	outsideRel := filepath.Join(outside, filepath.Base(res.ReleaseDir))
+	if err := os.MkdirAll(outsideRel, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	sentinel := filepath.Join(outsideRel, "do-not-delete.txt")
+	if err := os.WriteFile(sentinel, []byte("precious\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.RemoveAll(releasesDir); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(outside, releasesDir); err != nil {
+		t.Fatal(err)
+	}
+
+	un, err := ApplyUninstall(home, backups, []string{"codex"}, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if un.RemovedReleases != 0 || len(un.SkippedReleases) != 1 {
+		t.Fatalf("expected symlinked releases dir to be skipped, got %+v", un)
+	}
+	if data, err := os.ReadFile(sentinel); err != nil || string(data) != "precious\n" {
+		t.Fatalf("uninstall must never delete outside symlinked releases dir: got %q (err=%v)", string(data), err)
+	}
+}

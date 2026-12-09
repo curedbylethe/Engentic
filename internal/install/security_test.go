@@ -24,6 +24,7 @@ func makeSyntheticRepo(t *testing.T) string {
 		{"rules/tools.md", "# Tools\n\nVerify everything.\n"},
 		{"contracts/WORKFLOW.md", "# Workflow\n"},
 		{"contracts/PLAN-FORMAT.md", "# Plan Format\n"},
+		{"hooks/one-way-door-guard.sh", "#!/usr/bin/env bash\nexit 0\n"},
 		{"scripts/validate-workflow.py", "#!/usr/bin/env python3\n"},
 		{"schemas/handoff.json", "{}\n"},
 		{"skills/quick-task/SKILL.md", "---\nname: quick-task\ndescription: Quick task.\n---\n\n# Quick Task\n"},
@@ -358,10 +359,14 @@ func TestMidApplyFailureAndCrashBeforeAppliedFlagRollsBackCleanly(t *testing.T) 
 		_ = os.WriteFile(p, []byte(text), 0o644)
 	}
 
-	writes := 0
 	writeManifestHook = func(path string, manifest *BackupManifest) error {
-		writes++
-		if writes == 2 {
+		appliedFiles := 0
+		for _, f := range manifest.Files {
+			if f.Applied {
+				appliedFiles++
+			}
+		}
+		if appliedFiles == 1 {
 			return errors.New("simulated crash right after first atomic write")
 		}
 		return writeBackupManifestDirect(path, manifest)
@@ -393,6 +398,9 @@ func TestMidApplyFailureAndCrashBeforeAppliedFlagRollsBackCleanly(t *testing.T) 
 	}
 	if data, _ := os.ReadFile(xMD); string(data) != "orig codex\n" {
 		t.Fatalf("codex changed: %q", data)
+	}
+	if pathExistsNoFollow(filepath.Join(home, ".agents", "agent-kit", "releases")) {
+		t.Fatal("mid-apply rollback must remove newly materialized release store")
 	}
 }
 
@@ -629,31 +637,31 @@ func TestNewerOwnershipManifestBlocksMutationsButAllowsReadOnly(t *testing.T) {
 	raw, _ := os.ReadFile(ownPath)
 	var obj map[string]any
 	_ = json.Unmarshal(raw, &obj)
-	obj["version"] = 2
+	obj["version"] = 3
 	upgraded, _ := json.Marshal(obj)
 	_ = os.WriteFile(ownPath, upgraded, 0o600)
 
 	// Read-only commands must still work.
 	if _, err := PlanInstall(PlanOptions{Home: home, RepoRoot: repo, Only: []string{"codex"}}); err != nil {
-		t.Fatalf("PlanInstall (read-only) failed on v2 manifest: %v", err)
+		t.Fatalf("PlanInstall (read-only) failed on v3 manifest: %v", err)
 	}
 	doc, err := RunDoctor(home, repo, []string{"codex"}, "")
 	if err != nil || doc.Status != "ok" {
-		t.Fatalf("RunDoctor (read-only) failed on v2 manifest: status=%v err=%v checks=%+v", doc.Status, err, doc.Checks)
+		t.Fatalf("RunDoctor (read-only) failed on v3 manifest: status=%v err=%v checks=%+v", doc.Status, err, doc.Checks)
 	}
 
 	// Mutating commands must refuse.
 	if _, err := ApplyInstall(ApplyOptions{
 		PlanOptions: PlanOptions{Home: home, RepoRoot: repo, Only: []string{"codex"}},
 		BackupRoot:  backups,
-	}); err == nil || !strings.Contains(err.Error(), "version 2") {
-		t.Fatalf("ApplyInstall should refuse v2 manifest, got %v", err)
+	}); err == nil || !strings.Contains(err.Error(), "version 3") {
+		t.Fatalf("ApplyInstall should refuse v3 manifest, got %v", err)
 	}
-	if _, err := ApplyUninstall(home, backups, []string{"codex"}, ""); err == nil || !strings.Contains(err.Error(), "version 2") {
-		t.Fatalf("ApplyUninstall should refuse v2 manifest, got %v", err)
+	if _, err := ApplyUninstall(home, backups, []string{"codex"}, ""); err == nil || !strings.Contains(err.Error(), "version 3") {
+		t.Fatalf("ApplyUninstall should refuse v3 manifest, got %v", err)
 	}
-	if _, err := Rollback(backups, *res.Timestamp, true, false); err == nil || !strings.Contains(err.Error(), "version 2") {
-		t.Fatalf("Rollback --force should refuse v2 manifest, got %v", err)
+	if _, err := Rollback(backups, *res.Timestamp, true, false); err == nil || !strings.Contains(err.Error(), "version 3") {
+		t.Fatalf("Rollback --force should refuse v3 manifest, got %v", err)
 	}
 }
 
@@ -888,7 +896,7 @@ func TestRollbackForceRejectsNewerSavedOwnershipBackup(t *testing.T) {
 	_ = json.Unmarshal(rawMan, &man)
 	ownBakRec := man["ownership_backup"].(map[string]any)
 	savedPath := ownBakRec["backup_file"].(string)
-	newerBytes := []byte(`{"version":2,"managed_files":{},"managed_symlinks":{}}`)
+	newerBytes := []byte(`{"version":3,"managed_files":{},"managed_symlinks":{}}`)
 	_ = os.WriteFile(savedPath, newerBytes, 0o600)
 	ownBakRec["sha256_before"] = sha256Bytes(newerBytes)
 	patchedMan, _ := json.Marshal(man)

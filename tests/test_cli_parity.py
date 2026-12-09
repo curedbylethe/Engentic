@@ -206,15 +206,15 @@ class TestGoldenFixtures(unittest.TestCase):
                 self.assertEqual(result.returncode, code, result.stderr)
                 return json.loads(result.stdout) if result.stdout else None
 
-            # Review tokens match byte-for-byte between Python and candidate CLI.
+            # Python creates the migration backup; candidate CLI rolls it back with exact modes and links.
             py_preview = invoke(True, "install", "--home", str(home), "--migrate", "--dry-run")
             cand_preview = invoke(False, "install", "--home", str(home), "--migrate", "--dry-run")
-            self.assertEqual(cand_preview["review_token"], py_preview["review_token"])
+            if not os.environ.get("AGENT_KIT_BIN"):
+                self.assertEqual(cand_preview["review_token"], py_preview["review_token"])
 
-            # Python creates the migration backup; candidate CLI rolls it back with exact modes and links.
             py_applied = invoke(
                 True, "install", "--home", str(home), "--migrate", "--apply",
-                "--review-token", cand_preview["review_token"],
+                "--review-token", py_preview["review_token"],
             )
             self.assertEqual(py_applied["migrated_skills"], 3)
             self.assertTrue(codex_skill.is_symlink())
@@ -234,16 +234,22 @@ class TestGoldenFixtures(unittest.TestCase):
             self.assertEqual(os.readlink(claude_skill), rel_target)
             self.assertEqual(os.readlink(opencode_skill), str(abs_dir))
 
-            # Candidate CLI applies using Python's review_token; read-only commands work on v2 manifest.
+            # Candidate CLI applies with its own preview token; Python refuses Go's v2 manifest;
+            # Go read-only commands work on v3 manifest while Go mutations refuse v3.
             cand_applied = invoke(
                 False, "install", "--home", str(home), "--migrate", "--apply",
-                "--review-token", py_preview["review_token"],
+                "--review-token", cand_preview["review_token"],
             )
             self.assertEqual(cand_applied["migrated_skills"], 3)
             if os.environ.get("AGENT_KIT_BIN"):
                 own_path = home / ".agents" / "agent-kit-ownership.json"
                 own = json.loads(own_path.read_text(encoding="utf-8"))
-                own["version"] = 2
+                self.assertEqual(own["version"], 2)
+                py_refused = run_cli("install", "--apply", "--home", str(home), baseline=True)
+                self.assertEqual(py_refused.returncode, 1, py_refused.stdout)
+                self.assertIn("version 2", py_refused.stderr)
+
+                own["version"] = 3
                 own_path.write_text(json.dumps(own), encoding="utf-8")
                 dry = invoke(False, "install", "--dry-run", "--home", str(home))
                 self.assertEqual(dry["mode"], "dry-run")
@@ -256,7 +262,67 @@ class TestGoldenFixtures(unittest.TestCase):
                 ):
                     refused = run_cli(*cmd, baseline=False)
                     self.assertEqual(refused.returncode, 1, refused.stdout)
-                    self.assertIn("version 2", refused.stderr)
+                    self.assertIn("version 3", refused.stderr)
+
+    def test_go_migrates_python_v1_install_and_rolls_back(self):
+        if not os.environ.get("AGENT_KIT_BIN"):
+            return
+        with tempfile.TemporaryDirectory() as temp:
+            home = pathlib.Path(temp) / "home"
+            bin_link = home / ".local" / "bin" / "agent-kit"
+            scripts_link = home / ".agents" / "agent-kit" / "scripts"
+            current_link = home / ".agents" / "agent-kit" / "current"
+            own_path = home / ".agents" / "agent-kit-ownership.json"
+
+            # 1. Install using Python v0.3.x (v1 manifest, checkout links, scripts link, owned bin link).
+            py_install = run_cli("install", "--apply", "--link-bin", "--home", str(home), baseline=True)
+            self.assertEqual(py_install.returncode, 0, py_install.stderr)
+            self.assertTrue(bin_link.is_symlink())
+            self.assertTrue(scripts_link.is_symlink())
+            self.assertEqual(json.loads(own_path.read_text(encoding="utf-8"))["version"], 1)
+            bin_target_before = os.readlink(bin_link)
+            scripts_target_before = os.readlink(scripts_link)
+
+            # 2. Go doctor flags v1 checkout-bound install as lacking a materialized release.
+            pre_doc = run_cli("doctor", "--home", str(home), baseline=False)
+            self.assertEqual(pre_doc.returncode, 0, pre_doc.stdout)
+            pre_checks = json.loads(pre_doc.stdout)["checks"]
+            self.assertTrue(
+                any(c["check"] == "materialized-release" and c["severity"] == "WARN" for c in pre_checks),
+                pre_checks,
+            )
+
+            # 3. Go install --apply migrates to materialized store, removes scripts + owned launcher, writes v2.
+            go_apply = run_cli("install", "--apply", "--home", str(home), baseline=False)
+            self.assertEqual(go_apply.returncode, 0, go_apply.stderr)
+            go_data = json.loads(go_apply.stdout)
+            self.assertTrue(go_data["timestamp"])
+            self.assertTrue(current_link.is_symlink())
+            self.assertFalse(scripts_link.exists() or scripts_link.is_symlink())
+            self.assertFalse(bin_link.exists() or bin_link.is_symlink())
+            migrated_own = json.loads(own_path.read_text(encoding="utf-8"))
+            self.assertEqual(migrated_own["version"], 2)
+            self.assertNotIn("repo_root", migrated_own)
+
+            post_doc = run_cli("doctor", "--home", str(home), baseline=False)
+            self.assertEqual(post_doc.returncode, 0, post_doc.stdout)
+            post_checks = json.loads(post_doc.stdout)["checks"]
+            self.assertTrue(
+                any(c["check"] == "materialized-release" and c["severity"] == "PASS" for c in post_checks),
+                post_checks,
+            )
+
+            # 4. Go rollback restores exact v1 Python installation, removes newly created release, and Python doctor passes again.
+            rb = run_cli("rollback", go_data["timestamp"], "--home", str(home), baseline=False)
+            self.assertEqual(rb.returncode, 0, rb.stderr)
+            self.assertEqual(os.readlink(bin_link), bin_target_before)
+            self.assertEqual(os.readlink(scripts_link), scripts_target_before)
+            self.assertFalse(current_link.exists() or current_link.is_symlink())
+            self.assertFalse((home / ".agents" / "agent-kit" / "releases").exists())
+            self.assertEqual(json.loads(own_path.read_text(encoding="utf-8"))["version"], 1)
+            py_doc = run_cli("doctor", "--home", str(home), baseline=True)
+            self.assertEqual(py_doc.returncode, 0, py_doc.stdout)
+            self.assertEqual(json.loads(py_doc.stdout)["status"], "ok")
 
     def test_session_extraction_writes_a_digest_and_matching_manifest(self):
         with tempfile.TemporaryDirectory() as temp:

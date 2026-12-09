@@ -3,11 +3,8 @@ package install
 import (
 	"errors"
 	"fmt"
-	"os"
-	"path/filepath"
 	"strings"
 	"unicode"
-	"unicode/utf8"
 
 	"github.com/curedbylethe/agent-kit/internal/pycompat"
 )
@@ -25,33 +22,6 @@ func pyIsSpace(r rune) bool {
 
 func pyTrimSpace(s string) string {
 	return strings.TrimFunc(s, pyIsSpace)
-}
-
-// AssembleRules reads rules/{core,style,tools}.md under repoRoot in order.
-func AssembleRules(repoRoot string) (string, error) {
-	var parts []string
-	for _, name := range ruleFileNames {
-		path := filepath.Join(repoRoot, "rules", name)
-		info, err := os.Stat(path)
-		if err != nil {
-			if errors.Is(err, os.ErrNotExist) {
-				continue
-			}
-			return "", err
-		}
-		if !info.Mode().IsRegular() {
-			continue
-		}
-		data, err := os.ReadFile(path)
-		if err != nil {
-			return "", err
-		}
-		if !utf8.Valid(data) {
-			return "", fmt.Errorf("invalid UTF-8 in rule file %s", path)
-		}
-		parts = append(parts, pyTrimSpace(string(data)))
-	}
-	return strings.Join(parts, "\n\n") + "\n", nil
 }
 
 // RenderManagedBlock wraps assembled rules in the agent-kit delimiters.
