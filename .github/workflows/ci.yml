@@ -78,7 +78,10 @@ jobs:
           AGENT_KIT_BIN="$RUNNER_TEMP/agent-kit" python3 -m unittest discover -s tests -p test_validators.py -v
           AGENT_KIT_BIN="$RUNNER_TEMP/agent-kit" python3 -m unittest discover -s tests -p test_one_way_door_guard.py -v
           AGENT_KIT_BIN="$RUNNER_TEMP/agent-kit" python3 -m unittest discover -s tests -p test_init_project.py -v
-          AGENT_KIT_BIN="$RUNNER_TEMP/agent-kit" PYTHONPATH=tests python3 -m unittest test_cli_parity.TestGoldenFixtures.test_init_cross_applies_proposals_on_same_checkout -v
+          AGENT_KIT_BIN="$RUNNER_TEMP/agent-kit" python3 -m unittest discover -s tests -p test_preservation.py -v
+          AGENT_KIT_BIN="$RUNNER_TEMP/agent-kit" python3 -m unittest discover -s tests -p test_cli_lifecycle.py -v
+          AGENT_KIT_BIN="$RUNNER_TEMP/agent-kit" python3 -m unittest discover -s tests -p test_installer.py -v
+          AGENT_KIT_BIN="$RUNNER_TEMP/agent-kit" PYTHONPATH=tests python3 -m unittest test_cli_parity.TestGoldenFixtures.test_init_cross_applies_proposals_on_same_checkout test_cli_parity.TestGoldenFixtures.test_installer_cross_runtime_rollback_review_token_and_newer_manifest -v
           "$RUNNER_TEMP/agent-kit" validate check-skills skills/
 
       - name: Cross-build the Go CLI
