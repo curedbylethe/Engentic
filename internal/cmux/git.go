@@ -41,23 +41,25 @@ func resolveAgainst(base, raw string) string {
 		}
 		p = filepath.Join(absBase, raw)
 	}
-	if resolved, err := filepath.EvalSymlinks(p); err == nil {
-		return resolved
-	}
-	if abs, err := filepath.Abs(p); err == nil {
-		return filepath.Clean(abs)
-	}
-	return filepath.Clean(p)
+	return resolvePath(p)
 }
 
 func resolvePath(p string) string {
-	if resolved, err := filepath.EvalSymlinks(p); err == nil {
+	abs, err := filepath.Abs(p)
+	if err != nil {
+		return filepath.Clean(p)
+	}
+	abs = filepath.Clean(abs)
+	if resolved, err := filepath.EvalSymlinks(abs); err == nil {
 		return resolved
 	}
-	if abs, err := filepath.Abs(p); err == nil {
-		return filepath.Clean(abs)
+	// Mirror pathlib resolve(strict=False): resolve the existing parent
+	// chain (e.g. the /var -> /private/var symlink) and rejoin the rest.
+	parent := filepath.Dir(abs)
+	if parent == abs {
+		return abs
 	}
-	return filepath.Clean(p)
+	return filepath.Join(resolvePath(parent), filepath.Base(abs))
 }
 
 func resolveGitDir(repo, flag string) (string, error) {
