@@ -73,7 +73,7 @@ the merge, not by a skill.
 
 ## 3. Plan key and plan directory
 
-Resolve repository identity with `scripts/validate-workflow.py resolve-plan`. The identity is the first-parent root commit, or the `Repo-ID` pin in the checkout's optional `## Identity` overlay section. The namespace is `<plan-root>/<name>-<root12>/`; lookup uses the root suffix, so moving or renaming a checkout preserves its plans. `--repo-root` selects a checkout and `--remote` optionally overrides origin.
+Resolve repository identity with `agent-kit validate resolve-plan`. The identity is the first-parent root commit, or the `Repo-ID` pin in the checkout's optional `## Identity` overlay section. The namespace is `<plan-root>/<name>-<root12>/`; lookup uses the root suffix, so moving or renaming a checkout preserves its plans. `--repo-root` selects a checkout and `--remote` optionally overrides origin.
 
 - Forge plans use `issue-<N>/`; issue-free plans use `<slug>/`.
 - Fast-lane notes use `FASTLANE/issue-<N>.md` or `FASTLANE/<slug>.md`.
@@ -184,7 +184,7 @@ Branch names and commit messages carry no issue reference of any kind. The
 pull request body carries `Closes #N` when the work resolves a forge issue.
 Quote what a reader needs; do not point at a local file.
 
-Before posting any body, lint it with `scripts/validate-workflow.py lint-upstream body.md` (or the grep fallback below) and resolve every hit:
+Before posting any body, lint it with `agent-kit validate lint-upstream body.md` (or the grep fallback below) and resolve every hit:
 
     grep -nE '(~/|/Users/|/home/|\.opencode|REVIEW-|STAGE-[0-9]|GAPS\.md|OPEN-QUESTIONS|\b[GQ]-[0-9]+\b|\b[A-Z][A-Z0-9]+-[0-9]{1,6}\b)' body.md
 
@@ -274,7 +274,7 @@ from sections 0 and 3.
 
 - For standalone research, resolve
   `<plan-root>/<name>-<root12>/RESEARCH/<kebab-slug>.md` with
-  `scripts/validate-workflow.py resolve-plan --lane research --slug <kebab-slug>`,
+  `agent-kit validate resolve-plan --lane research --slug <kebab-slug>`,
   even when an issue is already known. One report may feed several issues.
   Stop path resolution if the repository identity cannot be verified.
 - Research done while planning an issue stays in that plan's `RESEARCH.md`.
