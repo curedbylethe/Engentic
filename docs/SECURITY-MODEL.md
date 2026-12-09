@@ -30,9 +30,11 @@ Command-string and path-string pattern hooks can be bypassed by:
 
 Locally stored session transcripts (`.jsonl`, `.sqlite`, and agent logs) **leave the local machine** the moment a remotely hosted model reads them.
 
-1. **Mandatory offline pre-processing (structural stats by default):** `scripts/extract-session-signals.py` runs 100% locally and emits bounded structural counts (sanitized tool labels, integer exit codes, anonymous session counts) into git-ignored `evals/staging/` with `0600` permissions. Natural-language excerpts and redacted error summaries are omitted unless `--include-excerpts` is explicitly passed.
+The installed skills use `scripts/extract-session-signals.py`. The unreleased Go binary provides [`agent-kit session`](CLI.md#offline-session-sanitizer-session). Both implementations can verify approval manifests written by the other.
+
+1. **Mandatory offline pre-processing (structural stats by default):** The sanitizer runs locally and emits bounded structural counts (sanitized tool labels, integer exit codes, anonymous session counts) into git-ignored `evals/staging/` with `0600` permissions. Natural-language excerpts and redacted error summaries are omitted unless `--include-excerpts` is explicitly passed.
 2. **Redaction tests are NOT a disclosure guarantee:** Automated pattern matching cannot guarantee zero leakage of subtle proprietary or personal details.
-3. **Separate SHA-256-bound approval manifest:** Approval metadata lives in a minimal sidecar manifest (`<digest>.approval.json`), never inside the excerpt digest itself. Before any hosted model reads a staged digest (`skill-eval` or historical `design-taste` mode), the workflow must run `scripts/extract-session-signals.py check-approval <digest>` and stop on any missing, unapproved, revoked, or SHA-mismatched (`stale`) status without printing or reading digest contents.
+3. **Separate SHA-256-bound approval manifest:** Approval metadata lives in a minimal sidecar manifest (`<digest>.approval.json`), never inside the excerpt digest itself. Before any hosted model reads a staged digest (`skill-eval` or historical `design-taste` mode), the workflow must run the sanitizer's `check-approval <digest>` command and stop on any missing, unapproved, revoked, or SHA-mismatched (`stale`) status without printing or reading digest contents.
 
 ## 3. Project Discovery and Overlay Initialization
 

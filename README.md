@@ -40,6 +40,8 @@ Plan resolution uses the Git root commit, including in repositories without a fo
 | **Harness adapters & installer** | `install.sh`, `scripts/install.py`, `scripts/sync-adapters.py`, `adapters/` | Dry-run-by-default installer managing delimited rule blocks, skill symlinks, ownership tracking, private SHA-256 backups, and reverse-chronological rollback. | Reversible local file management; never silently edits MCP, plugin, or hook settings. |
 | **Defense-in-depth guardrails vs. security boundaries** | `hooks/`, `adapters/*/`, `docs/SECURITY-MODEL.md` | Optional `PreToolUse` / plugin hooks interrupting accidental irreversible commands. | **Ergonomic speedbump only.** Real enforcement lives in native harness deny rules, OS sandboxes, and GitHub branch protection. |
 
+The unreleased Go binary includes the offline [session sanitizer](docs/CLI.md#offline-session-sanitizer-session).
+
 ## Real-World Example (from `agent-kit` History)
 
 During hardening prior to `v0.1.0`, **PR #14** (`fix: harden config ownership, privacy gates, plan validation, evals, installer, and CI`) exercised this lifecycle end to end on `agent-kit` itself:
