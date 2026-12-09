@@ -90,7 +90,7 @@ is reported as unchecked.
 | **Claude Code** | Implemented (`~/.claude/CLAUDE.md`, `~/.claude/skills/`, `PreToolUse` hook snippet) | Verified (installer, sync, rollback, static audit, hook tests) | No v0.2.0 or v0.3.0 live run | Guardrail hooks are opt-in via `--with-hooks`. |
 | **Codex** | Implemented (`~/.codex/AGENTS.md`, `~/.agents/skills/`, `PreToolUse` `--decision deny` snippet) | Verified (installer, sync, rollback, static audit, hook tests) | One isolated v0.2.0 live run; preliminary v0.3.0 evaluation sessions on pre-release revisions, none on the release | Codex `PreToolUse` requires `--decision deny` (`docs/SECURITY-MODEL.md`). |
 | **OpenCode** | Implemented (`~/.config/opencode/AGENTS.md`, `~/.config/opencode/skills/`, TypeScript guard plugin) | Verified (installer, sync, rollback, JSONC audit tests) | No v0.2.0 or v0.3.0 live run | Does not load Claude/Codex `hooks.json`; uses TS plugin hook. |
-| **`cmux` orchestration** | Implemented (opt-in detached worktree review dispatch in `adapters/cmux/dispatch-review.py`) | Verified (mocked `cmux` CLI + real temp git worktree tests) | No v0.2.0 or v0.3.0 live run | Requires `cmux` CLI when invoked; not required for core workflows. |
+| **`cmux` orchestration** | Implemented (opt-in detached worktree review dispatch via `agent-kit review dispatch`, unreleased Go CLI only) | Verified (mocked `cmux` CLI + real temp git worktree tests) | No v0.2.0 or v0.3.0 live run | Requires `cmux` CLI when invoked; not required for core workflows. |
 | **Antigravity** | **Planned (not yet implemented)** | Not applicable | Not applicable | Native Antigravity discovery is intentionally deferred past `v0.1.0`. |
 
 ## Prerequisites
