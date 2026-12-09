@@ -10,6 +10,8 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+
+	"github.com/curedbylethe/agent-kit/internal/pycompat"
 )
 
 // citationPattern matches `owner/repo@<sha>:<path>#L<a>[-L<b>]` citations. A bare
@@ -47,11 +49,16 @@ func FindCitations(text string) []Citation {
 	var ordered []Citation
 	seen := map[string]bool{}
 	for _, match := range citationPattern.FindAllStringSubmatch(text, -1) {
+		path := match[citationPattern.SubexpIndex("path")]
+		// Go's \s is ASCII-only; Python ends the path at any Unicode space.
+		if idx := strings.IndexFunc(path, pycompat.PythonSpace); idx >= 0 {
+			path = path[:idx]
+		}
 		cite := Citation{
 			Repo: match[citationPattern.SubexpIndex("repo")],
 			SHA:  strings.ToLower(match[citationPattern.SubexpIndex("sha")]),
 			// Trailing sentence punctuation is not part of a path.
-			Path: strings.TrimRight(match[citationPattern.SubexpIndex("path")], ".,;:-"),
+			Path: strings.TrimRight(path, ".,;:-"),
 		}
 		if raw := match[citationPattern.SubexpIndex("start")]; raw != "" {
 			cite.Start = citationLine(raw)
@@ -184,11 +191,8 @@ func lineCount(data []byte) int {
 	if len(data) == 0 {
 		return 0
 	}
-	count := bytes.Count(data, []byte("\n"))
-	if data[len(data)-1] != '\n' {
-		count++
-	}
-	return count
+	lines, _ := pycompat.SplitLines(strings.ToValidUTF8(string(data), "\uFFFD"))
+	return len(lines)
 }
 
 func gitIn(repoRoot string, args ...string) error {
