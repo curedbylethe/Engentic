@@ -178,9 +178,10 @@ func runValidate(args []string, stdout, stderr io.Writer) int {
 	return 0
 }
 
-func parseCommandFlags(flags *flag.FlagSet, args []string, required int, contiguous bool) ([]string, error) {
+func parseCommandFlags(flags *flag.FlagSet, args []string, required int, sessionArgs bool) ([]string, error) {
 	// flag stops at the first positional. Separate options together with their values.
 	var options, positionals []string
+	var unknown string
 	var closedPositionals, splitPositionals bool
 	for len(args) > 0 {
 		arg := args[0]
@@ -198,14 +199,25 @@ func parseCommandFlags(flags *flag.FlagSet, args []string, required int, contigu
 			positionals = append(positionals, arg)
 			continue
 		}
-		closedPositionals = closedPositionals || (contiguous && len(positionals) > 0)
-		if arg != "-h" && !strings.HasPrefix(arg, "--") {
+		closedPositionals = closedPositionals || (sessionArgs && len(positionals) > 0)
+		shortHelp := arg == "-h" || (sessionArgs && strings.HasPrefix(arg, "-h"))
+		if !shortHelp && !strings.HasPrefix(arg, "--") {
+			if sessionArgs {
+				unknown = arg
+				continue
+			}
 			return nil, fmt.Errorf("unknown option %q", arg)
 		}
 		name, _, attached := strings.Cut(strings.TrimPrefix(strings.TrimPrefix(arg, "-"), "-"), "=")
-		if arg == "-h" || strings.HasPrefix(arg, "--") && name != "" && strings.HasPrefix("help", name) {
-			if attached {
+		if shortHelp || strings.HasPrefix(arg, "--") && name != "" && strings.HasPrefix("help", name) {
+			if strings.HasPrefix(arg, "-h=") || (!shortHelp && attached) {
 				return nil, errors.New("option --help does not take a value")
+			}
+			if sessionArgs {
+				// Argparse checks earlier option values before processing help.
+				if err := flags.Parse(options); err != nil {
+					return nil, err
+				}
 			}
 			return nil, flag.ErrHelp
 		}
@@ -224,6 +236,10 @@ func parseCommandFlags(flags *flag.FlagSet, args []string, required int, contigu
 				option = matches[0]
 				arg = "--" + option.Name + arg[len(name)+2:]
 			}
+		}
+		if option == nil && sessionArgs {
+			unknown = arg
+			continue
 		}
 		options = append(options, arg)
 		if option == nil {
@@ -244,7 +260,13 @@ func parseCommandFlags(flags *flag.FlagSet, args []string, required int, contigu
 	if splitPositionals {
 		return nil, errors.New("input paths must form one group")
 	}
-	return positionals, flags.Parse(options)
+	if err := flags.Parse(options); err != nil {
+		return nil, err
+	}
+	if unknown != "" {
+		return nil, fmt.Errorf("unknown option %q", unknown)
+	}
+	return positionals, nil
 }
 
 func commandOptionToken(flags *flag.FlagSet, arg string) bool {

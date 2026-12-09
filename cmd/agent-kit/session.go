@@ -32,7 +32,12 @@ func parseSessionCount(value string) (int, error) {
 	if !sessionCountPattern.MatchString(decimal) {
 		return 0, errors.New("expected a decimal integer")
 	}
-	count, err := strconv.ParseInt(strings.ReplaceAll(decimal, "_", ""), 10, strconv.IntSize)
+	decimal = strings.ReplaceAll(decimal, "_", "")
+	// Python 3.11 and later cap decimal conversions at 4300 digits by default.
+	if len(strings.TrimLeft(decimal, "+-")) > 4300 {
+		return 0, errors.New("decimal integer exceeds 4300 digits")
+	}
+	count, err := strconv.ParseInt(decimal, 10, strconv.IntSize)
 	// Larger magnitudes cannot change which excerpts fit in memory.
 	if errors.Is(err, strconv.ErrRange) {
 		err = nil
@@ -47,7 +52,11 @@ func runSession(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintln(stderr, usage)
 		return 2
 	}
-	if args[0] == "-h" || args[0] == "--help" {
+	if strings.HasPrefix(args[0], "-h") || args[0] == "--help" {
+		if strings.HasPrefix(args[0], "-h=") {
+			fmt.Fprintln(stderr, "agent-kit session: option -h does not take a value")
+			return 2
+		}
 		fmt.Fprintln(stdout, usage)
 		return 0
 	}
@@ -94,7 +103,7 @@ func runSession(args []string, stdout, stderr io.Writer) int {
 		}
 	}
 
-	positionals, err := parseCommandFlags(flags, args, 1, command == "extract")
+	positionals, err := parseCommandFlags(flags, args, 1, true)
 	if errors.Is(err, flag.ErrHelp) {
 		fmt.Fprintf(stdout, "Usage: agent-kit session %s [options] %s\n", command, positionalUsage)
 		flags.SetOutput(stdout)
