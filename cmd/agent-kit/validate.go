@@ -15,7 +15,7 @@ import (
 	"github.com/curedbylethe/agent-kit/internal/workflow"
 )
 
-var validateCommands = []string{"lint-upstream", "check-plan", "check-skills", "validate-artifact", "resolve-plan", "migrate-plans"}
+var validateCommands = []string{"lint-upstream", "check-plan", "check-skills", "validate-artifact", "resolve-plan", "migrate-plans", "verify-citations"}
 var artifactKinds = []string{"handoff", "decisions", "aporia-proposal", "eval-fixture"}
 var validateLanes = []string{"plan", "fastlane", "research"}
 var negativeArgument = regexp.MustCompile(`^-(?:\p{Nd}+|\p{Nd}*\.\p{Nd}+)$`)
@@ -36,14 +36,17 @@ func runValidate(args []string, stdout, stderr io.Writer) int {
 	flags.Usage = func() {}
 	var repoRoot, planRoot, remote, issue, branch, slug, lane string
 	var apply, newIdentity, noLegacy bool
+	var checkoutList stringList
 
 	positionalUsage := map[string]string{
 		"lint-upstream": "<file>", "check-plan": "<plan-dir>", "check-skills": "<skills-dir>",
-		"validate-artifact": "<kind> <json-file>",
+		"validate-artifact": "<kind> <json-file>", "verify-citations": "<report>",
 	}
 	switch command {
 	case "check-plan":
 		flags.StringVar(&repoRoot, "repo-root", "", "checkout directory used to resolve plan paths")
+	case "verify-citations":
+		flags.Var(&checkoutList, "checkout", "local checkout of a cited repository as OWNER/REPO=PATH; repeat per repository")
 	case "resolve-plan", "migrate-plans":
 		flags.StringVar(&repoRoot, "repo-root", ".", "checkout directory")
 		flags.StringVar(&planRoot, "plan-root", "", "override the plan root")
@@ -122,6 +125,13 @@ func runValidate(args []string, stdout, stderr io.Writer) int {
 			return validateError(stderr, err)
 		}
 		diagnostics = workflow.ValidateArtifact(positionals[0], data)
+	case "verify-citations":
+		checkouts, err := workflow.ParseCheckouts(checkoutList)
+		if err != nil {
+			fmt.Fprintf(stderr, "agent-kit validate %s: %v\n", command, err)
+			return 2
+		}
+		return workflow.VerifyCitations(positionals[0], checkouts, stdout, stderr)
 	case "resolve-plan", "migrate-plans":
 		if !present["plan-root"] {
 			planRoot, err = workflow.DefaultPlanRoot()
@@ -308,4 +318,14 @@ func readValidatorText(path string) (string, error) {
 func validateError(stderr io.Writer, err error) int {
 	fmt.Fprintln(stderr, "ERROR:", err)
 	return 1
+}
+
+// stringList collects a repeatable option, such as --checkout.
+type stringList []string
+
+func (values *stringList) String() string { return strings.Join(*values, ",") }
+
+func (values *stringList) Set(value string) error {
+	*values = append(*values, value)
+	return nil
 }
