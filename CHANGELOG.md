@@ -13,6 +13,7 @@
 - Run all six workflow validator commands directly in the unreleased Go CLI. Plan resolution retains existing namespaces, and migration previews by default and refuses to replace an existing target.
 - Run opt-in independent review dispatch as `agent-kit review dispatch` in the unreleased Go CLI. Dry run resolves the full SHA and branch context without creating anything, `--execute` creates, registers, and verifies a pinned clean detached worktree before running `cmux`, and cleanup removes only registered clean worktrees (never user-owned or dirty ones).
 - Publish prebuilt `agent-kit` archives for darwin/linux on amd64/arm64 with `checksums.txt` and artifact attestations on every `v*` tag, and verify the published assets with an installer-lifecycle smoke test; see the prebuilt-release instructions in `docs/GETTING-STARTED.md`.
+- Publish a source-building Homebrew formula in `curedbylethe/homebrew-tap` (`brew install curedbylethe/tap/agent-kit`) with `brew test-bot` CI and bottle publishing; the release workflow bumps the formula to each new tag tarball when the `TAP_TOKEN` secret is set.
 
 ### Changed
 

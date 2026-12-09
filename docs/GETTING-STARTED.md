@@ -32,6 +32,19 @@ agent-kit doctor
 This changes only the current shell. For a persistent launcher, see
 [PATH setup](CLI.md#path-setup).
 
+## Install with Homebrew
+
+```sh
+brew install curedbylethe/tap/agent-kit
+agent-kit install --apply
+agent-kit doctor
+```
+
+The formula builds `agent-kit` from the release source tarball. It installs
+no files outside the Homebrew prefix. Run `agent-kit install --apply` yourself
+to install the managed rules and skills, then run `agent-kit doctor` to check
+the installation.
+
 ## Install from a prebuilt release (v0.4.0 and later)
 
 Tagged releases publish `agent-kit_<version>_<os>_<arch>.tar.gz` archives for
