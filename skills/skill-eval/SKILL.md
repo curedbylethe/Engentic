@@ -22,14 +22,14 @@ Adapted from Copybook's skill backtest, session mod-ideas, and `IMPOSSIBLE.md` t
 ## Mandatory Privacy Gate
 
 1. **Never read raw local session transcripts** (`~/.claude/projects/*.jsonl`, `~/.codex/*.sqlite`, `~/.codex/history.jsonl`, OpenCode logs) directly inside a remotely hosted model turn.
-2. **Offline extraction first (structural stats by default):** Require the user to run `scripts/extract-session-signals.py extract <logs...> -o evals/staging/<name>.json` offline. Default output contains bounded structural counts only (no natural-language excerpts or raw error summaries); excerpts require explicit `--include-excerpts`.
-3. **Verify separate approval manifest BEFORE reading the digest:** Run `python3 scripts/extract-session-signals.py check-approval evals/staging/<name>.json` first. This verifies the separate `<name>.json.approval.json` manifest against the exact SHA-256 of the reviewed bytes without printing digest contents.
-4. **Stop on any unapproved, missing, revoked, or stale status:** Passing automated redaction tests is **not** a disclosure guarantee. If `check-approval` exits non-zero, **do not read the digest**; stop and ask the user to manually inspect it and run `python3 scripts/extract-session-signals.py approve evals/staging/<name>.json` (or use an offline local model).
+2. **Offline extraction first (structural stats by default):** Require the user to run `agent-kit session extract <logs...> -o evals/staging/<name>.json` offline. Default output contains bounded structural counts only (no natural-language excerpts or raw error summaries); excerpts require explicit `--include-excerpts`.
+3. **Verify separate approval manifest BEFORE reading the digest:** Run `agent-kit session check-approval evals/staging/<name>.json` first. This verifies the separate `<name>.json.approval.json` manifest against the exact SHA-256 of the reviewed bytes without printing digest contents.
+4. **Stop on any unapproved, missing, revoked, or stale status:** Passing automated redaction tests is **not** a disclosure guarantee. If `check-approval` exits non-zero, **do not read the digest**; stop and ask the user to manually inspect it and run `agent-kit session approve evals/staging/<name>.json` (or use an offline local model).
 
 ## Workflow
 
 1. **Collect approved evidence:** Read the target skill or rule file, the user-approved sanitized digest, recent `git log --since=30.days --format=%s | grep '^Revert "'` subjects, and `evals/impossible.md`.
-2. **Require recurrence (`>= 2` sessions):** Use the anonymous per-session attribution (`skill_invocations.<skill>.sessions`, `recurring_skills`, `recurring_tool_errors`, and `session_id` fields emitted by `scripts/extract-session-signals.py`) to separate stable multi-session recurrence from repeated mentions inside a single session. Never propose rewriting a rule over a single-session anomaly.
+2. **Require recurrence (`>= 2` sessions):** Use the anonymous per-session attribution (`skill_invocations.<skill>.sessions`, `recurring_skills`, `recurring_tool_errors`, and `session_id` fields emitted by `agent-kit session extract`) to separate stable multi-session recurrence from repeated mentions inside a single session. Never propose rewriting a rule over a single-session anomaly.
 3. **Classify recommendations (dry-run only):**
    - `keep` — rule actively prevents observed failures.
    - `modify` — rule causes repeated friction, skipped steps, or ambiguity (include minimal proposed diff).

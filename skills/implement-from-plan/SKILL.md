@@ -27,7 +27,7 @@ Upstream artifacts — branch names, commit messages, and pull request titles an
 
 ## Step 0 — Orientation
 
-Resolve the plan: the reference given (`WORKFLOW.md` sections 1 and 3, `scripts/validate-workflow.py resolve-plan --issue "<ref>"`); else the canonical or matching legacy plan whose `BRANCH` file names the current branch and whose `Repo-ID` matches the resolver; else the conversation. Zero or several candidates: list and ask. If the plan directory does not exist, stop and tell the user to run `/plan-from-issue` first.
+Resolve the plan: the reference given (`WORKFLOW.md` sections 1 and 3, `agent-kit validate resolve-plan --issue "<ref>"`); else the canonical or matching legacy plan whose `BRANCH` file names the current branch and whose `Repo-ID` matches the resolver; else the conversation. Zero or several candidates: list and ask. If the plan directory does not exist, stop and tell the user to run `/plan-from-issue` first.
 
 Then do the orientation in `WORKFLOW.md` section 5, and read the plan directory's `README.md`, and `GAPS.md` and `OPEN-QUESTIONS.md` when present; a README `Gaps: none` or `Open questions: none` line applies only while that file is absent, and a file that exists always counts (`PLAN-FORMAT.md`). For forge issue references, `matches_remote` must not be `false`, and the plan `Repo-ID` must match `identity.repo_id`; if either mismatches, stop and ask before modifying code.
 

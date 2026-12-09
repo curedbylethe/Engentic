@@ -21,7 +21,7 @@ consume. The description may be a bug report, a feature idea, a frustration, a
 polish note, or a reference to existing content. Each issue has a symptom, a
 reason, a user story, a priority, and the right labels.
 
-The shared contract is `WORKFLOW.md` (in `agent-kit/contracts/` or `<plan-root>/WORKFLOW.md`, resolved per section 0): plan root, canonical repository plan paths (`WORKFLOW.md` section 3), issue references, the forge adapter, the overlay, upstream hygiene (`scripts/validate-workflow.py lint-upstream`). Follow it; do not restate it. New issues always go to the forge. Linear is not used for filing.
+The shared contract is `WORKFLOW.md` (in `agent-kit/contracts/` or `<plan-root>/WORKFLOW.md`, resolved per section 0): plan root, canonical repository plan paths (`WORKFLOW.md` section 3), issue references, the forge adapter, the overlay, upstream hygiene (`agent-kit validate lint-upstream`). Follow it; do not restate it. New issues always go to the forge. Linear is not used for filing.
 
 The point of this skill is the **reason**, not the restatement. A user who
 says "the cursor jumps when I scroll up" has described a symptom. The reason

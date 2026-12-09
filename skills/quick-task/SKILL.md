@@ -33,7 +33,7 @@ The shared contract is `WORKFLOW.md` (plan-root resolution, issue references, pl
 
 Do the orientation in `WORKFLOW.md` section 5: the rules file, `README.md`, the overlay, and the gate. The rules file is the real gate in a repository: it names the verification commands, the dependency discipline, the toolchain, and usually a rule that a change is not finished until the documents it made wrong agree with it. Read the testing documentation for what CI actually runs, and the architecture documentation only when the task crosses a module boundary. Read decision records, budgets, known-gaps and design documents only when the task touches them.
 
-Resolve the canonical plan and fast-lane paths for the current repository via `WORKFLOW.md` sections 0 and 3 (`scripts/validate-workflow.py resolve-plan`).
+Resolve the canonical plan and fast-lane paths for the current repository via `WORKFLOW.md` sections 0 and 3 (`agent-kit validate resolve-plan`).
 
 If a plan directory exists for the issue (canonical `<plan-root>/<name>-<root12>/issue-<N>/`, matching legacy flat plan, or `PR-<LINEAR-KEY>/`), stop: it already has a full plan or a finished attempt. Use `/implement-from-plan` instead.
 
@@ -45,7 +45,7 @@ If the fast-lane scope note already exists for this task, read it, run the Step 
 - **Linear key** (legacy, `CUR-231`) — read it through the Linear tools. Record the same things.
 - **Free text** — use the user's words as given. Ask only if the goal is genuinely ambiguous. Otherwise state your reading in the scope note and proceed.
 
-Resolve the scope-note path via `WORKFLOW.md` section 3 (`scripts/validate-workflow.py resolve-plan --lane fastlane`): `issue-<N>.md` for a forge issue, `<kebab-slug>.md` for free text under `<plan-root>/<name>-<root12>/FASTLANE/`, or `<LINEAR-KEY>.md` for legacy Linear. Stop if `matches_remote` is `false`. When resuming, compare `Repo-ID` with `identity.repo_id`.
+Resolve the scope-note path via `WORKFLOW.md` section 3 (`agent-kit validate resolve-plan --lane fastlane`): `issue-<N>.md` for a forge issue, `<kebab-slug>.md` for free text under `<plan-root>/<name>-<root12>/FASTLANE/`, or `<LINEAR-KEY>.md` for legacy Linear. Stop if `matches_remote` is `false`. When resuming, compare `Repo-ID` with `identity.repo_id`.
 
 For a forge issue, search the open pull requests that reference it through the adapter (`WORKFLOW.md` section 2), and read their titles and bodies for the issue reference. Report every match and stop to ask before planning, editing, or branching. Free-text and legacy Linear tasks skip this check.
 
