@@ -54,12 +54,12 @@ During hardening prior to `v0.1.0`, **PR #14** (`fix: harden config ownership, p
 2. **Independent review and remediation commits (historical, rewritten `main`):**
    - Review findings uncovered partial-uninstall ownership edge cases, detached worktree review resolution, and out-of-order rollback risks, which were fixed in follow-up commits ([`3918a95`](https://github.com/curedbylethe/agent-kit/commit/3918a95), [`7877d4b`](https://github.com/curedbylethe/agent-kit/commit/7877d4b), [`bace521`](https://github.com/curedbylethe/agent-kit/commit/bace521), [`bf8640f`](https://github.com/curedbylethe/agent-kit/commit/bf8640f)) before human merge.
 
-Fast loop for local iteration. The complete gate, including the isolated-HOME installer smoke test, is in [`CONTRIBUTING.md`](CONTRIBUTING.md#verification-gate):
+Fast loop for local iteration. The complete gate, including the isolated-HOME installer smoke test, is in [`CONTRIBUTING.md`](CONTRIBUTING.md#verification-gate); it needs `agent-kit` on `PATH` for the metadata check (see [CLI parity](CONTRIBUTING.md#cli-parity)):
 
 ```sh
 set -e
 python3 -m unittest discover -s tests -v
-python3 scripts/validate-workflow.py check-skills skills/
+agent-kit validate check-skills skills/
 python3 evals/runner.py --all --verify-fixtures
 ```
 
@@ -68,7 +68,7 @@ See the [CLI parity checks](CONTRIBUTING.md#cli-parity) to run tests against the
 The Go binary runs `agent-kit init`, `validate`, `hook one-way-door`, `install`, `uninstall`, `rollback`, `doctor`, `audit`, and `audit env` directly. `agent-kit install --apply` in the Go binary materializes embedded assets into an immutable store under `~/.agents/agent-kit/releases/<version>-<digest12>/` selected by a `current` symlink, migrates v0.3.x Python installations to manifest version 2 (removing owned `scripts` and verified owned `$HOME/.local/bin/agent-kit` launcher links with rollback), and removes the store on `uninstall`. `agent-kit doctor` reports stale materialized releases, stale or hand-edited managed rule blocks, stale skill sets, `PATH` shadowing, and hook commands pointing outside `$HOME/.agents/agent-kit/hooks/`. Current installations use the Python CLI.
 
 Plan validation can also resolve the repository paths a plan's stage files cite:
-`python3 scripts/validate-workflow.py check-plan <plan-dir> --repo-root .` is
+`agent-kit validate check-plan <plan-dir> --repo-root .` is
 opt-in and exits non-zero on an unresolved path. See the
 [Plan Format](contracts/PLAN-FORMAT.md#repository-path-check).
 
@@ -168,7 +168,7 @@ migration, use the backup timestamp with `--rollback` to recover.
 Inspect local harness configuration with the read-only Python audit:
 
 ```sh
-python3 scripts/audit-harness.py
+agent-kit audit
 ```
 
 The unreleased Go binary also runs [both read-only audit commands](docs/CLI.md#read-only-audits-audit).
