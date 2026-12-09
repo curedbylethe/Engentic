@@ -106,8 +106,7 @@ func runSession(args []string, stdout, stderr io.Writer) int {
 	positionals, err := parseCommandFlags(flags, args, 1, true)
 	if errors.Is(err, flag.ErrHelp) {
 		fmt.Fprintf(stdout, "Usage: agent-kit session %s [options] %s\n", command, positionalUsage)
-		flags.SetOutput(stdout)
-		flags.PrintDefaults()
+		printFlagDefaults(stdout, flags)
 		return 0
 	}
 	if err == nil {
