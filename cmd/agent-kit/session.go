@@ -6,12 +6,39 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
+	"unicode"
 
 	"github.com/curedbylethe/agent-kit/internal/session"
 )
+
+var sessionCountPattern = regexp.MustCompile(`^[+-]?[0-9](?:_?[0-9])*$`)
+
+func parseSessionCount(value string) (int, error) {
+	decimal := strings.Map(func(r rune) rune {
+		if r < unicode.MaxASCII || !unicode.IsDigit(r) {
+			return r
+		}
+		// Unicode decimal digits occur in consecutive sets of ten.
+		first := r
+		for unicode.IsDigit(first - 1) {
+			first--
+		}
+		return '0' + (r-first)%10
+	}, strings.TrimSpace(value))
+	if !sessionCountPattern.MatchString(decimal) {
+		return 0, errors.New("expected a decimal integer")
+	}
+	count, err := strconv.ParseInt(strings.ReplaceAll(decimal, "_", ""), 10, strconv.IntSize)
+	// Larger magnitudes cannot change which excerpts fit in memory.
+	if errors.Is(err, strconv.ErrRange) {
+		err = nil
+	}
+	return int(count), err
+}
 
 func runSession(args []string, stdout, stderr io.Writer) int {
 	subcommands := []string{"extract", "approve", "revoke", "check-approval"}
@@ -46,7 +73,7 @@ func runSession(args []string, stdout, stderr io.Writer) int {
 		flags.BoolVar(&excerpts, "include-excerpts", false, "include redacted excerpts")
 		flags.BoolVar(&outside, "allow-outside-staging", false, "permit output outside evals/staging")
 		flags.Func("max-snippets", "maximum excerpts of each kind (default 40)", func(value string) error {
-			limit, err := strconv.Atoi(value)
+			limit, err := parseSessionCount(value)
 			if err == nil {
 				maxSnippets = limit
 			}
@@ -67,7 +94,7 @@ func runSession(args []string, stdout, stderr io.Writer) int {
 		}
 	}
 
-	positionals, err := parseCommandFlags(flags, args, 1)
+	positionals, err := parseCommandFlags(flags, args, 1, command == "extract")
 	if errors.Is(err, flag.ErrHelp) {
 		fmt.Fprintf(stdout, "Usage: agent-kit session %s [options] %s\n", command, positionalUsage)
 		flags.SetOutput(stdout)

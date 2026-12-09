@@ -31,7 +31,7 @@ var redactions = []redaction{
 	{regexp.MustCompile(`(?i)([A-Z0-9_İı]*(?:KEY|TOKEN|SECRET|PASSWORD|PASSWD|AUTH)[A-Z0-9_İı]*["']?` + space + `*[=:]` + space + `*["']?)([^` + nonSpace + `"',;}{]{6,})(["']?)`), "${1}<REDACTED_SECRET>${3}", true, false, false, false},
 	{regexp.MustCompile("```[\\s\\S]*?```"), "<REDACTED_CODE_BLOCK>", false, false, false, false},
 	{regexp.MustCompile("/(?:Users|home)/[A-Za-z0-9._-]+(?:/[^" + nonSpace + "\"'`,;)]*)?"), "<REDACTED_HOME_PATH>", false, false, false, false},
-	{regexp.MustCompile("(?:git@[A-Za-z0-9._-]+:|https?://[A-Za-z0-9._-]+/)[^" + nonSpace + "\"'`,;)]+\\.git"), "<REDACTED_REPO_URL>", false, true, true, false},
+	{regexp.MustCompile("(?:git@[A-Za-z0-9._-]+:|https?://[A-Za-z0-9._-]+/)[^" + nonSpace + "\"'`,;)]+\\.git(\\W|\\z)"), "<REDACTED_REPO_URL>${1}", false, false, false, false},
 	{regexp.MustCompile(`https?://(?:github\.com|gitlab\.com)/[A-Za-z0-9._-]+/[A-Za-z0-9._-]+`), "<REDACTED_REPO_URL>", false, false, false, false},
 	{regexp.MustCompile(`[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}`), "<REDACTED_EMAIL>", true, true, true, true},
 	{regexp.MustCompile(`(?:\p{Nd}{1,3}\.){3}\p{Nd}{1,3}`), "<REDACTED_IP>", true, true, false, false},
@@ -51,6 +51,19 @@ func wordBoundary(text string, offset int) bool {
 	return isWord(before) != isWord(after)
 }
 
+// A non-ASCII neighbor can change word category between Unicode versions.
+// Treat that edge as a boundary so an older Python match stays protected.
+func redactionBoundary(text string, offset int, leading bool) bool {
+	before, _ := utf8.DecodeLastRuneInString(text[:offset])
+	after, _ := utf8.DecodeRuneInString(text[offset:])
+	neighbor := after
+	if leading {
+		neighbor = before
+	}
+	leftWord, rightWord := isWord(before), isWord(after)
+	return leftWord != rightWord || (leftWord && neighbor >= utf8.RuneSelf)
+}
+
 func (rule redaction) replace(text string) string {
 	if !rule.start && !rule.end {
 		return rule.pattern.ReplaceAllString(text, rule.replacement)
@@ -63,24 +76,24 @@ func (rule redaction) replace(text string) string {
 			break
 		}
 		start, end := offset+match[0], offset+match[1]
-		if rule.start && !wordBoundary(text, start) {
-			// A `\b` match cannot start before the next word boundary.
+		if rule.start && !redactionBoundary(text, start, true) {
+			// Skip positions that cannot start a bounded match.
 			offset = start
 			for {
 				_, size := utf8.DecodeRuneInString(text[offset:])
 				offset += size
-				if offset == len(text) || wordBoundary(text, offset) {
+				if offset == len(text) || redactionBoundary(text, offset, true) {
 					break
 				}
 			}
 			continue
 		}
-		if rule.end && !wordBoundary(text, end) && rule.backtrack {
+		if rule.end && !redactionBoundary(text, end, false) && rule.backtrack {
 			// Limit the next search to the longest remaining viable endpoint.
 			for limit := end; limit > start; {
 				_, size := utf8.DecodeLastRuneInString(text[:limit])
 				limit -= size
-				if !wordBoundary(text, limit) {
+				if !redactionBoundary(text, limit, false) {
 					continue
 				}
 				shorter := rule.pattern.FindStringSubmatchIndex(text[offset:limit])
@@ -88,7 +101,7 @@ func (rule redaction) replace(text string) string {
 					break
 				}
 				match, end = shorter, offset+shorter[1]
-				if wordBoundary(text, end) {
+				if redactionBoundary(text, end, false) {
 					break
 				}
 				limit = end
@@ -97,7 +110,7 @@ func (rule redaction) replace(text string) string {
 
 		// The assignment rule's second group is the value. Preserve prior markers.
 		alreadyRedacted := len(match) > 4 && strings.HasPrefix(text[offset+match[4]:offset+match[5]], "<REDACTED_")
-		if (rule.end && !wordBoundary(text, end)) || alreadyRedacted {
+		if (rule.end && !redactionBoundary(text, end, false)) || alreadyRedacted {
 			if rule.skipOnInvalidEnd {
 				offset = start + strings.IndexByte(text[start:end], '@') + 1
 				continue

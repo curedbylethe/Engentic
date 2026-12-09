@@ -69,7 +69,7 @@ func TestCheckPlanFlags(t *testing.T) {
 		flags := flag.NewFlagSet("check-plan", flag.ContinueOnError)
 		flags.SetOutput(io.Discard)
 		root := flags.String("repo-root", "", "")
-		dirs, err := parseCommandFlags(flags, test.args, 1)
+		dirs, err := parseCommandFlags(flags, test.args, 1, false)
 		if err != nil || len(dirs) != 1 || dirs[0] != test.dir || *root != test.root {
 			t.Errorf("parseCommandFlags(%q) = %q, %q, %v; want %q, %q, nil", test.args, dirs, *root, err, test.dir, test.root)
 		}

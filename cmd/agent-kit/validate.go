@@ -61,7 +61,7 @@ func runValidate(args []string, stdout, stderr io.Writer) int {
 	}
 
 	required := len(strings.Fields(positionalUsage[command]))
-	positionals, err := parseCommandFlags(flags, args[1:], required)
+	positionals, err := parseCommandFlags(flags, args[1:], required, false)
 	if errors.Is(err, flag.ErrHelp) {
 		fmt.Fprintf(stdout, "Usage: agent-kit validate %s [options] %s\n", command, positionalUsage[command])
 		flags.SetOutput(stdout)
@@ -178,9 +178,10 @@ func runValidate(args []string, stdout, stderr io.Writer) int {
 	return 0
 }
 
-func parseCommandFlags(flags *flag.FlagSet, args []string, required int) ([]string, error) {
+func parseCommandFlags(flags *flag.FlagSet, args []string, required int, contiguous bool) ([]string, error) {
 	// flag stops at the first positional. Separate options together with their values.
 	var options, positionals []string
+	var closedPositionals, splitPositionals bool
 	for len(args) > 0 {
 		arg := args[0]
 		args = args[1:]
@@ -188,13 +189,16 @@ func parseCommandFlags(flags *flag.FlagSet, args []string, required int) ([]stri
 			if required == 0 {
 				return nil, errors.New("unexpected argument --")
 			}
+			splitPositionals = splitPositionals || (closedPositionals && len(args) > 0)
 			positionals = append(positionals, args...)
 			break
 		}
 		if !commandOptionToken(flags, arg) {
+			splitPositionals = splitPositionals || closedPositionals
 			positionals = append(positionals, arg)
 			continue
 		}
+		closedPositionals = closedPositionals || (contiguous && len(positionals) > 0)
 		if arg != "-h" && !strings.HasPrefix(arg, "--") {
 			return nil, fmt.Errorf("unknown option %q", arg)
 		}
@@ -236,6 +240,9 @@ func parseCommandFlags(flags *flag.FlagSet, args []string, required int) ([]stri
 			options = append(options, args[0])
 			args = args[1:]
 		}
+	}
+	if splitPositionals {
+		return nil, errors.New("input paths must form one group")
 	}
 	return positionals, flags.Parse(options)
 }

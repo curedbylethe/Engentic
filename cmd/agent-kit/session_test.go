@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -127,4 +128,14 @@ func TestSessionPythonManifestInterop(t *testing.T) {
 	pythonCommand("extract", input, "--output", pythonDigest, "--allow-outside-staging")
 	sessionCommand(t, 0, "approve", pythonDigest)
 	pythonCommand("check-approval", pythonDigest)
+}
+
+func TestSessionExtractArgparseCompatibility(t *testing.T) {
+	t.Chdir(t.TempDir())
+	args := []string{"extract", "input.jsonl", "--allow-outside-staging", "-o", "out.json"}
+	for _, value := range []string{"1_0", "٤٠", "9223372036854775808"} {
+		sessionCommand(t, 0, append(slices.Clone(args), "--max-snippets", value)...)
+	}
+	sessionCommand(t, 2, append(slices.Clone(args), "second.jsonl")...)
+	sessionCommand(t, 2, append(slices.Clone(args), "--max-snippets", "1__0")...)
 }
