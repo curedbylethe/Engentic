@@ -72,11 +72,13 @@ jobs:
           go vet ./...
           go test -race ./...
 
-      - name: Check native validator and guard parity and skill frontmatter
+      - name: Check native CLI parity and skill frontmatter
         run: |
           go build -o "$RUNNER_TEMP/agent-kit" ./cmd/agent-kit
           AGENT_KIT_BIN="$RUNNER_TEMP/agent-kit" python3 -m unittest discover -s tests -p test_validators.py -v
           AGENT_KIT_BIN="$RUNNER_TEMP/agent-kit" python3 -m unittest discover -s tests -p test_one_way_door_guard.py -v
+          AGENT_KIT_BIN="$RUNNER_TEMP/agent-kit" python3 -m unittest discover -s tests -p test_init_project.py -v
+          AGENT_KIT_BIN="$RUNNER_TEMP/agent-kit" PYTHONPATH=tests python3 -m unittest test_cli_parity.TestGoldenFixtures.test_init_cross_applies_proposals_on_same_checkout -v
           "$RUNNER_TEMP/agent-kit" validate check-skills skills/
 
       - name: Cross-build the Go CLI

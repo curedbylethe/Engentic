@@ -17,3 +17,7 @@ LICENSES/ and file-level provenance in docs/LICENSES-AND-ATTRIBUTION.md):
 2. emilkowalski/skills (learn-taste)
    - Design-taste workflow pattern adapted under the MIT License
      (LICENSES/MIT-Emil-Kowalski.txt), Copyright (c) 2026 Emil Kowalski.
+
+3. BurntSushi/toml (linked Go dependency)
+   - TOML decoding under the MIT License (LICENSES/MIT-TOML.txt),
+     Copyright (c) 2013 TOML authors.

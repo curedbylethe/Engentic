@@ -46,6 +46,9 @@ func run(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintf(stderr, "agent-kit: unknown command %q\n", command)
 		return 2
 	}
+	if command == "init" {
+		return runInit(flags.Args()[1:], stdout, stderr)
+	}
 	if command == "validate" {
 		return runValidate(flags.Args()[1:], stdout, stderr)
 	}
