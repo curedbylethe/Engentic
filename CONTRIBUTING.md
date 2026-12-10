@@ -57,16 +57,18 @@ sh scripts/verify-release-binary.sh "$TMP_BIN/agent-kit" "$(cat VERSION)"
 
 The Python `unittest` suite automatically builds a temporary `./cmd/agent-kit` binary if `AGENT_KIT_BIN` is unset. The installer and release-binary smoke tests run the full lifecycle in an isolated temporary `HOME` and never touch your real configuration. CI runs the same steps on Linux and macOS (`.github/workflows/ci.yml`).
 
-For release cross-builds, build `darwin/amd64`, `darwin/arm64`, `linux/amd64`, and `linux/arm64` with `CGO_ENABLED=0`:
+For release cross-builds, build `darwin/amd64`, `darwin/arm64`, `linux/amd64`, `linux/arm64`, `windows/amd64`, and `windows/arm64` with `CGO_ENABLED=0`:
 
 ```sh
 GO_BUILD_DIR="$(mktemp -d)"
 trap 'rm -rf "$GO_BUILD_DIR"' EXIT
-for target_os in darwin linux; do
+for target_os in darwin linux windows; do
   for target_arch in amd64 arm64; do
+    ext=""
+    if [ "$target_os" = windows ]; then ext=".exe"; fi
     CGO_ENABLED=0 GOOS="$target_os" GOARCH="$target_arch" go build -trimpath \
       -ldflags="-s -w" \
-      -o "$GO_BUILD_DIR/agent-kit-$target_os-$target_arch" ./cmd/agent-kit
+      -o "$GO_BUILD_DIR/agent-kit-$target_os-$target_arch$ext" ./cmd/agent-kit
   done
 done
 ```

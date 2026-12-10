@@ -67,9 +67,55 @@ jobs:
         env:
           CGO_ENABLED: '0'
         run: |
-          for os in darwin linux; do
+          for os in darwin linux windows; do
             for arch in amd64 arm64; do
+              ext=""
+              if [ "$os" = windows ]; then ext=".exe"; fi
               GOOS="$os" GOARCH="$arch" go build -trimpath \
-                -o "$RUNNER_TEMP/agent-kit-$os-$arch" ./cmd/agent-kit
+                -o "$RUNNER_TEMP/agent-kit-$os-$arch$ext" ./cmd/agent-kit
             done
           done
+
+  windows:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Set up Go
+        uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6.5.0
+        with:
+          go-version: '1.27.4'
+          cache: false
+
+      # -race omitted: the Windows runner has no C compiler for the race
+      # detector. POSIX jobs above keep -race. Packages whose suites rely on
+      # POSIX fixtures (mode bits, symlink creation, shell helpers) run only
+      # their Windows-tagged tests here; full suites run on POSIX CI.
+      - name: Vet and test Go on Windows
+        run: |
+          go vet ./...
+          go test -count=1 ./internal/fsx/ ./internal/session/ ./internal/guard/ ./internal/pycompat/ .
+          go test -count=1 -run 'TestWindows' ./internal/install/
+          go test -count=1 -run 'TestAcquireRegistryLockBlocksAndReleases' ./internal/cmux/
+          go test -count=1 -run 'TestScanWindows' ./internal/initproj/
+
+      - name: Build CLI
+        run: go build -o "$env:RUNNER_TEMP\agent-kit.exe" ./cmd/agent-kit
+
+      - name: Smoke-test installer lifecycle in isolated home
+        shell: pwsh
+        run: |
+          $akHome = Join-Path $env:RUNNER_TEMP "agent-kit-home"
+          New-Item -ItemType Directory -Force $akHome | Out-Null
+          $exe = Join-Path $env:RUNNER_TEMP "agent-kit.exe"
+          & $exe install --apply --home $akHome
+          if ($LASTEXITCODE -ne 0) { throw "install --apply failed" }
+          & $exe doctor --home $akHome
+          if ($LASTEXITCODE -ne 0) { throw "doctor failed" }
+          & $exe uninstall --home $akHome
+          if ($LASTEXITCODE -ne 0) { throw "uninstall failed" }
