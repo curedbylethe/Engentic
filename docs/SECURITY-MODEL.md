@@ -4,7 +4,7 @@
 
 `hooks/one-way-door-guard.sh` (Claude Code / Codex) and `adapters/opencode/one-way-door-guard.ts` (OpenCode) are ergonomic speedbumps designed to interrupt accidental irreversible actions. They **must never** be treated as an enforceable security boundary.
 
-The shell hook looks up a compiled `agent-kit` binary on `PATH`, then in the Homebrew prefixes, then in `$HOME/.local/bin`. It accepts only native ELF or Mach-O executables. A found binary runs `agent-kit hook one-way-door`, which applies the same patterns. When the binary is missing or fails to run, the hook returns the configured decision (`ask` by default, or `deny` for Codex `--decision deny`) instead of allowing the call. A binary earlier on `PATH` decides what the hook allows, so the lookup is a convenience, not a trust check.
+The shell hook looks up a compiled `agent-kit` binary on `PATH`, then in the Homebrew prefixes, then in `$HOME/.local/bin`. It accepts only native ELF or Mach-O executables. On Windows neither bash nor an ELF/Mach-O binary is available, so the shell guard is POSIX-only there; `doctor` warns about this, and direct `agent-kit.exe hook one-way-door` invocation is a planned follow-up. A found binary runs `agent-kit hook one-way-door`, which applies the same patterns. When the binary is missing or fails to run, the hook returns the configured decision (`ask` by default, or `deny` for Codex `--decision deny`) instead of allowing the call. A binary earlier on `PATH` decides what the hook allows, so the lookup is a convenience, not a trust check.
 
 Native harness permissions, OS/sandbox isolation, and remote branch protection remain the primary enforcement layers.
 

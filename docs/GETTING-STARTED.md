@@ -2,7 +2,7 @@
 
 This guide targets five minutes from installation to a first verified task. The
 time is a target, not a measured result. End-user installation requires Git and a
-POSIX filesystem supporting symlinks (macOS or Linux); no Python or Go
+POSIX filesystem supporting symlinks (macOS or Linux), or Windows (NTFS junctions replace symlinks and need no administrator rights). On Windows, hooks that require bash do not run; see the harness table below. No Python or Go
 toolchain is required when using Homebrew or a prebuilt release binary.
 
 For issue and pull request workflows, use an authenticated `gh` (GitHub) or
@@ -34,7 +34,7 @@ under `~/.agents/backups/`. Use `--home`, `--backup-root`, and
 ## Install from a prebuilt release
 
 Tagged releases (`v0.4.0` and later) publish `agent-kit_<version>_<os>_<arch>.tar.gz` archives for
-darwin/linux on amd64/arm64, plus `checksums.txt` and artifact attestations.
+darwin/linux on amd64/arm64 and `agent-kit_<version>_windows_<arch>.zip` archives for Windows on amd64/arm64, plus `checksums.txt` and artifact attestations.
 Replace `<version>` with the release number (for example `0.4.0`):
 
 ```sh
@@ -80,6 +80,21 @@ agent-kit install --apply
 agent-kit doctor
 ```
 
+On Windows, download the zip shown above, verify it with
+`Get-FileHash agent-kit_<version>_windows_<arch>.zip -Algorithm SHA256`
+against `checksums.txt`, verify the attestation with
+`gh attestation verify`, then expand and run it:
+
+```powershell
+Expand-Archive agent-kit_<version>_windows_amd64.zip -DestinationPath agent-kit-bin
+.\agent-kit-bin\agent-kit.exe install --dry-run
+.\agent-kit-bin\agent-kit.exe install --apply
+.\agent-kit-bin\agent-kit.exe doctor
+```
+
+Windows prerequisites: a current Windows with an NTFS user profile. No
+administrator rights, developer mode, bash, Python, or Go are needed.
+
 ## Install from a source checkout (contributors)
 
 From a source checkout with Go 1.26+ installed, `./install.sh` builds a
@@ -111,6 +126,8 @@ downloading with `gh` or `curl`, which do not attach the quarantine attribute.
 | **OpenCode** | Implemented (`~/.config/opencode/AGENTS.md`, `~/.config/opencode/skills/`, TypeScript guard plugin) | Verified (installer, rollback, JSONC audit tests) | `v0.4.0` isolated-HOME (`--standalone`) `current` symlink skill discovery and `one-way-door-guard.ts` block verified | Does not load Claude/Codex `hooks.json`; uses TS plugin hook. |
 | **`cmux` orchestration** | Implemented (opt-in detached worktree review dispatch via `agent-kit review dispatch`) | Verified (mocked `cmux` CLI + real temp git worktree tests) | No live `cmux` session run | Requires `cmux` CLI when invoked; not required for core workflows. |
 | **Antigravity** | **Planned (not yet implemented)** | Not applicable | Not applicable | Native Antigravity discovery is deferred. |
+
+On Windows, the Claude Code and Codex `PreToolUse` shell hooks do not run: `hooks/one-way-door-guard.sh` requires bash. `agent-kit doctor` warns about this (`hooks-posix-only`). Installation, rollback, and uninstall work without bash; calling `agent-kit.exe hook one-way-door` directly is a planned follow-up.
 
 ## Add the optional toolchain
 

@@ -6,6 +6,8 @@
 
 - On `install --with-tools --apply`, check for a compatible Tokless (v1.0.19 or newer) first. When it is missing or outdated, ask for approval, then download the latest Tokless release binary, verify it against the release `SHA256SUMS`, install it to `<home>/.local/bin/tokless`, and continue the apply. Declining installs nothing; preview never prompts or downloads. [CLI reference](docs/CLI.md#optional-toolchain)
 
+- Add Windows support: release zips ship `agent-kit.exe` for windows/amd64 and windows/arm64. The installer uses NTFS junctions for owned directory links, needs no administrator rights, and compares ownership paths case-insensitively. Backups and rollback record read-only state instead of POSIX mode bits on Windows, where privacy relies on user profile ACLs. `doctor` warns that `one-way-door-guard` hooks require bash and do not run on Windows.
+
 ## [0.4.1] - 2026-12-10
 
 ### Added

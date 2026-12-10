@@ -77,8 +77,8 @@ checks the ownership file and the saved ownership copy, including when
 ## Older-checkout recovery and store checks
 
 `agent-kit doctor` validates the materialized release directory under
-`~/.agents/agent-kit/releases/<version>-<digest12>/`, the `current` symlink,
-managed rule blocks, managed skill symlinks, `PATH` shadowing, and agent-kit hook
+`~/.agents/agent-kit/releases/<version>-<digest12>/`, the `current` link (a symlink on POSIX, an NTFS junction on Windows),
+managed rule blocks, managed skill links, `PATH` shadowing, and agent-kit hook
 paths. When a stale v0.3.x checkout installation or drifted state is detected,
 run apply with your selected flags:
 
@@ -104,9 +104,9 @@ prints that version string unchanged.
 | `agent-kit --version` | Prints the embedded `VERSION` string |
 | `agent-kit --help` | Prints top-level command overview and exit |
 | `agent-kit install [...]` | Dry-run-by-default harness rule/skill/store installer (or `--apply`, `--migrate`) |
-| `agent-kit uninstall [...]` | Removes managed rule blocks, skill symlinks, and owned release stores |
+| `agent-kit uninstall [...]` | Removes managed rule blocks, skill links, and owned release stores |
 | `agent-kit rollback <ts> [--force]` | Restores a private SHA-256 backup by timestamp |
-| `agent-kit doctor [--home H] [--only HARNESS] [--ownership-file PATH]` | Verifies materialized release, managed blocks, symlinks, `PATH`, and hooks |
+| `agent-kit doctor [--home H] [--only HARNESS] [--ownership-file PATH]` | Verifies materialized release, managed blocks, links, `PATH`, and hooks |
 | `agent-kit audit [--home H] [--json]` | Audits Claude Code, Codex, and OpenCode static configuration |
 | `agent-kit audit env [repos...] [--json]` | Audits git worktrees, CodeGraph indexes, locks, and optional `wok` status |
 | `agent-kit repo-map [REPO] [-o PATH] [--theme auto\|aporia\|neutral] [--force]` | Exports a self-contained HTML repository map from `.codegraph/codegraph.db` |
@@ -120,9 +120,9 @@ prints that version string unchanged.
 `--with-tools`, `--home`, `--backup-root`, `--ownership-file`, `--prune-managed-broken`,
 `--full-diff`, `--migrate`, and `--review-token`. `rollback` supports `--force`:
 - `install --apply` writes an immutable release directory under `$HOME/.agents/agent-kit/releases/<version>-<digest12>/` (with `RELEASE.json`) through a temporary directory and a no-replace rename, and refuses an existing release whose digest differs.
-- A `current` symlink selects the active release (`releases/<id>`). Owned `contracts`, `rules`, `schemas`, and `hooks` links plus harness skill links point through `current`, so upgrades only swap `current`. `--link-bin` is refused by the binary, and the resolved executable path is never stored in configuration.
+- A `current` symlink selects the active release (`releases/<id>`). Owned `contracts`, `rules`, `schemas`, and `hooks` links plus harness skill links point through `current`, so upgrades only swap `current`. `--link-bin` is refused by the binary, and the resolved executable path is never stored in configuration. On Windows, `current` and the other owned directory links are NTFS junctions, which require no administrator rights.
 - Applying over a v0.3.x Python install converts owned links to store targets, removes the owned `scripts` link, removes `$HOME/.local/bin/agent-kit` only when the manifest records it as owned and its current target matches the recorded target (leaving unowned or drifted launchers untouched and reported), and writes ownership manifest version 2. Every change rolls back with the returned timestamp.
-- `doctor` reports a materialized release older than or different from the binary, a managed rule block that is stale (out of date with the binary) vs edited after apply (distinct warnings, both naming `agent-kit install --apply`), an up-to-date block as `PASS`, a stale skill set, `PATH` resolving `agent-kit` to a different executable, and agent-kit hook commands outside `$HOME/.agents/agent-kit/hooks/`.
+- `doctor` reports a materialized release older than or different from the binary, a managed rule block that is stale (out of date with the binary) vs edited after apply (distinct warnings, both naming `agent-kit install --apply`), an up-to-date block as `PASS`, a stale skill set, `PATH` resolving `agent-kit` to a different executable, and agent-kit hook commands outside `$HOME/.agents/agent-kit/hooks/`. On Windows, `doctor` also warns that `one-way-door-guard` hooks are POSIX-only because they require bash.
 - `uninstall` removes owned release directories and `current` along with the other owned entries (preserving unrelated files, with rollback support).
 - Mutating commands refuse ownership manifests newer than schema version 2 while read-only inspection (`--dry-run` and `doctor`) still works.
 
@@ -146,14 +146,14 @@ that `hooks/one-way-door-guard.sh` calls. It reads the tool payload on stdin and
 prints JSON with `"permissionDecision": "ask"` or `"deny"` when triggered. An
 unsupported `--decision` value prints `deny`. When the `agent-kit` binary is
 absent from `PATH` or fails to execute, `hooks/one-way-door-guard.sh` interrupts
-the call with the configured `--decision` instead of running a Python fallback.
+the call with the configured `--decision` instead of running a Python fallback. The shell wrapper requires bash, so these hooks do not run on Windows; calling `agent-kit.exe hook one-way-door` directly from a harness with native command support is a planned follow-up.
 The guard is defense in depth, not a security boundary ([security model](SECURITY-MODEL.md)).
 
 `resolve-plan` keys paths by the Git root commit and names issue plans `issue-<N>`. Use `--repo-root` to select a checkout, `--slug` for a plan without an issue, and `--new-identity` to start a new namespace after a history change. The CLI treats automatically detected local origins as repositories without a forge remote. Pass a valid forge URL with `--remote` to override origin. Pin a 40-character `Repo-ID` under `## Identity` in `.agents/workflow.md` for empty, shallow, or rewritten histories. Previous remote-keyed plans are discovered read-only.
 
 Find a fast-lane note with `agent-kit validate resolve-plan --issue '#7' --lane fastlane` or `agent-kit validate resolve-plan --branch fix/example --lane fastlane`. Branch lookup uses the note's `Branch:` header and requires a unique match. Add `--no-legacy` to restrict fast-lane lookup to the current namespace.
 
-`migrate-plans` previews moves as JSON. Pass `--apply` to move plans without replacing targets. Flat legacy plans and notes must identify the current repository in their `Repo:` header to be selected. Standalone review and gap files in the fast-lane directory stay in place. The command refuses selected items with mismatched or missing required headers, existing targets, or symlinks. Unsupported atomic rename operations fail closed. To reverse a completed move, move the plan back manually.
+`migrate-plans` previews moves as JSON. Pass `--apply` to move plans without replacing targets. Flat legacy plans and notes must identify the current repository in their `Repo:` header to be selected. Standalone review and gap files in the fast-lane directory stay in place. The command refuses selected items with mismatched or missing required headers, existing targets, or symlinks (junctions and other reparse points on Windows). Unsupported atomic rename operations fail closed. To reverse a completed move, move the plan back manually.
 
 `check-plan` accepts an optional `--repo-root <checkout>`. With it, each stage
 file's cited repository paths are resolved under that directory and an
@@ -316,7 +316,7 @@ agent-kit session revoke evals/staging/digest.json
 
 Extraction streams one LF-delimited JSON record at a time. It keeps literal Unicode line separators inside JSON strings. Output defaults to structural counts. Use `--include-excerpts` to opt in to redacted excerpts and `--max-snippets` to set the limit for each excerpt type (default 40). Structured error values are replaced with a redaction marker.
 
-Run extraction from the intended workspace. The binary uses `evals/staging/` relative to the working directory. For in-staging extraction, Git must report both the digest and its approval sidecar as ignored. Extraction fails if either file is tracked or Git cannot verify the ignore rules. The binary enforces mode `0700` on managed staging directories and refuses symlinked staging directories. Use `--allow-outside-staging` to explicitly choose another directory. The flag does not bypass the check for in-staging paths. Digest and sidecar files use mode `0600`.
+Run extraction from the intended workspace. The binary uses `evals/staging/` relative to the working directory. For in-staging extraction, Git must report both the digest and its approval sidecar as ignored. Extraction fails if either file is tracked or Git cannot verify the ignore rules. The binary enforces mode `0700` on managed staging directories and refuses symlinked staging directories. Use `--allow-outside-staging` to explicitly choose another directory. The flag does not bypass the check for in-staging paths. Digest and sidecar files use mode `0600`. On Windows, requested modes map to the read-only bit only; these directories and files rely on the user profile ACLs instead of exact mode bits.
 
 Manually review the digest before approval. Approval binds to the SHA-256 of the exact digest bytes (`check-approval` prints only status and metadata). Commands exit `0` on success, `1` on an operational error or failed approval check, and `2` for invalid arguments.
 
