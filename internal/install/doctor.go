@@ -709,6 +709,13 @@ func splitShellWords(cmd string) []string {
 // extractHookScriptToken returns the hook script path from a shell command, advancing past
 // leading shell interpreter wrappers such as "bash", "sh", or "env bash".
 func extractHookScriptToken(cmd string) string {
+	// Windows hook commands use %USERPROFILE% with backslash separators;
+	// splitShellWords treats each backslash as an escape and swallows it,
+	// which would hide the prefix from expandHomePrefix. Normalize all
+	// separators when the Windows prefix is present.
+	if strings.Contains(cmd, "%USERPROFILE%") {
+		cmd = strings.ReplaceAll(cmd, `\`, "/")
+	}
 	words := splitShellWords(cmd)
 	if len(words) == 0 {
 		return ""
