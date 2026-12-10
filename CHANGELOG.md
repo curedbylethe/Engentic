@@ -10,6 +10,7 @@
 
 ### Fixed
 
+- Preserve Windows path volumes in workflow plan resolution and environment audits.
 - Keep Windows drive paths intact during `agent-kit init` discovery and overlay apply.
 
 ## [0.4.1] - 2026-12-10

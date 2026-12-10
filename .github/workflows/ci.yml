@@ -104,6 +104,9 @@ jobs:
           go test -count=1 ./internal/cmux/
           go test -count=1 ./internal/initproj/
 
+      - name: Test workflow, audit, and CLI on Windows
+        run: go test -count=1 ./internal/workflow/ ./internal/audit/ ./cmd/agent-kit/
+
       - name: Build CLI
         run: go build -o "$env:RUNNER_TEMP\agent-kit.exe" ./cmd/agent-kit
 

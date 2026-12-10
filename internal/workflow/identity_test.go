@@ -5,6 +5,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"reflect"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -146,8 +147,15 @@ func TestMigratePlansCreateOnly(t *testing.T) {
 		t.Fatalf("moved metadata = %q, %v", data, err)
 	}
 	info, err := os.Stat(moved)
-	if err != nil || info.Mode().Perm() != 0640 {
-		t.Fatalf("moved permissions = %v, %v", info, err)
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantMode := os.FileMode(0640)
+	if runtime.GOOS == "windows" {
+		wantMode = 0666
+	}
+	if info.Mode().Perm() != wantMode {
+		t.Fatalf("moved permissions = %o, want %o", info.Mode().Perm(), wantMode)
 	}
 	if _, err := os.Lstat(legacy); !os.IsNotExist(err) {
 		t.Fatalf("legacy directory still exists: %v", err)
@@ -163,9 +171,27 @@ func TestPlanPathKeepsRootAnchor(t *testing.T) {
 		{".", "repo/issue-1"},
 		{"./../plans", "../plans/repo/issue-1"},
 	} {
+		if runtime.GOOS == "windows" && strings.HasPrefix(tc.root, "//") {
+			continue // A double slash denotes a UNC path on Windows.
+		}
 		got := joinPlanPath(tc.root, "repo", "issue-1")
-		if got != tc.path || planParent(planParent(got)) != joinPlanPath(tc.root) {
+		if got != filepath.FromSlash(tc.path) || planParent(planParent(got)) != joinPlanPath(tc.root) {
 			t.Errorf("path rooted at %q = %q, want %q", tc.root, got, tc.path)
+		}
+	}
+}
+
+func TestWindowsPlanPathKeepsVolume(t *testing.T) {
+	if runtime.GOOS != "windows" {
+		t.Skip("Windows path syntax")
+	}
+	for _, root := range []string{`C:\`, `\\server\share\`, `\\server\share`} {
+		got := joinPlanPath(root, "plans", "issue-1")
+		if want := filepath.Join(root, "plans", "issue-1"); got != want {
+			t.Errorf("joinPlanPath(%q) = %q, want %q", root, got, want)
+		}
+		if parent := planParent(planParent(got)); parent != joinPlanPath(root) {
+			t.Errorf("root of %q = %q, want %q", got, parent, joinPlanPath(root))
 		}
 	}
 }

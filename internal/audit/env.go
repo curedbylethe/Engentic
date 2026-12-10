@@ -198,15 +198,25 @@ func scanEnvRepo(repo string) (EnvRepo, error) {
 // Resolve symlink targets before processing parent segments, even for missing paths.
 func resolveEnvRepo(path string) (string, error) {
 	separator := string(filepath.Separator)
+	path = filepath.FromSlash(path)
+	volume := filepath.VolumeName(path)
 	if !filepath.IsAbs(path) {
-		wd, err := os.Getwd()
+		base, rest := ".", path
+		if volume != "" {
+			base, rest = volume+".", path[len(volume):]
+		} else if after, ok := strings.CutPrefix(path, separator); ok {
+			base, rest = separator, after
+		}
+		// Make only the anchor absolute so ".." cannot bypass a symlink.
+		absolute, err := filepath.Abs(base)
 		if err != nil {
 			return "", err
 		}
-		path = wd + separator + path
+		path = absolute + separator + rest
+		volume = filepath.VolumeName(path)
 	}
-	repo := separator
-	parts := strings.Split(path, separator)
+	repo := volume + separator
+	parts := strings.Split(path[len(volume):], separator)
 	for hops := 0; len(parts) != 0; {
 		part := parts[0]
 		parts = parts[1:]
@@ -227,8 +237,11 @@ func resolveEnvRepo(path string) (string, error) {
 		if hops > 255 {
 			return "", fmt.Errorf("too many symlinks resolving %q", path)
 		}
+		target = filepath.FromSlash(target)
 		if filepath.IsAbs(target) {
-			repo = separator
+			volume := filepath.VolumeName(target)
+			repo = volume + separator
+			target = target[len(volume):]
 		}
 		parts = append(strings.Split(target, separator), parts...)
 	}

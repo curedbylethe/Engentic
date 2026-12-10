@@ -40,7 +40,8 @@ type HarnessFinding struct {
 
 // Preserve parent segments for filesystem resolution after a symlink.
 func harnessPath(base, name string) string {
-	return strings.TrimRight(base, string(filepath.Separator)) + string(filepath.Separator) + name
+	separator := string(filepath.Separator)
+	return strings.TrimRight(filepath.FromSlash(base), separator) + separator + filepath.FromSlash(name)
 }
 
 func Harness(home string) (HarnessReport, error) {
