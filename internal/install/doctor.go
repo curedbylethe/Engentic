@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 )
@@ -466,6 +467,15 @@ func RunDoctorWithOptions(opts DoctorOptions) (*DoctorReport, error) {
 	// 7. Hook commands pointing outside $HOME/.agents/agent-kit/hooks/.
 	checks = append(checks, inspectHookCommandPaths(home, harnesses)...)
 
+	// 7b. Hooks are POSIX-only on Windows: the guard script needs bash.
+	if runtime.GOOS == "windows" {
+		checks = append(checks, DoctorCheck{
+			Severity: "WARN",
+			Check:    "hooks-posix-only",
+			Detail:   "one-way-door-guard hooks require bash and do not run on Windows; installation and other checks are unaffected.",
+		})
+	}
+
 	// 8. Duplicate Codex skills warning.
 	codexLegacy := filepath.Join(home, ".codex", "skills")
 	agentsSkills := filepath.Join(home, ".agents", "skills")
@@ -736,6 +746,10 @@ func expandHomePrefix(token, home string) string {
 		return filepath.Join(home, token[6:])
 	case strings.HasPrefix(token, "${HOME}/"):
 		return filepath.Join(home, token[8:])
+	case strings.HasPrefix(token, "%USERPROFILE%/"):
+		return filepath.Join(home, token[len("%USERPROFILE%/"):])
+	case strings.HasPrefix(token, "%USERPROFILE%\\"):
+		return filepath.Join(home, token[len("%USERPROFILE%\\"):])
 	default:
 		return token
 	}
