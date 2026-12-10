@@ -185,7 +185,8 @@ class TestFastlaneReview(unittest.TestCase):
 
             legacy = plans / "github.com" / "o" / "r" / "FASTLANE" / "PR-5.md"
             legacy.parent.mkdir(parents=True)
-            legacy.write_text(headers, encoding="utf-8")
+            legacy_headers = headers.replace(f"Branch: {branch}", "Review detail\n" * 30 + f"Branch: {branch}")
+            legacy.write_text(legacy_headers, encoding="utf-8")
             self.assertIn("Ambiguous fast-lane notes", branch_result().stderr)
             self.assertEqual(json.loads(branch_result("--no-legacy").stdout)["path"], str(note))
 
@@ -200,6 +201,27 @@ class TestFastlaneReview(unittest.TestCase):
             self.assertIn("No fast-lane note matches", branch_result("--no-legacy").stderr)
             legacy.write_text(headers.replace(remote, "git@github.com:other/r.git"), encoding="utf-8")
             self.assertIn("No fast-lane note matches", branch_result().stderr)
+
+    def test_linear_fastlane_branch_uses_repo_identity_without_origin(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = pathlib.Path(temp)
+            repo = _init_no_remote_repo(root)
+            plans = root / "plans"
+            repo_id = _git_plan_identity(repo)["repo_id"]
+            resolved = _resolve_plan_path(plans, "CUR-42", lane="fastlane", repo_root=repo)
+            note = pathlib.Path(resolved["path"])
+            note.parent.mkdir(parents=True)
+            headers = f"Repo-ID: {repo_id}\nRepo: none\nSource: CUR-42\nBranch: fix/small\n"
+            note.write_text(headers, encoding="utf-8")
+            args = ("resolve-plan", "--plan-root", str(plans), "--repo-root", str(repo),
+                    "--branch", "fix/small", "--lane", "fastlane")
+            result = run_required_validator(self, *args)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(json.loads(result.stdout)["path"], str(note))
+
+            note.write_text(headers.replace(repo_id, "0" * 40), encoding="utf-8")
+            result = run_required_validator(self, *args)
+            self.assertNotEqual(result.returncode, 0)
 
     def test_review_entry_points_share_fastlane_target_and_status_contract(self):
         def read(path):
