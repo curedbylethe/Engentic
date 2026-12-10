@@ -50,6 +50,18 @@ func TestDivergencesFailSafe(t *testing.T) {
 	}
 }
 
+func TestPowerShellToolMatchesBash(t *testing.T) {
+	for payload, want := range map[string]string{
+		`{"tool_name": "PowerShell", "tool_input": {"command": "git push --force origin main"}}`: patterns[0].reason,
+		`{"tool_name": "PowerShell", "tool_input": {"command": "git status"}}`:                   ``,
+		`{"tool_name": "PowerShell", "tool_input": {"command": ""}}`:                             ReasonEmpty,
+	} {
+		if got := Check([]byte(payload)); got != want {
+			t.Errorf("payload %s: reason = %q; want %q", payload, got, want)
+		}
+	}
+}
+
 func TestInvalidUTF8IsNeitherWordNorSpace(t *testing.T) {
 	for payload, want := range map[string]string{
 		"{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"\xff\"}}":                    ``,
