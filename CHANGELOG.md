@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.4.1] - 2026-12-10
+
 ### Added
 
 - Add optional Tokless delegation to the native Go installer with `install --with-tools`. Preview checks provider capabilities and reports the command. Apply wires RTK, ProjectMem, Context-Mode, and CodeGraph before installing core files.

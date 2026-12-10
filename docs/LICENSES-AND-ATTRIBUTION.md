@@ -44,7 +44,7 @@ The following integrations use separately installed projects. Their source code 
 
 ### Tokless toolchain
 
-`agent-kit install --with-tools --apply` delegates installation to Tokless. Tokless resolves tool versions at install time. The revisions below identify the licenses for the versions installed during the [native verification run](RELEASE-VERIFICATION.md#unreleased-tokless-integration).
+`agent-kit install --with-tools --apply` delegates installation to Tokless. Tokless resolves tool versions at install time. The revisions below identify the licenses for the versions installed during the [native verification run](RELEASE-VERIFICATION.md#v041-tokless-integration).
 
 | Project | Reference revision | Upstream license |
 | :-- | :-- | :-- |
