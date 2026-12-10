@@ -158,7 +158,7 @@ agent-kit install --with-tools --only codex --apply
 agent-kit doctor --only codex
 ```
 
-Preview checks the core install plan, calls `tokless --version` and `tokless --help`, and reports the proposed command. With OpenCode selected, the optional toolchain requires OpenCode v2 and uses the provider ID `opencode2`. OpenCode v1 is outdated. For v1, use a core install or upgrade OpenCode before adding the toolchain. The other provider IDs are `claude` and `codex`. A missing provider, missing required flag, or missing or unsupported OpenCode version blocks apply before the provider can change configuration. Tokless v1.0.18 lacks the required flags. The v1.0.19 source advertises all three. [Provider verification record](RELEASE-VERIFICATION.md#unreleased-tokless-integration)
+Preview checks the core install plan, calls `tokless --version` and `tokless --help`, and reports the proposed command. With OpenCode selected, the optional toolchain requires OpenCode v2 and uses the provider ID `opencode2`. OpenCode v1 is outdated. For v1, use a core install or upgrade OpenCode before adding the toolchain. The other provider IDs are `claude` and `codex`. A missing provider, missing required flag, or missing or unsupported OpenCode version blocks apply before the provider can change configuration. Tokless v1.0.18 lacks the required flags. The v1.0.19 source advertises all three. [Provider verification record](RELEASE-VERIFICATION.md#v041-tokless-integration)
 
 Apply runs these steps in order.
 
