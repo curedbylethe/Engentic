@@ -39,7 +39,7 @@ func absoluteUncleaned(p string) string {
 	if err != nil {
 		return p
 	}
-	return cwd + "/" + p
+	return cwd + string(filepath.Separator) + p
 }
 
 // resolveAgainst resolves raw against base the way pathlib's resolve() does:
@@ -47,25 +47,36 @@ func absoluteUncleaned(p string) string {
 func resolveAgainst(base, raw string) string {
 	p := raw
 	if !filepath.IsAbs(p) {
-		p = absoluteUncleaned(base) + "/" + raw
+		p = absoluteUncleaned(base) + string(filepath.Separator) + raw
 	}
 	return resolvePath(p)
 }
 
 // resolvePath mirrors pathlib resolve(strict=False): walk components left to
 // right, resolving symlinks before folding ".." against the resolved prefix.
+// Volume-aware: the drive or UNC root is preserved, and forward-slash input
+// (git output on Windows) is normalized to the OS separator.
 func resolvePath(p string) string {
 	abs := absoluteUncleaned(p)
-	resolved := "/"
-	for _, comp := range strings.Split(abs, "/") {
+	if filepath.Separator != '/' {
+		abs = strings.ReplaceAll(abs, "/", string(filepath.Separator))
+	}
+	vol := filepath.VolumeName(abs)
+	root := vol + string(filepath.Separator)
+	if vol == "" {
+		root = string(filepath.Separator)
+	}
+	resolved := root
+	rest := strings.TrimPrefix(abs[len(vol):], string(filepath.Separator))
+	for _, comp := range strings.Split(rest, string(filepath.Separator)) {
 		switch comp {
 		case "", ".":
 		case "..":
-			if resolved != "/" {
+			if resolved != root {
 				resolved = filepath.Dir(resolved)
 			}
 		default:
-			candidate := strings.TrimSuffix(resolved, "/") + "/" + comp
+			candidate := filepath.Join(resolved, comp)
 			if r, err := filepath.EvalSymlinks(candidate); err == nil {
 				resolved = r
 			} else {
@@ -73,7 +84,7 @@ func resolvePath(p string) string {
 			}
 		}
 	}
-	return resolved
+	return filepath.Clean(resolved)
 }
 
 func resolveGitDir(repo, flag string) (string, error) {

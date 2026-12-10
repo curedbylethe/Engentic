@@ -102,7 +102,7 @@ jobs:
           go vet ./...
           go test -count=1 ./internal/fsx/ ./internal/session/ ./internal/guard/ ./internal/pycompat/ .
           go test -count=1 -run 'TestWindows' ./internal/install/
-          go test -count=1 -run 'TestAcquireRegistryLockBlocksAndReleases' ./internal/cmux/
+          go test -count=1 ./internal/cmux/
           go test -count=1 -run 'TestScanWindows' ./internal/initproj/
 
       - name: Build CLI
