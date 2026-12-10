@@ -680,7 +680,9 @@ func splitShellWords(cmd string) []string {
 		if ch == '"' {
 			i++
 			for i < len(cmd) && cmd[i] != '"' {
-				if cmd[i] == '\\' && i+1 < len(cmd) {
+				// Inside double quotes a backslash escapes only " or \
+				// itself; Windows paths keep their other backslashes.
+				if cmd[i] == '\\' && i+1 < len(cmd) && (cmd[i+1] == '"' || cmd[i+1] == '\\') {
 					i++
 				}
 				cur.WriteByte(cmd[i])
@@ -709,13 +711,6 @@ func splitShellWords(cmd string) []string {
 // extractHookScriptToken returns the hook script path from a shell command, advancing past
 // leading shell interpreter wrappers such as "bash", "sh", or "env bash".
 func extractHookScriptToken(cmd string) string {
-	// Windows hook commands use %USERPROFILE% with backslash separators;
-	// splitShellWords treats each backslash as an escape and swallows it,
-	// which would hide the prefix from expandHomePrefix. Normalize all
-	// separators when the Windows prefix is present.
-	if strings.Contains(cmd, "%USERPROFILE%") {
-		cmd = strings.ReplaceAll(cmd, `\`, "/")
-	}
 	words := splitShellWords(cmd)
 	if len(words) == 0 {
 		return ""
