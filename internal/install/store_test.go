@@ -799,3 +799,23 @@ func TestUninstallSkipsReleaseBehindSymlinkedReleasesDir(t *testing.T) {
 		t.Fatalf("uninstall must never delete outside symlinked releases dir: got %q (err=%v)", string(data), err)
 	}
 }
+
+func TestHookSnippetRelpathSelectsWindowsClaudeSnippet(t *testing.T) {
+	cases := []struct {
+		harness, goos, want string
+		ok                  bool
+	}{
+		{"claude-code", "windows", "adapters/claude-code/hook-snippet.windows.json", true},
+		{"claude-code", "darwin", "adapters/claude-code/hook-snippet.json", true},
+		{"claude-code", "linux", "adapters/claude-code/hook-snippet.json", true},
+		{"codex", "windows", "adapters/codex/hook-snippet.json", true},
+		{"opencode", "windows", "adapters/opencode/one-way-door-guard.ts", true},
+		{"unknown", "windows", "", false},
+	}
+	for _, tc := range cases {
+		got, ok := HookSnippetRelpath(tc.harness, tc.goos)
+		if got != tc.want || ok != tc.ok {
+			t.Errorf("HookSnippetRelpath(%q, %q) = %q, %v; want %q, %v", tc.harness, tc.goos, got, ok, tc.want, tc.ok)
+		}
+	}
+}

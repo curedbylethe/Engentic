@@ -151,6 +151,29 @@ class TestOneWayDoorGuard(unittest.TestCase):
         self.assertNotIn("--decision deny", claude_cmd)
         self.assertIn("--decision deny", codex_cmd)
 
+        # Windows adapters invoke the Go binary directly (no shell shim).
+        codex_hook = codex_snippet["hooks"]["PreToolUse"][0]["hooks"][0]
+        self.assertEqual(codex_hook["commandWindows"], "agent-kit.exe hook one-way-door --decision deny")
+        self.assertEqual(codex_snippet["hooks"]["PreToolUse"][0]["matcher"], "Bash|apply_patch")
+
+        claude_windows = json.loads((REPO / "adapters" / "claude-code" / "hook-snippet.windows.json").read_text(encoding="utf-8"))
+        claude_win_group = claude_windows["hooks"]["PreToolUse"][0]
+        self.assertEqual(claude_win_group["matcher"], "Bash|PowerShell|Write|Edit|MultiEdit")
+        claude_win_hook = claude_win_group["hooks"][0]
+        self.assertEqual(claude_win_hook["command"], "agent-kit.exe")
+        self.assertEqual(claude_win_hook["args"], ["hook", "one-way-door"])
+        self.assertNotIn("shell", claude_win_hook)
+        self.assertNotIn("--decision deny", " ".join(claude_win_hook["args"]))
+
+        # The Go guard treats PowerShell like Bash (Claude Code on Windows
+        # without Git Bash registers only the PowerShell tool).
+        powershell_force = run_hook(json.dumps({
+            "tool_name": "PowerShell",
+            "tool_input": {"command": "git push --force origin main"},
+        }))
+        self.assertIsNotNone(powershell_force)
+        self.assertIn("force push", powershell_force["hookSpecificOutput"]["permissionDecisionReason"])
+
     def test_unsupported_or_missing_decision_fails_safe_to_deny(self) -> None:
         force = json.dumps({"tool_name": "Bash", "tool_input": {"command": "git push --force"}})
         for args in [("--decision",), ("--decision=",), ("--decision=bogus",), ("--decision", "allow")]:

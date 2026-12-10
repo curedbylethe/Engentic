@@ -148,7 +148,7 @@ that `hooks/one-way-door-guard.sh` calls. It reads the tool payload on stdin and
 prints JSON with `"permissionDecision": "ask"` or `"deny"` when triggered. An
 unsupported `--decision` value prints `deny`. When the `agent-kit` binary is
 absent from `PATH` or fails to execute, `hooks/one-way-door-guard.sh` interrupts
-the call with the configured `--decision` instead of running a Python fallback. The shell wrapper requires bash, so these hooks do not run on Windows; calling `agent-kit.exe hook one-way-door` directly from a harness with native command support is a planned follow-up.
+the call with the configured `--decision` instead of running a Python fallback. On Windows, harness configs invoke `agent-kit.exe hook one-way-door` directly (Codex `commandWindows`, Claude exec-form snippet); the shell wrapper itself remains POSIX-only.
 The guard is defense in depth, not a security boundary ([security model](SECURITY-MODEL.md)).
 
 `resolve-plan` keys paths by the Git root commit and names issue plans `issue-<N>`. Use `--repo-root` to select a checkout, `--slug` for a plan without an issue, and `--new-identity` to start a new namespace after a history change. The CLI treats automatically detected local origins as repositories without a forge remote. Pass a valid forge URL with `--remote` to override origin. Pin a 40-character `Repo-ID` under `## Identity` in `.agents/workflow.md` for empty, shallow, or rewritten histories. Previous remote-keyed plans are discovered read-only. On Windows, returned plan paths use native separators and retain drive or UNC roots.
