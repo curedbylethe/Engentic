@@ -114,9 +114,15 @@ jobs:
           $akHome = Join-Path $env:RUNNER_TEMP "agent-kit-home"
           New-Item -ItemType Directory -Force $akHome | Out-Null
           $exe = Join-Path $env:RUNNER_TEMP "agent-kit.exe"
-          & $exe install --apply --home $akHome
+          $applyJson = (& $exe install --apply --home $akHome) -join "`n"
           if ($LASTEXITCODE -ne 0) { throw "install --apply failed" }
+          $ts = ($applyJson | ConvertFrom-Json).timestamp
+          if (-not $ts) { throw "apply did not report a backup timestamp" }
           & $exe doctor --home $akHome
           if ($LASTEXITCODE -ne 0) { throw "doctor failed" }
+          & $exe rollback $ts --home $akHome
+          if ($LASTEXITCODE -ne 0) { throw "rollback failed" }
+          & $exe install --apply --home $akHome
+          if ($LASTEXITCODE -ne 0) { throw "re-apply after rollback failed" }
           & $exe uninstall --home $akHome
           if ($LASTEXITCODE -ne 0) { throw "uninstall failed" }
