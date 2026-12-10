@@ -713,7 +713,7 @@ func planMigrateInternal(opts PlanOptions, allowNewer bool) (*InstallPlan, error
 	desiredList := desiredStoreSymlinks(opts.Home, plan.Harnesses, bundle, plan.ReleaseID)
 	desiredByPath := make(map[string]SymlinkSpec, len(desiredList))
 	for _, item := range desiredList {
-		desiredByPath[item.Path] = item
+		desiredByPath[filepath.ToSlash(item.Path)] = item
 	}
 
 	ownership, err := LoadOwnershipManifest(plan.OwnershipPath, "", allowNewer)
