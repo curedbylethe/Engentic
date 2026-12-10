@@ -9,6 +9,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"syscall"
 
 	"golang.org/x/sys/windows"
 )
@@ -151,7 +152,9 @@ func regularTarget(path string) (bool, error) {
 }
 
 func isReparsePoint(info fs.FileInfo) bool {
-	attrs, ok := info.Sys().(*windows.Win32FileAttributeData)
+	// os.Lstat/os.File.Stat on Windows return *syscall.Win32FileAttributeData
+	// (stdlib), not the x/sys/windows type; assert the stdlib one.
+	attrs, ok := info.Sys().(*syscall.Win32FileAttributeData)
 	return ok && attrs.FileAttributes&windows.FILE_ATTRIBUTE_REPARSE_POINT != 0
 }
 
