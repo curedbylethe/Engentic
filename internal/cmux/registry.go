@@ -11,7 +11,6 @@ import (
 	"strings"
 
 	"github.com/curedbylethe/agent-kit/internal/fsx"
-	"golang.org/x/sys/unix"
 )
 
 // RegistryFilename is the managed worktree registry kept in the git common dir.
@@ -44,12 +43,12 @@ func acquireRegistryLock(commonDir string) (func(), error) {
 	if err != nil {
 		return nil, err
 	}
-	if err := unix.Flock(int(f.Fd()), unix.LOCK_EX); err != nil {
+	if err := lockRegistryFile(f); err != nil {
 		_ = f.Close()
 		return nil, err
 	}
 	return func() {
-		_ = unix.Flock(int(f.Fd()), unix.LOCK_UN)
+		_ = unlockRegistryFile(f)
 		_ = f.Close()
 	}, nil
 }
