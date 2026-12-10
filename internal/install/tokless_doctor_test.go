@@ -125,6 +125,11 @@ func TestToklessDoctorReadOnlyAndSelectedPhase(t *testing.T) {
 				return err
 			}
 			value := info.ModTime().String()
+			if testWindows && info.IsDir() {
+				// Windows probeWritable creates and removes a temp file in
+				// probed dirs, bumping dir mtime; file checks still apply.
+				value = "dir"
+			}
 			if info.Mode().IsRegular() {
 				b, err := os.ReadFile(path)
 				if err != nil {

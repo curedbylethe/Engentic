@@ -123,7 +123,11 @@ func fakeExeBytes(t *testing.T, kind, version string, envAware, provider bool) [
 		t.Fatal(err)
 	}
 	out := filepath.Join(dir, "fake"+exeSuffix)
-	cmd := exec.Command("go", "build", "-o", out, srcPath)
+	goExe := filepath.Join(runtime.GOROOT(), "bin", "go"+exeSuffix)
+	if _, err := os.Stat(goExe); err != nil {
+		goExe = "go"
+	}
+	cmd := exec.Command(goExe, "build", "-o", out, srcPath)
 	if combined, err := cmd.CombinedOutput(); err != nil {
 		t.Fatalf("build fake %s: %v\n%s", kind, err, combined)
 	}
@@ -203,7 +207,7 @@ func TestInstallLatestToklessVerifiesAndInstalls(t *testing.T) {
 		t.Fatalf("installed binary: %v %q", err, got)
 	}
 	info, err := os.Stat(dest)
-	if err != nil || info.Mode().Perm()&0o100 == 0 {
+	if err != nil || (!testWindows && info.Mode().Perm()&0o100 == 0) {
 		t.Fatalf("installed binary not executable: %v %v", info, err)
 	}
 	record, err := os.ReadFile(filepath.Join(home, ".local", "share", "tokless", "install.json"))
