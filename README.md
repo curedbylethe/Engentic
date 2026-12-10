@@ -14,7 +14,7 @@ agent-kit install --apply
 agent-kit doctor
 ```
 
-The installer previews changes by default. Use `agent-kit install --dry-run` to inspect them before applying.
+The installer previews changes by default. Use `agent-kit install --dry-run` to inspect them before applying. Optional tools: `agent-kit install --with-tools --apply` delegates to Tokless and offers to install the latest verified Tokless binary when no compatible (v1.0.19+) installation is present.
 
 ## Use
 

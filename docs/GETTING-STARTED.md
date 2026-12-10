@@ -114,7 +114,7 @@ downloading with `gh` or `curl`, which do not attach the quarantine attribute.
 
 ## Add the optional toolchain
 
-With a build that includes `--with-tools` and a compatible Tokless on `PATH`, preview and apply the toolchain for one harness.
+With a build that includes `--with-tools`, preview and apply the toolchain for one harness. Apply checks for a compatible Tokless (v1.0.19 or newer) first and, when none is found, asks whether to install the latest Tokless before continuing.
 
 Use OpenCode v2 for the optional toolchain. OpenCode v1 can still use the core install.
 
