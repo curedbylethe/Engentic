@@ -1,0 +1,19 @@
+{
+  "schema_version": 2,
+  "generated_at": "2026-12-09T19:03:51Z",
+  "include_excerpts": false,
+  "disclosure_warning": "Automated redaction is best-effort defense in depth, NOT a guarantee against disclosure. Manually inspect this digest and approve its exact SHA-256 in the separate approval manifest before any hosted-model access.",
+  "sessions_scanned": 1,
+  "skill_invocations": {
+    "alpha": {
+      "mentions": 1,
+      "sessions": 1,
+      "session_ids": [
+        "session-001"
+      ]
+    }
+  },
+  "recurring_skills": [],
+  "tool_error_counts": [],
+  "recurring_tool_errors": []
+}

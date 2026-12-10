@@ -1,4 +1,5 @@
 import io
+import os
 import pathlib
 import subprocess
 import tarfile
@@ -6,8 +7,11 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
+from cli_test_support import resolve_binary
 from evals import live_review_session as review
 from evals import score_f4
+
+os.environ.setdefault("AGENT_KIT_BIN", resolve_binary())
 
 
 class TestLiveReviewSession(unittest.TestCase):

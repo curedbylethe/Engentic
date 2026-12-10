@@ -7,7 +7,7 @@ import sys
 import tempfile
 import unittest
 
-from cli_test_support import PYTHON_HOOK, run_cli
+from cli_test_support import run_cli
 
 REPO = pathlib.Path(__file__).resolve().parent.parent
 CORPUS = REPO / "internal" / "guard" / "testdata" / "corpus.json"
@@ -22,7 +22,6 @@ def run_hook(payload: str, *extra_args: str) -> dict | None:
     decision = extra_args or ("--decision", "ask")
     res = run_cli(
         "hook", "one-way-door", *decision,
-        python_command=PYTHON_HOOK, python_args=extra_args,
         input=payload, check=True,
     )
     out = res.stdout.strip()
@@ -218,10 +217,8 @@ class TestOneWayDoorShim(unittest.TestCase):
         self.root = pathlib.Path(tmp.name)
         self.home = self.root / "home"
         self.path_dir = self.root / "path"
-        self.python_dir = self.root / "python"
-        for directory in (self.home / ".local" / "bin", self.path_dir, self.python_dir):
+        for directory in (self.home / ".local" / "bin", self.path_dir):
             directory.mkdir(parents=True)
-        (self.python_dir / "python3").symlink_to(sys.executable)
 
     def install(self, directory: pathlib.Path, program: str) -> None:
         # Links to native binaries stand in for a compiled agent-kit, as Homebrew links
@@ -233,11 +230,10 @@ class TestOneWayDoorShim(unittest.TestCase):
             program = "bash"
         (directory / "agent-kit").symlink_to(shutil.which(program))
 
-    def run_shim(self, *args: str, payload: str = FORCE_PUSH, python: bool = True) -> subprocess.CompletedProcess:
-        path = [str(self.path_dir)] + ([str(self.python_dir)] if python else [])
+    def run_shim(self, *args: str, payload: str = FORCE_PUSH) -> subprocess.CompletedProcess:
         return subprocess.run(
             [shutil.which("bash"), str(SHIM), *args], input=payload, capture_output=True, text=True, check=True,
-            env={"PATH": os.pathsep.join(path), "HOME": str(self.home)}, cwd=self.root,
+            env={"PATH": str(self.path_dir), "HOME": str(self.home)}, cwd=self.root,
         )
 
     def require_no_prefix_binary(self) -> None:
@@ -255,7 +251,7 @@ class TestOneWayDoorShim(unittest.TestCase):
         self.install(self.home / ".local" / "bin", "echo")
         self.assertEqual(self.run_shim().stdout, "hook one-way-door --decision ask\n")
 
-    def test_non_native_candidates_fall_through_to_python(self) -> None:
+    def test_non_native_candidates_are_skipped_and_fail_safe(self) -> None:
         # Bash runs any non-native executable as a script; an empty one would exit 0 and allow.
         self.require_no_prefix_binary()
         launcher = self.path_dir / "agent-kit"
@@ -265,7 +261,7 @@ class TestOneWayDoorShim(unittest.TestCase):
                 launcher.chmod(0o755)
                 out = json.loads(self.run_shim().stdout)["hookSpecificOutput"]
                 self.assertEqual(out["permissionDecision"], "ask")
-                self.assertIn("force push", out["permissionDecisionReason"])
+                self.assertIn("needs agent-kit", out["permissionDecisionReason"])
 
     def test_failing_binary_fails_safe(self) -> None:
         self.install(self.path_dir, "false")
@@ -274,14 +270,14 @@ class TestOneWayDoorShim(unittest.TestCase):
             self.assertEqual(out["permissionDecision"], decision)
             self.assertIn("could not run agent-kit", out["permissionDecisionReason"])
 
-    def test_no_binary_and_no_python_fails_safe_as_before(self) -> None:
+    def test_no_binary_fails_safe(self) -> None:
         self.require_no_prefix_binary()
         for decision in ("ask", "deny"):
-            result = self.run_shim("--decision", decision, payload="{}", python=False)
+            result = self.run_shim("--decision", decision, payload="{}")
             self.assertEqual(json.loads(result.stdout), {"hookSpecificOutput": {
                 "hookEventName": "PreToolUse",
                 "permissionDecision": decision,
-                "permissionDecisionReason": "One-way-door guard needs python3 to inspect commands; interrupting by default.",
+                "permissionDecisionReason": "One-way-door guard needs agent-kit to inspect commands; interrupting by default.",
             }})
 
     def test_unsupported_decision_denies_before_lookup(self) -> None:

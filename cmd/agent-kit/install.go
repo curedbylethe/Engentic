@@ -64,8 +64,7 @@ func runInstallerCommand(command string, args []string, stdout, stderr io.Writer
 	positionals, parseErr := parseExactInstallerFlags(flags, args, requiredPos)
 	if errors.Is(parseErr, flag.ErrHelp) {
 		fmt.Fprintln(stdout, usage)
-		flags.SetOutput(stdout)
-		flags.PrintDefaults()
+		printFlagDefaults(stdout, flags)
 		return 0
 	}
 

@@ -1,0 +1,94 @@
+{
+  "plan": {
+    "fixture_root": "<fixture>",
+    "checkout": "<checkout>",
+    "exit_code": 0,
+    "stdout": "check-plan: PASS\n",
+    "stderr": "",
+    "files": {}
+  },
+  "skills": {
+    "fixture_root": "<fixture>",
+    "checkout": "<checkout>",
+    "exit_code": 0,
+    "stdout": "check-skills: PASS\n",
+    "stderr": "",
+    "files": {}
+  },
+  "resolve-https": {
+    "fixture_root": "<fixture>",
+    "checkout": "<checkout>",
+    "exit_code": 0,
+    "stdout": "{\n  \"kind\": \"forge\",\n  \"lane\": \"plan\",\n  \"path\": \"plans/fixture-69dc7daeaaa4/issue-7\",\n  \"canonical_path\": \"plans/fixture-69dc7daeaaa4/issue-7\",\n  \"source\": \"canonical\",\n  \"identity\": {\n    \"repo_id\": \"69dc7daeaaa4530b91b2b48884f767f54ac1e702\",\n    \"root12\": \"69dc7daeaaa4\",\n    \"name\": \"fixture\",\n    \"source\": \"git\",\n    \"host\": \"github.com\",\n    \"host_dir\": \"github.com\",\n    \"owner_segments\": [\n      \"acme\"\n    ],\n    \"owner\": \"acme\",\n    \"repo\": \"demo\",\n    \"canonical_id\": \"github.com/acme/demo\"\n  },\n  \"matches_remote\": true,\n  \"issue\": \"#7\",\n  \"issue_header\": \"acme/demo#7\"\n}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "resolve-ssh": {
+    "fixture_root": "<fixture>",
+    "checkout": "<checkout>",
+    "exit_code": 0,
+    "stdout": "{\n  \"kind\": \"forge\",\n  \"lane\": \"plan\",\n  \"path\": \"plans/fixture-69dc7daeaaa4/issue-7\",\n  \"canonical_path\": \"plans/fixture-69dc7daeaaa4/issue-7\",\n  \"source\": \"canonical\",\n  \"identity\": {\n    \"repo_id\": \"69dc7daeaaa4530b91b2b48884f767f54ac1e702\",\n    \"root12\": \"69dc7daeaaa4\",\n    \"name\": \"fixture\",\n    \"source\": \"git\",\n    \"host\": \"github.com\",\n    \"host_dir\": \"github.com\",\n    \"owner_segments\": [\n      \"acme\"\n    ],\n    \"owner\": \"acme\",\n    \"repo\": \"demo\",\n    \"canonical_id\": \"github.com/acme/demo\"\n  },\n  \"matches_remote\": true,\n  \"issue\": \"#7\",\n  \"issue_header\": \"acme/demo#7\"\n}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "resolve-url": {
+    "fixture_root": "<fixture>",
+    "checkout": "<checkout>",
+    "exit_code": 0,
+    "stdout": "{\n  \"kind\": \"forge\",\n  \"lane\": \"plan\",\n  \"path\": \"plans/fixture-69dc7daeaaa4/issue-7\",\n  \"canonical_path\": \"plans/fixture-69dc7daeaaa4/issue-7\",\n  \"source\": \"canonical\",\n  \"identity\": {\n    \"repo_id\": \"69dc7daeaaa4530b91b2b48884f767f54ac1e702\",\n    \"root12\": \"69dc7daeaaa4\",\n    \"name\": \"fixture\",\n    \"source\": \"git\",\n    \"host\": \"github.com\",\n    \"host_dir\": \"github.com\",\n    \"owner_segments\": [\n      \"acme\"\n    ],\n    \"owner\": \"acme\",\n    \"repo\": \"demo\",\n    \"canonical_id\": \"github.com/acme/demo\"\n  },\n  \"matches_remote\": true,\n  \"issue\": \"#7\",\n  \"issue_header\": \"acme/demo#7\"\n}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "resolve-foreign": {
+    "fixture_root": "<fixture>",
+    "checkout": "<checkout>",
+    "exit_code": 0,
+    "stdout": "{\n  \"kind\": \"forge\",\n  \"lane\": \"plan\",\n  \"path\": \"plans/fixture-69dc7daeaaa4/issue-7\",\n  \"canonical_path\": \"plans/fixture-69dc7daeaaa4/issue-7\",\n  \"source\": \"canonical\",\n  \"identity\": {\n    \"repo_id\": \"69dc7daeaaa4530b91b2b48884f767f54ac1e702\",\n    \"root12\": \"69dc7daeaaa4\",\n    \"name\": \"fixture\",\n    \"source\": \"git\",\n    \"host\": \"github.com\",\n    \"host_dir\": \"github.com\",\n    \"owner_segments\": [\n      \"another\"\n    ],\n    \"owner\": \"another\",\n    \"repo\": \"demo\",\n    \"canonical_id\": \"github.com/another/demo\"\n  },\n  \"matches_remote\": false,\n  \"issue\": \"#7\",\n  \"issue_header\": \"another/demo#7\"\n}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "init-proposal": {
+    "fixture_root": "<fixture>",
+    "checkout": "<checkout>",
+    "exit_code": 0,
+    "stdout": "{\"candidates\": {\"branch_prefixes\": [], \"commit_style\": null, \"verification\": [{\"command\": \"npm test\", \"confidence\": \"candidate\", \"source\": \"package.json:scripts.test\"}]}, \"conflicts\": [], \"evidence\": [{\"bytes\": 7, \"path\": \"README.md\", \"sha256\": \"31ca6c61ca3fcc54029a62bd082448b88718b913d24e195794969dd2d123b990\"}, {\"bytes\": 49, \"path\": \"package.json\", \"sha256\": \"032cff8ac09f2a52c23f70a2cd3318d82fd1c4cc082e9eab02665ebbbd7189ab\"}], \"facts\": {\"ci_files\": [], \"docs\": [\"README.md\"], \"ecosystems\": [{\"language\": \"javascript\", \"manifests\": [\"package.json\"], \"root\": \".\", \"workspace_markers\": []}], \"has_overlay\": false, \"is_git\": true, \"root\": \".\"}, \"identity\": {\"canonical_id\": \"github.com/acme/demo\", \"checkout_id\": \"<checkout-id>\", \"forge\": \"github\", \"host\": \"github.com\", \"owner\": \"acme\", \"repo\": \"demo\"}, \"overlay\": {\"sha256\": \"a25967072cc4f9e6ad441a88b47c78d9939acafc1d30b969bf6f12b272bc361d\", \"text\": \"## Tracker\\n\\n- Forge: GitHub (`acme/demo`)\\n\"}, \"proposal_digest\": \"<proposal-digest>\", \"schema_version\": 1, \"status\": \"proposed\", \"unknowns\": [{\"detail\": \"No supported packageManager declared in package.json; confirm package manager before running scripts.\", \"id\": \"js-package-manager\"}, {\"detail\": \"Forge labels need network access.\", \"id\": \"labels\"}]}",
+    "stderr": "",
+    "files": {}
+  },
+  "init-apply": {
+    "fixture_root": "<fixture>",
+    "checkout": "<checkout>",
+    "exit_code": 0,
+    "stdout": "{\n  \"mode\": \"apply\",\n  \"status\": \"created\",\n  \"reason\": null,\n  \"path\": \".agents/workflow.md\",\n  \"overlay_sha256\": \"a25967072cc4f9e6ad441a88b47c78d9939acafc1d30b969bf6f12b272bc361d\"\n}\n",
+    "stderr": "",
+    "files": {
+      ".agents/workflow.md": {
+        "base64": "IyMgVHJhY2tlcgoKLSBGb3JnZTogR2l0SHViIChgYWNtZS9kZW1vYCkK"
+      }
+    }
+  },
+  "session-refusal": {
+    "fixture_root": "<fixture>",
+    "checkout": "<checkout>",
+    "exit_code": 1,
+    "stdout": "",
+    "stderr": "ERROR: Refusing to write digest outside private git-ignored staging directory (<checkout>/evals/staging). Write under evals/staging/ or pass --allow-outside-staging explicitly.\n",
+    "files": {}
+  },
+  "hook": {
+    "fixture_root": "<fixture>",
+    "checkout": "<checkout>",
+    "exit_code": 0,
+    "stdout": "{\"hookSpecificOutput\": {\"hookEventName\": \"PreToolUse\", \"permissionDecision\": \"deny\", \"permissionDecisionReason\": \"One-way door: git force push or +refspec push. Confirm before pushing.\"}}\n",
+    "stderr": "",
+    "files": {}
+  },
+  "harness-audit": {
+    "fixture_root": "<fixture>",
+    "checkout": "<checkout>",
+    "exit_code": 0,
+    "stdout": "{\n  \"note\": \"Static config checks only. Runtime tool-discovery and KV-cache metrics must be measured separately per harness.\",\n  \"harnesses\": [\n    {\n      \"harness\": \"claude-code\",\n      \"instruction_bytes\": 0,\n      \"findings\": []\n    },\n    {\n      \"harness\": \"codex\",\n      \"instruction_bytes\": 0,\n      \"findings\": []\n    },\n    {\n      \"harness\": \"opencode\",\n      \"instruction_bytes\": 0,\n      \"findings\": []\n    }\n  ]\n}\n",
+    "stderr": "",
+    "files": {}
+  }
+}

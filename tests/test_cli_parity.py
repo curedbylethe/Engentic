@@ -3,54 +3,25 @@ import hashlib
 import json
 import os
 import pathlib
-import shutil
 import subprocess
-import sys
 import tempfile
 import unittest
-from unittest.mock import patch
 
 from capture_cli_goldens import CASES, capture_case
-from cli_test_support import assert_result, run_cli, run_installer
+from cli_test_support import REPO, assert_result, run_cli, run_installer
+
+GOLDENS_PATH = REPO / "tests" / "testdata" / "python_cli_goldens.json"
 
 
 class TestCliRunner(unittest.TestCase):
-    def test_python_default(self):
-        with patch.dict(os.environ, {}, clear=True):
-            result = run_cli("--version")
+    def test_default_resolves_go_binary(self):
+        result = run_cli("--version")
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertTrue(result.stdout.strip())
-
-    def test_alternate_executable_with_spaces_runs_from_other_directory(self):
-        with tempfile.TemporaryDirectory() as temp:
-            root = pathlib.Path(temp)
-            alternate = root / "alternate binary"
-            alternate.symlink_to(sys.executable)
-            with patch.dict(os.environ, {"AGENT_KIT_BIN": str(alternate)}):
-                result = run_cli("-c", "print('alternate')", cwd=root)
-        self.assertEqual((result.returncode, result.stdout), (0, "alternate\n"))
-
-    def test_only_exact_scaffold_refusal_skips(self):
-        stub = "agent-kit: validate check-plan is not implemented in the Go scaffold\n"
-        with patch.dict(os.environ, {"AGENT_KIT_BIN": sys.executable}), \
-                patch("cli_test_support.subprocess.run") as run:
-            run.return_value = subprocess.CompletedProcess([], 1, "", stub)
-            with self.assertRaises(unittest.SkipTest):
-                run_cli("validate", "check-plan")
-            run.return_value = subprocess.CompletedProcess([], 1, "", stub + "unexpected error\n")
-            self.assertEqual(run_cli("validate", "check-plan").returncode, 1)
-            run.return_value = subprocess.CompletedProcess([], 1, "", stub)
-            self.assertEqual(run_cli("install").returncode, 1)
-
-
-    def test_unregistered_hook_is_an_explicit_skip(self):
-        with patch.dict(os.environ, {"AGENT_KIT_BIN": sys.executable}), \
-                patch("cli_test_support.subprocess.run") as run:
-            run.return_value = subprocess.CompletedProcess([], 2, "", 'agent-kit: unknown command "hook"\n')
-            with self.assertRaises(unittest.SkipTest):
-                run_cli("hook", "one-way-door", "--decision", "deny")
+        self.assertEqual(result.stdout.strip(), (REPO / "VERSION").read_text(encoding="utf-8").strip())
 
     def test_installer_modes_forward_to_public_subcommands(self):
+        from unittest.mock import patch
+
         for command, legacy, args in (
             ("install", ("--apply",), ("--apply",)),
             ("uninstall", ("--uninstall",), ()),
@@ -62,7 +33,6 @@ class TestCliRunner(unittest.TestCase):
                 leading = args if command == "rollback" else ()
                 trailing = () if command == "rollback" else args
                 self.assertEqual(run.call_args.args, (command, *leading, "--home", "/fixture", *trailing))
-                self.assertEqual(run.call_args.kwargs["python_args"], ("--home", "/fixture", *legacy))
 
 
 class TestGoldenComparison(unittest.TestCase):
@@ -85,26 +55,30 @@ class TestGoldenComparison(unittest.TestCase):
 
 
 class TestGoldenFixtures(unittest.TestCase):
-    def test_python_fixture_results_match_selected_cli(self):
+    def test_frozen_python_goldens_match_go_cli(self):
+        goldens = json.loads(GOLDENS_PATH.read_text(encoding="utf-8"))
         for name in CASES:
             if name == "session-extract":
                 continue
             with self.subTest(fixture=name), tempfile.TemporaryDirectory() as temp:
                 root = pathlib.Path(temp).resolve() / "fixture"
-                expected = capture_case(name, root)
+                actual = capture_case(name, root)
+                if name == "version":
+                    self.assertEqual(actual["exit_code"], 0, actual["stderr"])
+                    self.assertEqual(actual["stdout"], (REPO / "VERSION").read_text(encoding="utf-8"))
+                    continue
+                expected = goldens[name]
                 self.assertEqual(expected["exit_code"], int(name == "session-refusal"), expected["stderr"])
                 if name == "init-apply":
-                    self.assertIn(".agents/workflow.md", expected["files"])
+                    self.assertIn(".agents/workflow.md", actual["files"])
                 if name == "hook":
-                    hook = json.loads(expected["stdout"])["hookSpecificOutput"]
+                    hook = json.loads(actual["stdout"])["hookSpecificOutput"]
                     self.assertEqual(hook["permissionDecision"], "deny")
                 if name.startswith("resolve-"):
-                    self.assertEqual(json.loads(expected["stdout"])["matches_remote"], name != "resolve-foreign")
-                shutil.rmtree(root)
-                actual = capture_case(name, root, baseline=False)
+                    self.assertEqual(json.loads(actual["stdout"])["matches_remote"], name != "resolve-foreign")
                 assert_result(self, expected, actual)
 
-    def test_init_cross_applies_proposals_on_same_checkout(self):
+    def test_init_propose_prepare_apply_and_refuse_on_same_checkout(self):
         with tempfile.TemporaryDirectory() as temp:
             directory = pathlib.Path(temp)
             root = directory / "repo"
@@ -125,36 +99,26 @@ class TestGoldenFixtures(unittest.TestCase):
             original = directory / "original.json"
             args = ("init", "--root", str(root))
 
-            def invoke(baseline, *flags, code=0):
-                try:
-                    result = run_cli(*args, *flags, baseline=baseline)
-                except unittest.SkipTest as error:
-                    self.fail(str(error))
+            def invoke(*flags, code=0):
+                result = run_cli(*args, *flags)
                 self.assertEqual(result.returncode, code, result.stderr)
                 return json.loads(result.stdout) if result.stdout else None
 
-            python_proposal = invoke(True)
-            self.assertEqual(invoke(False), python_proposal)
-            original.write_text(json.dumps(python_proposal), encoding="utf-8")
+            orig_proposal = invoke()
+            original.write_text(json.dumps(orig_proposal), encoding="utf-8")
             prepare_args = ("--prepare", str(original), "--overlay-file", str(overlay))
-            python_prepared = invoke(True, *prepare_args)
-            self.assertEqual(invoke(False, *prepare_args), python_prepared)
-            for producer in (True, False):
-                prepared = invoke(producer, *prepare_args)
-                proposal.write_text(json.dumps(prepared), encoding="utf-8")
-                result = invoke(not producer, "--apply", str(proposal))
-                self.assertEqual(result["status"], "created")
-                self.assertEqual(result["overlay_sha256"], prepared["overlay"]["sha256"])
-                output = root / ".agents" / "workflow.md"
-                self.assertEqual(output.read_bytes(), overlay.read_bytes())
-                refusal = invoke(not producer, "--apply", str(proposal), code=1)
-                self.assertEqual(refusal["reason"], "overlay-exists")
-                output.unlink()
-                output.parent.rmdir()
+            prepared = invoke(*prepare_args)
+            proposal.write_text(json.dumps(prepared), encoding="utf-8")
+            result = invoke("--apply", str(proposal))
+            self.assertEqual(result["status"], "created")
+            self.assertEqual(result["overlay_sha256"], prepared["overlay"]["sha256"])
+            output = root / ".agents" / "workflow.md"
+            self.assertEqual(output.read_bytes(), overlay.read_bytes())
+            refusal = invoke("--apply", str(proposal), code=1)
+            self.assertEqual(refusal["reason"], "overlay-exists")
 
-            for baseline in (True, False):
-                self.assertIsNone(invoke(baseline, "--prepare", str(original), code=2))
-                self.assertIsNone(invoke(baseline, "--apply", str(proposal), *prepare_args, code=2))
+            self.assertIsNone(invoke("--prepare", str(original), code=2))
+            self.assertIsNone(invoke("--apply", str(proposal), *prepare_args, code=2))
 
     def test_saved_init_proposal_comparison_across_fixture_roots(self):
         with tempfile.TemporaryDirectory() as first, tempfile.TemporaryDirectory() as second:
@@ -166,7 +130,7 @@ class TestGoldenFixtures(unittest.TestCase):
             with self.assertRaises(AssertionError):
                 assert_result(self, expected, {**actual, "stdout": json.dumps(proposal)})
 
-    def test_installer_cross_runtime_rollback_review_token_and_newer_manifest(self):
+    def test_installer_migration_rollback_review_token_and_newer_manifest(self):
         with tempfile.TemporaryDirectory() as temp:
             root = pathlib.Path(temp)
             home = root / "home"
@@ -198,30 +162,22 @@ class TestGoldenFixtures(unittest.TestCase):
             opencode_skill = opencode_skills / "quick-task"
             opencode_skill.symlink_to(abs_dir)
 
-            def invoke(baseline, *args, code=0):
-                try:
-                    result = run_cli(*args, baseline=baseline)
-                except unittest.SkipTest as error:
-                    self.fail(str(error))
+            def invoke(*args, code=0):
+                result = run_cli(*args)
                 self.assertEqual(result.returncode, code, result.stderr)
                 return json.loads(result.stdout) if result.stdout else None
 
-            # Python creates the migration backup; candidate CLI rolls it back with exact modes and links.
-            py_preview = invoke(True, "install", "--home", str(home), "--migrate", "--dry-run")
-            cand_preview = invoke(False, "install", "--home", str(home), "--migrate", "--dry-run")
-            if not os.environ.get("AGENT_KIT_BIN"):
-                self.assertEqual(cand_preview["review_token"], py_preview["review_token"])
-
-            py_applied = invoke(
-                True, "install", "--home", str(home), "--migrate", "--apply",
-                "--review-token", py_preview["review_token"],
+            preview = invoke("install", "--home", str(home), "--migrate", "--dry-run")
+            applied = invoke(
+                "install", "--home", str(home), "--migrate", "--apply",
+                "--review-token", preview["review_token"],
             )
-            self.assertEqual(py_applied["migrated_skills"], 3)
+            self.assertEqual(applied["migrated_skills"], 3)
             self.assertTrue(codex_skill.is_symlink())
             self.assertTrue(claude_skill.is_symlink())
             self.assertTrue(opencode_skill.is_symlink())
 
-            rb = invoke(False, "rollback", py_applied["timestamp"], "--home", str(home))
+            rb = invoke("rollback", applied["timestamp"], "--home", str(home))
             self.assertGreater(rb["restored_files"], 0)
             self.assertEqual(rb["restored_directories"], 1)
             self.assertEqual(rule.read_bytes(), original_rule)
@@ -234,66 +190,77 @@ class TestGoldenFixtures(unittest.TestCase):
             self.assertEqual(os.readlink(claude_skill), rel_target)
             self.assertEqual(os.readlink(opencode_skill), str(abs_dir))
 
-            # Candidate CLI applies with its own preview token; Python refuses Go's v2 manifest;
-            # Go read-only commands work on v3 manifest while Go mutations refuse v3.
-            cand_applied = invoke(
-                False, "install", "--home", str(home), "--migrate", "--apply",
-                "--review-token", cand_preview["review_token"],
+            preview2 = invoke("install", "--home", str(home), "--migrate", "--dry-run")
+            applied2 = invoke(
+                "install", "--home", str(home), "--migrate", "--apply",
+                "--review-token", preview2["review_token"],
             )
-            self.assertEqual(cand_applied["migrated_skills"], 3)
-            if os.environ.get("AGENT_KIT_BIN"):
-                own_path = home / ".agents" / "agent-kit-ownership.json"
-                own = json.loads(own_path.read_text(encoding="utf-8"))
-                self.assertEqual(own["version"], 2)
-                py_refused = run_cli("install", "--apply", "--home", str(home), baseline=True)
-                self.assertEqual(py_refused.returncode, 1, py_refused.stdout)
-                self.assertIn("version 2", py_refused.stderr)
+            self.assertEqual(applied2["migrated_skills"], 3)
+            own_path = home / ".agents" / "agent-kit-ownership.json"
+            own = json.loads(own_path.read_text(encoding="utf-8"))
+            self.assertEqual(own["version"], 2)
 
-                own["version"] = 3
-                own_path.write_text(json.dumps(own), encoding="utf-8")
-                dry = invoke(False, "install", "--dry-run", "--home", str(home))
-                self.assertEqual(dry["mode"], "dry-run")
-                doc = invoke(False, "doctor", "--home", str(home))
-                self.assertEqual(doc["status"], "ok")
-                for cmd in (
-                    ("install", "--apply", "--home", str(home)),
-                    ("uninstall", "--home", str(home)),
-                    ("rollback", cand_applied["timestamp"], "--home", str(home), "--force"),
-                ):
-                    refused = run_cli(*cmd, baseline=False)
-                    self.assertEqual(refused.returncode, 1, refused.stdout)
-                    self.assertIn("version 3", refused.stderr)
+            # Read-only commands work on v3 manifest while Go mutations refuse v3.
+            own["version"] = 3
+            own_path.write_text(json.dumps(own), encoding="utf-8")
+            dry = invoke("install", "--dry-run", "--home", str(home))
+            self.assertEqual(dry["mode"], "dry-run")
+            doc = invoke("doctor", "--home", str(home))
+            self.assertEqual(doc["status"], "ok")
+            for cmd in (
+                ("install", "--apply", "--home", str(home)),
+                ("uninstall", "--home", str(home)),
+                ("rollback", applied2["timestamp"], "--home", str(home), "--force"),
+            ):
+                refused = run_cli(*cmd)
+                self.assertEqual(refused.returncode, 1, refused.stdout)
+                self.assertIn("version 3", refused.stderr)
 
     def test_go_migrates_python_v1_install_and_rolls_back(self):
-        if not os.environ.get("AGENT_KIT_BIN"):
-            return
         with tempfile.TemporaryDirectory() as temp:
-            home = pathlib.Path(temp) / "home"
-            bin_link = home / ".local" / "bin" / "agent-kit"
-            scripts_link = home / ".agents" / "agent-kit" / "scripts"
-            current_link = home / ".agents" / "agent-kit" / "current"
-            own_path = home / ".agents" / "agent-kit-ownership.json"
+            root = pathlib.Path(temp)
+            home = root / "home"
+            old_checkout = root / "old-checkout"
+            (old_checkout / "scripts").mkdir(parents=True)
+            (old_checkout / "bin").mkdir(parents=True)
+            (old_checkout / "bin" / "agent-kit").write_text("#!/bin/sh\n", encoding="utf-8")
+            for sub in ("contracts", "rules", "schemas"):
+                (old_checkout / sub).mkdir()
+            (old_checkout / "contracts" / "WORKFLOW.md").write_text("# wf\n", encoding="utf-8")
 
-            # 1. Install using Python v0.3.x (v1 manifest, checkout links, scripts link, owned bin link).
-            py_install = run_cli("install", "--apply", "--link-bin", "--home", str(home), baseline=True)
-            self.assertEqual(py_install.returncode, 0, py_install.stderr)
-            self.assertTrue(bin_link.is_symlink())
-            self.assertTrue(scripts_link.is_symlink())
-            self.assertEqual(json.loads(own_path.read_text(encoding="utf-8"))["version"], 1)
+            bin_link = home / ".local" / "bin" / "agent-kit"
+            bin_link.parent.mkdir(parents=True)
+            bin_link.symlink_to(old_checkout / "bin" / "agent-kit")
+            scripts_link = home / ".agents" / "agent-kit" / "scripts"
+            scripts_link.parent.mkdir(parents=True)
+            scripts_link.symlink_to(old_checkout / "scripts")
+            contracts_link = home / ".agents" / "agent-kit" / "contracts"
+            contracts_link.symlink_to(old_checkout / "contracts")
+
+            own_path = home / ".agents" / "agent-kit-ownership.json"
+            own_path.write_text(json.dumps({
+                "version": 1,
+                "repo_root": str(old_checkout),
+                "managed_files": {},
+                "managed_symlinks": {
+                    str(bin_link): {"harness": "shared", "kind": "bin", "link_target": str(old_checkout / "bin" / "agent-kit")},
+                    str(scripts_link): {"harness": "shared", "kind": "asset", "link_target": str(old_checkout / "scripts")},
+                    str(contracts_link): {"harness": "shared", "kind": "asset", "link_target": str(old_checkout / "contracts")},
+                },
+            }), encoding="utf-8")
+
+            current_link = home / ".agents" / "agent-kit" / "current"
             bin_target_before = os.readlink(bin_link)
             scripts_target_before = os.readlink(scripts_link)
 
-            # 2. Go doctor flags v1 checkout-bound install as lacking a materialized release.
-            pre_doc = run_cli("doctor", "--home", str(home), baseline=False)
-            self.assertEqual(pre_doc.returncode, 0, pre_doc.stdout)
+            pre_doc = run_cli("doctor", "--home", str(home))
             pre_checks = json.loads(pre_doc.stdout)["checks"]
             self.assertTrue(
                 any(c["check"] == "materialized-release" and c["severity"] == "WARN" for c in pre_checks),
                 pre_checks,
             )
 
-            # 3. Go install --apply migrates to materialized store, removes scripts + owned launcher, writes v2.
-            go_apply = run_cli("install", "--apply", "--home", str(home), baseline=False)
+            go_apply = run_cli("install", "--apply", "--home", str(home))
             self.assertEqual(go_apply.returncode, 0, go_apply.stderr)
             go_data = json.loads(go_apply.stdout)
             self.assertTrue(go_data["timestamp"])
@@ -304,7 +271,7 @@ class TestGoldenFixtures(unittest.TestCase):
             self.assertEqual(migrated_own["version"], 2)
             self.assertNotIn("repo_root", migrated_own)
 
-            post_doc = run_cli("doctor", "--home", str(home), baseline=False)
+            post_doc = run_cli("doctor", "--home", str(home))
             self.assertEqual(post_doc.returncode, 0, post_doc.stdout)
             post_checks = json.loads(post_doc.stdout)["checks"]
             self.assertTrue(
@@ -312,22 +279,18 @@ class TestGoldenFixtures(unittest.TestCase):
                 post_checks,
             )
 
-            # 4. Go rollback restores exact v1 Python installation, removes newly created release, and Python doctor passes again.
-            rb = run_cli("rollback", go_data["timestamp"], "--home", str(home), baseline=False)
+            rb = run_cli("rollback", go_data["timestamp"], "--home", str(home))
             self.assertEqual(rb.returncode, 0, rb.stderr)
             self.assertEqual(os.readlink(bin_link), bin_target_before)
             self.assertEqual(os.readlink(scripts_link), scripts_target_before)
             self.assertFalse(current_link.exists() or current_link.is_symlink())
             self.assertFalse((home / ".agents" / "agent-kit" / "releases").exists())
             self.assertEqual(json.loads(own_path.read_text(encoding="utf-8"))["version"], 1)
-            py_doc = run_cli("doctor", "--home", str(home), baseline=True)
-            self.assertEqual(py_doc.returncode, 0, py_doc.stdout)
-            self.assertEqual(json.loads(py_doc.stdout)["status"], "ok")
 
     def test_session_extraction_writes_a_digest_and_matching_manifest(self):
         with tempfile.TemporaryDirectory() as temp:
             root = pathlib.Path(temp).resolve() / "fixture"
-            session = capture_case("session-extract", root, baseline=False)
+            session = capture_case("session-extract", root)
             self.assertEqual(session["exit_code"], 0, session["stderr"])
             files = session["files"]
             self.assertEqual(set(files), {"digest.json", "digest.json.approval.json"})

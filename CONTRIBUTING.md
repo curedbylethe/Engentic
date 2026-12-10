@@ -4,25 +4,27 @@ Thank you for your interest in contributing to `agent-kit`. Contributions are pr
 
 ## Development Environment
 
-- **Python:** 3.11+ (standard library only; CI tests Python 3.11 and 3.12).
-- **Node.js:** Required for the repository-map tests in the complete verification gate. Normal agent-kit operation does not require Node.js.
+- **Go:** 1.26+ (CI runs Go `1.27.4` on `ubuntu-latest` and `macos-latest`).
+- **Python:** 3.11+ (standard library only; used by `tests/`, `evals/`, `scripts/verify-citations.py`, and `scripts/measure-harness-runtime.py`; CI tests Python 3.12).
+- **Node.js:** Required for the repository-map tests in the complete verification gate. Normal agent-kit operation does not require Node.js (and `evals/runner.py --all --verify-fixtures` / unit suite run with zero external Python packages).
 - **OS:** POSIX environment supporting symlinks (macOS or Linux).
 - **Tools:** `git` (required), `gh` CLI (optional, for GitHub issue/PR workflows).
 
 ## Repository Structure and Architectural Boundaries
 
+- `cmd/agent-kit/` and `internal/` — Go CLI entry point, embedded runtime assets, installer/ownership/rollback engine, workflow validators, offline session sanitizer, repo-map exporter, project initializer, and guard/review dispatchers.
 - `contracts/` — Canonical workflow contracts (`WORKFLOW.md`, `PLAN-FORMAT.md`, `OVERLAY-TEMPLATE.md`, `APORIA-BRIDGE.md`).
 - `skills/` — Role-separated skills that reference `contracts/` instead of duplicating lifecycle rules.
 - `rules/` — Modular global instruction blocks (`core.md`, `style.md`, `tools.md`).
-- `scripts/` — Zero-dependency Python 3 stdlib validators, auditors, exporters, installer, and session sanitizer.
+- `scripts/` — Zero-dependency contributor/release helpers (`verify-citations.py`, `measure-harness-runtime.py`, `verify-release-binary.sh`).
 - `hooks/` and `adapters/` — Opt-in guardrails and thin harness adapters (`claude-code`, `codex`, `opencode`, `cmux`).
 - `schemas/` and `evals/` — Declarative JSON schemas, deterministic fixtures (`F1`–`F11`), and evaluation runner.
-- `tests/` — Standard-library `unittest` suite.
+- `tests/` — Standard-library `unittest` suite exercising CLI subcommands, wrappers, and eval mechanics.
 
 ### Non-Negotiable Invariants
 
 1. **Zero external Python dependencies:** Scripts under `scripts/` and `evals/` must import Python 3.11+ standard library modules only.
-2. **Never mutate live global configs by default:** Config-touching scripts must default to read-only / `--dry-run`, require explicit `--apply`, and support reversible `--rollback`.
+2. **Never mutate live global configs by default:** Config-touching commands must default to read-only / `--dry-run`, require explicit `--apply`, and support reversible `--rollback`.
 3. **Never mutate upstream repositories:** Do not modify external upstream checkouts (such as `Aporia` or `watch-out-kitty`).
 4. **Privacy before hosted models:** Never commit real credentials, local absolute home paths, or raw session histories.
 5. **Docs stay aligned with code:** Update `README.md`, `docs/`, and tests in the same commit when behavior or contracts change.
@@ -33,30 +35,37 @@ This section is the canonical verification gate. Run all of it before committing
 
 ```sh
 set -e
-python3 -m unittest discover -s tests -v
-agent-kit validate check-skills skills/
-python3 evals/runner.py --all --verify-fixtures
+go vet ./...
+go test -race ./...
 
+TMP_BIN="$(mktemp -d)"
 TMP_HOME="$(mktemp -d)"
-trap 'rm -rf "$TMP_HOME"' EXIT
+trap 'rm -rf "$TMP_BIN" "$TMP_HOME"' EXIT
+
+go build -ldflags="-s -w" -trimpath \
+  -o "$TMP_BIN/agent-kit" ./cmd/agent-kit
+AGENT_KIT_BIN="$TMP_BIN/agent-kit" python3 -m unittest discover -s tests -v
+"$TMP_BIN/agent-kit" validate check-skills skills/
+python3 evals/runner.py --all --verify-fixtures
+sh scripts/verify-release-binary.sh "$TMP_BIN/agent-kit" "$(cat VERSION)"
+
 ./install.sh --dry-run --home "$TMP_HOME"
 ./install.sh --apply --home "$TMP_HOME"
 ./install.sh --doctor --home "$TMP_HOME"
 ./install.sh --uninstall --home "$TMP_HOME"
 ```
 
-The metadata check needs `agent-kit` on `PATH`; build it as shown under [CLI parity](#cli-parity). The installer smoke test runs the full lifecycle in an isolated temporary `HOME` and never touches your real configuration. CI runs the same steps (`.github/workflows/ci.yml`).
+The Python `unittest` suite automatically builds a temporary `./cmd/agent-kit` binary if `AGENT_KIT_BIN` is unset. The installer and release-binary smoke tests run the full lifecycle in an isolated temporary `HOME` and never touch your real configuration. CI runs the same steps on Linux and macOS (`.github/workflows/ci.yml`).
 
-Run these checks when changing the unreleased Go CLI or its embedded assets. Use Go 1.26.0 or later locally. CI runs the same checks with Go 1.27.4 on Linux and macOS.
+For release cross-builds, build `darwin/amd64`, `darwin/arm64`, `linux/amd64`, and `linux/arm64` with `CGO_ENABLED=0`:
 
 ```sh
-go vet ./...
-go test -race ./...
 GO_BUILD_DIR="$(mktemp -d)"
 trap 'rm -rf "$GO_BUILD_DIR"' EXIT
 for target_os in darwin linux; do
   for target_arch in amd64 arm64; do
     CGO_ENABLED=0 GOOS="$target_os" GOARCH="$target_arch" go build -trimpath \
+      -ldflags="-s -w" \
       -o "$GO_BUILD_DIR/agent-kit-$target_os-$target_arch" ./cmd/agent-kit
   done
 done
@@ -70,36 +79,14 @@ parent directories. Leaf symlinks are refused and may appear in parent paths.
 Existing file replacement uses an atomic rename after a final type check.
 The OS cannot make that rename conditional on the checked type.
 
-### CLI parity
+### Static golden baselines
 
-Run the subprocess tests through the public CLI with a candidate executable.
-
-```sh
-BUILD_DIR="$(mktemp -d)"
-go build -o "$BUILD_DIR/agent-kit" ./cmd/agent-kit
-AGENT_KIT_BIN="$BUILD_DIR/agent-kit" python3 -m unittest discover -s tests -v
-"$BUILD_DIR/agent-kit" validate check-skills skills/
-```
-
-With `AGENT_KIT_BIN` unset, the gate uses Python. Set it to one executable
-path or name. Validator CLI cases fail on a scaffold refusal. Other subprocess
-tests can report a scaffold refusal as a skip. Tests of Python internals and
-shell wrapper behavior use their original entry points.
-
-Capture a Python reference from synthetic fixtures, even when a candidate
-executable is configured.
-
-```sh
-python3 tests/capture_cli_goldens.py > "$BUILD_DIR/python-goldens.json"
-```
-
-The capture lists stdout, stderr, exit status, and changed files per fixture.
-File contents are Base64-encoded. The parity tests rebuild both sides from
-the same input, normalize paths and timestamps in stdout JSON, and compare
-changed file bytes exactly. The capture also includes successful session
-extraction with its time-dependent digest and approval manifest. The
-session extraction test checks that the manifest and stdout match the hash
-of the digest bytes written by the selected CLI.
+The Go CLI and session sanitizer are verified against static golden baselines
+captured under `tests/testdata/python_cli_goldens.json`,
+`internal/session/testdata/python_redact_goldens.json`, and
+`cmd/agent-kit/testdata/python_session_manifest/`. Subprocess Python tests in
+`tests/test_cli_parity.py` verify stdout, stderr, exit status, and changed file
+bytes against the compiled Go binary.
 
 ## Proposing Changes and Workflow
 
@@ -117,7 +104,7 @@ of the digest bytes written by the selected CLI.
 
 ## Security-Sensitive Changes
 
-Changes touching `scripts/install.py`, `scripts/sync-adapters.py`, `scripts/export-repo-map.py`, `scripts/extract-session-signals.py`, or `hooks/` must include regression tests covering:
+Changes touching `internal/install/`, `internal/fsx/`, `internal/repomap/`, `internal/session/`, `internal/guard/`, `internal/projectinit/`, or `hooks/` must include regression tests covering:
 - Restrictive file/directory permissions (`0600` / `0700`) under a permissive `umask`.
 - Symlink refusal and atomic temp-file cleanup on failure.
 - Preservation of unrelated user-owned files and exact permission restoration on rollback.

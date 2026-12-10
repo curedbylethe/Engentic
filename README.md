@@ -7,7 +7,7 @@ A model-agnostic engineering harness for AI coding agents.
 
 AI coding agents can generate complex code quickly, but raw code generation is not a reliable engineering process. Without explicit stage boundaries, agents skip verification, silently alter unrelated files, loop on failing fixes, or leak local session data into hosted prompts.
 
-`agent-kit` separates issue definition, planning, implementation, independent review, and remediation into governed, reproducible stages—backed by zero-dependency Python validators, reversible harness configuration management, and privacy-conscious evaluation.
+`agent-kit` separates issue definition, planning, implementation, independent review, and remediation into governed, reproducible stages—backed by a standalone Go binary, reversible harness configuration management, and privacy-conscious evaluation.
 
 ## Engineering Lifecycle
 
@@ -15,7 +15,7 @@ AI coding agents can generate complex code quickly, but raw code generation is n
 flowchart LR
     I["1. Issue Intake<br/>/file-issue"] --> P["2. Planning<br/>/plan-from-issue"]
     F["Read-only research<br/>/research-feature"] -.-> P
-    P --> V1["Deterministic Check<br/>validate-workflow.py check-plan"]
+    P --> V1["Deterministic Check<br/>agent-kit validate check-plan"]
     V1 --> IM["3. Implementation<br/>/implement-from-plan"]
     IM --> R["4. Independent Review<br/>/review-plan"]
     R --> A["5. Remediation<br/>/address-review"]
@@ -36,11 +36,9 @@ Plan resolution uses the Git root commit, including in repositories without a fo
 | Layer | Repository Location | Role | Enforcement Model |
 | :--- | :--- | :--- | :--- |
 | **Agent instructions** | `contracts/`, `skills/`, `rules/` | Shared lifecycle contracts (`WORKFLOW.md`, `PLAN-FORMAT.md`) and role-separated skills. | Soft guidance read by the model; contracts live in one place rather than duplicated per skill. |
-| **Deterministic validators & tools** | `scripts/`, `schemas/`, `evals/` | Python 3.11+ stdlib validators (`check-plan`, `check-skills`, `lint-upstream`, `resolve-plan`), read-only project discovery (`init-project.py`), static config auditor, repo-map exporter, pinned-citation verifier, and offline session sanitizer. | Hard, reproducible local checks run by humans, agents, and CI with zero external dependencies. |
-| **Harness adapters & installer** | `install.sh`, `scripts/install.py`, `scripts/sync-adapters.py`, `adapters/` | Dry-run-by-default installer managing delimited rule blocks, skill symlinks, ownership tracking, private SHA-256 backups, and reverse-chronological rollback. | Reversible local file management; never silently edits MCP, plugin, or hook settings. |
+| **Deterministic CLI & validators** | `cmd/agent-kit/`, `internal/`, `schemas/` | Standalone Go binary (`validate`, `init`, `audit`, `repo-map`, `session`, `hook`, `review dispatch`) plus contributor Python stdlib tools (`scripts/verify-citations.py`, `evals/`). | Hard, reproducible local checks run by humans, agents, and CI with zero external runtime dependencies. |
+| **Harness adapters & installer** | `cmd/agent-kit/`, `internal/install/`, `adapters/`, `install.sh` | Dry-run-by-default installer managing delimited rule blocks, skill symlinks through `~/.agents/agent-kit/current`, ownership tracking, private SHA-256 backups, and reverse-chronological rollback. | Reversible local file management; never silently edits MCP, plugin, or hook settings. |
 | **Defense-in-depth guardrails vs. security boundaries** | `hooks/`, `adapters/*/`, `docs/SECURITY-MODEL.md` | Optional `PreToolUse` / plugin hooks interrupting accidental irreversible commands. | **Ergonomic speedbump only.** Real enforcement lives in native harness deny rules, OS sandboxes, and GitHub branch protection. |
-
-The unreleased Go binary includes the offline [session sanitizer](docs/CLI.md#offline-session-sanitizer-session).
 
 ## Real-World Example (from `agent-kit` History)
 
@@ -54,18 +52,18 @@ During hardening prior to `v0.1.0`, **PR #14** (`fix: harden config ownership, p
 2. **Independent review and remediation commits (historical, rewritten `main`):**
    - Review findings uncovered partial-uninstall ownership edge cases, detached worktree review resolution, and out-of-order rollback risks, which were fixed in follow-up commits ([`3918a95`](https://github.com/curedbylethe/agent-kit/commit/3918a95), [`7877d4b`](https://github.com/curedbylethe/agent-kit/commit/7877d4b), [`bace521`](https://github.com/curedbylethe/agent-kit/commit/bace521), [`bf8640f`](https://github.com/curedbylethe/agent-kit/commit/bf8640f)) before human merge.
 
-Fast loop for local iteration. The complete gate, including the isolated-HOME installer smoke test, is in [`CONTRIBUTING.md`](CONTRIBUTING.md#verification-gate); it needs `agent-kit` on `PATH` for the metadata check (see [CLI parity](CONTRIBUTING.md#cli-parity)):
+Fast loop for local iteration (see [`CONTRIBUTING.md`](CONTRIBUTING.md#verification-gate) for the complete release gate, Go checks, and isolated-HOME smoke test):
 
 ```sh
 set -e
+go test -race ./...
 python3 -m unittest discover -s tests -v
 agent-kit validate check-skills skills/
 python3 evals/runner.py --all --verify-fixtures
 ```
 
-The unreleased Go CLI scaffold embeds the repository version and runtime assets.
-See the [CLI parity checks](CONTRIBUTING.md#cli-parity) to run tests against the Go binary and capture Python baselines.
-The Go binary runs `agent-kit init`, `validate`, `hook one-way-door`, `install`, `uninstall`, `rollback`, `doctor`, `audit`, and `audit env` directly. `agent-kit install --apply` in the Go binary materializes embedded assets into an immutable store under `~/.agents/agent-kit/releases/<version>-<digest12>/` selected by a `current` symlink, migrates v0.3.x Python installations to manifest version 2 (removing owned `scripts` and verified owned `$HOME/.local/bin/agent-kit` launcher links with rollback), and removes the store on `uninstall`. `agent-kit doctor` reports stale materialized releases, stale or hand-edited managed rule blocks, stale skill sets, `PATH` shadowing, and hook commands pointing outside `$HOME/.agents/agent-kit/hooks/`. Current installations use the Python CLI.
+The standalone `agent-kit` Go binary embeds the repository version and runtime assets.
+It runs `install`, `uninstall`, `rollback`, `doctor`, `init`, `validate`, `audit`, `audit env`, `repo-map`, `hook one-way-door`, `session`, and `review dispatch` directly with no Python runtime dependency. `agent-kit install --apply` materializes embedded assets into an immutable store under `~/.agents/agent-kit/releases/<version>-<digest12>/` selected by a `current` symlink, migrates v0.3.x Python installations to manifest version 2 (removing owned `scripts` and verified owned `$HOME/.local/bin/agent-kit` launcher links with rollback), and removes the store on `uninstall`. `agent-kit doctor` reports stale materialized releases, stale or hand-edited managed rule blocks, stale skill sets, `PATH` shadowing, and hook commands pointing outside `$HOME/.agents/agent-kit/hooks/`.
 
 Plan validation can also resolve the repository paths a plan's stage files cite:
 `agent-kit validate check-plan <plan-dir> --repo-root .` is
@@ -78,25 +76,23 @@ Saved research reports can be checked against local checkouts:
 agent-kit validate verify-citations <report.md> --checkout owner/repo=/path/to/checkout
 ```
 
-The unreleased Go binary runs this check; `scripts/verify-citations.py` stays the
-development reference. It resolves each `owner/repo@<sha>:<path>#L<a>-L<b>` citation with `git show`, exits
-non-zero on a missing file or an out-of-range line, and never fetches, builds, or runs
-the checkout's code. A repository with no supplied checkout or an unavailable revision
-is reported as unchecked.
+`agent-kit validate verify-citations` checks each `owner/repo@<sha>:<path>#L<a>-L<b>` citation with `git show`, exits non-zero on a missing file or an out-of-range line, and never fetches, builds, or runs the checkout's code (`scripts/verify-citations.py` stays as a standalone contributor helper). A repository with no supplied checkout or an unavailable revision is reported as unchecked.
 
 ## Harness Compatibility Matrix
 
 | Harness / Integration | Implementation Status | Automated Verification (CI & Unit Tests) | Live Runtime Verification | Notes |
 | :--- | :--- | :--- | :--- | :--- |
-| **Claude Code** | Implemented (`~/.claude/CLAUDE.md`, `~/.claude/skills/`, `PreToolUse` hook snippet) | Verified (installer, sync, rollback, static audit, hook tests) | No v0.2.0 or v0.3.0 live run | Guardrail hooks are opt-in via `--with-hooks`. |
-| **Codex** | Implemented (`~/.codex/AGENTS.md`, `~/.agents/skills/`, `PreToolUse` `--decision deny` snippet) | Verified (installer, sync, rollback, static audit, hook tests) | One isolated v0.2.0 live run; preliminary v0.3.0 evaluation sessions on pre-release revisions, none on the release | Codex `PreToolUse` requires `--decision deny` (`docs/SECURITY-MODEL.md`). |
-| **OpenCode** | Implemented (`~/.config/opencode/AGENTS.md`, `~/.config/opencode/skills/`, TypeScript guard plugin) | Verified (installer, sync, rollback, JSONC audit tests) | No v0.2.0 or v0.3.0 live run | Does not load Claude/Codex `hooks.json`; uses TS plugin hook. |
-| **`cmux` orchestration** | Implemented (opt-in detached worktree review dispatch via `agent-kit review dispatch`, unreleased Go CLI only) | Verified (mocked `cmux` CLI + real temp git worktree tests) | No v0.2.0 or v0.3.0 live run | Requires `cmux` CLI when invoked; not required for core workflows. |
-| **Antigravity** | **Planned (not yet implemented)** | Not applicable | Not applicable | Native Antigravity discovery is intentionally deferred past `v0.1.0`. |
+| **Claude Code** | Implemented (`~/.claude/CLAUDE.md`, `~/.claude/skills/`, `PreToolUse` hook snippet) | Verified (installer, rollback, static audit, hook tests) | Installer/doctor and direct `one-way-door-guard.sh` ask contract verified on `v0.4.0`; live isolated-HOME turn blocked by host OAuth scoping | Guardrail hooks are opt-in via `--with-hooks`. |
+| **Codex** | Implemented (`~/.codex/AGENTS.md`, `~/.agents/skills/`, `PreToolUse` `--decision deny` snippet) | Verified (installer, rollback, static audit, hook tests) | `v0.4.0` isolated-HOME `current` symlink skill discovery and `AGENTS.md` loading verified; fresh non-interactive `PreToolUse` firing unverified (see [v0.4.0 verification](docs/RELEASE-VERIFICATION.md#v040-release)) | Codex `PreToolUse` requires `--decision deny` (`docs/SECURITY-MODEL.md`). |
+| **OpenCode** | Implemented (`~/.config/opencode/AGENTS.md`, `~/.config/opencode/skills/`, TypeScript guard plugin) | Verified (installer, rollback, JSONC audit tests) | `v0.4.0` isolated-HOME (`--standalone`) `current` symlink skill discovery and `one-way-door-guard.ts` block verified | Does not load Claude/Codex `hooks.json`; uses TS plugin hook. |
+| **`cmux` orchestration** | Implemented (opt-in detached worktree review dispatch via `agent-kit review dispatch`) | Verified (mocked `cmux` CLI + real temp git worktree tests) | No live `cmux` session run | Requires `cmux` CLI when invoked; not required for core workflows. |
+| **Antigravity** | **Planned (not yet implemented)** | Not applicable | Not applicable | Native Antigravity discovery is deferred. |
 
 ## Prerequisites
 
-- **Required:** Python **3.11+** (zero external Python dependencies; standard library only), `git`, and a POSIX filesystem supporting symlinks (macOS or Linux).
+- **End users (Homebrew / GitHub Releases):** `git` and a POSIX filesystem supporting symlinks (macOS or Linux). No Python or Go toolchain required.
+- **Building from a source checkout (`./install.sh`):** Go **1.26+** and `git`.
+- **Contributors running tests, evals, or helper scripts:** Python **3.11+** (zero external dependencies; standard library only) and Node.js (for `repo-map` tests).
 - **Recommended for forge workflows:** `gh` (GitHub CLI) or `tea` (Gitea CLI), authenticated for the target repository.
 
 ### Optional Integrations
@@ -110,50 +106,50 @@ A vanilla Claude Code, Codex, or OpenCode installation works out of the box with
 | **Project Memory** (`projectmem`) | Cross-session issue, attempt, fix, and decision log. | No | MCP tool presence in harness. | Plan directory artifacts (`DECISIONS.md`, `HANDOFF.md`) and git history. |
 | **Ponytail** (`ponytail-review`) | On-demand simplicity/bloat review discipline. | No | Skill/plugin presence in harness. | Built-in `review-plan` and `rules/core.md` simplicity principles. |
 | **Tokless** (`tokless`) | Optional CodeGraph indexing helper (`tokless index`) and Codex hook helper. | No | CLI presence on `PATH`. | Skip indexing or run `codegraph init` manually. |
-| **Watch Out Kitty** (`wok`) | Read-only host process and stale dev-service telemetry (`scripts/audit-agent-env.py`). | No | `wok` CLI lookup on `PATH`. | `audit-agent-env.py` reports `wok` unavailable and still runs git worktree and lock checks. |
+| **Watch Out Kitty** (`wok`) | Read-only host process and stale dev-service telemetry (`agent-kit audit env`). | No | `wok` CLI lookup on `PATH`. | `agent-kit audit env` reports `wok` unavailable and still runs git worktree and lock checks. |
 | **Aporia** (`curedbylethe/Aporia`) | Opt-in upstream design system pinned by commit SHA (`contracts/APORIA-BRIDGE.md`). | No | Explicit `Design: Aporia` in `.agents/workflow.md`. | Neutral styling and standard project design rules; Aporia is never applied unless opted in. |
 
 ## Installation (Opt-In, Dry-Run by Default)
 
-Starting with v0.4.0, tagged releases also ship prebuilt binaries with
-checksums and attestations; see [Install from a prebuilt
-release](docs/GETTING-STARTED.md#install-from-a-prebuilt-release-v040-and-later).
-Install with Homebrew instead:
+Install the standalone Go binary via Homebrew (recommended), or download a prebuilt archive with checksums and attestations from GitHub Releases (see [Install from a prebuilt release](docs/GETTING-STARTED.md#install-from-a-prebuilt-release)):
 
 ```sh
 brew install curedbylethe/tap/agent-kit
 agent-kit install --apply
 agent-kit doctor
 ```
+
+From a source checkout (requires Go 1.26+), `./install.sh` builds and invokes a temporary `agent-kit` binary directly.
+
 The installer manages uniquely delimited rule blocks (`<!-- agent-kit:managed-rules:start/end -->`) inside harness instruction files. Apply keeps existing user text and line endings, including CRLF. Uninstall keeps blank lines on both sides of a middle block. If the block ends the file, uninstall leaves one final line break after preceding user text. When only whitespace remains, uninstall deletes files created by agent-kit and preserves the whitespace in pre-existing files. Rollback restores the backed-up bytes.
 
-The installer symlinks skills and shared assets under `~/.agents/agent-kit/`, records ownership in `~/.agents/agent-kit-ownership.json`, and stores owner-only (`0700`/`0600`) SHA-256 backups under `~/.agents/backups/`.
-If the manifest uses a newer schema version than the checkout supports, the installer refuses to proceed. Use a newer checkout that supports the manifest version shown in the error.
-For an in-place upgrade from v0.1.0, follow the [upgrade and recovery instructions](CHANGELOG.md#upgrading-from-v010).
+The installer materializes embedded skills and shared assets under `~/.agents/agent-kit/releases/<version>-<digest12>/` selected by a `current` symlink, records ownership in `~/.agents/agent-kit-ownership.json`, and stores owner-only (`0700`/`0600`) SHA-256 backups under `~/.agents/backups/`.
+If the manifest uses a newer schema version than the binary supports, the installer refuses to proceed. Use a newer release that supports the manifest version shown in the error.
+For an in-place upgrade from `v0.3.x`, see the [changelog upgrade instructions](CHANGELOG.md#upgrading-from-v03x).
 
 ```sh
 # 1. Preview proposed diffs and symlinks without modifying disk
-./install.sh --dry-run
+agent-kit install --dry-run
 
 # 2. Apply to all supported harnesses (claude-code, codex, opencode)
-./install.sh --apply
+agent-kit install --apply
 
 # Or target a single harness
-./install.sh --apply --only codex
+agent-kit install --apply --only codex
 
 # Preview and explicitly migrate colliding skill installations
-./install.sh --migrate --dry-run
+agent-kit install --migrate --dry-run
 # Set REVIEW_TOKEN to the review_token value printed by the preview
-./install.sh --migrate --apply --review-token "$REVIEW_TOKEN"
+agent-kit install --migrate --apply --review-token "$REVIEW_TOKEN"
 
 # 3. Validate managed blocks, symlinks, and shared contract resolution
-./install.sh --doctor
+agent-kit doctor
 
 # 4. Remove only agent-kit managed blocks and owned symlinks
-./install.sh --uninstall
+agent-kit uninstall
 
 # 5. Restore exact prior files, permissions, and symlinks from a backup timestamp
-./install.sh --rollback <timestamp>
+agent-kit rollback <timestamp>
 ```
 
 An ordinary apply refuses non-owned targets that collide with managed paths.
@@ -173,19 +169,17 @@ to restore the originals and prior ownership. If apply reports
 contain staged originals that could not be cleaned up safely. After an interrupted
 migration, use the backup timestamp with `--rollback` to recover.
 
-Inspect local harness configuration with the read-only audit:
+Inspect local harness and environment state with the read-only audits (`agent-kit audit` and `agent-kit audit env`; see [CLI audit reference](docs/CLI.md#read-only-audits-audit)):
 
 ```sh
 agent-kit audit
+agent-kit audit env
 ```
-
-The unreleased Go binary also runs [both read-only audit commands](docs/CLI.md#read-only-audits-audit).
 
 ### CLI
 
-The bounded `agent-kit` CLI delegates to those same scripts; `install.sh` stays
-the bootstrap entry point. See [agent-kit CLI](docs/CLI.md) for the full command
-map, exit codes, PATH setup, and moved-checkout recovery.
+`agent-kit` is a standalone compiled Go binary. See [agent-kit CLI](docs/CLI.md) for
+the full command map, exit codes, and PATH setup.
 
 ```sh
 agent-kit --help
@@ -195,6 +189,7 @@ agent-kit uninstall --home "$HOME"
 agent-kit rollback <timestamp>
 agent-kit doctor
 agent-kit audit --json
+agent-kit audit env --json
 agent-kit validate check-skills skills/
 agent-kit init --root .
 ```
@@ -202,20 +197,8 @@ agent-kit init --root .
 See [Getting started](docs/GETTING-STARTED.md#initialize-a-repository-with-the-cli)
 to save, review, and apply an initialization proposal.
 
-`VERSION` at the repository root is the only version source; `agent-kit --version`
-prints that line unchanged.
-
-To run `agent-kit` by name, add this line to your shell startup file yourself;
-the installer never edits startup files:
-
-```sh
-export PATH="$HOME/.local/bin:$PATH"
-```
-
-The optional user-bin link is created only by `agent-kit install --apply --link-bin`
-(or `./install.sh --apply --link-bin`) and points to `<checkout>/bin/agent-kit`.
-If the checkout moves, `doctor` reports it and asks you to re-run apply from the
-active checkout, or to uninstall.
+The binary embeds `VERSION` at build time; `agent-kit --version` prints that version string.
+From a source checkout without a global install, either build and install onto `PATH` (`go install ./cmd/agent-kit`) or invoke `./install.sh` (installer commands only).
 
 ## Documentation
 

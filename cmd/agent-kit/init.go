@@ -23,8 +23,7 @@ func runInit(args []string, stdout, stderr io.Writer) int {
 	positionals, err := parseCommandFlags(flags, args, 0, false)
 	if errors.Is(err, flag.ErrHelp) {
 		fmt.Fprintln(stdout, usage)
-		flags.SetOutput(stdout)
-		flags.PrintDefaults()
+		printFlagDefaults(stdout, flags)
 		return 0
 	}
 	present := make(map[string]bool)

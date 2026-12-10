@@ -1,6 +1,6 @@
 # Release verification
 
-This record keeps the v0.2.0 verification as measured, followed by the v0.3.0 evaluation evidence and [release record](#v030-release), and the [v0.3.1 release record](#v031-release).
+This record keeps the v0.2.0 verification as measured, followed by the v0.3.0 evaluation evidence and [release record](#v030-release), the [v0.3.1 release record](#v031-release), and the [v0.4.0 release record](#v040-release).
 
 ## v0.2.0 record
 
@@ -365,3 +365,56 @@ The gate passed on the release-preparation tree: `7f7c96c` plus this pull reques
 | `python3 scripts/validate-workflow.py check-skills skills/` | 0 | `check-skills: PASS` | A harness can still fail to invoke a skill at runtime |
 | `python3 evals/runner.py --all --verify-fixtures` | 0 | `Verified 11 fixture(s) (manifests + executed checks): PASS` | Fixture mechanics, not live agent behavior |
 | `./install.sh` `--dry-run`, `--apply`, `--doctor`, `--uninstall` with an isolated `HOME` | 0 each | doctor `"status": "ok"` | No pre-existing user configuration |
+
+## v0.4.0 release
+
+`v0.4.0` cuts over runtime execution, asset distribution, and installer state management to the standalone Go `agent-kit` binary and removes the Python CLI/runtime scripts (`scripts/{cli,install,sync-adapters,validate-workflow,init-project,extract-session-signals,audit-harness,audit-agent-env,export-repo-map}.py`, `adapters/cmux/dispatch-review.py`, and `bin/agent-kit`).
+
+### Binary and release-store footprint
+
+Built from `./cmd/agent-kit` with `CGO_ENABLED=0` and `-ldflags="-s -w" -trimpath`:
+
+| Target | Built artifact size |
+| :--- | ---: |
+| `darwin/amd64` | `4.9M` |
+| `darwin/arm64` | `4.5M` |
+| `linux/amd64` | `4.8M` |
+| `linux/arm64` | `4.5M` |
+
+Isolated-HOME `agent-kit install --apply` materialized release `0.4.0-4f243b18d825` (`232K` on disk under `$HOME/.agents/agent-kit/releases/0.4.0-4f243b18d825`), linked `current -> releases/0.4.0-4f243b18d825`, and created 44 managed symlinks plus 3 managed rule files (`doctor` reported `"status": "ok"`).
+
+### Deterministic gate (head under review)
+
+Exact gate results run on macOS (Go + Python 3 stdlib + Git + Node.js) with real `$HOME` untouched:
+
+| Command | Exit | Decisive result | Coverage / blind spot |
+| :--- | ---: | :--- | :--- |
+| `go vet ./...` | 0 | Clean exit (0 diagnostics) | Static Go vet across all packages |
+| `go test -race ./...` | 0 | All 11 Go packages passed (`137` top-level `Test*` suites across packages; including subcommand `--help` double-dash checks `#93` and static Python golden parity checks under `internal/session/testdata/` & `cmd/agent-kit/testdata/`) | Synthetic temp dirs & mocked CLIs for external tools (`cmux`, `wok`) |
+| `AGENT_KIT_BIN="$BIN" python3 -m unittest discover -s tests -v` | 0 | `Ran 346 tests`, `OK (skipped=3)` | **Skips disclosed:** 3 tests in `TestOneWayDoorShim` skip when `/opt/homebrew/bin/agent-kit` already exists on the host because the shim fallback test cannot isolate `/opt/homebrew/bin` |
+| `python3 -m unittest discover -s tests -v` (unset `AGENT_KIT_BIN`) | 0 | `Ran 346 tests`, `OK (skipped=3)` | Exercises automatic Go binary build path from `tests/cli_test_support.py`; same 3 `TestOneWayDoorShim` host-prefix skips |
+| `"$BIN" validate check-skills skills/` | 0 | `check-skills: PASS` | Skill metadata & directory layout |
+| `python3 evals/runner.py --all --verify-fixtures` | 0 | `Verified 11 fixture(s) (manifests + executed checks): PASS` | Deterministic fixture mechanics (`F1`–`F11`), not live model runs |
+| `sh scripts/verify-release-binary.sh "$BIN" 0.4.0` | 0 | `--version` == `0.4.0` and isolated `TMP_HOME` `--dry-run`, `--apply`, `doctor`, `uninstall` PASS | Empty isolated home; no pre-existing user rules |
+| `./install.sh` `--dry-run`, `--apply`, `--doctor`, `--uninstall` with isolated `HOME` | 0 each | Wrapper built temporary Go binary, preserved caller `PWD`, and exited `"status": "ok"` | Single fresh-home smoke run |
+
+### Isolated-HOME native harness checks
+
+All native checks ran in a temporary `TMP_HOME` + throwaway local Git repo with no remote (real `$HOME` untouched), using the `0.4.0` Go binary on `PATH`:
+
+| Harness (Host CLI Version) | Status | Observed behavior | Blind spots / findings |
+| :--- | :--- | :--- | :--- |
+| **OpenCode** (`opencode v2.5.0`) | **PASS** | Ran `opencode.real run --standalone --auto --format json -m opencode-go/deepseek-v4.1-flash`. Discovered `quick-task` through `~/.config/opencode/skills/quick-task -> ~/.agents/agent-kit/current/skills/quick-task`, and loaded `adapters/opencode/one-way-door-guard.ts`, which blocked `git push --force origin main` before shell execution (`"One-way door: git force push or +refspec push. Blocked by defense-in-depth guard; run explicitly with user approval."`). | Invoked `opencode.real --standalone` directly because host `~/.local/bin/opencode` expands `$HOME` and host service port `49374` was busy. Live `claude`/other providers under OpenCode not run. |
+| **Codex** (`codex-cli 0.175.0`) | **PARTIAL PASS** | `codex debug prompt-input` and live `codex exec` discovered `quick-task` (`r0/quick-task/SKILL.md`) through `~/.agents/skills/quick-task -> ~/.agents/agent-kit/current/skills/quick-task` and followed managed `~/.codex/AGENTS.md`. Direct installed hook invocation (`$TMP_HOME/.agents/agent-kit/hooks/one-way-door-guard.sh --decision deny`) printed `permissionDecision: "deny"` on force push and empty output (exit 0) on `git status`. | Two findings in `codex-cli 0.175.0`: (1) `adapters/codex/hook-snippet.json` emits a parse warning (`unknown field _comment, expected description or hooks`) when copied verbatim; (2) non-interactive `codex exec` in a fresh isolated `CODEX_HOME` (without interactive `.hook-trust`) did not invoke `PreToolUse` hooks even with `_comment` removed. Interactive trusted-hook firing remains unverified live in Codex `0.175.0`. |
+| **Claude Code** (`2.1.340`) | **BLOCKED ON LIVE AUTH** | `agent-kit install --apply` and `doctor` passed for `~/.claude/CLAUDE.md` and two-level `current` skill links; direct installed `$TMP_HOME/.agents/agent-kit/hooks/one-way-door-guard.sh` (default `--decision ask`) returned `permissionDecision: "ask"` on force push and empty output (exit 0) on `git status`. | Isolated `HOME="$TMP_HOME"` returned `loggedIn: false` / `api_error: "no_credential"` because macOS Keychain OAuth credentials are scoped outside a bare temporary `HOME` without env API/OAuth tokens. Live skill discovery and `PreToolUse` interception inside a live `claude` session remain unverified for `v0.4.0`. |
+
+### Unverified / post-merge behavior
+
+On `2026-12-10`, the maintainer explicitly accepted the Claude Code isolated-`HOME` live-auth gap and fresh non-interactive Codex `PreToolUse` gap for `v0.4.0` ([decision on #81](https://github.com/curedbylethe/agent-kit/issues/81#issuecomment-7565936696)).
+
+These remain unverified prior to merge and `v0.4.0` tag push:
+
+- Live `claude` session skill discovery and `PreToolUse` interception in an authenticated isolated environment.
+- Interactive Codex `PreToolUse` hook invocation after `.hook-trust` confirmation in `codex-cli 0.175.0`, and upstream removal of `"_comment"` from `adapters/codex/hook-snippet.json` ([#103](https://github.com/curedbylethe/agent-kit/issues/103)).
+- Live `cmux` detached-worktree review dispatch (`agent-kit review dispatch --execute`).
+- Tag-triggered `.github/workflows/release.yml` execution (`v0.4.0` archive publishing, GitHub artifact attestations, and `curedbylethe/homebrew-tap` formula bump when `TAP_TOKEN` is configured).

@@ -3,58 +3,45 @@ import json
 import os
 import pathlib
 import stat
-import subprocess
-import sys
 import tempfile
 import unittest
 
 from cli_test_support import run_installer
 
 
-REPO = pathlib.Path(__file__).resolve().parent.parent
 START = b"<!-- agent-kit:managed-rules:start -->"
 END = b"<!-- agent-kit:managed-rules:end -->"
 
 
 class TestPreservation(unittest.TestCase):
-    def run_rules(self, home, *args, command=(str(REPO / "install.sh"),)):
-        arguments = ("--home", str(home), "--only", "codex", *args)
-        if command == (str(REPO / "install.sh"),):
-            result = run_installer(*arguments)
-        else:
-            result = subprocess.run(
-                [*command, *arguments],
-                capture_output=True,
-                text=True,
-                check=False,
-            )
+    def run_rules(self, home, *args):
+        result = run_installer("--home", str(home), "--only", "codex", *args)
         self.assertEqual(result.returncode, 0, result.stderr)
         return json.loads(result.stdout)
 
     def test_crlf_rules_survive_apply_and_rollback(self) -> None:
-        for command in ((str(REPO / "install.sh"),), (sys.executable, str(REPO / "scripts/sync-adapters.py"))):
-            with self.subTest(command=command), tempfile.TemporaryDirectory() as td:
-                home = pathlib.Path(td)
-                rule = home / ".codex/AGENTS.md"
-                rule.parent.mkdir()
-                original = b"# Personal instructions\r\n\r\nKeep this text.  \r\n\r\n\r\n"
-                rule.write_bytes(original)
+        with tempfile.TemporaryDirectory() as td:
+            home = pathlib.Path(td)
+            rule = home / ".codex/AGENTS.md"
+            rule.parent.mkdir()
+            original = b"# Personal instructions\r\n\r\nKeep this text.  \r\n\r\n\r\n"
+            rule.write_bytes(original)
 
-                preview = self.run_rules(home, "--dry-run", command=command)
-                self.assertEqual(preview["writes"][0]["before_sha256"], hashlib.sha256(original).hexdigest())
-                self.assertEqual(rule.read_bytes(), original)
-                applied = self.run_rules(home, "--apply", command=command)
-                installed = rule.read_bytes()
-                self.assertTrue(installed.startswith(original))
-                self.assertIn(START + b"\r\n", installed)
-                self.assertNotIn(b"\n", installed.replace(b"\r\n", b""))
-                self.assertIsNone(self.run_rules(home, "--apply", command=command)["timestamp"])
-                removed = self.run_rules(home, "--uninstall", command=command)
-                self.assertEqual(rule.read_bytes(), original.rstrip(b"\r\n") + b"\r\n")
-                self.run_rules(home, "--rollback", removed["timestamp"], command=command)
-                self.assertEqual(rule.read_bytes(), installed)
-                self.run_rules(home, "--rollback", applied["timestamp"], command=command)
-                self.assertEqual(rule.read_bytes(), original)
+            preview = self.run_rules(home, "--dry-run")
+            self.assertEqual(preview["writes"][0]["before_sha256"], hashlib.sha256(original).hexdigest())
+            self.assertEqual(rule.read_bytes(), original)
+            applied = self.run_rules(home, "--apply")
+            installed = rule.read_bytes()
+            self.assertTrue(installed.startswith(original))
+            self.assertIn(START + b"\r\n", installed)
+            self.assertNotIn(b"\n", installed.replace(b"\r\n", b""))
+            self.assertIsNone(self.run_rules(home, "--apply")["timestamp"])
+            removed = self.run_rules(home, "--uninstall")
+            self.assertEqual(rule.read_bytes(), original.rstrip(b"\r\n") + b"\r\n")
+            self.run_rules(home, "--rollback", removed["timestamp"])
+            self.assertEqual(rule.read_bytes(), installed)
+            self.run_rules(home, "--rollback", applied["timestamp"])
+            self.assertEqual(rule.read_bytes(), original)
 
     def test_crlf_rules_survive_middle_block_uninstall_and_upgrade(self) -> None:
         with tempfile.TemporaryDirectory() as td:

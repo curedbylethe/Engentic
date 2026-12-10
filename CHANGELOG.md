@@ -2,29 +2,55 @@
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-09
+
 ### Added
 - Export offline CodeGraph repository maps with `agent-kit repo-map` using the optional `sqlite3` CLI. Reports retain the existing themes and private file permissions.
-- Materialize embedded assets from the unreleased Go binary into an immutable release store (`$HOME/.agents/agent-kit/releases/<version>-<digest12>/`) selected by a `current` symlink, migrate v0.3.x Python installations to manifest version 2 (converting owned links, removing owned `scripts` and verified owned `$HOME/.local/bin/agent-kit` launcher links with full rollback), clean up owned store releases on `uninstall` with rollback, and extend `doctor` to report stale releases, stale vs hand-edited rule blocks, stale skill sets, `PATH` shadowing, and hook commands outside `$HOME/.agents/agent-kit/hooks/`.
-- Run the read-only harness and environment audits as `agent-kit audit` and `agent-kit audit env` in the unreleased Go CLI.
-- Run `agent-kit install`, `uninstall`, `rollback`, `doctor`, and `--migrate` directly in the unreleased Go CLI with Python-compatible backups, review tokens, byte preservation, and newer-manifest mutation guards (while read-only commands still work).
-- Add `agent-kit session` to the unreleased Go CLI for offline JSONL extraction and SHA-256 approval. The Go command preserves Python manifest compatibility. In-staging extraction requires Git to ignore both the digest and its approval sidecar.
-- Run `agent-kit init` directly in the unreleased Go CLI. Discovery, prepare, and create-only apply share reviewed proposals with the Python CLI.
-
-- Run the one-way-door guard as `agent-kit hook one-way-door` in the unreleased Go CLI. It matches the Python guard's decisions, including Python's Unicode whitespace and word rules.
-- Run all seven workflow validator commands directly in the unreleased Go CLI. Plan resolution retains existing namespaces, and migration previews by default and refuses to replace an existing target. `verify-citations` matches the Python script's citation parsing, exit codes, and report lines.
-- Run opt-in independent review dispatch as `agent-kit review dispatch` in the unreleased Go CLI. Dry run resolves the full SHA and branch context without creating anything, `--execute` creates, registers, and verifies a pinned clean detached worktree before running `cmux`, and cleanup removes only registered clean worktrees (never user-owned or dirty ones).
-- Publish prebuilt `agent-kit` archives for darwin/linux on amd64/arm64 with `checksums.txt` and artifact attestations on every `v*` tag, and verify the published assets with an installer-lifecycle smoke test; see the prebuilt-release instructions in `docs/GETTING-STARTED.md`.
+- Materialize embedded assets from the standalone `agent-kit` Go binary into an immutable release store (`$HOME/.agents/agent-kit/releases/<version>-<digest12>/`) selected by a `current` symlink, migrate v0.3.x Python installations to manifest version 2 (converting owned links, removing owned `scripts` and verified owned `$HOME/.local/bin/agent-kit` launcher links with full rollback), clean up owned store releases on `uninstall` with rollback, and extend `doctor` to report stale releases, stale vs hand-edited rule blocks, stale skill sets, `PATH` shadowing, and hook commands outside `$HOME/.agents/agent-kit/hooks/`.
+- Run the read-only harness and environment audits directly as `agent-kit audit` and `agent-kit audit env`.
+- Run `agent-kit install`, `uninstall`, `rollback`, `doctor`, and `--migrate` directly in the standalone Go binary with backup compatibility, review tokens, byte preservation, and newer-manifest mutation guards (while read-only commands still work).
+- Add `agent-kit session` for offline JSONL extraction and SHA-256-bound approval manifests (`evals/staging/` requires Git to ignore both the digest and its approval sidecar).
+- Run `agent-kit init` directly in the standalone Go binary for read-only discovery, prepare, and create-only atomic apply.
+- Run the one-way-door guard as `agent-kit hook one-way-door` in the Go binary, preserving Unicode whitespace and word-boundary matching.
+- Run all seven workflow validator commands (`lint-upstream`, `check-plan`, `check-skills`, `validate-artifact`, `resolve-plan`, `migrate-plans`, `verify-citations`) directly in the Go binary. Plan resolution retains existing namespaces; `migrate-plans` previews by default and refuses existing targets; `verify-citations` verifies pinned `owner/repo@<sha>:<path>#L<a>-L<b>` ranges against local checkouts via `git show`.
+- Run opt-in independent review dispatch as `agent-kit review dispatch`. Dry run resolves the full SHA and branch context without creating anything; `--execute` creates, registers, and verifies a pinned clean detached worktree before running `cmux`, and cleanup removes only registered clean worktrees (never user-owned or dirty ones).
+- Publish prebuilt `agent-kit` archives for darwin/linux on amd64/arm64 with `checksums.txt` and artifact attestations on every `v*` tag, and verify the published assets with `scripts/verify-release-binary.sh`; see the prebuilt-release instructions in `docs/GETTING-STARTED.md`.
 - Publish a source-building Homebrew formula in `curedbylethe/homebrew-tap` (`brew install curedbylethe/tap/agent-kit`) with `brew test-bot` CI and bottle publishing; the release workflow bumps the formula to each new tag tarball when the `TAP_TOKEN` secret is set.
 
 ### Changed
 
-- Skills, contracts, and user docs invoke `agent-kit` commands (`agent-kit validate`, `agent-kit session`, `agent-kit audit`) instead of Python script paths, so the migrated workflow commands run without a Python runtime. `scripts/export-repo-map.py` stays Python until it is ported.
-- The one-way-door hook runs a compiled `agent-kit` binary when it finds one on `PATH`, in a Homebrew prefix, or in `$HOME/.local/bin`, and falls back to the inline Python guard. If the binary fails, the hook returns the configured decision.
+- Cut over end-user runtime and documentation to the standalone Go `agent-kit` binary. Skills, contracts, schemas, and user docs invoke `agent-kit` commands directly with no end-user Python requirement (`scripts/verify-citations.py` and `scripts/measure-harness-runtime.py` remain contributor/eval helpers).
+- `install.sh` is now a minimal developer wrapper around `./cmd/agent-kit` that builds and runs installer flags in a temporary Go build directory while preserving caller `PWD`.
+- `hooks/one-way-door-guard.sh` requires a compiled `agent-kit` binary on `PATH`, in Homebrew prefixes, or in `$HOME/.local/bin`. If the binary is absent or fails to run, the hook returns the configured `--decision` (`ask` or `deny`) to interrupt by default instead of calling a Python fallback.
+- CI (`.github/workflows/ci.yml`) validates the Go binary (`go vet ./...`, `go test -race ./...`), Python test suite against `AGENT_KIT_BIN`, `validate check-skills`, deterministic eval fixtures, `scripts/verify-release-binary.sh`, and isolated-HOME `./install.sh` lifecycle checks on Linux and macOS.
+
+### Removed
+
+- Deleted the Python CLI and runtime script layer (`scripts/{cli,install,sync-adapters,validate-workflow,init-project,extract-session-signals,audit-harness,audit-agent-env,export-repo-map}.py`, `adapters/cmux/dispatch-review.py`, and `bin/agent-kit`), along with their three internal Python unit test modules (`tests/test_{audit_agent_env,audit_harness,sync_adapters}.py`). Static golden baselines captured prior to deletion remain under `tests/testdata/`, `internal/session/testdata/`, and `cmd/agent-kit/testdata/` for parity regression checks.
+- Removed the inline `python3` fallback from `hooks/one-way-door-guard.sh`.
+
+### Breaking
+
+- End-user installations no longer create or honor `<checkout>/bin/agent-kit` or `--link-bin`. Install the standalone `agent-kit` binary on `PATH` (via Homebrew, GitHub Releases, or `go install ./cmd/agent-kit`).
+- Environments running `hooks/one-way-door-guard.sh` without a compiled `agent-kit` binary on `PATH`/Homebrew/`~/.local/bin` interrupt tool calls with the configured `--decision` by default.
 
 ### Fixed
 
+- Render double-dash flags (`--apply`, `--home`, etc.) consistently across Go subcommand `--help` output (`cmd/agent-kit/help.go`).
 - The one-way-door hook now denies when `--decision` has no value. Before, it exited with an error and printed no decision, so the harness let the tool call continue.
-- Refuse newer ownership manifests before apply, uninstall, or rollback can change files. The error shows both schema versions and directs users to a compatible checkout.
+- Refuse newer ownership manifests before apply, uninstall, or rollback can change files. The error shows both schema versions and directs users to a compatible release.
+
+### Upgrading from v0.3.x
+
+1. Install `agent-kit` v0.4.0 via Homebrew (`brew install curedbylethe/tap/agent-kit`), a prebuilt release binary from GitHub Releases, or `go install ./cmd/agent-kit`.
+2. Run `agent-kit install --dry-run` to preview migration to ownership manifest schema version 2, then run `agent-kit install --apply` and `agent-kit doctor`. Owned links move to `~/.agents/agent-kit/releases/<version>-<digest12>/` via `current`, any owned `scripts` link is removed, and any owned `$HOME/.local/bin/agent-kit` checkout symlink matching its recorded target is cleaned up with full rollback support (`agent-kit rollback <timestamp>`).
+3. Remove any leftover `<checkout>/bin` entry from your shell `PATH`.
+
+### Release approval
+
+- [x] The full verification gate passes at the head under review (see `docs/RELEASE-VERIFICATION.md#v040-release`).
+- [x] The verification record reflects that head and records its blind spots.
+- [ ] The maintainer explicitly approves merge, the `v0.4.0` tag, and the release.
 
 ## [0.3.1]
 

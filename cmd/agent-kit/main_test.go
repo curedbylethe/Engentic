@@ -206,3 +206,54 @@ func TestStandaloneInstallRunsOutsideCheckoutAndRefusesLinkBin(t *testing.T) {
 		t.Fatalf("doctor after rollback failed: %d stdout=%s stderr=%s", status, stdout.String(), stderr.String())
 	}
 }
+
+func TestSubcommandHelpRendersDoubleDashFlags(t *testing.T) {
+	for _, tc := range []struct {
+		name      string
+		args      []string
+		wantFlags []string
+	}{
+		{
+			name:      "install",
+			args:      []string{"install", "--help"},
+			wantFlags: []string{"  --apply", "  --link-bin", "  --home ", "  --migrate"},
+		},
+		{
+			name:      "init",
+			args:      []string{"init", "--help"},
+			wantFlags: []string{"  --root ", "  --apply ", "  --prepare ", "  --overlay-file ", "  --verbose"},
+		},
+		{
+			name:      "session extract",
+			args:      []string{"session", "extract", "--help"},
+			wantFlags: []string{"  --output ", "  --include-excerpts", "  --allow-outside-staging", "  --max-snippets "},
+		},
+		{
+			name:      "validate check-plan",
+			args:      []string{"validate", "check-plan", "--help"},
+			wantFlags: []string{"  --repo-root "},
+		},
+		{
+			name:      "validate resolve-plan",
+			args:      []string{"validate", "resolve-plan", "--help"},
+			wantFlags: []string{"  --plan-root ", "  --issue ", "  --lane "},
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var stdout, stderr bytes.Buffer
+			if status := run(tc.args, &stdout, &stderr); status != 0 {
+				t.Fatalf("status = %d, want 0, stderr = %q", status, stderr.String())
+			}
+			out := stdout.String()
+			for _, want := range tc.wantFlags {
+				if !strings.Contains(out, want) {
+					t.Errorf("help output missing %q:\n%s", want, out)
+				}
+				singleDash := "  -" + strings.TrimPrefix(want, "  --")
+				if strings.Contains(out, singleDash) {
+					t.Errorf("help output unexpectedly contains single-dash %q:\n%s", singleDash, out)
+				}
+			}
+		})
+	}
+}

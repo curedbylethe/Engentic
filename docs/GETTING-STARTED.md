@@ -1,36 +1,9 @@
 # Getting started
 
 This guide targets five minutes from installation to a first verified task. The
-time is a target, not a measured result. You need Python 3.11+, Git, and an
-agent-kit checkout.
-
-## Install with zero configuration
-
-From the agent-kit checkout, preview and install the default skills and rules:
-
-```sh
-./install.sh --dry-run
-./install.sh --apply
-```
-
-Review the preview before applying. The installer targets Claude Code, Codex,
-and OpenCode by default. It leaves shell startup files and hooks unchanged.
-`./install.sh --apply --with-hooks` reports optional hook snippets; it does not
-install them automatically. The installer reports a `timestamp` in its apply
-JSON. To restore the previous state, use `./install.sh --rollback <timestamp>`;
-timestamps also name directories under `~/.agents/backups/`. Use `--home`,
-`--backup-root`, and `--ownership-file` to select non-default locations. See
-[CLI reference](CLI.md) for details.
-
-For this shell, put the checkout launcher on `PATH` and check the installation:
-
-```sh
-export PATH="$PWD/bin:$PATH"
-agent-kit doctor
-```
-
-This changes only the current shell. For a persistent launcher, see
-[PATH setup](CLI.md#path-setup).
+time is a target, not a measured result. End-user installation requires Git and a
+POSIX filesystem supporting symlinks (macOS or Linux); no Python or Go
+toolchain is required when using Homebrew or a prebuilt release binary.
 
 ## Install with Homebrew
 
@@ -45,9 +18,19 @@ no files outside the Homebrew prefix. Run `agent-kit install --apply` yourself
 to install the managed rules and skills, then run `agent-kit doctor` to check
 the installation.
 
-## Install from a prebuilt release (v0.4.0 and later)
+Review the preview (`agent-kit install --dry-run`) before applying. The
+installer targets Claude Code, Codex, and OpenCode by default. It leaves shell
+startup files and hooks unchanged. `agent-kit install --apply --with-hooks`
+reports optional hook snippets; it does not install them automatically. The
+installer reports a `timestamp` in its apply JSON. To restore the previous
+state, use `agent-kit rollback <timestamp>`; timestamps also name directories
+under `~/.agents/backups/`. Use `--home`, `--backup-root`, and
+`--ownership-file` to select non-default locations. See
+[CLI reference](CLI.md) for details.
 
-Tagged releases publish `agent-kit_<version>_<os>_<arch>.tar.gz` archives for
+## Install from a prebuilt release
+
+Tagged releases (`v0.4.0` and later) publish `agent-kit_<version>_<os>_<arch>.tar.gz` archives for
 darwin/linux on amd64/arm64, plus `checksums.txt` and artifact attestations.
 Replace `<version>` with the release number (for example `0.4.0`):
 
@@ -84,13 +67,31 @@ tar -xzf "$ARCHIVE"
 ./agent-kit --version
 ```
 
+Move `agent-kit` onto your `PATH` (for example `$HOME/.local/bin/agent-kit`).
 Install with the binary itself (no checkout, Python, or Go needed). Preview
 first, then apply and validate:
 
 ```sh
-./agent-kit install --dry-run
-./agent-kit install --apply
-./agent-kit doctor
+agent-kit install --dry-run
+agent-kit install --apply
+agent-kit doctor
+```
+
+## Install from a source checkout (contributors)
+
+From a source checkout with Go 1.26+ installed, `./install.sh` builds a
+temporary Go binary and forwards installer flags:
+
+```sh
+./install.sh --dry-run
+./install.sh --apply
+./install.sh --doctor
+```
+
+To install the `agent-kit` CLI onto your Go bin directory from source, run:
+
+```sh
+go install ./cmd/agent-kit
 ```
 
 macOS quarantine note: files downloaded through a browser or received by Mail

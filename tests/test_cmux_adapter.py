@@ -12,17 +12,10 @@ import subprocess
 import tempfile
 import unittest
 
-from cli_test_support import run_cli
+from cli_test_support import resolve_binary, run_cli
 
 REPO = pathlib.Path(__file__).resolve().parent.parent
-
-if not os.environ.get("AGENT_KIT_BIN"):
-    raise unittest.SkipTest(
-        "AGENT_KIT_BIN is not set; build the Go CLI first (go build ./cmd/agent-kit)"
-    )
-_resolved = shutil.which(os.environ["AGENT_KIT_BIN"])
-if _resolved:
-    os.environ["AGENT_KIT_BIN"] = _resolved
+os.environ.setdefault("AGENT_KIT_BIN", resolve_binary())
 
 
 def _git(repo: pathlib.Path, *args: str) -> subprocess.CompletedProcess:

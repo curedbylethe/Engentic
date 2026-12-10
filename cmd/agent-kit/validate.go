@@ -67,8 +67,7 @@ func runValidate(args []string, stdout, stderr io.Writer) int {
 	positionals, err := parseCommandFlags(flags, args[1:], required, false)
 	if errors.Is(err, flag.ErrHelp) {
 		fmt.Fprintf(stdout, "Usage: agent-kit validate %s [options] %s\n", command, positionalUsage[command])
-		flags.SetOutput(stdout)
-		flags.PrintDefaults()
+		printFlagDefaults(stdout, flags)
 		return 0
 	}
 	switch {

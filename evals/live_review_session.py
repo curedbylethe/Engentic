@@ -68,7 +68,7 @@ def prepare(case: str, arm: str, directory: pathlib.Path):
     git(repo, "remote", "add", "origin", remote)
     plan_root = repo / score_f4.PLAN_DIRECTORY
     resolution = subprocess.run(
-        [sys.executable, str(REPO_ROOT / "scripts" / "validate-workflow.py"), "resolve-plan",
+        [os.environ.get("AGENT_KIT_BIN") or "agent-kit", "validate", "resolve-plan",
          "--plan-root", str(plan_root), "--remote", remote, "--issue", issue],
         cwd=repo, capture_output=True, text=True, check=True, timeout=30,
     )

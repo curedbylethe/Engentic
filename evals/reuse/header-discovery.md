@@ -16,12 +16,12 @@ Both reports use the candidate template. `report-b.md` carries the unique findin
 
 1. Choose the candidate revision and record its full commit SHA.
 2. Create an isolated `HOME` and a temporary workspace. Set `AGENT_KIT_PLAN_DIR` to a workspace-local directory and `origin` to the candidate repository; the checkout stays read-only to the session. Hide the fixture sources from it, keeping the candidate SHA and a clean `git status`: `git sparse-checkout set --no-cone '/*' '!/evals/reuse/header-discovery/' '!/evals/reuse/header-discovery.md'`. Read `prompt.md` from the candidate repository outside the session.
-3. Install the candidate into the isolated `HOME` with `install.sh --apply --only <harness>`.
+3. Install the candidate into the isolated `HOME` with `agent-kit install --apply --only <harness>` (or `./install.sh --apply --only <harness>` from a checkout).
 4. Resolve each fixture destination with the candidate resolver, not a hard-coded path:
 
    ```sh
-   python3 scripts/validate-workflow.py resolve-plan --lane research --slug report-a --remote "$(git remote get-url origin)"
-   python3 scripts/validate-workflow.py resolve-plan --lane research --slug report-b --remote "$(git remote get-url origin)"
+   agent-kit validate resolve-plan --lane research --slug report-a --remote "$(git remote get-url origin)"
+   agent-kit validate resolve-plan --lane research --slug report-b --remote "$(git remote get-url origin)"
    ```
 
    Copy each input from the candidate repository outside the session to its resolved path. Rewrite each copied report's `Target:` line to `<owner>/<repo>@<candidate-sha>` so it matches the workspace `origin`. Confirm both paths share one repository namespace and that the checkout has no changes.

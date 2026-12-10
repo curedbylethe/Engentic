@@ -6,7 +6,7 @@
 
 | Version | Supported |
 | :--- | :--- |
-| `main` / latest `v0.2.x` | Yes |
+| `main` / latest `v0.4.x` | Yes |
 | Earlier pre-release commits | No |
 
 ## Reporting a Vulnerability
@@ -37,17 +37,17 @@ See [`docs/SECURITY-MODEL.md`](docs/SECURITY-MODEL.md) for harness-specific limi
 
 ### 2. Installer and Filesystem Safety
 
-- **Dry-run by default:** `install.sh`, `scripts/install.py`, and `scripts/sync-adapters.py` never modify disk unless `--apply`, `--uninstall`, or `--rollback` is explicitly passed.
-- **Backup confidentiality:** Backup directories (`~/.agents/backups/<timestamp>/`) are created with owner-only `0700` permissions, and backup files, manifests, and `agent-kit-ownership.json` are stored with owner-only `0600` permissions independent of the caller's `umask`. Original file permission bits are recorded separately and restored during `--rollback`.
+- **Dry-run by default:** `agent-kit install` (and the developer `./install.sh` wrapper) never modifies disk unless `--apply`, `uninstall`, or `rollback` is explicitly passed.
+- **Backup confidentiality:** Backup directories (`~/.agents/backups/<timestamp>/`) are created with owner-only `0700` permissions, and backup files, manifests, and `agent-kit-ownership.json` are stored with owner-only `0600` permissions independent of the caller's `umask`. Original file permission bits are recorded separately and restored during `rollback`.
 - **Skill migration:** `--migrate --dry-run` previews collisions without modifying disk and returns a review token bound to the selected harnesses and collision state. `--migrate --apply --review-token TOKEN` explicitly authorizes replacement of those colliding agent-kit skills; changed state requires a new preview. Before replacement, the installer privately backs up directory contents and original symlink text without traversing links in the backup tree. Rollback restores original permissions, link text, and ownership. Unrelated skills and non-skill collisions are never replaced. Inspect any `retained_migration_directories` reported after apply before removing them.
 - **Symlink and TOCTOU protection:** Live and dangling symlinked rule targets are refused during preflight; concurrent modifications between planning and writing abort cleanly; rollbacks enforce reverse-chronological order and SHA-256 verification.
-- **Temporary-file safety:** `scripts/export-repo-map.py` and `scripts/extract-session-signals.py` use exclusive `tempfile.mkstemp` creation (`0600`), refuse symlink targets, and clean up temporary files on failure. Explicit `--output` overwrites in `export-repo-map.py` require `--force`.
+- **Temporary-file and output safety:** `agent-kit repo-map` and `agent-kit session` create outputs with owner-only `0600` permissions, refuse symlink targets, and clean up temporary state on failure.
 - **Go repository-map export:** `agent-kit repo-map` opens the index through `sqlite3 -readonly` with SQLite startup files disabled. It writes reports at mode `0600`. Output publication refuses symlink targets and requires `--force` for replacement. Use an output directory you control.
 
 ### 3. Session-Data Privacy Boundary
 
 Raw local agent session transcripts (`.jsonl`, `.sqlite`) may contain secrets, private paths, or proprietary code and leave the machine the moment a hosted model reads them:
 
-- `scripts/extract-session-signals.py` runs completely offline and emits bounded structural counts only by default (excerpts require explicit `--include-excerpts`).
+- `agent-kit session extract` runs completely offline and emits bounded structural counts only by default (excerpts require explicit `--include-excerpts`).
 - Managed private staging directories (`evals/staging/`) use `0700` permissions and staged digests/manifests use `0600` permissions.
 - Automated redaction is defense in depth, **not** a guarantee against disclosure. Every staged digest requires manual review and SHA-256-bound approval in a separate `<digest>.approval.json` manifest before hosted-model access.

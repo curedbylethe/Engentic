@@ -1,0 +1,8 @@
+{
+  "schema_version": 2,
+  "digest_file": "unapproved.json",
+  "digest_sha256": "7aefaf9c0c192da820c04d350ad53b23dc5cdfa62110fa5d555a46df3be74a9f",
+  "include_excerpts": false,
+  "approved": false,
+  "approved_at": null
+}

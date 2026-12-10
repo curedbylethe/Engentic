@@ -1,0 +1,8 @@
+{
+  "schema_version": 2,
+  "digest_file": "approved.json",
+  "digest_sha256": "7aefaf9c0c192da820c04d350ad53b23dc5cdfa62110fa5d555a46df3be74a9f",
+  "include_excerpts": false,
+  "approved": true,
+  "approved_at": "2026-12-09T19:03:51Z"
+}

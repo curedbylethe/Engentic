@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$comment": "Declarative reference schema for editors. Enforced at runtime by typed stdlib validators in scripts/validate-workflow.py.",
+  "$comment": "Declarative reference schema for editors. Enforced at runtime by agent-kit validate.",
   "title": "Conditional Plan Handoff",
   "type": "object",
   "required": ["repo", "branch", "head_sha", "active_stage", "verification_status", "next_exact_step"],

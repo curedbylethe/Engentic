@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$comment": "Declarative reference schema for editors. Enforced at runtime by typed stdlib validators in scripts/validate-workflow.py and evals/runner.py.",
+  "$comment": "Declarative reference schema for editors. Enforced at runtime by agent-kit validate and evals/runner.py.",
   "title": "Evaluation Fixture Manifest",
   "type": "object",
   "required": ["id", "version", "title", "capabilities", "prompt", "planted_defects", "checks", "expected_initial_status", "milestone_groups"],

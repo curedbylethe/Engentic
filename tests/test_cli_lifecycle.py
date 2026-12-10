@@ -1,31 +1,18 @@
-"""CLI lifecycle parity: apply/reinstall/upgrade/collision/doctor/uninstall/rollback.
+"""CLI lifecycle conformance: apply/reinstall/upgrade/collision/doctor/uninstall/rollback.
 
 Every scenario runs in a temporary HOME. No test touches the real $HOME.
 """
 
 import json
-import os
 import pathlib
-import subprocess
 import tempfile
 import unittest
 
-from cli_test_support import run_cli as _run
+from cli_test_support import REPO, run_cli as _run, run_installer
 
-REPO = pathlib.Path(__file__).resolve().parent.parent
-LAUNCHER = REPO / "bin" / "agent-kit"
 START = "<!-- agent-kit:managed-rules:start -->"
 END = "<!-- agent-kit:managed-rules:end -->"
 VERSION = (REPO / "VERSION").read_text(encoding="utf-8").strip()
-
-
-def _launch(*args: str) -> subprocess.CompletedProcess[str]:
-    return subprocess.run(
-        [str(LAUNCHER), *args],
-        capture_output=True,
-        text=True,
-        check=False,
-    )
 
 
 def _apply(home: pathlib.Path, *extra: str) -> dict:
@@ -35,25 +22,24 @@ def _apply(home: pathlib.Path, *extra: str) -> dict:
 
 
 class TestCliLifecycle(unittest.TestCase):
-    def test_migration_lifecycle_via_cli_and_launcher(self) -> None:
+    def test_migration_lifecycle_via_cli(self) -> None:
         with tempfile.TemporaryDirectory() as td:
-            for name, run in (("cli", _run), ("launcher", _launch)):
-                home = pathlib.Path(td) / name
-                target = home / ".claude/skills/quick-task"
-                target.mkdir(parents=True)
-                (target / "SKILL.md").write_text("custom")
-                args = ("install", "--home", str(home), "--only", "claude-code")
-                preview = run(*args, "--migrate", "--dry-run")
-                self.assertEqual(preview.returncode, 0, preview.stderr)
-                self.assertEqual(json.loads(preview.stdout)["migrations"][0]["equivalence"], "different")
-                applied = run(*args, "--migrate", "--apply", "--review-token", json.loads(preview.stdout)["review_token"])
-                self.assertEqual(applied.returncode, 0, applied.stderr)
-                self.assertTrue(target.is_symlink())
-                rolled = run(*args, "--rollback", json.loads(applied.stdout)["timestamp"])
-                self.assertEqual(rolled.returncode, 0, rolled.stderr)
-                self.assertEqual((target / "SKILL.md").read_text(), "custom")
+            home = pathlib.Path(td) / "home"
+            target = home / ".claude/skills/quick-task"
+            target.mkdir(parents=True)
+            (target / "SKILL.md").write_text("custom")
+            args = ("--home", str(home), "--only", "claude-code")
+            preview = _run("install", *args, "--migrate", "--dry-run")
+            self.assertEqual(preview.returncode, 0, preview.stderr)
+            self.assertEqual(json.loads(preview.stdout)["migrations"][0]["equivalence"], "different")
+            applied = _run("install", *args, "--migrate", "--apply", "--review-token", json.loads(preview.stdout)["review_token"])
+            self.assertEqual(applied.returncode, 0, applied.stderr)
+            self.assertTrue(target.is_symlink())
+            rolled = _run("rollback", json.loads(applied.stdout)["timestamp"], *args)
+            self.assertEqual(rolled.returncode, 0, rolled.stderr)
+            self.assertEqual((target / "SKILL.md").read_text(), "custom")
 
-    def test_fresh_install_creates_managed_state_via_cli_and_launcher(self) -> None:
+    def test_fresh_install_creates_managed_state_and_wrapper_works(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             root = pathlib.Path(td)
             home = root / "home"
@@ -80,17 +66,12 @@ class TestCliLifecycle(unittest.TestCase):
                 self.assertTrue(link.is_symlink(), rel)
                 self.assertTrue((link / "SKILL.md").is_file(), rel)
 
-            # Same lifecycle through the shell launcher, on a second isolated HOME
+            # Same install through the developer install.sh wrapper, on a second isolated HOME
             home2 = root / "home2"
-            launched = subprocess.run(
-                [str(LAUNCHER), "install", "--apply", "--home", str(home2)],
-                capture_output=True,
-                text=True,
-                check=False,
-            )
-            self.assertEqual(launched.returncode, 0, launched.stderr)
-            launched_data = json.loads(launched.stdout)
-            self.assertTrue(launched_data["timestamp"])
+            wrapped = run_installer("--apply", "--home", str(home2), use_wrapper=True)
+            self.assertEqual(wrapped.returncode, 0, wrapped.stderr)
+            wrapped_data = json.loads(wrapped.stdout)
+            self.assertTrue(wrapped_data["timestamp"])
             self.assertTrue((home2 / ".claude" / "CLAUDE.md").is_file())
             self.assertEqual(p.stderr, "")
 
@@ -98,6 +79,7 @@ class TestCliLifecycle(unittest.TestCase):
         with tempfile.TemporaryDirectory() as td:
             home = pathlib.Path(td) / "home"
             first = _apply(home)
+            self.assertGreater(first["applied_files"], 0)
             links_before = sorted(
                 str(p) for p in home.rglob("*") if p.is_symlink() and "backups" not in p.parts
             )
@@ -165,10 +147,7 @@ class TestCliLifecycle(unittest.TestCase):
             p2 = _run("install", "--apply", "--link-bin", "--home", str(home2))
             self.assertNotEqual(p2.returncode, 0)
             self.assertIn("ERROR:", p2.stderr)
-            if os.environ.get("AGENT_KIT_BIN"):
-                self.assertIn("--link-bin", p2.stderr)
-            else:
-                self.assertIn(str(bin_link), p2.stderr)
+            self.assertIn("--link-bin", p2.stderr)
             self.assertEqual(p2.stdout, "")
             self.assertFalse((home2 / ".agents" / "backups").exists())
             self.assertTrue(bin_link.is_file())
@@ -248,56 +227,6 @@ class TestCliLifecycle(unittest.TestCase):
             doc = _run("doctor", "--home", str(home))
             self.assertNotEqual(doc.returncode, 0)
             self.assertEqual(json.loads(doc.stdout)["status"], "fail")
-
-    def test_launcher_link_bin_ownership_and_uninstall_paths(self) -> None:
-        with tempfile.TemporaryDirectory() as td:
-            root = pathlib.Path(td)
-            home = root / "home"
-            bin_link = home / ".local" / "bin" / "agent-kit"
-            bin_link.parent.mkdir(parents=True)
-            bin_link.symlink_to(REPO / "bin" / "agent-kit")
-
-            adopted = _launch("install", "--apply", "--link-bin", "--home", str(home))
-            self.assertEqual(adopted.returncode, 0, adopted.stderr)
-            self.assertIn(str(bin_link), json.loads(adopted.stdout)["preexisting_unmanaged_links"])
-            ownership = json.loads(
-                (home / ".agents" / "agent-kit-ownership.json").read_text(encoding="utf-8")
-            )
-            self.assertNotIn(str(bin_link), ownership["managed_symlinks"])
-
-            uninstalled = _launch("uninstall", "--home", str(home))
-            self.assertEqual(uninstalled.returncode, 0, uninstalled.stderr)
-            self.assertTrue(bin_link.is_symlink())
-
-            bin_link.unlink()
-            installed = _launch("install", "--apply", "--link-bin", "--home", str(home))
-            self.assertEqual(installed.returncode, 0, installed.stderr)
-
-            wrapper = root / "wrapper"
-            wrapper.write_text("#!/bin/sh\n", encoding="utf-8")
-            bin_link.unlink()
-            bin_link.symlink_to(wrapper)
-            drifted = _launch("install", "--apply", "--link-bin", "--home", str(home))
-            self.assertEqual(drifted.returncode, 0, drifted.stderr)
-            self.assertIn(
-                str(bin_link),
-                [item["path"] for item in json.loads(drifted.stdout)["drifted_managed_links"]],
-            )
-            self.assertEqual(os.readlink(bin_link), str(wrapper))
-
-            home2 = root / "home2"
-            link2 = home2 / ".local" / "bin" / "agent-kit"
-            self.assertEqual(
-                _launch("install", "--apply", "--link-bin", "--home", str(home2)).returncode, 0
-            )
-            selective = _launch("uninstall", "--home", str(home2), "--only", "codex")
-            self.assertEqual(selective.returncode, 0, selective.stderr)
-            self.assertFalse((home2 / ".codex" / "AGENTS.md").exists())
-            self.assertTrue(link2.is_symlink())
-            for harness in ("claude-code", "opencode"):
-                removed = _launch("uninstall", "--home", str(home2), "--only", harness)
-                self.assertEqual(removed.returncode, 0, removed.stderr)
-            self.assertFalse(link2.is_symlink())
 
     def test_streams_json_stdout_error_stderr_help_version_and_usage(self) -> None:
         with tempfile.TemporaryDirectory() as td:
