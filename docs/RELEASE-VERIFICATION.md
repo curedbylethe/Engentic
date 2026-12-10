@@ -415,6 +415,8 @@ On `2026-12-10`, the maintainer explicitly accepted the Claude Code isolated-`HO
 These remain unverified prior to merge and `v0.4.0` tag push:
 
 - Live `claude` session skill discovery and `PreToolUse` interception in an authenticated isolated environment.
-- Interactive Codex `PreToolUse` hook invocation after `.hook-trust` confirmation in `codex-cli 0.175.0`, and upstream removal of `"_comment"` from `adapters/codex/hook-snippet.json` ([#103](https://github.com/curedbylethe/agent-kit/issues/103)).
+- Interactive Codex `PreToolUse` hook invocation after `.hook-trust` confirmation in `codex-cli 0.175.0`.
 - Live `cmux` detached-worktree review dispatch (`agent-kit review dispatch --execute`).
 - Tag-triggered `.github/workflows/release.yml` execution (`v0.4.0` archive publishing, GitHub artifact attestations, and `curedbylethe/homebrew-tap` formula bump when `TAP_TOKEN` is configured).
+
+The hook snippet now uses `description` ([#103](https://github.com/curedbylethe/agent-kit/issues/103)). With a fresh `CODEX_HOME` for each run, `codex exec` 0.175.0 reproduced the parse warning for the v0.4.0 snippet and emitted no parse warning for the corrected snippet. The parser check used a loopback model endpoint.

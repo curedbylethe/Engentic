@@ -145,6 +145,7 @@ class TestOneWayDoorGuard(unittest.TestCase):
         # Verify harness snippets preserve Claude ask and Codex deny contracts
         claude_snippet = json.loads((REPO / "adapters" / "claude-code" / "hook-snippet.json").read_text(encoding="utf-8"))
         codex_snippet = json.loads((REPO / "adapters" / "codex" / "hook-snippet.json").read_text(encoding="utf-8"))
+        self.assertEqual(set(codex_snippet), {"description", "hooks"})
         claude_cmd = claude_snippet["hooks"]["PreToolUse"][0]["hooks"][0]["command"]
         codex_cmd = codex_snippet["hooks"]["PreToolUse"][0]["hooks"][0]["command"]
         self.assertNotIn("--decision deny", claude_cmd)
