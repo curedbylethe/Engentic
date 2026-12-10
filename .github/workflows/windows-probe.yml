@@ -14,4 +14,4 @@ jobs:
         with:
           go-version-file: go.mod
       - name: Run Windows primitive probes
-        run: go test -run TestProbe -v -count=1 ./internal/fsx/
+        run:  go test -v -count=1 ./internal/fsx/

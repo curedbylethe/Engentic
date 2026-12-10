@@ -3,6 +3,8 @@
 package fsx
 
 import (
+	"errors"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"testing"
@@ -11,8 +13,10 @@ import (
 	"golang.org/x/sys/windows"
 )
 
-// createJunction converts the empty directory at link into a junction to the
-// absolute target directory, without administrator rights.
+// createJunction converts the empty directory at link into an NTFS junction
+// to the absolute target directory, without administrator rights. The buffer
+// construction mirrors Go stdlib's createMountPoint test helper: names stay
+// NUL-terminated inside PathBuffer while length fields exclude terminators.
 func createJunction(t *testing.T, link, target string) {
 	t.Helper()
 	if err := os.Mkdir(link, 0o755); err != nil {
@@ -37,11 +41,6 @@ func createJunction(t *testing.T, link, target string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// Mirror Go stdlib os_windows_test createMountPoint: PathBuffer holds
-	// NUL-terminated UTF-16 names, but the length fields exclude the
-	// terminators and ReparseDataLength covers the terminators too.
-	// reparseDataBuffer header (8 bytes) + mountPointReparseBuffer (8 bytes)
-	// + PathBuffer holding substitute name then print name, UTF-16LE.
 	header := 16
 	pathBytes := (len(subst) + len(printName)) * 2
 	buf := make([]byte, header+pathBytes)
@@ -71,7 +70,153 @@ func utf16LE(s []uint16) []byte {
 	return b
 }
 
-func TestProbeJunctionRoundTrip(t *testing.T) {
+func TestRenameNoReplaceFileAndDir(t *testing.T) {
+	root := t.TempDir()
+	srcFile := filepath.Join(root, "src.txt")
+	if err := os.WriteFile(srcFile, []byte("x"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	dstFile := filepath.Join(root, "dst.txt")
+	if err := RenameNoReplace(srcFile, dstFile); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(srcFile); !errors.Is(err, fs.ErrNotExist) {
+		t.Fatalf("src should be moved: %v", err)
+	}
+
+	srcDir := filepath.Join(root, "srcdir")
+	if err := os.Mkdir(srcDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	dstDir := filepath.Join(root, "dstdir")
+	if err := RenameNoReplace(srcDir, dstDir); err != nil {
+		t.Fatal(err)
+	}
+	if info, err := os.Stat(dstDir); err != nil || !info.IsDir() {
+		t.Fatalf("dst dir = %v, %v", info, err)
+	}
+}
+
+func TestRenameNoReplaceRefusesExisting(t *testing.T) {
+	root := t.TempDir()
+	dstFile := filepath.Join(root, "dst.txt")
+	if err := os.WriteFile(dstFile, []byte("keep"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	srcFile := filepath.Join(root, "src.txt")
+	if err := os.WriteFile(srcFile, []byte("new"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := RenameNoReplace(srcFile, dstFile); !errors.Is(err, fs.ErrExist) {
+		t.Fatalf("onto existing file err = %v, want ErrExist", err)
+	}
+
+	// Case-folded destination collides on NTFS.
+	if err := RenameNoReplace(srcFile, filepath.Join(root, "DST.TXT")); !errors.Is(err, fs.ErrExist) {
+		t.Fatalf("onto case-variant dst err = %v, want ErrExist", err)
+	}
+
+	dstDir := filepath.Join(root, "dstdir")
+	if err := os.Mkdir(dstDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	srcDir := filepath.Join(root, "srcdir")
+	if err := os.Mkdir(srcDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := RenameNoReplace(srcDir, dstDir); !errors.Is(err, fs.ErrExist) {
+		t.Fatalf("onto existing dir err = %v, want ErrExist", err)
+	}
+	data, err := os.ReadFile(dstFile)
+	if err != nil || string(data) != "keep" {
+		t.Fatalf("existing dst must be untouched: %q, %v", data, err)
+	}
+}
+
+func TestRenameNoReplaceRefusesJunctionSource(t *testing.T) {
+	root := t.TempDir()
+	target := filepath.Join(root, "target")
+	if err := os.Mkdir(target, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	link := filepath.Join(root, "link")
+	createJunction(t, link, target)
+	err := RenameNoReplace(link, filepath.Join(root, "moved"))
+	if !errors.Is(err, fs.ErrInvalid) {
+		t.Fatalf("junction source err = %v, want ErrInvalid", err)
+	}
+}
+
+func TestAtomicWriteCreateReplaceAndRefuseJunction(t *testing.T) {
+	root := t.TempDir()
+	path := filepath.Join(root, "file.txt")
+	if err := AtomicWrite(path, []byte("one"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := AtomicWrite(path, []byte("two"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	data, err := os.ReadFile(path)
+	if err != nil || string(data) != "two" {
+		t.Fatalf("replaced content = %q, %v", data, err)
+	}
+
+	targetDir := filepath.Join(root, "targetdir")
+	if err := os.Mkdir(targetDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	link := filepath.Join(root, "dirlink")
+	createJunction(t, link, targetDir)
+	if err := AtomicWrite(link, []byte("nope"), 0o600); !errors.Is(err, fs.ErrInvalid) {
+		t.Fatalf("AtomicWrite onto junction err = %v, want ErrInvalid", err)
+	}
+	if entries, err := os.ReadDir(targetDir); err != nil || len(entries) != 0 {
+		t.Fatalf("junction target must stay empty: %v, %v", entries, err)
+	}
+}
+
+func TestBackupRestoreRoundTrip(t *testing.T) {
+	root := t.TempDir()
+	src := filepath.Join(root, "src.txt")
+	if err := os.WriteFile(src, []byte("payload"), 0o640); err != nil {
+		t.Fatal(err)
+	}
+	backup := filepath.Join(root, "src.txt.bak")
+	mode, err := BackupFile(src, backup)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = mode
+	// Exclusive create must refuse a second backup at the same dst.
+	if _, err := BackupFile(src, backup); !errors.Is(err, fs.ErrExist) {
+		t.Fatalf("second BackupFile err = %v, want ErrExist", err)
+	}
+	target := filepath.Join(root, "restored.txt")
+	if err := RestoreFile(backup, target, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	data, err := os.ReadFile(target)
+	if err != nil || string(data) != "payload" {
+		t.Fatalf("restored = %q, %v", data, err)
+	}
+}
+
+func TestMkdirPrivateCreatesDir(t *testing.T) {
+	root := t.TempDir()
+	dir := filepath.Join(root, "private")
+	if err := MkdirPrivate(dir); err != nil {
+		t.Fatal(err)
+	}
+	info, err := os.Stat(dir)
+	if err != nil || !info.IsDir() {
+		t.Fatalf("private dir = %v, %v", info, err)
+	}
+	if err := MkdirPrivate(dir); !errors.Is(err, fs.ErrExist) {
+		t.Fatalf("second MkdirPrivate err = %v, want ErrExist", err)
+	}
+}
+
+func TestJunctionRoundTrip(t *testing.T) {
 	root := t.TempDir()
 	target := filepath.Join(root, "target")
 	if err := os.Mkdir(target, 0o755); err != nil {
@@ -88,128 +233,24 @@ func TestProbeJunctionRoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Logf("junction Lstat: mode=%v isDir=%v", info.Mode(), info.IsDir())
-
+	if !isReparsePoint(info) {
+		t.Fatalf("junction must be detected as reparse point, mode=%v", info.Mode())
+	}
 	got, err := os.Readlink(link)
-	if err != nil {
-		t.Fatalf("Readlink junction: %v", err)
-	}
-	t.Logf("junction Readlink = %q (target %q)", got, target)
-	if got != target {
-		t.Fatalf("Readlink = %q, want %q", got, target)
-	}
-
-	data, err := os.ReadFile(filepath.Join(link, "marker.txt"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if string(data) != "via junction" {
-		t.Fatalf("content through junction = %q", data)
+	if got != target {
+		t.Fatalf("Readlink = %q, want %q", got, target)
 	}
-
+	data, err := os.ReadFile(filepath.Join(link, "marker.txt"))
+	if err != nil || string(data) != "via junction" {
+		t.Fatalf("through junction = %q, %v", data, err)
+	}
 	if err := os.Remove(link); err != nil {
-		t.Fatalf("Remove junction: %v", err)
+		t.Fatal(err)
 	}
 	if _, err := os.Stat(marker); err != nil {
 		t.Fatalf("target must survive junction removal: %v", err)
 	}
-}
-
-func TestProbeMoveFileExNoReplace(t *testing.T) {
-	root := t.TempDir()
-	srcFile := filepath.Join(root, "src.txt")
-	if err := os.WriteFile(srcFile, []byte("x"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	dstFile := filepath.Join(root, "dst.txt")
-	if err := windows.MoveFileEx(windows.StringToUTF16Ptr(srcFile), windows.StringToUTF16Ptr(dstFile), 0); err != nil {
-		t.Fatalf("MoveFileEx file to absent dst: %v", err)
-	}
-	srcFile2 := filepath.Join(root, "src2.txt")
-	if err := os.WriteFile(srcFile2, []byte("y"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	err := windows.MoveFileEx(windows.StringToUTF16Ptr(srcFile2), windows.StringToUTF16Ptr(dstFile), 0)
-	t.Logf("MoveFileEx file onto existing dst err = %v", err)
-	if err == nil {
-		t.Fatal("MoveFileEx without replace must refuse existing dst")
-	}
-
-	srcDir := filepath.Join(root, "srcdir")
-	dstDir := filepath.Join(root, "dstdir")
-	if err := os.Mkdir(srcDir, 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if err := windows.MoveFileEx(windows.StringToUTF16Ptr(srcDir), windows.StringToUTF16Ptr(dstDir), 0); err != nil {
-		t.Fatalf("MoveFileEx dir to absent dst: %v", err)
-	}
-	srcDir2 := filepath.Join(root, "srcdir2")
-	if err := os.Mkdir(srcDir2, 0o755); err != nil {
-		t.Fatal(err)
-	}
-	err = windows.MoveFileEx(windows.StringToUTF16Ptr(srcDir2), windows.StringToUTF16Ptr(dstDir), 0)
-	t.Logf("MoveFileEx dir onto existing dst err = %v", err)
-	if err == nil {
-		t.Fatal("MoveFileEx without replace must refuse existing dir dst")
-	}
-
-	// Case-folded destination must refuse on NTFS.
-	srcFile3 := filepath.Join(root, "src3.txt")
-	if err := os.WriteFile(srcFile3, []byte("z"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	caseDst := filepath.Join(root, "DST.TXT")
-	err = windows.MoveFileEx(windows.StringToUTF16Ptr(srcFile3), windows.StringToUTF16Ptr(caseDst), 0)
-	t.Logf("MoveFileEx onto case-variant dst err = %v", err)
-	if err == nil {
-		t.Fatal("MoveFileEx must refuse case-variant existing dst on NTFS")
-	}
-}
-
-type fileIDInfo struct {
-	VolumeSerialNumber uint32
-	_                  [4]byte // alignment padding to 8 for the GUID
-	FileID             [16]byte
-}
-
-func TestProbeReparseOpenAndFileID(t *testing.T) {
-	root := t.TempDir()
-	file := filepath.Join(root, "regular.txt")
-	if err := os.WriteFile(file, []byte("data"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	h, err := windows.CreateFile(windows.StringToUTF16Ptr(file), windows.GENERIC_READ, windows.FILE_SHARE_READ, nil,
-		windows.OPEN_EXISTING, windows.FILE_FLAG_OPEN_REPARSE_POINT|windows.FILE_FLAG_BACKUP_SEMANTICS, 0)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer windows.CloseHandle(h)
-	var id fileIDInfo
-	if err := windows.GetFileInformationByHandleEx(h, windows.FileIdInfo, (*byte)(unsafe.Pointer(&id)), uint32(unsafe.Sizeof(id))); err != nil {
-		t.Fatalf("GetFileInformationByHandleEx(FileIdInfo): %v", err)
-	}
-	t.Logf("file id volume=%d id=%v", id.VolumeSerialNumber, id.FileID)
-}
-
-func TestProbeModeMapping(t *testing.T) {
-	root := t.TempDir()
-	dir := filepath.Join(root, "private")
-	if err := os.Mkdir(dir, 0o700); err != nil {
-		t.Fatal(err)
-	}
-	info, err := os.Stat(dir)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Logf("Mkdir(0700) Perm = %04o mode=%v", info.Mode().Perm(), info.Mode())
-
-	file := filepath.Join(root, "secret.txt")
-	if err := os.WriteFile(file, []byte("s"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	info, err = os.Stat(file)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Logf("WriteFile(0600) Perm = %04o mode=%v", info.Mode().Perm(), info.Mode())
 }
