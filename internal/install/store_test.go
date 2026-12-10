@@ -5,21 +5,20 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
-	"syscall"
 	"testing"
 	"testing/fstest"
 )
 
 func makeBundle(version, ruleCore string, skills map[string]string) AssetBundle {
 	mfs := fstest.MapFS{
-		"VERSION":                               &fstest.MapFile{Data: []byte(version + "\n")},
-		"rules/core.md":                         &fstest.MapFile{Data: []byte(ruleCore)},
-		"rules/style.md":                        &fstest.MapFile{Data: []byte("# Style\n")},
-		"rules/tools.md":                        &fstest.MapFile{Data: []byte("# Tools\n")},
-		"contracts/WORKFLOW.md":                 &fstest.MapFile{Data: []byte("# Workflow " + version + "\n")},
-		"contracts/PLAN-FORMAT.md":              &fstest.MapFile{Data: []byte("# Plan Format " + version + "\n")},
-		"schemas/handoff.schema.json":           &fstest.MapFile{Data: []byte("{}\n")},
-		"hooks/one-way-door-guard.sh":           &fstest.MapFile{Data: []byte("#!/usr/bin/env bash\nexit 0\n")},
+		"VERSION":                                &fstest.MapFile{Data: []byte(version + "\n")},
+		"rules/core.md":                          &fstest.MapFile{Data: []byte(ruleCore)},
+		"rules/style.md":                         &fstest.MapFile{Data: []byte("# Style\n")},
+		"rules/tools.md":                         &fstest.MapFile{Data: []byte("# Tools\n")},
+		"contracts/WORKFLOW.md":                  &fstest.MapFile{Data: []byte("# Workflow " + version + "\n")},
+		"contracts/PLAN-FORMAT.md":               &fstest.MapFile{Data: []byte("# Plan Format " + version + "\n")},
+		"schemas/handoff.schema.json":            &fstest.MapFile{Data: []byte("{}\n")},
+		"hooks/one-way-door-guard.sh":            &fstest.MapFile{Data: []byte("#!/usr/bin/env bash\nexit 0\n")},
 		"adapters/claude-code/hook-snippet.json": &fstest.MapFile{Data: []byte(`{"hooks":{}}`)},
 	}
 	for name, body := range skills {
@@ -34,9 +33,9 @@ func TestMaterializeReleaseNoReplacePermissionsAndDigestMismatchRefusal(t *testi
 		"quick-task": "---\nname: quick-task\ndescription: Quick.\n---\n",
 	})
 
-	oldUmask := syscall.Umask(0o000)
+	restoreUmask := setUmaskZero()
 	relDir, relID, treeSHA, created, err := MaterializeRelease(home, bundle)
-	syscall.Umask(oldUmask)
+	restoreUmask()
 	if err != nil {
 		t.Fatalf("MaterializeRelease failed: %v", err)
 	}

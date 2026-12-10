@@ -6,17 +6,13 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"io/fs"
 	"os"
 	"path"
 	"path/filepath"
 	"slices"
 	"strings"
-	"syscall"
 	"unicode/utf8"
-
-	"golang.org/x/sys/unix"
 
 	agentkit "github.com/curedbylethe/agent-kit"
 	"github.com/curedbylethe/agent-kit/internal/fsx"
@@ -204,25 +200,6 @@ func materializedFileMode(relSlash string) fs.FileMode {
 	return 0o644
 }
 
-func readRegularNoFollow(p string) ([]byte, error) {
-	fd, err := unix.Open(p, unix.O_RDONLY|unix.O_NOFOLLOW|unix.O_NONBLOCK, 0)
-	if err != nil {
-		return nil, err
-	}
-	f := os.NewFile(uintptr(fd), p)
-	defer f.Close()
-	info, err := f.Stat()
-	if err != nil {
-		return nil, err
-	}
-	if !info.Mode().IsRegular() {
-		return nil, fmt.Errorf("not a regular file: %s", p)
-	}
-	return io.ReadAll(f)
-}
-
-// VerifyReleaseDir validates RELEASE.json and recomputes the on-disk tree digest of releaseDir,
-// refusing symlinks, non-regular entries, or any digest/version mismatch.
 func VerifyReleaseDir(releaseDir, expectedVersion, expectedDigest string) (*ReleaseMeta, error) {
 	if isSymlink(releaseDir) || !isRealDir(releaseDir) {
 		return nil, fmt.Errorf("release path is not a real directory: %s", releaseDir)
@@ -264,7 +241,7 @@ func VerifyReleaseDir(releaseDir, expectedVersion, expectedDigest string) (*Rele
 			if relPrefix != "" {
 				rel = relPrefix + "/" + name
 			}
-			if info.Mode()&os.ModeSymlink != 0 {
+			if isLinkInfo(info) {
 				return fmt.Errorf("unexpected symlink inside release directory: %s", full)
 			}
 			if info.IsDir() {
@@ -305,29 +282,6 @@ func VerifyReleaseDir(releaseDir, expectedVersion, expectedDigest string) (*Rele
 	return &meta, nil
 }
 
-func writeNewFileExactMode(dst string, data []byte, mode fs.FileMode) error {
-	f, err := os.OpenFile(dst, os.O_WRONLY|os.O_CREATE|os.O_EXCL|unix.O_NOFOLLOW, mode)
-	if err != nil {
-		return err
-	}
-	if _, err := f.Write(data); err != nil {
-		_ = f.Close()
-		_ = os.Remove(dst)
-		return err
-	}
-	if err := f.Chmod(mode); err != nil {
-		_ = f.Close()
-		_ = os.Remove(dst)
-		return err
-	}
-	if err := f.Sync(); err != nil {
-		_ = f.Close()
-		_ = os.Remove(dst)
-		return err
-	}
-	return f.Close()
-}
-
 func mkdirExactMode(dst string, mode fs.FileMode) error {
 	if err := os.MkdirAll(dst, mode); err != nil {
 		return err
@@ -335,6 +289,8 @@ func mkdirExactMode(dst string, mode fs.FileMode) error {
 	return os.Chmod(dst, mode)
 }
 
+// syncDirPath is best-effort. Directory Sync is unsupported on Windows, so
+// durability of a rename there relies on the filesystem journal, not fsync.
 func syncDirPath(dir string) {
 	if f, err := os.Open(dir); err == nil {
 		_ = f.Sync()
@@ -435,7 +391,7 @@ func MaterializeRelease(home string, bundle AssetBundle) (releaseDir, releaseID,
 
 	if renameErr := fsx.RenameNoReplace(tmpDir, releaseDir); renameErr != nil {
 		_ = os.RemoveAll(tmpDir)
-		if errors.Is(renameErr, fs.ErrExist) || errors.Is(renameErr, syscall.EEXIST) {
+		if isExistRenameErr(renameErr) {
 			if _, verifyErr := VerifyReleaseDir(releaseDir, version, treeSHA); verifyErr != nil {
 				err = fmt.Errorf("Refusing release materialization: existing release %s differs: %w", releaseDir, verifyErr)
 				return "", "", "", false, err

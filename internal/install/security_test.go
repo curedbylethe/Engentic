@@ -7,7 +7,6 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
-	"syscall"
 	"testing"
 )
 
@@ -67,8 +66,7 @@ func TestBackupConfidentialityUnderPermissiveUmaskAndModeRestore(t *testing.T) {
 		}
 	}
 
-	oldUmask := syscall.Umask(0)
-	defer syscall.Umask(oldUmask)
+	defer setUmaskZero()()
 
 	res, err := ApplyInstall(ApplyOptions{
 		PlanOptions: PlanOptions{
@@ -166,10 +164,10 @@ func TestPrivateDirectoryBackupAndRestoreUnderUmaskZero(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	oldUmask := syscall.Umask(0)
+	restoreUmask := setUmaskZero()
 	backupDir := filepath.Join(root, "backup")
 	rec, err := createPrivateBackupDirectory(target, backupDir)
-	syscall.Umask(oldUmask)
+	restoreUmask()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -558,7 +556,7 @@ func TestMigrationRecoveryAndRetainedDirectoryAndENOTDIRFallback(t *testing.T) {
 
 		replacePathHook = func(src, dst string) error {
 			if dst == target {
-				return &os.LinkError{Op: "rename", Old: src, New: dst, Err: syscall.ENOTDIR}
+				return &os.LinkError{Op: "rename", Old: src, New: dst, Err: notDirErr()}
 			}
 			return os.Rename(src, dst)
 		}

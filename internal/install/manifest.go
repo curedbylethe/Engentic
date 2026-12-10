@@ -8,6 +8,7 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"unicode/utf8"
@@ -59,6 +60,84 @@ type OwnershipManifest struct {
 	ManagedFiles      map[string]ManagedFileMeta    `json:"managed_files"`
 	ManagedSymlinks   map[string]ManagedSymlinkMeta `json:"managed_symlinks"`
 	ManagedReleases   map[string]ManagedReleaseMeta `json:"managed_releases,omitempty"`
+}
+
+// Ownership map access goes through these helpers so keys are canonicalized
+// at lookup and write. canonicalOwnershipKey is the identity on POSIX and a
+// Clean + ToSlash + case-fold form on Windows, so a key written with one
+// casing matches a lookup with another on Windows only.
+func (m *OwnershipManifest) fileMeta(key string) (ManagedFileMeta, bool) {
+	v, ok := m.ManagedFiles[canonicalOwnershipKey(key)]
+	return v, ok
+}
+
+func (m *OwnershipManifest) symlinkMeta(key string) (ManagedSymlinkMeta, bool) {
+	v, ok := m.ManagedSymlinks[canonicalOwnershipKey(key)]
+	return v, ok
+}
+
+func (m *OwnershipManifest) releaseMeta(key string) (ManagedReleaseMeta, bool) {
+	v, ok := m.ManagedReleases[canonicalOwnershipKey(key)]
+	return v, ok
+}
+
+func (m *OwnershipManifest) setFileMeta(key string, meta ManagedFileMeta) {
+	if m.ManagedFiles == nil {
+		m.ManagedFiles = map[string]ManagedFileMeta{}
+	}
+	m.ManagedFiles[canonicalOwnershipKey(key)] = meta
+}
+
+func (m *OwnershipManifest) setSymlinkMeta(key string, meta ManagedSymlinkMeta) {
+	if m.ManagedSymlinks == nil {
+		m.ManagedSymlinks = map[string]ManagedSymlinkMeta{}
+	}
+	m.ManagedSymlinks[canonicalOwnershipKey(key)] = meta
+}
+
+func (m *OwnershipManifest) setReleaseMeta(key string, meta ManagedReleaseMeta) {
+	if m.ManagedReleases == nil {
+		m.ManagedReleases = map[string]ManagedReleaseMeta{}
+	}
+	m.ManagedReleases[canonicalOwnershipKey(key)] = meta
+}
+
+func (m *OwnershipManifest) deleteSymlinkMeta(key string) {
+	delete(m.ManagedSymlinks, canonicalOwnershipKey(key))
+}
+
+func canonicalKeyMap[V any](in map[string]V, xform func(V) V) map[string]V {
+	if in == nil {
+		return nil
+	}
+	keys := make([]string, 0, len(in))
+	for k := range in {
+		keys = append(keys, k)
+	}
+	slices.Sort(keys)
+	out := make(map[string]V, len(in))
+	for _, k := range keys {
+		out[canonicalOwnershipKey(k)] = xform(in[k])
+	}
+	return out
+}
+
+func canonicalFileMap(in map[string]ManagedFileMeta) map[string]ManagedFileMeta {
+	return canonicalKeyMap(in, func(v ManagedFileMeta) ManagedFileMeta { return v })
+}
+
+func canonicalSymlinkMap(in map[string]ManagedSymlinkMeta) map[string]ManagedSymlinkMeta {
+	return canonicalKeyMap(in, func(v ManagedSymlinkMeta) ManagedSymlinkMeta {
+		if v.LinkTarget != nil {
+			s := canonicalOwnershipKey(*v.LinkTarget)
+			v.LinkTarget = &s
+		}
+		return v
+	})
+}
+
+func canonicalReleaseMap(in map[string]ManagedReleaseMeta) map[string]ManagedReleaseMeta {
+	return canonicalKeyMap(in, func(v ManagedReleaseMeta) ManagedReleaseMeta { return v })
 }
 
 func DefaultOwnershipPath(home string) string {
@@ -235,6 +314,9 @@ func LoadOwnershipManifest(path, defaultRepoRoot string, allowNewer bool) (*Owne
 		delete(obj, key)
 	}
 	m.extraFields = obj
+	m.ManagedFiles = canonicalFileMap(m.ManagedFiles)
+	m.ManagedSymlinks = canonicalSymlinkMap(m.ManagedSymlinks)
+	m.ManagedReleases = canonicalReleaseMap(m.ManagedReleases)
 	return m, nil
 }
 
@@ -242,8 +324,8 @@ func LoadOwnershipManifest(path, defaultRepoRoot string, allowNewer bool) (*Owne
 func SaveOwnershipManifest(path string, m *OwnershipManifest) error {
 	payload := map[string]any{
 		"version":          m.Version,
-		"managed_files":    m.ManagedFiles,
-		"managed_symlinks": m.ManagedSymlinks,
+		"managed_files":    canonicalFileMap(m.ManagedFiles),
+		"managed_symlinks": canonicalSymlinkMap(m.ManagedSymlinks),
 	}
 	maps.Copy(payload, m.extraFields)
 	if m.RepoRoot != "" {
@@ -259,7 +341,7 @@ func SaveOwnershipManifest(path string, m *OwnershipManifest) error {
 		payload["release_digest"] = m.ReleaseDigest
 	}
 	if len(m.ManagedReleases) > 0 {
-		payload["managed_releases"] = m.ManagedReleases
+		payload["managed_releases"] = canonicalReleaseMap(m.ManagedReleases)
 	}
 	if m.Tokless != nil || len(m.otherIntegrations) > 0 {
 		integrations := make(map[string]any, len(m.otherIntegrations)+1)
