@@ -872,7 +872,7 @@ func resolveIdentityBranch(root, namespace, branch string, id gitIdentity, forge
 	found := candidates[0]
 	source := "legacy"
 	relative, err := filepath.Rel(ResolvedIdentityPath(namespace), ResolvedIdentityPath(found))
-	if err == nil && relative != ".." && !strings.HasPrefix(relative, "../") {
+	if err == nil && relative != ".." && !strings.HasPrefix(relative, ".."+string(filepath.Separator)) {
 		source = "canonical"
 	} else if forge != nil && ResolvedIdentityPath(planParent(found)) == ResolvedIdentityPath(forge.legacyRoot(root)) {
 		source = "legacy-namespaced"

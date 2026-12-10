@@ -1957,13 +1957,15 @@ func planUninstallInternal(home string, only []string, ownershipPath string, ful
 		slices.Sort(relKeys)
 		for _, rawDir := range relKeys {
 			relDir := filepath.Clean(rawDir)
-			if unsafeParent || filepath.Dir(relDir) != releasesDir {
+			if unsafeParent || !samePath(filepath.Dir(relDir), releasesDir) {
 				skippedReleases = append(skippedReleases, SkippedSymlink{
 					Path:   relDir,
 					Reason: "release path outside store or through symlinked parent",
 				})
 				continue
 			}
+			// Ownership keys can use different casing from the active store path.
+			relDir = filepath.Join(releasesDir, filepath.Base(relDir))
 			switch {
 			case isSymlink(relDir):
 				skippedReleases = append(skippedReleases, SkippedSymlink{
