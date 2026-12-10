@@ -143,7 +143,7 @@ func scanBrokenSymlinks(home string, harnesses []string, ownership *OwnershipMan
 			continue
 		}
 		p := filepath.Clean(rawPath)
-		seen[p] = true
+		seen[canonicalOwnershipKey(p)] = true
 		if meta.Kind == "bin" {
 			// Launcher link removal is governed strictly by planInstallInternal's
 			// verified target-equality check; never auto-prune via --prune-managed-broken.
@@ -185,11 +185,11 @@ func scanBrokenSymlinks(home string, harnesses []string, ownership *OwnershipMan
 		slices.Sort(names)
 		for _, name := range names {
 			key := filepath.Join(skillsDir, name)
-			if seen[key] {
+			if seen[canonicalOwnershipKey(key)] {
 				continue
 			}
 			if isSymlink(key) && !pathExistsFollow(key) {
-				seen[key] = true
+				seen[canonicalOwnershipKey(key)] = true
 				lt, _ := os.Readlink(key)
 				rec := BrokenSymlink{
 					Path:       key,
@@ -1052,7 +1052,7 @@ func applyInstall(opts ApplyOptions, preflightOnly bool) (*ApplyResult, error) {
 	if err != nil {
 		return nil, err
 	}
-	blockSHA := sha256Bytes([]byte(RenderManagedBlock(assembled)))
+	blockSHA := sha256Bytes([]byte(normalizeLineEndingsToLF(RenderManagedBlock(assembled))))
 
 	type stagedWrite struct {
 		harness           string
@@ -1803,12 +1803,12 @@ func planUninstallInternal(home string, only []string, ownershipPath string, ful
 		if meta.Harness != "" && !slices.Contains(harnesses, meta.Harness) {
 			continue
 		}
-		seenFiles[rawPath] = true
+		seenFiles[canonicalOwnershipKey(rawPath)] = true
 		candidates = append(candidates, candidate{harness: meta.Harness, target: rawPath})
 	}
 	for _, h := range harnesses {
 		t := filepath.Join(append([]string{home}, HarnessRuleRelpaths[h]...)...)
-		if !seenFiles[t] && isRegularFileFollow(t) && !isSymlink(t) {
+		if !seenFiles[canonicalOwnershipKey(t)] && isRegularFileFollow(t) && !isSymlink(t) {
 			candidates = append(candidates, candidate{harness: h, target: t})
 		}
 	}
