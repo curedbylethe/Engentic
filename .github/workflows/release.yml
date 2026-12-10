@@ -48,11 +48,23 @@ jobs:
               tar -czf "dist/agent-kit_${VERSION}_${os}_${arch}.tar.gz" -C stage agent-kit LICENSE NOTICE
             done
           done
+          for arch in amd64 arm64; do
+            rm -f stage/agent-kit.exe
+            CGO_ENABLED=0 GOOS=windows GOARCH="$arch" go build -trimpath -o stage/agent-kit.exe ./cmd/agent-kit
+            cp LICENSE NOTICE stage/
+            python3 - <<PYEOF
+          import zipfile
+          archive = zipfile.ZipFile("dist/agent-kit_${VERSION}_windows_${arch}.zip", "w", zipfile.ZIP_DEFLATED)
+          for name in ("agent-kit.exe", "LICENSE", "NOTICE"):
+              archive.write(f"stage/{name}", name)
+          archive.close()
+          PYEOF
+          done
           rm -rf stage
 
       - name: Generate checksums
         run: |
-          ( cd dist && sha256sum agent-kit_*.tar.gz > checksums.txt )
+          ( cd dist && sha256sum agent-kit_*.tar.gz agent-kit_*.zip > checksums.txt )
 
       - name: Attest release artifacts
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
@@ -63,7 +75,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" --verify-tag --generate-notes dist/checksums.txt dist/agent-kit_*.tar.gz
+          gh release create "$GITHUB_REF_NAME" --verify-tag --generate-notes dist/checksums.txt dist/agent-kit_*.tar.gz dist/agent-kit_*.zip
 
   verify-linux:
     runs-on: ubuntu-latest
@@ -145,6 +157,65 @@ jobs:
           mkdir -p smoke
           tar -xzf "dist/agent-kit_${VERSION}_darwin_arm64.tar.gz" -C smoke
           PATH=/usr/bin:/bin:/usr/sbin:/sbin sh scripts/verify-release-binary.sh smoke/agent-kit "$VERSION"
+
+  verify-windows:
+    runs-on: windows-latest
+    needs: build
+    permissions:
+      contents: read
+      attestations: read
+    steps:
+      - name: Checkout smoke script at tag
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ github.ref }}
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Download and verify release assets
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference = "Stop"
+          Remove-Item -Recurse -Force dist -ErrorAction SilentlyContinue
+          gh release download "$env:GITHUB_REF_NAME" --dir dist
+          if ($LASTEXITCODE -ne 0) { throw "release download failed" }
+          Get-Content dist/checksums.txt | ForEach-Object {
+            if ($_ -match '^([0-9a-f]+)\s+(.+)$') {
+              $expected = $Matches[1]
+              $file = $Matches[2].Trim()
+              $actual = (Get-FileHash (Join-Path dist $file) -Algorithm SHA256).Hash.ToLower()
+              if ($actual -ne $expected) { throw "checksum mismatch: $file" }
+            }
+          }
+          Get-ChildItem dist/agent-kit_*.zip | ForEach-Object {
+            gh attestation verify $_.FullName `
+              --repo "${{ github.repository }}" `
+              --signer-workflow "${{ github.repository }}/.github/workflows/release.yml" `
+              --source-ref "refs/tags/$env:GITHUB_REF_NAME"
+            if ($LASTEXITCODE -ne 0) { throw "attestation failed: $($_.Name)" }
+          }
+
+      - name: Smoke-test windows binary
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $VERSION = (Get-Content VERSION).Trim()
+          Expand-Archive "dist/agent-kit_${VERSION}_windows_amd64.zip" -DestinationPath smoke
+          $exe = Join-Path $PWD "smoke/agent-kit.exe"
+          $actual = (& $exe --version).Trim()
+          if ($actual -ne $VERSION) { throw "version mismatch: got '$actual', want '$VERSION'" }
+          $akHome = Join-Path $env:RUNNER_TEMP "agent-kit-home"
+          New-Item -ItemType Directory -Force $akHome | Out-Null
+          & $exe install --dry-run --home $akHome
+          if ($LASTEXITCODE -ne 0) { throw "install --dry-run failed" }
+          & $exe install --apply --home $akHome
+          if ($LASTEXITCODE -ne 0) { throw "install --apply failed" }
+          & $exe doctor --home $akHome
+          if ($LASTEXITCODE -ne 0) { throw "doctor failed" }
+          & $exe uninstall --home $akHome
+          if ($LASTEXITCODE -ne 0) { throw "uninstall failed" }
 
   bump-tap:
     runs-on: ubuntu-latest
