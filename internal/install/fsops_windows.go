@@ -649,6 +649,23 @@ func resolveNonStrict(p string) string {
 		}
 		resolved = next
 	}
+	// Settle the longest existing prefix: EvalSymlinks canonicalizes 8.3
+	// short names (RUNNER~1) to long form, but the lexical walk above keeps
+	// them, so a dangling tail under a short-named dir mismatches the
+	// long-form prefix of an existing sibling dir.
+	var suffix []string
+	for cur := filepath.Clean(resolved); ; {
+		if ev, err := filepath.EvalSymlinks(cur); err == nil {
+			parts := append([]string{ev}, suffix...)
+			return filepath.Clean(filepath.Join(parts...))
+		}
+		parent := filepath.Dir(cur)
+		if parent == cur {
+			break
+		}
+		suffix = append([]string{filepath.Base(cur)}, suffix...)
+		cur = parent
+	}
 	return filepath.Clean(resolved)
 }
 
