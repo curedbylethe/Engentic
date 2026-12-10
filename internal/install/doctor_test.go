@@ -321,3 +321,13 @@ func TestExpandHomePrefixUserProfile(t *testing.T) {
 		}
 	}
 }
+
+// A %USERPROFILE% hook command written with backslashes must survive
+// splitShellWords escapes and expand into the stable hooks directory.
+func TestExtractHookScriptTokenUserProfileBackslash(t *testing.T) {
+	got := extractHookScriptToken(`bash "%USERPROFILE%\.agents\agent-kit\hooks\one-way-door-guard.sh"`)
+	want := "%USERPROFILE%/.agents/agent-kit/hooks/one-way-door-guard.sh"
+	if got != want {
+		t.Errorf("extractHookScriptToken backslash command = %q, want %q", got, want)
+	}
+}
