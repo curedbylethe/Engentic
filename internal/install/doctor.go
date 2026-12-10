@@ -36,6 +36,7 @@ type DoctorOptions struct {
 	Assets         *AssetBundle
 	LookPath       func(string) (string, error)
 	SelfExecutable func() (string, error)
+	GOOS           string
 }
 
 // RunDoctor validates installed rule blocks, materialized release, managed symlinks,
@@ -467,13 +468,20 @@ func RunDoctorWithOptions(opts DoctorOptions) (*DoctorReport, error) {
 	// 7. Hook commands pointing outside $HOME/.agents/agent-kit/hooks/.
 	checks = append(checks, inspectHookCommandPaths(home, harnesses)...)
 
-	// 7b. Hooks are POSIX-only on Windows: the guard script needs bash.
-	if runtime.GOOS == "windows" {
-		checks = append(checks, DoctorCheck{
-			Severity: "WARN",
-			Check:    "hooks-posix-only",
-			Detail:   "one-way-door-guard hooks require bash and do not run on Windows; installation and other checks are unaffected.",
-		})
+	// 7b. On Windows, adapters invoke the Go binary directly; warn only
+	// when an installed config still points at the POSIX shell guard.
+	goos := opts.GOOS
+	if goos == "" {
+		goos = runtime.GOOS
+	}
+	if goos == "windows" {
+		for _, stalePath := range stalePOSIXHookConfigs(home, harnesses) {
+			checks = append(checks, DoctorCheck{
+				Severity: "WARN",
+				Check:    "hooks-posix-only",
+				Detail:   fmt.Sprintf("%s still invokes the POSIX one-way-door-guard.sh shell hook, which requires bash and does not run on Windows; merge the Windows hook snippet variant so the config invokes agent-kit.exe hook one-way-door directly.", stalePath),
+			})
+		}
 	}
 
 	// 8. Duplicate Codex skills warning.
@@ -548,24 +556,87 @@ func normalizeLineEndingsToLF(s string) string {
 	return strings.ReplaceAll(s, "\r", "\n")
 }
 
-func inspectHookCommandPaths(home string, harnesses []string) []DoctorCheck {
-	type hookConfig struct {
-		harness string
-		path    string
-	}
-	candidates := []hookConfig{}
+type hookConfigFile struct {
+	harness string
+	path    string
+}
+
+func hookConfigCandidates(home string, harnesses []string) []hookConfigFile {
+	candidates := []hookConfigFile{}
 	if slices.Contains(harnesses, "claude-code") {
-		candidates = append(candidates, hookConfig{
+		candidates = append(candidates, hookConfigFile{
 			harness: "claude-code",
 			path:    filepath.Join(home, ".claude", "settings.json"),
 		})
 	}
 	if slices.Contains(harnesses, "codex") {
-		candidates = append(candidates, hookConfig{
+		candidates = append(candidates, hookConfigFile{
 			harness: "codex",
 			path:    filepath.Join(home, ".codex", "hooks.json"),
 		})
 	}
+	return candidates
+}
+
+// stalePOSIXHookConfigs returns config paths whose hook entries still run
+// the POSIX shell guard on a host where a native Windows invocation exists.
+// A hook entry with a commandWindows agent-kit.exe override is not stale:
+// Windows uses that entry instead of the POSIX command.
+func stalePOSIXHookConfigs(home string, harnesses []string) []string {
+	var stale []string
+	for _, cfg := range hookConfigCandidates(home, harnesses) {
+		if !isRegularFileFollow(cfg.path) {
+			continue
+		}
+		raw, err := os.ReadFile(cfg.path)
+		if err != nil {
+			continue
+		}
+		cleaned, err := stripJSONC(string(raw))
+		if err != nil {
+			continue
+		}
+		var doc map[string]any
+		if err := json.Unmarshal([]byte(cleaned), &doc); err != nil {
+			continue
+		}
+		hooksVal, ok := doc["hooks"]
+		if !ok || hooksVal == nil {
+			continue
+		}
+		if hasStalePOSIXHookEntry(hooksVal) {
+			stale = append(stale, cfg.path)
+		}
+	}
+	return stale
+}
+
+func hasStalePOSIXHookEntry(v any) bool {
+	found := false
+	var walk func(node any)
+	walk = func(node any) {
+		switch x := node.(type) {
+		case map[string]any:
+			cmd, _ := x["command"].(string)
+			cmdWin, _ := x["commandWindows"].(string)
+			if strings.Contains(cmd, "one-way-door-guard.sh") && !(strings.Contains(cmdWin, "agent-kit.exe") && strings.Contains(cmdWin, "one-way-door")) {
+				found = true
+			}
+			for _, val := range x {
+				walk(val)
+			}
+		case []any:
+			for _, item := range x {
+				walk(item)
+			}
+		}
+	}
+	walk(v)
+	return found
+}
+
+func inspectHookCommandPaths(home string, harnesses []string) []DoctorCheck {
+	candidates := hookConfigCandidates(home, harnesses)
 
 	resolvedHome := resolveNonStrict(home)
 	stableHooksDir := filepath.Join(resolvedHome, ".agents", "agent-kit", "hooks")
@@ -619,12 +690,14 @@ func collectHookCommands(v any) []string {
 	walk = func(node any) {
 		switch x := node.(type) {
 		case map[string]any:
-			if cmd, ok := x["command"].(string); ok && strings.TrimSpace(cmd) != "" {
-				cmds = append(cmds, cmd)
+			for _, key := range []string{"command", "commandWindows"} {
+				if cmd, ok := x[key].(string); ok && strings.TrimSpace(cmd) != "" {
+					cmds = append(cmds, cmd)
+				}
 			}
 			keys := make([]string, 0, len(x))
 			for k := range x {
-				if k != "command" {
+				if k != "command" && k != "commandWindows" {
 					keys = append(keys, k)
 				}
 			}
