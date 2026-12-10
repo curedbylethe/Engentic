@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bufio"
 	"encoding/json"
 	"errors"
 	"flag"
@@ -9,6 +10,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 
 	"github.com/curedbylethe/agent-kit/internal/install"
@@ -20,6 +22,23 @@ func (s *stringSliceFlag) String() string { return strings.Join(*s, ",") }
 func (s *stringSliceFlag) Set(v string) error {
 	*s = append(*s, v)
 	return nil
+}
+
+// installerStdin is the approval-prompt input; tests replace it.
+var installerStdin io.Reader = os.Stdin
+
+func approveToklessInstall(home, reason string, stderr io.Writer) bool {
+	dest := filepath.Join(home, ".local", "bin", "tokless")
+	if runtime.GOOS == "windows" {
+		dest += ".exe"
+	}
+	fmt.Fprintf(stderr, "No compatible Tokless found (%s).\nInstall the latest Tokless binary (verified against the release SHA256SUMS) to %s? [y/N]: ", reason, dest)
+	line, err := bufio.NewReader(installerStdin).ReadString('\n')
+	if err != nil && line == "" {
+		return false
+	}
+	answer := strings.ToLower(strings.TrimSpace(line))
+	return answer == "y" || answer == "yes"
 }
 
 func runInstallerCommand(command string, args []string, stdout, stderr io.Writer) int {
@@ -173,6 +192,17 @@ func runInstallerCommand(command string, args []string, stdout, stderr io.Writer
 			return 1
 		}
 		provider, err := install.PrepareTokless(*home, only)
+		if *apply && provider != nil && provider.ToklessBootstrapOK {
+			if !approveToklessInstall(*home, provider.NeedsTokless, stderr) {
+				fmt.Fprintln(stderr, "ERROR: Tokless not installed. Nothing was changed; install Tokless v1.0.19 or newer and re-run, or approve the bootstrap prompt on --apply.")
+				return 1
+			}
+			if installErr := install.InstallLatestTokless(*home); installErr != nil {
+				fmt.Fprintln(stderr, "ERROR: installing Tokless:", installErr)
+				return 1
+			}
+			provider, err = install.PrepareTokless(*home, only)
+		}
 		if err != nil && (provider == nil || *apply) {
 			fmt.Fprintln(stderr, "ERROR:", err)
 			return 1

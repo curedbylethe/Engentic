@@ -1,10 +1,14 @@
 """Exercise the Go CLI with an offline provider in a disposable home."""
 
+import hashlib
+import http.server
 import json
 import pathlib
+import platform
 import sys
 import tempfile
 import textwrap
+import threading
 import unittest
 
 from cli_test_support import REPO, run_cli
@@ -90,8 +94,9 @@ class TestToolchainCLI(unittest.TestCase):
         opencode.chmod(0o755)
         self.env = {"PATH": str(self.bin), "HOME": str(root), "FAKE_TOKLESS_LOG": str(self.log)}
 
-    def cli(self, command, *args, **env):
-        return run_cli(command, "--home", str(self.home), *args, cwd=REPO, env={**self.env, **env})
+    def cli(self, command, *args, input=None, **env):
+        kwargs = {} if input is None else {"input": input}
+        return run_cli(command, "--home", str(self.home), *args, cwd=REPO, env={**self.env, **env}, **kwargs)
 
     def report(self, command, *args, exit_code=0, **env):
         result = self.cli(command, *args, **env)
@@ -138,6 +143,31 @@ class TestToolchainCLI(unittest.TestCase):
         self.report("install", "--apply", "--only", "opencode", **env)
         self.assertNotIn("toolchain", self.report("doctor", "--only", "opencode", **env))
 
+    def test_missing_tokless_with_opencode_v1_never_prompts_or_downloads(self):
+        fakebin = self.home / "fakebin"
+        fakebin.mkdir()
+        opencode = fakebin / "opencode"
+        opencode.write_text('#!/bin/sh\necho "${FAKE_OPENCODE_VERSION:-2.4.5}"\n')
+        opencode.chmod(0o755)
+        result = self.cli(
+            "install", "--with-tools", "--apply", "--only", "opencode",
+            PATH=str(fakebin), FAKE_OPENCODE_VERSION="1.14.2", input="y\n",
+        )
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("OpenCode v2", result.stderr)
+        self.assertNotIn("Install the latest Tokless", result.stderr)
+        self.assertFalse((self.home / ".local").exists())
+
+    def test_missing_tokless_with_redirect_blocker_never_prompts(self):
+        result = self.cli(
+            "install", "--with-tools", "--apply", "--only", "codex",
+            PATH="", CODEX_HOME=str(self.home.parent), input="y\n",
+        )
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("CODEX_HOME", result.stderr)
+        self.assertNotIn("Install the latest Tokless", result.stderr)
+        self.assertFalse((self.home / ".local").exists())
+
     def test_missing_provider_unsafe_flags_and_redirect_refuse_before_apply(self):
         for env, reason in (({"PATH": ""}, "tokless"), ({"FAKE_TOKLESS_OLD": "1"}, "--no-project"),
                             ({"CODEX_HOME": str(self.home.parent)}, "CODEX_HOME")):
@@ -145,11 +175,127 @@ class TestToolchainCLI(unittest.TestCase):
                 preview = self.report("install", "--with-tools", "--only", "codex", exit_code=1, **env)
                 self.assertFalse(preview["toolchain"]["ready"])
                 self.assertIn(reason, " ".join(preview["toolchain"]["blockers"]))
-                result = self.cli("install", "--with-tools", "--apply", "--only", "codex", **env)
+                result = self.cli("install", "--with-tools", "--apply", "--only", "codex", input="", **env)
                 self.assertEqual(result.returncode, 1)
                 self.assertIn(reason, result.stderr)
                 self.assertEqual(self.installs(), [])
                 self.assertEqual(list(self.home.iterdir()), [])
+
+    def test_bootstrap_declined_or_eof_installs_nothing(self):
+        for answer in ("n\n", "", "maybe\n"):
+            with self.subTest(answer=answer):
+                result = self.cli("install", "--with-tools", "--apply", "--only", "codex",
+                                  PATH="", input=answer)
+                self.assertEqual(result.returncode, 1)
+                self.assertIn("Install the latest Tokless", result.stderr)
+                self.assertIn("Tokless not installed", result.stderr)
+                self.assertEqual(list(self.home.iterdir()), [])
+
+    def test_below_required_version_preview_never_prompts_or_downloads(self):
+        preview = self.report("install", "--with-tools", "--only", "codex", exit_code=1,
+                              FAKE_TOKLESS_VERSION="1.0.18")
+        self.assertFalse(preview["toolchain"]["ready"])
+        self.assertIn("required version 1.0.19", " ".join(preview["toolchain"]["blockers"]))
+        self.assertEqual(self.installs(), [])
+        self.assertEqual(list(self.home.iterdir()), [])
+        self.assertFalse((self.home / ".local").exists())
+
+    @unittest.skipIf(sys.platform.startswith("win"), "fake provider is a POSIX script")
+    def test_bootstrap_approved_installs_verified_latest_and_applies(self):
+        fake = (f"#!{sys.executable}\n" + FAKE_TOKLESS).encode()
+        system = platform.system().lower()
+        arch = "arm64" if platform.machine().lower() in ("arm64", "aarch64") else "x64"
+        asset = f"tokless-{system}-{arch}" if system != "windows" else "tokless-windows-x64.exe"
+        sums = f"{hashlib.sha256(fake).hexdigest()}  {asset}\n".encode()
+
+        class Release(http.server.BaseHTTPRequestHandler):
+            def do_GET(self):
+                if self.path.endswith("/SHA256SUMS"):
+                    body = sums
+                elif self.path.endswith("/" + asset):
+                    body = fake
+                else:
+                    self.send_error(404)
+                    return
+                self.send_response(200)
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+
+            def log_message(self, *args):
+                pass
+
+        server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Release)
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        try:
+            result = self.cli(
+                "install", "--with-tools", "--apply", "--only", "codex",
+                PATH="", AGENT_KIT_TOKLESS_RELEASE_BASE=f"http://127.0.0.1:{server.server_address[1]}",
+                input="y\n",
+            )
+        finally:
+            server.shutdown()
+            server.server_close()
+            thread.join(timeout=5)
+        self.assertEqual(result.returncode, 0, result.stderr + result.stdout)
+        self.assertIn("Install the latest Tokless", result.stderr)
+        installed = self.home / ".local/bin/tokless"
+        self.assertTrue(installed.is_file())
+        record = json.loads((self.home / ".local/share/tokless/install.json").read_text())
+        self.assertEqual(record["method"], "agent-kit")
+        self.assertEqual(self.ownership()["integrations"]["tokless"]["desired_tools"],
+                         ["rtk", "projectmem", "context-mode", "codegraph"])
+        self.assertTrue((self.home / ".codex/config.toml").is_file())
+
+    def test_bootstrap_approved_overrides_outdated_path_tokless(self):
+        fake = (f"#!{sys.executable}\n" + FAKE_TOKLESS).encode()
+        system = platform.system().lower()
+        arch = "arm64" if platform.machine().lower() in ("arm64", "aarch64") else "x64"
+        asset = f"tokless-{system}-{arch}" if system != "windows" else "tokless-windows-x64.exe"
+        sums = f"{hashlib.sha256(fake).hexdigest()}  {asset}\n".encode()
+
+        class Release(http.server.BaseHTTPRequestHandler):
+            def do_GET(self):
+                if self.path.endswith("/SHA256SUMS"):
+                    body = sums
+                elif self.path.endswith("/" + asset):
+                    body = fake
+                else:
+                    self.send_error(404)
+                    return
+                self.send_response(200)
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+
+            def log_message(self, *args):
+                pass
+
+        server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Release)
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        outdated_dir = self.home / "outdated-bin"
+        outdated_dir.mkdir()
+        outdated = outdated_dir / "tokless"
+        outdated.write_bytes(fake.replace(b'"1.0.19"', b'"1.0.18"'))
+        outdated.chmod(0o755)
+        try:
+            result = self.cli(
+                "install", "--with-tools", "--apply", "--only", "codex",
+                PATH=str(outdated_dir),
+                AGENT_KIT_TOKLESS_RELEASE_BASE=f"http://127.0.0.1:{server.server_address[1]}",
+                input="y\n",
+            )
+        finally:
+            server.shutdown()
+            server.server_close()
+            thread.join(timeout=5)
+        self.assertEqual(result.returncode, 0, result.stderr + result.stdout)
+        self.assertIn("below the required version 1.0.19", result.stderr)
+        self.assertTrue((self.home / ".local/bin/tokless").is_file())
+        self.assertEqual(self.ownership()["integrations"]["tokless"]["desired_tools"],
+                         ["rtk", "projectmem", "context-mode", "codegraph"])
 
     def test_invalid_harness_and_existing_collision_refuse_before_install(self):
         result = self.cli("install", "--with-tools", "--only", "cursor")

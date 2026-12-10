@@ -16,6 +16,44 @@ import (
 var toklessFlags = []string{"--add", "--no-project", "--no-self-update"}
 var toklessTools = []string{"rtk", "projectmem", "context-mode", "codegraph"}
 
+// toklessMinVersion is the first release providing every flag in toklessFlags.
+const toklessMinVersion = "1.0.19"
+
+var toklessVersionParts = regexp.MustCompile(`v?([0-9]+)\.([0-9]+)(?:\.([0-9]+))?`)
+
+func parseToklessVersion(version string) ([]int, bool) {
+	m := toklessVersionParts.FindStringSubmatch(version)
+	if m == nil {
+		return nil, false
+	}
+	parts := make([]int, 3)
+	for i := 1; i <= 3; i++ {
+		if m[i] == "" {
+			continue
+		}
+		n, err := strconv.Atoi(m[i])
+		if err != nil {
+			return nil, false
+		}
+		parts[i-1] = n
+	}
+	return parts, true
+}
+
+func toklessVersionSatisfies(version string) bool {
+	got, ok := parseToklessVersion(version)
+	if !ok {
+		return false
+	}
+	want, _ := parseToklessVersion(toklessMinVersion)
+	for i := range want {
+		if got[i] != want[i] {
+			return got[i] > want[i]
+		}
+	}
+	return true
+}
+
 var toklessRedirects = []string{
 	"XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_STATE_HOME", "XDG_CACHE_HOME",
 	"CLAUDE_CONFIG_DIR", "CODEX_HOME", "OPENCODE_CONFIG", "OPENCODE_CONFIG_DIR", "OPENCODE_CONFIG_DIR_V2",
@@ -34,7 +72,11 @@ type ToklessProvider struct {
 	CWD       string            `json:"cwd"`
 	Ready     bool              `json:"ready"`
 	Blockers  []string          `json:"blockers"`
-	env       []string
+	// NeedsTokless explains why no compatible Tokless is installed, or is
+	// empty when the installed Tokless satisfies the version and flag probes.
+	NeedsTokless       string `json:"-"`
+	ToklessBootstrapOK bool   `json:"-"`
+	env                []string
 }
 
 // toklessEnv confines configuration redirects and captures the exact environment for apply.
@@ -133,30 +175,75 @@ func PrepareTokless(home string, harnesses []string) (*ToklessProvider, error) {
 		return nil, err
 	}
 	defer os.RemoveAll(dir)
-	path, err := exec.LookPath("tokless")
-	if err != nil {
-		p.Blockers = append(p.Blockers, "tokless not found on PATH; install it first: https://github.com/HoangP8/tokless")
-	} else {
-		p.Path, err = filepath.Abs(path)
-		if err != nil {
-			return nil, err
+	probeStart := len(p.Blockers)
+	// Probe both the PATH binary and any bootstrapped binary in the target
+	// home; prefer one that satisfies the version floor and required flags,
+	// so an approved bootstrap wins over an outdated PATH installation.
+	var candidates []string
+	if pathBinary, lookErr := exec.LookPath("tokless"); lookErr == nil {
+		candidates = append(candidates, pathBinary)
+	}
+	homeBinary := filepath.Join(home, ".local", "bin", toklessBinaryName())
+	if info, statErr := os.Stat(homeBinary); statErr == nil && !info.IsDir() {
+		if !slices.Contains(candidates, homeBinary) {
+			candidates = append(candidates, homeBinary)
 		}
-		p.Version = toklessProbe(p.Path, "--version", dir)
-		help := strings.Split(toklessProbe(p.Path, "--help", dir), "\n")
-		var missing []string
+	}
+	type probeResult struct {
+		path    string
+		version string
+		missing []string
+	}
+	probe := func(path string) probeResult {
+		abs, err := filepath.Abs(path)
+		if err != nil {
+			abs = path
+		}
+		result := probeResult{path: abs, version: toklessProbe(abs, "--version", dir)}
+		help := strings.Split(toklessProbe(abs, "--help", dir), "\n")
 		for _, flag := range toklessFlags {
 			found := slices.ContainsFunc(help, func(line string) bool {
 				fields := strings.Fields(line)
 				return len(fields) > 0 && fields[0] == flag
 			})
 			if !found {
-				missing = append(missing, flag)
+				result.missing = append(result.missing, flag)
 			}
 		}
-		if len(missing) != 0 {
-			p.Blockers = append(p.Blockers, "tokless lacks "+strings.Join(missing, ", ")+"; see docs/CLI.md")
+		return result
+	}
+	if len(candidates) == 0 {
+		p.NeedsTokless = "tokless not found on PATH"
+		p.Blockers = append(p.Blockers, "tokless not found on PATH; approved bootstrap installs the latest Tokless from https://github.com/HoangP8/tokless/releases")
+	} else {
+		probes := make([]probeResult, 0, len(candidates))
+		for _, candidate := range candidates {
+			probes = append(probes, probe(candidate))
+		}
+		chosen := probes[0]
+		for _, result := range probes {
+			if _, parsed := parseToklessVersion(result.version); parsed && toklessVersionSatisfies(result.version) && len(result.missing) == 0 {
+				chosen = result
+				break
+			}
+		}
+		p.Path = chosen.path
+		p.Version = chosen.version
+		if _, parsed := parseToklessVersion(p.Version); !parsed {
+			p.NeedsTokless = fmt.Sprintf("cannot read the tokless version from %q", p.Version)
+			p.Blockers = append(p.Blockers, "cannot read the tokless version; approved bootstrap installs the latest Tokless")
+		} else if !toklessVersionSatisfies(p.Version) {
+			p.NeedsTokless = fmt.Sprintf("tokless %s is below the required version %s", p.Version, toklessMinVersion)
+			p.Blockers = append(p.Blockers, fmt.Sprintf("tokless %s is below the required version %s; approved bootstrap installs the latest Tokless", p.Version, toklessMinVersion))
+		}
+		if len(chosen.missing) != 0 {
+			if p.NeedsTokless == "" {
+				p.NeedsTokless = fmt.Sprintf("tokless %s lacks %s", p.Version, strings.Join(chosen.missing, ", "))
+			}
+			p.Blockers = append(p.Blockers, "tokless lacks "+strings.Join(chosen.missing, ", ")+"; approved bootstrap installs the latest Tokless (see docs/CLI.md)")
 		}
 	}
+	probeEnd := len(p.Blockers)
 	agents := make([]string, 0, len(selected))
 	for _, harness := range selected {
 		agent := harness
@@ -192,6 +279,9 @@ func PrepareTokless(home string, harnesses []string) (*ToklessProvider, error) {
 		bin = "tokless"
 	}
 	p.Command = append([]string{bin, "--tools", strings.Join(p.Tools, ","), "--agents", strings.Join(agents, ",")}, toklessFlags...)
+	// Bootstrap is only offered when probe blockers are the only blockers:
+	// any other preflight failure would abort the apply anyway.
+	p.ToklessBootstrapOK = p.NeedsTokless != "" && probeStart == 0 && probeEnd > probeStart && probeEnd == len(p.Blockers)
 	p.Ready = len(p.Blockers) == 0
 	if !p.Ready {
 		return p, fmt.Errorf("%s", strings.Join(p.Blockers, "; "))

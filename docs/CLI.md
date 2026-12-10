@@ -165,7 +165,7 @@ agent-kit validate check-plan <plan-dir> --repo-root .
 
 ## Optional toolchain
 
-Use `agent-kit install --with-tools` to preview adding RTK, ProjectMem, Context-Mode, and CodeGraph through Tokless. Install Tokless separately and put it on `PATH`. Use `--only codex`, `--only claude-code`, or `--only opencode` to select a harness. Plain install works without Tokless.
+Use `agent-kit install --with-tools` to preview adding RTK, ProjectMem, Context-Mode, and CodeGraph through Tokless. Tokless v1.0.19 or newer is required. Use `--only codex`, `--only claude-code`, or `--only opencode` to select a harness. Plain install works without Tokless. On apply, a missing or outdated Tokless triggers an approval prompt to install the latest Tokless (see step 2 below).
 
 ```sh
 agent-kit install --with-tools --only codex
@@ -173,14 +173,15 @@ agent-kit install --with-tools --only codex --apply
 agent-kit doctor --only codex
 ```
 
-Preview checks the core install plan, calls `tokless --version` and `tokless --help`, and reports the proposed command. With OpenCode selected, the optional toolchain requires OpenCode v2 and uses the provider ID `opencode2`. OpenCode v1 is outdated. For v1, use a core install or upgrade OpenCode before adding the toolchain. The other provider IDs are `claude` and `codex`. A missing provider, missing required flag, or missing or unsupported OpenCode version blocks apply before the provider can change configuration. Tokless v1.0.18 lacks the required flags. The v1.0.19 source advertises all three. [Provider verification record](RELEASE-VERIFICATION.md#v041-tokless-integration)
+Preview checks the core install plan, calls `tokless --version` and `tokless --help`, and reports the proposed command. With OpenCode selected, the optional toolchain requires OpenCode v2 and uses the provider ID `opencode2`. OpenCode v1 is outdated. For v1, use a core install or upgrade OpenCode before adding the toolchain. The other provider IDs are `claude` and `codex`. A missing or outdated provider blocks apply until an approved bootstrap provides a capable Tokless; a missing or unsupported OpenCode version blocks apply before the provider can change configuration. Tokless v1.0.18 lacks the required flags. The v1.0.19 source advertises all three, so v1.0.19 is the required minimum version. [Provider verification record](RELEASE-VERIFICATION.md#v041-tokless-integration)
 
 Apply runs these steps in order.
 
 1. Check the core plan for conflicts and check provider capabilities. Use ordinary `install --migrate` separately to resolve skill collisions.
-2. Run `tokless --tools rtk,projectmem,context-mode,codegraph --agents <ids> --add --no-project --no-self-update`. The provider receives closed stdin, writes output to stderr, and runs with `--home` as both `HOME` and its working directory.
-3. Plan the core install again against the updated files, then apply it.
-4. Check static tool wiring for the selected harnesses.
+2. If no Tokless satisfies the required version and flags, ask for approval to install the latest Tokless. Approval downloads the latest release binary for the host platform, verifies it against the release `SHA256SUMS`, installs it to `<home>/.local/bin/tokless`, and re-checks provider capabilities. Declining (or giving no input) installs nothing and stops before provider or core changes. Preview never prompts and never downloads.
+3. Run `tokless --tools rtk,projectmem,context-mode,codegraph --agents <ids> --add --no-project --no-self-update`. The provider receives closed stdin, writes output to stderr, and runs with `--home` as both `HOME` and its working directory.
+4. Plan the core install again against the updated files, then apply it.
+5. Check static tool wiring for the selected harnesses.
 
 Use `--with-tools` only with plain install preview or apply. Provider failure skips core apply and can leave partial provider changes. Core failure after provider success also leaves provider changes in place. The ownership manifest records tools, harness-to-provider IDs, provider version, phase results per selected harness, and a timestamp under `integrations.tokless`. Repeated `--only` installs retain previously selected harnesses. Uninstall forgets only the selected harnesses. Use Tokless to remove its tools and configuration. An agent-kit rollback restores the core installer’s backup.
 
