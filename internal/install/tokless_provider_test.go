@@ -107,7 +107,7 @@ func TestToklessProviderBlocksUnsafeApply(t *testing.T) {
 	if err != nil || len(files) != 1 || files[0].Name() != "redirect" {
 		t.Fatalf("unexpected files: %v %v", files, err)
 	}
-	if err := os.Remove(filepath.Join(bin, "tokless")); err != nil {
+	if err := os.Remove(filepath.Join(bin, "tokless"+exeSuffix)); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := PrepareTokless(home, []string{"codex"}); err == nil || !strings.Contains(err.Error(), "tokless not found") {

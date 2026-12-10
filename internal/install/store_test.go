@@ -189,7 +189,8 @@ func TestInstallAndUpgradeSwapsOnlyCurrentAndNeverStoresExecutablePath(t *testin
 		BackupRoot:  backups,
 	})
 	if err != nil || noop.Timestamp != nil || noop.AppliedFiles != 0 || noop.UpdatedSymlinks != 0 {
-		t.Fatalf("expected idempotent no-op, got %+v err=%v", noop, err)
+		replanned, _ := PlanInstall(PlanOptions{Home: home, Assets: &v1, Only: []string{"claude-code", "codex"}})
+		t.Fatalf("expected idempotent no-op, got %+v err=%v replanned=%+v", noop, err, replanned)
 	}
 
 	// Upgrade to v2: ONLY current symlink is updated (skills and shared asset links stay unchanged).
