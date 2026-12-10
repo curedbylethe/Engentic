@@ -33,10 +33,12 @@ func createJunction(t *testing.T, link, target string) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	subst = subst[:len(subst)-1] // drop UTF16FromString's NUL terminator
 	printName, err := windows.UTF16FromString(target)
 	if err != nil {
 		t.Fatal(err)
 	}
+	printName = printName[:len(printName)-1]
 	// reparseDataBuffer header (8 bytes) + mountPointReparseBuffer (8 bytes)
 	// + PathBuffer holding substitute name then print name, UTF-16LE, no NULs
 	// (lengths are byte counts excluding terminators).
@@ -166,6 +168,7 @@ func TestProbeMoveFileExNoReplace(t *testing.T) {
 
 type fileIDInfo struct {
 	VolumeSerialNumber uint32
+	_                  [4]byte // alignment padding to 8 for the GUID
 	FileID             [16]byte
 }
 
