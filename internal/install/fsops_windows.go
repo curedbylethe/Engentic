@@ -106,14 +106,16 @@ func createJunction(link, target string) error {
 	if err != nil {
 		return fail(err)
 	}
-	defer windows.CloseHandle(h)
-
+	// No deferred close: post-open cleanup (fail) removes the link directory,
+	// which requires the handle closed first (it is opened with share mode 0).
 	subst, err := windows.UTF16FromString(`\??\` + target)
 	if err != nil {
+		_ = windows.CloseHandle(h)
 		return fail(err)
 	}
 	printName, err := windows.UTF16FromString(target)
 	if err != nil {
+		_ = windows.CloseHandle(h)
 		return fail(err)
 	}
 	const header = 16
@@ -132,8 +134,10 @@ func createJunction(link, target string) error {
 	var returned uint32
 	if err := windows.DeviceIoControl(h, windows.FSCTL_SET_REPARSE_POINT,
 		&buf[0], uint32(len(buf)), nil, 0, &returned, nil); err != nil {
+		_ = windows.CloseHandle(h)
 		return fail(err)
 	}
+	_ = windows.CloseHandle(h)
 	return nil
 }
 
@@ -212,17 +216,26 @@ func replaceLinkPath(src, dst string) error {
 		return nil
 	}
 	// MoveFileEx refuses to replace a file or junction with a directory
-	// junction; remove a link or regular-file destination, then retry.
-	if info, lerr := os.Lstat(dst); lerr == nil && (isLinkInfo(info) || info.Mode().IsRegular()) {
-		if rmErr := os.Remove(dst); rmErr == nil {
-			if err2 := os.Rename(src, dst); err2 == nil {
-				return nil
-			} else {
-				return err2
-			}
-		}
+	// junction. Mirror replaceDirectory: move the destination aside, rename
+	// the source in, then delete the aside on success or restore it on
+	// failure, so the destination is never lost before the replacement lands.
+	info, lerr := os.Lstat(dst)
+	if lerr != nil || !(isLinkInfo(info) || info.Mode().IsRegular()) {
+		return err
 	}
-	return err
+	aside := dst + ".agent-kit-old"
+	if _, serr := os.Lstat(aside); serr == nil {
+		return err
+	}
+	if merr := os.Rename(dst, aside); merr != nil {
+		return err
+	}
+	if err2 := os.Rename(src, dst); err2 != nil {
+		_ = os.Rename(aside, dst)
+		return err2
+	}
+	_ = os.Remove(aside)
+	return nil
 }
 
 func openPathHandle(p string, access uint32) (windows.Handle, error) {

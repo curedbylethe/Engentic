@@ -10,6 +10,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"time"
@@ -381,8 +382,16 @@ func snapshotsEqual(a, b []MigrationSnapshotEntry) bool {
 		return false
 	}
 	for i := range a {
-		if a[i] != b[i] {
-			return false
+		for j := range a[i] {
+			// Windows ignores POSIX mode bits (Perm() yields 0777/0666), so the
+			// mode element cannot distinguish an on-disk snapshot from the
+			// canonical embedded one there.
+			if j == 2 && runtime.GOOS == "windows" {
+				continue
+			}
+			if a[i][j] != b[i][j] {
+				return false
+			}
 		}
 	}
 	return true
