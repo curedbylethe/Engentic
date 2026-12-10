@@ -34,6 +34,14 @@ Written later, by the skills that own them:
 - `DECISIONS.md` *(conditional — omit when no consequential autonomous defaults or approved choices occurred)* — non-trivial defaults, tie-breakers, or scope trade-offs chosen without asking, with items needing human confirmation listed first and tagged `[confirm]`. Record approved architectural, dependency, and build-versus-reuse choices with rejected alternatives and rationale. Do not reopen approved choices without material new evidence. Also summarize decisions (stripped of local paths) in the PR body.
 - `RESEARCH.md` *(optional)* — issue-specific research done during targeted investigation in `plan-from-issue`. Record evidence, applicability, and open questions using [Source Research](SOURCE-RESEARCH.md).
 
+## Fast-lane reviews
+
+The scope note is the review target. Use its `Files:` for expected files and its `Acceptance:` statements for the criteria matrix. Review the whole branch against that scope. Full-plan conformance checks require a plan directory.
+
+For each reviewed head, write `<note-stem>.REVIEW-<head-sha>.md` next to the note, using the note filename without `.md` as `<note-stem>` and the reviewed head's short SHA as `<head-sha>`. For example, `FASTLANE/issue-7.md` gets `FASTLANE/issue-7.REVIEW-a1b2c3d.md`. For prior reports, consider only that note's `<note-stem>.REVIEW-*.md` files with matching branch and repository metadata. Use the same report format as for a full plan.
+
+For both targets, `address-review` appends `Status:` under each addressed finding and records the pass in `## Addressed`. For a fast-lane target, the report holds the entire local remediation record. The note stays as written, and there are no plan files to create or update.
+
 ## Required sections per stage file
 
 In this order:

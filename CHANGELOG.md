@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- Review and address findings for fast-lane scope notes by issue or branch. Store each per-head report beside its note.
+
 ## [0.4.0] - 2026-12-09
 
 ### Added

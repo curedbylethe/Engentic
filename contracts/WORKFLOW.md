@@ -88,6 +88,12 @@ Empty or shallow repositories need a `Repo-ID` pin; shallow clones may instead b
 
 Previous `<host>/<owner>/<repo>/PR-<N>/` and flat `PR-<repo>-<N>/` layouts are discovered read-only only when repository and issue headers match. Never silently move them. `migrate-plans` previews moves by default; `--apply` uses atomic no-replace rename where available and refuses unsupported platforms. Existing targets are never replaced. Migrate before modifying a discovered legacy plan. Once work starts, `BRANCH` names the branch, and `README.md` gains `PR: #N`.
 
+### Review target resolution
+
+`review-plan` and `address-review` accept either a plan directory or a fast-lane scope note. Try the existing plan lookup first. With an issue, use `agent-kit validate resolve-plan --issue "<ref>"`; if the returned directory is absent, use `agent-kit validate resolve-plan --issue "<ref>" --lane fastlane` and require the returned note to exist. Without an issue, use `agent-kit validate resolve-plan --branch "<branch>"`; on `No plan directory matches branch`, use `agent-kit validate resolve-plan --branch "<branch>" --lane fastlane`. The fast-lane branch lookup matches the note's `Branch:` header. A PR number supplies a PR head branch, never an issue number.
+
+Stop on identity errors, ambiguity, and lookup errors other than a missing target. Verify the plan README's or note's `Repo-ID:` against `identity.repo_id`, and stop if `matches_remote` is `false`. A legacy note can omit `Repo-ID:` if its recorded forge `Repo:` matches the checkout origin. If a legacy resolver response omits identity, resolve the checkout identity separately before comparing headers. For a note with a recorded forge `Repo:` and a known forge origin, require them to match. For checkout checks use the plan's `BRANCH` file or note's `Branch:` header. If neither target exists, report both lookups. Use [Plan Format](PLAN-FORMAT.md) to name and select the report.
+
 ## 4. Repository overlay
 
 An optional file, `.agents/workflow.md`, at the repository root. Every section

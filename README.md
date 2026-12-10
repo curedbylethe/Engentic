@@ -25,6 +25,8 @@ flowchart LR
 
 For small, single-PR changes, `/quick-task` runs a bounded fast lane and escalates to `/plan-from-issue` if scope grows. The fast lane is for work whose files can all be named before editing; security-sensitive, public-contract, migration and irreversible changes stop and ask first.
 
+Run `/review-plan` and `/address-review` on fast-lane changes using the scope note as the review target. Both skills use a per-head report beside the note.
+
 `/engineer` runs the whole lifecycle from one request. It routes a bounded task to the fast lane, exits without code when an existing solution already meets the goal, and otherwise keeps research, planning, implementation, and optional isolated review in one pass.
 
 Plan resolution uses the Git root commit, including in repositories without a forge remote and clones with local origins. Existing remote-keyed plans remain discoverable read-only.

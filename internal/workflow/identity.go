@@ -664,6 +664,9 @@ func ResolvePlan(planRoot, repoRoot string, remote *string, issue, branch, lane,
 		if err != nil {
 			return nil, err
 		}
+		if lane == "fastlane" {
+			return resolveFastlaneBranch(root, namespace, pythonTrim(branch), id, origin, noLegacy)
+		}
 		return resolveIdentityBranch(root, namespace, branch, id, origin)
 	}
 
@@ -861,6 +864,78 @@ func resolveIdentityBranch(root, namespace, branch string, id gitIdentity, forge
 	}
 	return map[string]any{"kind": "branch", "lane": "plan", "branch": pythonTrim(branch),
 		"path": found, "source": source, "identity": id.result(forge)}, nil
+}
+
+func resolveFastlaneBranch(root, namespace, branch string, id gitIdentity, forge *forgeIdentity, noLegacy bool) (map[string]any, error) {
+	type location struct{ dir, source string }
+	locations := []location{{joinPlanPath(namespace, "FASTLANE"), "canonical"}}
+	if forge != nil && !noLegacy {
+		locations = append(locations,
+			location{joinPlanPath(forge.legacyRoot(root), "FASTLANE"), "legacy-namespaced"},
+			location{joinPlanPath(root, "FASTLANE"), "legacy"},
+		)
+	}
+	var candidates []string
+	var source string
+	for _, location := range locations {
+		for _, entry := range identityEntries(location.dir, true) {
+			stem, ok := strings.CutSuffix(entry.Name(), ".md")
+			if !ok {
+				continue
+			}
+			var issue []string
+			switch location.source {
+			case "canonical":
+				if !planSlug.MatchString(stem) {
+					continue
+				}
+				issue = canonicalIssueDir.FindStringSubmatch(stem)
+			case "legacy-namespaced":
+				issue = legacyFastlaneNumber.FindStringSubmatch(entry.Name())
+				if issue == nil && !planSlug.MatchString(stem) {
+					continue
+				}
+			case "legacy":
+				suffix, prefixed := strings.CutPrefix(stem, forge.repo()+"-")
+				if prefixed && planSlug.MatchString(suffix) {
+					issue = canonicalIssueDir.FindStringSubmatch("issue-" + suffix)
+				} else if !linearKey.MatchString(stem) {
+					continue
+				}
+			}
+			path := joinPlanPath(location.dir, entry.Name())
+			headers, err := readPlanHeaders(path)
+			if err != nil {
+				return nil, err
+			}
+			if headers["branch"] == "" || headers["branch"] != branch {
+				continue
+			}
+			recorded := parseOptionalRemote(headers["repo"])
+			if location.source != "canonical" && (recorded == nil || recorded.canonical() != forge.canonical()) {
+				continue
+			}
+			if forge != nil && recorded != nil && recorded.canonical() != forge.canonical() {
+				return nil, errors.New(wrongPlanIssue)
+			}
+			if repoID := headers["repo-id"]; repoID != id.id && (repoID != "" || location.source == "canonical") {
+				return nil, errors.New(wrongPlanID)
+			}
+			if issue != nil && !legacyIssueMatches(issueInHeaders(headers), issue[1], forge, headers["repo"]) {
+				return nil, errors.New(wrongPlanIssue)
+			}
+			candidates = append(candidates, path)
+			source = location.source
+		}
+	}
+	if len(candidates) == 0 {
+		return nil, fmt.Errorf("No fast-lane note matches branch %s", pythonRepr(branch))
+	}
+	if len(candidates) > 1 {
+		return nil, fmt.Errorf("Ambiguous fast-lane notes match branch %s: %s", pythonRepr(branch), strings.Join(candidates, ", "))
+	}
+	return map[string]any{"kind": "branch", "lane": "fastlane", "branch": branch,
+		"path": candidates[0], "source": source, "identity": id.result(forge)}, nil
 }
 
 func planParent(path string) string {

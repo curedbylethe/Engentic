@@ -2,8 +2,9 @@
 name: address-review
 description: >
   Use for /address-review or when fixing findings from a plan review comment
-  or local REVIEW-<head-sha>.md. Takes an optional issue reference (#123 or
-  legacy CUR-42), pull request (#N or URL), scope words, and finding numbers.
+  or local review report for a plan or fast-lane scope note. Takes an optional
+  issue reference (#123 or legacy CUR-42), pull request (#N or URL), scope words,
+  and finding numbers.
   Blocking findings only unless told otherwise.
 allowed-tools:
   - Read
@@ -16,9 +17,9 @@ allowed-tools:
 
 # Address a Plan Review
 
-Remediate in a session separate from the reviewer. Verify selected findings, make the smallest fixes, and record outcomes in the plan files and on the pull request if one is open.
+Remediate in a session separate from the reviewer. Verify selected findings and make the smallest fixes. Record outcomes in the local review report, any applicable plan files, and the pull request if one is open.
 
-Follow `WORKFLOW.md` (resolved from `agent-kit/contracts/` or `<plan-root>/`). Invoking this skill authorizes fix commits where Git writes are permitted and, with an open PR, a plain push and reply comment. The Do not list still applies.
+Follow `PLAN-FORMAT.md` and `WORKFLOW.md` (resolved from `agent-kit/contracts/` or `<plan-root>/`). Invoking this skill authorizes fix commits where Git writes are permitted and, with an open PR, a plain push and reply comment. The Do not list still applies.
 
 The smallest fix that works wins; prefer fixes that delete code. Do not widen scope to findings that were not selected.
 
@@ -28,7 +29,7 @@ All optional. Read them from the prompt, in any order.
 
 | Argument | Forms | Meaning |
 | :------- | :---- | :------ |
-| Issue | `#123`, `owner/repo#123`, legacy `CUR-739` | Selects the plan directory (`WORKFLOW.md` section 3) |
+| Issue | `#123`, `owner/repo#123`, legacy `CUR-739` | Selects the plan or fast-lane scope note (`WORKFLOW.md` section 3) |
 | Pull request | `#106`, a PR URL | Selects the pull request |
 | Scope | `should-fix`, `nice-to-have`, `all` | Adds those groups to the blocking ones |
 | Findings | `fix 2 and 5`, `only 3` | Exactly those numbered findings, whatever their group |
@@ -44,13 +45,13 @@ Do the orientation in `WORKFLOW.md` section 5: the rules file, `README.md`, the 
 ## Step 1 — Resolve the target
 
 1. **Pull request.** Use the given PR. If the user specifies a local review without a PR, use the local path. Otherwise look for a PR number or URL in the conversation, then use the adapter's "Find the open PR of a branch". Use the local path if the lookup finds no open PR. Stop and report lookup errors. Ask if several PRs match.
-2. **Plan directory.** Given an issue → resolve the canonical namespaced plan directory (or matching legacy flat plan) via `WORKFLOW.md` section 3 (`agent-kit validate resolve-plan --issue "<ref>"`), and verify `matches_remote` is not `false` and the plan `Repo-ID` matches `identity.repo_id` before modifying code (on mismatch, stop and ask). Otherwise infer from a reference in the conversation or the PR body, or match the current branch and repository identity to the plan's `BRANCH` file (or README) and `Repo-ID`. Ask if several plans match. The local path requires a plan directory. With a PR and no plan directory, skip Step 6 and report it. Never invent a key.
-3. **Checkout.** Require a clean working tree. With a PR, require its head branch and verify its head is an ancestor of or equal to `HEAD`. For local remediation, require the plan's branch. Stop and ask if a check fails. Do not checkout, stash, or switch branches.
+2. **Review target.** Use **Review target resolution** in `WORKFLOW.md` section 3 with the given issue, or an issue reference inferred from the conversation or PR body. Otherwise use the PR head branch or current branch. Never invent a key. Verify `Repo-ID:` and `matches_remote` per the shared rules before modifying code. The local path requires a target. With a PR and neither target, report both missing lookups and skip Step 6.
+3. **Checkout.** Require a clean working tree. With a PR, require its head branch and verify its head is an ancestor of or equal to `HEAD`. For local remediation, require the target's recorded branch. If the target is a fast-lane note, require its `Branch:` to match the checkout even with a PR. Stop and ask if a check fails. Do not checkout, stash, or switch branches.
 
 ## Step 2 — Find the review
 
-- **Local path.** Read the newest `REVIEW-*.md` by reviewed revision in the plan directory whose `branch` matches and whose `head` is `HEAD` or an ancestor. The file supplies the finding numbers and verdict.
-- **Pull request.** List the PR's comments and reviews (the adapter's "View a PR with comments and reviews"). Address the latest review ending in a `plan-review` marker (`WORKFLOW.md` section 7), else the latest whose body starts with `## Plan review`. Keep its URL and reviewed SHA (from the marker, else the full SHA in its second line). Read `REVIEW-<reviewed-short-sha>.md` for detail when present. The posted review governs finding numbers and the verdict. Report any mismatch. With no review comment, use the newest review file and refer to its findings by text in Step 7. Honor findings closed by earlier replies ending in a `review-response` marker or starting with `## Review response` unless the user names them again.
+- **Local path.** Read the newest report by reviewed revision for the selected target, using its file pattern in `PLAN-FORMAT.md`, whose `branch` and repository match and whose `head` is `HEAD` or an ancestor. The file supplies the finding numbers and verdict.
+- **Pull request.** List the PR's comments and reviews (the adapter's "View a PR with comments and reviews"). Address the latest review ending in a `plan-review` marker (`WORKFLOW.md` section 7), else the latest whose body starts with `## Plan review`. Keep its URL and reviewed SHA (from the marker, else the full SHA in its second line). Read the selected target's report at the reviewed short SHA for detail when present. The posted review governs finding numbers and the verdict. Report any mismatch. With no review comment, use the newest matching report from the local path and refer to its findings by text in Step 7. Honor findings closed by earlier replies ending in a `review-response` marker or starting with `## Review response` unless the user names them again.
 - If no review is available, ask the user to run `/review-plan` first.
 
 ## Step 3 — Select the findings
@@ -83,11 +84,14 @@ With a PR, push new fix commits on top of the reviewed head once the gate passes
 
 On the local path, commit locally when permitted. If Git writes are denied, leave the verified edits uncommitted and report the denial and affected files. Proceed to Step 6.
 
-## Step 6 — Update the local plan files
+## Step 6 — Update the local review record
 
-Skip when no plan directory was resolved. Otherwise, in the plan directory, following `PLAN-FORMAT.md`:
+Skip when no review target was resolved. Update the selected target's report according to `PLAN-FORMAT.md`. If the review exists only on the PR, save its findings and reviewed head in the local report format first.
 
-- the review file — add a `Status:` line under each addressed finding without rewriting it. Values are `fixed in <short sha>`, `verified in working tree (uncommitted)`, `already fixed in <short sha>`, `not reproducible`, `disagreed — <reason>`, or `deferred`. In `## Addressed`, record the date, head before and after, finding numbers, and verification commands.
+In the review file, add a `Status:` line under each addressed finding without rewriting it. Values are `fixed in <short sha>`, `verified in working tree (uncommitted)`, `already fixed in <short sha>`, `not reproducible`, `disagreed — <reason>`, or `deferred`. In `## Addressed`, record the date, head before and after, finding numbers, and verification commands.
+
+With a fast-lane note, stop after updating the report and continue to Step 7. With a full plan, update the applicable plan files below.
+
 - `GAPS.md` (create it if absent, and delete the README `Gaps: none` line when creating it) — add an entry when a finding showed that the plan or the tree differed from what the plan assumed, or when a fix deviates from the stage file. State the gap and its resolution.
 - `OPEN-QUESTIONS.md` (create it if absent, and delete the README `Open questions: none` line when creating it) — add or close entries: a `disagreed` finding becomes a question with a recommended answer and a `blocking` or `non-blocking` mark.
 - Stage file — update *Definition of done* and the verification evidence only where a fix changed what is true (a test added, a file now touched). Add any newly touched file to the ownership list. Keep the stage brief; do not paste code.
@@ -114,7 +118,7 @@ Do not edit, delete, minimize, or resolve earlier comments or review threads. If
 
 ## Step 8 — Report at the end
 
-Report finding outcomes, commit state, updated plan files, and the reply URL when posted. On the local path, state that push and reply were skipped. After remediation, hand off `/review-plan` at the resulting head to a separate reviewer. If verified edits remain uncommitted, report that a commit is pending before revision-linked re-review.
+Report finding outcomes, commit state, the updated report and any updated plan files, and the reply URL when posted. On the local path, state that push and reply were skipped. After remediation, hand off `/review-plan` at the resulting head to a separate reviewer. If verified edits remain uncommitted, report that a commit is pending before revision-linked re-review.
 
 ## Do not
 
