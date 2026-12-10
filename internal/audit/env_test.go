@@ -3,16 +3,62 @@ package audit
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
+
+	"github.com/curedbylethe/agent-kit/internal/teststub"
 )
+
+func TestMain(m *testing.M) {
+	switch strings.TrimSuffix(filepath.Base(os.Args[0]), ".exe") {
+	case "git":
+		args := os.Args[1:]
+		if len(args) != 5 || args[0] != "-C" || !slices.Equal(args[2:], []string{"worktree", "list", "--porcelain"}) {
+			os.Exit(1)
+		}
+		got, err := os.Stat(args[1])
+		want, wantErr := os.Stat(os.Getenv("WANT_REPO"))
+		if err != nil || wantErr != nil || !os.SameFile(got, want) {
+			os.Exit(1)
+		}
+		fmt.Print("worktree /path has spaces\r\nHEAD abc\nbranch refs/heads/main\n\nworktree /linked\ndetached\nlocked reason with spaces")
+		os.Exit(0)
+	case "wok":
+		switch os.Getenv("MODE") + "/" + os.Args[1] {
+		case "offline/status":
+			fmt.Fprint(os.Stderr, "failure\r\n")
+			fmt.Print("ignored")
+			os.Exit(1)
+		case "offline/suggestions":
+			if err := os.WriteFile(os.Getenv("UNEXPECTED"), nil, 0600); err != nil {
+				panic(err)
+			}
+		case "blank/status":
+			os.Exit(1)
+		case "failed/status":
+			fmt.Print("  healthy  ")
+		case "failed/suggestions":
+			fmt.Print("ignored")
+			fmt.Fprint(os.Stderr, "  suggestions unavailable  ")
+			os.Exit(1)
+		case "online/status":
+			fmt.Print(" healthy\r\nstable ")
+		case "online/suggestions":
+			fmt.Print(" act now\r\n ")
+		}
+		os.Exit(0)
+	}
+	os.Exit(m.Run())
+}
 
 func TestEnvironmentWorktrees(t *testing.T) {
 	root := t.TempDir()
 	repo := filepath.Join(root, "sample")
-	bin := filepath.Join(root, "bin")
+	bin := teststub.Install(t, "git")
 	for _, dir := range []string{bin, repo + "/subdir", repo + "/.worktrees", repo + "/worktrees", repo + "/.claude/worktrees", repo + "/.codegraph"} {
 		if err := os.MkdirAll(dir, 0o700); err != nil {
 			t.Fatal(err)
@@ -34,10 +80,6 @@ func TestEnvironmentWorktrees(t *testing.T) {
 	}
 	t.Setenv("PATH", bin)
 	t.Setenv("WANT_REPO", repo)
-	writeEnvTestExecutable(t, bin, "git", `
-[ "$1" = -C ] && [ "$2" -ef "$WANT_REPO" ] && [ "$3 $4 $5" = "worktree list --porcelain" ] || exit 1
-printf 'worktree /path has spaces\r\nHEAD abc\nbranch refs/heads/main\n\nworktree /linked\ndetached\nlocked reason with spaces'
-`)
 
 	report, err := Environment([]string{alias + "/..", dangling})
 	if err != nil {
@@ -76,19 +118,9 @@ printf 'worktree /path has spaces\r\nHEAD abc\nbranch refs/heads/main\n\nworktre
 
 func TestEnvironmentWok(t *testing.T) {
 	root := t.TempDir()
-	t.Setenv("PATH", root)
+	t.Setenv("PATH", teststub.Install(t, "wok"))
 	t.Chdir(root)
-	writeEnvTestExecutable(t, root, "wok", `
-case "$MODE/$1" in
-	offline/status) printf 'failure\r\n' >&2; printf 'ignored'; exit 1;;
-	offline/suggestions) : > "$UNEXPECTED";;
-	blank/status) exit 1;;
-	failed/status) printf '  healthy  ';;
-	failed/suggestions) printf 'ignored'; printf '  suggestions unavailable  ' >&2; exit 1;;
-	online/status) printf ' healthy\r\nstable ';;
-	online/suggestions) printf ' act now\r\n ';;
-esac
-`)
+
 	marker := filepath.Join(root, "unexpected")
 	t.Setenv("UNEXPECTED", marker)
 	for _, test := range []struct {
@@ -123,13 +155,6 @@ esac
 	}
 	if _, err := os.Stat(marker); !os.IsNotExist(err) {
 		t.Fatalf("offline wok suggestions was called: %v", err)
-	}
-}
-
-func writeEnvTestExecutable(t *testing.T, dir, name, script string) {
-	t.Helper()
-	if err := os.WriteFile(filepath.Join(dir, name), []byte("#!/bin/sh\n"+script), 0o700); err != nil {
-		t.Fatal(err)
 	}
 }
 

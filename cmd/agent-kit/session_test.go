@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -75,7 +76,12 @@ func TestSessionExtractAndApprove(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if info.Mode().Perm() != mode {
+		if runtime.GOOS == "windows" {
+			// Windows exposes writability through the read-only attribute.
+			if info.Mode().Perm()&0200 == 0 {
+				t.Errorf("%s is read-only", path)
+			}
+		} else if info.Mode().Perm() != mode {
 			t.Errorf("%s mode = %o, want %o", path, info.Mode().Perm(), mode)
 		}
 	}

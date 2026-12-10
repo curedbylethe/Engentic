@@ -1,0 +1,2 @@
+# Approval manifests hash the original digest bytes.
+*.json -text

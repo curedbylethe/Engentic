@@ -124,7 +124,7 @@ func TestHarnessRejectsMalformedConfigWithoutContent(t *testing.T) {
 			home := t.TempDir()
 			writeHarnessFixture(t, home, test.file, test.config)
 			report, err := Harness(home)
-			if err == nil || !strings.Contains(err.Error(), test.file) || strings.Contains(err.Error(), "secret-value") {
+			if err == nil || !strings.Contains(err.Error(), filepath.Join(home, test.file)+":") || strings.Contains(err.Error(), "secret-value") {
 				t.Fatalf("error should identify only the invalid config: %v", err)
 			}
 			if !reflect.DeepEqual(report, HarnessReport{}) {

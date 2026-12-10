@@ -82,15 +82,23 @@ func DefaultPlanRoot() (string, error) {
 
 // Python paths remove redundant separators and dots while preserving parent segments.
 func joinPlanPath(root string, parts ...string) string {
-	joined := strings.Join(append([]string{strings.TrimRight(root, "/")}, parts...), "/")
-	names := strings.FieldsFunc(joined, func(r rune) bool { return r == '/' })
+	root = filepath.FromSlash(root)
+	volume := filepath.VolumeName(root)
+	tail := root[len(volume):]
+	separator := string(filepath.Separator)
+	joined := strings.Join(append([]string{tail}, parts...), separator)
+	names := strings.FieldsFunc(joined, func(r rune) bool {
+		return r == '/' || r == rune(filepath.Separator)
+	})
 	names = slices.DeleteFunc(names, func(name string) bool { return name == "." })
-	path := strings.Join(names, "/")
+	path := strings.Join(names, separator)
 	switch {
-	case strings.HasPrefix(root, "//") && !strings.HasPrefix(root, "///"):
+	case filepath.Separator == '/' && strings.HasPrefix(root, "//") && !strings.HasPrefix(root, "///"):
 		return "//" + path
-	case strings.HasPrefix(root, "/"):
-		return "/" + path
+	case strings.HasPrefix(tail, separator) || filepath.IsAbs(root):
+		return volume + separator + path
+	case volume != "":
+		return volume + path
 	case path == "":
 		return "."
 	default:
@@ -954,14 +962,16 @@ func resolveFastlaneBranch(root, namespace, branch string, id gitIdentity, forge
 }
 
 func planParent(path string) string {
-	if separator := strings.LastIndexByte(path, '/'); separator >= 0 {
-		if separator == 0 || path == "//" {
-			return path[:separator+1]
+	volume := filepath.VolumeName(path)
+	tail := path[len(volume):]
+	if separator := strings.LastIndexByte(tail, byte(filepath.Separator)); separator >= 0 {
+		if separator == 0 || (filepath.Separator == '/' && strings.HasPrefix(tail, "//") && separator == 1) {
+			return volume + tail[:separator+1]
 		}
-		if separator == 1 && path[0] == '/' {
-			return "//"
-		}
-		return path[:separator]
+		return volume + tail[:separator]
+	}
+	if volume != "" {
+		return volume
 	}
 	return "."
 }

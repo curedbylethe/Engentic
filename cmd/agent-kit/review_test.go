@@ -3,11 +3,15 @@ package main
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
+
+	"github.com/curedbylethe/agent-kit/internal/teststub"
 )
 
 func reviewTestGit(t *testing.T, dir string, args ...string) string {
@@ -43,37 +47,26 @@ func reviewTestRepo(t *testing.T) (string, string) {
 	return repo, reviewTestGit(t, repo, "rev-parse", "HEAD")
 }
 
+func TestMain(m *testing.M) {
+	if strings.TrimSuffix(filepath.Base(os.Args[0]), ".exe") == "cmux" {
+		fmt.Fprint(os.Stdout, os.Getenv("TEST_CMUX_STDOUT"))
+		fmt.Fprint(os.Stderr, os.Getenv("TEST_CMUX_STDERR"))
+		status, err := strconv.Atoi(os.Getenv("TEST_CMUX_EXIT"))
+		if err != nil {
+			panic(err)
+		}
+		os.Exit(status)
+	}
+	os.Exit(m.Run())
+}
+
 func reviewFakeCmux(t *testing.T, exitCode int, stdout, stderrText string) {
 	t.Helper()
-	dir := t.TempDir()
-	script := "#!/bin/sh\nprintf '%s' " + shellQuote(stdout) + "\nprintf '%s' " + shellQuote(stderrText) + " >&2\nexit " + itoa(exitCode) + "\n"
-	if err := os.WriteFile(filepath.Join(dir, "cmux"), []byte(script), 0755); err != nil {
-		t.Fatal(err)
-	}
+	dir := teststub.Install(t, "cmux")
+	t.Setenv("TEST_CMUX_STDOUT", stdout)
+	t.Setenv("TEST_CMUX_STDERR", stderrText)
+	t.Setenv("TEST_CMUX_EXIT", strconv.Itoa(exitCode))
 	t.Setenv("PATH", dir+string(os.PathListSeparator)+os.Getenv("PATH"))
-}
-
-func shellQuote(s string) string {
-	return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'"
-}
-
-func itoa(n int) string {
-	if n == 0 {
-		return "0"
-	}
-	neg := n < 0
-	if neg {
-		n = -n
-	}
-	var digits []byte
-	for n > 0 {
-		digits = append([]byte{byte('0' + n%10)}, digits...)
-		n /= 10
-	}
-	if neg {
-		digits = append([]byte{'-'}, digits...)
-	}
-	return string(digits)
 }
 
 func runReviewCmd(t *testing.T, args ...string) (int, string, string) {
@@ -253,14 +246,17 @@ func TestReviewDispatchEmptyCleanupWorktreeRefuses(t *testing.T) {
 	if wt == "" {
 		t.Fatal("no review worktree in result")
 	}
-	t.Chdir(wt)
-	status, _, stderr = runReviewCmd(t, "dispatch", "--repo", repo, "--cleanup-worktree", "", "--cleanup-all")
-	if status != 1 {
-		t.Fatalf("empty cleanup target = %d, want 1", status)
-	}
-	if !strings.HasPrefix(stderr, "ERROR:") {
-		t.Fatalf("stderr = %q, want ERROR: prefix", stderr)
-	}
+	// Release the cwd before asking Git to remove the worktree on Windows.
+	t.Run("empty target", func(t *testing.T) {
+		t.Chdir(wt)
+		status, _, stderr = runReviewCmd(t, "dispatch", "--repo", repo, "--cleanup-worktree", "", "--cleanup-all")
+		if status != 1 {
+			t.Fatalf("empty cleanup target = %d, want 1", status)
+		}
+		if !strings.HasPrefix(stderr, "ERROR:") {
+			t.Fatalf("stderr = %q, want ERROR: prefix", stderr)
+		}
+	})
 	if _, err := os.Stat(wt); err != nil {
 		t.Fatalf("registered worktree removed: %v", err)
 	}
