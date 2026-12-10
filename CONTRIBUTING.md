@@ -57,9 +57,9 @@ sh scripts/verify-release-binary.sh "$TMP_BIN/agent-kit" "$(cat VERSION)"
 
 The Python `unittest` suite automatically builds a temporary `./cmd/agent-kit` binary if `AGENT_KIT_BIN` is unset. The installer and release-binary smoke tests run the full lifecycle in an isolated temporary `HOME` and never touch your real configuration. CI runs the same steps on Linux and macOS (`.github/workflows/ci.yml`).
 
-The Windows CI job runs the full eligible Go suites for workflow, audit, and
-the CLI, along with the other explicitly listed packages. Installer package
-tests use the Windows-specific selection.
+The Windows CI job runs the full eligible Go suites for workflow, audit, the
+CLI, and the installer package, along with the other explicitly listed
+packages.
 
 For release cross-builds, build `darwin/amd64`, `darwin/arm64`, `linux/amd64`, `linux/arm64`, `windows/amd64`, and `windows/arm64` with `CGO_ENABLED=0`:
 

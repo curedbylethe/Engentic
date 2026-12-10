@@ -189,15 +189,12 @@ func TestInstallLatestToklessRejectsRemoteHTTPBase(t *testing.T) {
 }
 
 func TestInstallLatestToklessRefusesSymlinkedBin(t *testing.T) {
-	if runtime.GOOS == "windows" {
-		t.Skip("symlink setup differs on windows")
-	}
 	home := t.TempDir()
 	outside := t.TempDir()
 	if err := os.MkdirAll(filepath.Join(home, ".local"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.Symlink(outside, filepath.Join(home, ".local", "bin")); err != nil {
+	if err := makeDirLink(outside, filepath.Join(home, ".local", "bin")); err != nil {
 		t.Fatal(err)
 	}
 	t.Setenv("AGENT_KIT_TOKLESS_RELEASE_BASE", fakeReleaseServer(t, []byte("#!/bin/sh\necho tokless 1.0.20\n"), false))

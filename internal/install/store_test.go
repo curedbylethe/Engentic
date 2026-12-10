@@ -52,15 +52,15 @@ func TestMaterializeReleaseNoReplacePermissionsAndDigestMismatchRefusal(t *testi
 	}
 
 	// Verify explicit permissions under umask 000.
-	if info, err := os.Lstat(relDir); err != nil || info.Mode().Perm() != 0o755 {
+	if info, err := os.Lstat(relDir); err != nil || !modeMatches(info.Mode(), 0o755) {
 		t.Fatalf("release dir mode = %o (err=%v), want 0755", info.Mode().Perm(), err)
 	}
 	hookPath := filepath.Join(relDir, "hooks", "one-way-door-guard.sh")
-	if info, err := os.Lstat(hookPath); err != nil || info.Mode().Perm() != 0o755 {
+	if info, err := os.Lstat(hookPath); err != nil || !modeMatches(info.Mode(), 0o755) {
 		t.Fatalf("hook mode = %o (err=%v), want 0755", info.Mode().Perm(), err)
 	}
 	wfPath := filepath.Join(relDir, "contracts", "WORKFLOW.md")
-	if info, err := os.Lstat(wfPath); err != nil || info.Mode().Perm() != 0o644 {
+	if info, err := os.Lstat(wfPath); err != nil || !modeMatches(info.Mode(), 0o644) {
 		t.Fatalf("contract mode = %o (err=%v), want 0644", info.Mode().Perm(), err)
 	}
 
@@ -107,7 +107,7 @@ func TestMaterializeReleaseNoReplacePermissionsAndDigestMismatchRefusal(t *testi
 	if err := os.MkdirAll(filepath.Join(homeSym, ".agents", "agent-kit"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.Symlink(outside, filepath.Join(homeSym, ".agents", "agent-kit", "releases")); err != nil {
+	if err := makeDirLink(outside, filepath.Join(homeSym, ".agents", "agent-kit", "releases")); err != nil {
 		t.Fatal(err)
 	}
 	if _, _, _, _, err := MaterializeRelease(homeSym, bundle); err == nil || !strings.Contains(err.Error(), "symlink") {
@@ -257,7 +257,7 @@ func TestMigratePythonV1InstallRemovesScriptsAndVerifiedLauncherAndRollsBack(t *
 		if err := os.MkdirAll(filepath.Dir(linkPath), 0o755); err != nil {
 			t.Fatal(err)
 		}
-		if err := os.Symlink(target, linkPath); err != nil {
+		if err := makeDirLink(target, linkPath); err != nil {
 			t.Fatal(err)
 		}
 		tgt := target
@@ -381,7 +381,7 @@ func TestLauncherLinkPreservedWhenDriftedUnownedOrReplaced(t *testing.T) {
 		}
 		actualTarget := "/opt/homebrew/bin/agent-kit"
 		recordedTarget := "/old/checkout/bin/agent-kit"
-		if err := os.Symlink(actualTarget, binLink); err != nil {
+		if err := makeFileLink(actualTarget, binLink); err != nil {
 			t.Fatal(err)
 		}
 		own := &OwnershipManifest{
@@ -416,7 +416,7 @@ func TestLauncherLinkPreservedWhenDriftedUnownedOrReplaced(t *testing.T) {
 		if err := os.MkdirAll(filepath.Dir(binLink), 0o755); err != nil {
 			t.Fatal(err)
 		}
-		if err := os.Symlink("/custom/agent-kit", binLink); err != nil {
+		if err := makeFileLink("/custom/agent-kit", binLink); err != nil {
 			t.Fatal(err)
 		}
 		own := &OwnershipManifest{
@@ -487,7 +487,7 @@ func TestLauncherLinkPreservedWhenDriftedUnownedOrReplaced(t *testing.T) {
 		if err := os.MkdirAll(filepath.Dir(binLink), 0o755); err != nil {
 			t.Fatal(err)
 		}
-		if err := os.Symlink("/user/bin/agent-kit", binLink); err != nil {
+		if err := makeFileLink("/user/bin/agent-kit", binLink); err != nil {
 			t.Fatal(err)
 		}
 
@@ -621,7 +621,7 @@ func TestPruneManagedBrokenPreservesBrokenDriftedLauncherLink(t *testing.T) {
 	// User repointed owned launcher link to a currently-missing custom target.
 	customMissing := filepath.Join(home, "custom-missing-binary")
 	recordedTarget := "/old/checkout/bin/agent-kit"
-	if err := os.Symlink(customMissing, binLink); err != nil {
+	if err := makeFileLink(customMissing, binLink); err != nil {
 		t.Fatal(err)
 	}
 	own := &OwnershipManifest{
@@ -679,7 +679,7 @@ func TestAbsentAndV1ObsoleteSkillsArePrunedOnApply(t *testing.T) {
 	// Also add a v1 checkout-era retired skill (not named logo-generator) still present on disk.
 	retiredLink := filepath.Join(home, ".agents", "skills", "retired-v1-skill")
 	retiredTarget := "/old/checkout/skills/retired-v1-skill"
-	if err := os.Symlink(retiredTarget, retiredLink); err != nil {
+	if err := makeFileLink(retiredTarget, retiredLink); err != nil {
 		t.Fatal(err)
 	}
 	ownPath := DefaultOwnershipPath(home)
@@ -748,7 +748,7 @@ func TestVerifyReleaseDirRefusesSymlinkedReleaseJSON(t *testing.T) {
 	if err := os.Remove(metaPath); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.Symlink(outside, metaPath); err != nil {
+	if err := makeFileLink(outside, metaPath); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := VerifyReleaseDir(relDir, "0.4.0", treeSHA); err == nil {
@@ -783,7 +783,7 @@ func TestUninstallSkipsReleaseBehindSymlinkedReleasesDir(t *testing.T) {
 	if err := os.RemoveAll(releasesDir); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.Symlink(outside, releasesDir); err != nil {
+	if err := makeDirLink(outside, releasesDir); err != nil {
 		t.Fatal(err)
 	}
 
