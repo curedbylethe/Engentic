@@ -179,7 +179,7 @@ func TestInstallAndUpgradeSwapsOnlyCurrentAndNeverStoresExecutablePath(t *testin
 	if manifestVersionInt(own.Version) != 2 || own.RepoRoot != "" || own.ReleaseID != res1.ReleaseID {
 		t.Fatalf("unexpected v2 ownership manifest: %+v", own)
 	}
-	if _, ok := own.ManagedReleases[res1.ReleaseDir]; !ok {
+	if _, ok := own.ManagedReleases[canonicalOwnershipKey(res1.ReleaseDir)]; !ok {
 		t.Fatalf("expected release dir %q in managed_releases: %+v", res1.ReleaseDir, own.ManagedReleases)
 	}
 
