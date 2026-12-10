@@ -193,7 +193,7 @@ func RunDoctorWithOptions(opts DoctorOptions) (*DoctorReport, error) {
 	if err != nil {
 		return nil, err
 	}
-	expectedBlockSHA := sha256Bytes([]byte(RenderManagedBlock(expectedRules)))
+	expectedBlockSHA := sha256Bytes([]byte(normalizeLineEndingsToLF(RenderManagedBlock(expectedRules))))
 
 	mfKeys := make([]string, 0, len(ownership.ManagedFiles))
 	for k := range ownership.ManagedFiles {
