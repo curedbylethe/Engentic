@@ -11,6 +11,13 @@ import (
 	"testing"
 )
 
+func linkTestDirectory(t *testing.T, link, target string) {
+	t.Helper()
+	if err := os.Symlink(target, link); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func writeScanFixture(t *testing.T, root, rel string, raw []byte) {
 	t.Helper()
 	name := filepath.Join(root, rel)

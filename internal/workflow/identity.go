@@ -973,8 +973,10 @@ func ResolvedIdentityPath(path string) string {
 			path = joinPlanPath(wd, path)
 		}
 	}
-	resolved := "/"
-	for name := range strings.SplitSeq(path, "/") {
+	path = filepath.FromSlash(path)
+	volume := filepath.VolumeName(path)
+	resolved := volume + string(filepath.Separator)
+	for name := range strings.SplitSeq(path[len(volume):], string(filepath.Separator)) {
 		candidate := filepath.Join(resolved, name)
 		if actual, err := filepath.EvalSymlinks(candidate); err == nil {
 			resolved = actual

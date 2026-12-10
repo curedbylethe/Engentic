@@ -6,6 +6,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -61,9 +62,7 @@ func TestPublishOverlay(t *testing.T) {
 					if err := os.Rename(entry, moved); err != nil {
 						t.Fatal(err)
 					}
-					if err := os.Symlink(outside, entry); err != nil {
-						t.Fatal(err)
-					}
+					linkTestDirectory(t, entry, outside)
 				}
 				return nil
 			}
@@ -99,8 +98,12 @@ func TestPublishOverlay(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				if got := info.Mode().Perm(); got != 0o644 {
-					t.Fatalf("workflow mode = %04o, want 0644", got)
+				want := fs.FileMode(0o644)
+				if runtime.GOOS == "windows" {
+					want = 0o666
+				}
+				if got := info.Mode().Perm(); got != want {
+					t.Fatalf("workflow mode = %04o, want %04o", got, want)
 				}
 			}
 		})
@@ -151,12 +154,11 @@ func TestApplyRefusalOrder(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if err := os.Mkdir(filepath.Join(root, "sibling"), 0o755); err != nil {
+	sibling := filepath.Join(root, "sibling")
+	if err := os.Mkdir(sibling, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.Symlink("sibling", agents); err != nil {
-		t.Fatal(err)
-	}
+	linkTestDirectory(t, agents, sibling)
 	manifest := filepath.Join(root, "go.mod")
 	if err := os.WriteFile(manifest, []byte("module example.org/project\n"), 0o600); err != nil {
 		t.Fatal(err)
@@ -174,12 +176,18 @@ func TestApplyRefusalOrder(t *testing.T) {
 		t.Fatal(err)
 	}
 	workflow := filepath.Join(agents, "workflow.md")
-	if err := os.Symlink("missing", workflow); err != nil {
+	if runtime.GOOS == "windows" {
+		linkTestDirectory(t, workflow, sibling)
+	} else if err := os.Symlink("missing", workflow); err != nil {
+		t.Fatal(err)
+	}
+	wantTarget, err := os.Readlink(workflow)
+	if err != nil {
 		t.Fatal(err)
 	}
 	assertRefused("overlay-exists", nil)
-	if got, err := os.Readlink(workflow); err != nil || got != "missing" {
-		t.Fatalf("workflow symlink = %q, error = %v", got, err)
+	if got, err := os.Readlink(workflow); err != nil || got != wantTarget {
+		t.Fatalf("workflow link = %q, error = %v, want %q", got, err, wantTarget)
 	}
 
 	overlayPath := filepath.Join(t.TempDir(), "reviewed.md")

@@ -94,18 +94,15 @@ jobs:
           cache: false
 
       # -race omitted: the Windows runner has no C compiler for the race
-      # detector. POSIX jobs above keep -race. Packages whose suites rely on
-      # POSIX fixtures (mode bits, symlink creation, shell helpers) run only
-      # their Windows-tagged tests here, except internal/cmux, which runs its
-      # full Windows-eligible suite (POSIX-only files are build-tag excluded).
-      # Full suites run on POSIX CI.
+      # detector. POSIX jobs above keep -race. The installer runs only its
+      # Windows-tagged tests. cmux and initproj run all Windows-eligible tests.
       - name: Vet and test Go on Windows
         run: |
           go vet ./...
           go test -count=1 ./internal/fsx/ ./internal/session/ ./internal/guard/ ./internal/pycompat/ .
           go test -count=1 -run 'TestWindows' ./internal/install/
           go test -count=1 ./internal/cmux/
-          go test -count=1 -run 'TestScanWindows' ./internal/initproj/
+          go test -count=1 ./internal/initproj/
 
       - name: Build CLI
         run: go build -o "$env:RUNNER_TEMP\agent-kit.exe" ./cmd/agent-kit
