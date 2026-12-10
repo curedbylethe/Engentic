@@ -295,7 +295,13 @@ func TestWindowsVolumeAwarePaths(t *testing.T) {
 		t.Fatal(err)
 	}
 	got := resolveNonStrict(filepath.Join(link, "missing.txt"))
-	want := filepath.Clean(filepath.Join(target, "missing.txt"))
+	// resolveNonStrict settles the longest existing prefix, so the result
+	// carries the long (non-8.3) form of target.
+	settledTarget, err := filepath.EvalSymlinks(target)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := filepath.Clean(filepath.Join(settledTarget, "missing.txt"))
 	if samePath(got, want) == false {
 		t.Fatalf("resolveNonStrict = %q, want %q", got, want)
 	}
