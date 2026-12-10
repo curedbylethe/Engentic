@@ -11,7 +11,9 @@ and `<!-- agent-kit:managed-rules:end -->`. It records ownership in
 `~/.agents/agent-kit-ownership.json` and stores private SHA-256 backups under
 `~/.agents/backups/`. See the [security policy](../SECURITY.md#2-installer-and-filesystem-safety)
 for permissions and preservation guarantees. Roll back newer backups first,
-in reverse chronological order.
+in reverse chronological order. The ownership file and backups are per-OS:
+their keys are absolute OS paths (case-folded with drive volumes on Windows),
+so do not copy them between POSIX and Windows installs.
 
 Install and sync keep user text and line endings outside managed rules blocks.
 The preview hashes the original file bytes, including CRLF. Uninstall removes
