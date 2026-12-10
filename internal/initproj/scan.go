@@ -7,11 +7,8 @@ import (
 	"io"
 	"io/fs"
 	"os"
-	"path/filepath"
 	"slices"
 	"strings"
-
-	"golang.org/x/sys/unix"
 )
 
 const (
@@ -19,9 +16,13 @@ const (
 	maxManifests   = 200
 	maxScanEntries = 2000
 	maxFileBytes   = 256 * 1024
-
-	readNoFollow = unix.O_RDONLY | unix.O_NOFOLLOW | unix.O_CLOEXEC | unix.O_NONBLOCK
 )
+
+// errScanRefused marks scan entries refused without following a link or
+// reparse point, or where a directory was expected but a non-directory was
+// found. POSIX maps ELOOP/ENOTDIR onto it; Windows maps reparse points and
+// non-directories onto it. readEvidence turns it into a silent skip.
+var errScanRefused = errors.New("scan entry refused")
 
 func safeRelative(path string, allowDot bool) bool {
 	return fs.ValidPath(path) && !strings.ContainsAny(path, "\\\x00") && (allowDot || path != ".")
@@ -40,22 +41,8 @@ func forbiddenPath(path string) bool {
 	return false
 }
 
-func openScanEntry(parent *os.File, name string, flags int) (*os.File, error) {
-	dir := unix.AT_FDCWD
-	fileName := name
-	if parent != nil {
-		dir = int(parent.Fd())
-		fileName = filepath.Join(parent.Name(), name)
-	}
-	fd, err := unix.Openat(dir, name, readNoFollow|flags, 0)
-	if err != nil {
-		return nil, err
-	}
-	return os.NewFile(uintptr(fd), fileName), nil
-}
-
 func scanFiles(root string) (paths []string, unknowns []map[string]any, incomplete bool) {
-	dir, err := openScanEntry(nil, root, unix.O_DIRECTORY)
+	dir, err := openScanRoot(root)
 	if err != nil {
 		return nil, nil, false
 	}
@@ -102,7 +89,7 @@ func scanFiles(root string) (paths []string, unknowns []map[string]any, incomple
 			paths = append(paths, prefix+name)
 		}
 		for _, name := range subdirs {
-			child, err := openScanEntry(dir, name, unix.O_DIRECTORY)
+			child, err := openScanChild(dir, name, true)
 			if err != nil {
 				continue
 			}
@@ -138,19 +125,15 @@ func readEvidence(root, rel string) (raw []byte, evidence map[string]any, unknow
 	unreadable := func() map[string]any {
 		return map[string]any{"id": "unreadable-file", "detail": fmt.Sprintf("Could not read %s.", rel)}
 	}
-	file, err := openScanEntry(nil, root, unix.O_DIRECTORY)
+	file, err := openScanRoot(root)
 	if err != nil {
 		return nil, nil, unreadable()
 	}
 	parts := strings.Split(rel, "/")
 	for idx, part := range parts {
-		flags := unix.O_DIRECTORY
-		if idx == len(parts)-1 {
-			flags = 0
-		}
-		next, err := openScanEntry(file, part, flags)
+		next, err := openScanChild(file, part, idx < len(parts)-1)
 		file.Close()
-		if errors.Is(err, unix.ELOOP) || errors.Is(err, unix.ENOTDIR) {
+		if errors.Is(err, errScanRefused) {
 			return nil, nil, nil
 		}
 		if err != nil {
