@@ -326,8 +326,18 @@ func TestExpandHomePrefixUserProfile(t *testing.T) {
 // splitShellWords escapes and expand into the stable hooks directory.
 func TestExtractHookScriptTokenUserProfileBackslash(t *testing.T) {
 	got := extractHookScriptToken(`bash "%USERPROFILE%\.agents\agent-kit\hooks\one-way-door-guard.sh"`)
-	want := "%USERPROFILE%/.agents/agent-kit/hooks/one-way-door-guard.sh"
+	want := `%USERPROFILE%\.agents\agent-kit\hooks\one-way-door-guard.sh`
 	if got != want {
 		t.Errorf("extractHookScriptToken backslash command = %q, want %q", got, want)
+	}
+}
+
+// A quoted Windows drive-letter hook path must keep its backslashes:
+// inside double quotes a backslash escapes only " or \ itself.
+func TestExtractHookScriptTokenQuotedDriveLetterPath(t *testing.T) {
+	got := extractHookScriptToken(`bash "C:\Users\me\.agents\agent-kit\hooks\one-way-door-guard.sh"`)
+	want := `C:\Users\me\.agents\agent-kit\hooks\one-way-door-guard.sh`
+	if got != want {
+		t.Errorf("extractHookScriptToken drive-letter command = %q, want %q", got, want)
 	}
 }
