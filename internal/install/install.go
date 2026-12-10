@@ -8,6 +8,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"sort"
 	"strings"
@@ -43,6 +44,17 @@ var HookSnippetRelpaths = map[string]string{
 	"claude-code": "adapters/claude-code/hook-snippet.json",
 	"codex":       "adapters/codex/hook-snippet.json",
 	"opencode":    "adapters/opencode/one-way-door-guard.ts",
+}
+
+// HookSnippetRelpath returns the opt-in hook snippet relpath for a harness
+// on the given GOOS. Claude Code gets its Windows exec-form snippet on
+// Windows; every other harness (and every other OS) uses the POSIX snippet.
+func HookSnippetRelpath(harness, goos string) (string, bool) {
+	if harness == "claude-code" && goos == "windows" {
+		return "adapters/claude-code/hook-snippet.windows.json", true
+	}
+	rel, ok := HookSnippetRelpaths[harness]
+	return rel, ok
 }
 
 func NormalizeHarnesses(only []string) ([]string, error) {
@@ -664,7 +676,7 @@ func planInstallInternal(opts PlanOptions, allowNewer bool) (*InstallPlan, error
 	if opts.WithHooks {
 		currentLink := filepath.Join(assetsRoot, "current")
 		for _, h := range harnesses {
-			rel, ok := HookSnippetRelpaths[h]
+			rel, ok := HookSnippetRelpath(h, runtime.GOOS)
 			if !ok {
 				continue
 			}

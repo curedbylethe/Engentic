@@ -1,0 +1,18 @@
+{
+  "_comment": "Opt-in defense-in-depth PreToolUse hook snippet for Claude Code on Windows (exec form, no shell). Pair with native permissions.deny; never treat as a security boundary. Requires agent-kit.exe on PATH.",
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash|PowerShell|Write|Edit|MultiEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "agent-kit.exe",
+            "args": ["hook", "one-way-door"],
+            "timeout": 5
+          }
+        ]
+      }
+    ]
+  }
+}

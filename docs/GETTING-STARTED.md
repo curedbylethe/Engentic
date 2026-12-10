@@ -127,7 +127,7 @@ downloading with `gh` or `curl`, which do not attach the quarantine attribute.
 | **`cmux` orchestration** | Implemented (opt-in detached worktree review dispatch via `agent-kit review dispatch`) | Verified (mocked `cmux` CLI + real temp git worktree tests) | No live `cmux` session run | Requires `cmux` CLI when invoked; not required for core workflows. |
 | **Antigravity** | **Planned (not yet implemented)** | Not applicable | Not applicable | Native Antigravity discovery is deferred. |
 
-On Windows, the Claude Code and Codex `PreToolUse` shell hooks do not run: `hooks/one-way-door-guard.sh` requires bash. `agent-kit doctor` warns about this (`hooks-posix-only`). Installation, rollback, and uninstall work without bash; calling `agent-kit.exe hook one-way-door` directly is a planned follow-up.
+On Windows, merge the Windows hook snippet variants instead of the POSIX ones: Claude Code uses the exec-form snippet (`hook-snippet.windows.json`) and Codex uses the snippet's `commandWindows` entry. Both invoke `agent-kit.exe hook one-way-door` directly, so `agent-kit.exe` must be on `PATH`. The POSIX shell wrapper (`hooks/one-way-door-guard.sh`) still requires bash and does not run on Windows. Installation, rollback, and uninstall work without bash.
 
 ## Add the optional toolchain
 
