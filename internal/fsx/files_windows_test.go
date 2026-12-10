@@ -33,15 +33,15 @@ func createJunction(t *testing.T, link, target string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	subst = subst[:len(subst)-1] // drop UTF16FromString's NUL terminator
 	printName, err := windows.UTF16FromString(target)
 	if err != nil {
 		t.Fatal(err)
 	}
-	printName = printName[:len(printName)-1]
+	// Mirror Go stdlib os_windows_test createMountPoint: PathBuffer holds
+	// NUL-terminated UTF-16 names, but the length fields exclude the
+	// terminators and ReparseDataLength covers the terminators too.
 	// reparseDataBuffer header (8 bytes) + mountPointReparseBuffer (8 bytes)
-	// + PathBuffer holding substitute name then print name, UTF-16LE, no NULs
-	// (lengths are byte counts excluding terminators).
+	// + PathBuffer holding substitute name then print name, UTF-16LE.
 	header := 16
 	pathBytes := (len(subst) + len(printName)) * 2
 	buf := make([]byte, header+pathBytes)
@@ -49,9 +49,9 @@ func createJunction(t *testing.T, link, target string) {
 	*(*uint16)(unsafe.Pointer(&buf[4])) = uint16(8 + pathBytes)
 	off := func(p int) *uint16 { return (*uint16)(unsafe.Pointer(&buf[p])) }
 	*off(8) = 0
-	*off(10) = uint16(len(subst) * 2)
+	*off(10) = uint16((len(subst) - 1) * 2)
 	*off(12) = uint16(len(subst) * 2)
-	*off(14) = uint16(len(printName) * 2)
+	*off(14) = uint16((len(printName) - 1) * 2)
 	copy(buf[header:], utf16LE(subst))
 	copy(buf[header+len(subst)*2:], utf16LE(printName))
 
