@@ -6,6 +6,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -329,8 +330,13 @@ func TestRegistryRoundTripByteShape(t *testing.T) {
 	if string(raw) != want {
 		t.Fatalf("registry bytes = %q\nwant %q", raw, want)
 	}
-	if info, err := os.Stat(filepath.Join(dir, RegistryFilename)); err != nil || info.Mode().Perm() != 0600 {
-		t.Fatalf("registry mode = %v, %v; want 0600", info, err)
+	// Windows has no observable 0600 mode (Go honors only the read-only bit;
+	// files inherit the directory ACLs, see internal/fsx), so the exact-mode
+	// assertion is POSIX-only.
+	if runtime.GOOS != "windows" {
+		if info, err := os.Stat(filepath.Join(dir, RegistryFilename)); err != nil || info.Mode().Perm() != 0600 {
+			t.Fatalf("registry mode = %v, %v; want 0600", info, err)
+		}
 	}
 	loaded, err := LoadManagedWorktrees(dir)
 	if err != nil {
