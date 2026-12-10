@@ -151,7 +151,8 @@ func junctionUTF16LE(s []uint16) []byte {
 }
 
 func isRenameOverLinkErr(err error) bool {
-	return errors.Is(err, windows.ERROR_DIRECTORY) ||
+	return errors.Is(err, windows.ERROR_ACCESS_DENIED) ||
+		errors.Is(err, windows.ERROR_DIRECTORY) ||
 		errors.Is(err, windows.ERROR_ALREADY_EXISTS) ||
 		errors.Is(err, windows.ERROR_FILE_EXISTS) ||
 		errors.Is(err, fs.ErrExist)
@@ -185,7 +186,7 @@ func absForCompare(linkPath, p string) string {
 	if abs, err := filepath.Abs(p); err == nil {
 		p = abs
 	}
-	return canonicalOwnershipKey(p)
+	return canonicalOwnershipKey(resolveNonStrict(p))
 }
 
 func linkMatchesAt(linkPath, actual, expected string) bool {
@@ -652,8 +653,8 @@ func resolveNonStrict(p string) string {
 }
 
 func within(parent, child string) bool {
-	p := filepath.Clean(parent)
-	c := filepath.Clean(child)
+	p := filepath.Clean(resolveNonStrict(parent))
+	c := filepath.Clean(resolveNonStrict(child))
 	if !strings.EqualFold(filepath.VolumeName(p), filepath.VolumeName(c)) {
 		return false
 	}
