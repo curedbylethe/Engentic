@@ -223,10 +223,7 @@ func replaceLinkPath(src, dst string) error {
 	if lerr != nil || !(isLinkInfo(info) || info.Mode().IsRegular()) {
 		return err
 	}
-	aside := dst + ".agent-kit-old"
-	if _, serr := os.Lstat(aside); serr == nil {
-		return err
-	}
+	aside := filepath.Join(filepath.Dir(dst), fmt.Sprintf(".%s.agent-kit-replace-%s", filepath.Base(dst), randomHex(16)))
 	if merr := os.Rename(dst, aside); merr != nil {
 		return err
 	}
