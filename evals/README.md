@@ -2,6 +2,17 @@
 
 Local-only evaluation suite for measuring whether changes to `agent-kit` skills, contracts, rules, or deterministic tooling improve engineering outcomes without regressions.
 
+## Historical evidence
+
+The [v0.3.0 effectiveness report](baselines/effectiveness-v0.3.0.md),
+[matched-control protocol](baselines/effectiveness-v0.3.0-protocol.md), and
+[raw run records](baselines/effectiveness-runs-v0.3.0.json) document the tested
+revisions and configurations, including unfavorable findings and limitations.
+These results describe v0.3.0-era behavior. See
+[release verification](../docs/RELEASE-VERIFICATION.md#v030-evaluation-evidence)
+for the evidence index and verification caveats. A separate public benchmark
+will evaluate v0.4.1 or its successor.
+
 ## Proportionate Evaluation Policy
 
 - **Individual changes:** Run `python3 -m unittest discover -s tests -v` plus only the relevant fixtures for the modified capability (for example, `F1`–`F4` for lifecycle changes, `F5` for Aporia integration, `F6` for state auditing, `F7` for feature research, `F8` for verification claims, `F10` for fast-lane scope expansion, and `F4`, `F9`, and `F11` for review quality).

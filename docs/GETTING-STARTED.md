@@ -5,6 +5,9 @@ time is a target, not a measured result. End-user installation requires Git and 
 POSIX filesystem supporting symlinks (macOS or Linux); no Python or Go
 toolchain is required when using Homebrew or a prebuilt release binary.
 
+For issue and pull request workflows, use an authenticated `gh` (GitHub) or
+`tea` (Gitea) for the target repository.
+
 ## Install with Homebrew
 
 ```sh
@@ -99,6 +102,16 @@ carry a quarantine attribute, and Gatekeeper refuses to run an unnotarized
 binary from a quarantined path. Releases are not notarized, so prefer
 downloading with `gh` or `curl`, which do not attach the quarantine attribute.
 
+## Harness compatibility
+
+| Harness / Integration | Implementation Status | Automated Verification (CI & Unit Tests) | Live Runtime Verification | Notes |
+| :--- | :--- | :--- | :--- | :--- |
+| **Claude Code** | Implemented (`~/.claude/CLAUDE.md`, `~/.claude/skills/`, `PreToolUse` hook snippet) | Verified (installer, rollback, static audit, hook tests) | Installer/doctor and direct `one-way-door-guard.sh` ask contract verified on `v0.4.0`; live isolated-HOME turn blocked by host OAuth scoping | Guardrail hooks are opt-in via `--with-hooks`. |
+| **Codex** | Implemented (`~/.codex/AGENTS.md`, `~/.agents/skills/`, `PreToolUse` `--decision deny` snippet) | Verified (installer, rollback, static audit, hook tests) | `v0.4.0` isolated-HOME `current` symlink skill discovery and `AGENTS.md` loading verified; fresh non-interactive `PreToolUse` firing unverified (see [v0.4.0 verification](RELEASE-VERIFICATION.md#v040-release)) | Codex `PreToolUse` requires `--decision deny` ([security model](SECURITY-MODEL.md)). |
+| **OpenCode** | Implemented (`~/.config/opencode/AGENTS.md`, `~/.config/opencode/skills/`, TypeScript guard plugin) | Verified (installer, rollback, JSONC audit tests) | `v0.4.0` isolated-HOME (`--standalone`) `current` symlink skill discovery and `one-way-door-guard.ts` block verified | Does not load Claude/Codex `hooks.json`; uses TS plugin hook. |
+| **`cmux` orchestration** | Implemented (opt-in detached worktree review dispatch via `agent-kit review dispatch`) | Verified (mocked `cmux` CLI + real temp git worktree tests) | No live `cmux` session run | Requires `cmux` CLI when invoked; not required for core workflows. |
+| **Antigravity** | **Planned (not yet implemented)** | Not applicable | Not applicable | Native Antigravity discovery is deferred. |
+
 ## Add the optional toolchain
 
 With a build that includes `--with-tools` and a compatible Tokless on `PATH`, preview and apply the toolchain for one harness.
@@ -112,6 +125,19 @@ agent-kit doctor --only codex
 ```
 
 Tokless installs and configures RTK, ProjectMem, Context-Mode, and CodeGraph before agent-kit applies its core files. If either step fails, provider changes can remain. Use Tokless to remove provider-managed wiring. [Required flags, phase results, and doctor checks](CLI.md#optional-toolchain)
+
+### Optional integrations
+
+| Tool / Integration | Purpose | Required? | Detection | Fallback When Unavailable |
+| :--- | :--- | :--- | :--- | :--- |
+| **CodeGraph** (`codegraph_explore`, `codegraph`) | Call-graph queries and [offline repository maps](#export-a-repository-map) (`agent-kit repo-map` in the Go CLI). | No | Map export checks `.codegraph/codegraph.db`, `codegraph`, and `sqlite3` on `PATH`. | Standard file search and read tools. Map export reports missing prerequisites. |
+| **Context Mode** (`ctx_*`) | Sandbox execution and indexing for large logs or multi-source analysis. | No | MCP tool presence in harness. | Standard host read/search commands. |
+| **Project Memory** (`projectmem`) | Cross-session issue, attempt, fix, and decision log. | No | MCP tool presence in harness. | Plan directory artifacts (`DECISIONS.md`, `HANDOFF.md`) and git history. |
+| **Ponytail** (`ponytail-review`) | On-demand simplicity/bloat review discipline. | No | Skill/plugin presence in harness. | Built-in `review-plan` and `rules/core.md` simplicity principles. |
+| **RTK** (`rtk`) | Reduces shell command output. | No | Static hook or plugin check after `--with-tools`. | Ordinary shell output. |
+| **Tokless** (`tokless`) | Provider for `install --with-tools` and optional CodeGraph indexing helper (`tokless index`). | No | CLI presence on `PATH`. | Skip indexing or run `codegraph init` manually. |
+| **Watch Out Kitty** (`wok`) | Read-only host process and stale dev-service telemetry (`agent-kit audit env`). | No | `wok` CLI lookup on `PATH`. | `agent-kit audit env` reports `wok` unavailable and still runs git worktree and lock checks. |
+| **Aporia** (`curedbylethe/Aporia`) | Opt-in upstream design system pinned by commit SHA ([Aporia bridge](../contracts/APORIA-BRIDGE.md)). | No | Explicit `Design: Aporia` in `.agents/workflow.md` or an explicit user request. | Neutral styling and standard project design rules; Aporia is never applied unless opted in. |
 
 ## Export a repository map
 
@@ -233,9 +259,34 @@ authorization for any behavioral experiment. It checks source authorization,
 revision, and licensing before recommending reuse. The methodology supports
 independently written recommendations. Formal clean-room compliance is outside
 its scope. See the [source research contract](../contracts/SOURCE-RESEARCH.md)
-and [optional integration fallbacks](../README.md#optional-integrations).
+and [optional integration fallbacks](#optional-integrations).
+
+## Engineering lifecycle
+
+```mermaid
+flowchart LR
+    I["1. Issue Intake<br/>/file-issue"] --> P["2. Planning<br/>/plan-from-issue"]
+    F["Read-only research<br/>/research-feature"] -.-> P
+    P --> V1["Deterministic Check<br/>agent-kit validate check-plan"]
+    V1 --> IM["3. Implementation<br/>/implement-from-plan"]
+    IM --> R["4. Independent Review<br/>/review-plan"]
+    R --> A["5. Remediation<br/>/address-review"]
+    A --> R
+    R --> H["6. Human-Approved Merge<br/>(never automated)"]
+```
+
+For small, single-PR changes, `/quick-task` runs a bounded fast lane and escalates to `/plan-from-issue` if scope grows. The fast lane is for work whose files can all be named before editing; security-sensitive, public-contract, migration and irreversible changes stop and ask first.
+
+Run `/review-plan` and `/address-review` on fast-lane changes using the scope note as the review target. Both skills use a per-head report beside the note.
+
+The [workflow contract](../contracts/WORKFLOW.md) defines the lifecycle rules.
+The [plan format](../contracts/PLAN-FORMAT.md) defines the artifacts shared
+across stages. See the [CLI reference](CLI.md#command-map) for Git-root plan
+resolution and read-only lookup of legacy remote-keyed plans.
 
 ## Run end-to-end with `/engineer`
+
+From a project session, ask `Engineer #123` or give a task description.
 
 Use the installed `engineer` skill when one request should carry through
 intake, routing, planning, implementation, and optional review. It delegates to
