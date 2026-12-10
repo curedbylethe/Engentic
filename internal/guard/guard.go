@@ -123,7 +123,7 @@ func Check(payload []byte) string {
 			return ReasonProtected
 		}
 		return ""
-	case "Bash":
+	case "Bash", "PowerShell":
 	default:
 		return ""
 	}
