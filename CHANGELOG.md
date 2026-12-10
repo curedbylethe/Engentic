@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+### Added
+
+- Add optional Tokless delegation to the native Go installer with `install --with-tools`. Preview checks provider capabilities and reports the command. Apply wires RTK, ProjectMem, Context-Mode, and CodeGraph before installing core files.
+- Record provider and core phase outcomes in the ownership manifest. Doctor reads the expected wiring per harness. Uninstall forgets selected expectations and leaves provider-managed wiring in place. [CLI reference](docs/CLI.md#optional-toolchain)
+
 ### Fixed
 
 - Review and address findings for fast-lane scope notes by issue or branch. Store each per-head report beside its note.

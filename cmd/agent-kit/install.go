@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 
@@ -35,6 +36,7 @@ func runInstallerCommand(command string, args []string, stdout, stderr io.Writer
 	ownershipFile := flags.String("ownership-file", "", "Ownership manifest path")
 	var only stringSliceFlag
 	flags.Var(&only, "only", "Limit to harness(es): claude-code, codex, opencode")
+	withTools := flags.Bool("with-tools", false, "Add RTK, ProjectMem, Context-Mode and CodeGraph through Tokless")
 	withHooks := flags.Bool("with-hooks", false, "Report opt-in guardrail hook snippets without auto-editing configs")
 	pruneManagedBroken := flags.Bool("prune-managed-broken", false, "Remove broken symlinks owned by agent-kit")
 	fullDiff := flags.Bool("full-diff", false, "Include surrounding lines in dry-run diffs")
@@ -136,6 +138,10 @@ func runInstallerCommand(command string, args []string, stdout, stderr io.Writer
 		*ownershipFile = filepath.Clean(*ownershipFile)
 	}
 
+	if *withTools && (*migrate || *rollback != "" || *doctor || *uninstall) {
+		fmt.Fprintln(stderr, "ERROR: --with-tools requires a plain --dry-run or --apply install")
+		return 1
+	}
 	if *migrate && (*rollback != "" || *doctor || *uninstall) {
 		fmt.Fprintln(stderr, "ERROR: --migrate requires --dry-run or --apply")
 		return 1
@@ -156,6 +162,39 @@ func runInstallerCommand(command string, args []string, stdout, stderr io.Writer
 		return 0
 	}
 
+	opts := install.PlanOptions{
+		Home: *home, Only: only, OwnershipPath: *ownershipFile,
+		PruneManagedBroken: *pruneManagedBroken, WithHooks: *withHooks, FullDiff: *fullDiff, LinkBin: *linkBin,
+	}
+	applyOpts := install.ApplyOptions{PlanOptions: opts, BackupRoot: bRoot, Migrate: *migrate, ReviewToken: *reviewToken}
+	if *withTools {
+		if err := install.PreflightToklessCore(applyOpts); err != nil {
+			fmt.Fprintln(stderr, "ERROR:", err)
+			return 1
+		}
+		provider, err := install.PrepareTokless(*home, only)
+		if err != nil && (provider == nil || *apply) {
+			fmt.Fprintln(stderr, "ERROR:", err)
+			return 1
+		}
+		if *apply {
+			return applyWithTools(applyOpts, provider, emitJSON, stderr)
+		}
+		plan, err := install.PlanInstall(opts)
+		if err != nil {
+			fmt.Fprintln(stderr, "ERROR:", err)
+			return 1
+		}
+		code := emitJSON(struct {
+			Mode string `json:"mode"`
+			*install.InstallPlan
+			Toolchain *install.ToklessProvider `json:"toolchain"`
+		}{"dry-run", plan, provider})
+		if !provider.Ready {
+			return 1
+		}
+		return code
+	}
 	switch {
 	case *rollback != "":
 		res, err := install.Rollback(bRoot, *rollback, *force, false)
@@ -192,20 +231,7 @@ func runInstallerCommand(command string, args []string, stdout, stderr io.Writer
 		return emitJSON(res)
 
 	case *apply:
-		res, err := install.ApplyInstall(install.ApplyOptions{
-			PlanOptions: install.PlanOptions{
-				Home:               *home,
-				Only:               only,
-				OwnershipPath:      *ownershipFile,
-				PruneManagedBroken: *pruneManagedBroken,
-				WithHooks:          *withHooks,
-				FullDiff:           *fullDiff,
-				LinkBin:            *linkBin,
-			},
-			BackupRoot:  bRoot,
-			Migrate:     *migrate,
-			ReviewToken: *reviewToken,
-		})
+		res, err := install.ApplyInstall(applyOpts)
 		if err != nil {
 			fmt.Fprintln(stderr, "ERROR:", err)
 			return 1
@@ -214,15 +240,7 @@ func runInstallerCommand(command string, args []string, stdout, stderr io.Writer
 
 	default:
 		_ = *dryRun
-		opts := install.PlanOptions{
-			Home:               *home,
-			Only:               only,
-			OwnershipPath:      *ownershipFile,
-			PruneManagedBroken: *pruneManagedBroken,
-			WithHooks:          *withHooks,
-			FullDiff:           *fullDiff,
-			LinkBin:            *linkBin,
-		}
+
 		var plan *install.InstallPlan
 		if *migrate {
 			plan, err = install.PlanMigrate(opts)
@@ -291,4 +309,66 @@ func parseExactInstallerFlags(flags *flag.FlagSet, args []string, allowedPos int
 		}
 	}
 	return positionals, flags.Parse(options)
+}
+
+func applyWithTools(opts install.ApplyOptions, provider *install.ToklessProvider, emit func(any) int, stderr io.Writer) int {
+	path := opts.OwnershipPath
+	if path == "" {
+		path = install.DefaultOwnershipPath(opts.Home)
+	}
+	record := func(providerPhase, corePhase string) error {
+		return install.RecordToklessExpectation(path, provider.Harnesses, provider.Tools, provider.Version, providerPhase, corePhase)
+	}
+	out := struct {
+		*install.ApplyResult
+		Mode      string `json:"mode"`
+		Status    string `json:"status"`
+		Detail    string `json:"detail,omitempty"`
+		Toolchain struct {
+			*install.ToklessProvider
+			Exit         int                          `json:"provider_exit"`
+			Verification *install.ToklessVerification `json:"verification,omitempty"`
+		} `json:"toolchain"`
+	}{Mode: "apply", Status: "incomplete"}
+	out.Toolchain.ToklessProvider = provider
+	if err := provider.Apply(); err != nil {
+		out.Toolchain.Exit = -1
+		var exitErr *exec.ExitError
+		if errors.As(err, &exitErr) {
+			out.Toolchain.Exit = exitErr.ExitCode()
+		}
+		out.Detail = fmt.Sprintf("Tokless failed (%v). Provider changes may be partial. Check tokless doctor, then retry.", err)
+		if err := record("failed", "not-started"); err != nil {
+			fmt.Fprintln(stderr, "ERROR: recording provider failure:", err)
+		}
+		emit(out)
+		return 1
+	}
+	if err := record("applied", "pending"); err != nil {
+		fmt.Fprintln(stderr, "ERROR: Tokless applied, recording state:", err)
+		return 1
+	}
+	res, err := install.ApplyInstall(opts)
+	if err != nil {
+		fmt.Fprintln(stderr, "ERROR: core install after Tokless applied:", err)
+		if err := record("applied", "failed"); err != nil {
+			fmt.Fprintln(stderr, "ERROR: recording core failure:", err)
+		}
+		return 1
+	}
+	if err := record("applied", "applied"); err != nil {
+		fmt.Fprintln(stderr, "ERROR: recording completed install:", err)
+		return 1
+	}
+	report, err := install.RunDoctorWithOptions(install.DoctorOptions{Home: opts.Home, Only: opts.Only, OwnershipPath: path})
+	if err != nil {
+		fmt.Fprintln(stderr, "ERROR:", err)
+		return 1
+	}
+	out.ApplyResult, out.Status, out.Toolchain.Verification = res, report.Status, report.Toolchain
+	code := emit(out)
+	if out.Status != "ok" {
+		return 1
+	}
+	return code
 }

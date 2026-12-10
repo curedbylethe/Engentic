@@ -18,13 +18,14 @@ type DoctorCheck struct {
 }
 
 type DoctorReport struct {
-	Status                string          `json:"status"`
-	OwnershipPath         string          `json:"ownership_path"`
-	RepoRoot              *string         `json:"repo_root,omitempty"`
-	ReleaseID             string          `json:"release_id,omitempty"`
-	BinaryVersion         string          `json:"binary_version,omitempty"`
-	Checks                []DoctorCheck   `json:"checks"`
-	ForeignBrokenSymlinks []BrokenSymlink `json:"foreign_broken_symlinks"`
+	Toolchain             *ToklessVerification `json:"toolchain,omitempty"`
+	Status                string               `json:"status"`
+	OwnershipPath         string               `json:"ownership_path"`
+	RepoRoot              *string              `json:"repo_root,omitempty"`
+	ReleaseID             string               `json:"release_id,omitempty"`
+	BinaryVersion         string               `json:"binary_version,omitempty"`
+	Checks                []DoctorCheck        `json:"checks"`
+	ForeignBrokenSymlinks []BrokenSymlink      `json:"foreign_broken_symlinks"`
 }
 
 type DoctorOptions struct {
@@ -507,7 +508,8 @@ func RunDoctorWithOptions(opts DoctorOptions) (*DoctorReport, error) {
 		})
 	}
 
-	status := "ok"
+	toolchain := inspectTokless(home, ownership.Tokless, harnesses)
+	status := toolchain.Status()
 	for _, c := range checks {
 		if c.Severity == "FAIL" {
 			status = "fail"
@@ -521,6 +523,7 @@ func RunDoctorWithOptions(opts DoctorOptions) (*DoctorReport, error) {
 	}
 	return &DoctorReport{
 		Status:                status,
+		Toolchain:             toolchain,
 		OwnershipPath:         ownPath,
 		RepoRoot:              rrPtr,
 		ReleaseID:             ownership.ReleaseID,

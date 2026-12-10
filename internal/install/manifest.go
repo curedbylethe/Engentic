@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -46,14 +47,18 @@ type ManagedReleaseMeta struct {
 }
 
 type OwnershipManifest struct {
-	Version         any                           `json:"version"`
-	RepoRoot        string                        `json:"repo_root,omitempty"`
-	ReleaseID       string                        `json:"release_id,omitempty"`
-	ReleaseVersion  string                        `json:"release_version,omitempty"`
-	ReleaseDigest   string                        `json:"release_digest,omitempty"`
-	ManagedFiles    map[string]ManagedFileMeta    `json:"managed_files"`
-	ManagedSymlinks map[string]ManagedSymlinkMeta `json:"managed_symlinks"`
-	ManagedReleases map[string]ManagedReleaseMeta `json:"managed_releases,omitempty"`
+	Tokless           *ToklessExpectation `json:"-"`
+	otherIntegrations map[string]any
+	extraFields       map[string]any
+	toklessFields     map[string]any
+	Version           any                           `json:"version"`
+	RepoRoot          string                        `json:"repo_root,omitempty"`
+	ReleaseID         string                        `json:"release_id,omitempty"`
+	ReleaseVersion    string                        `json:"release_version,omitempty"`
+	ReleaseDigest     string                        `json:"release_digest,omitempty"`
+	ManagedFiles      map[string]ManagedFileMeta    `json:"managed_files"`
+	ManagedSymlinks   map[string]ManagedSymlinkMeta `json:"managed_symlinks"`
+	ManagedReleases   map[string]ManagedReleaseMeta `json:"managed_releases,omitempty"`
 }
 
 func DefaultOwnershipPath(home string) string {
@@ -208,6 +213,28 @@ func LoadOwnershipManifest(path, defaultRepoRoot string, allowNewer bool) (*Owne
 			m.ManagedReleases[k] = meta
 		}
 	}
+	if integrations, present := obj["integrations"]; present {
+		entries, ok := integrations.(map[string]any)
+		if !ok {
+			return nil, fmt.Errorf("Invalid ownership manifest (integrations must be object): %s", path)
+		}
+		if rec, ok := entries["tokless"]; ok {
+			data, err := json.Marshal(rec)
+			if err != nil {
+				return nil, err
+			}
+			if err := json.Unmarshal(data, &m.Tokless); err != nil {
+				return nil, fmt.Errorf("invalid Tokless expectation in %s: %w", path, err)
+			}
+			m.toklessFields, _ = rec.(map[string]any)
+			delete(entries, "tokless")
+		}
+		m.otherIntegrations = entries
+	}
+	for _, key := range []string{"version", "repo_root", "release_id", "release_version", "release_digest", "managed_files", "managed_symlinks", "managed_releases", "integrations"} {
+		delete(obj, key)
+	}
+	m.extraFields = obj
 	return m, nil
 }
 
@@ -218,6 +245,7 @@ func SaveOwnershipManifest(path string, m *OwnershipManifest) error {
 		"managed_files":    m.ManagedFiles,
 		"managed_symlinks": m.ManagedSymlinks,
 	}
+	maps.Copy(payload, m.extraFields)
 	if m.RepoRoot != "" {
 		payload["repo_root"] = m.RepoRoot
 	}
@@ -232,6 +260,37 @@ func SaveOwnershipManifest(path string, m *OwnershipManifest) error {
 	}
 	if len(m.ManagedReleases) > 0 {
 		payload["managed_releases"] = m.ManagedReleases
+	}
+	if m.Tokless != nil || len(m.otherIntegrations) > 0 {
+		integrations := make(map[string]any, len(m.otherIntegrations)+1)
+		maps.Copy(integrations, m.otherIntegrations)
+		if m.Tokless != nil {
+			fields := make(map[string]any, len(m.toklessFields))
+			maps.Copy(fields, m.toklessFields)
+			delete(fields, "harness_phases") // The typed record omits empty phases.
+			raw, err := marshalPrettyJSON(m.Tokless)
+			if err != nil {
+				return err
+			}
+			// Decoding into an existing map updates known fields and keeps extensions.
+			if err := json.Unmarshal(raw, &fields); err != nil {
+				return err
+			}
+			if phases, ok := fields["harness_phases"].(map[string]any); ok {
+				previous, _ := m.toklessFields["harness_phases"].(map[string]any)
+				for harness, phase := range phases {
+					old, _ := previous[harness].(map[string]any)
+					if len(old) == 0 {
+						continue
+					}
+					merged := maps.Clone(old)
+					maps.Copy(merged, phase.(map[string]any))
+					phases[harness] = merged
+				}
+			}
+			integrations["tokless"] = fields
+		}
+		payload["integrations"] = integrations
 	}
 	data, err := marshalPrettyJSON(payload)
 	if err != nil {

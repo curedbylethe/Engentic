@@ -890,6 +890,16 @@ type ApplyResult struct {
 }
 
 func ApplyInstall(opts ApplyOptions) (*ApplyResult, error) {
+	return applyInstall(opts, false)
+}
+
+// Preflight the same core targets before allowing the external provider to write.
+func PreflightToklessCore(opts ApplyOptions) error {
+	_, err := applyInstall(opts, true)
+	return err
+}
+
+func applyInstall(opts ApplyOptions, preflightOnly bool) (*ApplyResult, error) {
 	opts.Home = filepath.Clean(opts.Home)
 	ownPath := opts.OwnershipPath
 	if ownPath == "" {
@@ -1097,6 +1107,13 @@ func ApplyInstall(opts ApplyOptions) (*ApplyResult, error) {
 		if !isWritable(parent) {
 			return nil, fmt.Errorf("Symlink parent directory is not writable: %s", parent)
 		}
+	}
+
+	if preflightOnly {
+		if err := preflightWriteTarget(ownPath, true); err != nil {
+			return nil, err
+		}
+		return nil, preflightWriteTarget(filepath.Join(backupRoot, "placeholder"), true)
 	}
 
 	ownership, err := LoadOwnershipManifest(ownPath, "", false)
@@ -2030,7 +2047,12 @@ func ApplyUninstall(home, backupRoot string, only []string, ownershipPath string
 		}
 	}
 
-	if len(plan.FileActions) == 0 && len(plan.RemoveSymlinks) == 0 && len(plan.PruneStaleSymlinks) == 0 &&
+	ownership, err := LoadOwnershipManifest(ownPath, "", false)
+	if err != nil {
+		return nil, err
+	}
+	forgotTokless := ownership.forgetToklessHarnesses(plan.Harnesses)
+	if !forgotTokless && len(plan.FileActions) == 0 && len(plan.RemoveSymlinks) == 0 && len(plan.PruneStaleSymlinks) == 0 &&
 		len(plan.RemoveReleases) == 0 && len(plan.PruneStaleReleases) == 0 {
 		return &UninstallResult{
 			Timestamp:       nil,
@@ -2044,10 +2066,6 @@ func ApplyUninstall(home, backupRoot string, only []string, ownershipPath string
 		}, nil
 	}
 
-	ownership, err := LoadOwnershipManifest(ownPath, "", false)
-	if err != nil {
-		return nil, err
-	}
 	ts, bdir, filesDir, err := createBackupDir(backupRoot)
 	if err != nil {
 		return nil, err

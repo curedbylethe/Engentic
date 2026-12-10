@@ -99,6 +99,20 @@ carry a quarantine attribute, and Gatekeeper refuses to run an unnotarized
 binary from a quarantined path. Releases are not notarized, so prefer
 downloading with `gh` or `curl`, which do not attach the quarantine attribute.
 
+## Add the optional toolchain
+
+With a build that includes `--with-tools` and a compatible Tokless on `PATH`, preview and apply the toolchain for one harness.
+
+Use OpenCode v2 for the optional toolchain. OpenCode v1 can still use the core install.
+
+```sh
+agent-kit install --with-tools --only codex
+agent-kit install --with-tools --only codex --apply
+agent-kit doctor --only codex
+```
+
+Tokless installs and configures RTK, ProjectMem, Context-Mode, and CodeGraph before agent-kit applies its core files. If either step fails, provider changes can remain. Use Tokless to remove provider-managed wiring. [Required flags, phase results, and doctor checks](CLI.md#optional-toolchain)
+
 ## Export a repository map
 
 The Go CLI uses an existing CodeGraph index to generate a self-contained HTML report. Install CodeGraph and a `sqlite3` CLI with `-json` support, then run this from an indexed checkout:

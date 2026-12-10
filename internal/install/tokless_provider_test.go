@@ -1,0 +1,105 @@
+package install
+
+import (
+	"os"
+	"path/filepath"
+	"reflect"
+	"strings"
+	"testing"
+)
+
+func fakeTokless(t *testing.T) (home, bin string) {
+	t.Helper()
+	home, bin = t.TempDir(), t.TempDir()
+	for _, key := range toklessRedirects {
+		t.Setenv(key, "")
+	}
+	t.Setenv("PATH", bin)
+	script := `#!/bin/sh
+case "$1" in
+--version) echo "1.0.19" ;;
+--help)
+  printf '%s\n' ' --add  additive' ' --no-project' "${LAST_FLAG:---no-self-update}" ;;
+*)
+  printf '%s\n' "$PWD" "$HOME" "$@" > "$HOME/invocation"
+  read line && exit 2
+  exit "${INSTALL_EXIT:-0}" ;;
+esac
+: > "$PWD/probe-cwd"
+: > "$HOME/probe-home"
+test -z "$CODEX_HOME" || : > "$CODEX_HOME/probe-redirect"
+`
+	if err := os.WriteFile(filepath.Join(bin, "tokless"), []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(bin, "opencode"), []byte("#!/bin/sh\necho \"OpenCode ${OC_VERSION:-v2.5.0}\"\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	return home, bin
+}
+
+func TestToklessProviderIsolationAndApply(t *testing.T) {
+	home, _ := fakeTokless(t)
+	t.Setenv("CODEX_HOME", home)
+	p, err := PrepareTokless(home, []string{"claude-code", "codex", "codex", "opencode"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p.Version != "1.0.19" || p.Harnesses["opencode"] != "opencode2" {
+		t.Fatalf("unexpected provider version or mapping: %q, %v", p.Version, p.Harnesses)
+	}
+	files, err := os.ReadDir(home)
+	if err != nil || len(files) != 0 {
+		t.Fatalf("preview changed home: %v %v", files, err)
+	}
+	if err := p.Apply(); err != nil {
+		t.Fatal(err)
+	}
+	got, err := os.ReadFile(filepath.Join(home, "invocation"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []string{resolveNonStrict(home), resolveNonStrict(home), "--tools", "rtk,projectmem,context-mode,codegraph", "--agents", "claude,codex,opencode2", "--add", "--no-project", "--no-self-update"}
+	if !reflect.DeepEqual(strings.Split(strings.TrimSpace(string(got)), "\n"), want) {
+		t.Fatalf("unexpected invocation: %s", got)
+	}
+	t.Setenv("INSTALL_EXIT", "9")
+	p, err = PrepareTokless(home, []string{"opencode"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := p.Apply(); err == nil {
+		t.Fatal("expected provider failure")
+	}
+}
+
+func TestToklessProviderBlocksUnsafeApply(t *testing.T) {
+	home, bin := fakeTokless(t)
+	t.Setenv("LAST_FLAG", "--no-self-update-preview")
+	t.Setenv("OC_VERSION", "unknown")
+	outside := filepath.Join(t.TempDir(), "missing")
+	link := filepath.Join(home, "redirect")
+	if err := os.Symlink(outside, link); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("CODEX_HOME", filepath.Join(link, "codex"))
+	p, err := PrepareTokless(home, []string{"opencode"})
+	if err == nil || p == nil || p.Ready || p.Apply() == nil {
+		t.Fatalf("expected blocked operation: %v", err)
+	}
+	for _, want := range []string{"CODEX_HOME is outside", "lacks --no-self-update", "OpenCode major version"} {
+		if !strings.Contains(err.Error(), want) {
+			t.Errorf("missing %q: %v", want, err)
+		}
+	}
+	files, err := os.ReadDir(home)
+	if err != nil || len(files) != 1 || files[0].Name() != "redirect" {
+		t.Fatalf("unexpected files: %v %v", files, err)
+	}
+	if err := os.Remove(filepath.Join(bin, "tokless")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := PrepareTokless(home, []string{"codex"}); err == nil || !strings.Contains(err.Error(), "tokless not found") {
+		t.Fatalf("missing provider: %v", err)
+	}
+}
