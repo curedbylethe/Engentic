@@ -118,8 +118,9 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "install --apply failed" }
           $ts = ($applyJson | ConvertFrom-Json).timestamp
           if (-not $ts) { throw "apply did not report a backup timestamp" }
-          & $exe doctor --home $akHome
+          $doctorOut = (& $exe doctor --home $akHome 2>&1) -join "`n"
           if ($LASTEXITCODE -ne 0) { throw "doctor failed" }
+          if ($doctorOut -notmatch 'hooks-posix-only') { throw "doctor did not emit the hooks-posix-only warning" }
           & $exe rollback $ts --home $akHome
           if ($LASTEXITCODE -ne 0) { throw "rollback failed" }
           & $exe install --apply --home $akHome
