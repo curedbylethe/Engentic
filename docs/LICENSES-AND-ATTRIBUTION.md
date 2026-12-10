@@ -40,7 +40,19 @@ Third-party material incorporated or adapted in this repository **retains its or
 
 ## External References & Optional CLI Integrations (Not Vendored)
 
-The following projects are referenced externally or invoked read-only via CLI when installed by the user. None of their source code is vendored in `agent-kit`, so no redistribution obligations are introduced by referencing them:
+The following integrations use separately installed projects. Their source code is distributed by their respective upstreams.
+
+### Tokless toolchain
+
+`agent-kit install --with-tools --apply` delegates installation to Tokless. Tokless resolves tool versions at install time. The revisions below identify the licenses for the versions installed during the [native verification run](RELEASE-VERIFICATION.md#unreleased-tokless-integration).
+
+| Project | Reference revision | Upstream license |
+| :-- | :-- | :-- |
+| [Tokless](https://github.com/HoangP8/tokless/tree/2a9f07800c34cb79b10d9e809fa3c8857015bdf2) | v1.0.19 | MIT |
+| [RTK](https://github.com/rtk-ai/rtk/tree/v1.3.0) | v1.3.0 | Full edition includes an Apache-2.0 CLI and filters plus a BUSL-1.1 compression engine. The `rtk-oss` edition is Apache-2.0. |
+| [ProjectMem](https://github.com/riponcm/projectmem/tree/v0.3.7) | v0.3.7 | MIT |
+| [Context-Mode](https://www.npmjs.com/package/context-mode/v/2.2.12) | v2.2.12 | Elastic License 2.0 (source-available) |
+| [CodeGraph](https://github.com/colbymchenry/codegraph/tree/v1.6.7) | v1.6.7 | MIT |
 
 ### Aporia (`curedbylethe/Aporia`)
 

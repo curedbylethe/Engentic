@@ -2,6 +2,14 @@
 
 This record keeps the v0.2.0 verification as measured, followed by the v0.3.0 evaluation evidence and [release record](#v030-release), the [v0.3.1 release record](#v031-release), and the [v0.4.0 release record](#v040-release).
 
+## Unreleased Tokless integration
+
+On 2026-12-10, the native installer used the official macOS arm64 Tokless v1.0.19 binary, built from commit `2a9f07800c34cb79b10d9e809fa3c8857015bdf2`. The binary matched the release SHA-256 `3ecb054e8fe829c146f4d52e509f41dd474ccbee299ddad45fcee70623d84f22`. Preview found all required flags and left the target home empty. The apply ran with network access and sandboxed writes in a disposable directory. [Tokless v1.0.19 release](https://github.com/HoangP8/tokless/releases/tag/v1.0.19)
+
+The first apply wired all three harnesses and returned success even though Tokless's automatic uv setup failed to install ProjectMem. With uv 0.12.19 on `PATH`, a repeated apply installed ProjectMem 0.3.7. The other installed tools were RTK 1.3.0 (full edition), CodeGraph 1.6.7, and Context-Mode 2.2.12. The installer reported 12 passing static checks across Claude Code, Codex, and OpenCode v2.5.0. Doctor preserved file hashes and modification times. Scoped Codex uninstall preserved its Tokless configuration and both other harness expectations. MCP handshakes and hook execution remain unverified.
+
+The Python prototype recorded 12 passing static checks on a patched provider branch across Claude Code, Codex, and OpenCode v2. Those checks apply to the prototype and that provider revision. [PR #47](https://github.com/curedbylethe/agent-kit/pull/47)
+
 ## v0.2.0 record
 
 The deterministic gate passed on revision `c231af9755b0ab74cada536f6426b25ff3004903`

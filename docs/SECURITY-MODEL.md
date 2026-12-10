@@ -51,7 +51,15 @@ The installed skills use [`agent-kit session`](CLI.md#offline-session-sanitizer-
 
 Record source authorization, revision, and license before recommending reuse. Keep secrets and private source out of reports. Research leaves repositories, branches, and global configuration untouched. Harness permissions and OS isolation enforce execution limits.
 
-## 5. Scoring Agent-Written Code in Live Evaluations
+## 5. Optional Tokless toolchain
+
+Core installs work without Tokless. Preview with `--with-tools` calls only its version and help commands. Apply executes the selected provider from `PATH` with the user's privileges. Agent-kit requires `--add` to preserve unselected tools, `--no-project` to skip repository setup, and `--no-self-update` to keep the provider executable stable during the run. Tokless resolves tool versions from upstream channels. [Provider contract](CLI.md#optional-toolchain) · [Tool licenses](LICENSES-AND-ATTRIBUTION.md#tokless-toolchain)
+
+The provider runs in the selected home. Preflight rejects redirects outside that home for `CLAUDE_CONFIG_DIR`, `CODEX_HOME`, `OPENCODE_CONFIG`, `OPENCODE_CONFIG_DIR`, `OPENCODE_CONFIG_DIR_V2`, `XDG_CONFIG_HOME`, `XDG_DATA_HOME`, `XDG_STATE_HOME`, and `XDG_CACHE_HOME`. It also checks the default directories and known configuration paths for symlinks that lead outside the home. Package managers can still use global prefixes or caches. For a disposable installation, isolate those paths as well. Tokless can change formatting and comments when rewriting a configuration file. Its own changes fall outside agent-kit's rollback transaction. A forced core rollback can overwrite later provider edits to a file present in the core backup.
+
+RTK hooks rewrite commands, and ProjectMem and CodeGraph hooks can add repository content to model prompts. Hook order alone cannot enforce a security policy. Use native approvals, OS isolation, and branch protection for enforcement.
+
+## 6. Scoring Agent-Written Code in Live Evaluations
 
 `evals/score_f4.py` executes Python and tests that a live agent session wrote. It runs them only under the Codex workspace sandbox (`codex sandbox -P :workspace`: no network, writes limited to the snapshot and temporary directories) and refuses to run them otherwise. The OS sandbox enforces the limit; this guard only verifies that it is in effect.
 

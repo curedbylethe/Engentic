@@ -110,7 +110,7 @@ prints that version string unchanged.
 | `agent-kit review dispatch [...]` | Opt-in detached worktree review dispatch for `cmux` |
 
 `install` supports `--dry-run` (default), `--apply`, `--only`, `--with-hooks`,
-`--home`, `--backup-root`, `--ownership-file`, `--prune-managed-broken`,
+`--with-tools`, `--home`, `--backup-root`, `--ownership-file`, `--prune-managed-broken`,
 `--full-diff`, `--migrate`, and `--review-token`. `rollback` supports `--force`:
 - `install --apply` writes an immutable release directory under `$HOME/.agents/agent-kit/releases/<version>-<digest12>/` (with `RELEASE.json`) through a temporary directory and a no-replace rename, and refuses an existing release whose digest differs.
 - A `current` symlink selects the active release (`releases/<id>`). Owned `contracts`, `rules`, `schemas`, and `hooks` links plus harness skill links point through `current`, so upgrades only swap `current`. `--link-bin` is refused by the binary, and the resolved executable path is never stored in configuration.
@@ -147,6 +147,39 @@ unresolved path exits 1. Without it, only the structural checks run.
 ```sh
 agent-kit validate check-plan <plan-dir> --repo-root .
 ```
+
+## Optional toolchain
+
+Use `agent-kit install --with-tools` to preview adding RTK, ProjectMem, Context-Mode, and CodeGraph through Tokless. Install Tokless separately and put it on `PATH`. Use `--only codex`, `--only claude-code`, or `--only opencode` to select a harness. Plain install works without Tokless.
+
+```sh
+agent-kit install --with-tools --only codex
+agent-kit install --with-tools --only codex --apply
+agent-kit doctor --only codex
+```
+
+Preview checks the core install plan, calls `tokless --version` and `tokless --help`, and reports the proposed command. With OpenCode selected, the optional toolchain requires OpenCode v2 and uses the provider ID `opencode2`. OpenCode v1 is outdated. For v1, use a core install or upgrade OpenCode before adding the toolchain. The other provider IDs are `claude` and `codex`. A missing provider, missing required flag, or missing or unsupported OpenCode version blocks apply before the provider can change configuration. Tokless v1.0.18 lacks the required flags. The v1.0.19 source advertises all three. [Provider verification record](RELEASE-VERIFICATION.md#unreleased-tokless-integration)
+
+Apply runs these steps in order.
+
+1. Check the core plan for conflicts and check provider capabilities. Use ordinary `install --migrate` separately to resolve skill collisions.
+2. Run `tokless --tools rtk,projectmem,context-mode,codegraph --agents <ids> --add --no-project --no-self-update`. The provider receives closed stdin, writes output to stderr, and runs with `--home` as both `HOME` and its working directory.
+3. Plan the core install again against the updated files, then apply it.
+4. Check static tool wiring for the selected harnesses.
+
+Use `--with-tools` only with plain install preview or apply. Provider failure skips core apply and can leave partial provider changes. Core failure after provider success also leaves provider changes in place. The ownership manifest records tools, harness-to-provider IDs, provider version, phase results per selected harness, and a timestamp under `integrations.tokless`. Repeated `--only` installs retain previously selected harnesses. Uninstall forgets only the selected harnesses. Use Tokless to remove its tools and configuration. An agent-kit rollback restores the core installer’s backup.
+
+### Doctor evidence
+
+Doctor reports `toolchain` when the ownership manifest records a toolchain expectation. Use `--only` to inspect one harness. The report includes phase results for the selected harnesses under `harness_phases`. `PASS` means doctor found the expected configuration. `FAIL` reports missing wiring or a failed installation phase. An unreadable or malformed configuration can produce `UNVERIFIED` and an incomplete result. Inspect the reported files to diagnose the failure. All checks set `runtime_probed` to `false`.
+
+| Harness | Static evidence |
+| :-- | :-- |
+| Claude Code | MCP entries in `.claude.json`, RTK’s PreToolUse hook and ProjectMem’s SessionStart hook in Claude settings. |
+| Codex | MCP entries in `config.toml` and the corresponding RTK and ProjectMem hooks in `hooks.json`. |
+| OpenCode | Enabled MCP entries for CodeGraph and ProjectMem, a Context-Mode plugin entry, and RTK and ProjectMem plugin files. OpenCode v2 can use the shared configuration and plugin directories. |
+
+Doctor checks OpenCode v2 configuration without launching OpenCode or an MCP server. It uses `OPENCODE_CONFIG_DIR_V2` when set. The shared directory fallback uses `OPENCODE_CONFIG_DIR` or the default `~/.config/opencode` under the configured XDG path. Doctor reports a saved v1 toolchain expectation as unverified and gives the command to refresh it after upgrading.
 
 ## Read-only audits (`audit`)
 

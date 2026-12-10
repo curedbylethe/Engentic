@@ -99,7 +99,7 @@ agent-kit validate verify-citations <report.md> --checkout owner/repo=/path/to/c
 
 ### Optional Integrations
 
-A vanilla Claude Code, Codex, or OpenCode installation works out of the box without any of the tools below. `agent-kit` **never** installs additional tools, MCP servers, plugins, or hooks automatically.
+Claude Code, Codex, and OpenCode work with the core install alone. To add RTK, ProjectMem, Context-Mode, and CodeGraph, preview `agent-kit install --with-tools`. Applying that plan delegates tool installation and wiring to a separately installed Tokless. [Optional toolchain](docs/CLI.md#optional-toolchain)
 
 | Tool / Integration | Purpose | Required? | Detection | Fallback When Unavailable |
 | :--- | :--- | :--- | :--- | :--- |
@@ -107,7 +107,8 @@ A vanilla Claude Code, Codex, or OpenCode installation works out of the box with
 | **Context Mode** (`ctx_*`) | Sandbox execution and indexing for large logs or multi-source analysis. | No | MCP tool presence in harness. | Standard host read/search commands. |
 | **Project Memory** (`projectmem`) | Cross-session issue, attempt, fix, and decision log. | No | MCP tool presence in harness. | Plan directory artifacts (`DECISIONS.md`, `HANDOFF.md`) and git history. |
 | **Ponytail** (`ponytail-review`) | On-demand simplicity/bloat review discipline. | No | Skill/plugin presence in harness. | Built-in `review-plan` and `rules/core.md` simplicity principles. |
-| **Tokless** (`tokless`) | Optional CodeGraph indexing helper (`tokless index`) and Codex hook helper. | No | CLI presence on `PATH`. | Skip indexing or run `codegraph init` manually. |
+| **RTK** (`rtk`) | Reduces shell command output. | No | Static hook or plugin check after `--with-tools`. | Ordinary shell output. |
+| **Tokless** (`tokless`) | Provider for `install --with-tools` and optional CodeGraph indexing helper (`tokless index`). | No | CLI presence on `PATH`. | Skip indexing or run `codegraph init` manually. |
 | **Watch Out Kitty** (`wok`) | Read-only host process and stale dev-service telemetry (`agent-kit audit env`). | No | `wok` CLI lookup on `PATH`. | `agent-kit audit env` reports `wok` unavailable and still runs git worktree and lock checks. |
 | **Aporia** (`curedbylethe/Aporia`) | Opt-in upstream design system pinned by commit SHA (`contracts/APORIA-BRIDGE.md`). | No | Explicit `Design: Aporia` in `.agents/workflow.md`. | Neutral styling and standard project design rules; Aporia is never applied unless opted in. |
 
