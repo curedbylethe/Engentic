@@ -89,7 +89,13 @@ func TestWindowsCheckoutPath(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, input := range []string{root, filepath.ToSlash(root)} {
+	t.Chdir(root)
+	volume := filepath.VolumeName(root)
+	inputs := []string{root, filepath.ToSlash(root), "."}
+	if len(volume) == 2 && volume[1] == ':' {
+		inputs = append(inputs, root[len(volume):], volume+".")
+	}
+	for _, input := range inputs {
 		if got := workflow.ResolvedIdentityPath(input); got != want {
 			t.Errorf("ResolvedIdentityPath(%q) = %q, want %q", input, got, want)
 		}

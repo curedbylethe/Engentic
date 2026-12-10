@@ -968,13 +968,21 @@ func planParent(path string) string {
 
 // ResolvedIdentityPath resolves symlinks before cleaning parent path segments.
 func ResolvedIdentityPath(path string) string {
-	if !filepath.IsAbs(path) {
-		if wd, err := os.Getwd(); err == nil {
-			path = joinPlanPath(wd, path)
-		}
-	}
 	path = filepath.FromSlash(path)
 	volume := filepath.VolumeName(path)
+	if !filepath.IsAbs(path) {
+		base, rest := ".", path
+		if volume != "" {
+			base, rest = volume+".", path[len(volume):]
+		} else if after, ok := strings.CutPrefix(path, string(filepath.Separator)); ok {
+			base, rest = string(filepath.Separator), after
+		}
+		// Resolve the anchor separately so Abs cannot fold ".." across a link.
+		if absBase, err := filepath.Abs(base); err == nil {
+			path = absBase + string(filepath.Separator) + rest
+			volume = filepath.VolumeName(path)
+		}
+	}
 	resolved := volume + string(filepath.Separator)
 	for name := range strings.SplitSeq(path[len(volume):], string(filepath.Separator)) {
 		candidate := filepath.Join(resolved, name)
