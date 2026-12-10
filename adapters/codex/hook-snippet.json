@@ -1,5 +1,5 @@
 {
-  "_comment": "Opt-in defense-in-depth PreToolUse hook snippet for Codex hooks.json. Uses --decision deny because Codex PreToolUse does not support permissionDecision 'ask' (unsupported values report hook failure and allow the call). Verify hook ordering alongside tokless codex-perm and keep Codex sandbox + approval_policy as primary controls.",
+  "description": "Opt-in defense-in-depth PreToolUse hook snippet for Codex hooks.json. Uses --decision deny because Codex PreToolUse does not support permissionDecision 'ask' (unsupported values report hook failure and allow the call). Verify hook ordering alongside tokless codex-perm (see docs/SECURITY-MODEL.md) and keep Codex sandbox + approval_policy as primary controls.",
   "hooks": {
     "PreToolUse": [
       {
