@@ -468,7 +468,7 @@ func planInstallInternal(opts PlanOptions, allowNewer bool) (*InstallPlan, error
 	desired := desiredStoreSymlinks(opts.Home, harnesses, bundle, releaseID)
 	desiredPaths := make(map[string]bool, len(desired))
 	for _, d := range desired {
-		desiredPaths[d.Path] = true
+		desiredPaths[canonicalOwnershipKey(d.Path)] = true
 	}
 
 	createSymlinks := []SymlinkSpec{}
@@ -511,13 +511,13 @@ func planInstallInternal(opts PlanOptions, allowNewer bool) (*InstallPlan, error
 
 	removeBroken := []BrokenSymlink{}
 	for _, sym := range rulePlan.RemoveBrokenSymlinks {
-		if !desiredPaths[sym.Path] {
+		if !desiredPaths[canonicalOwnershipKey(sym.Path)] {
 			removeBroken = append(removeBroken, sym)
 		}
 	}
 	managedBroken := []BrokenSymlink{}
 	for _, sym := range rulePlan.ManagedBrokenSymlinks {
-		if !desiredPaths[sym.Path] {
+		if !desiredPaths[canonicalOwnershipKey(sym.Path)] {
 			managedBroken = append(managedBroken, sym)
 		}
 	}
@@ -529,7 +529,7 @@ func planInstallInternal(opts PlanOptions, allowNewer bool) (*InstallPlan, error
 	// - obsolete managed skill symlinks (logo-generator or store-linked skills removed in a newer release)
 	seenRemove := make(map[string]bool, len(removeBroken))
 	for _, sym := range removeBroken {
-		seenRemove[sym.Path] = true
+		seenRemove[canonicalOwnershipKey(sym.Path)] = true
 	}
 	ownedKeys := make([]string, 0, len(ownership.ManagedSymlinks))
 	for k := range ownership.ManagedSymlinks {
@@ -548,7 +548,7 @@ func planInstallInternal(opts PlanOptions, allowNewer bool) (*InstallPlan, error
 		if _, isHarness := HarnessRuleRelpaths[meta.Harness]; isHarness && !slices.Contains(harnesses, meta.Harness) {
 			continue
 		}
-		if desiredPaths[rawPath] || desiredPaths[cleanPath] || seenRemove[rawPath] || seenRemove[cleanPath] {
+		if desiredPaths[canonicalOwnershipKey(rawPath)] || seenRemove[canonicalOwnershipKey(rawPath)] {
 			continue
 		}
 
@@ -566,7 +566,7 @@ func planInstallInternal(opts PlanOptions, allowNewer bool) (*InstallPlan, error
 						Owned:      "true",
 						Obsolete:   "true",
 					})
-					seenRemove[cleanPath] = true
+					seenRemove[canonicalOwnershipKey(cleanPath)] = true
 				} else {
 					recorded := ""
 					if meta.LinkTarget != nil {
@@ -606,7 +606,7 @@ func planInstallInternal(opts PlanOptions, allowNewer bool) (*InstallPlan, error
 						Owned:      "true",
 						Obsolete:   "true",
 					})
-					seenRemove[cleanPath] = true
+					seenRemove[canonicalOwnershipKey(cleanPath)] = true
 				} else {
 					driftedManaged = append(driftedManaged, SymlinkSpec{
 						Path:           cleanPath,
@@ -642,7 +642,7 @@ func planInstallInternal(opts PlanOptions, allowNewer bool) (*InstallPlan, error
 						Owned:      "true",
 						Obsolete:   "true",
 					})
-					seenRemove[cleanPath] = true
+					seenRemove[canonicalOwnershipKey(cleanPath)] = true
 				} else {
 					driftedManaged = append(driftedManaged, SymlinkSpec{
 						Path:           cleanPath,
