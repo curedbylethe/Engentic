@@ -55,7 +55,7 @@ func ensureDirWithinHome(home, dir string) error {
 	cur := home
 	for _, part := range strings.Split(rel, string(filepath.Separator)) {
 		cur = filepath.Join(cur, part)
-		if info, err := os.Lstat(cur); err == nil && info.Mode()&os.ModeSymlink != 0 {
+		if _, err := os.Lstat(cur); err == nil && isSymlink(cur) {
 			return fmt.Errorf("refusing symlinked Tokless install path: %s", cur)
 		} else if err != nil && !os.IsNotExist(err) {
 			return err
@@ -72,7 +72,8 @@ func ensureDirWithinHome(home, dir string) error {
 	if err != nil {
 		return err
 	}
-	if dirResolved != homeResolved && !strings.HasPrefix(dirResolved, homeResolved+string(filepath.Separator)) {
+	homeKey, dirKey := canonicalOwnershipKey(homeResolved), canonicalOwnershipKey(dirResolved)
+	if dirKey != homeKey && !strings.HasPrefix(dirKey, homeKey+"/") {
 		return fmt.Errorf("Tokless install path escapes home: %s", dir)
 	}
 	return nil
