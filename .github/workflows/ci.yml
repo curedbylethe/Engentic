@@ -94,13 +94,13 @@ jobs:
           cache: false
 
       # -race omitted: the Windows runner has no C compiler for the race
-      # detector. POSIX jobs above keep -race. The installer runs only its
-      # Windows-tagged tests. cmux and initproj run all Windows-eligible tests.
+      # detector. POSIX jobs above keep -race. The installer runs its full
+      # Windows-eligible suite. cmux and initproj likewise.
       - name: Vet and test Go on Windows
         run: |
           go vet ./...
           go test -count=1 ./internal/fsx/ ./internal/session/ ./internal/guard/ ./internal/pycompat/ .
-          go test -count=1 -run 'TestWindows' ./internal/install/
+          go test -count=1 ./internal/install/
           go test -count=1 ./internal/cmux/
           go test -count=1 ./internal/initproj/
 

@@ -88,7 +88,7 @@ func TestBackupConfidentialityUnderPermissiveUmaskAndModeRestore(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if got := unixModeFromFS(info.Mode()); got != 0o700 {
+		if got := unixModeFromFS(info.Mode()); !modeMatches(info.Mode(), 0o700) {
 			t.Errorf("%s mode = %04o, want 0700", dirPath, got)
 		}
 	}
@@ -106,7 +106,7 @@ func TestBackupConfidentialityUnderPermissiveUmaskAndModeRestore(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if got := unixModeFromFS(info.Mode()); got != 0o600 {
+		if got := unixModeFromFS(info.Mode()); !modeMatches(info.Mode(), 0o600) {
 			t.Errorf("%s mode = %04o, want 0600", fpath, got)
 		}
 	}
@@ -115,7 +115,7 @@ func TestBackupConfidentialityUnderPermissiveUmaskAndModeRestore(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if got := unixModeFromFS(info.Mode()); got != 0o600 {
+		if got := unixModeFromFS(info.Mode()); !modeMatches(info.Mode(), 0o600) {
 			t.Errorf("backup file %s mode = %04o, want 0600", rec.BackupFile, got)
 		}
 		if rec.ModeBefore == nil {
@@ -138,7 +138,7 @@ func TestBackupConfidentialityUnderPermissiveUmaskAndModeRestore(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if got := unixModeFromFS(info.Mode()); got != want {
+		if got := unixModeFromFS(info.Mode()); !modeMatches(info.Mode(), want) {
 			t.Errorf("restored %s mode = %04o, want %04o", path, got, want)
 		}
 	}
@@ -154,7 +154,7 @@ func TestPrivateDirectoryBackupAndRestoreUnderUmaskZero(t *testing.T) {
 	if err := os.WriteFile(nestedFile, []byte("custom"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.Symlink("../../outside", filepath.Join(target, "link")); err != nil {
+	if err := makeDirLink("../../outside", filepath.Join(target, "link")); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.Chmod(target, 0o751); err != nil {
@@ -172,17 +172,17 @@ func TestPrivateDirectoryBackupAndRestoreUnderUmaskZero(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if info, err := os.Stat(backupDir); err != nil || unixModeFromFS(info.Mode()) != 0o700 {
+	if info, err := os.Stat(backupDir); err != nil || !modeMatches(info.Mode(), 0o700) {
 		t.Fatalf("backupDir mode = %v, err = %v", info.Mode(), err)
 	}
-	if info, err := os.Stat(filepath.Join(backupDir, "nested", "file")); err != nil || unixModeFromFS(info.Mode()) != 0o600 {
+	if info, err := os.Stat(filepath.Join(backupDir, "nested", "file")); err != nil || !modeMatches(info.Mode(), 0o600) {
 		t.Fatalf("backup file mode = %v, err = %v", info.Mode(), err)
 	}
 
 	if err := os.RemoveAll(target); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.Symlink("managed", target); err != nil {
+	if err := makeDirLink("managed", target); err != nil {
 		t.Fatal(err)
 	}
 	if err := restoreBackupDirectory(rec); err != nil {
@@ -195,10 +195,10 @@ func TestPrivateDirectoryBackupAndRestoreUnderUmaskZero(t *testing.T) {
 	if lt, err := os.Readlink(filepath.Join(target, "link")); err != nil || lt != "../../outside" {
 		t.Fatalf("restored link = %q, %v", lt, err)
 	}
-	if info, err := os.Stat(target); err != nil || unixModeFromFS(info.Mode()) != 0o751 {
+	if info, err := os.Stat(target); err != nil || !modeMatches(info.Mode(), 0o751) {
 		t.Fatalf("restored dir mode = %04o, %v", unixModeFromFS(info.Mode()), err)
 	}
-	if info, err := os.Stat(nestedFile); err != nil || unixModeFromFS(info.Mode()) != 0o640 {
+	if info, err := os.Stat(nestedFile); err != nil || !modeMatches(info.Mode(), 0o640) {
 		t.Fatalf("restored file mode = %04o, %v", unixModeFromFS(info.Mode()), err)
 	}
 }
@@ -274,7 +274,7 @@ func TestPreflightRefusesLiveAndDanglingSymlinkedRuleTargets(t *testing.T) {
 	}
 	cMD := filepath.Join(home, ".claude", "CLAUDE.md")
 	xMD := filepath.Join(home, ".codex", "AGENTS.md")
-	if err := os.Symlink(dotClaude, cMD); err != nil {
+	if err := makeFileLink(dotClaude, cMD); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.WriteFile(xMD, []byte("codex rules\n"), 0o644); err != nil {
@@ -298,7 +298,7 @@ func TestPreflightRefusesLiveAndDanglingSymlinkedRuleTargets(t *testing.T) {
 	_ = os.Remove(cMD)
 	_ = os.WriteFile(cMD, []byte("regular claude\n"), 0o644)
 	_ = os.Remove(xMD)
-	if err := os.Symlink(filepath.Join(dotfiles, "missing.md"), xMD); err != nil {
+	if err := makeFileLink(filepath.Join(dotfiles, "missing.md"), xMD); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := ApplyInstall(ApplyOptions{
@@ -463,7 +463,7 @@ func TestLegacySplitManifestRollback(t *testing.T) {
 	_ = os.MkdirAll(newTarget, 0o755)
 	link := filepath.Join(home, ".agents", "skills", "quick-task")
 	_ = os.MkdirAll(filepath.Dir(link), 0o755)
-	_ = os.Symlink(newTarget, link)
+	_ = makeDirLink(newTarget, link)
 
 	ts := "20260101T000000_000000Z"
 	bdir := filepath.Join(backups, ts)
@@ -596,7 +596,7 @@ func TestMigrationRecoveryAndRetainedDirectoryAndENOTDIRFallback(t *testing.T) {
 		atomicWriteHook = func(target string, data []byte, mode fs.FileMode, allowReplaceSymlink bool) error {
 			if target == filepath.Join(home, ".claude", "CLAUDE.md") {
 				_ = os.Remove(codex)
-				_ = os.Symlink(foreign, codex)
+				_ = makeDirLink(foreign, codex)
 				return errors.New("simulated rule write failure")
 			}
 			return atomicWriteBytesDirect(target, data, mode, allowReplaceSymlink)
@@ -754,7 +754,7 @@ func TestMigrationRefusesDanglingSymlinkResolvingInsideTarget(t *testing.T) {
 
 	// Dangling symlink outside target whose target resolves inside the migration directory.
 	danglingOwn := filepath.Join(home, "outside-own.json")
-	if err := os.Symlink(filepath.Join(target, "ownership.json"), danglingOwn); err != nil {
+	if err := makeFileLink(filepath.Join(target, "ownership.json"), danglingOwn); err != nil {
 		t.Fatal(err)
 	}
 
@@ -793,8 +793,8 @@ func TestMigrationRefusesDanglingSymlinkResolvingInsideTarget(t *testing.T) {
 	// Symlink loop does not hang resolveNonStrict.
 	loopA := filepath.Join(home, "loop-a")
 	loopB := filepath.Join(home, "loop-b")
-	_ = os.Symlink(loopB, loopA)
-	_ = os.Symlink(loopA, loopB)
+	_ = makeFileLink(loopB, loopA)
+	_ = makeFileLink(loopA, loopB)
 	_ = resolveNonStrict(filepath.Join(loopA, "missing"))
 }
 
@@ -913,7 +913,7 @@ func TestRollbackForceRejectsNewerSavedOwnershipBackup(t *testing.T) {
 func TestTempCleanupOnSymlinkReplaceAndForcedWriteFailure(t *testing.T) {
 	dir := t.TempDir()
 	link := filepath.Join(dir, "skill-link")
-	_ = os.Symlink("old-target", link)
+	_ = makeFileLink("old-target", link)
 
 	replacePathHook = func(src, dst string) error {
 		return errors.New("simulated rename error")

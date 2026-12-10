@@ -79,7 +79,7 @@ func TestToklessProviderBlocksUnsafeApply(t *testing.T) {
 	t.Setenv("OC_VERSION", "unknown")
 	outside := filepath.Join(t.TempDir(), "missing")
 	link := filepath.Join(home, "redirect")
-	if err := os.Symlink(outside, link); err != nil {
+	if err := makeDirLink(outside, link); err != nil {
 		t.Fatal(err)
 	}
 	t.Setenv("CODEX_HOME", filepath.Join(link, "codex"))
