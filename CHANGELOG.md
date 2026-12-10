@@ -11,7 +11,7 @@
 ### Fixed
 
 - Preserve Windows path volumes in workflow plan resolution and environment audits.
-- Run the full installer test suite on Windows CI with junction-aware fixtures and Windows mode mapping.
+- Run the full installer test suite on Windows CI with junction-aware fixtures and Windows mode mapping; the Windows CI step now fails when any Go test command fails.
 - Remove owned Windows releases during uninstall when the manifest and store paths differ in case.
 - Fix a Windows crash when locking the review worktree registry.
 - Keep Windows drive paths intact during `agent-kit init` discovery and overlay apply.

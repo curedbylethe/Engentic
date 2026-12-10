@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"runtime"
 	"strings"
@@ -20,6 +21,139 @@ case "$1" in
 *) exit 0 ;;
 esac
 `
+
+var fakeExeCache = map[string][]byte{}
+
+const fakeToklessGoSrc = `package main
+
+import (
+	"bufio"
+	"fmt"
+	"os"
+	"path/filepath"
+	"strconv"
+	"strings"
+)
+
+const bakedVersion = __VERSION__
+const envAware = __ENV_AWARE__
+const providerVariant = __PROVIDER__
+
+func main() {
+	args := os.Args[1:]
+	version := bakedVersion
+	if envAware {
+		if v := os.Getenv("TOKLESS_VERSION"); v != "" {
+			version = v
+		}
+	}
+	if len(args) > 0 && args[0] == "--version" {
+		fmt.Println(version)
+	} else if len(args) > 0 && args[0] == "--help" {
+		fmt.Println(" --add  additive")
+		fmt.Println(" --no-project")
+		if providerVariant {
+			flag := os.Getenv("LAST_FLAG")
+			if flag == "" {
+				flag = "--no-self-update"
+			}
+			fmt.Println(flag)
+		} else {
+			fmt.Println(" --no-self-update")
+		}
+	} else {
+		wd, _ := os.Getwd()
+		home := os.Getenv("HOME")
+		lines := append([]string{wd, home}, args...)
+		_ = os.WriteFile(filepath.Join(home, "invocation"), []byte(strings.Join(lines, "\n")+"\n"), 0o644)
+		if line, _ := bufio.NewReader(os.Stdin).ReadString('\n'); line != "" {
+			os.Exit(2)
+		}
+		code := 0
+		if v := os.Getenv("INSTALL_EXIT"); v != "" {
+			code, _ = strconv.Atoi(v)
+		}
+		os.Exit(code)
+	}
+	wd, _ := os.Getwd()
+	_ = os.WriteFile(filepath.Join(wd, "probe-cwd"), nil, 0o644)
+	if home := os.Getenv("HOME"); home != "" {
+		_ = os.WriteFile(filepath.Join(home, "probe-home"), nil, 0o644)
+	}
+	if redirect := os.Getenv("CODEX_HOME"); redirect != "" {
+		_ = os.WriteFile(filepath.Join(redirect, "probe-redirect"), nil, 0o644)
+	}
+}
+`
+
+const fakeOpencodeGoSrc = `package main
+
+import (
+	"fmt"
+	"os"
+)
+
+func main() {
+	v := os.Getenv("OC_VERSION")
+	if v == "" {
+		v = "v2.5.0"
+	}
+	fmt.Println("OpenCode " + v)
+}
+`
+
+// fakeExeBytes builds a compiled fake executable (kind tokless|opencode) once
+// per variant. Windows cannot exec the POSIX sh fakes, so tests there use
+// these; POSIX keeps the script bytes.
+func fakeExeBytes(t *testing.T, kind, version string, envAware, provider bool) []byte {
+	t.Helper()
+	key := fmt.Sprintf("%s|%s|%v|%v", kind, version, envAware, provider)
+	if b, ok := fakeExeCache[key]; ok {
+		return b
+	}
+	src := fakeOpencodeGoSrc
+	if kind == "tokless" {
+		src = strings.ReplaceAll(fakeToklessGoSrc, "__VERSION__", fmt.Sprintf("%q", version))
+		src = strings.ReplaceAll(src, "__ENV_AWARE__", map[bool]string{true: "true", false: "false"}[envAware])
+		src = strings.ReplaceAll(src, "__PROVIDER__", map[bool]string{true: "true", false: "false"}[provider])
+	}
+	dir := t.TempDir()
+	srcPath := filepath.Join(dir, "main.go")
+	if err := os.WriteFile(srcPath, []byte(src), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	out := filepath.Join(dir, "fake"+exeSuffix)
+	cmd := exec.Command("go", "build", "-o", out, srcPath)
+	if combined, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("build fake %s: %v\n%s", kind, err, combined)
+	}
+	b, err := os.ReadFile(out)
+	if err != nil {
+		t.Fatal(err)
+	}
+	fakeExeCache[key] = b
+	return b
+}
+
+// fakeToklessServeBytes returns the bytes served/installed as the tokless
+// binary: the sh script on POSIX, a compiled fake on Windows.
+func fakeToklessServeBytes(t *testing.T, version string, envAware bool) []byte {
+	t.Helper()
+	if testWindows {
+		return fakeExeBytes(t, "tokless", version, envAware, false)
+	}
+	if envAware {
+		return []byte(strings.Replace(fakeToklessBinary, "1.0.20", "${TOKLESS_VERSION:-"+version+"}", 1))
+	}
+	return []byte(fakeToklessBinary)
+}
+
+func writeFakeTokless(t *testing.T, dir, version string, envAware bool) {
+	t.Helper()
+	if err := os.WriteFile(filepath.Join(dir, "tokless"+exeSuffix), fakeToklessServeBytes(t, version, envAware), 0o755); err != nil {
+		t.Fatal(err)
+	}
+}
 
 func fakeReleaseServer(t *testing.T, binary []byte, corrupt bool) string {
 	t.Helper()
@@ -47,7 +181,8 @@ func fakeReleaseServer(t *testing.T, binary []byte, corrupt bool) string {
 }
 
 func TestInstallLatestToklessVerifiesAndInstalls(t *testing.T) {
-	base := fakeReleaseServer(t, []byte(fakeToklessBinary), false)
+	serve := fakeToklessServeBytes(t, "1.0.20", false)
+	base := fakeReleaseServer(t, serve, false)
 	previous := ToklessReleaseBase
 	ToklessReleaseBase = base
 	t.Cleanup(func() { ToklessReleaseBase = previous })
@@ -62,9 +197,9 @@ func TestInstallLatestToklessVerifiesAndInstalls(t *testing.T) {
 	if err := InstallLatestTokless(home); err != nil {
 		t.Fatal(err)
 	}
-	dest := filepath.Join(home, ".local", "bin", "tokless")
+	dest := filepath.Join(home, ".local", "bin", "tokless"+exeSuffix)
 	got, err := os.ReadFile(dest)
-	if err != nil || string(got) != fakeToklessBinary {
+	if err != nil || string(got) != string(serve) {
 		t.Fatalf("installed binary: %v %q", err, got)
 	}
 	info, err := os.Stat(dest)
@@ -83,7 +218,7 @@ func TestInstallLatestToklessVerifiesAndInstalls(t *testing.T) {
 }
 
 func TestInstallLatestToklessRejectsBadChecksum(t *testing.T) {
-	base := fakeReleaseServer(t, []byte(fakeToklessBinary), true)
+	base := fakeReleaseServer(t, fakeToklessServeBytes(t, "1.0.20", false), true)
 	previous := ToklessReleaseBase
 	ToklessReleaseBase = base
 	t.Cleanup(func() { ToklessReleaseBase = previous })
@@ -94,7 +229,7 @@ func TestInstallLatestToklessRejectsBadChecksum(t *testing.T) {
 	if err == nil || !strings.Contains(err.Error(), "checksum mismatch") {
 		t.Fatalf("expected checksum failure: %v", err)
 	}
-	if _, statErr := os.Stat(filepath.Join(home, ".local", "bin", "tokless")); !os.IsNotExist(statErr) {
+	if _, statErr := os.Stat(filepath.Join(home, ".local", "bin", "tokless"+exeSuffix)); !os.IsNotExist(statErr) {
 		t.Fatalf("binary installed despite bad checksum: %v", statErr)
 	}
 }
@@ -144,10 +279,7 @@ func TestToklessVersionSatisfies(t *testing.T) {
 
 func TestToklessBelowMinimumVersionNeedsBootstrap(t *testing.T) {
 	home, bin := fakeTokless(t)
-	script := strings.Replace(fakeToklessBinary, "1.0.20", "${TOKLESS_VERSION:-1.0.20}", 1)
-	if err := os.WriteFile(filepath.Join(bin, "tokless"), []byte(script), 0o755); err != nil {
-		t.Fatal(err)
-	}
+	writeFakeTokless(t, bin, "1.0.20", true)
 	t.Setenv("TOKLESS_VERSION", "1.0.18")
 	p, err := PrepareTokless(home, []string{"codex"})
 	if err == nil || p.Ready || p.NeedsTokless == "" || !strings.Contains(p.NeedsTokless, "1.0.18") || !strings.Contains(err.Error(), "required version 1.0.19") {
@@ -162,20 +294,15 @@ func TestToklessBelowMinimumVersionNeedsBootstrap(t *testing.T) {
 
 func TestPrepareToklessPrefersBootstrappedOverOutdatedPath(t *testing.T) {
 	home, bin := fakeTokless(t)
-	script := strings.Replace(fakeToklessBinary, "1.0.20", "${TOKLESS_VERSION:-1.0.20}", 1)
-	if err := os.WriteFile(filepath.Join(bin, "tokless"), []byte(script), 0o755); err != nil {
-		t.Fatal(err)
-	}
+	writeFakeTokless(t, bin, "1.0.20", true)
 	homeBin := filepath.Join(home, ".local", "bin")
 	if err := os.MkdirAll(homeBin, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(homeBin, "tokless"), []byte(fakeToklessBinary), 0o755); err != nil {
-		t.Fatal(err)
-	}
+	writeFakeTokless(t, homeBin, "1.0.20", false)
 	t.Setenv("TOKLESS_VERSION", "1.0.18")
 	p, err := PrepareTokless(home, []string{"codex"})
-	if err != nil || p.NeedsTokless != "" || !strings.HasSuffix(p.Path, filepath.Join(".local", "bin", "tokless")) {
+	if err != nil || p.NeedsTokless != "" || !strings.HasSuffix(p.Path, filepath.Join(".local", "bin", "tokless"+exeSuffix)) {
 		t.Fatalf("expected bootstrapped binary to win over outdated PATH binary: %v %+v", err, p)
 	}
 }
@@ -197,7 +324,7 @@ func TestInstallLatestToklessRefusesSymlinkedBin(t *testing.T) {
 	if err := makeDirLink(outside, filepath.Join(home, ".local", "bin")); err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("AGENT_KIT_TOKLESS_RELEASE_BASE", fakeReleaseServer(t, []byte("#!/bin/sh\necho tokless 1.0.20\n"), false))
+	t.Setenv("AGENT_KIT_TOKLESS_RELEASE_BASE", fakeReleaseServer(t, fakeToklessServeBytes(t, "1.0.20", false), false))
 	err := InstallLatestTokless(home)
 	if err == nil || !strings.Contains(err.Error(), "symlink") {
 		t.Fatalf("expected symlinked bin refusal: %v", err)

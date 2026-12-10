@@ -15,6 +15,17 @@ func fakeTokless(t *testing.T) (home, bin string) {
 		t.Setenv(key, "")
 	}
 	t.Setenv("PATH", bin)
+	if testWindows {
+		home, bin = settlePath(home), settlePath(bin)
+		t.Setenv("PATH", bin)
+		if err := os.WriteFile(filepath.Join(bin, "tokless.exe"), fakeExeBytes(t, "tokless", "1.0.19", false, true), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(bin, "opencode.exe"), fakeExeBytes(t, "opencode", "", false, false), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		return home, bin
+	}
 	script := `#!/bin/sh
 case "$1" in
 --version) echo "1.0.19" ;;

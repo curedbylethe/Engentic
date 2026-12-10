@@ -145,6 +145,9 @@ func TestBackupConfidentialityUnderPermissiveUmaskAndModeRestore(t *testing.T) {
 }
 
 func TestPrivateDirectoryBackupAndRestoreUnderUmaskZero(t *testing.T) {
+	if testWindows {
+		t.Skip("backup refuses reparse points and umask is a no-op on Windows; POSIX covers this case")
+	}
 	root := t.TempDir()
 	target := filepath.Join(root, "skill")
 	if err := os.MkdirAll(filepath.Join(target, "nested"), 0o755); err != nil {
@@ -614,7 +617,7 @@ func TestMigrationRecoveryAndRetainedDirectoryAndENOTDIRFallback(t *testing.T) {
 		if data, _ := os.ReadFile(filepath.Join(claude, "SKILL.md")); string(data) != "claude orig" {
 			t.Fatalf("claude skill not recovered: %q", data)
 		}
-		if lt, _ := os.Readlink(codex); lt != foreign {
+		if lt, _ := os.Readlink(codex); !readlinkMatches(codex, foreign) {
 			t.Fatalf("concurrently modified codex link overwritten: %q", lt)
 		}
 	})
