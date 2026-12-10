@@ -12,6 +12,7 @@
 
 - Preserve Windows path volumes in workflow plan resolution and environment audits.
 - Remove owned Windows releases during uninstall when the manifest and store paths differ in case.
+- Fix a Windows crash when locking the review worktree registry.
 - Keep Windows drive paths intact during `agent-kit init` discovery and overlay apply.
 
 ## [0.4.1] - 2026-12-10
