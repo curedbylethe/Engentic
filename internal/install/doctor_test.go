@@ -61,6 +61,10 @@ func TestDoctorUpToDatePassesOnLFAndCRLF(t *testing.T) {
 				t.Fatalf("expected ok status, got %+v", doc)
 			}
 			for _, c := range doc.Checks {
+				if testWindows && c.Check == "hooks-posix-only" {
+					// WARN by design on Windows (doctor.go); status stays ok.
+					continue
+				}
 				if c.Severity != "PASS" {
 					t.Fatalf("unexpected non-PASS check on up-to-date %s install: %+v", tc.name, c)
 				}

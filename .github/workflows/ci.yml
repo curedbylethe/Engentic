@@ -98,6 +98,7 @@ jobs:
       # Windows-eligible suite. cmux and initproj likewise.
       - name: Vet and test Go on Windows
         run: |
+          $PSNativeCommandUseErrorActionPreference = $true
           go vet ./...
           go test -count=1 ./internal/fsx/ ./internal/session/ ./internal/guard/ ./internal/pycompat/ .
           go test -count=1 ./internal/install/

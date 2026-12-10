@@ -147,12 +147,12 @@ func TestInstallAndUpgradeSwapsOnlyCurrentAndNeverStoresExecutablePath(t *testin
 	assetsRoot := filepath.Join(home, ".agents", "agent-kit")
 	currentLink := filepath.Join(assetsRoot, "current")
 	curTarget1, err := os.Readlink(currentLink)
-	if err != nil || curTarget1 != filepath.Join("releases", res1.ReleaseID) {
+	if err != nil || !readlinkMatches(currentLink, filepath.Join("releases", res1.ReleaseID)) {
 		t.Fatalf("current symlink = %q (err=%v), want %q", curTarget1, err, filepath.Join("releases", res1.ReleaseID))
 	}
 	for _, asset := range SharedStoreAssets {
 		lt, err := os.Readlink(filepath.Join(assetsRoot, asset))
-		if err != nil || lt != filepath.Join("current", asset) {
+		if err != nil || !readlinkMatches(filepath.Join(assetsRoot, asset), filepath.Join("current", asset)) {
 			t.Fatalf("asset %s target = %q (err=%v), want %q", asset, lt, err, filepath.Join("current", asset))
 		}
 	}
@@ -160,7 +160,7 @@ func TestInstallAndUpgradeSwapsOnlyCurrentAndNeverStoresExecutablePath(t *testin
 		t.Fatal("standalone install must not create scripts link")
 	}
 	skillTarget, err := os.Readlink(filepath.Join(home, ".claude", "skills", "quick-task"))
-	if err != nil || skillTarget != filepath.Join(currentLink, "skills", "quick-task") {
+	if err != nil || !readlinkMatches(filepath.Join(home, ".claude", "skills", "quick-task"), filepath.Join(currentLink, "skills", "quick-task")) {
 		t.Fatalf("skill link = %q (err=%v)", skillTarget, err)
 	}
 
@@ -214,7 +214,7 @@ func TestInstallAndUpgradeSwapsOnlyCurrentAndNeverStoresExecutablePath(t *testin
 		t.Fatalf("expected 1 updated symlink (current) and 0 created, got %+v", res2)
 	}
 	curTarget2, _ := os.Readlink(currentLink)
-	if curTarget2 != filepath.Join("releases", res2.ReleaseID) {
+	if !readlinkMatches(currentLink, filepath.Join("releases", res2.ReleaseID)) {
 		t.Fatalf("current after upgrade = %q, want %q", curTarget2, filepath.Join("releases", res2.ReleaseID))
 	}
 
@@ -311,10 +311,10 @@ func TestMigratePythonV1InstallRemovesScriptsAndVerifiedLauncherAndRollsBack(t *
 		t.Fatalf("migrating v1 install failed: %v", err)
 	}
 	// Owned links converted to store targets; scripts and verified bin link removed.
-	if lt, _ := os.Readlink(skillLink); lt != filepath.Join(assetsRoot, "current", "skills", "quick-task") {
+	if lt, _ := os.Readlink(skillLink); !readlinkMatches(skillLink, filepath.Join(assetsRoot, "current", "skills", "quick-task")) {
 		t.Fatalf("skill link after migration = %q", lt)
 	}
-	if lt, _ := os.Readlink(filepath.Join(assetsRoot, "contracts")); lt != filepath.Join("current", "contracts") {
+	if lt, _ := os.Readlink(filepath.Join(assetsRoot, "contracts")); !readlinkMatches(filepath.Join(assetsRoot, "contracts"), filepath.Join("current", "contracts")) {
 		t.Fatalf("contracts link after migration = %q", lt)
 	}
 	if pathExistsNoFollow(filepath.Join(assetsRoot, "scripts")) {
@@ -345,13 +345,13 @@ func TestMigratePythonV1InstallRemovesScriptsAndVerifiedLauncherAndRollsBack(t *
 	if _, err := Rollback(backups, *applied.Timestamp, false, false); err != nil {
 		t.Fatalf("rollback of v1 migration failed: %v", err)
 	}
-	if lt, err := os.Readlink(binLink); err != nil || lt != binTarget {
+	if lt, err := os.Readlink(binLink); err != nil || !readlinkMatches(binLink, binTarget) {
 		t.Fatalf("launcher link after rollback = %q (err=%v), want %q", lt, err, binTarget)
 	}
-	if lt, err := os.Readlink(filepath.Join(assetsRoot, "scripts")); err != nil || lt != filepath.Join(checkout, "scripts") {
+	if lt, err := os.Readlink(filepath.Join(assetsRoot, "scripts")); err != nil || !readlinkMatches(filepath.Join(assetsRoot, "scripts"), filepath.Join(checkout, "scripts")) {
 		t.Fatalf("scripts link after rollback = %q (err=%v)", lt, err)
 	}
-	if lt, err := os.Readlink(skillLink); err != nil || lt != filepath.Join(checkout, "skills", "quick-task") {
+	if lt, err := os.Readlink(skillLink); err != nil || !readlinkMatches(skillLink, filepath.Join(checkout, "skills", "quick-task")) {
 		t.Fatalf("skill link after rollback = %q (err=%v)", lt, err)
 	}
 	if pathExistsNoFollow(filepath.Join(assetsRoot, "current")) {
@@ -402,10 +402,10 @@ func TestLauncherLinkPreservedWhenDriftedUnownedOrReplaced(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if lt, err := os.Readlink(binLink); err != nil || lt != actualTarget {
+		if lt, err := os.Readlink(binLink); err != nil || !readlinkMatches(binLink, actualTarget) {
 			t.Fatalf("drifted launcher must be left untouched, got %q (err=%v)", lt, err)
 		}
-		if len(res.DriftedManagedLinks) != 1 || res.DriftedManagedLinks[0].Path != binLink {
+		if len(res.DriftedManagedLinks) != 1 || !samePath(res.DriftedManagedLinks[0].Path, binLink) {
 			t.Fatalf("expected drifted launcher reported, got %+v", res.DriftedManagedLinks)
 		}
 	})
@@ -437,10 +437,10 @@ func TestLauncherLinkPreservedWhenDriftedUnownedOrReplaced(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if lt, err := os.Readlink(binLink); err != nil || lt != "/custom/agent-kit" {
+		if lt, err := os.Readlink(binLink); err != nil || !readlinkMatches(binLink, "/custom/agent-kit") {
 			t.Fatalf("launcher without recorded target must be left untouched, got %q (err=%v)", lt, err)
 		}
-		if len(res.DriftedManagedLinks) != 1 || res.DriftedManagedLinks[0].Path != binLink {
+		if len(res.DriftedManagedLinks) != 1 || !samePath(res.DriftedManagedLinks[0].Path, binLink) {
 			t.Fatalf("expected launcher reported in drifted_managed_links, got %+v", res.DriftedManagedLinks)
 		}
 	})
@@ -476,7 +476,7 @@ func TestLauncherLinkPreservedWhenDriftedUnownedOrReplaced(t *testing.T) {
 		if data, err := os.ReadFile(binLink); err != nil || string(data) != "#!/bin/sh\necho user\n" {
 			t.Fatalf("regular file at bin path must be left untouched, got %q (err=%v)", string(data), err)
 		}
-		if len(res.DriftedManagedLinks) != 1 || res.DriftedManagedLinks[0].Path != binLink {
+		if len(res.DriftedManagedLinks) != 1 || !samePath(res.DriftedManagedLinks[0].Path, binLink) {
 			t.Fatalf("expected regular file reported in drifted_managed_links, got %+v", res.DriftedManagedLinks)
 		}
 	})
@@ -498,10 +498,10 @@ func TestLauncherLinkPreservedWhenDriftedUnownedOrReplaced(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if lt, err := os.Readlink(binLink); err != nil || lt != "/user/bin/agent-kit" {
+		if lt, err := os.Readlink(binLink); err != nil || !readlinkMatches(binLink, "/user/bin/agent-kit") {
 			t.Fatalf("unowned launcher must be left untouched, got %q (err=%v)", lt, err)
 		}
-		if len(res.PreexistingUnmanagedLinks) != 1 || res.PreexistingUnmanagedLinks[0] != binLink {
+		if len(res.PreexistingUnmanagedLinks) != 1 || !samePath(res.PreexistingUnmanagedLinks[0], binLink) {
 			t.Fatalf("expected unowned launcher reported in preexisting_unmanaged_links, got %+v", res.PreexistingUnmanagedLinks)
 		}
 	})
@@ -645,10 +645,10 @@ func TestPruneManagedBrokenPreservesBrokenDriftedLauncherLink(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if lt, err := os.Readlink(binLink); err != nil || lt != customMissing {
+	if lt, err := os.Readlink(binLink); err != nil || !readlinkMatches(binLink, customMissing) {
 		t.Fatalf("--prune-managed-broken must not delete broken drifted launcher link: got %q (err=%v)", lt, err)
 	}
-	if len(res.DriftedManagedLinks) != 1 || res.DriftedManagedLinks[0].Path != binLink {
+	if len(res.DriftedManagedLinks) != 1 || !samePath(res.DriftedManagedLinks[0].Path, binLink) {
 		t.Fatalf("expected drifted broken launcher reported, got %+v", res.DriftedManagedLinks)
 	}
 }

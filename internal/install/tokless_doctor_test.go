@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"sort"
 	"strings"
 	"testing"
 )
@@ -158,8 +159,21 @@ func TestToklessDoctorReadOnlyAndSelectedPhase(t *testing.T) {
 			t.Fatalf("wrong evidence: %+v", c)
 		}
 	}
-	if !reflect.DeepEqual(before, snapshot()) {
-		t.Fatal("doctor changed file contents, mtimes or paths")
+	after := snapshot()
+	if !reflect.DeepEqual(before, after) {
+		var diff []string
+		for path, want := range before {
+			if got, ok := after[path]; !ok || got != want {
+				diff = append(diff, path)
+			}
+		}
+		for path := range after {
+			if _, ok := before[path]; !ok {
+				diff = append(diff, path)
+			}
+		}
+		sort.Strings(diff)
+		t.Fatalf("doctor changed file contents, mtimes or paths: %v", diff)
 	}
 	if err := os.Remove(config); err != nil {
 		t.Fatal(err)

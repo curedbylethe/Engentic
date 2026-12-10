@@ -154,6 +154,9 @@ func TestResolveSourceBranch(t *testing.T) {
 
 func TestSelectReviewWorktreePath(t *testing.T) {
 	repo, sha := cmuxTestRepo(t)
+	if settled, err := filepath.EvalSymlinks(repo); err == nil {
+		repo = settled
+	}
 	if _, err := SelectReviewWorktreePath(repo, sha, ""); err == nil ||
 		!strings.Contains(err.Error(), "not git-ignored") {
 		t.Fatalf("default root without ignore err = %v, want git-ignored error", err)

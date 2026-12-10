@@ -26,3 +26,15 @@ func makeFileLink(target, link string) error { return os.Symlink(target, link) }
 func modeMatches(got os.FileMode, want uint32) bool {
 	return unixModeFromFS(got) == want
 }
+
+const testWindows = false
+
+const exeSuffix = ""
+
+func settlePath(p string) string { return p }
+
+// readlinkMatches reports whether link's stored target equals want.
+func readlinkMatches(link, want string) bool {
+	got, err := os.Readlink(link)
+	return err == nil && got == want
+}
