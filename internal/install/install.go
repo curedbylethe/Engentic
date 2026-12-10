@@ -79,16 +79,17 @@ func desiredStoreSymlinks(home string, harnesses []string, bundle AssetBundle, r
 	currentLink := filepath.Join(assetsRoot, "current")
 	desired = append(desired, SymlinkSpec{
 		Path:       currentLink,
-		LinkTarget: filepath.Join("releases", releaseID),
+		LinkTarget: desiredLinkTarget(currentLink, filepath.Join("releases", releaseID)),
 		Harness:    "shared",
 		Kind:       "release",
 	})
 
 	for _, name := range SharedStoreAssets {
 		if _, err := fs.Stat(bundle.FS, name); err == nil {
+			assetLink := filepath.Join(assetsRoot, name)
 			desired = append(desired, SymlinkSpec{
-				Path:       filepath.Join(assetsRoot, name),
-				LinkTarget: filepath.Join("current", name),
+				Path:       assetLink,
+				LinkTarget: desiredLinkTarget(assetLink, filepath.Join("current", name)),
 				Harness:    "shared",
 				Kind:       "asset",
 			})
@@ -107,7 +108,7 @@ func desiredStoreSymlinks(home string, harnesses []string, bundle AssetBundle, r
 			seen[linkPath] = true
 			desired = append(desired, SymlinkSpec{
 				Path:       linkPath,
-				LinkTarget: filepath.Join(currentLink, "skills", name),
+				LinkTarget: desiredLinkTarget(linkPath, filepath.Join(currentLink, "skills", name)),
 				Harness:    harness,
 				Kind:       "skill",
 			})
@@ -137,7 +138,7 @@ func scanBrokenSymlinks(home string, harnesses []string, ownership *OwnershipMan
 	slices.Sort(ownedPaths)
 
 	for _, rawPath := range ownedPaths {
-		meta := ownership.ManagedSymlinks[rawPath]
+		meta, _ := ownership.symlinkMeta(rawPath)
 		if _, isHarness := HarnessRuleRelpaths[meta.Harness]; isHarness && !slices.Contains(harnesses, meta.Harness) {
 			continue
 		}
@@ -153,7 +154,7 @@ func scanBrokenSymlinks(home string, harnesses []string, ownership *OwnershipMan
 			if err != nil {
 				continue
 			}
-			if meta.LinkTarget != nil && lt != *meta.LinkTarget {
+			if meta.LinkTarget != nil && !linkMatchesAt(p, lt, *meta.LinkTarget) {
 				continue
 			}
 			managed = append(managed, BrokenSymlink{
@@ -195,7 +196,7 @@ func scanBrokenSymlinks(home string, harnesses []string, ownership *OwnershipMan
 					LinkTarget: lt,
 					Harness:    harness,
 				}
-				if _, isOwned := ownership.ManagedSymlinks[key]; isOwned {
+				if _, isOwned := ownership.symlinkMeta(key); isOwned {
 					managed = append(managed, rec)
 				} else {
 					foreign = append(foreign, rec)
@@ -485,8 +486,8 @@ func planInstallInternal(opts PlanOptions, allowNewer bool) (*InstallPlan, error
 			if err != nil {
 				return nil, err
 			}
-			_, owned := ownership.ManagedSymlinks[p]
-			if cur == target {
+			_, owned := ownership.symlinkMeta(p)
+			if linkMatchesAt(p, cur, target) {
 				alreadyLinked++
 			} else if owned {
 				spec := item
@@ -539,7 +540,7 @@ func planInstallInternal(opts PlanOptions, allowNewer bool) (*InstallPlan, error
 	binOwned := false
 
 	for _, rawPath := range ownedKeys {
-		meta := ownership.ManagedSymlinks[rawPath]
+		meta, _ := ownership.symlinkMeta(rawPath)
 		cleanPath := filepath.Clean(rawPath)
 		if cleanPath == binLinkPath || meta.Kind == "bin" {
 			binOwned = true
@@ -558,7 +559,7 @@ func planInstallInternal(opts PlanOptions, allowNewer bool) (*InstallPlan, error
 				if err != nil {
 					continue
 				}
-				if meta.LinkTarget != nil && actualTarget == *meta.LinkTarget {
+				if meta.LinkTarget != nil && linkMatchesAt(cleanPath, actualTarget, *meta.LinkTarget) {
 					removeBroken = append(removeBroken, BrokenSymlink{
 						Path:       cleanPath,
 						LinkTarget: actualTarget,
@@ -598,7 +599,7 @@ func planInstallInternal(opts PlanOptions, allowNewer bool) (*InstallPlan, error
 				if err != nil {
 					continue
 				}
-				if meta.LinkTarget == nil || actualTarget == *meta.LinkTarget {
+				if meta.LinkTarget == nil || linkMatchesAt(cleanPath, actualTarget, *meta.LinkTarget) {
 					removeBroken = append(removeBroken, BrokenSymlink{
 						Path:       cleanPath,
 						LinkTarget: actualTarget,
@@ -634,7 +635,7 @@ func planInstallInternal(opts PlanOptions, allowNewer bool) (*InstallPlan, error
 				if err != nil {
 					continue
 				}
-				if meta.LinkTarget == nil || actualTarget == *meta.LinkTarget {
+				if meta.LinkTarget == nil || linkMatchesAt(cleanPath, actualTarget, *meta.LinkTarget) {
 					removeBroken = append(removeBroken, BrokenSymlink{
 						Path:       cleanPath,
 						LinkTarget: actualTarget,
@@ -721,9 +722,9 @@ func planMigrateInternal(opts PlanOptions, allowNewer bool) (*InstallPlan, error
 	}
 
 	for _, item := range desiredList {
-		_, owned := ownership.ManagedSymlinks[item.Path]
+		_, owned := ownership.symlinkMeta(item.Path)
 		if item.Kind == "skill" && !owned && isSymlink(item.Path) {
-			if lt, err := os.Readlink(item.Path); err == nil && lt == item.LinkTarget {
+			if lt, err := os.Readlink(item.Path); err == nil && linkMatchesAt(item.Path, lt, item.LinkTarget) {
 				plan.Collisions = append(plan.Collisions, Collision{
 					Path:   item.Path,
 					Reason: "existing non-owned symlink",
@@ -761,7 +762,7 @@ func planMigrateInternal(opts PlanOptions, allowNewer bool) (*InstallPlan, error
 			} else {
 				state["mode"] = int(unixModeFromFS(info.Mode()))
 				switch {
-				case info.Mode()&os.ModeSymlink != 0:
+				case isLinkInfo(info):
 					link, err := os.Readlink(p)
 					if err != nil {
 						result.Reason = err.Error()
@@ -774,8 +775,8 @@ func planMigrateInternal(opts PlanOptions, allowNewer bool) (*InstallPlan, error
 							result.Type = "relative-symlink"
 						}
 						result.Action = "replace"
-						if resolved, err1 := filepath.EvalSymlinks(p); err1 == nil {
-							if srcResolved, err2 := filepath.EvalSymlinks(item.LinkTarget); err2 == nil && resolved == srcResolved {
+						if resolved, err1 := resolveOwnedLink(p); err1 == nil {
+							if srcResolved, err2 := filepath.EvalSymlinks(item.LinkTarget); err2 == nil && samePath(resolved, srcResolved) {
 								result.Equivalence = "equivalent"
 							} else if isRealDir(resolved) {
 								if before, errA := migrationSnapshot(resolved); errA == nil {
@@ -1127,7 +1128,7 @@ func applyInstall(opts ApplyOptions, preflightOnly bool) (*ApplyResult, error) {
 	}
 	var missingOwnershipLinks []SymlinkSpec
 	for _, item := range desired {
-		if _, owned := ownership.ManagedSymlinks[item.Path]; !owned && !unmanagedSet[item.Path] {
+		if _, owned := ownership.symlinkMeta(item.Path); !owned && !unmanagedSet[item.Path] {
 			missingOwnershipLinks = append(missingOwnershipLinks, item)
 		}
 	}
@@ -1156,7 +1157,7 @@ func applyInstall(opts ApplyOptions, preflightOnly bool) (*ApplyResult, error) {
 	slices.Sort(staleOwnershipKeys)
 
 	releaseMissing := !pathExistsNoFollow(releaseDir)
-	_, hasRel := ownership.ManagedReleases[releaseDir]
+	_, hasRel := ownership.releaseMeta(releaseDir)
 	needsManifestUpdate := manifestVersionInt(ownership.Version) != OwnershipSchemaVersion ||
 		ownership.RepoRoot != "" ||
 		ownership.ReleaseID != plan.ReleaseID ||
@@ -1201,7 +1202,7 @@ func applyInstall(opts ApplyOptions, preflightOnly bool) (*ApplyResult, error) {
 	}
 	for _, sym := range plan.UpdateSymlinks {
 		lt, err := os.Readlink(sym.Path)
-		if err != nil || lt != sym.PreviousTarget {
+		if err != nil || !linkMatchesAt(sym.Path, lt, sym.PreviousTarget) {
 			return nil, fmt.Errorf("Symlink target changed between planning and mutation: %s", sym.Path)
 		}
 	}
@@ -1213,7 +1214,7 @@ func applyInstall(opts ApplyOptions, preflightOnly bool) (*ApplyResult, error) {
 	for _, sym := range plan.RemoveBrokenSymlinks {
 		if sym.Obsolete == "true" {
 			lt, err := os.Readlink(sym.Path)
-			if err != nil || lt != sym.LinkTarget {
+			if err != nil || !linkMatchesAt(sym.Path, lt, sym.LinkTarget) {
 				return nil, fmt.Errorf("Symlink target changed between planning and mutation: %s", sym.Path)
 			}
 		}
@@ -1395,7 +1396,7 @@ func applyInstall(opts ApplyOptions, preflightOnly bool) (*ApplyResult, error) {
 		} else {
 			before := migrationLinkStates[item.Path]
 			lt, err := os.Readlink(item.Path)
-			if err != nil || lt != before {
+			if err != nil || !linkMatchesAt(item.Path, lt, before) {
 				return nil, fmt.Errorf("Migration target changed before backup: %s", item.Path)
 			}
 			after := desiredItem.LinkTarget
@@ -1466,7 +1467,7 @@ func applyInstall(opts ApplyOptions, preflightOnly bool) (*ApplyResult, error) {
 				return err
 			}
 			ltCopy := ref.sym.LinkTarget
-			ownership.ManagedSymlinks[ref.sym.Path] = ManagedSymlinkMeta{
+			ownership.ManagedSymlinks[canonicalOwnershipKey(ref.sym.Path)] = ManagedSymlinkMeta{
 				Harness:    ref.sym.Harness,
 				Kind:       ref.sym.Kind,
 				LinkTarget: &ltCopy,
@@ -1493,7 +1494,7 @@ func applyInstall(opts ApplyOptions, preflightOnly bool) (*ApplyResult, error) {
 			} else {
 				rec := &manifest.Symlinks[mref.symIdx]
 				lt, err := os.Readlink(p)
-				if err != nil || rec.BeforeTarget == nil || lt != *rec.BeforeTarget {
+				if err != nil || rec.BeforeTarget == nil || !linkMatchesAt(p, lt, *rec.BeforeTarget) {
 					return fmt.Errorf("Migration target changed before replacement: %s", p)
 				}
 				if err := atomicSymlinkReplace(p, mref.desired.LinkTarget); err != nil {
@@ -1505,7 +1506,7 @@ func applyInstall(opts ApplyOptions, preflightOnly bool) (*ApplyResult, error) {
 				return err
 			}
 			ltCopy := mref.desired.LinkTarget
-			ownership.ManagedSymlinks[p] = ManagedSymlinkMeta{
+			ownership.ManagedSymlinks[canonicalOwnershipKey(p)] = ManagedSymlinkMeta{
 				Harness:    mref.desired.Harness,
 				Kind:       "skill",
 				LinkTarget: &ltCopy,
@@ -1541,10 +1542,10 @@ func applyInstall(opts ApplyOptions, preflightOnly bool) (*ApplyResult, error) {
 			}
 
 			createdByUs := !item.existed
-			if prev, exists := ownership.ManagedFiles[item.target]; exists {
+			if prev, exists := ownership.fileMeta(item.target); exists {
 				createdByUs = prev.CreatedByAgentKit
 			}
-			ownership.ManagedFiles[item.target] = ManagedFileMeta{
+			ownership.ManagedFiles[canonicalOwnershipKey(item.target)] = ManagedFileMeta{
 				Harness:           item.harness,
 				CreatedByAgentKit: createdByUs,
 				BlockSHA256:       blockSHA,
@@ -1556,7 +1557,7 @@ func applyInstall(opts ApplyOptions, preflightOnly bool) (*ApplyResult, error) {
 		for _, ref := range updateRefs {
 			srec := &manifest.Symlinks[ref.idx]
 			lt, err := os.Readlink(ref.sym.Path)
-			if err != nil || lt != ref.sym.PreviousTarget {
+			if err != nil || !linkMatchesAt(ref.sym.Path, lt, ref.sym.PreviousTarget) {
 				return fmt.Errorf("Symlink target changed before update: %s", ref.sym.Path)
 			}
 			if err := atomicSymlinkReplace(ref.sym.Path, ref.sym.LinkTarget); err != nil {
@@ -1567,7 +1568,7 @@ func applyInstall(opts ApplyOptions, preflightOnly bool) (*ApplyResult, error) {
 				return err
 			}
 			ltCopy := ref.sym.LinkTarget
-			ownership.ManagedSymlinks[ref.sym.Path] = ManagedSymlinkMeta{
+			ownership.ManagedSymlinks[canonicalOwnershipKey(ref.sym.Path)] = ManagedSymlinkMeta{
 				Harness:    ref.sym.Harness,
 				Kind:       ref.sym.Kind,
 				LinkTarget: &ltCopy,
@@ -1592,7 +1593,7 @@ func applyInstall(opts ApplyOptions, preflightOnly bool) (*ApplyResult, error) {
 				return err
 			}
 			ltCopy := ref.sym.LinkTarget
-			ownership.ManagedSymlinks[ref.sym.Path] = ManagedSymlinkMeta{
+			ownership.ManagedSymlinks[canonicalOwnershipKey(ref.sym.Path)] = ManagedSymlinkMeta{
 				Harness:    ref.sym.Harness,
 				Kind:       ref.sym.Kind,
 				LinkTarget: &ltCopy,
@@ -1606,7 +1607,7 @@ func applyInstall(opts ApplyOptions, preflightOnly bool) (*ApplyResult, error) {
 			p := ref.sym.Path
 			if isSymlink(p) && (!pathExistsFollow(p) || ref.sym.Obsolete == "true") {
 				lt, err := os.Readlink(p)
-				if err != nil || lt != ref.sym.LinkTarget {
+				if err != nil || !linkMatchesAt(p, lt, ref.sym.LinkTarget) {
 					return fmt.Errorf("Symlink target changed before removal: %s", p)
 				}
 				if err := os.Remove(p); err != nil {
@@ -1615,21 +1616,21 @@ func applyInstall(opts ApplyOptions, preflightOnly bool) (*ApplyResult, error) {
 				removedBroken++
 			}
 			srec.Applied = true
-			delete(ownership.ManagedSymlinks, p)
+			delete(ownership.ManagedSymlinks, canonicalOwnershipKey(p))
 			if err := writeBackupManifest(manifestPath, manifest); err != nil {
 				return err
 			}
 		}
 
 		for _, staleKey := range staleOwnershipKeys {
-			delete(ownership.ManagedSymlinks, staleKey)
+			delete(ownership.ManagedSymlinks, canonicalOwnershipKey(staleKey))
 		}
 
 		for _, item := range missingOwnershipLinks {
 			if isSymlink(item.Path) {
-				if lt, err := os.Readlink(item.Path); err == nil && lt == item.LinkTarget {
+				if lt, err := os.Readlink(item.Path); err == nil && linkMatchesAt(item.Path, lt, item.LinkTarget) {
 					ltCopy := item.LinkTarget
-					ownership.ManagedSymlinks[item.Path] = ManagedSymlinkMeta{
+					ownership.ManagedSymlinks[canonicalOwnershipKey(item.Path)] = ManagedSymlinkMeta{
 						Harness:    item.Harness,
 						Kind:       item.Kind,
 						LinkTarget: &ltCopy,
@@ -1646,7 +1647,7 @@ func applyInstall(opts ApplyOptions, preflightOnly bool) (*ApplyResult, error) {
 		if ownership.ManagedReleases == nil {
 			ownership.ManagedReleases = map[string]ManagedReleaseMeta{}
 		}
-		ownership.ManagedReleases[releaseDir] = ManagedReleaseMeta{
+		ownership.ManagedReleases[canonicalOwnershipKey(releaseDir)] = ManagedReleaseMeta{
 			Version:    plan.ReleaseVersion,
 			TreeSHA256: plan.ReleaseDigest,
 		}
@@ -1798,7 +1799,7 @@ func planUninstallInternal(home string, only []string, ownershipPath string, ful
 	}
 	slices.Sort(mfKeys)
 	for _, rawPath := range mfKeys {
-		meta := ownership.ManagedFiles[rawPath]
+		meta, _ := ownership.fileMeta(rawPath)
 		if meta.Harness != "" && !slices.Contains(harnesses, meta.Harness) {
 			continue
 		}
@@ -1857,7 +1858,7 @@ func planUninstallInternal(home string, only []string, ownershipPath string, ful
 		if !hadBlock {
 			continue
 		}
-		meta := ownership.ManagedFiles[t]
+		meta, _ := ownership.fileMeta(t)
 		deleteFile := meta.CreatedByAgentKit && pyTrimSpace(remaining) == ""
 		action := "strip_block"
 		var afterSHA *string
@@ -1894,7 +1895,7 @@ func planUninstallInternal(home string, only []string, ownershipPath string, ful
 	}
 	slices.Sort(msKeys)
 	for _, rawPath := range msKeys {
-		meta := ownership.ManagedSymlinks[rawPath]
+		meta, _ := ownership.symlinkMeta(rawPath)
 		if meta.Harness == "shared" && !includeShared {
 			continue
 		}
@@ -1928,7 +1929,7 @@ func planUninstallInternal(home string, only []string, ownershipPath string, ful
 		if err != nil {
 			return nil, err
 		}
-		if meta.LinkTarget != nil && actualTarget != *meta.LinkTarget {
+		if meta.LinkTarget != nil && !linkMatchesAt(rawPath, actualTarget, *meta.LinkTarget) {
 			skippedSymlinks = append(skippedSymlinks, SkippedSymlink{
 				Path:   rawPath,
 				Reason: fmt.Sprintf("symlink target changed ('%s' != '%s')", actualTarget, *meta.LinkTarget),
@@ -2190,7 +2191,7 @@ func ApplyUninstall(home, backupRoot string, only []string, ownershipPath string
 			updatedFiles++
 		}
 		rec.Applied = true
-		delete(ownership.ManagedFiles, rec.Target)
+		delete(ownership.ManagedFiles, canonicalOwnershipKey(rec.Target))
 		if err := writeBackupManifest(manifestPath, manifest); err != nil {
 			return nil, err
 		}
@@ -2200,14 +2201,14 @@ func ApplyUninstall(home, backupRoot string, only []string, ownershipPath string
 	for i := range manifest.Symlinks {
 		sym := &manifest.Symlinks[i]
 		if isSymlink(sym.Path) && sym.BeforeTarget != nil {
-			if lt, err := os.Readlink(sym.Path); err == nil && lt == *sym.BeforeTarget {
+			if lt, err := os.Readlink(sym.Path); err == nil && linkMatchesAt(sym.Path, lt, *sym.BeforeTarget) {
 				if err := os.Remove(sym.Path); err != nil {
 					return nil, err
 				}
 			}
 		}
 		sym.Applied = true
-		delete(ownership.ManagedSymlinks, sym.Path)
+		delete(ownership.ManagedSymlinks, canonicalOwnershipKey(sym.Path))
 		if err := writeBackupManifest(manifestPath, manifest); err != nil {
 			return nil, err
 		}
@@ -2217,7 +2218,7 @@ func ApplyUninstall(home, backupRoot string, only []string, ownershipPath string
 	}
 
 	for _, stale := range plan.PruneStaleSymlinks {
-		delete(ownership.ManagedSymlinks, stale.Path)
+		delete(ownership.ManagedSymlinks, canonicalOwnershipKey(stale.Path))
 	}
 
 	removedReleases := 0
@@ -2239,10 +2240,10 @@ func ApplyUninstall(home, backupRoot string, only []string, ownershipPath string
 			}
 			removedReleases++
 		}
-		delete(ownership.ManagedReleases, relDir)
+		delete(ownership.ManagedReleases, canonicalOwnershipKey(relDir))
 	}
 	for _, staleRel := range plan.PruneStaleReleases {
-		delete(ownership.ManagedReleases, staleRel)
+		delete(ownership.ManagedReleases, canonicalOwnershipKey(staleRel))
 	}
 	if plan.IncludeShared {
 		if len(ownership.ManagedReleases) == 0 {
@@ -2484,7 +2485,7 @@ func Rollback(backupRoot, timestamp string, force, recoverMode bool) (*RollbackR
 				}
 			case "symlink":
 				lt, err := os.Readlink(p)
-				if err != nil || lt != item.LinkTarget {
+				if err != nil || !linkMatchesAt(item.Path, lt, item.LinkTarget) {
 					return nil, fmt.Errorf("Invalid backup symlink: %s", p)
 				}
 			default:
@@ -2495,7 +2496,7 @@ func Rollback(backupRoot, timestamp string, force, recoverMode bool) (*RollbackR
 			continue
 		}
 		if isSymlink(rec.Target) && rec.AfterTarget != "" {
-			if lt, err := os.Readlink(rec.Target); err == nil && lt == rec.AfterTarget {
+			if lt, err := os.Readlink(rec.Target); err == nil && linkMatchesAt(rec.Target, lt, rec.AfterTarget) {
 				dirsToRestore = append(dirsToRestore, rec)
 				continue
 			}
@@ -2607,7 +2608,7 @@ func Rollback(backupRoot, timestamp string, force, recoverMode bool) (*RollbackR
 			if absent {
 				continue
 			}
-			if isSym && curTarget == *sym.AfterTarget {
+			if isSym && linkMatchesAt(p, curTarget, *sym.AfterTarget) {
 				symlinkActions = append(symlinkActions, symAction{rec: sym, action: "remove"})
 				continue
 			}
@@ -2621,7 +2622,7 @@ func Rollback(backupRoot, timestamp string, force, recoverMode bool) (*RollbackR
 			}
 			return nil, fmt.Errorf("Refusing rollback: %s was modified after %s (pass --force to overwrite)", p, opLabel)
 		case sym.BeforeTarget != nil && sym.AfterTarget == nil:
-			if isSym && curTarget == *sym.BeforeTarget {
+			if isSym && linkMatchesAt(p, curTarget, *sym.BeforeTarget) {
 				continue
 			}
 			if absent {
@@ -2638,10 +2639,10 @@ func Rollback(backupRoot, timestamp string, force, recoverMode bool) (*RollbackR
 			}
 			return nil, fmt.Errorf("Refusing rollback: %s was replaced after %s (pass --force to overwrite)", p, opLabel)
 		default:
-			if isSym && curTarget == *sym.BeforeTarget {
+			if isSym && linkMatchesAt(p, curTarget, *sym.BeforeTarget) {
 				continue
 			}
-			if isSym && curTarget == *sym.AfterTarget {
+			if isSym && linkMatchesAt(p, curTarget, *sym.AfterTarget) {
 				symlinkActions = append(symlinkActions, symAction{rec: sym, action: "restore"})
 				continue
 			}

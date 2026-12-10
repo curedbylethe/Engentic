@@ -150,7 +150,7 @@ func RunDoctorWithOptions(opts DoctorOptions) (*DoctorReport, error) {
 			Detail:   fmt.Sprintf("Materialized release link missing: %s. Re-run 'agent-kit install --apply'.", currentLink),
 		})
 	} else {
-		resolvedDir, resolveErr := filepath.EvalSymlinks(currentLink)
+		resolvedDir, resolveErr := resolveOwnedLink(currentLink)
 		if resolveErr != nil || !isRealDir(resolvedDir) {
 			checks = append(checks, DoctorCheck{
 				Severity: "FAIL",
@@ -201,7 +201,7 @@ func RunDoctorWithOptions(opts DoctorOptions) (*DoctorReport, error) {
 	slices.Sort(mfKeys)
 	checkedManagedFiles := 0
 	for _, rawPath := range mfKeys {
-		meta := ownership.ManagedFiles[rawPath]
+		meta, _ := ownership.fileMeta(rawPath)
 		if meta.Harness != "" && !slices.Contains(harnesses, meta.Harness) {
 			continue
 		}
@@ -289,7 +289,7 @@ func RunDoctorWithOptions(opts DoctorOptions) (*DoctorReport, error) {
 	ownedSkillsByHarness := map[string]map[string]bool{}
 
 	for _, rawPath := range msKeys {
-		meta := ownership.ManagedSymlinks[rawPath]
+		meta, _ := ownership.symlinkMeta(rawPath)
 		if _, isHarness := HarnessRuleRelpaths[meta.Harness]; isHarness && !slices.Contains(harnesses, meta.Harness) {
 			continue
 		}
@@ -326,7 +326,7 @@ func RunDoctorWithOptions(opts DoctorOptions) (*DoctorReport, error) {
 			brokenManaged++
 			continue
 		}
-		if meta.LinkTarget != nil && actualTarget != *meta.LinkTarget {
+		if meta.LinkTarget != nil && !linkMatchesAt(rawPath, actualTarget, *meta.LinkTarget) {
 			checks = append(checks, DoctorCheck{
 				Severity: "FAIL",
 				Check:    "managed-symlink-drift",
