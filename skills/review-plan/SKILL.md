@@ -1,10 +1,9 @@
 ---
 name: review-plan
 description: >
-  Audit the implementation of a plan on the current branch: correctness,
+  Audit the implementation of a plan or fast-lane scope note: correctness,
   safety, scale, tests, leftover code, and every acceptance criterion with
-  evidence. Writes REVIEW-<head-sha>.md beside the plan files in
-  <plan-root>/<name>-<root12>/issue-<N>/ (or matching legacy plan), then
+  evidence. Writes a revision-specific report beside the plan or note, then
   posts a standalone review comment if the branch has an open pull request.
   Takes an optional issue reference (#123 or
   legacy CUR-42) and pull request; infers both from the branch. Reads code;
@@ -21,7 +20,7 @@ allowed-tools:
 
 # Review a Plan's Implementation
 
-Review in a session separate from the implementer. Write `REVIEW-<head-sha>.md` in the plan directory and post one comment if a pull request is open.
+Review in a session separate from the implementer. Write the per-head report beside the plan files or fast-lane note and post one comment if a pull request is open.
 
 The shared contract is `WORKFLOW.md` (plan-root resolution, issue references, plan keys, the forge adapter, the overlay, passing-check blind spots, upstream hygiene, markers, outward actions) and `PLAN-FORMAT.md` (resolved from `agent-kit/contracts/` or `<plan-root>/`). Follow them; do not restate them.
 
@@ -44,30 +43,33 @@ The verification surface this review judges against is whatever the repository d
 - the boundary or layering check, if any;
 - what the repository places outside the gate (budget measurement, benchmarks, self-hosted or manual workflows). Those are not per-commit gates, and their absence from a pull request is not a finding. A check that skips or exits zero for lack of a baseline is a recording, not evidence.
 
-## Step 1 — Resolve the plan
+## Step 1 — Resolve the review target
 
-- Reference given → resolve the canonical namespaced plan directory (or matching legacy flat plan) via `WORKFLOW.md` section 3 (`agent-kit validate resolve-plan --issue "<ref>"`). For forge references, verify `matches_remote` is not `false` and the plan `Repo-ID` matches `identity.repo_id` before reviewing; on mismatch, stop and ask. If the plan directory does not exist, stop and tell the user to run `/plan-from-issue` first.
-- No reference → determine the target branch: `git branch --show-current`, or when `HEAD` is detached (e.g. a revision-pinned review worktree), the explicit `branch <name>` from the prompt/dispatch context (else the head branch of an explicit PR argument via `WORKFLOW.md` section 2). Resolve the plan directory via `agent-kit validate resolve-plan --branch <branch>` (matching each plan directory's `BRANCH` file under the canonical repository namespace and matching legacy flat plans, requiring `Repo-ID` to match `identity.repo_id`). Exactly one match: use it. Zero, several, or detached `HEAD` with no issue, no branch, and no PR: list the plan directories and ask.
+- With an issue reference, use **Review target resolution** in `WORKFLOW.md` section 3.
+- Without an issue reference, use the head branch of an explicit PR, else the current Git branch or the explicit branch from a detached review's prompt or dispatch context. Resolve that branch using the same **Review target resolution** rules. If there is no branch, ask for an issue, branch, or PR.
+- Verify `Repo-ID:` and `matches_remote` per the shared rules. Read the recorded branch from the selected target's `BRANCH` file or `Branch:` header.
 - Target checkout check:
-  - On an attached branch: if the plan records a different `BRANCH`, stop and ask — the implementation may live elsewhere.
-  - On a detached `HEAD` (revision-pinned worktree): do not stop merely because `git branch --show-current` is empty. Verify that `HEAD` equals any requested pinned `commit <full-sha>` and is reachable from the plan's recorded branch or PR head (`git merge-base --is-ancestor HEAD <branch-or-pr-head>`); if `HEAD` does not match the requested commit or is unrelated to the plan's branch/PR, stop and ask.
+  - On an attached branch, stop and ask if the target records a different branch or the fast-lane note has no `Branch:` header.
+  - On a detached `HEAD` (revision-pinned worktree): do not stop merely because `git branch --show-current` is empty. Verify that `HEAD` equals any requested pinned `commit <full-sha>` and is reachable from the target's recorded branch or PR head (`git merge-base --is-ancestor HEAD <branch-or-pr-head>`); if `HEAD` does not match the requested commit or is unrelated to the plan's branch/PR, stop and ask.
 - If `HEAD` adds nothing — no commits past `git merge-base HEAD <default-branch>` and no uncommitted change — report that and stop. Do not write an empty report.
 
 ## Step 2 — Establish the scope
 
-The review target is the plan's whole implementation at `HEAD` (on the current branch or revision-pinned detached worktree) as a reviewer sees it:
+Review the selected target's whole implementation at `HEAD` (on the current branch or revision-pinned detached worktree) as a reviewer sees it:
 
 - Base: `git merge-base HEAD <default-branch>` (where `<default-branch>` is `git symbolic-ref refs/remotes/origin/HEAD`, fallback `main`).
 - Scope: every commit in `<base>..HEAD`, plus the working tree including untracked files. Name anything uncommitted in the report; the implementation may be mid-flight.
-- Expected files: the union of the file-ownership lists in the plan's `README.md` and stage files. A touched file outside that union is a finding candidate, not automatically a problem — check whether a recorded deviation or a "must not do" section covers it.
-- Open PR and reviewed head: if the user specifies a local review without a PR, use `git rev-parse HEAD`. Otherwise resolve the open PR from (1) an explicit PR argument, else (2) the plan `README.md` `PR:` header, else (3) the target branch (attached `git branch --show-current`, or in a detached worktree the explicit branch or plan `BRANCH` file) via `WORKFLOW.md` section 2 ("Find the open PR"). With no open PR, the reviewed head is `git rev-parse HEAD`. With an open PR: on an attached branch, local `HEAD` must equal the PR's `headRefOid` (otherwise stop and ask). In a revision-pinned detached worktree, `HEAD` is the reviewed head; verify `HEAD` equals `headRefOid` or is an ancestor of `headRefOid` matching the explicitly pinned commit (if the PR moved ahead, anchor all findings, permalinks, and the review marker to `HEAD` and state in the report/comment that the review covers `HEAD` while the PR is at `headRefOid`; if `HEAD` is unpushed or divergent, stop and ask). Every finding is anchored to this reviewed SHA.
-- Read the latest prior review for the branch (`REVIEW-*.md` or a PR comment with a `plan-review` marker). Focus on `<previous head>..<head>`, regressions from fixes, affected callers and consumers, and unresolved findings. Check each fix at the resulting revision against those callers and the intended behavior. Record evidence (`path:line`, test name, or command and result) for each earlier finding marked fixed in `<sha>`, still open, or withdrawn. Report a fix that drops intended behavior as a regression and leave the finding open. Reopen closed findings only with new evidence at the reviewed head. The matrix and verdict still cover the whole branch.
+- Expected files: the union of the file-ownership lists in the plan's `README.md` and stage files, or the fast-lane note's `Files:` list. For a touched file outside that scope, check recorded deviations and scope restrictions before making a finding.
+- Open PR and reviewed head: if the user specifies a local review without a PR, use `git rev-parse HEAD`. Otherwise resolve the open PR from (1) an explicit PR argument, else (2) the plan README's or note's `PR:` header if present, else (3) the target branch (attached `git branch --show-current`, or in a detached worktree the explicit branch or recorded target branch) via `WORKFLOW.md` section 2 ("Find the open PR"). With no open PR, the reviewed head is `git rev-parse HEAD`. With an open PR: on an attached branch, local `HEAD` must equal the PR's `headRefOid` (otherwise stop and ask). In a revision-pinned detached worktree, `HEAD` is the reviewed head; verify `HEAD` equals `headRefOid` or is an ancestor of `headRefOid` matching the explicitly pinned commit (if the PR moved ahead, anchor all findings, permalinks, and the review marker to `HEAD` and state in the report/comment that the review covers `HEAD` while the PR is at `headRefOid`; if `HEAD` is unpushed or divergent, stop and ask). Every finding is anchored to this reviewed SHA.
+- Read the latest prior review for the selected target and branch (its local reports per `PLAN-FORMAT.md` or a PR comment with a `plan-review` marker). Focus on `<previous head>..<head>`, regressions from fixes, affected callers and consumers, and unresolved findings. Check each fix at the resulting revision against those callers and the intended behavior. Record evidence (`path:line`, test name, or command and result) for each earlier finding marked fixed in `<sha>`, still open, or withdrawn. Report a fix that drops intended behavior as a regression and leave the finding open. Reopen closed findings only with new evidence at the reviewed head. The matrix and verdict still cover the whole branch.
 
-Read the plan directory in full: `README.md` (criteria→stages map, expected commits, verification surface), every stage file (scope, acceptance criteria covered, dependencies, verification, must-not-do, definition of done), `GAPS.md`, `OPEN-QUESTIONS.md`, and `DEPENDENCIES.md` when present (a README `Gaps: none` or `Open questions: none` line means there is nothing to check only while that file is absent; both together is a finding).
+For a fast-lane target, read the whole scope note. Use its `Verification:` alongside the repository gate and skip the full-plan conformance checks for gap and open-question notes, stage files, and the dependency graph.
+
+For a plan directory, read it in full: `README.md` (criteria→stages map, expected commits, verification surface), every stage file (scope, acceptance criteria covered, dependencies, verification, must-not-do, definition of done), `GAPS.md`, `OPEN-QUESTIONS.md`, and `DEPENDENCIES.md` when present (a README `Gaps: none` or `Open questions: none` line means there is nothing to check only while that file is absent; both together is a finding).
 
 ## Step 3 — Review
 
-Apply the method to the whole scope from Step 2. When its first step asks what to review, the answer is this branch's whole implementation of the plan — not the last commit. Read the connected code, not only the diff.
+Apply the method to the whole scope from Step 2. When its first step asks what to review, the answer is this branch's whole implementation of the selected target. Read the connected code, not only the diff.
 
 These judgments apply with either method and govern severity:
 
@@ -75,7 +77,7 @@ These judgments apply with either method and govern severity:
 - **Complexity** — judge new abstractions, dependencies, configuration, indirection and process against demonstrated requirements and repository conventions. A finding needs a concrete maintenance, correctness, performance or usability consequence. Taste, line count and speculative future needs carry no blocking weight.
 - **Leftovers** — dead code the plan passed over, code superseded by a later stage but left behind, the plan's own debug or scratch artifacts, commented-out code, stale TODOs, debug logging.
 - **Comments** — leftover narration, comments that restate the code, comments the change made wrong. A `shortcut:` comment that names its limit is a decision, not a finding, unless the expected load already crosses it.
-- **Conformance** — actual commits vs. the plan's expected meaningful changes; deviations not recorded (the plan's rule: an amendment is written back in the same commit that acts on it); blocking `OPEN-QUESTIONS.md` entries still unresolved; stage definitions of done unmet.
+- **Conformance** — for a fast-lane target, check actual scope against the note's `Files:` and `Assumed scope:`. For a full plan, check actual commits vs. the plan's expected meaningful changes; deviations not recorded (the plan's rule: an amendment is written back in the same commit that acts on it); blocking `OPEN-QUESTIONS.md` entries still unresolved; stage definitions of done unmet.
 - **Repository rules** — every rule in the rules file and the overlay's `Review rules`, checked against the touched files. A violated rule is blocking. Typical rules to look for, if the repository states them: layering and dependency boundaries (and whether the boundary check still covers every module); constructs the linter or the rules forbid; error and panic policy; runtime or concurrency policy that a budget depends on; code that builds only under one configuration or feature flag; where logs may go; documented defects of a dependency that the code must route around, not depend on; pinned versions, lockfile and toolchain rules.
 - **Docs** — the rules file makes documentation part of the change: a file the change makes wrong is updated in the same commit. The set is the overlay's `Docs` section, else the README, architecture, dependency, decision, testing, memory, known-gaps and design documents the repository has. A new decision is a new entry; earlier entries are not rewritten. A missing update is a finding, not a `Not checked:` item. If the changelog is generated from commit types, a user-visible change committed under a type the generator skips never reaches it — a finding when the plan claims the change is user-visible; a hand-written entry is not expected.
 - **Design** — if the repository keeps a design model or spec (the overlay's `Design`): a visible-behaviour change whose screens changed and whose model did not is blocking, and so is an edit inside the model that was never synced as the overlay describes. Where the overlay declares `Design: Aporia` (opt-in only), verify against canonical upstream `aporia-design` via `contracts/APORIA-BRIDGE.md` (never imposing Aporia on unrelated repos); capture recurring manual corrections via `design-taste` without mutating Aporia. Where the overlay says which side wins a disagreement, follow it.
@@ -85,7 +87,7 @@ These judgments apply with either method and govern severity:
 
 ## Step 4 — Acceptance-criteria matrix
 
-For each criterion, verbatim from the plan, one row: met / partly met / unmet / unverifiable, plus the evidence — a path and line, a test name, or a command and its result (the gate, a named test, a CI run). A criterion with no evidence in the tree is unverifiable, not met. If the plan files quote no criteria, read the issue through the adapter (or the Linear tools for a legacy key); if that fails, report and stop. Never paraphrase a criterion and never invent one.
+For each criterion, verbatim from the plan or fast-lane note's `Acceptance:` line, one row: met / partly met / unmet / unverifiable, plus the evidence — a path and line, a test name, or a command and its result (the gate, a named test, a CI run). A criterion with no evidence in the tree is unverifiable, not met. If the target quotes no criteria, read the issue through the adapter (or the Linear tools for a legacy key); if that fails, report and stop. Never paraphrase a criterion and never invent one.
 
 ## Step 5 — Verify every finding before it counts
 
@@ -98,9 +100,9 @@ Complexity is blocking only if its consequence meets a blocking criterion above.
 
 Approaches give the smallest fix that works, preferring deletion. Where two real approaches exist, give both and pick one — the smaller one. Do not propose frameworks or layers. A fix that would cross the plan's declared scope is a follow-up, not a blocking finding, unless the blocking mark above covers it.
 
-## Step 6 — Write `REVIEW-<head-sha>.md`
+## Step 6 — Write the per-head review report
 
-Write one file, `REVIEW-<head-sha>.md`, in the plan directory, sibling to the plan files. `<head-sha>` is the short form of the reviewed head from Step 2. A new head gives a new file, so earlier reviews stay beside it. If the file exists, the same commit is being reviewed again: ask whether to overwrite it.
+Use the report location and filename for the selected target in `PLAN-FORMAT.md`. `<head-sha>` is the short form of the reviewed head from Step 2. A new head gives a new file, so earlier reviews stay beside it. If the file exists, the same commit is being reviewed again: ask whether to overwrite it.
 
 It opens with machine-readable front matter, then the sections:
 
@@ -122,7 +124,7 @@ date: <YYYY-MM-DD>
 4. Since the previous review — only when one exists (Step 2).
 5. Acceptance criteria — the matrix from Step 4.
 6. Findings, numbered across all groups (Must fix / Should fix / Nice to have). Give the reviewed head, the affected behavior or reproducible failure, `path:line`, severity (`[blocking]` or `[non-blocking]`), the smallest viable fix, and what you did not verify for this finding. Keep numbers stable after posting.
-7. Plan conformance — expected commits vs. actual, out-of-scope files, deviations, unresolved blocking questions.
+7. Scope conformance — out-of-scope files and deviations for either target. Include expected commits vs. actual and unresolved blocking questions for a full plan.
 8. `Lean:` for demonstrated simplifications and `Not checked:` for review-wide limits.
 
 This file is local: it may name local paths and plan ids.
@@ -153,13 +155,13 @@ Report: the path to the review file, the verdict, the count of blocking findings
 
 ## Do not
 
-- Change any file except `REVIEW-<head-sha>.md`. No code, no tests, no plan files, no `GAPS.md` or `OPEN-QUESTIONS.md` amendments.
+- Change any file except the selected target's per-head review report. No code, no tests, no plan files, no `GAPS.md` or `OPEN-QUESTIONS.md` amendments.
 - Commit, branch, stash, or checkout. The one outward action is the PR comment in Step 7.
 - Put anything only this machine has into the PR comment.
 - Report a finding without a concrete case, or a "consider", or style taste.
 - Mark a criterion met without evidence in the tree.
 - Invent criteria, evidence, or measurements.
-- Review code outside the plan's implementation. A whole-repo concern goes in `Not checked:` — or becomes a non-blocking finding only when the plan's change caused it.
+- Review code outside the selected target's implementation. A whole-repo concern goes in `Not checked:` — or becomes a non-blocking finding only when the plan's change caused it.
 
 ## Scale to the input
 

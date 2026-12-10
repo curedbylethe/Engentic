@@ -156,6 +156,73 @@ def _init_no_remote_repo(root: pathlib.Path) -> pathlib.Path:
     return repo
 
 
+class TestFastlaneReview(unittest.TestCase):
+    def test_branch_and_issue_resolve_same_fastlane_note(self):
+        with tempfile.TemporaryDirectory() as temp:
+            plans = pathlib.Path(temp)
+            remote = "git@github.com:o/r.git"
+            resolved = _resolve_plan_path(plans, "#5", remote, lane="fastlane")
+            note = pathlib.Path(resolved["path"])
+            repo_id = resolved["identity"]["repo_id"]
+            note.parent.mkdir(parents=True)
+            branch = "fix/small-change"
+            headers = f"Repo-ID: {repo_id}\nRepo: {remote}\nSource: o/r#5\nBranch: {branch}\n"
+            note.write_text(headers, encoding="utf-8")
+            args = ("resolve-plan", "--plan-root", str(plans), "--remote", remote, "--branch", branch)
+
+            def branch_result(*options):
+                return run_required_validator(self, *args, "--lane", "fastlane", *options)
+
+            branch_lookup = branch_result()
+            self.assertEqual(branch_lookup.returncode, 0, branch_lookup.stderr)
+            self.assertEqual(json.loads(branch_lookup.stdout)["path"], str(note))
+            self.assertEqual(_resolve_plan_path(plans, "#5", remote, lane="fastlane")["path"], str(note))
+            self.assertIn("No plan directory matches", run_required_validator(self, *args).stderr)
+
+            report = note.with_name("issue-5.REVIEW-a1b2c3d.md")
+            report.write_text(headers, encoding="utf-8")
+            self.assertEqual(json.loads(branch_result().stdout)["path"], str(note))
+
+            legacy = plans / "github.com" / "o" / "r" / "FASTLANE" / "PR-5.md"
+            legacy.parent.mkdir(parents=True)
+            legacy.write_text(headers, encoding="utf-8")
+            self.assertIn("Ambiguous fast-lane notes", branch_result().stderr)
+            self.assertEqual(json.loads(branch_result("--no-legacy").stdout)["path"], str(note))
+
+            note.write_text(headers.replace(repo_id, "0" * 40), encoding="utf-8")
+            self.assertIn("Repo-ID does not match", branch_result().stderr)
+            note.write_text(headers.replace("o/r#5", "other/r#5"), encoding="utf-8")
+            self.assertIn("issue belongs to another repository", branch_result().stderr)
+
+            note.unlink()
+            self.assertEqual(json.loads(branch_result().stdout)["path"], str(legacy))
+            self.assertEqual(_resolve_plan_path(plans, "#5", remote, lane="fastlane")["path"], str(legacy))
+            self.assertIn("No fast-lane note matches", branch_result("--no-legacy").stderr)
+            legacy.write_text(headers.replace(remote, "git@github.com:other/r.git"), encoding="utf-8")
+            self.assertIn("No fast-lane note matches", branch_result().stderr)
+
+    def test_review_entry_points_share_fastlane_target_and_status_contract(self):
+        def read(path):
+            return " ".join((REPO / path).read_text(encoding="utf-8").split())
+
+        workflow = read("contracts/WORKFLOW.md")
+        self.assertIn('resolve-plan --issue "<ref>" --lane fastlane', workflow)
+        self.assertIn('resolve-plan --branch "<branch>" --lane fastlane', workflow)
+        plan_format = read("contracts/PLAN-FORMAT.md")
+        self.assertIn("<note-stem>.REVIEW-<head-sha>.md", plan_format)
+        self.assertIn("`Status:`", plan_format)
+        review = read("skills/review-plan/SKILL.md")
+        address = read("skills/address-review/SKILL.md")
+        for entry_point in (review, address):
+            self.assertIn("Review target resolution", entry_point)
+            self.assertIn("`PLAN-FORMAT.md`", entry_point)
+        self.assertIn("`Files:`", review)
+        self.assertIn("`Acceptance:`", review)
+        self.assertIn("skip the full-plan conformance checks", review)
+        self.assertIn("add a `Status:` line", address)
+        self.assertIn("With a fast-lane note, stop after updating the report", address)
+
+
 class TestGitPlanIdentity(unittest.TestCase):
     def test_resume_fastlane_issue_note(self):
         with tempfile.TemporaryDirectory() as temp:
