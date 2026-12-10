@@ -6,6 +6,13 @@
 
 `install.sh` is a minimal developer wrapper in a source checkout: when invoked (`./install.sh [args...]`), it builds a temporary Go binary using `go build` from `./cmd/agent-kit` and forwards installer flags (`--dry-run`, `--apply`, `--doctor`, `--uninstall`, `--rollback`).
 
+The installer delimits its rules with `<!-- agent-kit:managed-rules:start -->`
+and `<!-- agent-kit:managed-rules:end -->`. It records ownership in
+`~/.agents/agent-kit-ownership.json` and stores private SHA-256 backups under
+`~/.agents/backups/`. See the [security policy](../SECURITY.md#2-installer-and-filesystem-safety)
+for permissions and preservation guarantees. Roll back newer backups first,
+in reverse chronological order.
+
 Install and sync keep user text and line endings outside managed rules blocks.
 The preview hashes the original file bytes, including CRLF. Uninstall removes
 a middle block and its closing line break while preserving the original blank
@@ -122,9 +129,17 @@ prints that version string unchanged.
 `validate` supports seven operations: `lint-upstream`, `check-plan`,
 `check-skills`, `validate-artifact`, `resolve-plan`, `migrate-plans`, and
 `verify-citations`. Plan resolution uses the local Git executable for checkout
-identity. `agent-kit validate verify-citations <report> --checkout OWNER/REPO=PATH`
-reports a missing file, an out-of-range line, or a reversed range as a failure, an
-unavailable checkout or revision as unchecked, and prints a per-report summary.
+identity. Opt in to checking paths cited in stage files with
+`agent-kit validate check-plan <plan-dir> --repo-root .`. An unresolved path
+exits nonzero. See the [plan format](../contracts/PLAN-FORMAT.md#repository-path-check).
+
+`agent-kit validate verify-citations <report> --checkout OWNER/REPO=PATH`
+exits nonzero for a missing file, an out-of-range line, or a reversed range. It
+reports an unavailable checkout or revision as unchecked and prints a per-report
+summary.
+It checks `owner/repo@<sha>:<path>#L<a>-L<b>` citations with local `git show`
+and never fetches, builds, or runs checkout code. The standalone contributor
+helper is `scripts/verify-citations.py`.
 
 `agent-kit hook one-way-door [--decision ask|deny]` is the `PreToolUse` guard
 that `hooks/one-way-door-guard.sh` calls. It reads the tool payload on stdin and
