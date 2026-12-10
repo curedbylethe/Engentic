@@ -96,7 +96,9 @@ jobs:
       # -race omitted: the Windows runner has no C compiler for the race
       # detector. POSIX jobs above keep -race. Packages whose suites rely on
       # POSIX fixtures (mode bits, symlink creation, shell helpers) run only
-      # their Windows-tagged tests here; full suites run on POSIX CI.
+      # their Windows-tagged tests here, except internal/cmux, which runs its
+      # full Windows-eligible suite (POSIX-only files are build-tag excluded).
+      # Full suites run on POSIX CI.
       - name: Vet and test Go on Windows
         run: |
           go vet ./...
