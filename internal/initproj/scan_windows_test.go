@@ -9,15 +9,17 @@ import (
 	"testing"
 	"unsafe"
 
+	"github.com/curedbylethe/agent-kit/internal/workflow"
+
 	"golang.org/x/sys/windows"
 )
 
-// createJunction converts the empty directory at link into an NTFS junction
+// linkTestDirectory converts the empty directory at link into an NTFS junction
 // to the absolute target directory, without administrator rights. Mirrors
 // internal/fsx createJunction (Go stdlib createMountPoint buffer pattern):
 // names stay NUL-terminated inside PathBuffer while length fields exclude
 // terminators.
-func createJunction(t *testing.T, link, target string) {
+func linkTestDirectory(t *testing.T, link, target string) {
 	t.Helper()
 	if err := os.Mkdir(link, 0o755); err != nil {
 		t.Fatal(err)
@@ -81,6 +83,19 @@ func writeScanFixtureWindows(t *testing.T, root, rel string, raw []byte) {
 	}
 }
 
+func TestWindowsCheckoutPath(t *testing.T) {
+	root := t.TempDir()
+	want, err := filepath.EvalSymlinks(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, input := range []string{root, filepath.ToSlash(root)} {
+		if got := workflow.ResolvedIdentityPath(input); got != want {
+			t.Errorf("ResolvedIdentityPath(%q) = %q, want %q", input, got, want)
+		}
+	}
+}
+
 func TestScanWindowsAllowlist(t *testing.T) {
 	root := t.TempDir()
 	for _, rel := range []string{
@@ -101,7 +116,7 @@ func TestScanWindowsJunctionNotFollowed(t *testing.T) {
 	outside := t.TempDir()
 	writeScanFixtureWindows(t, outside, "go.mod", []byte("outside"))
 	writeScanFixtureWindows(t, root, "package.json", []byte("{}"))
-	createJunction(t, filepath.Join(root, "linked-dir"), outside)
+	linkTestDirectory(t, filepath.Join(root, "linked-dir"), outside)
 
 	// scanFiles must not descend through the junction.
 	paths, unknowns, incomplete := scanFiles(root)

@@ -8,6 +8,10 @@
 
 - Add Windows support: release zips ship `agent-kit.exe` for windows/amd64 and windows/arm64. The installer uses NTFS junctions for owned directory links, needs no administrator rights, and compares ownership paths case-insensitively. Backups and rollback record read-only state instead of POSIX mode bits on Windows, where privacy relies on user profile ACLs. `doctor` warns that `one-way-door-guard` hooks require bash and do not run on Windows.
 
+### Fixed
+
+- Keep Windows drive paths intact during `agent-kit init` discovery and overlay apply.
+
 ## [0.4.1] - 2026-12-10
 
 ### Added

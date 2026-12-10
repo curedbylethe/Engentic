@@ -208,7 +208,7 @@ The harness audit reports static findings. Measure runtime cache and tool discov
 
 ## Project discovery and overlay initialization (`init`)
 
-`agent-kit init` runs discovery, prepare, and apply directly in the Go binary with no external runtime dependencies.
+`agent-kit init` runs discovery, prepare, and apply on macOS, Linux, and Windows. On Windows, it accepts native checkout paths and Git paths with forward slashes. Proposal evidence paths always use forward slashes.
 
 `agent-kit init` runs read-only by default. It inspects allowlisted manifests,
 root documentation, and workflow YAML text lines, executes only `git`
