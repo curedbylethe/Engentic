@@ -7,7 +7,7 @@ Thank you for your interest in contributing to `agent-kit`. Contributions are pr
 - **Go:** 1.26+ (CI runs Go `1.27.4` on `ubuntu-latest` and `macos-latest`).
 - **Python:** 3.11+ (standard library only; used by `tests/`, `evals/`, `scripts/verify-citations.py`, and `scripts/measure-harness-runtime.py`; CI tests Python 3.12).
 - **Node.js:** Required for the repository-map tests in the complete verification gate. Normal agent-kit operation does not require Node.js (and `evals/runner.py --all --verify-fixtures` / unit suite run with zero external Python packages).
-- **OS:** POSIX environment supporting symlinks (macOS or Linux).
+- **OS:** POSIX environment supporting symlinks (macOS or Linux). Windows contributors can build and run the Go tests, but the full local verification gate below (`install.sh` lifecycle, `scripts/verify-release-binary.sh`) is POSIX-only; the Windows CI job is the Windows verification path.
 - **Tools:** `git` (required), `gh` CLI (optional, for GitHub issue/PR workflows).
 
 ## Repository Structure and Architectural Boundaries
