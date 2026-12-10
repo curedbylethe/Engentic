@@ -307,3 +307,17 @@ func TestDoctorHookCommandPathHandlesRelativeHomeQuotedHomeAndBashWrapper(t *tes
 		}
 	}
 }
+
+func TestExpandHomePrefixUserProfile(t *testing.T) {
+	home := filepath.Join("home", "user")
+	cases := map[string]string{
+		"%USERPROFILE%/.agents/agent-kit/hooks/one-way-door-guard.sh":     filepath.Join(home, ".agents", "agent-kit", "hooks", "one-way-door-guard.sh"),
+		"%USERPROFILE%\\.agents\\agent-kit\\hooks\\one-way-door-guard.sh": filepath.Join(home, ".agents", "agent-kit", "hooks", "one-way-door-guard.sh"),
+	}
+	normalize := func(s string) string { return strings.ReplaceAll(s, "\\", "/") }
+	for token, want := range cases {
+		if got := expandHomePrefix(token, home); normalize(got) != normalize(want) {
+			t.Errorf("expandHomePrefix(%q) = %q, want %q", token, got, want)
+		}
+	}
+}
