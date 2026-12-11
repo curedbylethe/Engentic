@@ -10,7 +10,7 @@ import (
 func TestCollisionErrorSingleShowsFullPathAndSteps(t *testing.T) {
 	home := t.TempDir()
 	blocked := []Collision{{Path: home + "/.claude/skills/quick-task", Reason: "existing non-owned file or directory at target path"}}
-	msg := collisionError(blocked, ApplyOptions{PlanOptions: PlanOptions{Home: home, Only: []string{"claude-code"}}}, "").Error()
+	msg := collisionError(blocked, ApplyOptions{PlanOptions: PlanOptions{Home: home, Only: []string{"claude-code", "codex"}}}, "").Error()
 
 	for _, want := range []string{
 		"Refusing install due to non-owned target collisions: 1 target(s)",
@@ -18,10 +18,10 @@ func TestCollisionErrorSingleShowsFullPathAndSteps(t *testing.T) {
 		"TARGET",
 		"STATE",
 		blocked[0].Path,
-		"engentic install --migrate --dry-run --home " + home + " --only claude-code",
+		"engentic install --migrate --dry-run --home " + home + " --only claude-code --only codex",
 		"engentic install --migrate --apply --review-token <TOKEN from the latest preview>",
 		"move the existing target manually",
-		"engentic install --apply --home " + home + " --only claude-code",
+		"engentic install --apply --home " + home + " --only claude-code --only codex",
 	} {
 		if !strings.Contains(msg, want) {
 			t.Fatalf("collision error missing %q:\n%s", want, msg)
@@ -63,20 +63,55 @@ func TestCollisionErrorManyGroupsByDirectory(t *testing.T) {
 }
 
 func TestCollisionErrorSanitizesCells(t *testing.T) {
-	blocked := []Collision{{Path: "/h/a\tb", Reason: "bad\nreason\ttab"}}
+	blocked := []Collision{{Path: "/h/a\tb", Reason: "bad\nreason\ttab\ffeed\vmore\rend"}}
 	msg := collisionError(blocked, ApplyOptions{PlanOptions: PlanOptions{Home: "/h"}}, "").Error()
-	if !strings.Contains(msg, "bad reason tab") || !strings.Contains(msg, "/h/a b") {
+	if !strings.Contains(msg, "bad reason tab feed more end") || !strings.Contains(msg, "/h/a b") {
 		t.Fatalf("cell control characters not sanitized to spaces:\n%s", msg)
 	}
 }
 
-func TestCollisionErrorMigrateModeSkipsPreviewStep(t *testing.T) {
+func TestCollisionErrorMigrateModeGuidesToFreshPreview(t *testing.T) {
 	blocked := []Collision{{Path: "/h/.local/bin/engentic", Reason: "outside migration scope"}}
 	msg := collisionError(blocked, ApplyOptions{PlanOptions: PlanOptions{Home: "/h"}, Migrate: true}, "").Error()
-	if strings.Contains(msg, "--migrate --dry-run") {
-		t.Fatalf("migrate-mode error should not send user back to preview:\n%s", msg)
+	for _, want := range []string{
+		"move the existing target manually",
+		"engentic install --migrate --dry-run --home /h",
+		"engentic install --migrate --apply --review-token <TOKEN from step 2>",
+		"engentic install --apply --home /h",
+	} {
+		if !strings.Contains(msg, want) {
+			t.Fatalf("migrate-mode error missing %q:\n%s", want, msg)
+		}
 	}
-	if !strings.Contains(msg, "move the existing target manually") || !strings.Contains(msg, "engentic install --apply --home /h") {
-		t.Fatalf("migrate-mode error missing manual-move guidance:\n%s", msg)
+}
+
+func TestCollisionErrorGroupCap(t *testing.T) {
+	var blocked []Collision
+	for i := 0; i < 7; i++ {
+		blocked = append(blocked, Collision{
+			Path:   fmt.Sprintf("/h/dir-%d/target", i),
+			Reason: "existing non-owned symlink points to '/old/target'",
+		})
+	}
+	msg := collisionError(blocked, ApplyOptions{PlanOptions: PlanOptions{Home: "/h"}}, "").Error()
+	for _, want := range []string{"7 target(s)", "LOCATION", "... and 2 more target(s) in 2 more location(s)"} {
+		if !strings.Contains(msg, want) {
+			t.Fatalf("group-cap collision error missing %q:\n%s", want, msg)
+		}
+	}
+	if strings.Contains(msg, "dir-6/") {
+		t.Fatalf("group-cap error should hide groups beyond the cap:\n%s", msg)
+	}
+}
+
+func TestCollisionErrorQuotesFlagValues(t *testing.T) {
+	blocked := []Collision{{Path: "/h/.claude/skills/x", Reason: "existing non-owned file or directory at target path"}}
+	msg := collisionError(blocked,
+		ApplyOptions{PlanOptions: PlanOptions{Home: "/h/a $b"}},
+		"/h/own file.json").Error()
+	for _, want := range []string{"--home '/h/a $b'", "--ownership-file '/h/own file.json'"} {
+		if !strings.Contains(msg, want) {
+			t.Fatalf("collision error missing quoted %q:\n%s", want, msg)
+		}
 	}
 }

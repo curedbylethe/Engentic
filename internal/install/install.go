@@ -913,12 +913,16 @@ func collisionError(blocked []Collision, opts ApplyOptions, ownPath string) erro
 	b.WriteString(blockedTargetsTable(blocked))
 	b.WriteByte('\n')
 	if opts.Migrate {
-		fmt.Fprintf(&b, "What to do next — run this yourself:\n  Migration cannot replace these targets. For each one, move the existing target manually to a safe location, then re-run:\n    engentic install --apply%s\n", flags)
+		b.WriteString("What to do next (run these yourself, in order):\n")
+		b.WriteString("  1. For each target above, move the existing target manually to a safe location.\n     Migration cannot replace these targets; the preview already showed why.\n")
+		fmt.Fprintf(&b, "  2. Preview again (moving targets changes the reviewed state, so any earlier token is stale):\n       engentic install --migrate --dry-run%s\n", flags)
+		fmt.Fprintf(&b, "  3. Apply the new preview for any targets it marks \"replace\":\n       engentic install --migrate --apply --review-token <TOKEN from step 2>%s\n", flags)
+		fmt.Fprintf(&b, "  4. If the new preview marks nothing \"replace\", re-run the normal install:\n       engentic install --apply%s\n", flags)
 	} else {
-		fmt.Fprintf(&b, "What to do next — run these yourself, in order:\n")
+		fmt.Fprintf(&b, "What to do next (run these yourself, in order):\n")
 		fmt.Fprintf(&b, "  1. Preview which collisions migration can replace (changes nothing):\n       engentic install --migrate --dry-run%s\n", flags)
 		b.WriteString("  2. For each target the preview marks \"refuse\", move the existing target manually to a safe location.\n     Migration cannot replace regular files or non-skill targets (such as a binary link).\n")
-		fmt.Fprintf(&b, "  3. If any target is marked \"replace\", preview once more (step 2 changed the state, so the old token is stale), then apply that preview:\n       engentic install --migrate --apply --review-token <TOKEN from the latest preview>%s\n", flags)
+		fmt.Fprintf(&b, "  3. If any target is marked \"replace\", preview once more if step 2 moved anything (the review token covers the collision state), then apply that preview:\n       engentic install --migrate --apply --review-token <TOKEN from the latest preview>%s\n", flags)
 		fmt.Fprintf(&b, "  4. If every target was \"refuse\", re-run the normal install:\n       engentic install --apply%s\n", flags)
 	}
 	return errors.New(strings.TrimRight(b.String(), "\n"))
@@ -988,8 +992,8 @@ func blockedTargetsTable(blocked []Collision) string {
 	return b.String()
 }
 
-// installFlagSuffix reproduces the non-default flags of the failed
-// invocation so the suggested commands can be pasted as-is.
+// installFlagSuffix reproduces the --home, --only, and --ownership-file
+// flags of the failed invocation so the suggested commands can be pasted as-is.
 func installFlagSuffix(opts ApplyOptions, ownPath string) string {
 	var b strings.Builder
 	if home := filepath.Clean(opts.Home); home != "" && home != "." {
@@ -997,8 +1001,8 @@ func installFlagSuffix(opts ApplyOptions, ownPath string) string {
 			b.WriteString(" --home " + shellQuoteForError(home))
 		}
 	}
-	if len(opts.Only) > 0 {
-		b.WriteString(" --only " + strings.Join(opts.Only, ","))
+	for _, only := range opts.Only {
+		b.WriteString(" --only " + shellQuoteForError(only))
 	}
 	if ownPath != "" && ownPath != DefaultOwnershipPath(opts.Home) {
 		b.WriteString(" --ownership-file " + shellQuoteForError(ownPath))
@@ -1007,10 +1011,11 @@ func installFlagSuffix(opts ApplyOptions, ownPath string) string {
 }
 
 func shellQuoteForError(s string) string {
-	if s == "" || !strings.ContainsAny(s, " \t'\"$`\\!#&|;<>(){}[]*?~") {
+	if s == "" || !strings.ContainsAny(s, " \t\n\v\f\r'\"$`\\!#&|;<>(){}[]*?~") {
 		return s
 	}
-	return fmt.Sprintf("%q", s)
+	// Single quotes disable shell expansion; escape embedded ones as '\''.
+	return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'"
 }
 
 func ApplyInstall(opts ApplyOptions) (*ApplyResult, error) {
