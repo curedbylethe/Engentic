@@ -14,6 +14,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/curedbylethe/Engentic/internal/pycompat"
+	"github.com/curedbylethe/Engentic/internal/tabtext"
 )
 
 // EnvReport contains read-only observations about wok and the requested repositories.
@@ -285,15 +286,18 @@ func envCommand(path string, args ...string) (stdout, stderr string, ok bool, er
 func (report EnvReport) WriteText(w io.Writer) error {
 	var text strings.Builder
 	fmt.Fprintf(&text, "== watch-out-kitty (wok) :: online=%s ==\n", envBool(report.Wok.Online))
-	fmt.Fprintf(&text, "  status: %s\n", report.Wok.Status)
+	tw := tabtext.NewWriter(&text)
+	fmt.Fprintf(tw, "  status\t%s\n", tabtext.Cell(report.Wok.Status))
 	if report.Wok.Suggestions != "" {
-		fmt.Fprintf(&text, "  suggestions:\n%s\n", report.Wok.Suggestions)
+		fmt.Fprintf(tw, "  suggestions\t%s\n", tabtext.Cell(report.Wok.Suggestions))
 	}
+	_ = tw.Flush() // strings.Builder writes cannot fail
 	for _, repo := range report.Repos {
 		fmt.Fprintf(&text, "\n== repo: %s ==\n", repo.Repo)
-		fmt.Fprintf(&text, "  linked worktrees: %d\n", len(repo.Worktrees))
+		tw := tabtext.NewWriter(&text)
+		fmt.Fprintf(tw, "  linked worktrees\t%d\n", len(repo.Worktrees))
 		for _, extra := range repo.ExtraWorktreeDirs {
-			fmt.Fprintf(&text, "  worktree dir %s: %s\n", extra.Dir, strings.Join(extra.Entries, ", "))
+			fmt.Fprintf(tw, "  worktree dir %s\t%s\n", tabtext.Cell(extra.Dir), tabtext.Cell(strings.Join(extra.Entries, ", ")))
 		}
 		locks := "none"
 		if len(repo.CodegraphLocks) != 0 {
@@ -303,7 +307,9 @@ func (report EnvReport) WriteText(w io.Writer) error {
 			}
 			locks = "[" + strings.Join(quoted, ", ") + "]"
 		}
-		fmt.Fprintf(&text, "  codegraph.db present: %s; locks: %s\n", envBool(repo.CodegraphIndex), locks)
+		fmt.Fprintf(tw, "  codegraph.db present\t%s\n", envBool(repo.CodegraphIndex))
+		fmt.Fprintf(tw, "  locks\t%s\n", tabtext.Cell(locks))
+		_ = tw.Flush() // strings.Builder writes cannot fail
 	}
 	_, err := io.WriteString(w, text.String())
 	return err

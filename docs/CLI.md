@@ -358,6 +358,42 @@ Standard input, output, and error are used directly by the Go subcommands (or in
 | `1` | Operational error, check failure, or `init --apply` refusal |
 | `2` | Usage error, such as an unknown subcommand or invalid flag |
 
+### Output convention
+
+JSON on stdout is the machine contract: converting a human-readable
+message to a table never changes any JSON field or stream. Human text goes
+to stdout for help and text reports, and diagnostics go to stderr as
+`ERROR: <message>` lines with the exit codes above.
+
+Human tables are plain aligned text with no color or ANSI codes, rendered
+with the standard library `text/tabwriter` through the shared
+`internal/tabtext` helper. Cell values have tabwriter structure bytes
+replaced with spaces byte-wise, so values from filenames (including invalid
+UTF-8) stay copyable and align the same whether piped or on a terminal. The
+one exception is byte `0xff`, the tabwriter escape byte, which renders as
+`?`.
+
+The table-versus-lines decision is per message:
+
+- Structured records with stable fields become aligned tables (flag
+  defaults, audit findings, blocked collision targets).
+- Messages whose producers return free-form strings stay one
+  `ERROR:` line per problem: `validate` diagnostics and `init`
+  diagnostics. Tabulating them would need structured producer types for no
+  field gain.
+- The remaining messages stay lines: the citations report (its text
+  format is mirrored by `scripts/verify-citations.py` and tabulating one
+  row would cost more than it saves), rollback refusals (fail-fast on a
+  single target, not a list) and skipped targets (paths only, no reason),
+  and the one-line top-level `--help` command list.
+- `doctor`, `install` preview, and `migrate` preview are JSON-only; no
+  human table mode is planned for them.
+
+Asserted tokens are part of the contract and survive restyling: tests and
+scripts match strings such as `<check>: PASS`, the citations summary line,
+and refusal phrases. Update those matches only where a layout intentionally
+changes.
+
 ## Initializer integration seam
 
 External callers and wrappers may invoke `engentic init` directly. The CLI

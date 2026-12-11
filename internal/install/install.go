@@ -17,6 +17,7 @@ import (
 
 	"github.com/curedbylethe/Engentic/internal/fsx"
 	"github.com/curedbylethe/Engentic/internal/pycompat"
+	"github.com/curedbylethe/Engentic/internal/tabtext"
 )
 
 var DefaultHarnesses = []string{"claude-code", "codex", "opencode"}
@@ -902,6 +903,158 @@ type ApplyResult struct {
 	RetainedMigrationDirs     []string        `json:"retained_migration_directories,omitempty"`
 }
 
+// collisionError renders blocked targets readably (grouped by directory
+// when there are many) and tells the user the exact commands to run
+// themselves. It never changes anything on disk.
+func collisionError(blocked []Collision, opts ApplyOptions, ownPath string) error {
+	flags := installFlagSuffix(opts, ownPath)
+	var b strings.Builder
+	fmt.Fprintf(&b, "Refusing install due to non-owned target collisions: %d target(s) already exist and are not owned by Engentic. Nothing was changed.\n\nBlocked targets:\n", len(blocked))
+	b.WriteString(blockedTargetsTable(blocked))
+	b.WriteByte('\n')
+	if opts.Migrate {
+		b.WriteString("What to do next (run these yourself, in order):\n")
+		b.WriteString("  1. For each target above, move the existing target manually to a safe location.\n     Migration cannot replace these targets; the preview already showed why.\n")
+		fmt.Fprintf(&b, "  2. Preview again (moving targets changes the reviewed state, so any earlier token is stale):\n       engentic install --migrate --dry-run%s\n", flags)
+		fmt.Fprintf(&b, "  3. Apply the new preview for any targets it marks \"replace\":\n       engentic install --migrate --apply --review-token <TOKEN from step 2>%s\n", flags)
+		fmt.Fprintf(&b, "  4. If the new preview marks nothing \"replace\", re-run the normal install:\n       engentic install --apply%s\n", flags)
+	} else {
+		fmt.Fprintf(&b, "What to do next (run these yourself, in order):\n")
+		fmt.Fprintf(&b, "  1. Preview which collisions migration can replace (changes nothing):\n       engentic install --migrate --dry-run%s\n", flags)
+		b.WriteString("  2. For each target the preview marks \"refuse\", move the existing target manually to a safe location.\n     Migration cannot replace regular files or non-skill targets (such as a binary link).\n")
+		fmt.Fprintf(&b, "  3. If any target is marked \"replace\", preview once more if step 2 moved anything (the review token covers the collision state), then apply that preview:\n       engentic install --migrate --apply --review-token <TOKEN from the latest preview>%s\n", flags)
+		fmt.Fprintf(&b, "  4. If every target was \"refuse\", re-run the normal install:\n       engentic install --apply%s\n", flags)
+	}
+	return errors.New(strings.TrimRight(b.String(), "\n"))
+}
+
+// blockedTargetsTable renders blocked targets as aligned columns via
+// text/tabwriter: full paths for a few targets, or locations with grouped
+// target names when there are many. Cell values are sanitized first
+// because tabwriter treats tab/newline as structure.
+func blockedTargetsTable(blocked []Collision) string {
+	var b strings.Builder
+	w := tabtext.NewWriter(&b)
+	if len(blocked) <= 5 {
+		fmt.Fprintln(w, "  TARGET\tSTATE")
+		for _, c := range blocked {
+			fmt.Fprintf(w, "  %s\t%s\n", tabtext.Cell(c.Path), tabtext.Cell(c.Reason))
+		}
+		_ = w.Flush() // strings.Builder writes cannot fail
+		return b.String()
+	}
+	type group struct {
+		dir, reason string
+		names       []string
+	}
+	var groups []*group
+	byKey := map[string]*group{}
+	for _, c := range blocked {
+		reason := c.Reason
+		if strings.HasPrefix(reason, "existing non-owned symlink") {
+			reason = "existing non-owned symlink"
+		}
+		dir := filepath.Dir(c.Path)
+		key := dir + "\x00" + reason
+		g := byKey[key]
+		if g == nil {
+			g = &group{dir: dir, reason: reason}
+			byKey[key] = g
+			groups = append(groups, g)
+		}
+		g.names = append(g.names, filepath.Base(c.Path))
+	}
+	fmt.Fprintln(w, "  LOCATION\tTARGETS\tSTATE")
+	for _, g := range groups {
+		fmt.Fprintf(w, "  %s/\t%s\t%s\n", tabtext.Cell(filepath.ToSlash(g.dir)), tabtext.Cell(strings.Join(g.names, ", ")), tabtext.Cell(g.reason))
+	}
+	_ = w.Flush() // strings.Builder writes cannot fail
+	return b.String()
+}
+
+// installFlagSuffix reproduces the --home, --only, and --ownership-file
+// flags of the failed invocation so the suggested commands can be pasted as-is.
+func installFlagSuffix(opts ApplyOptions, ownPath string) string {
+	var b strings.Builder
+	if home := filepath.Clean(opts.Home); home != "" && home != "." {
+		if userHome, err := os.UserHomeDir(); err != nil || filepath.Clean(userHome) != home {
+			b.WriteString(flagArg("home", home))
+		}
+	}
+	for _, only := range opts.Only {
+		b.WriteString(flagArg("only", only))
+	}
+	if ownPath != "" && ownPath != DefaultOwnershipPath(opts.Home) {
+		b.WriteString(flagArg("ownership-file", ownPath))
+	}
+	return b.String()
+}
+
+// flagArg renders one reproduced flag. A dash-leading value must use the
+// attached --name=value form: the CLI parser rejects a following token
+// starting with '-' as a missing value (e.g. `--home -foo`), even though
+// the original `--home=-foo` invocation was accepted.
+func flagArg(name, value string) string {
+	if strings.HasPrefix(value, "-") {
+		return " --" + name + "=" + shellQuoteForError(value)
+	}
+	return " --" + name + " " + shellQuoteForError(value)
+}
+
+func shellQuoteForError(s string) string {
+	return quoteShellValue(s, usePowerShellQuoting(runtime.GOOS, os.Getenv("MSYSTEM"), os.Getenv("SHELL")))
+}
+
+// usePowerShellQuoting reports whether apostrophes must be escaped the
+// PowerShell way. No single escaping serves both PowerShell and POSIX
+// shells (verified: the POSIX escaped-apostrophe form is a PowerShell
+// ParserError, and the double-quoted-apostrophe form
+// splits into three argv tokens for PowerShell native-command calls), so
+// Windows defaults to PowerShell unless the environment shows a POSIX
+// shell (Git Bash/MSYS sets MSYSTEM and SHELL).
+func usePowerShellQuoting(goos, msystem, shell string) bool {
+	if goos != "windows" || msystem != "" {
+		return false
+	}
+	shell = strings.ToLower(strings.ReplaceAll(shell, "\\", "/"))
+	if fields := strings.Fields(shell); len(fields) > 0 {
+		shell = fields[0]
+	} else {
+		shell = ""
+	}
+	if i := strings.LastIndex(shell, "/"); i >= 0 {
+		shell = shell[i+1:]
+	}
+	switch strings.TrimSuffix(shell, ".exe") {
+	case "bash", "zsh", "fish", "sh":
+		return false
+	}
+	return true
+}
+
+func quoteShellValue(s string, powershell bool) string {
+	if s == "" {
+		return "''"
+	}
+	needsQuote := strings.ContainsAny(s, " \t\n\v\f\r'\"$`\\!#&|;<>(){}[]*?~")
+	if !needsQuote {
+		// zsh expands a leading =, %, or ^ in an unquoted word.
+		switch s[0] {
+		case '=', '%', '^':
+			needsQuote = true
+		}
+	}
+	if !needsQuote {
+		return s
+	}
+	// Single quotes disable expansion. PowerShell escapes an apostrophe
+	// by doubling it; POSIX shells close, escape, and reopen ('\'').
+	if powershell {
+		return "'" + strings.ReplaceAll(s, "'", "''") + "'"
+	}
+	return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'"
+}
+
 func ApplyInstall(opts ApplyOptions) (*ApplyResult, error) {
 	return applyInstall(opts, false)
 }
@@ -951,14 +1104,7 @@ func applyInstall(opts ApplyOptions, preflightOnly bool) (*ApplyResult, error) {
 		blocked = plan.Collisions
 	}
 	if len(blocked) > 0 {
-		parts := make([]string, len(blocked))
-		for i, c := range blocked {
-			parts[i] = fmt.Sprintf("%s (%s)", c.Path, c.Reason)
-		}
-		return nil, fmt.Errorf(
-			"Refusing install due to non-owned target collisions: %s. Preview with --migrate --dry-run or move the existing target manually.",
-			strings.Join(parts, "; "),
-		)
+		return nil, collisionError(blocked, opts, ownPath)
 	}
 	if opts.Migrate && (opts.ReviewToken == "" || opts.ReviewToken != plan.ReviewToken) {
 		return nil, errors.New("Migration review token missing or changed; run --migrate --dry-run again")
