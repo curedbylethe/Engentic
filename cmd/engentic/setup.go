@@ -169,9 +169,6 @@ func printSetupResult(out, stderr io.Writer, result any, safetyHooks bool) int {
 		if core.Timestamp != nil {
 			fmt.Fprintf(out, "Backup ID: %s\n", *core.Timestamp)
 		}
-		for _, hook := range core.OptInHooks {
-			fmt.Fprintf(out, "%s guardrail hook: %s\n%s\n", hook.Harness, hook.SnippetPath, hook.Note)
-		}
 	}
 	return 0
 }

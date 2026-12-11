@@ -1846,14 +1846,18 @@ func applyInstall(opts ApplyOptions, preflightOnly bool) (*ApplyResult, error) {
 	}()
 
 	if mutateErr != nil {
-		if opts.Migrate {
+		if opts.Migrate || opts.InstallSafetyHooks {
+			operation := "Install"
+			if opts.Migrate {
+				operation = "Migration"
+			}
 			rolledBack, rbErr := Rollback(backupRoot, ts, false, true)
 			if rbErr != nil {
-				return nil, fmt.Errorf("Migration failed: %v; rollback failed: %v; backup: %s", mutateErr, rbErr, bdir)
+				return nil, fmt.Errorf("%s failed: %v; rollback failed: %v; backup: %s", operation, mutateErr, rbErr, bdir)
 			}
 			if len(rolledBack.Skipped) > 0 {
-				return nil, fmt.Errorf("Migration failed: %v; left concurrently modified targets: %s; backup: %s",
-					mutateErr, strings.Join(rolledBack.Skipped, ", "), bdir)
+				return nil, fmt.Errorf("%s failed: %v; left concurrently modified targets: %s; backup: %s",
+					operation, mutateErr, strings.Join(rolledBack.Skipped, ", "), bdir)
 			}
 		}
 		return nil, mutateErr
