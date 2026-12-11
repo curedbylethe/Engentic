@@ -12,12 +12,12 @@ import (
 	"slices"
 	"sort"
 	"strings"
-	"text/tabwriter"
 	"time"
 	"unicode/utf8"
 
 	"github.com/curedbylethe/Engentic/internal/fsx"
 	"github.com/curedbylethe/Engentic/internal/pycompat"
+	"github.com/curedbylethe/Engentic/internal/tabtext"
 )
 
 var DefaultHarnesses = []string{"claude-code", "codex", "opencode"}
@@ -933,24 +933,12 @@ func collisionError(blocked []Collision, opts ApplyOptions, ownPath string) erro
 // target names when there are many. Cell values are sanitized first
 // because tabwriter treats tab/newline as structure.
 func blockedTargetsTable(blocked []Collision) string {
-	clean := func(s string) string {
-		// Byte-wise, not strings.Map: Map would replace invalid UTF-8
-		// bytes in Unix filenames with U+FFFD, making paths uncopyable.
-		b := []byte(s)
-		for i, c := range b {
-			switch c {
-			case '\t', '\v', '\n', '\f', '\r':
-				b[i] = ' '
-			}
-		}
-		return string(b)
-	}
 	var b strings.Builder
-	w := tabwriter.NewWriter(&b, 0, 8, 2, ' ', 0)
+	w := tabtext.NewWriter(&b)
 	if len(blocked) <= 5 {
 		fmt.Fprintln(w, "  TARGET\tSTATE")
 		for _, c := range blocked {
-			fmt.Fprintf(w, "  %s\t%s\n", clean(c.Path), clean(c.Reason))
+			fmt.Fprintf(w, "  %s\t%s\n", tabtext.Cell(c.Path), tabtext.Cell(c.Reason))
 		}
 		_ = w.Flush() // strings.Builder writes cannot fail
 		return b.String()
@@ -982,7 +970,7 @@ func blockedTargetsTable(blocked []Collision) string {
 	}
 	fmt.Fprintln(w, "  LOCATION\tTARGETS\tSTATE")
 	for _, g := range shown {
-		fmt.Fprintf(w, "  %s/\t%s\t%s\n", clean(filepath.ToSlash(g.dir)), clean(strings.Join(g.names, ", ")), clean(g.reason))
+		fmt.Fprintf(w, "  %s/\t%s\t%s\n", tabtext.Cell(filepath.ToSlash(g.dir)), tabtext.Cell(strings.Join(g.names, ", ")), tabtext.Cell(g.reason))
 	}
 	_ = w.Flush() // strings.Builder writes cannot fail
 	if len(groups) > len(shown) {

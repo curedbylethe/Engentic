@@ -12,11 +12,11 @@ import (
 	"slices"
 	"strings"
 	"syscall"
-	"text/tabwriter"
 	"unicode/utf8"
 
 	"github.com/BurntSushi/toml"
 	"github.com/curedbylethe/Engentic/internal/pycompat"
+	"github.com/curedbylethe/Engentic/internal/tabtext"
 )
 
 const harnessNote = "Static config checks only. Runtime tool-discovery and KV-cache metrics must be measured separately per harness."
@@ -93,20 +93,6 @@ func (r HarnessReport) Failed() bool {
 	return false
 }
 
-// cleanCell replaces tabwriter structure bytes in a cell value with
-// spaces. Byte-wise, not strings.Map: Map would replace invalid UTF-8
-// bytes with U+FFFD, mangling values that came from filenames.
-func cleanCell(s string) string {
-	b := []byte(s)
-	for i, c := range b {
-		switch c {
-		case '\t', '\v', '\n', '\f', '\r':
-			b[i] = ' '
-		}
-	}
-	return string(b)
-}
-
 func (r HarnessReport) WriteText(w io.Writer) error {
 	if _, err := fmt.Fprintln(w, r.Note); err != nil {
 		return err
@@ -121,12 +107,12 @@ func (r HarnessReport) WriteText(w io.Writer) error {
 			}
 			continue
 		}
-		tw := tabwriter.NewWriter(w, 0, 8, 2, ' ', 0)
+		tw := tabtext.NewWriter(w)
 		fmt.Fprintln(tw, "  SEVERITY\tKIND\tCHECK\tDETAIL")
 		for _, finding := range harness.Findings {
 			fmt.Fprintf(tw, "  %s\t%s\t%s\t%s\n",
-				cleanCell(finding.Severity), cleanCell(finding.Kind),
-				cleanCell(finding.Check), cleanCell(finding.Detail))
+				tabtext.Cell(finding.Severity), tabtext.Cell(finding.Kind),
+				tabtext.Cell(finding.Check), tabtext.Cell(finding.Detail))
 		}
 		if err := tw.Flush(); err != nil {
 			return err
