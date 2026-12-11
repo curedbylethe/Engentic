@@ -48,6 +48,9 @@ func reviewTestRepo(t *testing.T) (string, string) {
 }
 
 func TestMain(m *testing.M) {
+	if strings.TrimSuffix(filepath.Base(os.Args[0]), ".exe") == "tokless" {
+		os.Exit(fakeSetupTokless())
+	}
 	if strings.TrimSuffix(filepath.Base(os.Args[0]), ".exe") == "cmux" {
 		fmt.Fprint(os.Stdout, os.Getenv("TEST_CMUX_STDOUT"))
 		fmt.Fprint(os.Stderr, os.Getenv("TEST_CMUX_STDERR"))

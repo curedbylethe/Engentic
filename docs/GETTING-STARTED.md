@@ -12,14 +12,13 @@ For issue and pull request workflows, use an authenticated `gh` (GitHub) or
 
 ```sh
 brew install curedbylethe/tap/engentic
-engentic install --apply
-engentic doctor
+engentic
 ```
 
-The formula builds `engentic` from the release source tarball. It installs
-no files outside the Homebrew prefix. Run `engentic install --apply` yourself
-to install the managed rules and skills, then run `engentic doctor` to check
-the installation.
+The formula installs the binary in the Homebrew prefix. Start `engentic` to
+choose coding agents, optional tools, and guardrail hook instructions.
+Confirm to install the managed rules and skills. Run `engentic doctor`
+to check the installation.
 
 Review the preview (`engentic install --dry-run`) before applying. The
 installer targets Claude Code, Codex, and OpenCode by default. It leaves shell
@@ -70,30 +69,30 @@ tar -xzf "$ARCHIVE"
 ./engentic --version
 ```
 
-Move `engentic` onto your `PATH` (for example `$HOME/.local/bin/engentic`).
-Install with the binary itself (no checkout, Python, or Go needed). Preview
-first, then apply and validate:
+Run the extracted binary in your terminal to start setup. You can move it to
+your `PATH` (for example `$HOME/.local/bin/engentic`) and run it as `engentic`.
 
 ```sh
-engentic install --dry-run
-engentic install --apply
-engentic doctor
+./engentic
 ```
 
 On Windows, download the zip shown above, verify it with
 `Get-FileHash engentic_<version>_windows_<arch>.zip -Algorithm SHA256`
 against `checksums.txt`, verify the attestation with
-`gh attestation verify`, then expand and run it:
+`gh attestation verify`, then extract the archive and double-click
+`engentic.exe`. To start setup from PowerShell, run:
 
 ```powershell
 Expand-Archive engentic_<version>_windows_amd64.zip -DestinationPath engentic-bin
-.\engentic-bin\engentic.exe install --dry-run
-.\engentic-bin\engentic.exe install --apply
-.\engentic-bin\engentic.exe doctor
+.\engentic-bin\engentic.exe
 ```
 
 Windows prerequisites: a current Windows with an NTFS user profile. No
 administrator rights, developer mode, bash, Python, or Go are needed.
+
+Enter the numbers for the coding agents and optional tools you want. Setup
+can also show where to find the guardrail hook snippets. Review the
+selection and confirm before setup changes your configuration.
 
 ## Install from a source checkout (contributors)
 
@@ -131,7 +130,11 @@ On Windows, merge the Windows hook snippet variants instead of the POSIX ones: C
 
 ## Add the optional toolchain
 
-With a build that includes `--with-tools`, preview and apply the toolchain for one harness. Apply checks for a compatible Tokless (v1.0.19 or newer) first and, when none is found, asks whether to install the latest Tokless before continuing.
+Run `engentic` again to add individual tools. Setup checks for a compatible
+Tokless (v1.0.19 or newer) and asks before downloading it. On Windows ARM64,
+the Tokless bootstrap uses the release's x64 binary through Windows emulation.
+
+For scripts, you can preview and apply the full toolchain for one harness.
 
 Use OpenCode v2 for the optional toolchain. OpenCode v1 can still use the core install.
 

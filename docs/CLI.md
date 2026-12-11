@@ -4,6 +4,13 @@
 
 ## Installation store and developer wrapper
 
+Run `engentic` in a terminal to start setup. On Windows, you can also
+double-click `engentic.exe`. Setup asks which coding agents and optional
+tools to configure, offers guardrail hook instructions, and requires
+confirmation before applying. A bare launch with redirected input or
+output prints usage. Use `engentic install` for the JSON preview and
+`engentic install --apply` to apply the core install.
+
 `install.sh` is a minimal developer wrapper in a source checkout: when invoked (`./install.sh [args...]`), it builds a temporary Go binary using `go build` from `./cmd/engentic` and forwards installer flags (`--dry-run`, `--apply`, `--doctor`, `--uninstall`, `--rollback`).
 
 The installer delimits its rules with `<!-- engentic:managed-rules:start -->`
@@ -185,7 +192,7 @@ Apply runs these steps in order.
 4. Plan the core install again against the updated files, then apply it.
 5. Check static tool wiring for the selected harnesses.
 
-Use `--with-tools` only with plain install preview or apply. Provider failure skips core apply and can leave partial provider changes. Core failure after provider success also leaves provider changes in place. The ownership manifest records tools, harness-to-provider IDs, provider version, phase results per selected harness, and a timestamp under `integrations.tokless`. Repeated `--only` installs retain previously selected harnesses. Uninstall forgets only the selected harnesses. Use Tokless to remove its tools and configuration. An engentic rollback restores the core installer’s backup.
+Use `--with-tools` only with plain install preview or apply. Provider failure skips core apply and can leave partial provider changes. Core failure after provider success also leaves provider changes in place. The ownership manifest records tools per harness, harness-to-provider IDs, provider version, phase results per selected harness, and a timestamp under `integrations.tokless`. Repeated installs add tool selections and retain previous selections per harness. Uninstall forgets only the selected harnesses. Use Tokless to remove its tools and configuration. An engentic rollback restores the core installer’s backup.
 
 ### Doctor evidence
 

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bufio"
 	"errors"
 	"flag"
 	"fmt"
@@ -15,6 +16,22 @@ import (
 var commands = []string{"install", "uninstall", "rollback", "doctor", "audit", "validate", "init", "hook", "session", "review", "repo-map"}
 
 func main() {
+	if len(os.Args) == 1 && setupTerminal(os.Stdin) && setupTerminal(os.Stdout) {
+		pause := setupStandaloneConsole()
+		input := bufio.NewReader(os.Stdin)
+		home, err := os.UserHomeDir()
+		code := 1
+		if err != nil {
+			fmt.Fprintln(os.Stderr, "ERROR:", err)
+		} else {
+			code = runSetup(home, input, os.Stdout, os.Stderr)
+		}
+		if pause {
+			fmt.Fprint(os.Stdout, "Press Enter to close. ")
+			input.ReadString('\n')
+		}
+		os.Exit(code)
+	}
 	os.Exit(run(os.Args[1:], os.Stdout, os.Stderr))
 }
 

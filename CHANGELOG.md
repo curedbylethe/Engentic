@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Added
+
+- Start interactive setup by running Engentic without arguments on Windows, macOS, and Linux. Choose coding agents, optional Tokless tools, and guardrail hook instructions before applying.
+
 ### Changed
 
 - Human-readable CLI output now uses aligned tables like the install collision refusal: `audit` text findings render as severity/kind/check/detail columns, `audit env` key/value sections align per section, and `--help` flag listings align flag/usage/default columns. JSON output is unchanged.

@@ -7,6 +7,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"slices"
 	"strconv"
 	"strings"
@@ -15,6 +16,8 @@ import (
 
 var toklessFlags = []string{"--add", "--no-project", "--no-self-update"}
 var toklessTools = []string{"rtk", "projectmem", "context-mode", "codegraph"}
+
+func ToklessTools() []string { return slices.Clone(toklessTools) }
 
 // toklessMinVersion is the first release providing every flag in toklessFlags.
 const toklessMinVersion = "1.0.19"
@@ -79,9 +82,33 @@ type ToklessProvider struct {
 	env                []string
 }
 
+func toklessHomeEnv(home string) []string {
+	env := append(os.Environ(), "HOME="+home)
+	if runtime.GOOS == "windows" {
+		roaming, local := toklessWindowsAppData(home)
+		env = append(env, "USERPROFILE="+home, "APPDATA="+roaming, "LOCALAPPDATA="+local)
+	}
+	return env
+}
+
+func toklessWindowsAppData(home string) (roaming, local string) {
+	roaming = filepath.Join(home, "AppData", "Roaming")
+	local = filepath.Join(home, "AppData", "Local")
+	// Honor the current profile's redirects only when using that profile.
+	if nativeHome, err := os.UserHomeDir(); err == nil && samePath(home, resolveNonStrict(nativeHome)) {
+		if value := os.Getenv("APPDATA"); value != "" {
+			roaming = value
+		}
+		if value := os.Getenv("LOCALAPPDATA"); value != "" {
+			local = value
+		}
+	}
+	return roaming, local
+}
+
 // toklessEnv confines configuration redirects and captures the exact environment for apply.
 func toklessEnv(home string, harnesses []string) ([]string, []string) {
-	env := append(os.Environ(), "HOME="+home)
+	env := toklessHomeEnv(home)
 	blockers := []string{}
 	checkPath := func(label, path string) string {
 		path = resolveNonStrict(path)
@@ -116,6 +143,12 @@ func toklessEnv(home string, harnesses []string) ([]string, []string) {
 	for _, path := range []string{".config", ".local/share", ".local/state", ".cache", ".local/bin", ".local/lib"} {
 		checkPath(path, filepath.Join(home, path))
 	}
+	if runtime.GOOS == "windows" {
+		roaming, local := toklessWindowsAppData(home)
+		checkPath("APPDATA", roaming)
+		checkPath("LOCALAPPDATA", local)
+		checkPath("Tokless install record", filepath.Join(local, "tokless", "install.json"))
+	}
 	for _, harness := range harnesses {
 		switch harness {
 		case "claude-code":
@@ -146,7 +179,10 @@ func toklessProbe(path, flag, dir string) string {
 	defer cancel()
 	cmd := exec.CommandContext(ctx, path, flag)
 	cmd.Dir = dir
-	cmd.Env = append(os.Environ(), "HOME="+dir, "TMPDIR="+dir)
+	cmd.Env = append(toklessHomeEnv(dir), "TMPDIR="+dir)
+	if runtime.GOOS == "windows" {
+		cmd.Env = append(cmd.Env, "TMP="+dir, "TEMP="+dir)
+	}
 	// Some providers initialize configuration even for --help or --version.
 	for _, key := range toklessRedirects {
 		cmd.Env = append(cmd.Env, key+"=")
@@ -159,7 +195,7 @@ func toklessProbe(path, flag, dir string) string {
 	return strings.TrimSpace(toklessANSI.ReplaceAllString(string(out), ""))
 }
 
-func PrepareTokless(home string, harnesses []string) (*ToklessProvider, error) {
+func PrepareTokless(home string, harnesses []string, tools ...string) (*ToklessProvider, error) {
 	selected, err := NormalizeHarnesses(harnesses)
 	if err != nil {
 		return nil, err
@@ -168,7 +204,15 @@ func PrepareTokless(home string, harnesses []string) (*ToklessProvider, error) {
 		return nil, fmt.Errorf("--home is required for Tokless")
 	}
 	home = resolveNonStrict(home)
-	p := &ToklessProvider{Provider: "tokless", CWD: home, Harnesses: map[string]string{}, Tools: slices.Clone(toklessTools)}
+	if len(tools) == 0 {
+		tools = toklessTools
+	}
+	for _, tool := range tools {
+		if !slices.Contains(toklessTools, tool) {
+			return nil, fmt.Errorf("unsupported Tokless tool %q", tool)
+		}
+	}
+	p := &ToklessProvider{Provider: "tokless", CWD: home, Harnesses: map[string]string{}, Tools: slices.Clone(tools)}
 	p.env, p.Blockers = toklessEnv(home, selected)
 	dir, err := os.MkdirTemp("", "engentic-probe-")
 	if err != nil {

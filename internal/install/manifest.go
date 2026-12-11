@@ -350,6 +350,7 @@ func SaveOwnershipManifest(path string, m *OwnershipManifest) error {
 			fields := make(map[string]any, len(m.toklessFields))
 			maps.Copy(fields, m.toklessFields)
 			delete(fields, "harness_phases") // The typed record omits empty phases.
+			delete(fields, "tools_by_harness")
 			raw, err := marshalPrettyJSON(m.Tokless)
 			if err != nil {
 				return err
