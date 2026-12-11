@@ -369,7 +369,9 @@ Human tables are plain aligned text with no color or ANSI codes, rendered
 with the standard library `text/tabwriter` through the shared
 `internal/tabtext` helper. Cell values have tabwriter structure bytes
 replaced with spaces byte-wise, so values from filenames (including invalid
-UTF-8) stay copyable and align the same whether piped or on a terminal.
+UTF-8) stay copyable and align the same whether piped or on a terminal. The
+one exception is byte `0xff`, the tabwriter escape byte, which renders as
+`?`.
 
 The table-versus-lines decision is per message:
 

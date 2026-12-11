@@ -9,15 +9,19 @@ import (
 	"text/tabwriter"
 )
 
-// Cell replaces tabwriter structure bytes in a cell value with spaces.
-// Byte-wise, not strings.Map: Map would replace invalid UTF-8 bytes
-// with U+FFFD, mangling values that came from filenames.
+// Cell replaces tabwriter structure bytes in a cell value with spaces,
+// and the tabwriter escape byte 0xff with '?': tabwriter passes text after
+// an 0xff through unaligned, whatever the flags. Byte-wise, not
+// strings.Map: Map would replace other invalid UTF-8 bytes with U+FFFD,
+// mangling values that came from filenames.
 func Cell(s string) string {
 	b := []byte(s)
 	for i, c := range b {
 		switch c {
 		case '\t', '\v', '\n', '\f', '\r':
 			b[i] = ' '
+		case tabwriter.Escape:
+			b[i] = '?'
 		}
 	}
 	return string(b)

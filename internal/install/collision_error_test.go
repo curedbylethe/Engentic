@@ -76,9 +76,9 @@ func TestCollisionErrorSanitizesCells(t *testing.T) {
 func TestCollisionErrorPreservesInvalidUTF8(t *testing.T) {
 	// Unix filenames may hold invalid UTF-8 bytes; the table must pass
 	// them through byte-for-byte so the path stays copyable.
-	blocked := []Collision{{Path: "/h/a\xff\tb", Reason: "bad\xffreason"}}
+	blocked := []Collision{{Path: "/h/a\xfe\tb", Reason: "bad\xfereason"}}
 	msg := collisionError(blocked, ApplyOptions{PlanOptions: PlanOptions{Home: "/h"}}, "").Error()
-	if !strings.Contains(msg, "/h/a\xff b") || !strings.Contains(msg, "bad\xffreason") {
+	if !strings.Contains(msg, "/h/a\xfe b") || !strings.Contains(msg, "bad\xfereason") {
 		t.Fatalf("invalid UTF-8 bytes not preserved in table:\n%q", msg)
 	}
 	if strings.Contains(msg, "\uFFFD") {
