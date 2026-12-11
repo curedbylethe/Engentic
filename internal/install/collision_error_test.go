@@ -3,6 +3,7 @@ package install
 import (
 	"fmt"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -11,6 +12,7 @@ func TestCollisionErrorSingleShowsFullPathAndSteps(t *testing.T) {
 	home := t.TempDir()
 	blocked := []Collision{{Path: home + "/.claude/skills/quick-task", Reason: "existing non-owned file or directory at target path"}}
 	msg := collisionError(blocked, ApplyOptions{PlanOptions: PlanOptions{Home: home, Only: []string{"claude-code", "codex"}}}, "").Error()
+	quotedHome := shellQuoteForError(filepath.Clean(home))
 
 	for _, want := range []string{
 		"Refusing install due to non-owned target collisions: 1 target(s)",
@@ -18,10 +20,10 @@ func TestCollisionErrorSingleShowsFullPathAndSteps(t *testing.T) {
 		"TARGET",
 		"STATE",
 		blocked[0].Path,
-		"engentic install --migrate --dry-run --home " + home + " --only claude-code --only codex",
+		"engentic install --migrate --dry-run --home " + quotedHome + " --only claude-code --only codex",
 		"engentic install --migrate --apply --review-token <TOKEN from the latest preview>",
 		"move the existing target manually",
-		"engentic install --apply --home " + home + " --only claude-code --only codex",
+		"engentic install --apply --home " + quotedHome + " --only claude-code --only codex",
 	} {
 		if !strings.Contains(msg, want) {
 			t.Fatalf("collision error missing %q:\n%s", want, msg)
@@ -73,11 +75,12 @@ func TestCollisionErrorSanitizesCells(t *testing.T) {
 func TestCollisionErrorMigrateModeGuidesToFreshPreview(t *testing.T) {
 	blocked := []Collision{{Path: "/h/.local/bin/engentic", Reason: "outside migration scope"}}
 	msg := collisionError(blocked, ApplyOptions{PlanOptions: PlanOptions{Home: "/h"}, Migrate: true}, "").Error()
+	quotedH := shellQuoteForError(filepath.Clean("/h"))
 	for _, want := range []string{
 		"move the existing target manually",
-		"engentic install --migrate --dry-run --home /h",
+		"engentic install --migrate --dry-run --home " + quotedH,
 		"engentic install --migrate --apply --review-token <TOKEN from step 2>",
-		"engentic install --apply --home /h",
+		"engentic install --apply --home " + quotedH,
 	} {
 		if !strings.Contains(msg, want) {
 			t.Fatalf("migrate-mode error missing %q:\n%s", want, msg)
@@ -106,10 +109,12 @@ func TestCollisionErrorGroupCap(t *testing.T) {
 
 func TestCollisionErrorQuotesFlagValues(t *testing.T) {
 	blocked := []Collision{{Path: "/h/.claude/skills/x", Reason: "existing non-owned file or directory at target path"}}
+	home := filepath.Join(string(os.PathSeparator)+"h", "a $b")
+	own := filepath.Join(string(os.PathSeparator)+"h", "own file.json")
 	msg := collisionError(blocked,
-		ApplyOptions{PlanOptions: PlanOptions{Home: "/h/a $b"}},
-		"/h/own file.json").Error()
-	for _, want := range []string{"--home '/h/a $b'", "--ownership-file '/h/own file.json'"} {
+		ApplyOptions{PlanOptions: PlanOptions{Home: home}},
+		own).Error()
+	for _, want := range []string{"--home '" + home + "'", "--ownership-file '" + own + "'"} {
 		if !strings.Contains(msg, want) {
 			t.Fatalf("collision error missing quoted %q:\n%s", want, msg)
 		}
