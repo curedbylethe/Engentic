@@ -1,0 +1,8 @@
+{
+  "harness": "pi",
+  "apply_requires_explicit_approval": true,
+  "rules_target": "~/.pi/agent/AGENTS.md",
+  "skills_target": "~/.agents/skills",
+  "safety_hook": "none in wave 1 (core-only)",
+  "notes": "Pi reads ~/.agents/skills natively (shared with Codex; planning dedupes identical links). No safety hook adapter and no Tokless mapping in wave 1."
+}

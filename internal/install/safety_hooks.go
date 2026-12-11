@@ -15,6 +15,9 @@ import (
 func planSafetyHooks(home string, harnesses []string, assets fs.FS) ([]WritePlan, error) {
 	var writes []WritePlan
 	for _, harness := range harnesses {
+		if _, ok := HookSnippetRelpath(harness, runtime.GOOS); !ok {
+			continue // core-only harness: no safety hook planned, never an error
+		}
 		var target string
 		switch harness {
 		case "claude-code":
@@ -24,6 +27,8 @@ func planSafetyHooks(home string, harnesses []string, assets fs.FS) ([]WritePlan
 		case "opencode":
 			dir, _ := openCodeConfigPaths(home)
 			target = filepath.Join(dir, "plugins", "engentic-one-way-door-guard.ts")
+		default:
+			continue
 		}
 		rel, err := filepath.Rel(home, target)
 		if err != nil || !filepath.IsLocal(rel) {

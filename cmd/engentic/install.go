@@ -65,7 +65,7 @@ func runInstaller(command string, args []string, stdout, stderr io.Writer, setup
 	backupRoot := flags.String("backup-root", "", "Backup directory (default: <home>/.agents/backups)")
 	ownershipFile := flags.String("ownership-file", "", "Ownership manifest path")
 	var only stringSliceFlag
-	flags.Var(&only, "only", "Limit to harness(es): claude-code, codex, opencode")
+	flags.Var(&only, "only", "Limit to harness(es): claude-code, codex, opencode, pi, antigravity, copilot, cursor")
 	withTools := flags.Bool("with-tools", false, "Add RTK, ProjectMem, Context-Mode and CodeGraph through Tokless")
 	withHooks := flags.Bool("with-hooks", false, "Report opt-in guardrail hook snippets without auto-editing configs")
 	pruneManagedBroken := flags.Bool("prune-managed-broken", false, "Remove broken symlinks owned by engentic")

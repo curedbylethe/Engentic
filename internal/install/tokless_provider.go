@@ -168,6 +168,8 @@ func toklessEnv(home string, harnesses []string) ([]string, []string) {
 			for _, path := range []string{"plugins", "plugins/tokless-rtk-v2.ts", "plugins/projectmem-context-v2.ts", "plugins/projectmem-context.ts"} {
 				checkPath("OpenCode "+path, filepath.Join(dir, path))
 			}
+		default:
+			blockers = append(blockers, fmt.Sprintf("Tokless does not support harness %q (core-only harness with no Tokless agent mapping)", harness))
 		}
 	}
 	return env, blockers
@@ -199,6 +201,27 @@ func PrepareTokless(home string, harnesses []string, tools ...string) (*ToklessP
 	if err != nil {
 		return nil, err
 	}
+	// Tokless maps only claude-code/codex/opencode agents (GAP-5). An explicit
+	// core-only selection fails clearly; the default set (no explicit
+	// selection) narrows to the Tokless-supported harnesses so
+	// --with-tools without --only keeps its previous meaning.
+	var supported []string
+	for _, h := range selected {
+		switch h {
+		case "claude-code", "codex", "opencode":
+			supported = append(supported, h)
+		}
+	}
+	if len(harnesses) > 0 && len(supported) != len(selected) {
+		var unsupported []string
+		for _, h := range selected {
+			if !slices.Contains(supported, h) {
+				unsupported = append(unsupported, fmt.Sprintf("%q", h))
+			}
+		}
+		return nil, fmt.Errorf("Tokless does not support harness(es) %s: core-only harness with no Tokless agent mapping; install it without --with-tools or select claude-code, codex, or opencode for Tokless", strings.Join(unsupported, ", "))
+	}
+	selected = supported
 	if home == "" {
 		return nil, fmt.Errorf("--home is required for Tokless")
 	}
@@ -293,9 +316,14 @@ func PrepareTokless(home string, harnesses []string, tools ...string) (*ToklessP
 		switch harness {
 		case "claude-code":
 			agent = "claude"
+		case "codex":
+			agent = "codex"
 		case "opencode":
 			// Tokless detects v2 during apply. Its generic opencode target prefers v1.
 			agent = "opencode2"
+		default:
+			p.Blockers = append(p.Blockers, fmt.Sprintf("Tokless does not support harness %q (core-only harness with no Tokless agent mapping)", harness))
+			continue
 		}
 		p.Harnesses[harness] = agent
 		agents = append(agents, agent)

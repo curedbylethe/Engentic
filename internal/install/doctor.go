@@ -292,7 +292,7 @@ func RunDoctorWithOptions(opts DoctorOptions) (*DoctorReport, error) {
 
 	for _, rawPath := range msKeys {
 		meta, _ := ownership.symlinkMeta(rawPath)
-		if _, isHarness := HarnessRuleRelpaths[meta.Harness]; isHarness && !slices.Contains(harnesses, meta.Harness) {
+		if isKnownHarness(meta.Harness) && !slices.Contains(harnesses, meta.Harness) {
 			continue
 		}
 		checkedManagedLinks++
@@ -300,10 +300,22 @@ func RunDoctorWithOptions(opts DoctorOptions) (*DoctorReport, error) {
 			checkedHarnessLinks++
 			installedHarnesses[meta.Harness] = true
 			if meta.Kind == "skill" {
-				if ownedSkillsByHarness[meta.Harness] == nil {
-					ownedSkillsByHarness[meta.Harness] = map[string]bool{}
+				// Planning dedupes shared targets (pi+codex -> ~/.agents/skills)
+				// under the first harness; credit every selected harness whose
+				// skill dir holds this link, else the sharer looks skill-less.
+				credit := []string{meta.Harness}
+				for h, rel := range HarnessSkillDirs {
+					if h != meta.Harness && slices.Contains(harnesses, h) &&
+						filepath.Join(append([]string{home}, rel...)...) == filepath.Dir(filepath.Clean(rawPath)) {
+						credit = append(credit, h)
+					}
 				}
-				ownedSkillsByHarness[meta.Harness][filepath.Base(rawPath)] = true
+				for _, h := range credit {
+					if ownedSkillsByHarness[h] == nil {
+						ownedSkillsByHarness[h] = map[string]bool{}
+					}
+					ownedSkillsByHarness[h][filepath.Base(rawPath)] = true
+				}
 			}
 		}
 		if !isSymlink(rawPath) {
@@ -467,6 +479,18 @@ func RunDoctorWithOptions(opts DoctorOptions) (*DoctorReport, error) {
 
 	// 7. Hook commands pointing outside $HOME/.agents/engentic/hooks/.
 	checks = append(checks, inspectHookCommandPaths(home, harnesses)...)
+
+	// 7a. Core-only harnesses have no safety hook; say so explicitly instead
+	// of implying coverage by silence.
+	for _, h := range harnesses {
+		if _, ok := HookSnippetRelpaths[h]; !ok {
+			checks = append(checks, DoctorCheck{
+				Severity: "INFO",
+				Check:    "safety-hook",
+				Detail:   fmt.Sprintf("%s has no safety hook (core-only harness); no hook coverage is installed or claimed.", h),
+			})
+		}
+	}
 
 	// 7b. On Windows, adapters invoke the Go binary directly; warn only
 	// when an installed config still points at the POSIX shell guard.

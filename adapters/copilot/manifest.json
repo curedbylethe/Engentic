@@ -1,0 +1,8 @@
+{
+  "harness": "copilot",
+  "apply_requires_explicit_approval": true,
+  "rules_target": null,
+  "skills_target": "~/.copilot/skills",
+  "safety_hook": "none in wave 1 (core-only)",
+  "notes": "Skills-only in wave 1: no settled global rules file verified from official docs (GAP-1), so no rules target is written. Vendor skills root used instead of shared ~/.agents/skills. No safety hook adapter and no Tokless mapping in wave 1."
+}
