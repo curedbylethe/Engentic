@@ -4,10 +4,12 @@ import os
 import pathlib
 import shutil
 import stat
+import subprocess
+import sys
 import tempfile
 import unittest
 
-from cli_test_support import REPO, run_installer as _run_installer
+from cli_test_support import REPO, resolve_binary, run_installer as _run_installer
 
 MANAGED_START = "<!-- engentic:managed-rules:start -->"
 OWNERSHIP_SCHEMA_VERSION = 2
@@ -117,6 +119,45 @@ def _rollback(
 
 
 class TestInstaller(unittest.TestCase):
+    @unittest.skipUnless(sys.platform in {"darwin", "linux"}, "requires Unix inline setup")
+    def test_setup_restores_terminal_on_sigterm(self):
+        import fcntl
+        import pty
+        import select
+        import signal
+        import struct
+        import termios
+
+        with tempfile.TemporaryDirectory() as home:
+            master, slave = pty.openpty()
+            try:
+                fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", 24, 80, 0, 0))
+                saved = termios.tcgetattr(slave)
+                env = dict(os.environ, HOME=home, TERM="xterm")
+                with subprocess.Popen(
+                    [resolve_binary()], stdin=slave, stdout=slave, stderr=slave, env=env
+                ) as setup:
+                    try:
+                        output = b""
+                        while b"Q cancel" not in output:
+                            self.assertTrue(select.select([master], [], [], 5)[0], output)
+                            output += os.read(master, 8192)
+                        self.assertFalse(termios.tcgetattr(slave)[3] & termios.ICANON)
+                        setup.terminate()
+                        self.assertEqual(setup.wait(timeout=5), 128 + signal.SIGTERM)
+                        restored = termios.tcgetattr(slave)
+                        # The kernel can set PENDIN when canonical input resumes.
+                        pending = getattr(termios, "PENDIN", 0)
+                        restored[3] &= ~pending
+                        saved[3] &= ~pending
+                        self.assertEqual(restored, saved)
+                    finally:
+                        if setup.poll() is None:
+                            setup.kill()
+            finally:
+                os.close(master)
+                os.close(slave)
+
     def test_newer_ownership_manifest_blocks_installer_mutations(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             home = pathlib.Path(td)

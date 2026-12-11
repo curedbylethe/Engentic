@@ -4,6 +4,8 @@ package main
 
 import (
 	"os"
+	"os/signal"
+	"sync"
 
 	"golang.org/x/sys/unix"
 )
@@ -21,8 +23,25 @@ func beginSetupChecklist(input, output *os.File, rows int) func() {
 	mode := *saved
 	mode.Lflag &^= unix.ICANON | unix.ECHO | unix.ISIG | unix.IEXTEN
 	mode.Cc[unix.VMIN], mode.Cc[unix.VTIME] = 1, 0
+	signals := make(chan os.Signal, 1)
+	signal.Notify(signals, unix.SIGHUP, unix.SIGINT, unix.SIGQUIT, unix.SIGTERM)
 	if unix.IoctlSetTermios(fd, setupSetTermios, &mode) != nil {
+		signal.Stop(signals)
 		return nil
 	}
-	return func() { unix.IoctlSetTermios(fd, setupSetTermios, saved) }
+	restore := sync.OnceFunc(func() { unix.IoctlSetTermios(fd, setupSetTermios, saved) })
+	done := make(chan struct{})
+	go func() {
+		select {
+		case sig := <-signals:
+			restore()
+			os.Exit(128 + int(sig.(unix.Signal)))
+		case <-done:
+		}
+	}()
+	return func() {
+		restore()
+		signal.Stop(signals)
+		close(done)
+	}
 }
