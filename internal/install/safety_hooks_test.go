@@ -152,6 +152,46 @@ func TestSafetyHookWriteFailureRecoversAndLeavesNoTemporaryFiles(t *testing.T) {
 	}
 }
 
+func TestSafetyHookRecoveryRefusesRedirectedParent(t *testing.T) {
+	opts := safetyHookTestOptions(t, "claude-code", "codex")
+	claude := filepath.Join(opts.Home, ".claude", "settings.json")
+	codex := filepath.Join(opts.Home, ".codex", "hooks.json")
+	writeSafetyHookFixture(t, claude, "{}")
+	writeSafetyHookFixture(t, codex, "{}")
+	outside := t.TempDir()
+	foreign := filepath.Join(outside, "settings.json")
+	var hookBytes []byte
+	atomicWriteHook = func(target string, data []byte, mode fs.FileMode, allowReplaceSymlink bool) error {
+		if target == codex {
+			var err error
+			hookBytes, err = os.ReadFile(claude)
+			if err != nil {
+				t.Fatal(err)
+			}
+			writeSafetyHookFixture(t, foreign, string(hookBytes))
+			dir := filepath.Dir(claude)
+			if err := os.Rename(dir, dir+"-original"); err != nil {
+				t.Fatal(err)
+			}
+			if err := makeDirLink(outside, dir); err != nil {
+				t.Fatal(err)
+			}
+			return errors.New("simulated later hook write failure")
+		}
+		return atomicWriteBytesDirect(target, data, mode, allowReplaceSymlink)
+	}
+	t.Cleanup(func() { atomicWriteHook = nil })
+
+	_, installErr := ApplyInstall(opts)
+	got, err := os.ReadFile(foreign)
+	if err != nil || string(got) != string(hookBytes) || len(hookBytes) == 0 {
+		t.Fatalf("recovery changed the outside file: %q, %v", got, err)
+	}
+	if installErr == nil || !strings.Contains(installErr.Error(), "Refusing rollback through symlinked ancestor") {
+		t.Fatalf("expected rollback path refusal, got %v", installErr)
+	}
+}
+
 func safetyHookTestOptions(t *testing.T, harnesses ...string) ApplyOptions {
 	t.Helper()
 	for _, key := range toklessRedirects {

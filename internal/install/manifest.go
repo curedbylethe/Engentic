@@ -441,6 +441,7 @@ type BackupManifest struct {
 	Timestamp       string                 `json:"timestamp"`
 	Home            string                 `json:"home"`
 	Operation       string                 `json:"operation"`
+	SafetyHooks     bool                   `json:"safety_hooks,omitempty"`
 	Status          string                 `json:"status"`
 	RolledBackAt    string                 `json:"rolled_back_at,omitempty"`
 	Files           []BackupFileRecord     `json:"files"`
