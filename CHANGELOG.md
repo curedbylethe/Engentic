@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Changed
+
+- Human-readable CLI output now uses aligned tables like the install collision refusal: `audit` text findings render as severity/kind/check/detail columns, `audit env` key/value sections align per section, and `--help` flag listings align flag/usage/default columns. JSON output is unchanged.
+
 ### Fixed
 
 - Collision refusal during `install --apply` now renders blocked targets as an aligned table (grouped by directory when there are many, instead of one long semicolon-joined line), states that nothing was changed, and prints the exact migrate/manual-move commands to run next, reproducing any non-default `--home`, `--only`, or `--ownership-file` flags.
