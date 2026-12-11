@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.4.2] - 2026-12-11
+
 ### Added
 
 - On `install --with-tools --apply`, check for a compatible Tokless (v1.0.19 or newer) first. When it is missing or outdated, ask for approval, then download the latest Tokless release binary, verify it against the release `SHA256SUMS`, install it to `<home>/.local/bin/tokless`, and continue the apply. Declining installs nothing; preview never prompts or downloads. [CLI reference](docs/CLI.md#optional-toolchain)
