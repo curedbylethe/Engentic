@@ -5,6 +5,8 @@
 ### Changed
 
 - Bare `engentic` uses inline checkboxes and clears completed lists on supported terminals. Setup previews eligible skill replacements and applies them with a rollback backup after confirmation.
+- Tokless detects OpenCode v2 for optional tool setup. Engentic reports missing optional wiring separately from skills and rules installation.
+- Interactive setup can install the optional safety hook and backs up any hook settings it edits.
 
 ## [0.5.1] - 2026-12-11
 

@@ -27,10 +27,10 @@ func runSetup(home string, input *bufio.Reader, out, stderr io.Writer, pick setu
 		fmt.Fprintln(out, "Setup canceled.")
 		return 0
 	}
-	fmt.Fprint(out, "Show guardrail hook setup instructions? [y/N]: ")
+	fmt.Fprint(out, "Install the safety hook (checks for risky commands) in the selected agents? [y/N]: ")
 	hooks := readSetupYes(input)
 
-	token, err := setupMigration(out, install.PlanOptions{Home: home, Only: harnesses, WithHooks: hooks})
+	token, err := setupMigration(out, install.PlanOptions{Home: home, Only: harnesses, InstallSafetyHooks: hooks})
 	if err != nil {
 		fmt.Fprintln(stderr, "ERROR:", err)
 		return 1
@@ -44,20 +44,23 @@ func runSetup(home string, input *bufio.Reader, out, stderr io.Writer, pick setu
 		}
 	}
 	fmt.Fprintf(out, "\nCoding agents: %s\nOptional tools: %s\n", strings.Join(harnesses, ", "), toolSummary)
+	if hooks {
+		fmt.Fprintln(out, "Safety hook: install and back up existing settings")
+	}
 	fmt.Fprintf(out, "Apply this setup under %s? [y/N]: ", home)
 	if !readSetupYes(input) {
 		fmt.Fprintln(out, "Setup canceled.")
 		return 0
 	}
 
-	args := []string{"--apply", "--home", home, "--only", strings.Join(harnesses, ",")}
-	if hooks {
-		args = append(args, "--with-hooks")
+	args := []string{"--apply", "--home", home}
+	for _, harness := range harnesses {
+		args = append(args, "--only", harness)
 	}
 	if len(tools) > 0 {
 		args = append(args, "--with-tools")
 	}
-	return runInstaller("install", args, out, stderr, &installerSetup{input: input, tools: tools, reviewToken: token})
+	return runInstaller("install", args, out, stderr, &installerSetup{input: input, tools: tools, reviewToken: token, safetyHooks: hooks})
 }
 
 func setupMigration(out io.Writer, opts install.PlanOptions) (string, error) {
@@ -141,7 +144,7 @@ func readSetupYes(input *bufio.Reader) bool {
 	return err == nil && (answer == "y" || answer == "yes")
 }
 
-func printSetupResult(out, stderr io.Writer, result any) int {
+func printSetupResult(out, stderr io.Writer, result any, safetyHooks bool) int {
 	var core *install.ApplyResult
 	switch result := result.(type) {
 	case *install.ApplyResult:
@@ -152,11 +155,17 @@ func printSetupResult(out, stderr io.Writer, result any) int {
 			fmt.Fprintln(stderr, result.Detail)
 		}
 		if result.Status != "ok" && core != nil {
+			if verification := result.Toolchain.Verification; verification.Status() != "ok" {
+				fmt.Fprintln(stderr, "Optional tool setup is incomplete.")
+			}
 			fmt.Fprintln(stderr, "Verification found problems. Run Engentic doctor for details.")
 		}
 	}
 	if core != nil {
 		fmt.Fprintln(out, "Engentic skills and rules installed.")
+		if safetyHooks {
+			fmt.Fprintln(out, "Safety hook installed. If an agent asks you to trust the hook, approve it there.")
+		}
 		if core.Timestamp != nil {
 			fmt.Fprintf(out, "Backup ID: %s\n", *core.Timestamp)
 		}

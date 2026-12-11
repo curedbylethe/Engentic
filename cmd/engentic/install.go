@@ -49,6 +49,7 @@ type installerSetup struct {
 	input       *bufio.Reader
 	tools       []string
 	reviewToken string
+	safetyHooks bool
 }
 
 func runInstaller(command string, args []string, stdout, stderr io.Writer, setup *installerSetup) int {
@@ -193,17 +194,26 @@ func runInstaller(command string, args []string, stdout, stderr io.Writer, setup
 	var tools []string
 	if setup != nil {
 		tools = setup.tools
-		emitJSON = func(v any) int { return printSetupResult(stdout, stderr, v) }
+		emitJSON = func(v any) int { return printSetupResult(stdout, stderr, v, setup.safetyHooks) }
 	}
 
 	opts := install.PlanOptions{
 		Home: *home, Only: only, OwnershipPath: *ownershipFile,
 		PruneManagedBroken: *pruneManagedBroken, WithHooks: *withHooks, FullDiff: *fullDiff, LinkBin: *linkBin,
 	}
+	opts.InstallSafetyHooks = setup != nil && setup.safetyHooks
 	applyOpts := install.ApplyOptions{PlanOptions: opts, BackupRoot: bRoot, Migrate: *migrate, ReviewToken: *reviewToken}
 	if setup != nil && setup.reviewToken != "" {
 		applyOpts.Migrate = true
 		applyOpts.ReviewToken = setup.reviewToken
+	}
+	applyCore := func() int {
+		res, err := install.ApplyInstall(applyOpts)
+		if err != nil {
+			fmt.Fprintln(stderr, "ERROR:", err)
+			return 1
+		}
+		return emitJSON(res)
 	}
 	if *withTools {
 		if err := install.PreflightToklessCore(applyOpts); err != nil {
@@ -211,6 +221,15 @@ func runInstaller(command string, args []string, stdout, stderr io.Writer, setup
 			return 1
 		}
 		provider, err := install.PrepareTokless(*home, only, tools...)
+		if setup != nil && err != nil && (provider == nil || !provider.ToklessBootstrapOK) {
+			fmt.Fprintf(stderr, "Optional tools unavailable: %v\n", err)
+			fmt.Fprint(stdout, "Install Engentic skills and rules without optional tools? [y/N]: ")
+			if !readSetupYes(setup.input) {
+				fmt.Fprintln(stdout, "Setup canceled.")
+				return 0
+			}
+			return applyCore()
+		}
 		if *apply && provider != nil && provider.ToklessBootstrapOK {
 			input := bufio.NewReader(installerStdin)
 			if setup != nil {
@@ -284,12 +303,7 @@ func runInstaller(command string, args []string, stdout, stderr io.Writer, setup
 		return emitJSON(res)
 
 	case *apply:
-		res, err := install.ApplyInstall(applyOpts)
-		if err != nil {
-			fmt.Fprintln(stderr, "ERROR:", err)
-			return 1
-		}
-		return emitJSON(res)
+		return applyCore()
 
 	default:
 		_ = *dryRun

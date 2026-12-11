@@ -63,7 +63,6 @@ var toklessRedirects = []string{
 }
 
 var toklessANSI = regexp.MustCompile("\x1b\\[[0-9;]*m")
-var opencodeVersion = regexp.MustCompile(`\bv?([0-9]+)\.[0-9]+`)
 
 type ToklessProvider struct {
 	Provider  string            `json:"provider"`
@@ -295,24 +294,7 @@ func PrepareTokless(home string, harnesses []string, tools ...string) (*ToklessP
 		case "claude-code":
 			agent = "claude"
 		case "opencode":
-			path, err := exec.LookPath("opencode")
-			var version []string
-			if err == nil {
-				version = opencodeVersion.FindStringSubmatch(toklessProbe(path, "--version", dir))
-			}
-			if len(version) == 0 {
-				p.Blockers = append(p.Blockers, "cannot read the OpenCode major version from opencode --version")
-				continue
-			}
-			major, err := strconv.ParseUint(version[1], 10, 64)
-			if err != nil {
-				p.Blockers = append(p.Blockers, "invalid OpenCode major version")
-				continue
-			}
-			if major != 2 {
-				p.Blockers = append(p.Blockers, "Tokless integration requires OpenCode v2; use a core install or upgrade OpenCode")
-				continue
-			}
+			// Tokless detects v2 during apply. Its generic opencode target prefers v1.
 			agent = "opencode2"
 		}
 		p.Harnesses[harness] = agent

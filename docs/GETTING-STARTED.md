@@ -16,7 +16,7 @@ engentic
 ```
 
 The formula installs the binary in the Homebrew prefix. Start `engentic` to
-choose coding agents, optional tools, and guardrail hook instructions.
+choose coding agents, optional tools, and whether to install the safety hook.
 Confirm to install the managed rules and skills. Run `engentic doctor`
 to check the installation.
 
@@ -94,9 +94,14 @@ Use Up and Down to move, Space to toggle a checkbox, and Enter to continue.
 Press Q to cancel. Smaller terminals and terminals without inline control
 support use numbered choices.
 
-Setup offers paths to the guardrail hook snippets. If an existing skill
-directory or link is eligible for replacement, setup lists it before asking
-for confirmation. Setup keeps a rollback backup and prints its ID on success.
+Choose Yes at the safety hook prompt to add a check for risky commands to your
+selected agents. Setup installs the hook after you confirm and backs up the
+settings it edits. If Codex asks whether to trust the hook, approve it in Codex.
+Use the printed backup ID with `engentic rollback <id>` to undo that setup,
+including the hook changes. Setup lists eligible skill replacements before
+asking for confirmation.
+If optional tools fail their compatibility checks, setup offers to install
+Engentic skills and rules on their own.
 
 ## Install from a source checkout (contributors)
 

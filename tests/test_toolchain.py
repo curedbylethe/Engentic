@@ -58,7 +58,7 @@ FAKE_TOKLESS = textwrap.dedent('''\
         (home / ".codex/hooks.json").write_text(json.dumps({"hooks": {
             "PreToolUse": [{"hooks": [{"command": "tokless rtk-hook codex"}]}],
             "SessionStart": [{"hooks": [{"command": "tokless projectmem-hook claude"}]}]}}))
-    if "opencode2" in agents:
+    if "opencode2" in agents and os.environ.get("FAKE_OPENCODE_VERSION", "2.4.5").startswith("2."):
         d = home / ".config/opencode"
         (d / "plugins").mkdir(parents=True, exist_ok=True)
         commands = server_commands("opencode2")
@@ -130,20 +130,22 @@ class TestToolchainCLI(unittest.TestCase):
         self.assertEqual(self.installs(), [])
         self.assertEqual(list(self.home.iterdir()), [])
 
-    def test_opencode_v1_refuses_toolchain_and_keeps_core_install_available(self):
+    def test_opencode_v1_skipped_by_tokless_and_reported_after_core_install(self):
         env = {"FAKE_OPENCODE_VERSION": "1.14.2"}
-        v1 = self.report("install", "--with-tools", "--only", "opencode", exit_code=1, **env)
-        self.assertFalse(v1["toolchain"]["ready"])
-        self.assertIn("OpenCode v2", " ".join(v1["toolchain"]["blockers"]))
-        result = self.cli("install", "--with-tools", "--apply", "--only", "opencode", **env)
-        self.assertEqual(result.returncode, 1)
-        self.assertIn("OpenCode v2", result.stderr)
+        preview = self.report("install", "--with-tools", "--only", "opencode", **env)
+        self.assertTrue(preview["toolchain"]["ready"])
+        self.assertEqual(preview["toolchain"]["harnesses"], {"opencode": "opencode2"})
         self.assertEqual(self.installs(), [])
         self.assertEqual(list(self.home.iterdir()), [])
-        self.report("install", "--apply", "--only", "opencode", **env)
-        self.assertNotIn("toolchain", self.report("doctor", "--only", "opencode", **env))
+        result = self.apply("--only", "opencode", exit_code=1, **env)
+        self.assertEqual(result["toolchain"]["provider_exit"], 0)
+        self.assertEqual(len(self.installs()), 1)
+        self.assertTrue((self.home / ".config/opencode/AGENTS.md").exists())
+        self.assertFalse((self.home / ".config/opencode/plugins/tokless-rtk-v2.ts").exists())
+        self.assertTrue(any(check["severity"] == "FAIL" and check["harness"] == "opencode"
+                            for check in result["toolchain"]["verification"]["checks"]))
 
-    def test_missing_tokless_with_opencode_v1_never_prompts_or_downloads(self):
+    def test_missing_tokless_with_opencode_v1_offers_bootstrap(self):
         fakebin = self.home / "fakebin"
         fakebin.mkdir()
         opencode = fakebin / "opencode"
@@ -151,11 +153,11 @@ class TestToolchainCLI(unittest.TestCase):
         opencode.chmod(0o755)
         result = self.cli(
             "install", "--with-tools", "--apply", "--only", "opencode",
-            PATH=str(fakebin), FAKE_OPENCODE_VERSION="1.14.2", input="y\n",
+            PATH=str(fakebin), FAKE_OPENCODE_VERSION="1.14.2", input="n\n",
         )
         self.assertEqual(result.returncode, 1)
-        self.assertIn("OpenCode v2", result.stderr)
-        self.assertNotIn("Install the latest Tokless", result.stderr)
+        self.assertIn("Tokless not installed", result.stderr)
+        self.assertIn("Install the latest Tokless", result.stderr)
         self.assertFalse((self.home / ".local").exists())
 
     def test_missing_tokless_with_redirect_blocker_never_prompts(self):

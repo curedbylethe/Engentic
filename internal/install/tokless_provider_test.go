@@ -52,6 +52,7 @@ test -z "$CODEX_HOME" || : > "$CODEX_HOME/probe-redirect"
 func TestToklessProviderIsolationAndApply(t *testing.T) {
 	home, _ := fakeTokless(t)
 	t.Setenv("CODEX_HOME", home)
+	t.Setenv("OC_VERSION", "unknown")
 	p, err := PrepareTokless(home, []string{"claude-code", "codex", "codex", "opencode"})
 	if err != nil {
 		t.Fatal(err)
@@ -87,7 +88,6 @@ func TestToklessProviderIsolationAndApply(t *testing.T) {
 func TestToklessProviderBlocksUnsafeApply(t *testing.T) {
 	home, bin := fakeTokless(t)
 	t.Setenv("LAST_FLAG", "--no-self-update-preview")
-	t.Setenv("OC_VERSION", "unknown")
 	outside := filepath.Join(t.TempDir(), "missing")
 	link := filepath.Join(home, "redirect")
 	if err := makeDirLink(outside, link); err != nil {
@@ -98,7 +98,7 @@ func TestToklessProviderBlocksUnsafeApply(t *testing.T) {
 	if err == nil || p == nil || p.Ready || p.Apply() == nil {
 		t.Fatalf("expected blocked operation: %v", err)
 	}
-	for _, want := range []string{"CODEX_HOME is outside", "lacks --no-self-update", "OpenCode major version"} {
+	for _, want := range []string{"CODEX_HOME is outside", "lacks --no-self-update"} {
 		if !strings.Contains(err.Error(), want) {
 			t.Errorf("missing %q: %v", want, err)
 		}

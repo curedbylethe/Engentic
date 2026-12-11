@@ -228,6 +228,7 @@ type PlanOptions struct {
 	OwnershipPath      string
 	PruneManagedBroken bool
 	WithHooks          bool
+	InstallSafetyHooks bool
 	FullDiff           bool
 	LinkBin            bool
 }
@@ -244,6 +245,7 @@ type WritePlan struct {
 	AfterSHA256   string  `json:"after_sha256,omitempty"`
 	Diff          string  `json:"diff,omitempty"`
 	hasSHAs       bool
+	safetyHook    []byte
 }
 
 func (w WritePlan) MarshalJSON() ([]byte, error) {
@@ -671,6 +673,14 @@ func planInstallInternal(opts PlanOptions, allowNewer bool) (*InstallPlan, error
 
 	if !binOwned && pathExistsNoFollow(binLinkPath) {
 		preexistingUnmanaged = append(preexistingUnmanaged, binLinkPath)
+	}
+
+	if opts.InstallSafetyHooks {
+		hookWrites, err := planSafetyHooks(opts.Home, harnesses, bundle.FS)
+		if err != nil {
+			return nil, err
+		}
+		rulePlan.Writes = append(rulePlan.Writes, hookWrites...)
 	}
 
 	optInHooks := []OptInHook{}
@@ -1219,9 +1229,18 @@ func applyInstall(opts ApplyOptions, preflightOnly bool) (*ApplyResult, error) {
 		expectedBeforeSHA *string
 		afterBytes        []byte
 		afterSHA          string
+		safetyHook        bool
 	}
 	stagedWrites := make([]stagedWrite, 0, len(plan.Writes))
 	for _, w := range plan.Writes {
+		if w.safetyHook != nil {
+			stagedWrites = append(stagedWrites, stagedWrite{
+				harness: w.Harness, target: w.Target, existed: w.Exists,
+				expectedBeforeSHA: w.BeforeSHA256, afterBytes: w.safetyHook,
+				afterSHA: w.AfterSHA256, safetyHook: true,
+			})
+			continue
+		}
 		if err := preflightWriteTarget(w.Target, true); err != nil {
 			return nil, err
 		}
@@ -1354,6 +1373,11 @@ func applyInstall(opts ApplyOptions, preflightOnly bool) (*ApplyResult, error) {
 		beforeTOCTOUCheckHook()
 	}
 	for _, item := range stagedWrites {
+		if item.safetyHook {
+			if err := checkMigrationAncestors(item.target, opts.Home); err != nil {
+				return nil, err
+			}
+		}
 		if err := verifyUnchangedBeforeWrite(item.target, item.existed, item.expectedBeforeSHA); err != nil {
 			return nil, err
 		}
@@ -1674,6 +1698,11 @@ func applyInstall(opts ApplyOptions, preflightOnly bool) (*ApplyResult, error) {
 		// 1. Write rule blocks
 		for i, item := range stagedWrites {
 			rec := &manifest.Files[i]
+			if item.safetyHook {
+				if err := checkMigrationAncestors(item.target, opts.Home); err != nil {
+					return err
+				}
+			}
 			if err := preflightWriteTarget(item.target, true); err != nil {
 				return err
 			}
@@ -1699,6 +1728,10 @@ func applyInstall(opts ApplyOptions, preflightOnly bool) (*ApplyResult, error) {
 				return err
 			}
 
+			// Hook changes are backed up for rollback. ManagedFiles tracks rule blocks.
+			if item.safetyHook {
+				continue
+			}
 			createdByUs := !item.existed
 			if prev, exists := ownership.fileMeta(item.target); exists {
 				createdByUs = prev.CreatedByEngentic
