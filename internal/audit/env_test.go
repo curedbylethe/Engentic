@@ -98,18 +98,20 @@ func TestEnvironmentWorktrees(t *testing.T) {
 		t.Fatal(err)
 	}
 	wantText := `== watch-out-kitty (wok) :: online=False ==
-  status: wok binary not found on PATH
+  status  wok binary not found on PATH
 
 == repo: sample ==
-  linked worktrees: 2
-  worktree dir .worktrees: a, z
-  worktree dir worktrees: b
-  worktree dir .claude/worktrees: c
-  codegraph.db present: True; locks: ['.hidden.lock', 'lock.sock', 'writer.pid']
+  linked worktrees                2
+  worktree dir .worktrees         a, z
+  worktree dir worktrees          b
+  worktree dir .claude/worktrees  c
+  codegraph.db present            True
+  locks                           ['.hidden.lock', 'lock.sock', 'writer.pid']
 
 == repo: new-target ==
-  linked worktrees: 0
-  codegraph.db present: False; locks: none
+  linked worktrees      0
+  codegraph.db present  False
+  locks                 none
 `
 	if out.String() != wantText {
 		t.Fatalf("text mismatch:\ngot  %q\nwant %q", out.String(), wantText)
@@ -148,7 +150,7 @@ func TestEnvironmentWok(t *testing.T) {
 			if err := report.WriteText(&out); err != nil {
 				t.Fatal(err)
 			}
-			if test.suggestions != "" && !strings.Contains(out.String(), "  suggestions:\n"+test.suggestions+"\n") {
+			if test.suggestions != "" && (!strings.Contains(out.String(), "  suggestions") || !strings.Contains(out.String(), test.suggestions)) {
 				t.Fatalf("missing suggestions in %q", out.String())
 			}
 		})

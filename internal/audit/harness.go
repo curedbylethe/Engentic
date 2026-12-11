@@ -12,6 +12,7 @@ import (
 	"slices"
 	"strings"
 	"syscall"
+	"text/tabwriter"
 	"unicode/utf8"
 
 	"github.com/BurntSushi/toml"
@@ -92,6 +93,20 @@ func (r HarnessReport) Failed() bool {
 	return false
 }
 
+// cleanCell replaces tabwriter structure bytes in a cell value with
+// spaces. Byte-wise, not strings.Map: Map would replace invalid UTF-8
+// bytes with U+FFFD, mangling values that came from filenames.
+func cleanCell(s string) string {
+	b := []byte(s)
+	for i, c := range b {
+		switch c {
+		case '\t', '\v', '\n', '\f', '\r':
+			b[i] = ' '
+		}
+	}
+	return string(b)
+}
+
 func (r HarnessReport) WriteText(w io.Writer) error {
 	if _, err := fmt.Fprintln(w, r.Note); err != nil {
 		return err
@@ -104,11 +119,17 @@ func (r HarnessReport) WriteText(w io.Writer) error {
 			if _, err := fmt.Fprintln(w, "  PASS: no static anomalies detected"); err != nil {
 				return err
 			}
+			continue
 		}
+		tw := tabwriter.NewWriter(w, 0, 8, 2, ' ', 0)
+		fmt.Fprintln(tw, "  SEVERITY\tKIND\tCHECK\tDETAIL")
 		for _, finding := range harness.Findings {
-			if _, err := fmt.Fprintf(w, "  [%s | %s] %s: %s\n", finding.Severity, finding.Kind, finding.Check, finding.Detail); err != nil {
-				return err
-			}
+			fmt.Fprintf(tw, "  %s\t%s\t%s\t%s\n",
+				cleanCell(finding.Severity), cleanCell(finding.Kind),
+				cleanCell(finding.Check), cleanCell(finding.Detail))
+		}
+		if err := tw.Flush(); err != nil {
+			return err
 		}
 	}
 	return nil

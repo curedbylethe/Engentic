@@ -56,24 +56,27 @@ PATH = "/home/person/Downloads/tool"
 	want := `Static config checks only. Runtime tool-discovery and KV-cache metrics must be measured separately per harness.
 
 == claude-code (instructions: 6001 B) ==
-  [WARN | static] instruction-size: CLAUDE.md is 6001 bytes (>6000B); candidate for modular slimming (measure runtime impact before applying).
-  [FAIL | static] broken-symlinks: Broken skill symlinks in .claude/skills: a, z
-  [INFO | static] aporia-precedence: frontend-design plugin enabled (retain for unrelated projects; enforce upstream aporia-design precedence in Aporia-opted repos).
-  [WARN | static] workflow-overlap: superpowers plugin overlaps personal 6-skill lifecycle.
-  [WARN | runtime-unmeasured] prompt-submit-hook: UserPromptSubmit hook configured; measure actual Claude cache_read_input_tokens impact at runtime before concluding cache loss.
+  SEVERITY  KIND                CHECK               DETAIL
+  WARN      static              instruction-size    CLAUDE.md is 6001 bytes (>6000B); candidate for modular slimming (measure runtime impact before applying).
+  FAIL      static              broken-symlinks     Broken skill symlinks in .claude/skills: a, z
+  INFO      static              aporia-precedence   frontend-design plugin enabled (retain for unrelated projects; enforce upstream aporia-design precedence in Aporia-opted repos).
+  WARN      static              workflow-overlap    superpowers plugin overlaps personal 6-skill lifecycle.
+  WARN      runtime-unmeasured  prompt-submit-hook  UserPromptSubmit hook configured; measure actual Claude cache_read_input_tokens impact at runtime before concluding cache loss.
 
 == codex (instructions: 6000 B) ==
-  [FAIL | static] stale-downloads-path: Codex MCP 'a' references a /Downloads/ path.
-  [FAIL | static] stale-downloads-path: Codex MCP 'b' references a /Downloads/ path.
-  [FAIL | static] stale-downloads-path: Codex MCP 'z' references a /Downloads/ path.
-  [INFO | runtime-unmeasured] proxy-cache: Custom model_provider configured; measure actual Responses API cached_tokens ratio at runtime.
-  [WARN | runtime-unmeasured] prompt-submit-hook: Codex UserPromptSubmit hook present; verify runtime prefix stability separately from Claude Code.
+  SEVERITY  KIND                CHECK                 DETAIL
+  FAIL      static              stale-downloads-path  Codex MCP 'a' references a /Downloads/ path.
+  FAIL      static              stale-downloads-path  Codex MCP 'b' references a /Downloads/ path.
+  FAIL      static              stale-downloads-path  Codex MCP 'z' references a /Downloads/ path.
+  INFO      runtime-unmeasured  proxy-cache           Custom model_provider configured; measure actual Responses API cached_tokens ratio at runtime.
+  WARN      runtime-unmeasured  prompt-submit-hook    Codex UserPromptSubmit hook present; verify runtime prefix stability separately from Claude Code.
 
 == opencode (instructions: 6002 B) ==
-  [WARN | static] instruction-size: OpenCode AGENTS.md is 6002 bytes (>6000B).
-  [FAIL | static] nested-mcp-servers: opencode.jsonc has nested mcp.servers block (overlapping keys: a, z). Verify whether OpenCode ignores or double-spawns it at runtime.
-  [FAIL | static] dual-plugin-keys: opencode.jsonc defines both 'plugins' (plural) and 'plugin' (singular).
-  [WARN | runtime-unmeasured] dynamic-context-pruning: opencode-dcp plugin configured; measure runtime KV-cache hit rate impact before judging.
+  SEVERITY  KIND                CHECK                    DETAIL
+  WARN      static              instruction-size         OpenCode AGENTS.md is 6002 bytes (>6000B).
+  FAIL      static              nested-mcp-servers       opencode.jsonc has nested mcp.servers block (overlapping keys: a, z). Verify whether OpenCode ignores or double-spawns it at runtime.
+  FAIL      static              dual-plugin-keys         opencode.jsonc defines both 'plugins' (plural) and 'plugin' (singular).
+  WARN      runtime-unmeasured  dynamic-context-pruning  opencode-dcp plugin configured; measure runtime KV-cache hit rate impact before judging.
 `
 	if out.String() != want {
 		t.Fatalf("report text =\n%s\nwant:\n%s", out.String(), want)
