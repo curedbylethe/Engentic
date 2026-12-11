@@ -96,7 +96,9 @@ support use numbered choices.
 
 Choose Yes at the safety hook prompt to add a check for risky commands to your
 selected agents. Setup installs the hook after you confirm and backs up the
-settings it edits. If Codex asks whether to trust the hook, approve it in Codex.
+settings it edits. If the installer fails while writing a hook, it tries to
+restore the settings from that backup and reports any paths it could not restore.
+If Codex asks whether to trust the hook, approve it in Codex.
 Use the printed backup ID with `engentic rollback <id>` to undo that setup,
 including the hook changes. Setup lists eligible skill replacements before
 asking for confirmation.
