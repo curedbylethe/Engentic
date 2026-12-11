@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Added
+
+- Core-only support for Pi (`~/.pi/agent/AGENTS.md`), Antigravity (`~/.gemini/AGENTS.md`), Muse Copilot (skills at `~/.copilot/skills`, `github-copilot` alias), and Cursor (skills at `~/.cursor/skills`). All four join the default install set; none installs a safety hook or Tokless mapping in wave 1, and `doctor` reports "no safety hook" for them. Pi shares `~/.agents/skills` with Codex (deduped links; selective uninstall keeps shared skills while either harness remains).
+
 ### Changed
 
 - Bare `engentic` uses inline checkboxes and clears completed lists on supported terminals. Setup previews eligible skill replacements and applies them with a rollback backup after confirmation.

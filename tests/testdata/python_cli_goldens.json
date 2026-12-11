@@ -87,7 +87,7 @@
     "fixture_root": "<fixture>",
     "checkout": "<checkout>",
     "exit_code": 0,
-    "stdout": "{\n  \"note\": \"Static config checks only. Runtime tool-discovery and KV-cache metrics must be measured separately per harness.\",\n  \"harnesses\": [\n    {\n      \"harness\": \"claude-code\",\n      \"instruction_bytes\": 0,\n      \"findings\": []\n    },\n    {\n      \"harness\": \"codex\",\n      \"instruction_bytes\": 0,\n      \"findings\": []\n    },\n    {\n      \"harness\": \"opencode\",\n      \"instruction_bytes\": 0,\n      \"findings\": []\n    }\n  ]\n}\n",
+    "stdout": "{\n  \"note\": \"Static config checks only. Runtime tool-discovery and KV-cache metrics must be measured separately per harness.\",\n  \"harnesses\": [\n    {\n      \"harness\": \"claude-code\",\n      \"instruction_bytes\": 0,\n      \"findings\": []\n    },\n    {\n      \"harness\": \"codex\",\n      \"instruction_bytes\": 0,\n      \"findings\": []\n    },\n    {\n      \"harness\": \"opencode\",\n      \"instruction_bytes\": 0,\n      \"findings\": []\n    },\n    {\n      \"harness\": \"pi\",\n      \"instruction_bytes\": 0,\n      \"findings\": []\n    },\n    {\n      \"harness\": \"antigravity\",\n      \"instruction_bytes\": 0,\n      \"findings\": []\n    },\n    {\n      \"harness\": \"copilot\",\n      \"instruction_bytes\": 0,\n      \"findings\": []\n    },\n    {\n      \"harness\": \"cursor\",\n      \"instruction_bytes\": 0,\n      \"findings\": []\n    }\n  ]\n}\n",
     "stderr": "",
     "files": {}
   }

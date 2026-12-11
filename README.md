@@ -2,7 +2,7 @@
 
 **AI changes who writes the code, not what constitutes good software engineering.**
 
-Engentic gives Claude Code, Codex, and OpenCode a shared, model-agnostic engineering workflow. Practices software engineers have refined over decades still help both people and agents scope changes, record decisions, verify behavior, and review work before merging. The workflow uses your repository’s conventions and verification commands.
+Engentic gives Claude Code, Codex, OpenCode, Pi, Antigravity, Muse Copilot, and Cursor a shared, model-agnostic engineering workflow. Practices software engineers have refined over decades still help both people and agents scope changes, record decisions, verify behavior, and review work before merging. The workflow uses your repository’s conventions and verification commands.
 
 ## Install
 

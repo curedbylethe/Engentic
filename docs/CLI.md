@@ -122,7 +122,7 @@ prints that version string unchanged.
 | `engentic uninstall [...]` | Removes managed rule blocks, skill links, and owned release stores |
 | `engentic rollback <ts> [--force]` | Restores a private SHA-256 backup by timestamp |
 | `engentic doctor [--home H] [--only HARNESS] [--ownership-file PATH]` | Verifies materialized release, managed blocks, links, `PATH`, and hooks |
-| `engentic audit [--home H] [--json]` | Audits Claude Code, Codex, and OpenCode static configuration |
+| `engentic audit [--home H] [--json]` | Audits Claude Code, Codex, OpenCode, Pi, Antigravity, Muse Copilot, and Cursor static configuration |
 | `engentic audit env [repos...] [--json]` | Audits git worktrees, CodeGraph indexes, locks, and optional `wok` status |
 | `engentic repo-map [REPO] [-o PATH] [--theme auto\|aporia\|neutral] [--force]` | Exports a self-contained HTML repository map from `.codegraph/codegraph.db` |
 | `engentic validate <sub> [...]` | Runs `lint-upstream`, `check-plan`, `check-skills`, `validate-artifact`, `resolve-plan`, `migrate-plans`, or `verify-citations` |
@@ -180,7 +180,7 @@ engentic validate check-plan <plan-dir> --repo-root .
 
 ## Optional toolchain
 
-Use `engentic install --with-tools` to preview adding RTK, ProjectMem, Context-Mode, and CodeGraph through Tokless. Tokless v1.0.19 or newer is required. Use `--only codex`, `--only claude-code`, or `--only opencode` to select a harness. Plain install works without Tokless. On apply, a missing or outdated Tokless triggers an approval prompt to install the latest Tokless (see step 2 below).
+Use `engentic install --with-tools` to preview adding RTK, ProjectMem, Context-Mode, and CodeGraph through Tokless. Tokless v1.0.19 or newer is required. Use `--only codex`, `--only claude-code`, or `--only opencode` to select a harness for the optional toolchain. Pi, Antigravity, Copilot (`github-copilot` alias), and Cursor are core-only in wave 1 and cannot be selected with `--with-tools` (no Tokless agent mapping); selecting one fails with an unsupported-harness error. Plain install works without Tokless for every harness. On apply, a missing or outdated Tokless triggers an approval prompt to install the latest Tokless (see step 2 below).
 
 ```sh
 engentic install --with-tools --only codex
@@ -214,7 +214,7 @@ Doctor checks OpenCode v2 configuration without launching OpenCode or an MCP ser
 
 ## Read-only audits (`audit`)
 
-- `engentic audit [--home PATH] [--json]` checks Claude Code, Codex, and OpenCode configuration. It defaults to your home directory. Exit status `1` indicates a failed check or an audit error.
+- `engentic audit [--home PATH] [--json]` checks Claude Code, Codex, OpenCode, Pi, Antigravity, Muse Copilot, and Cursor configuration. It defaults to your home directory. Exit status `1` indicates a failed check or an audit error.
 - `engentic audit env [repos...] [--json]` reports Git worktrees, CodeGraph index and lock files, and optional Watch Out Kitty status and suggestions. It defaults to the current directory. If `wok` is absent or offline, the Git and CodeGraph checks still run.
 
 The harness audit reports static findings. Measure runtime cache and tool discovery behavior separately.
