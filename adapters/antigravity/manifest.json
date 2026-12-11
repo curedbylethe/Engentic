@@ -1,0 +1,8 @@
+{
+  "harness": "antigravity",
+  "apply_requires_explicit_approval": true,
+  "rules_target": "~/.gemini/AGENTS.md",
+  "skills_target": "~/.gemini/config/skills",
+  "safety_hook": "none in wave 1 (core-only)",
+  "notes": "Global App skills root is ~/.gemini/config/skills. No tool-call hook surface documented; no safety hook adapter and no Tokless mapping in wave 1."
+}

@@ -20,25 +20,47 @@ import (
 	"github.com/curedbylethe/Engentic/internal/tabtext"
 )
 
-var DefaultHarnesses = []string{"claude-code", "codex", "opencode"}
+var DefaultHarnesses = []string{"claude-code", "codex", "opencode", "pi", "antigravity", "copilot", "cursor"}
 
 var HarnessAliases = map[string]string{
-	"claude":      "claude-code",
-	"claude-code": "claude-code",
-	"codex":       "codex",
-	"opencode":    "opencode",
+	"claude":         "claude-code",
+	"claude-code":    "claude-code",
+	"codex":          "codex",
+	"opencode":       "opencode",
+	"pi":             "pi",
+	"antigravity":    "antigravity",
+	"copilot":        "copilot",
+	"github-copilot": "copilot",
+	"cursor":         "cursor",
 }
 
 var HarnessRuleRelpaths = map[string][]string{
 	"claude-code": {".claude", "CLAUDE.md"},
 	"codex":       {".codex", "AGENTS.md"},
 	"opencode":    {".config", "opencode", "AGENTS.md"},
+	"pi":          {".pi", "agent", "AGENTS.md"},
+	"antigravity": {".gemini", "AGENTS.md"},
 }
 
 var HarnessSkillDirs = map[string][]string{
 	"claude-code": {".claude", "skills"},
 	"codex":       {".agents", "skills"},
 	"opencode":    {".config", "opencode", "skills"},
+	"pi":          {".agents", "skills"},
+	"antigravity": {".gemini", "config", "skills"},
+	"copilot":     {".copilot", "skills"},
+	"cursor":      {".cursor", "skills"},
+}
+
+// isKnownHarness reports whether h names a registered harness. Skills-only
+// harnesses (copilot, cursor) have no rules relpath, so membership must check
+// both registries, not rules alone.
+func isKnownHarness(h string) bool {
+	if _, ok := HarnessRuleRelpaths[h]; ok {
+		return true
+	}
+	_, ok := HarnessSkillDirs[h]
+	return ok
 }
 
 var HookSnippetRelpaths = map[string]string{
@@ -68,7 +90,7 @@ func NormalizeHarnesses(only []string) ([]string, error) {
 	for _, raw := range only {
 		key, ok := HarnessAliases[strings.ToLower(strings.TrimSpace(raw))]
 		if !ok {
-			return nil, fmt.Errorf("Unsupported harness %q; expected one of: claude-code, codex, opencode", raw)
+			return nil, fmt.Errorf("Unsupported harness %q; expected one of: claude-code, codex, opencode, pi, antigravity, copilot, cursor", raw)
 		}
 		if !slices.Contains(selected, key) {
 			selected = append(selected, key)
@@ -152,7 +174,7 @@ func scanBrokenSymlinks(home string, harnesses []string, ownership *OwnershipMan
 
 	for _, rawPath := range ownedPaths {
 		meta, _ := ownership.symlinkMeta(rawPath)
-		if _, isHarness := HarnessRuleRelpaths[meta.Harness]; isHarness && !slices.Contains(harnesses, meta.Harness) {
+		if isKnownHarness(meta.Harness) && !slices.Contains(harnesses, meta.Harness) {
 			continue
 		}
 		p := filepath.Clean(rawPath)
@@ -336,7 +358,11 @@ func planSyncInternal(opts PlanOptions, bundle AssetBundle, harnesses []string, 
 
 	writes := []WritePlan{}
 	for _, harness := range harnesses {
-		t := filepath.Join(append([]string{opts.Home}, HarnessRuleRelpaths[harness]...)...)
+		rel, ok := HarnessRuleRelpaths[harness]
+		if !ok {
+			continue // skills-only harness: no rules file to sync
+		}
+		t := filepath.Join(append([]string{opts.Home}, rel...)...)
 		if !pathExistsFollow(filepath.Dir(t)) && !createMissingParents {
 			continue
 		}
@@ -560,7 +586,7 @@ func planInstallInternal(opts PlanOptions, allowNewer bool) (*InstallPlan, error
 		if cleanPath == binLinkPath || meta.Kind == "bin" {
 			binOwned = true
 		}
-		if _, isHarness := HarnessRuleRelpaths[meta.Harness]; isHarness && !slices.Contains(harnesses, meta.Harness) {
+		if isKnownHarness(meta.Harness) && !slices.Contains(harnesses, meta.Harness) {
 			continue
 		}
 		if desiredPaths[canonicalOwnershipKey(rawPath)] || seenRemove[canonicalOwnershipKey(rawPath)] {
@@ -684,6 +710,16 @@ func planInstallInternal(opts PlanOptions, allowNewer bool) (*InstallPlan, error
 	}
 
 	optInHooks := []OptInHook{}
+	if opts.InstallSafetyHooks {
+		for _, h := range harnesses {
+			if _, ok := HookSnippetRelpath(h, runtime.GOOS); !ok {
+				optInHooks = append(optInHooks, OptInHook{
+					Harness: h,
+					Note:    "No safety hook available for this harness (core-only support); no hook is installed.",
+				})
+			}
+		}
+	}
 	if opts.WithHooks {
 		currentLink := filepath.Join(assetsRoot, "current")
 		for _, h := range harnesses {
@@ -1321,7 +1357,7 @@ func applyInstall(opts ApplyOptions, preflightOnly bool) (*ApplyResult, error) {
 		if desiredSet[cleanPath] {
 			continue
 		}
-		if _, isHarness := HarnessRuleRelpaths[meta.Harness]; isHarness && !slices.Contains(plan.Harnesses, meta.Harness) {
+		if isKnownHarness(meta.Harness) && !slices.Contains(plan.Harnesses, meta.Harness) {
 			continue
 		}
 		obsoleteKind := meta.Kind == "bin" ||
@@ -1915,12 +1951,12 @@ func shouldIncludeSharedSymlinks(ownership *OwnershipManifest, selectedHarnesses
 	}
 	installed := map[string]bool{}
 	for _, meta := range ownership.ManagedFiles {
-		if _, ok := HarnessRuleRelpaths[meta.Harness]; ok {
+		if isKnownHarness(meta.Harness) {
 			installed[meta.Harness] = true
 		}
 	}
 	for _, meta := range ownership.ManagedSymlinks {
-		if _, ok := HarnessRuleRelpaths[meta.Harness]; ok {
+		if isKnownHarness(meta.Harness) {
 			installed[meta.Harness] = true
 		}
 	}
@@ -2003,7 +2039,11 @@ func planUninstallInternal(home string, only []string, ownershipPath string, ful
 		candidates = append(candidates, candidate{harness: meta.Harness, target: rawPath})
 	}
 	for _, h := range harnesses {
-		t := filepath.Join(append([]string{home}, HarnessRuleRelpaths[h]...)...)
+		rel, ok := HarnessRuleRelpaths[h]
+		if !ok {
+			continue
+		}
+		t := filepath.Join(append([]string{home}, rel...)...)
 		if !seenFiles[canonicalOwnershipKey(t)] && isRegularFileFollow(t) && !isSymlink(t) {
 			candidates = append(candidates, candidate{harness: h, target: t})
 		}
@@ -2090,12 +2130,64 @@ func planUninstallInternal(home string, only []string, ownershipPath string, ful
 		msKeys = append(msKeys, k)
 	}
 	slices.Sort(msKeys)
+	// Shared skill targets (pi+codex -> ~/.agents/skills, GAP-2): planning
+	// records one symlink per skill attributed to the first selected harness,
+	// so attribution alone cannot express sharing. A skill link is removed
+	// only when no harness sharing its skill dir remains installed outside
+	// this uninstall. A rules-bearing harness counts as installed via its
+	// managed files (its file record is deleted by its own uninstall, unlike
+	// the shared symlink records); a skills-only harness counts via symlink
+	// records attributed to itself.
+	sharerInstalled := func(h string) bool {
+		if slices.Contains(harnesses, h) {
+			return false
+		}
+		if _, ok := HarnessRuleRelpaths[h]; ok {
+			for _, meta := range ownership.ManagedFiles {
+				if meta.Harness == h {
+					return true
+				}
+			}
+			return false
+		}
+		for _, meta := range ownership.ManagedSymlinks {
+			if meta.Harness == h {
+				return true
+			}
+		}
+		return false
+	}
 	for _, rawPath := range msKeys {
 		meta, _ := ownership.symlinkMeta(rawPath)
 		if meta.Harness == "shared" && !includeShared {
 			continue
 		}
-		if _, isHarness := HarnessRuleRelpaths[meta.Harness]; isHarness && !slices.Contains(harnesses, meta.Harness) {
+		attributedElsewhere := isKnownHarness(meta.Harness) && !slices.Contains(harnesses, meta.Harness)
+		if meta.Kind == "skill" {
+			dir := filepath.Dir(filepath.Clean(rawPath))
+			sharedWith, selectedSharer := "", false
+			for h, rel := range HarnessSkillDirs {
+				if !samePath(filepath.Join(append([]string{home}, rel...)...), dir) {
+					continue
+				}
+				if slices.Contains(harnesses, h) {
+					selectedSharer = true
+				} else if sharerInstalled(h) && sharedWith == "" {
+					sharedWith = h
+				}
+			}
+			if sharedWith != "" {
+				skippedSymlinks = append(skippedSymlinks, SkippedSymlink{
+					Path:   rawPath,
+					Reason: fmt.Sprintf("shared skill target still used by %s", sharedWith),
+				})
+				continue
+			}
+			if selectedSharer {
+				attributedElsewhere = false
+			}
+		}
+		if attributedElsewhere {
 			continue
 		}
 		kind := meta.Kind

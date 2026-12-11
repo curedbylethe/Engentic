@@ -61,6 +61,10 @@ func Harness(home string) (HarnessReport, error) {
 		},
 		{"codex", ".codex", "AGENTS.md", "Codex AGENTS.md is %d bytes (>6000B).", auditCodex},
 		{"opencode", ".config/opencode", "AGENTS.md", "OpenCode AGENTS.md is %d bytes (>6000B).", auditOpenCode},
+		{"pi", ".pi/agent", "AGENTS.md", "Pi AGENTS.md is %d bytes (>6000B).", auditPi},
+		{"antigravity", ".gemini", "AGENTS.md", "Antigravity AGENTS.md is %d bytes (>6000B).", auditCoreOnly("config/skills", ".gemini/config/skills")},
+		{"copilot", ".copilot", "", "Copilot instructions are %d bytes (>6000B).", auditCoreOnly("skills", ".copilot/skills")},
+		{"cursor", ".cursor", "", "Cursor instructions are %d bytes (>6000B).", auditCoreOnly("skills", ".cursor/skills")},
 	} {
 		root := harnessPath(home, spec.root)
 		result := HarnessResult{Harness: spec.name, Findings: []HarnessFinding{}}
@@ -123,6 +127,31 @@ func (r HarnessReport) WriteText(w io.Writer) error {
 
 func (r *HarnessResult) add(severity, kind, check, detail string) {
 	r.Findings = append(r.Findings, HarnessFinding{severity, kind, check, detail})
+}
+
+// auditBrokenSkillLinks is the minimal static audit for core-only harnesses:
+// broken skill symlinks under the harness skill root relative to its config
+// root. Pi reads the shared ~/.agents/skills root, two levels above
+// ~/.pi/agent.
+func auditBrokenSkillLinks(root, rel, label string, result *HarnessResult) error {
+	broken, err := scanBrokenSymlinks(harnessPath(root, rel))
+	if err != nil {
+		return err
+	}
+	if len(broken) > 0 {
+		result.add("FAIL", "static", "broken-symlinks", "Broken skill symlinks in "+label+": "+strings.Join(broken, ", "))
+	}
+	return nil
+}
+
+func auditCoreOnly(rel, label string) func(string, *HarnessResult) error {
+	return func(root string, result *HarnessResult) error {
+		return auditBrokenSkillLinks(root, rel, label, result)
+	}
+}
+
+func auditPi(root string, result *HarnessResult) error {
+	return auditBrokenSkillLinks(root, "../../.agents/skills", ".agents/skills", result)
 }
 
 func auditClaude(root string, result *HarnessResult) error {
