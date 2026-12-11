@@ -46,8 +46,9 @@ func runInstallerCommand(command string, args []string, stdout, stderr io.Writer
 }
 
 type installerSetup struct {
-	input *bufio.Reader
-	tools []string
+	input       *bufio.Reader
+	tools       []string
+	reviewToken string
 }
 
 func runInstaller(command string, args []string, stdout, stderr io.Writer, setup *installerSetup) int {
@@ -200,6 +201,10 @@ func runInstaller(command string, args []string, stdout, stderr io.Writer, setup
 		PruneManagedBroken: *pruneManagedBroken, WithHooks: *withHooks, FullDiff: *fullDiff, LinkBin: *linkBin,
 	}
 	applyOpts := install.ApplyOptions{PlanOptions: opts, BackupRoot: bRoot, Migrate: *migrate, ReviewToken: *reviewToken}
+	if setup != nil && setup.reviewToken != "" {
+		applyOpts.Migrate = true
+		applyOpts.ReviewToken = setup.reviewToken
+	}
 	if *withTools {
 		if err := install.PreflightToklessCore(applyOpts); err != nil {
 			fmt.Fprintln(stderr, "ERROR:", err)

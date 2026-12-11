@@ -12,6 +12,31 @@ func setupTerminal(file *os.File) bool {
 	return windows.GetConsoleMode(windows.Handle(file.Fd()), &mode) == nil
 }
 
+func beginSetupChecklist(input, output *os.File, rows int) func() {
+	in, out := windows.Handle(input.Fd()), windows.Handle(output.Fd())
+	var info windows.ConsoleScreenBufferInfo
+	var inMode, outMode uint32
+	if windows.GetConsoleScreenBufferInfo(out, &info) != nil ||
+		info.Window.Right-info.Window.Left+1 < 60 ||
+		int(info.Window.Bottom-info.Window.Top+1) < rows ||
+		windows.GetConsoleMode(in, &inMode) != nil ||
+		windows.GetConsoleMode(out, &outMode) != nil {
+		return nil
+	}
+	mode := inMode &^ (windows.ENABLE_LINE_INPUT | windows.ENABLE_ECHO_INPUT | windows.ENABLE_PROCESSED_INPUT)
+	if windows.SetConsoleMode(in, mode|windows.ENABLE_VIRTUAL_TERMINAL_INPUT) != nil {
+		return nil
+	}
+	if windows.SetConsoleMode(out, outMode|windows.ENABLE_PROCESSED_OUTPUT|windows.ENABLE_VIRTUAL_TERMINAL_PROCESSING) != nil {
+		windows.SetConsoleMode(in, inMode)
+		return nil
+	}
+	return func() {
+		windows.SetConsoleMode(in, inMode)
+		windows.SetConsoleMode(out, outMode)
+	}
+}
+
 func setupStandaloneConsole() bool {
 	var pid uint32
 	list := windows.NewLazySystemDLL("kernel32.dll").NewProc("GetConsoleProcessList")

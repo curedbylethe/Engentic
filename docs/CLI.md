@@ -5,9 +5,10 @@
 ## Installation store and developer wrapper
 
 Run `engentic` in a terminal to start setup. On Windows, you can also
-double-click `engentic.exe`. Setup asks which coding agents and optional
-tools to configure, offers guardrail hook instructions, and requires
-confirmation before applying. A bare launch with redirected input or
+double-click `engentic.exe`. Setup uses inline checkboxes for coding agents
+and optional tools on supported terminals. Completed checklists clear from
+the screen. Set `NO_COLOR` to disable color. Setup offers guardrail hook
+instructions and requires confirmation before applying. A bare launch with redirected input or
 output prints usage. Use `engentic install` for the JSON preview and
 `engentic install --apply` to apply the core install.
 
@@ -56,6 +57,10 @@ Run `engentic doctor` after `apply` when either list is non-empty, and resolve i
 failure before relying on the installation.
 
 ### Existing skill migration
+
+Interactive setup lists eligible skill replacements and applies them with a
+rollback backup when you confirm. Setup identifies any paths that need to
+be moved aside before migration can proceed.
 
 Ordinary apply refuses colliding non-owned targets. Review skill collisions with
 `engentic install --migrate --dry-run`, then authorize replacement with

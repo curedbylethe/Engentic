@@ -90,9 +90,13 @@ Expand-Archive engentic_<version>_windows_amd64.zip -DestinationPath engentic-bi
 Windows prerequisites: a current Windows with an NTFS user profile. No
 administrator rights, developer mode, bash, Python, or Go are needed.
 
-Enter the numbers for the coding agents and optional tools you want. Setup
-can also show where to find the guardrail hook snippets. Review the
-selection and confirm before setup changes your configuration.
+Use Up and Down to move, Space to toggle a checkbox, and Enter to continue.
+Press Q to cancel. Smaller terminals and terminals without inline control
+support use numbered choices.
+
+Setup offers paths to the guardrail hook snippets. If an existing skill
+directory or link is eligible for replacement, setup lists it before asking
+for confirmation. Setup keeps a rollback backup and prints its ID on success.
 
 ## Install from a source checkout (contributors)
 

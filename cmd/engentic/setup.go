@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"fmt"
 	"io"
+	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
@@ -11,19 +12,17 @@ import (
 	"github.com/curedbylethe/Engentic/internal/install"
 )
 
-func runSetup(home string, input *bufio.Reader, out, stderr io.Writer) int {
+type setupPicker func(io.Writer, *bufio.Reader, string, []string, string) ([]string, bool)
+
+func runSetup(home string, input *bufio.Reader, out, stderr io.Writer, pick setupPicker) int {
+	home = filepath.Clean(home)
 	fmt.Fprintln(out, "Engentic setup")
-	harnesses, ok := setupChoices(out, input, "Which coding agents do you use?", install.DefaultHarnesses, "all")
+	harnesses, ok := pick(out, input, "Which coding agents do you use?", install.DefaultHarnesses, "all")
 	if !ok {
 		fmt.Fprintln(out, "Setup canceled.")
 		return 0
 	}
-	if slices.Contains(harnesses, "opencode") {
-		fmt.Fprintln(out, "Optional tools for OpenCode require OpenCode v2.")
-	}
-	fmt.Fprintln(out, "\nRTK compresses command output. ProjectMem records project decisions.")
-	fmt.Fprintln(out, "Context-Mode filters large outputs. CodeGraph indexes code and callers.")
-	tools, ok := setupChoices(out, input, "Which optional tools should Tokless install?", install.ToklessTools(), "none")
+	tools, ok := pick(out, input, "Which optional tools should Tokless install?", install.ToklessTools(), "none")
 	if !ok {
 		fmt.Fprintln(out, "Setup canceled.")
 		return 0
@@ -31,9 +30,18 @@ func runSetup(home string, input *bufio.Reader, out, stderr io.Writer) int {
 	fmt.Fprint(out, "Show guardrail hook setup instructions? [y/N]: ")
 	hooks := readSetupYes(input)
 
+	token, err := setupMigration(out, install.PlanOptions{Home: home, Only: harnesses, WithHooks: hooks})
+	if err != nil {
+		fmt.Fprintln(stderr, "ERROR:", err)
+		return 1
+	}
+
 	toolSummary := "none"
 	if len(tools) > 0 {
 		toolSummary = strings.Join(tools, ", ")
+		if slices.Contains(harnesses, "opencode") {
+			fmt.Fprintln(out, "Optional tools for OpenCode require OpenCode v2.")
+		}
 	}
 	fmt.Fprintf(out, "\nCoding agents: %s\nOptional tools: %s\n", strings.Join(harnesses, ", "), toolSummary)
 	fmt.Fprintf(out, "Apply this setup under %s? [y/N]: ", home)
@@ -49,13 +57,43 @@ func runSetup(home string, input *bufio.Reader, out, stderr io.Writer) int {
 	if len(tools) > 0 {
 		args = append(args, "--with-tools")
 	}
-	return runInstaller("install", args, out, stderr, &installerSetup{input, tools})
+	return runInstaller("install", args, out, stderr, &installerSetup{input: input, tools: tools, reviewToken: token})
+}
+
+func setupMigration(out io.Writer, opts install.PlanOptions) (string, error) {
+	plan, err := install.PlanInstall(opts)
+	if err != nil || len(plan.Collisions) == 0 {
+		return "", err
+	}
+	plan, err = install.PlanMigrate(opts)
+	if err != nil {
+		return "", err
+	}
+	var replace, blocked []string
+	for _, item := range *plan.Migrations {
+		if item.Action == "replace" {
+			replace = append(replace, strconv.Quote(item.Path))
+		} else {
+			blocked = append(blocked, fmt.Sprintf("  %q (%q)", item.Path, item.Reason))
+		}
+	}
+	if len(blocked) > 0 {
+		return "", fmt.Errorf("move these items aside and run setup again:\n%s", strings.Join(blocked, "\n"))
+	}
+	if len(replace) == 0 {
+		return "", nil
+	}
+	fmt.Fprintln(out, "\nSetup will replace these skills and keep a rollback backup:")
+	for _, path := range replace {
+		fmt.Fprintln(out, " ", path)
+	}
+	return plan.ReviewToken, nil
 }
 
 func setupChoices(out io.Writer, input *bufio.Reader, question string, options []string, defaultChoice string) ([]string, bool) {
 	fmt.Fprintln(out, question)
 	for i, name := range options {
-		fmt.Fprintf(out, "  %d. %s\n", i+1, name)
+		fmt.Fprintf(out, "  %d. %s\n", i+1, setupLabel(name))
 	}
 	prompt := "Enter numbers separated by commas, or all"
 	if defaultChoice == "none" {
