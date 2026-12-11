@@ -976,22 +976,11 @@ func blockedTargetsTable(blocked []Collision) string {
 		}
 		g.names = append(g.names, filepath.Base(c.Path))
 	}
-	shown := groups
-	if len(shown) > 5 {
-		shown = shown[:5]
-	}
 	fmt.Fprintln(w, "  LOCATION\tTARGETS\tSTATE")
-	for _, g := range shown {
+	for _, g := range groups {
 		fmt.Fprintf(w, "  %s/\t%s\t%s\n", clean(filepath.ToSlash(g.dir)), clean(strings.Join(g.names, ", ")), clean(g.reason))
 	}
 	_ = w.Flush() // strings.Builder writes cannot fail
-	if len(groups) > len(shown) {
-		remaining := 0
-		for _, g := range groups[len(shown):] {
-			remaining += len(g.names)
-		}
-		fmt.Fprintf(&b, "  ... and %d more target(s) in %d more location(s); re-run the migration preview for the full list\n", remaining, len(groups)-len(shown))
-	}
 	return b.String()
 }
 
