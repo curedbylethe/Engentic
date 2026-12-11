@@ -16,6 +16,7 @@ import (
 
 	"github.com/BurntSushi/toml"
 	"github.com/curedbylethe/Engentic/internal/pycompat"
+	"github.com/curedbylethe/Engentic/internal/tabtext"
 )
 
 const harnessNote = "Static config checks only. Runtime tool-discovery and KV-cache metrics must be measured separately per harness."
@@ -104,11 +105,17 @@ func (r HarnessReport) WriteText(w io.Writer) error {
 			if _, err := fmt.Fprintln(w, "  PASS: no static anomalies detected"); err != nil {
 				return err
 			}
+			continue
 		}
+		tw := tabtext.NewWriter(w)
+		fmt.Fprintln(tw, "  SEVERITY\tKIND\tCHECK\tDETAIL")
 		for _, finding := range harness.Findings {
-			if _, err := fmt.Fprintf(w, "  [%s | %s] %s: %s\n", finding.Severity, finding.Kind, finding.Check, finding.Detail); err != nil {
-				return err
-			}
+			fmt.Fprintf(tw, "  %s\t%s\t%s\t%s\n",
+				tabtext.Cell(finding.Severity), tabtext.Cell(finding.Kind),
+				tabtext.Cell(finding.Check), tabtext.Cell(finding.Detail))
+		}
+		if err := tw.Flush(); err != nil {
+			return err
 		}
 	}
 	return nil

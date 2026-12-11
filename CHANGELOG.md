@@ -6,6 +6,15 @@
 
 - Start interactive setup by running Engentic without arguments on Windows, macOS, and Linux. Choose coding agents, optional Tokless tools, and guardrail hook instructions before applying.
 
+### Changed
+
+- Human-readable CLI output now uses aligned tables like the install collision refusal: `audit` text findings render as severity/kind/check/detail columns, `audit env` key/value sections align per section, and `--help` flag listings align flag/usage/default columns. JSON output is unchanged.
+- All aligned tables now share one cell sanitizer and tabwriter configuration, and the table-versus-lines decision for the remaining long-form messages is documented in the CLI output convention: validate/init diagnostics, citations, and rollback refusals stay as lines, with their reasons stated there.
+
+### Fixed
+
+- Collision refusal during `install --apply` now renders blocked targets as an aligned table (grouped by directory when there are many, instead of one long semicolon-joined line), states that nothing was changed, and prints the exact migrate/manual-move commands to run next, reproducing any non-default `--home`, `--only`, or `--ownership-file` flags.
+
 ## [0.5.0] - 2026-12-11
 
 ### Changed
