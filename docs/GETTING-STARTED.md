@@ -250,7 +250,7 @@ Start the harness in the target repository and invoke the installed skill.
 | Codex | `$project-init` | One isolated v0.2.0 live run |
 | OpenCode | Ask the agent to use the `project-init` skill | No v0.2.0 live run |
 
-Deterministic installer tests verify skill links in all three harness locations.
+Deterministic installer tests verify skill links in each installed harness location.
 See the [release verification record](RELEASE-VERIFICATION.md) for runtime evidence.
 
 The skill stops if the repository already has an overlay. It uses discovery as

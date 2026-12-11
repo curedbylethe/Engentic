@@ -725,6 +725,12 @@ func planInstallInternal(opts PlanOptions, allowNewer bool) (*InstallPlan, error
 		for _, h := range harnesses {
 			rel, ok := HookSnippetRelpath(h, runtime.GOOS)
 			if !ok {
+				if !opts.InstallSafetyHooks {
+					optInHooks = append(optInHooks, OptInHook{
+						Harness: h,
+						Note:    "No safety hook available for this harness (core-only support); no hook is installed.",
+					})
+				}
 				continue
 			}
 			if _, err := fs.Stat(bundle.FS, rel); err == nil {

@@ -481,6 +481,94 @@ func TestDoctorCoreOnlyHarnessesReportNoSafetyHook(t *testing.T) {
 	})
 }
 
+func TestDoctorSingleSharerCreditsSharedSkillLinks(t *testing.T) {
+	bundle := makeBundle("0.4.0", "# Core\n", map[string]string{
+		"quick-task": "---\nname: quick-task\ndescription: Quick.\n---\n",
+		"engineer":   "---\nname: engineer\ndescription: Engineer.\n---\n",
+	})
+	apply := func(t *testing.T, home string, only []string) {
+		t.Helper()
+		if _, err := ApplyInstall(ApplyOptions{
+			PlanOptions: PlanOptions{Home: home, Assets: &bundle, Only: only},
+			BackupRoot:  filepath.Join(home, ".agents", "backups"),
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	uninstall := func(t *testing.T, home string, only []string) {
+		t.Helper()
+		if _, err := ApplyUninstall(home, filepath.Join(home, ".agents", "backups"), only, ""); err != nil {
+			t.Fatal(err)
+		}
+	}
+	assertClean := func(t *testing.T, home, h string) {
+		t.Helper()
+		doc, err := RunDoctorWithOptions(DoctorOptions{
+			Home:           home,
+			Only:           []string{h},
+			Assets:         &bundle,
+			LookPath:       func(string) (string, error) { return "", os.ErrNotExist },
+			SelfExecutable: func() (string, error) { return "/usr/local/bin/engentic", nil },
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, c := range doc.Checks {
+			if c.Check == "stale-skill-set" && strings.Contains(c.Detail, "Installed skill set for "+h+" ") {
+				t.Fatalf("doctor --only %s false stale-skill-set: %+v", h, c)
+			}
+			if c.Severity == "FAIL" {
+				t.Fatalf("doctor --only %s FAIL check: %+v", h, c)
+			}
+		}
+		if doc.Status != "ok" {
+			t.Fatalf("doctor --only %s status=%s checks=%+v", h, doc.Status, doc.Checks)
+		}
+		c, ok := findCheck(doc.Checks, "managed-symlinks")
+		if !ok || c.Severity != "PASS" || !strings.Contains(c.Detail, "resolve cleanly") {
+			t.Fatalf("doctor --only %s: want managed-symlinks PASS, got %+v", h, c)
+		}
+		if h == "pi" {
+			c, ok := findCheck(doc.Checks, "safety-hook")
+			if !ok || c.Detail != "pi has no safety hook (core-only harness); no hook coverage is installed or claimed." {
+				t.Fatalf("doctor --only pi: want pinned safety-hook note, got %+v", c)
+			}
+		}
+	}
+
+	t.Run("joint install, each single-sharer doctor clean", func(t *testing.T) {
+		home := t.TempDir()
+		apply(t, home, []string{"codex", "pi"})
+		assertClean(t, home, "pi")
+		assertClean(t, home, "codex")
+	})
+	t.Run("joint install pi+codex order, each single-sharer doctor clean", func(t *testing.T) {
+		home := t.TempDir()
+		apply(t, home, []string{"pi", "codex"})
+		assertClean(t, home, "pi")
+		assertClean(t, home, "codex")
+	})
+	t.Run("after uninstall codex, pi doctor clean", func(t *testing.T) {
+		home := t.TempDir()
+		apply(t, home, []string{"codex", "pi"})
+		uninstall(t, home, []string{"codex"})
+		assertClean(t, home, "pi")
+	})
+	t.Run("after uninstall pi, codex doctor clean", func(t *testing.T) {
+		home := t.TempDir()
+		apply(t, home, []string{"codex", "pi"})
+		uninstall(t, home, []string{"pi"})
+		assertClean(t, home, "codex")
+	})
+	t.Run("incremental pi after codex-only, pi doctor clean", func(t *testing.T) {
+		home := t.TempDir()
+		apply(t, home, []string{"codex"})
+		apply(t, home, []string{"pi"})
+		assertClean(t, home, "pi")
+		assertClean(t, home, "codex")
+	})
+}
+
 // A quoted Windows drive-letter hook path must keep its backslashes:
 // inside double quotes a backslash escapes only " or \ itself.
 func TestExtractHookScriptTokenQuotedDriveLetterPath(t *testing.T) {
