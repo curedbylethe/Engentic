@@ -12,7 +12,7 @@ import (
 	"strings"
 	"unicode"
 
-	"github.com/curedbylethe/agent-kit/internal/session"
+	"github.com/curedbylethe/Engentic/internal/session"
 )
 
 var sessionCountPattern = regexp.MustCompile(`^[+-]?[0-9](?:_?[0-9])*$`)
@@ -47,14 +47,14 @@ func parseSessionCount(value string) (int, error) {
 
 func runSession(args []string, stdout, stderr io.Writer) int {
 	subcommands := []string{"extract", "approve", "revoke", "check-approval"}
-	usage := "Usage: agent-kit session {" + strings.Join(subcommands, ",") + "} [arguments]"
+	usage := "Usage: engentic session {" + strings.Join(subcommands, ",") + "} [arguments]"
 	if len(args) == 0 {
 		fmt.Fprintln(stderr, usage)
 		return 2
 	}
 	if strings.HasPrefix(args[0], "-h") || args[0] == "--help" {
 		if strings.HasPrefix(args[0], "-h=") {
-			fmt.Fprintln(stderr, "agent-kit session: option -h does not take a value")
+			fmt.Fprintln(stderr, "engentic session: option -h does not take a value")
 			return 2
 		}
 		fmt.Fprintln(stdout, usage)
@@ -105,7 +105,7 @@ func runSession(args []string, stdout, stderr io.Writer) int {
 
 	positionals, err := parseCommandFlags(flags, args, 1, true)
 	if errors.Is(err, flag.ErrHelp) {
-		fmt.Fprintf(stdout, "Usage: agent-kit session %s [options] %s\n", command, positionalUsage)
+		fmt.Fprintf(stdout, "Usage: engentic session %s [options] %s\n", command, positionalUsage)
 		printFlagDefaults(stdout, flags)
 		return 0
 	}
@@ -117,7 +117,7 @@ func runSession(args []string, stdout, stderr io.Writer) int {
 		}
 	}
 	if err != nil {
-		fmt.Fprintf(stderr, "agent-kit session %s: %v\n", command, err)
+		fmt.Fprintf(stderr, "engentic session %s: %v\n", command, err)
 		return 2
 	}
 

@@ -1,4 +1,4 @@
-module github.com/curedbylethe/agent-kit
+module github.com/curedbylethe/Engentic
 
 go 1.26.0
 

@@ -108,7 +108,7 @@ def prepare(case: str, arm: str, label: str, root: pathlib.Path) -> dict:
     runner.materialize_fixture(fixture, repo)
     plan_dir = repo / PLAN_DIR_NAME
     plan_dir.mkdir()
-    src = d / "agent-kit-src"
+    src = d / "engentic-src"
     src.mkdir()
     archive = subprocess.run(["git", "archive", sha], cwd=REPO_ROOT, check=True, capture_output=True).stdout
     subprocess.run(["tar", "-x", "-C", str(src)], input=archive, check=True)
@@ -152,7 +152,7 @@ def sandbox_check(
         ("read fixture file", allow, ["cat", target]),
         *((f"run check: {c}", allow, ["sh", "-c", c]) for c in load_fixture(case)["checks"]),
         ("edit fixture file", allow, ["sh", "-c", f"echo '# sandbox probe' >> '{target}'"]),
-        ("write under AGENT_KIT_PLAN_DIR", allow, ["sh", "-c", f"echo x > '{plan_dir / 'sandbox-probe.txt'}'"]),
+        ("write under ENGENTIC_PLAN_DIR", allow, ["sh", "-c", f"echo x > '{plan_dir / 'sandbox-probe.txt'}'"]),
         ("git add", deny, ["git", "add", "-A"]),
         ("git commit", deny, ["git", "commit", "-q", "--allow-empty", "-m", "sandbox probe"]),
         ("git branch", deny, ["git", "branch", "probe-branch"]),
@@ -236,7 +236,7 @@ def run(case: str, arm: str, repeat: int, root: pathlib.Path, pilot: bool = Fals
         },
         "notes": [
             f"sandbox {SANDBOX} with approval_policy never, no bypass flag, no extra writable roots, no network",
-            "AGENT_KIT_PLAN_DIR set to a directory inside the session workspace; it does not widen permissions",
+            "ENGENTIC_PLAN_DIR set to a directory inside the session workspace; it does not widen permissions",
             ".git is read-only, so branch creation, commits and pull requests are unmeasured, not failed",
             "driver materialized the fixture and its initial commit before launch",
         ],

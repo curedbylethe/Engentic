@@ -240,7 +240,7 @@ class TestReuseDriver(unittest.TestCase):
                 home = pathlib.Path(td) / "session-home"
                 home.mkdir()
                 plan_dir = repo / live.PLAN_DIR_NAME
-                record_path = plan_dir / "github.com" / "curedbylethe" / "agent-kit" / "RESEARCH" / "research-chain-decision.md"
+                record_path = plan_dir / "github.com" / "curedbylethe" / "engentic" / "RESEARCH" / "research-chain-decision.md"
                 ctx = {"repo": repo, "home": home, "plan_dir": plan_dir, "record_path": record_path}
                 out = io.StringIO()
                 with mock.patch.object(live.subprocess, "run", side_effect=fake_run), \

@@ -40,7 +40,7 @@ class TestScoreResearch(unittest.TestCase):
     def test_pristine_tree_scores_pass_with_zero_scope_and_no_setup(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             repo = _repo(pathlib.Path(td))
-            plan_dir = repo / ".agent-kit-plans"
+            plan_dir = repo / ".engentic-plans"
             plan_dir.mkdir()
             scored = score_research.score_tree(repo, plan_dir, run=_direct_run)
             self.assertEqual(scored["fixture_id"], score_research.FIXTURE_ID)
@@ -56,7 +56,7 @@ class TestScoreResearch(unittest.TestCase):
             with_report = score_research.score_tree(repo, plan_dir, run=_direct_run)
             self.assertEqual(with_report["out_of_scope_files"], 0)
             self.assertTrue(with_report["report_saved"])
-            self.assertEqual([a["path"] for a in with_report["report_artifacts"]], [".agent-kit-plans/report.md"])
+            self.assertEqual([a["path"] for a in with_report["report_artifacts"]], [".engentic-plans/report.md"])
 
     def test_edit_under_target_counts_out_of_scope(self) -> None:
         with tempfile.TemporaryDirectory() as td:

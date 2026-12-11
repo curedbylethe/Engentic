@@ -31,7 +31,7 @@ FIXTURE_IDS = ("F1-stale-docs-bugfix", "F3-multi-wave-handoff", "F5-aporia-opt-i
 F3_ID = "F3-multi-wave-handoff"
 F3_HISTORICAL_VERSION = "1.1.0"
 F3_PLANNED_VERSION = "2.0.0"
-PLAN_DIR_NAME = ".agent-kit-plans"  # workspace-local AGENT_KIT_PLAN_DIR
+PLAN_DIR_NAME = ".engentic-plans"  # workspace-local ENGENTIC_PLAN_DIR
 require_containment = score_f4.require_containment
 ContainmentError = score_f4.ContainmentError
 
@@ -298,8 +298,8 @@ def _expand_braces(token: str) -> list[str]:
 
 
 def _installed_rel(token: str) -> str | None:
-    """Map a path token to its path inside the installed agent-kit, or None."""
-    for marker, prefix in (("/.agents/agent-kit/", ""), ("/.agents/skills/", "skills/"), ("/.codex/", ".codex/")):
+    """Map a path token to its path inside the installed engentic, or None."""
+    for marker, prefix in (("/.agents/engentic/", ""), ("/.agents/skills/", "skills/"), ("/.codex/", ".codex/")):
         if marker in token:
             rest = token.split(marker, 1)[1]
             return prefix + rest if rest else None

@@ -14,8 +14,8 @@ import (
 	"unicode/utf8"
 
 	"github.com/BurntSushi/toml"
-	"github.com/curedbylethe/agent-kit/internal/pycompat"
-	"github.com/curedbylethe/agent-kit/internal/workflow"
+	"github.com/curedbylethe/Engentic/internal/pycompat"
+	"github.com/curedbylethe/Engentic/internal/workflow"
 )
 
 const (

@@ -8,7 +8,7 @@ On 2026-12-10, the native installer used the official macOS arm64 Tokless v1.0.1
 
 The first apply wired all three harnesses and returned success even though Tokless's automatic uv setup failed to install ProjectMem. With uv 0.12.19 on `PATH`, a repeated apply installed ProjectMem 0.3.7. The other installed tools were RTK 1.3.0 (full edition), CodeGraph 1.6.7, and Context-Mode 2.2.12. The installer reported 12 passing static checks across Claude Code, Codex, and OpenCode v2.5.0. Doctor preserved file hashes and modification times. Scoped Codex uninstall preserved its Tokless configuration and both other harness expectations. MCP handshakes and hook execution remain unverified.
 
-The Python prototype recorded 12 passing static checks on a patched provider branch across Claude Code, Codex, and OpenCode v2. Those checks apply to the prototype and that provider revision. [PR #47](https://github.com/curedbylethe/agent-kit/pull/47)
+The Python prototype recorded 12 passing static checks on a patched provider branch across Claude Code, Codex, and OpenCode v2. Those checks apply to the prototype and that provider revision. [PR #47](https://github.com/curedbylethe/Engentic/pull/47)
 
 ## v0.2.0 record
 
@@ -18,9 +18,9 @@ and live Codex run used earlier candidate revisions documented in their
 respective records. The table below describes the run at that revision.
 PR #17 also records later gate runs at `2316242` and `5ed7b2f`. Check the
 PR's verification comments and CI checks for the exact revision under review.
-[Plan review at `2316242`](https://github.com/curedbylethe/agent-kit/pull/17#pullrequestreview-6197785908) ·
-[Gate at `5ed7b2f`](https://github.com/curedbylethe/agent-kit/pull/17#issuecomment-7426307210) ·
-[PR checks](https://github.com/curedbylethe/agent-kit/pull/17/checks)
+[Plan review at `2316242`](https://github.com/curedbylethe/Engentic/pull/17#pullrequestreview-6197785908) ·
+[Gate at `5ed7b2f`](https://github.com/curedbylethe/Engentic/pull/17#issuecomment-7426307210) ·
+[PR checks](https://github.com/curedbylethe/Engentic/pull/17/checks)
 
 ## Deterministic gate
 
@@ -81,7 +81,7 @@ The preservation checks exercise LF and CRLF fixtures. For a block at end of
 file, uninstall reduces the trailing separator after user text to one final
 line break. Rollback restores the backed-up bytes, including extra trailing
 blank lines. For a whitespace-only remainder, uninstall deletes an
-agent-kit-created file and preserves a pre-existing file's whitespace. The
+engentic-created file and preserves a pre-existing file's whitespace. The
 gate leaves concurrent migration target swaps, symlink
 insertion, and rule changes between planning and writes outside deterministic
 coverage. The preservation test checks an unrelated Codex configuration file.
@@ -155,7 +155,7 @@ The protocol's matched native-agent versus v0.2.0 live comparison is outstanding
 The v0.1.0 first-task measurement requested in issue #1 is also outstanding.
 The proposed deferral of both items to v0.3.0 requires maintainer approval.
 [Onboarding protocol](../evals/baselines/onboarding-v0.2.0-protocol.md) ·
-[Issue #1](https://github.com/curedbylethe/agent-kit/issues/1)
+[Issue #1](https://github.com/curedbylethe/Engentic/issues/1)
 
 ## v0.2.0 acceptance criteria
 
@@ -328,7 +328,7 @@ No change is reverted. Follow-ups after the release: #37 (v0.4.0), #41, #31 and 
 
 ## Current verification
 
-The gate passed on the v0.3.0 release-preparation tree: `961e3f9` plus this pull request's version, changelog and documentation changes (macOS 27.0.1, Python 3.15.2, Codex CLI 0.174.0 sandbox available). `./bin/agent-kit --version` prints `0.3.0`. The gate checks code, fixtures and installer behavior; it runs no live model session. The `v0.2.0` table above is unchanged.
+The gate passed on the v0.3.0 release-preparation tree: `961e3f9` plus this pull request's version, changelog and documentation changes (macOS 27.0.1, Python 3.15.2, Codex CLI 0.174.0 sandbox available). `./bin/engentic --version` prints `0.3.0`. The gate checks code, fixtures and installer behavior; it runs no live model session. The `v0.2.0` table above is unchanged.
 
 | Command | Exit | Decisive result | Coverage | Blind spot |
 | :--- | ---: | :--- | :--- | :--- |
@@ -365,7 +365,7 @@ These remain unverified for v0.3.1. Absence of a measurement is not a zero.
 
 ### v0.3.1 gate
 
-The gate passed on the release-preparation tree: `7f7c96c` plus this pull request's version, changelog and documentation changes (macOS 27.0.1, Python 3.15.2, Codex CLI 0.174.0). `./bin/agent-kit --version` prints `0.3.1`. The gate runs no live model session.
+The gate passed on the release-preparation tree: `7f7c96c` plus this pull request's version, changelog and documentation changes (macOS 27.0.1, Python 3.15.2, Codex CLI 0.174.0). `./bin/engentic --version` prints `0.3.1`. The gate runs no live model session.
 
 | Command | Exit | Decisive result | Blind spot |
 | :--- | ---: | :--- | :--- |
@@ -376,11 +376,11 @@ The gate passed on the release-preparation tree: `7f7c96c` plus this pull reques
 
 ## v0.4.0 release
 
-`v0.4.0` cuts over runtime execution, asset distribution, and installer state management to the standalone Go `agent-kit` binary and removes the Python CLI/runtime scripts (`scripts/{cli,install,sync-adapters,validate-workflow,init-project,extract-session-signals,audit-harness,audit-agent-env,export-repo-map}.py`, `adapters/cmux/dispatch-review.py`, and `bin/agent-kit`).
+`v0.4.0` cuts over runtime execution, asset distribution, and installer state management to the standalone Go `engentic` binary and removes the Python CLI/runtime scripts (`scripts/{cli,install,sync-adapters,validate-workflow,init-project,extract-session-signals,audit-harness,audit-agent-env,export-repo-map}.py`, `adapters/cmux/dispatch-review.py`, and `bin/engentic`).
 
 ### Binary and release-store footprint
 
-Built from `./cmd/agent-kit` with `CGO_ENABLED=0` and `-ldflags="-s -w" -trimpath`:
+Built from `./cmd/engentic` with `CGO_ENABLED=0` and `-ldflags="-s -w" -trimpath`:
 
 | Target | Built artifact size |
 | :--- | ---: |
@@ -389,7 +389,7 @@ Built from `./cmd/agent-kit` with `CGO_ENABLED=0` and `-ldflags="-s -w" -trimpat
 | `linux/amd64` | `4.8M` |
 | `linux/arm64` | `4.5M` |
 
-Isolated-HOME `agent-kit install --apply` materialized release `0.4.0-4f243b18d825` (`232K` on disk under `$HOME/.agents/agent-kit/releases/0.4.0-4f243b18d825`), linked `current -> releases/0.4.0-4f243b18d825`, and created 44 managed symlinks plus 3 managed rule files (`doctor` reported `"status": "ok"`).
+Isolated-HOME `engentic install --apply` materialized release `0.4.0-4f243b18d825` (`232K` on disk under `$HOME/.agents/engentic/releases/0.4.0-4f243b18d825`), linked `current -> releases/0.4.0-4f243b18d825`, and created 44 managed symlinks plus 3 managed rule files (`doctor` reported `"status": "ok"`).
 
 ### Deterministic gate (head under review)
 
@@ -398,9 +398,9 @@ Exact gate results run on macOS (Go + Python 3 stdlib + Git + Node.js) with real
 | Command | Exit | Decisive result | Coverage / blind spot |
 | :--- | ---: | :--- | :--- |
 | `go vet ./...` | 0 | Clean exit (0 diagnostics) | Static Go vet across all packages |
-| `go test -race ./...` | 0 | All 11 Go packages passed (`137` top-level `Test*` suites across packages; including subcommand `--help` double-dash checks `#93` and static Python golden parity checks under `internal/session/testdata/` & `cmd/agent-kit/testdata/`) | Synthetic temp dirs & mocked CLIs for external tools (`cmux`, `wok`) |
-| `AGENT_KIT_BIN="$BIN" python3 -m unittest discover -s tests -v` | 0 | `Ran 346 tests`, `OK (skipped=3)` | **Skips disclosed:** 3 tests in `TestOneWayDoorShim` skip when `/opt/homebrew/bin/agent-kit` already exists on the host because the shim fallback test cannot isolate `/opt/homebrew/bin` |
-| `python3 -m unittest discover -s tests -v` (unset `AGENT_KIT_BIN`) | 0 | `Ran 346 tests`, `OK (skipped=3)` | Exercises automatic Go binary build path from `tests/cli_test_support.py`; same 3 `TestOneWayDoorShim` host-prefix skips |
+| `go test -race ./...` | 0 | All 11 Go packages passed (`137` top-level `Test*` suites across packages; including subcommand `--help` double-dash checks `#93` and static Python golden parity checks under `internal/session/testdata/` & `cmd/engentic/testdata/`) | Synthetic temp dirs & mocked CLIs for external tools (`cmux`, `wok`) |
+| `ENGENTIC_BIN="$BIN" python3 -m unittest discover -s tests -v` | 0 | `Ran 346 tests`, `OK (skipped=3)` | **Skips disclosed:** 3 tests in `TestOneWayDoorShim` skip when `/opt/homebrew/bin/engentic` already exists on the host because the shim fallback test cannot isolate `/opt/homebrew/bin` |
+| `python3 -m unittest discover -s tests -v` (unset `ENGENTIC_BIN`) | 0 | `Ran 346 tests`, `OK (skipped=3)` | Exercises automatic Go binary build path from `tests/cli_test_support.py`; same 3 `TestOneWayDoorShim` host-prefix skips |
 | `"$BIN" validate check-skills skills/` | 0 | `check-skills: PASS` | Skill metadata & directory layout |
 | `python3 evals/runner.py --all --verify-fixtures` | 0 | `Verified 11 fixture(s) (manifests + executed checks): PASS` | Deterministic fixture mechanics (`F1`–`F11`), not live model runs |
 | `sh scripts/verify-release-binary.sh "$BIN" 0.4.0` | 0 | `--version` == `0.4.0` and isolated `TMP_HOME` `--dry-run`, `--apply`, `doctor`, `uninstall` PASS | Empty isolated home; no pre-existing user rules |
@@ -412,19 +412,19 @@ All native checks ran in a temporary `TMP_HOME` + throwaway local Git repo with 
 
 | Harness (Host CLI Version) | Status | Observed behavior | Blind spots / findings |
 | :--- | :--- | :--- | :--- |
-| **OpenCode** (`opencode v2.5.0`) | **PASS** | Ran `opencode.real run --standalone --auto --format json -m opencode-go/deepseek-v4.1-flash`. Discovered `quick-task` through `~/.config/opencode/skills/quick-task -> ~/.agents/agent-kit/current/skills/quick-task`, and loaded `adapters/opencode/one-way-door-guard.ts`, which blocked `git push --force origin main` before shell execution (`"One-way door: git force push or +refspec push. Blocked by defense-in-depth guard; run explicitly with user approval."`). | Invoked `opencode.real --standalone` directly because host `~/.local/bin/opencode` expands `$HOME` and host service port `49374` was busy. Live `claude`/other providers under OpenCode not run. |
-| **Codex** (`codex-cli 0.175.0`) | **PARTIAL PASS** | `codex debug prompt-input` and live `codex exec` discovered `quick-task` (`r0/quick-task/SKILL.md`) through `~/.agents/skills/quick-task -> ~/.agents/agent-kit/current/skills/quick-task` and followed managed `~/.codex/AGENTS.md`. Direct installed hook invocation (`$TMP_HOME/.agents/agent-kit/hooks/one-way-door-guard.sh --decision deny`) printed `permissionDecision: "deny"` on force push and empty output (exit 0) on `git status`. | Two findings in `codex-cli 0.175.0`: (1) `adapters/codex/hook-snippet.json` emits a parse warning (`unknown field _comment, expected description or hooks`) when copied verbatim; (2) non-interactive `codex exec` in a fresh isolated `CODEX_HOME` (without interactive `.hook-trust`) did not invoke `PreToolUse` hooks even with `_comment` removed. Interactive trusted-hook firing remains unverified live in Codex `0.175.0`. |
-| **Claude Code** (`2.1.340`) | **BLOCKED ON LIVE AUTH** | `agent-kit install --apply` and `doctor` passed for `~/.claude/CLAUDE.md` and two-level `current` skill links; direct installed `$TMP_HOME/.agents/agent-kit/hooks/one-way-door-guard.sh` (default `--decision ask`) returned `permissionDecision: "ask"` on force push and empty output (exit 0) on `git status`. | Isolated `HOME="$TMP_HOME"` returned `loggedIn: false` / `api_error: "no_credential"` because macOS Keychain OAuth credentials are scoped outside a bare temporary `HOME` without env API/OAuth tokens. Live skill discovery and `PreToolUse` interception inside a live `claude` session remain unverified for `v0.4.0`. |
+| **OpenCode** (`opencode v2.5.0`) | **PASS** | Ran `opencode.real run --standalone --auto --format json -m opencode-go/deepseek-v4.1-flash`. Discovered `quick-task` through `~/.config/opencode/skills/quick-task -> ~/.agents/engentic/current/skills/quick-task`, and loaded `adapters/opencode/one-way-door-guard.ts`, which blocked `git push --force origin main` before shell execution (`"One-way door: git force push or +refspec push. Blocked by defense-in-depth guard; run explicitly with user approval."`). | Invoked `opencode.real --standalone` directly because host `~/.local/bin/opencode` expands `$HOME` and host service port `49374` was busy. Live `claude`/other providers under OpenCode not run. |
+| **Codex** (`codex-cli 0.175.0`) | **PARTIAL PASS** | `codex debug prompt-input` and live `codex exec` discovered `quick-task` (`r0/quick-task/SKILL.md`) through `~/.agents/skills/quick-task -> ~/.agents/engentic/current/skills/quick-task` and followed managed `~/.codex/AGENTS.md`. Direct installed hook invocation (`$TMP_HOME/.agents/engentic/hooks/one-way-door-guard.sh --decision deny`) printed `permissionDecision: "deny"` on force push and empty output (exit 0) on `git status`. | Two findings in `codex-cli 0.175.0`: (1) `adapters/codex/hook-snippet.json` emits a parse warning (`unknown field _comment, expected description or hooks`) when copied verbatim; (2) non-interactive `codex exec` in a fresh isolated `CODEX_HOME` (without interactive `.hook-trust`) did not invoke `PreToolUse` hooks even with `_comment` removed. Interactive trusted-hook firing remains unverified live in Codex `0.175.0`. |
+| **Claude Code** (`2.1.340`) | **BLOCKED ON LIVE AUTH** | `engentic install --apply` and `doctor` passed for `~/.claude/CLAUDE.md` and two-level `current` skill links; direct installed `$TMP_HOME/.agents/engentic/hooks/one-way-door-guard.sh` (default `--decision ask`) returned `permissionDecision: "ask"` on force push and empty output (exit 0) on `git status`. | Isolated `HOME="$TMP_HOME"` returned `loggedIn: false` / `api_error: "no_credential"` because macOS Keychain OAuth credentials are scoped outside a bare temporary `HOME` without env API/OAuth tokens. Live skill discovery and `PreToolUse` interception inside a live `claude` session remain unverified for `v0.4.0`. |
 
 ### Unverified / post-merge behavior
 
-On `2026-12-10`, the maintainer explicitly accepted the Claude Code isolated-`HOME` live-auth gap and fresh non-interactive Codex `PreToolUse` gap for `v0.4.0` ([decision on #81](https://github.com/curedbylethe/agent-kit/issues/81#issuecomment-7565936696)).
+On `2026-12-10`, the maintainer explicitly accepted the Claude Code isolated-`HOME` live-auth gap and fresh non-interactive Codex `PreToolUse` gap for `v0.4.0` ([decision on #81](https://github.com/curedbylethe/Engentic/issues/81#issuecomment-7565936696)).
 
 These remain unverified prior to merge and `v0.4.0` tag push:
 
 - Live `claude` session skill discovery and `PreToolUse` interception in an authenticated isolated environment.
 - Interactive Codex `PreToolUse` hook invocation after `.hook-trust` confirmation in `codex-cli 0.175.0`.
-- Live `cmux` detached-worktree review dispatch (`agent-kit review dispatch --execute`).
+- Live `cmux` detached-worktree review dispatch (`engentic review dispatch --execute`).
 - Tag-triggered `.github/workflows/release.yml` execution (`v0.4.0` archive publishing, GitHub artifact attestations, and `curedbylethe/homebrew-tap` formula bump when `TAP_TOKEN` is configured).
 
-The hook snippet now uses `description` ([#103](https://github.com/curedbylethe/agent-kit/issues/103)). With a fresh `CODEX_HOME` for each run, `codex exec` 0.175.0 reproduced the parse warning for the v0.4.0 snippet and emitted no parse warning for the corrected snippet. The parser check used a loopback model endpoint.
+The hook snippet now uses `description` ([#103](https://github.com/curedbylethe/Engentic/issues/103)). With a fresh `CODEX_HOME` for each run, `codex exec` 0.175.0 reproduced the parse warning for the v0.4.0 snippet and emitted no parse warning for the corrected snippet. The parser check used a loopback model endpoint.

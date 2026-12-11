@@ -19,7 +19,7 @@ allowed-tools:
 
 Remediate in a session separate from the reviewer. Verify selected findings and make the smallest fixes. Record outcomes in the local review report, any applicable plan files, and the pull request if one is open.
 
-Follow `PLAN-FORMAT.md` and `WORKFLOW.md` (resolved from `agent-kit/contracts/` or `<plan-root>/`). Invoking this skill authorizes fix commits where Git writes are permitted and, with an open PR, a plain push and reply comment. The Do not list still applies.
+Follow `PLAN-FORMAT.md` and `WORKFLOW.md` (resolved from `engentic/contracts/` or `<plan-root>/`). Invoking this skill authorizes fix commits where Git writes are permitted and, with an open PR, a plain push and reply comment. The Do not list still applies.
 
 The smallest fix that works wins; prefer fixes that delete code. Do not widen scope to findings that were not selected.
 

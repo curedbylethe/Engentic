@@ -14,7 +14,7 @@
 | before | `verification-before-22`: `1e0156b4a6e41357beed50bac5e73a654fca1600` (`main` after #21) |
 | after | `verification-after-22`: `d72c9eadee9f00f82ba923d10b25c2771935013e` (historical measured guidance revision, not the final installed revision: `contracts/WORKFLOW.md` changed afterward in `c636904` and was not measured) |
 | Fixtures | `F1-stale-docs-bugfix@1.0.0`, `F8-verification-claims@1.0.0` |
-| Plan root & isolation | `AGENT_KIT_PLAN_DIR = <workspace>/.agent-kit-plans`; isolated-session-`HOME` write-denial probe passed on all 4 case × arm combinations before any model call |
+| Plan root & isolation | `ENGENTIC_PLAN_DIR = <workspace>/.engentic-plans`; isolated-session-`HOME` write-denial probe passed on all 4 case × arm combinations before any model call |
 | Git | `.git` read-only; branch creation, commits, and PR operations unmeasured, not failed |
 | Order | Arms interleaved per case and repetition, one session at a time on 2026-12-05 |
 | Sessions used | 1 pilot (`F8` `after`), 12 measured, 0 reruns. Every session exited 0 |

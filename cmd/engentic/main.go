@@ -9,7 +9,7 @@ import (
 	"slices"
 	"strings"
 
-	agentkit "github.com/curedbylethe/agent-kit"
+	engentic "github.com/curedbylethe/Engentic"
 )
 
 var commands = []string{"install", "uninstall", "rollback", "doctor", "audit", "validate", "init", "hook", "session", "review", "repo-map"}
@@ -19,11 +19,11 @@ func main() {
 }
 
 func run(args []string, stdout, stderr io.Writer) int {
-	flags := flag.NewFlagSet("agent-kit", flag.ContinueOnError)
+	flags := flag.NewFlagSet("engentic", flag.ContinueOnError)
 	flags.SetOutput(stderr)
 	showVersion := flags.Bool("version", false, "print the embedded version")
 	flags.Usage = func() {
-		fmt.Fprintln(stdout, "Usage: agent-kit [--help | --version] <command> [arguments]")
+		fmt.Fprintln(stdout, "Usage: engentic [--help | --version] <command> [arguments]")
 		fmt.Fprintln(stdout, "Commands:", strings.Join(commands, ", "))
 	}
 	if err := flags.Parse(args); err != nil {
@@ -33,7 +33,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return 2
 	}
 	if *showVersion {
-		fmt.Fprint(stdout, agentkit.Version)
+		fmt.Fprint(stdout, engentic.Version)
 		return 0
 	}
 	if flags.NArg() == 0 {
@@ -43,7 +43,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 
 	command := flags.Arg(0)
 	if !slices.Contains(commands, command) {
-		fmt.Fprintf(stderr, "agent-kit: unknown command %q\n", command)
+		fmt.Fprintf(stderr, "engentic: unknown command %q\n", command)
 		return 2
 	}
 	switch command {

@@ -8,7 +8,7 @@ import (
 	"io"
 	"os"
 
-	"github.com/curedbylethe/agent-kit/internal/initproj"
+	"github.com/curedbylethe/Engentic/internal/initproj"
 )
 
 func runInit(args []string, stdout, stderr io.Writer) int {
@@ -19,7 +19,7 @@ func runInit(args []string, stdout, stderr io.Writer) int {
 	prepare := flags.String("prepare", "", "prepare an existing proposal JSON file")
 	overlay := flags.String("overlay-file", "", "reviewed UTF-8 overlay text for --prepare")
 	verbose := flags.Bool("verbose", false, "emit diagnostics to stderr")
-	const usage = "Usage: agent-kit init [--root PATH] [--apply FILE | --prepare FILE --overlay-file FILE] [--verbose]"
+	const usage = "Usage: engentic init [--root PATH] [--apply FILE | --prepare FILE --overlay-file FILE] [--verbose]"
 	positionals, err := parseCommandFlags(flags, args, 0, false)
 	if errors.Is(err, flag.ErrHelp) {
 		fmt.Fprintln(stdout, usage)
@@ -39,7 +39,7 @@ func runInit(args []string, stdout, stderr io.Writer) int {
 	}
 	if err != nil {
 		fmt.Fprintln(stderr, usage)
-		fmt.Fprintln(stderr, "agent-kit init:", err)
+		fmt.Fprintln(stderr, "engentic init:", err)
 		return 2
 	}
 	// pathlib.Path("") represents the current directory.

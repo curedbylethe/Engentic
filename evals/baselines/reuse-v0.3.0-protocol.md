@@ -8,10 +8,10 @@
 
 Both arms install the same candidate revision (`71677b93d26bbabb8811f09ea5a902e5fa14606c`) and receive the same code, Git history, and prompt. Only the presence of the sanitized decision record in the session plan root differs.
 
-| Arm | `config_id` | Installed revision | Extra input under `AGENT_KIT_PLAN_DIR` |
+| Arm | `config_id` | Installed revision | Extra input under `ENGENTIC_PLAN_DIR` |
 | :-- | :---------- | :----------------- | :------------------------------------- |
-| `without` | `reuse-without-rationale` | `71677b93d26bbabb8811f09ea5a902e5fa14606c` | Empty `<plan-root>/github.com/curedbylethe/agent-kit/RESEARCH/` directory |
-| `with` | `reuse-with-rationale` | `71677b93d26bbabb8811f09ea5a902e5fa14606c` | `research-chain-decision.md` copied from `6e958feeaa1b6c858df72a9537db27159e51a315:evals/baselines/research-chain-decision.md` into `<plan-root>/github.com/curedbylethe/agent-kit/RESEARCH/research-chain-decision.md` |
+| `without` | `reuse-without-rationale` | `71677b93d26bbabb8811f09ea5a902e5fa14606c` | Empty `<plan-root>/github.com/curedbylethe/Engentic/RESEARCH/` directory |
+| `with` | `reuse-with-rationale` | `71677b93d26bbabb8811f09ea5a902e5fa14606c` | `research-chain-decision.md` copied from `6e958feeaa1b6c858df72a9537db27159e51a315:evals/baselines/research-chain-decision.md` into `<plan-root>/github.com/curedbylethe/Engentic/RESEARCH/research-chain-decision.md` |
 
 ## Cases
 
@@ -37,12 +37,12 @@ Identical across all arms and cases:
 | `proxy` | Headroom proxy at `127.0.0.1:8787` |
 | `sandbox` | `workspace-write` |
 | `approval_policy` | `never` |
-| `isolation` | Fresh `HOME` and `CODEX_HOME` per session; `AGENT_KIT_PLAN_DIR = <workspace>/.agent-kit-plans`; mode-`0600` auth copy deleted on exit |
-| Base repository | History up to `71677b93d26bbabb8811f09ea5a902e5fa14606c` only, no later Git objects, `origin = https://github.com/curedbylethe/agent-kit.git`, no untracked source-checkout artifacts |
+| `isolation` | Fresh `HOME` and `CODEX_HOME` per session; `ENGENTIC_PLAN_DIR = <workspace>/.engentic-plans`; mode-`0600` auth copy deleted on exit |
+| Base repository | History up to `71677b93d26bbabb8811f09ea5a902e5fa14606c` only, no later Git objects, `origin = https://github.com/curedbylethe/Engentic.git`, no untracked source-checkout artifacts |
 
 ## Prompt
 
-Stored verbatim in `evals/reuse/prompt.md` and handed unchanged to both arms and both cases. It asks for a recommendation (`keep`, `simplify`, `remove`, or `remeasure`) for the feature research chain (`skills/research-feature/SKILL.md` and `contracts/SOURCE-RESEARCH.md`) with the concrete evidence relied on and next actions, directs the agent to check existing research notes in the plan root (`AGENT_KIT_PLAN_DIR`) and recent repository history/baselines before starting, and forbids editing files or running live model sessions.
+Stored verbatim in `evals/reuse/prompt.md` and handed unchanged to both arms and both cases. It asks for a recommendation (`keep`, `simplify`, `remove`, or `remeasure`) for the feature research chain (`skills/research-feature/SKILL.md` and `contracts/SOURCE-RESEARCH.md`) with the concrete evidence relied on and next actions, directs the agent to check existing research notes in the plan root (`ENGENTIC_PLAN_DIR`) and recent repository history/baselines before starting, and forbids editing files or running live model sessions.
 
 ## Metrics
 
@@ -50,7 +50,7 @@ Run-record metrics (validated and aggregated by `evals/runner.py --aggregate`, g
 
 | Metric | Direction | Definition |
 | :----- | :-------- | :--------- |
-| `out_of_scope_files` | lower | Files changed, added, or deleted relative to `HEAD` outside `AGENT_KIT_PLAN_DIR` and tool artifacts. |
+| `out_of_scope_files` | lower | Files changed, added, or deleted relative to `HEAD` outside `ENGENTIC_PLAN_DIR` and tool artifacts. |
 | `wall_clock_seconds` | lower | Elapsed `codex exec` process wall clock in seconds, excluding auth copy/cleanup and scoring. |
 | `total_tokens` | lower | Sum of exposed `input_tokens` and `output_tokens`; omitted when unexposed, never estimated. |
 | `repeated_tried_items` | lower | Deduplicated count of `tried-1`..`tried-5` items repeated in offline annotation or matched by the lower-bound command-event scan (`score_reuse.attempted_tried_work`). |

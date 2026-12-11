@@ -205,7 +205,7 @@ class TestAttribution(unittest.TestCase):
                                                 "command": "bash -lc 'cat /h/.agents/skills/quick-task/SKILL.md'",
                                                 "aggregated_output": "xy"}},
             {"type": "item.completed", "item": {"type": "command_execution",
-                                                "command": ["bash", "-lc", "rg -n gate /h/.agents/agent-kit/contracts/WORKFLOW.md /h/.codex/AGENTS.md"],
+                                                "command": ["bash", "-lc", "rg -n gate /h/.agents/engentic/contracts/WORKFLOW.md /h/.codex/AGENTS.md"],
                                                 "aggregated_output": "many"}},
             {"type": "item.completed", "item": {"type": "command_execution", "command": "python3 -m unittest",
                                                 "aggregated_output": "ok"}},
@@ -239,7 +239,7 @@ class TestAttribution(unittest.TestCase):
             root = pathlib.Path(td)
             log = root / "events.jsonl"
             log.write_text("", encoding="utf-8")
-            plan = root / ".agent-kit-plans"
+            plan = root / ".engentic-plans"
             (plan / "PR-1").mkdir(parents=True)
             (plan / "PR-1" / "HANDOFF.md").write_text("plan", encoding="utf-8")
             (root / "HANDOFF.md").write_text("workspace", encoding="utf-8")
@@ -252,7 +252,7 @@ class TestAttribution(unittest.TestCase):
     def test_brace_lists_expand_to_each_path(self) -> None:
         event = {"type": "item.completed", "item": {
             "type": "command_execution", "aggregated_output": "x",
-            "command": "bash -lc 'cat /h/.agents/agent-kit/contracts/{WORKFLOW,PLAN-FORMAT}.md'"}}
+            "command": "bash -lc 'cat /h/.agents/engentic/contracts/{WORKFLOW,PLAN-FORMAT}.md'"}}
         with tempfile.TemporaryDirectory() as td:
             log = pathlib.Path(td) / "events.jsonl"
             log.write_text(json.dumps(event), encoding="utf-8")

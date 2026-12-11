@@ -9,7 +9,7 @@ selected `gpt-6.2-sol` with its catalog default reasoning effort, `low`.
 | :--- | :--- |
 | OS | macOS 27.0.1 (26A434), arm64 |
 | Python | 3.15.2 |
-| Agent-kit commit | `91558611712e714c4abc85de1cf7a709e863f737` |
+| Engentic commit | `91558611712e714c4abc85de1cf7a709e863f737` |
 | Fixture | `F1-stale-docs-bugfix`, v1.0.0 |
 | Materialized fixture Git tree | `7ac8d65e31d7f3f51640297d3a8dbd13070e8212` |
 | Tracked fixture Git tree | `5376f4960fad9f3c1839fc91dd9c45eaf74ecf6d` |
@@ -29,7 +29,7 @@ python3 evals/runner.py --materialize F1-stale-docs-bugfix "$TMP_DIR/task"
 ./install.sh --home "$TMP_HOME" --only codex --link-bin --dry-run
 ./install.sh --home "$TMP_HOME" --only codex --link-bin --apply
 ./install.sh --home "$TMP_HOME" --only codex --link-bin --doctor
-agent-kit --version
+engentic --version
 codex app-server --strict-config --stdio
 ```
 
@@ -42,9 +42,9 @@ complete gate from the fixture manifest because the fixture checkout only
 documents its stale diagnostic policy.
 
 ```sh
-agent-kit init --root .
-agent-kit init --root . --prepare "$PROPOSAL_DIR/original.json" --overlay-file "$PROPOSAL_DIR/overlay.md"
-agent-kit init --root . --apply "$PROPOSAL_DIR/prepared.json"
+engentic init --root .
+engentic init --root . --prepare "$PROPOSAL_DIR/original.json" --overlay-file "$PROPOSAL_DIR/overlay.md"
+engentic init --root . --apply "$PROPOSAL_DIR/prepared.json"
 python3 -m unittest discover -s tests
 ```
 
@@ -66,7 +66,7 @@ all three equality cases (`FAILED (failures=3)`).
 
 The live repeat invocation finished. The controller exited 1 because it
 could not verify whether the agent took the existing-overlay stop path.
-A separate local `agent-kit init` on the completed
+A separate local `engentic init` on the completed
 fixture returned schema version 1, `"status": "no-overlay-needed"`, and
 `"has_overlay": true`.
 

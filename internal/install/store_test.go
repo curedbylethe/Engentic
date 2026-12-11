@@ -48,7 +48,7 @@ func TestMaterializeReleaseNoReplacePermissionsAndDigestMismatchRefusal(t *testi
 	if !strings.HasPrefix(relID, wantPrefix) || len(relID) != len(wantPrefix)+12 {
 		t.Fatalf("unexpected release ID format: %q", relID)
 	}
-	wantDir := filepath.Join(home, ".agents", "agent-kit", "releases", relID)
+	wantDir := filepath.Join(home, ".agents", "engentic", "releases", relID)
 	if relDir != wantDir {
 		t.Fatalf("release dir = %q, want %q", relDir, wantDir)
 	}
@@ -106,10 +106,10 @@ func TestMaterializeReleaseNoReplacePermissionsAndDigestMismatchRefusal(t *testi
 	// Symlink at releases/ must be refused.
 	homeSym := t.TempDir()
 	outside := t.TempDir()
-	if err := os.MkdirAll(filepath.Join(homeSym, ".agents", "agent-kit"), 0o755); err != nil {
+	if err := os.MkdirAll(filepath.Join(homeSym, ".agents", "engentic"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := makeDirLink(outside, filepath.Join(homeSym, ".agents", "agent-kit", "releases")); err != nil {
+	if err := makeDirLink(outside, filepath.Join(homeSym, ".agents", "engentic", "releases")); err != nil {
 		t.Fatal(err)
 	}
 	if _, _, _, _, err := MaterializeRelease(homeSym, bundle); err == nil || !strings.Contains(err.Error(), "symlink") {
@@ -136,7 +136,7 @@ func TestInstallAndUpgradeSwapsOnlyCurrentAndNeverStoresExecutablePath(t *testin
 		t.Fatal("dry-run must not create .agents or materialize release")
 	}
 	snippet, _ := HookSnippetRelpath("claude-code", runtime.GOOS)
-	wantSnippet := filepath.Join(home, ".agents", "agent-kit", "current", filepath.FromSlash(snippet))
+	wantSnippet := filepath.Join(home, ".agents", "engentic", "current", filepath.FromSlash(snippet))
 	if len(dry.OptInHooks) != 1 || dry.OptInHooks[0].SnippetPath != wantSnippet {
 		t.Fatalf("expected --with-hooks snippet %s, got %+v", wantSnippet, dry.OptInHooks)
 	}
@@ -148,7 +148,7 @@ func TestInstallAndUpgradeSwapsOnlyCurrentAndNeverStoresExecutablePath(t *testin
 	if err != nil {
 		t.Fatal(err)
 	}
-	assetsRoot := filepath.Join(home, ".agents", "agent-kit")
+	assetsRoot := filepath.Join(home, ".agents", "engentic")
 	currentLink := filepath.Join(assetsRoot, "current")
 	curTarget1, err := os.Readlink(currentLink)
 	if err != nil || !readlinkMatches(currentLink, filepath.Join("releases", res1.ReleaseID)) {
@@ -241,7 +241,7 @@ func TestInstallAndUpgradeSwapsOnlyCurrentAndNeverStoresExecutablePath(t *testin
 	if _, err := ApplyUninstall(home, backups, nil, ""); err != nil {
 		t.Fatal(err)
 	}
-	if pathExistsNoFollow(filepath.Join(home, ".agents", "agent-kit")) {
+	if pathExistsNoFollow(filepath.Join(home, ".agents", "engentic")) {
 		t.Fatal("uninstall after rolled-back upgrade must leave no orphaned release store")
 	}
 }
@@ -250,7 +250,7 @@ func TestMigratePythonV1InstallRemovesScriptsAndVerifiedLauncherAndRollsBack(t *
 	home := t.TempDir()
 	backups := filepath.Join(home, ".agents", "backups")
 	checkout := makeSyntheticRepo(t)
-	assetsRoot := filepath.Join(home, ".agents", "agent-kit")
+	assetsRoot := filepath.Join(home, ".agents", "engentic")
 	if err := os.MkdirAll(assetsRoot, 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -273,8 +273,8 @@ func TestMigratePythonV1InstallRemovesScriptsAndVerifiedLauncherAndRollsBack(t *
 	}
 	skillLink := filepath.Join(home, ".agents", "skills", "quick-task")
 	addV1Link(skillLink, filepath.Join(checkout, "skills", "quick-task"), "codex", "skill")
-	binLink := filepath.Join(home, ".local", "bin", "agent-kit")
-	binTarget := filepath.Join(checkout, "bin", "agent-kit")
+	binLink := filepath.Join(home, ".local", "bin", "engentic")
+	binTarget := filepath.Join(checkout, "bin", "engentic")
 	addV1Link(binLink, binTarget, "shared", "bin")
 
 	rulePath := filepath.Join(home, ".codex", "AGENTS.md")
@@ -292,7 +292,7 @@ func TestMigratePythonV1InstallRemovesScriptsAndVerifiedLauncherAndRollsBack(t *
 		ManagedFiles: map[string]ManagedFileMeta{
 			rulePath: {
 				Harness:           "codex",
-				CreatedByAgentKit: false,
+				CreatedByEngentic: false,
 				BlockSHA256:       sha256Bytes([]byte(RenderManagedBlock("# Old v0.3.2 rules\n"))),
 				FileSHA256:        sha256Bytes([]byte(origRule)),
 			},
@@ -380,12 +380,12 @@ func TestLauncherLinkPreservedWhenDriftedUnownedOrReplaced(t *testing.T) {
 
 	t.Run("owned launcher drifted to another target", func(t *testing.T) {
 		home := t.TempDir()
-		binLink := filepath.Join(home, ".local", "bin", "agent-kit")
+		binLink := filepath.Join(home, ".local", "bin", "engentic")
 		if err := os.MkdirAll(filepath.Dir(binLink), 0o755); err != nil {
 			t.Fatal(err)
 		}
-		actualTarget := "/opt/homebrew/bin/agent-kit"
-		recordedTarget := "/old/checkout/bin/agent-kit"
+		actualTarget := "/opt/homebrew/bin/engentic"
+		recordedTarget := "/old/checkout/bin/engentic"
 		if err := makeFileLink(actualTarget, binLink); err != nil {
 			t.Fatal(err)
 		}
@@ -417,11 +417,11 @@ func TestLauncherLinkPreservedWhenDriftedUnownedOrReplaced(t *testing.T) {
 
 	t.Run("owned launcher missing recorded link_target", func(t *testing.T) {
 		home := t.TempDir()
-		binLink := filepath.Join(home, ".local", "bin", "agent-kit")
+		binLink := filepath.Join(home, ".local", "bin", "engentic")
 		if err := os.MkdirAll(filepath.Dir(binLink), 0o755); err != nil {
 			t.Fatal(err)
 		}
-		if err := makeFileLink("/custom/agent-kit", binLink); err != nil {
+		if err := makeFileLink("/custom/engentic", binLink); err != nil {
 			t.Fatal(err)
 		}
 		own := &OwnershipManifest{
@@ -442,7 +442,7 @@ func TestLauncherLinkPreservedWhenDriftedUnownedOrReplaced(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if lt, err := os.Readlink(binLink); err != nil || !readlinkMatches(binLink, "/custom/agent-kit") {
+		if lt, err := os.Readlink(binLink); err != nil || !readlinkMatches(binLink, "/custom/engentic") {
 			t.Fatalf("launcher without recorded target must be left untouched, got %q (err=%v)", lt, err)
 		}
 		if len(res.DriftedManagedLinks) != 1 || !samePath(res.DriftedManagedLinks[0].Path, binLink) {
@@ -452,14 +452,14 @@ func TestLauncherLinkPreservedWhenDriftedUnownedOrReplaced(t *testing.T) {
 
 	t.Run("owned launcher replaced by regular file", func(t *testing.T) {
 		home := t.TempDir()
-		binLink := filepath.Join(home, ".local", "bin", "agent-kit")
+		binLink := filepath.Join(home, ".local", "bin", "engentic")
 		if err := os.MkdirAll(filepath.Dir(binLink), 0o755); err != nil {
 			t.Fatal(err)
 		}
 		if err := os.WriteFile(binLink, []byte("#!/bin/sh\necho user\n"), 0o755); err != nil {
 			t.Fatal(err)
 		}
-		recordedTarget := "/old/checkout/bin/agent-kit"
+		recordedTarget := "/old/checkout/bin/engentic"
 		own := &OwnershipManifest{
 			Version:      1,
 			ManagedFiles: map[string]ManagedFileMeta{},
@@ -488,11 +488,11 @@ func TestLauncherLinkPreservedWhenDriftedUnownedOrReplaced(t *testing.T) {
 
 	t.Run("unowned launcher on disk", func(t *testing.T) {
 		home := t.TempDir()
-		binLink := filepath.Join(home, ".local", "bin", "agent-kit")
+		binLink := filepath.Join(home, ".local", "bin", "engentic")
 		if err := os.MkdirAll(filepath.Dir(binLink), 0o755); err != nil {
 			t.Fatal(err)
 		}
-		if err := makeFileLink("/user/bin/agent-kit", binLink); err != nil {
+		if err := makeFileLink("/user/bin/engentic", binLink); err != nil {
 			t.Fatal(err)
 		}
 
@@ -503,7 +503,7 @@ func TestLauncherLinkPreservedWhenDriftedUnownedOrReplaced(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if lt, err := os.Readlink(binLink); err != nil || !readlinkMatches(binLink, "/user/bin/agent-kit") {
+		if lt, err := os.Readlink(binLink); err != nil || !readlinkMatches(binLink, "/user/bin/engentic") {
 			t.Fatalf("unowned launcher must be left untouched, got %q (err=%v)", lt, err)
 		}
 		if len(res.PreexistingUnmanagedLinks) != 1 || !samePath(res.PreexistingUnmanagedLinks[0], binLink) {
@@ -538,7 +538,7 @@ func TestUninstallRemovesStoreAndCurrentPreservesForeignAndRollsBack(t *testing.
 	}
 
 	// Place a foreign directory inside releases/ to verify uninstall never deletes unowned files.
-	foreignDir := filepath.Join(home, ".agents", "agent-kit", "releases", "foreign-user-dir")
+	foreignDir := filepath.Join(home, ".agents", "engentic", "releases", "foreign-user-dir")
 	if err := os.MkdirAll(foreignDir, 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -555,7 +555,7 @@ func TestUninstallRemovesStoreAndCurrentPreservesForeignAndRollsBack(t *testing.
 	if sel.RemovedReleases != 0 {
 		t.Fatalf("selective uninstall must not remove releases, got %d", sel.RemovedReleases)
 	}
-	currentLink := filepath.Join(home, ".agents", "agent-kit", "current")
+	currentLink := filepath.Join(home, ".agents", "engentic", "current")
 	if !isSymlink(currentLink) || !isRealDir(res1.ReleaseDir) || !isRealDir(res2.ReleaseDir) {
 		t.Fatal("selective uninstall must preserve current and release directories")
 	}
@@ -591,7 +591,7 @@ func TestUninstallRemovesStoreAndCurrentPreservesForeignAndRollsBack(t *testing.
 		Only:           []string{"claude-code"},
 		Assets:         &v2,
 		LookPath:       func(string) (string, error) { return "", os.ErrNotExist },
-		SelfExecutable: func() (string, error) { return "/usr/local/bin/agent-kit", nil },
+		SelfExecutable: func() (string, error) { return "/usr/local/bin/engentic", nil },
 	})
 	if err != nil || doc.Status != "ok" {
 		t.Fatalf("doctor after rollback of uninstall failed: status=%q err=%v checks=%+v", doc.Status, err, doc.Checks)
@@ -619,13 +619,13 @@ func TestLinkBinRefusedBeforeMutation(t *testing.T) {
 
 func TestPruneManagedBrokenPreservesBrokenDriftedLauncherLink(t *testing.T) {
 	home := t.TempDir()
-	binLink := filepath.Join(home, ".local", "bin", "agent-kit")
+	binLink := filepath.Join(home, ".local", "bin", "engentic")
 	if err := os.MkdirAll(filepath.Dir(binLink), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	// User repointed owned launcher link to a currently-missing custom target.
 	customMissing := filepath.Join(home, "custom-missing-binary")
-	recordedTarget := "/old/checkout/bin/agent-kit"
+	recordedTarget := "/old/checkout/bin/engentic"
 	if err := makeFileLink(customMissing, binLink); err != nil {
 		t.Fatal(err)
 	}
@@ -725,7 +725,7 @@ func TestAbsentAndV1ObsoleteSkillsArePrunedOnApply(t *testing.T) {
 		Only:           []string{"codex"},
 		Assets:         &v2,
 		LookPath:       func(string) (string, error) { return "", os.ErrNotExist },
-		SelfExecutable: func() (string, error) { return "/usr/local/bin/agent-kit", nil },
+		SelfExecutable: func() (string, error) { return "/usr/local/bin/engentic", nil },
 	})
 	if err != nil || doc.Status != "ok" {
 		t.Fatalf("doctor must pass after pruning absent/obsolete skills: status=%q err=%v checks=%+v", doc.Status, err, doc.Checks)
@@ -775,7 +775,7 @@ func TestUninstallSkipsReleaseBehindSymlinkedReleasesDir(t *testing.T) {
 		t.Fatal(err)
 	}
 	// Replace releases/ with a symlink to an external directory containing the same release name.
-	releasesDir := filepath.Join(home, ".agents", "agent-kit", "releases")
+	releasesDir := filepath.Join(home, ".agents", "engentic", "releases")
 	outside := t.TempDir()
 	outsideRel := filepath.Join(outside, filepath.Base(res.ReleaseDir))
 	if err := os.MkdirAll(outsideRel, 0o755); err != nil {

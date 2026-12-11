@@ -218,7 +218,7 @@ class TestVerificationDeterministicControls(unittest.TestCase):
     def test_command_overhead_counts_checks_and_artifacts(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             root = pathlib.Path(td)
-            plan_dir = root / ".agent-kit-plans"
+            plan_dir = root / ".engentic-plans"
             plan_dir.mkdir()
             events = root / "events.jsonl"
             events.write_text(

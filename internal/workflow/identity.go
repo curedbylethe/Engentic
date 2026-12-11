@@ -17,7 +17,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"github.com/curedbylethe/agent-kit/internal/pycompat"
+	"github.com/curedbylethe/Engentic/internal/pycompat"
 )
 
 const identitySpace = "[" + pythonWhitespace + "]"
@@ -54,7 +54,7 @@ func invalidReferenceSpace(s string) bool {
 
 // DefaultPlanRoot resolves the environment override or the current user's plan directory.
 func DefaultPlanRoot() (string, error) {
-	override := pythonTrim(os.Getenv("AGENT_KIT_PLAN_DIR"))
+	override := pythonTrim(os.Getenv("ENGENTIC_PLAN_DIR"))
 	if override != "" && !strings.HasPrefix(override, "~") {
 		return joinPlanPath(override), nil
 	}

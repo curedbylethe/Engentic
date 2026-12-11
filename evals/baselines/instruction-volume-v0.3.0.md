@@ -53,9 +53,9 @@ The candidate block was 490 words versus 529 on main. This six-run sample does n
 
 ### Verification
 
-The historical-input repair was verified in a clean single-branch clone without either source commit object. It passed 343 local unit tests without skips, skill metadata, all 11 fixtures, and the isolated installer lifecycle. [Hosted repair CI](https://github.com/curedbylethe/agent-kit/actions/runs/47676761769) passed Python 3.11 and 3.12. Each job ran 343 tests with two sandbox-dependent skips. The hosted runner did not meet the Codex CLI or loopback prerequisites for those tests. The reuse tests executed.
+The historical-input repair was verified in a clean single-branch clone without either source commit object. It passed 343 local unit tests without skips, skill metadata, all 11 fixtures, and the isolated installer lifecycle. [Hosted repair CI](https://github.com/curedbylethe/Engentic/actions/runs/47676761769) passed Python 3.11 and 3.12. Each job ran 343 tests with two sandbox-dependent skips. The hosted runner did not meet the Codex CLI or loopback prerequisites for those tests. The reuse tests executed.
 
-The comparison driver passed the full local gate with 344 tests and no skips. [Hosted driver CI](https://github.com/curedbylethe/agent-kit/actions/runs/47677310177) passed both Python versions before measurement. The real zero-model preflight and the live task evidence are separate from CI. Preflight exercised all six workspaces, synthetic origin resolution, seeded plan validation, expected initial failures, isolated login, and sandbox permissions.
+The comparison driver passed the full local gate with 344 tests and no skips. [Hosted driver CI](https://github.com/curedbylethe/Engentic/actions/runs/47677310177) passed both Python versions before measurement. The real zero-model preflight and the live task evidence are separate from CI. Preflight exercised all six workspaces, synthetic origin resolution, seeded plan validation, expected initial failures, isolated login, and sandbox permissions.
 
 ## F3 2.0.0 comparison protocol
 

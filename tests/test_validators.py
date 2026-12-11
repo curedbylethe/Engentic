@@ -1264,7 +1264,7 @@ class TestValidateWorkflow(unittest.TestCase):
     def test_plan_root_precedence(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             home = pathlib.Path(td)
-            base_env = {k: v for k, v in os.environ.items() if k != "AGENT_KIT_PLAN_DIR"}
+            base_env = {k: v for k, v in os.environ.items() if k != "ENGENTIC_PLAN_DIR"}
             base_env["HOME"] = str(home)
             res1 = json.loads(run_cli("validate", "resolve-plan", "--repo-root", str(REPO), "--issue", "#1", env=base_env, check=True).stdout)
             self.assertEqual(pathlib.Path(res1["canonical_path"]).parent.parent, home / ".agents" / "plans")
@@ -1274,7 +1274,7 @@ class TestValidateWorkflow(unittest.TestCase):
             custom = home / "custom-plans"
             res3 = json.loads(run_cli(
                 "validate", "resolve-plan", "--repo-root", str(REPO), "--issue", "#1",
-                env={**base_env, "AGENT_KIT_PLAN_DIR": str(custom)}, check=True,
+                env={**base_env, "ENGENTIC_PLAN_DIR": str(custom)}, check=True,
             ).stdout)
             self.assertEqual(pathlib.Path(res3["canonical_path"]).parent.parent, custom)
 

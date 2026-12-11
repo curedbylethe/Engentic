@@ -26,12 +26,12 @@ Variant matrix from [`baseline-v0.md`](baseline-v0.md) (variant table):
 
 | Variant | `config_id` | Configuration |
 | :--- | :--- | :--- |
-| A | `variant-a-vanilla` | Vanilla agent without `agent-kit` skills |
+| A | `variant-a-vanilla` | Vanilla agent without `engentic` skills |
 | B | `variant-b-baseline` | Original lifecycle skills pinned to `v0.0.0-baseline` (`7a8b90f`) |
-| C | `variant-c-current` | Current `agent-kit` commit SHA |
+| C | `variant-c-current` | Current `engentic` commit SHA |
 | D | `variant-d-streamlined` | Streamlined candidate (gated on Variant A–C evidence before retaining simplifications) |
 
-`config_id` is the experimental dimension: it is the only value allowed to differ between compared runs. For variants B, C, and D, the agent-kit commit / skill revision is that experimental dimension, so select it through `config_id`; do not also pin it as a control.
+`config_id` is the experimental dimension: it is the only value allowed to differ between compared runs. For variants B, C, and D, the engentic commit / skill revision is that experimental dimension, so select it through `config_id`; do not also pin it as a control.
 
 **Matched-control tuple — must stay identical across every compared run:**
 

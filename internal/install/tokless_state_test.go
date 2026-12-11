@@ -11,7 +11,7 @@ func TestToklessExpectationScopedUpdatesAndUninstall(t *testing.T) {
 	home := t.TempDir()
 	path := filepath.Join(home, "ownership.json")
 	backups := filepath.Join(home, "backups")
-	legacy := `{"version":2,"external":9007199254740995,"integrations":{"foreign":{"large":9007199254740993},"tokless":{"external":9007199254740997,"mode":"with-tools","harnesses":{"claude-code":"claude","opencode":"opencode"},"provider_phase":"failed","agent_kit_phase":"not-started","harness_phases":{"claude-code":{"provider_phase":"failed","agent_kit_phase":"not-started","external":9007199254740999}}}}}`
+	legacy := `{"version":2,"external":9007199254740995,"integrations":{"foreign":{"large":9007199254740993},"tokless":{"external":9007199254740997,"mode":"with-tools","harnesses":{"claude-code":"claude","opencode":"opencode"},"provider_phase":"failed","engentic_phase":"not-started","harness_phases":{"claude-code":{"provider_phase":"failed","engentic_phase":"not-started","external":9007199254740999}}}}}`
 	if err := os.WriteFile(path, []byte(legacy), 0600); err != nil {
 		t.Fatal(err)
 	}
@@ -62,7 +62,7 @@ func TestToklessExpectationScopedUpdatesAndUninstall(t *testing.T) {
 		if provider, phase := rec.Phases("opencode"); provider != "failed" || phase != "not-started" {
 			t.Fatalf("changed legacy fallback phase: %v", rec)
 		}
-		if provider, phase := rec.Phases("codex"); provider != "applied" || phase != core || rec.AgentKitPhase != core {
+		if provider, phase := rec.Phases("codex"); provider != "applied" || phase != core || rec.EngenticPhase != core {
 			t.Fatalf("incorrect core phase: %v", rec)
 		}
 	}

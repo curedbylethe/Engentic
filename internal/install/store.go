@@ -14,8 +14,8 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	agentkit "github.com/curedbylethe/agent-kit"
-	"github.com/curedbylethe/agent-kit/internal/fsx"
+	engentic "github.com/curedbylethe/Engentic"
+	"github.com/curedbylethe/Engentic/internal/fsx"
 )
 
 // AssetBundle carries the version string and asset filesystem used by the Go installer.
@@ -34,14 +34,14 @@ type ReleaseMeta struct {
 // MaterializedAssetRoots lists the embedded directory trees written into each release directory.
 var MaterializedAssetRoots = []string{"skills", "contracts", "rules", "schemas", "hooks", "adapters"}
 
-// SharedStoreAssets lists the stable asset symlinks maintained under $HOME/.agents/agent-kit/.
+// SharedStoreAssets lists the stable asset symlinks maintained under $HOME/.agents/engentic/.
 var SharedStoreAssets = []string{"contracts", "rules", "schemas", "hooks"}
 
 // DefaultAssetBundle returns the embedded assets and VERSION compiled into the binary.
 func DefaultAssetBundle() AssetBundle {
 	return AssetBundle{
-		Version: strings.TrimSpace(agentkit.Version),
-		FS:      agentkit.Assets,
+		Version: strings.TrimSpace(engentic.Version),
+		FS:      engentic.Assets,
 	}
 }
 
@@ -49,7 +49,7 @@ func resolveAssetBundle(opts PlanOptions) AssetBundle {
 	if opts.Assets != nil {
 		b := *opts.Assets
 		if b.FS == nil {
-			b.FS = agentkit.Assets
+			b.FS = engentic.Assets
 		}
 		if strings.TrimSpace(b.Version) == "" {
 			b.Version = readVersionFromFS(b.FS)
@@ -75,7 +75,7 @@ func readVersionFromFS(assets fs.FS) string {
 			}
 		}
 	}
-	return strings.TrimSpace(agentkit.Version)
+	return strings.TrimSpace(engentic.Version)
 }
 
 func validateReleaseVersion(version string) error {
@@ -299,7 +299,7 @@ func syncDirPath(dir string) {
 }
 
 // MaterializeRelease writes an immutable release directory under
-// $HOME/.agents/agent-kit/releases/<version>-<digest12>/ via a temp directory and no-replace rename.
+// $HOME/.agents/engentic/releases/<version>-<digest12>/ via a temp directory and no-replace rename.
 // If the release already exists, its RELEASE.json and full tree digest are verified and any mismatch is refused.
 func MaterializeRelease(home string, bundle AssetBundle) (releaseDir, releaseID, treeSHA string, created bool, err error) {
 	var version string
@@ -307,7 +307,7 @@ func MaterializeRelease(home string, bundle AssetBundle) (releaseDir, releaseID,
 	if err != nil {
 		return "", "", "", false, err
 	}
-	assetsRoot := filepath.Join(filepath.Clean(home), ".agents", "agent-kit")
+	assetsRoot := filepath.Join(filepath.Clean(home), ".agents", "engentic")
 	releasesDir := filepath.Join(assetsRoot, "releases")
 	releaseDir = filepath.Join(releasesDir, releaseID)
 

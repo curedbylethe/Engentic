@@ -10,7 +10,7 @@
 
 | Id | `config_id` | Configuration |
 | :-- | :---------- | :------------ |
-| A | `variant-a-vanilla` | Fresh isolated home, no agent-kit install. |
+| A | `variant-a-vanilla` | Fresh isolated home, no engentic install. |
 | B | `variant-b-v0.2.0` | Install from tag `v0.2.0`, commit `a75f1b9e9272fe38ac85a895869911d01609cee9`. |
 | C | `variant-c-v0.3.0-candidate` | Install from the candidate commit SHA recorded at run start. |
 
@@ -29,7 +29,7 @@ Pinned once, before the first session, and identical across A, B, and C:
 | `fixture_id` / `fixture_version` | Per fixture, `1.0.0` |
 | Target repository tree hash | Materialized fixture tree hash |
 
-Condition B consumes `a75f1b9e9272fe38ac85a895869911d01609cee9`. Condition C consumes the candidate SHA recorded in the run records (`candidate_sha`). `config_id` selects the agent-kit revision; the agent-kit revision is not also a control.
+Condition B consumes `a75f1b9e9272fe38ac85a895869911d01609cee9`. Condition C consumes the candidate SHA recorded in the run records (`candidate_sha`). `config_id` selects the engentic revision; the engentic revision is not also a control.
 
 The per-commit gate never runs a live session. Live sessions stay outside CI.
 

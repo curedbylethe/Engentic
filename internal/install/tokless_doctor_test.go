@@ -190,7 +190,7 @@ func TestToklessDoctorReadOnlyAndSelectedPhase(t *testing.T) {
 }
 
 func TestToklessDoctorLegacyOpenCodeExpectation(t *testing.T) {
-	rec := &ToklessExpectation{Harnesses: map[string]string{"opencode": "opencode"}, ProviderPhase: "applied", AgentKitPhase: "applied"}
+	rec := &ToklessExpectation{Harnesses: map[string]string{"opencode": "opencode"}, ProviderPhase: "applied", EngenticPhase: "applied"}
 	report := inspectTokless(t.TempDir(), rec, []string{"opencode"})
 	if report.Status() != "incomplete" || len(report.Checks) != 1 || !strings.Contains(report.Checks[0].Detail, "OpenCode v2") {
 		t.Fatalf("legacy report: %+v", report)

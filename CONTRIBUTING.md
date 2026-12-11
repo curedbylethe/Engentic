@@ -1,18 +1,18 @@
-# Contributing to `agent-kit`
+# Contributing to `engentic`
 
-Thank you for your interest in contributing to `agent-kit`. Contributions are proportionate to an early-stage open-source developer tool: keep changes small, verifiable, and aligned with the repository's zero-dependency architecture.
+Thank you for your interest in contributing to `engentic`. Contributions are proportionate to an early-stage open-source developer tool: keep changes small, verifiable, and aligned with the repository's zero-dependency architecture.
 
 ## Development Environment
 
 - **Go:** 1.26+ (CI runs Go `1.27.4` on `ubuntu-latest` and `macos-latest`).
 - **Python:** 3.11+ (standard library only; used by `tests/`, `evals/`, `scripts/verify-citations.py`, and `scripts/measure-harness-runtime.py`; CI tests Python 3.12).
-- **Node.js:** Required for the repository-map tests in the complete verification gate. Normal agent-kit operation does not require Node.js (and `evals/runner.py --all --verify-fixtures` / unit suite run with zero external Python packages).
+- **Node.js:** Required for the repository-map tests in the complete verification gate. Normal engentic operation does not require Node.js (and `evals/runner.py --all --verify-fixtures` / unit suite run with zero external Python packages).
 - **OS:** POSIX environment supporting symlinks (macOS or Linux). Windows contributors can build and run the Go tests, but the full local verification gate below (`install.sh` lifecycle, `scripts/verify-release-binary.sh`) is POSIX-only; the Windows CI job is the Windows verification path.
 - **Tools:** `git` (required), `gh` CLI (optional, for GitHub issue/PR workflows).
 
 ## Repository Structure and Architectural Boundaries
 
-- `cmd/agent-kit/` and `internal/` — Go CLI entry point, embedded runtime assets, installer/ownership/rollback engine, workflow validators, offline session sanitizer, repo-map exporter, project initializer, and guard/review dispatchers.
+- `cmd/engentic/` and `internal/` — Go CLI entry point, embedded runtime assets, installer/ownership/rollback engine, workflow validators, offline session sanitizer, repo-map exporter, project initializer, and guard/review dispatchers.
 - `contracts/` — Canonical workflow contracts (`WORKFLOW.md`, `PLAN-FORMAT.md`, `OVERLAY-TEMPLATE.md`, `APORIA-BRIDGE.md`).
 - `skills/` — Role-separated skills that reference `contracts/` instead of duplicating lifecycle rules.
 - `rules/` — Modular global instruction blocks (`core.md`, `style.md`, `tools.md`).
@@ -43,11 +43,11 @@ TMP_HOME="$(mktemp -d)"
 trap 'rm -rf "$TMP_BIN" "$TMP_HOME"' EXIT
 
 go build -ldflags="-s -w" -trimpath \
-  -o "$TMP_BIN/agent-kit" ./cmd/agent-kit
-AGENT_KIT_BIN="$TMP_BIN/agent-kit" python3 -m unittest discover -s tests -v
-"$TMP_BIN/agent-kit" validate check-skills skills/
+  -o "$TMP_BIN/engentic" ./cmd/engentic
+ENGENTIC_BIN="$TMP_BIN/engentic" python3 -m unittest discover -s tests -v
+"$TMP_BIN/engentic" validate check-skills skills/
 python3 evals/runner.py --all --verify-fixtures
-sh scripts/verify-release-binary.sh "$TMP_BIN/agent-kit" "$(cat VERSION)"
+sh scripts/verify-release-binary.sh "$TMP_BIN/engentic" "$(cat VERSION)"
 
 ./install.sh --dry-run --home "$TMP_HOME"
 ./install.sh --apply --home "$TMP_HOME"
@@ -55,7 +55,7 @@ sh scripts/verify-release-binary.sh "$TMP_BIN/agent-kit" "$(cat VERSION)"
 ./install.sh --uninstall --home "$TMP_HOME"
 ```
 
-The Python `unittest` suite automatically builds a temporary `./cmd/agent-kit` binary if `AGENT_KIT_BIN` is unset. The installer and release-binary smoke tests run the full lifecycle in an isolated temporary `HOME` and never touch your real configuration. CI runs the same steps on Linux and macOS (`.github/workflows/ci.yml`).
+The Python `unittest` suite automatically builds a temporary `./cmd/engentic` binary if `ENGENTIC_BIN` is unset. The installer and release-binary smoke tests run the full lifecycle in an isolated temporary `HOME` and never touch your real configuration. CI runs the same steps on Linux and macOS (`.github/workflows/ci.yml`).
 
 The Windows CI job runs the full eligible Go suites for workflow, audit, the
 CLI, and the installer package, along with the other explicitly listed
@@ -72,7 +72,7 @@ for target_os in darwin linux windows; do
     if [ "$target_os" = windows ]; then ext=".exe"; fi
     CGO_ENABLED=0 GOOS="$target_os" GOARCH="$target_arch" go build -trimpath \
       -ldflags="-s -w" \
-      -o "$GO_BUILD_DIR/agent-kit-$target_os-$target_arch$ext" ./cmd/agent-kit
+      -o "$GO_BUILD_DIR/engentic-$target_os-$target_arch$ext" ./cmd/engentic
   done
 done
 ```
@@ -90,7 +90,7 @@ The OS cannot make that rename conditional on the checked type.
 The Go CLI and session sanitizer are verified against static golden baselines
 captured under `tests/testdata/python_cli_goldens.json`,
 `internal/session/testdata/python_redact_goldens.json`, and
-`cmd/agent-kit/testdata/python_session_manifest/`. Subprocess Python tests in
+`cmd/engentic/testdata/python_session_manifest/`. Subprocess Python tests in
 `tests/test_cli_parity.py` verify stdout, stderr, exit status, and changed file
 bytes against the compiled Go binary.
 
@@ -104,7 +104,7 @@ bytes against the compiled Go binary.
 
 ## Adding or Modifying Skills
 
-- Define YAML frontmatter (`name`, `description`) matching `agent-kit validate check-skills skills/`.
+- Define YAML frontmatter (`name`, `description`) matching `engentic validate check-skills skills/`.
 - Reference `contracts/WORKFLOW.md` and `contracts/PLAN-FORMAT.md` instead of restating forge commands, plan-root resolution, or upstream hygiene rules inside individual skills.
 - Keep optional third-party tools strictly opt-in with clean fallback behavior on vanilla harnesses.
 

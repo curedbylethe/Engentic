@@ -100,7 +100,7 @@ def prepare(condition: str, repeat: int, root: pathlib.Path) -> dict[str, pathli
     # The sandbox makes .git read-only, so the session cannot switch branches itself.
     subprocess.run(["git", "checkout", "-q", fixture["review"]["branch"]], cwd=repo, check=True)
     if sha:
-        src = d / "agent-kit-src"
+        src = d / "engentic-src"
         src.mkdir()
         archive = subprocess.run(["git", "archive", sha], cwd=REPO_ROOT, check=True, capture_output=True).stdout
         subprocess.run(["tar", "-x", "-C", str(src)], input=archive, check=True)

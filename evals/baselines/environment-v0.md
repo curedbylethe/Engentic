@@ -1,11 +1,11 @@
 # Evaluation Environment Manifest (`v0.0.0-baseline`)
 
-Captured read-only on `2026-12-03` prior to behavioral edits to `agent-kit` skills or contracts. This publication-safe manifest records the technically relevant reproducibility parameters (repository revision, harness rule footprint, and tool versions) while omitting maintainer-specific local paths, private project names, proxy/provider details, and unrelated plugin or MCP inventories.
+Captured read-only on `2026-12-03` prior to behavioral edits to `engentic` skills or contracts. This publication-safe manifest records the technically relevant reproducibility parameters (repository revision, harness rule footprint, and tool versions) while omitting maintainer-specific local paths, private project names, proxy/provider details, and unrelated plugin or MCP inventories.
 
 ## Repository Baseline
 
 - Baseline tag / commit: `v0.0.0-baseline` (`7a8b90f` on `main`, sanitized history)
-- Tracked baseline skills in `agent-kit/skills/` (7): `address-review`, `app-documentation`, `file-issue`, `implement-from-plan`, `plan-from-issue`, `quick-task`, `review-plan`
+- Tracked baseline skills in `engentic/skills/` (7): `address-review`, `app-documentation`, `file-issue`, `implement-from-plan`, `plan-from-issue`, `quick-task`, `review-plan`
 
 ## Global Rule Footprint at Baseline
 

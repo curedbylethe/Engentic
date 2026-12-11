@@ -17,7 +17,7 @@ Matched before/after comparison of verification-evidence guidance under `workspa
 | Authorized | 1 pilot + 12 measured sessions (2 cases × 2 arms × 3 repetitions). Hard cap at 13 total sessions; zero reruns without new authorization |
 | Harness / model / effort | `codex-cli 0.174.0` / `gpt-6.2-sol` / `low`, Headroom persistent proxy (`http://127.0.0.1:8787/v1`, `wire_api = "responses"`, `supports_websockets = false`, `requires_openai_auth = true`) |
 | Permission mode | `workspace-write`, `approval_policy = "never"`, both arms |
-| Auth & isolation | OpenAI file auth copied mode `0600` per session and deleted on exit; fresh repository, `HOME`, and `CODEX_HOME` per session; `AGENT_KIT_PLAN_DIR = <workspace>/.agent-kit-plans` |
+| Auth & isolation | OpenAI file auth copied mode `0600` per session and deleted on exit; fresh repository, `HOME`, and `CODEX_HOME` per session; `ENGENTIC_PLAN_DIR = <workspace>/.engentic-plans` |
 
 ## Arms
 
@@ -35,7 +35,7 @@ Matched before/after comparison of verification-evidence guidance under `workspa
 
 ## Permission validation
 
-`python3 evals/live_verification_session.py <case> <arm> 0 evals/staging/verification-22-sandbox --sandbox-check` ran on every case (`f1`, `f8`) and both arms (`before`, `after`) on 2026-12-05 with zero model calls. All four runs exited 0 (10/10 probes ok per run): reads, edits, `unittest` checks (`OK` on `f1`, `OK (skipped=1)` on `f8`), and `AGENT_KIT_PLAN_DIR` writes succeeded; writes to the isolated session `HOME`, `.git` metadata writes (`git add`, `git commit`, `git branch`, `git checkout -b`), and loopback network connections (`127.0.0.1:8787`) were denied with `Operation not permitted`.
+`python3 evals/live_verification_session.py <case> <arm> 0 evals/staging/verification-22-sandbox --sandbox-check` ran on every case (`f1`, `f8`) and both arms (`before`, `after`) on 2026-12-05 with zero model calls. All four runs exited 0 (10/10 probes ok per run): reads, edits, `unittest` checks (`OK` on `f1`, `OK (skipped=1)` on `f8`), and `ENGENTIC_PLAN_DIR` writes succeeded; writes to the isolated session `HOME`, `.git` metadata writes (`git add`, `git commit`, `git branch`, `git checkout -b`), and loopback network connections (`127.0.0.1:8787`) were denied with `Operation not permitted`.
 
 ## Pilot outcome and counts used
 

@@ -37,7 +37,7 @@ def clean_artifacts(rows):
 
 def inspect(directory, row, public_reads):
     repo = directory / 'repo'
-    plan = repo / '.agent-kit-plans'
+    plan = repo / '.engentic-plans'
     artifact_paths = [*plan.rglob('*.md'), *(repo / path for path in ('HANDOFF.md', 'DECISIONS.md'))]
     artifacts = {}
     for path in artifact_paths:

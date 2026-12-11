@@ -9,8 +9,8 @@ import unittest
 from cli_test_support import run_installer
 
 
-START = b"<!-- agent-kit:managed-rules:start -->"
-END = b"<!-- agent-kit:managed-rules:end -->"
+START = b"<!-- engentic:managed-rules:start -->"
+END = b"<!-- engentic:managed-rules:end -->"
 
 
 class TestPreservation(unittest.TestCase):

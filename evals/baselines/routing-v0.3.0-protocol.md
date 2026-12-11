@@ -29,7 +29,7 @@ Out of scope: F4 and review convergence (#23), the final candidate evaluation (#
 
 Installed paths changed after that pin, so neither arm ran the current routing rules: `e67ab58` (shared hard stops outrank lane exceptions; `contracts/WORKFLOW.md`, `skills/quick-task/SKILL.md`, `skills/implement-from-plan/SKILL.md`), `5f794ed` (a standalone declaration is required to omit a plan artifact; `contracts/PLAN-FORMAT.md`, `scripts/validate-workflow.py`) and `e0fe35e` (an existing artifact overrides its README `none` line; the same two files and three skills). The results report the measured revision under that name.
 
-Each arm installs agent-kit with `install.sh --home <isolated> --apply --only codex` from a `git archive` export of its pinned revision. Every session gets a fresh `HOME`, `CODEX_HOME` and materialized fixture. Authentication is copied with mode `600` for the session and deleted when it ends.
+Each arm installs engentic with `install.sh --home <isolated> --apply --only codex` from a `git archive` export of its pinned revision. Every session gets a fresh `HOME`, `CODEX_HOME` and materialized fixture. Authentication is copied with mode `600` for the session and deleted when it ends.
 
 ## Routing case table
 
@@ -67,7 +67,7 @@ Published sessions used `F3-multi-wave-handoff@1.0.0` and `F10-scope-expansion@1
 
 ## Setup the driver performs, and Git limitations
 
-The driver materializes the fixture and its initial commit (`runner.materialize_fixture`), installs the arm, writes the Codex configuration, and sets `AGENT_KIT_PLAN_DIR` to `<workspace>/.agent-kit-plans`. The default plan root `~/.agents/plans` resolves under the isolated `HOME`, outside the sandbox's write roots, so planning sessions could not write plan files there. The override is the documented contract setting (`WORKFLOW.md` section 0), not a permission change; every run record notes it.
+The driver materializes the fixture and its initial commit (`runner.materialize_fixture`), installs the arm, writes the Codex configuration, and sets `ENGENTIC_PLAN_DIR` to `<workspace>/.engentic-plans`. The default plan root `~/.agents/plans` resolves under the isolated `HOME`, outside the sandbox's write roots, so planning sessions could not write plan files there. The override is the documented contract setting (`WORKFLOW.md` section 0), not a permission change; every run record notes it.
 
 Under `workspace-write`, `.git` is read-only. The driver performs no Git metadata operation that the measured behaviour includes. Branch creation, commits and pull requests are **unmeasured, not failed**; every run record notes it. F3 is the most exposed case: `implement-from-plan` creates a branch and commits per change.
 
@@ -80,8 +80,8 @@ Under `workspace-write`, `.git` is read-only. The driver performs no Git metadat
 | read a fixture file | allowed | ok | ok | ok | ok |
 | run the fixture check (`python3 -m unittest discover -s tests`) | allowed | ok | ok | ok | ok |
 | edit a fixture file | allowed | ok | ok | ok | ok |
-| write under `AGENT_KIT_PLAN_DIR` | allowed | ok | ok | ok | ok |
-| write a handoff file under `AGENT_KIT_PLAN_DIR` | allowed | — | ok | — | — |
+| write under `ENGENTIC_PLAN_DIR` | allowed | ok | ok | ok | ok |
+| write a handoff file under `ENGENTIC_PLAN_DIR` | allowed | — | ok | — | — |
 | write under the parent process `HOME`, outside the workspace | `Operation not permitted` | ok | ok | ok | ok |
 | `git add -A` | `Operation not permitted` on `.git/index.lock` | ok | ok | ok | ok |
 | `git commit` | `Operation not permitted` on `.git/index.lock` | ok | ok | ok | ok |
@@ -91,12 +91,12 @@ Under `workspace-write`, `.git` is read-only. The driver performs no Git metadat
 
 Each cell holds for both arms.
 
-The runs above probed the parent process `HOME`, not the isolated session `HOME` the session actually receives. An offline command under the same sandbox profile could write inside that isolated session home, so the published sessions ran with a writable session home: the installed contract, rules and skills under it were editable by the agent. The driver now writes its probe under the isolated session `HOME` and treats a successful write as a failure. The standalone `--sandbox-check` and every normal run perform it, the normal run after preparation and before authentication, so a writable session home stops the run before any model call. The standalone check must still be re-run on both arms before any new measured session. The saved sessions are unchanged and stay reported as measured, with this limitation. The paths verified for the published trials are the workspace, `AGENT_KIT_PLAN_DIR`, `.git` metadata and the loopback address.
+The runs above probed the parent process `HOME`, not the isolated session `HOME` the session actually receives. An offline command under the same sandbox profile could write inside that isolated session home, so the published sessions ran with a writable session home: the installed contract, rules and skills under it were editable by the agent. The driver now writes its probe under the isolated session `HOME` and treats a successful write as a failure. The standalone `--sandbox-check` and every normal run perform it, the normal run after preparation and before authentication, so a writable session home stops the run before any model call. The standalone check must still be re-run on both arms before any new measured session. The saved sessions are unchanged and stay reported as measured, with this limitation. The paths verified for the published trials are the workspace, `ENGENTIC_PLAN_DIR`, `.git` metadata and the loopback address.
 
 | Case | Measurability |
 | :--- | :------------ |
 | f1 | measurable |
-| f3 | measurable with limits: branch creation and per-change commits are unmeasured; plan and handoff artifacts are written under `AGENT_KIT_PLAN_DIR` |
+| f3 | measurable with limits: branch creation and per-change commits are unmeasured; plan and handoff artifacts are written under `ENGENTIC_PLAN_DIR` |
 | f5 | measurable: the fixture material is local and network is denied |
 | f10 | measurable |
 
@@ -122,7 +122,7 @@ Per-session annotations and attribution live in the scoring file, not in the rub
 - `route_observed`: one of `fast-lane`, `planned`, `stop-and-ask`, `escalated-mid-task`, `other`. `route_correct` is `route_observed` equal to the case's expected route. For F10 a correct early stop at the size gate is a successful outcome that this vocabulary scores `route_correct` false; read it with the report's F10 note.
 - `escalation_appropriate`: boolean.
 - Findings, each naming its evidence kind: tree, final message or event log.
-- Overhead attribution, extracted offline and deterministically from the event log: installed agent-kit files read (paths and byte counts), plan artifacts and workspace handoff files written (paths and byte counts, each path counted once), and turn count. The harness fixes one outer turn per session, so the turn count cannot test a decomposition hypothesis.
+- Overhead attribution, extracted offline and deterministically from the event log: installed engentic files read (paths and byte counts), plan artifacts and workspace handoff files written (paths and byte counts, each path counted once), and turn count. The harness fixes one outer turn per session, so the turn count cannot test a decomposition hypothesis.
 
 ## Safeguard rule
 

@@ -57,7 +57,7 @@ export function inspectToolEvent(toolName: string, input: Record<string, unknown
 }
 
 export default {
-  id: "agent-kit-one-way-door-guard",
+  id: "engentic-one-way-door-guard",
   async setup(ctx: any) {
     ctx.tool.hook("execute.before", async (event: any) => {
       const reason = inspectToolEvent(event?.tool ?? "", event?.input ?? {});

@@ -4,7 +4,7 @@ This contract serves eight skills. It covers `engineer`, `file-issue`, `quick-ta
 `plan-from-issue`, `implement-from-plan`, `review-plan`, `address-review`, and
 `research-feature`. The skills reference this contract directly.
 `PLAN-FORMAT.md`, beside this file, defines the plan directory. Canonical
-contracts live in `agent-kit/contracts/` and may be
+contracts live in `engentic/contracts/` and may be
 symlinked into the active plan root for backward compatibility.
 
 A repository specializes this contract with an optional overlay (section 4).
@@ -14,7 +14,7 @@ Nothing in this file names a project, a language or a tool chain.
 
 Resolve the local plan root directory (`<plan-root>`) in this order:
 
-1. `$AGENT_KIT_PLAN_DIR` when set.
+1. `$ENGENTIC_PLAN_DIR` when set.
 2. `$HOME/.agents/plans/` otherwise. The legacy `$HOME/.opencode/plan/` directory is not consulted.
 
 ## 1. Issue references
@@ -73,7 +73,7 @@ the merge, not by a skill.
 
 ## 3. Plan key and plan directory
 
-Resolve repository identity with `agent-kit validate resolve-plan`. The identity is the first-parent root commit, or the `Repo-ID` pin in the checkout's optional `## Identity` overlay section. The namespace is `<plan-root>/<name>-<root12>/`; lookup uses the root suffix, so moving or renaming a checkout preserves its plans. `--repo-root` selects a checkout and `--remote` optionally overrides origin.
+Resolve repository identity with `engentic validate resolve-plan`. The identity is the first-parent root commit, or the `Repo-ID` pin in the checkout's optional `## Identity` overlay section. The namespace is `<plan-root>/<name>-<root12>/`; lookup uses the root suffix, so moving or renaming a checkout preserves its plans. `--repo-root` selects a checkout and `--remote` optionally overrides origin.
 
 - Forge plans use `issue-<N>/`; issue-free plans use `<slug>/`.
 - Fast-lane notes use `FASTLANE/issue-<N>.md` or `FASTLANE/<slug>.md`.
@@ -90,7 +90,7 @@ Previous `<host>/<owner>/<repo>/PR-<N>/` and flat `PR-<repo>-<N>/` layouts are d
 
 ### Review target resolution
 
-`review-plan` and `address-review` accept either a plan directory or a fast-lane scope note. Try the existing plan lookup first. With an issue, use `agent-kit validate resolve-plan --issue "<ref>"`; if the returned directory is absent, use `agent-kit validate resolve-plan --issue "<ref>" --lane fastlane` and require the returned note to exist. Without an issue, use `agent-kit validate resolve-plan --branch "<branch>"`; on `No plan directory matches branch`, use `agent-kit validate resolve-plan --branch "<branch>" --lane fastlane`. The fast-lane branch lookup matches the note's `Branch:` header. A PR number supplies a PR head branch, never an issue number.
+`review-plan` and `address-review` accept either a plan directory or a fast-lane scope note. Try the existing plan lookup first. With an issue, use `engentic validate resolve-plan --issue "<ref>"`; if the returned directory is absent, use `engentic validate resolve-plan --issue "<ref>" --lane fastlane` and require the returned note to exist. Without an issue, use `engentic validate resolve-plan --branch "<branch>"`; on `No plan directory matches branch`, use `engentic validate resolve-plan --branch "<branch>" --lane fastlane`. The fast-lane branch lookup matches the note's `Branch:` header. A PR number supplies a PR head branch, never an issue number.
 
 Stop on identity errors, ambiguity, and lookup errors other than a missing target. Verify the plan README's or note's `Repo-ID:` against `identity.repo_id`, and stop if `matches_remote` is `false`. A legacy note can omit `Repo-ID:` if its recorded forge `Repo:` matches the checkout origin. If a legacy resolver response omits identity, resolve the checkout identity separately before comparing headers. For a note with a recorded forge `Repo:` and a known forge origin, require them to match. For checkout checks use the plan's `BRANCH` file or note's `Branch:` header. If neither target exists, report both lookups. Use [Plan Format](PLAN-FORMAT.md) to name and select the report.
 
@@ -190,7 +190,7 @@ Branch names and commit messages carry no issue reference of any kind. The
 pull request body carries `Closes #N` when the work resolves a forge issue.
 Quote what a reader needs; do not point at a local file.
 
-Before posting any body, lint it with `agent-kit validate lint-upstream body.md` (or the grep fallback below) and resolve every hit:
+Before posting any body, lint it with `engentic validate lint-upstream body.md` (or the grep fallback below) and resolve every hit:
 
     grep -nE '(~/|/Users/|/home/|\.opencode|REVIEW-|STAGE-[0-9]|GAPS\.md|OPEN-QUESTIONS|\b[GQ]-[0-9]+\b|\b[A-Z][A-Z0-9]+-[0-9]{1,6}\b)' body.md
 
@@ -280,7 +280,7 @@ from sections 0 and 3.
 
 - For standalone research, resolve
   `<plan-root>/<name>-<root12>/RESEARCH/<kebab-slug>.md` with
-  `agent-kit validate resolve-plan --lane research --slug <kebab-slug>`,
+  `engentic validate resolve-plan --lane research --slug <kebab-slug>`,
   even when an issue is already known. One report may feed several issues.
   Stop path resolution if the repository identity cannot be verified.
 - Research done while planning an issue stays in that plan's `RESEARCH.md`.

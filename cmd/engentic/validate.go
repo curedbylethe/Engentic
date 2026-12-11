@@ -12,7 +12,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"github.com/curedbylethe/agent-kit/internal/workflow"
+	"github.com/curedbylethe/Engentic/internal/workflow"
 )
 
 var validateCommands = []string{"lint-upstream", "check-plan", "check-skills", "validate-artifact", "resolve-plan", "migrate-plans", "verify-citations"}
@@ -21,7 +21,7 @@ var validateLanes = []string{"plan", "fastlane", "research"}
 var negativeArgument = regexp.MustCompile(`^-(?:\p{Nd}+|\p{Nd}*\.\p{Nd}+)$`)
 
 func runValidate(args []string, stdout, stderr io.Writer) int {
-	usage := "Usage: agent-kit validate {" + strings.Join(validateCommands, ",") + "} [arguments]"
+	usage := "Usage: engentic validate {" + strings.Join(validateCommands, ",") + "} [arguments]"
 	if len(args) == 1 && (args[0] == "--help" || args[0] == "-h") {
 		fmt.Fprintln(stdout, usage)
 		return 0
@@ -66,7 +66,7 @@ func runValidate(args []string, stdout, stderr io.Writer) int {
 	required := len(strings.Fields(positionalUsage[command]))
 	positionals, err := parseCommandFlags(flags, args[1:], required, false)
 	if errors.Is(err, flag.ErrHelp) {
-		fmt.Fprintf(stdout, "Usage: agent-kit validate %s [options] %s\n", command, positionalUsage[command])
+		fmt.Fprintf(stdout, "Usage: engentic validate %s [options] %s\n", command, positionalUsage[command])
 		printFlagDefaults(stdout, flags)
 		return 0
 	}
@@ -80,7 +80,7 @@ func runValidate(args []string, stdout, stderr io.Writer) int {
 		err = fmt.Errorf("invalid lane %q", lane)
 	}
 	if err != nil {
-		fmt.Fprintf(stderr, "agent-kit validate %s: %v\n", command, err)
+		fmt.Fprintf(stderr, "engentic validate %s: %v\n", command, err)
 		return 2
 	}
 
@@ -127,7 +127,7 @@ func runValidate(args []string, stdout, stderr io.Writer) int {
 	case "verify-citations":
 		checkouts, err := workflow.ParseCheckouts(checkoutList)
 		if err != nil {
-			fmt.Fprintf(stderr, "agent-kit validate %s: %v\n", command, err)
+			fmt.Fprintf(stderr, "engentic validate %s: %v\n", command, err)
 			return 2
 		}
 		return workflow.VerifyCitations(positionals[0], checkouts, stdout, stderr)

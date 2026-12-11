@@ -19,21 +19,21 @@ _BUILT_BIN: str | None = None
 
 
 def resolve_binary() -> str:
-    """Return AGENT_KIT_BIN, or build cmd/agent-kit once into a temp dir."""
+    """Return ENGENTIC_BIN, or build cmd/engentic once into a temp dir."""
     global _BUILT_BIN
-    configured = os.environ.get("AGENT_KIT_BIN")
+    configured = os.environ.get("ENGENTIC_BIN")
     if configured:
         executable = shutil.which(configured)
         if executable is None:
-            raise FileNotFoundError(f"AGENT_KIT_BIN is not executable: {configured}")
+            raise FileNotFoundError(f"ENGENTIC_BIN is not executable: {configured}")
         return str(pathlib.Path(executable).absolute())
     if _BUILT_BIN and os.path.exists(_BUILT_BIN):
         return _BUILT_BIN
-    build_dir = tempfile.mkdtemp(prefix="agent-kit-test-bin-")
+    build_dir = tempfile.mkdtemp(prefix="engentic-test-bin-")
     atexit.register(shutil.rmtree, build_dir, ignore_errors=True)
-    target = os.path.join(build_dir, "agent-kit")
+    target = os.path.join(build_dir, "engentic")
     subprocess.run(
-        ("go", "build", "-o", target, "./cmd/agent-kit"),
+        ("go", "build", "-o", target, "./cmd/engentic"),
         cwd=REPO,
         check=True,
         capture_output=True,
@@ -53,7 +53,7 @@ def run_cli(*args, check=False, **kwargs):
 
 def run_installer(*legacy_args, use_wrapper=False):
     if use_wrapper:
-        env = dict(os.environ, AGENT_KIT_BIN=resolve_binary())
+        env = dict(os.environ, ENGENTIC_BIN=resolve_binary())
         return subprocess.run(
             (str(REPO / "install.sh"), *legacy_args),
             capture_output=True,

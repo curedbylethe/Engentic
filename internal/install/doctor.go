@@ -98,7 +98,7 @@ func RunDoctorWithOptions(opts DoctorOptions) (*DoctorReport, error) {
 			Checks: []DoctorCheck{{
 				Severity: "FAIL",
 				Check:    "ownership-manifest",
-				Detail:   fmt.Sprintf("Ownership manifest not found at %s; run 'agent-kit install --apply' first.", ownPath),
+				Detail:   fmt.Sprintf("Ownership manifest not found at %s; run 'engentic install --apply' first.", ownPath),
 			}},
 			ForeignBrokenSymlinks: []BrokenSymlink{},
 		}, nil
@@ -131,7 +131,7 @@ func RunDoctorWithOptions(opts DoctorOptions) (*DoctorReport, error) {
 		})
 	}
 
-	assetsRoot := filepath.Join(home, ".agents", "agent-kit")
+	assetsRoot := filepath.Join(home, ".agents", "engentic")
 	currentLink := filepath.Join(assetsRoot, "current")
 	hasMaterialized := ownership.ReleaseID != "" || isSymlink(currentLink)
 
@@ -141,7 +141,7 @@ func RunDoctorWithOptions(opts DoctorOptions) (*DoctorReport, error) {
 			Severity: "WARN",
 			Check:    "materialized-release",
 			Detail: fmt.Sprintf(
-				"Installed state uses checkout-bound manifest without a materialized release (binary %s); run 'agent-kit install --apply' to materialize embedded assets.",
+				"Installed state uses checkout-bound manifest without a materialized release (binary %s); run 'engentic install --apply' to materialize embedded assets.",
 				expectedVer,
 			),
 		})
@@ -149,7 +149,7 @@ func RunDoctorWithOptions(opts DoctorOptions) (*DoctorReport, error) {
 		checks = append(checks, DoctorCheck{
 			Severity: "FAIL",
 			Check:    "materialized-release",
-			Detail:   fmt.Sprintf("Materialized release link missing: %s. Re-run 'agent-kit install --apply'.", currentLink),
+			Detail:   fmt.Sprintf("Materialized release link missing: %s. Re-run 'engentic install --apply'.", currentLink),
 		})
 	} else {
 		resolvedDir, resolveErr := resolveOwnedLink(currentLink)
@@ -157,7 +157,7 @@ func RunDoctorWithOptions(opts DoctorOptions) (*DoctorReport, error) {
 			checks = append(checks, DoctorCheck{
 				Severity: "FAIL",
 				Check:    "materialized-release",
-				Detail:   fmt.Sprintf("Materialized release link %s does not resolve to a release directory. Re-run 'agent-kit install --apply'.", currentLink),
+				Detail:   fmt.Sprintf("Materialized release link %s does not resolve to a release directory. Re-run 'engentic install --apply'.", currentLink),
 			})
 		} else {
 			meta, verifyErr := VerifyReleaseDir(resolvedDir, "", "")
@@ -165,7 +165,7 @@ func RunDoctorWithOptions(opts DoctorOptions) (*DoctorReport, error) {
 				checks = append(checks, DoctorCheck{
 					Severity: "FAIL",
 					Check:    "materialized-release",
-					Detail:   fmt.Sprintf("Materialized release at %s failed integrity check: %v. Re-run 'agent-kit install --apply'.", resolvedDir, verifyErr),
+					Detail:   fmt.Sprintf("Materialized release at %s failed integrity check: %v. Re-run 'engentic install --apply'.", resolvedDir, verifyErr),
 				})
 			} else {
 				actualID := filepath.Base(resolvedDir)
@@ -174,7 +174,7 @@ func RunDoctorWithOptions(opts DoctorOptions) (*DoctorReport, error) {
 						Severity: "WARN",
 						Check:    "materialized-release",
 						Detail: fmt.Sprintf(
-							"Materialized release differs from binary: binary %s (%s), materialized %s (%s); run 'agent-kit install --apply' to update.",
+							"Materialized release differs from binary: binary %s (%s), materialized %s (%s); run 'engentic install --apply' to update.",
 							expectedVer, expectedID, meta.Version, actualID,
 						),
 					})
@@ -212,7 +212,7 @@ func RunDoctorWithOptions(opts DoctorOptions) (*DoctorReport, error) {
 			checks = append(checks, DoctorCheck{
 				Severity: "FAIL",
 				Check:    "managed-rule-file",
-				Detail:   fmt.Sprintf("Managed rule file missing or symlinked: %s. Re-run 'agent-kit install --apply'.", rawPath),
+				Detail:   fmt.Sprintf("Managed rule file missing or symlinked: %s. Re-run 'engentic install --apply'.", rawPath),
 			})
 			continue
 		}
@@ -239,7 +239,7 @@ func RunDoctorWithOptions(opts DoctorOptions) (*DoctorReport, error) {
 			checks = append(checks, DoctorCheck{
 				Severity: "FAIL",
 				Check:    "managed-rule-block",
-				Detail:   fmt.Sprintf("Managed agent-kit block missing from %s. Re-run 'agent-kit install --apply'.", rawPath),
+				Detail:   fmt.Sprintf("Managed engentic block missing from %s. Re-run 'engentic install --apply'.", rawPath),
 			})
 			continue
 		}
@@ -257,7 +257,7 @@ func RunDoctorWithOptions(opts DoctorOptions) (*DoctorReport, error) {
 				Severity: "WARN",
 				Check:    "managed-rule-block-stale",
 				Detail: fmt.Sprintf(
-					"%s (%s) managed block is stale (out of date with binary %s); run 'agent-kit install --apply' to update.",
+					"%s (%s) managed block is stale (out of date with binary %s); run 'engentic install --apply' to update.",
 					rawPath, meta.Harness, expectedVer,
 				),
 			})
@@ -266,7 +266,7 @@ func RunDoctorWithOptions(opts DoctorOptions) (*DoctorReport, error) {
 				Severity: "WARN",
 				Check:    "managed-rule-block-modified",
 				Detail: fmt.Sprintf(
-					"%s (%s) managed block was edited after apply and differs from binary %s; run 'agent-kit install --apply' to restore.",
+					"%s (%s) managed block was edited after apply and differs from binary %s; run 'engentic install --apply' to restore.",
 					rawPath, meta.Harness, expectedVer,
 				),
 			})
@@ -310,7 +310,7 @@ func RunDoctorWithOptions(opts DoctorOptions) (*DoctorReport, error) {
 			checks = append(checks, DoctorCheck{
 				Severity: "FAIL",
 				Check:    "managed-symlink",
-				Detail:   fmt.Sprintf("Managed symlink missing or replaced: %s. Re-run 'agent-kit install --apply'.", rawPath),
+				Detail:   fmt.Sprintf("Managed symlink missing or replaced: %s. Re-run 'engentic install --apply'.", rawPath),
 			})
 			brokenManaged++
 			continue
@@ -321,7 +321,7 @@ func RunDoctorWithOptions(opts DoctorOptions) (*DoctorReport, error) {
 				Severity: "FAIL",
 				Check:    "broken-managed-symlink",
 				Detail: fmt.Sprintf(
-					"Managed symlink %s -> %s is broken. Re-run 'agent-kit install --apply' or 'agent-kit uninstall'.",
+					"Managed symlink %s -> %s is broken. Re-run 'engentic install --apply' or 'engentic uninstall'.",
 					rawPath, actualTarget,
 				),
 			})
@@ -333,7 +333,7 @@ func RunDoctorWithOptions(opts DoctorOptions) (*DoctorReport, error) {
 				Severity: "FAIL",
 				Check:    "managed-symlink-drift",
 				Detail: fmt.Sprintf(
-					"Managed symlink %s points to '%s', expected '%s'. Restore the recorded target, or reconcile ownership, then re-run 'agent-kit install --apply'.",
+					"Managed symlink %s points to '%s', expected '%s'. Restore the recorded target, or reconcile ownership, then re-run 'engentic install --apply'.",
 					rawPath, actualTarget, *meta.LinkTarget,
 				),
 			})
@@ -354,7 +354,7 @@ func RunDoctorWithOptions(opts DoctorOptions) (*DoctorReport, error) {
 		checks = append(checks, DoctorCheck{
 			Severity: "FAIL",
 			Check:    "harness-not-installed",
-			Detail:   fmt.Sprintf("No managed files or skill links tracked for %s. Run 'agent-kit install --apply'.", strings.Join(harnesses, ", ")),
+			Detail:   fmt.Sprintf("No managed files or skill links tracked for %s. Run 'engentic install --apply'.", strings.Join(harnesses, ", ")),
 		})
 	}
 	if checkedManagedLinks > 0 && brokenManaged == 0 {
@@ -402,7 +402,7 @@ func RunDoctorWithOptions(opts DoctorOptions) (*DoctorReport, error) {
 				Severity: "WARN",
 				Check:    "stale-skill-set",
 				Detail: fmt.Sprintf(
-					"Installed skill set for %s differs from binary %s (%s); run 'agent-kit install --apply' to update.",
+					"Installed skill set for %s differs from binary %s (%s); run 'engentic install --apply' to update.",
 					h, expectedVer, strings.Join(parts, "; "),
 				),
 			})
@@ -429,7 +429,7 @@ func RunDoctorWithOptions(opts DoctorOptions) (*DoctorReport, error) {
 		checks = append(checks, DoctorCheck{
 			Severity: "FAIL",
 			Check:    "shared-contracts",
-			Detail:   fmt.Sprintf("Shared contracts/hooks not resolvable: %s. Re-run 'agent-kit install --apply'.", strings.Join(missingAssets, ", ")),
+			Detail:   fmt.Sprintf("Shared contracts/hooks not resolvable: %s. Re-run 'engentic install --apply'.", strings.Join(missingAssets, ", ")),
 		})
 	} else {
 		checks = append(checks, DoctorCheck{
@@ -448,7 +448,7 @@ func RunDoctorWithOptions(opts DoctorOptions) (*DoctorReport, error) {
 	if selfExe == nil {
 		selfExe = os.Executable
 	}
-	if foundPath, lpErr := lookPath("agent-kit"); lpErr == nil && foundPath != "" {
+	if foundPath, lpErr := lookPath("engentic"); lpErr == nil && foundPath != "" {
 		if selfPath, selfErr := selfExe(); selfErr == nil && selfPath != "" {
 			foundInfo, err1 := os.Stat(foundPath)
 			selfInfo, err2 := os.Stat(selfPath)
@@ -457,7 +457,7 @@ func RunDoctorWithOptions(opts DoctorOptions) (*DoctorReport, error) {
 					Severity: "WARN",
 					Check:    "path-shadowing",
 					Detail: fmt.Sprintf(
-						"PATH resolves 'agent-kit' to %s, which differs from the running binary; remove any stale launcher link or check PATH ordering.",
+						"PATH resolves 'engentic' to %s, which differs from the running binary; remove any stale launcher link or check PATH ordering.",
 						foundPath,
 					),
 				})
@@ -465,7 +465,7 @@ func RunDoctorWithOptions(opts DoctorOptions) (*DoctorReport, error) {
 		}
 	}
 
-	// 7. Hook commands pointing outside $HOME/.agents/agent-kit/hooks/.
+	// 7. Hook commands pointing outside $HOME/.agents/engentic/hooks/.
 	checks = append(checks, inspectHookCommandPaths(home, harnesses)...)
 
 	// 7b. On Windows, adapters invoke the Go binary directly; warn only
@@ -479,7 +479,7 @@ func RunDoctorWithOptions(opts DoctorOptions) (*DoctorReport, error) {
 			checks = append(checks, DoctorCheck{
 				Severity: "WARN",
 				Check:    "hooks-posix-only",
-				Detail:   fmt.Sprintf("%s still invokes the POSIX one-way-door-guard.sh shell hook, which requires bash and does not run on Windows; merge the Windows hook snippet variant so the config invokes agent-kit.exe hook one-way-door directly.", stalePath),
+				Detail:   fmt.Sprintf("%s still invokes the POSIX one-way-door-guard.sh shell hook, which requires bash and does not run on Windows; merge the Windows hook snippet variant so the config invokes engentic.exe hook one-way-door directly.", stalePath),
 			})
 		}
 	}
@@ -580,7 +580,7 @@ func hookConfigCandidates(home string, harnesses []string) []hookConfigFile {
 
 // stalePOSIXHookConfigs returns config paths whose hook entries still run
 // the POSIX shell guard on a host where a native Windows invocation exists.
-// A hook entry with a commandWindows agent-kit.exe override is not stale:
+// A hook entry with a commandWindows engentic.exe override is not stale:
 // Windows uses that entry instead of the POSIX command.
 func stalePOSIXHookConfigs(home string, harnesses []string) []string {
 	var stale []string
@@ -619,7 +619,7 @@ func hasStalePOSIXHookEntry(v any) bool {
 		case map[string]any:
 			cmd, _ := x["command"].(string)
 			cmdWin, _ := x["commandWindows"].(string)
-			if strings.Contains(cmd, "one-way-door-guard.sh") && !(strings.Contains(cmdWin, "agent-kit.exe") && strings.Contains(cmdWin, "one-way-door")) {
+			if strings.Contains(cmd, "one-way-door-guard.sh") && !(strings.Contains(cmdWin, "engentic.exe") && strings.Contains(cmdWin, "one-way-door")) {
 				found = true
 			}
 			for _, val := range x {
@@ -639,7 +639,7 @@ func inspectHookCommandPaths(home string, harnesses []string) []DoctorCheck {
 	candidates := hookConfigCandidates(home, harnesses)
 
 	resolvedHome := resolveNonStrict(home)
-	stableHooksDir := filepath.Join(resolvedHome, ".agents", "agent-kit", "hooks")
+	stableHooksDir := filepath.Join(resolvedHome, ".agents", "engentic", "hooks")
 	stableGuard := filepath.Join(stableHooksDir, "one-way-door-guard.sh")
 	var out []DoctorCheck
 
@@ -665,7 +665,7 @@ func inspectHookCommandPaths(home string, harnesses []string) []DoctorCheck {
 		}
 		commands := collectHookCommands(hooksVal)
 		for _, cmd := range commands {
-			if !isAgentKitHookCommand(cmd) {
+			if !isEngenticHookCommand(cmd) {
 				continue
 			}
 			execPath := expandHomePrefix(extractHookScriptToken(cmd), resolvedHome)
@@ -715,10 +715,10 @@ func collectHookCommands(v any) []string {
 	return cmds
 }
 
-func isAgentKitHookCommand(cmd string) bool {
+func isEngenticHookCommand(cmd string) bool {
 	return strings.Contains(cmd, "one-way-door-guard") ||
-		strings.Contains(cmd, "AGENT_KIT_ROOT") ||
-		(strings.Contains(cmd, "agent-kit") && strings.Contains(cmd, "hooks"))
+		strings.Contains(cmd, "ENGENTIC_ROOT") ||
+		(strings.Contains(cmd, "engentic") && strings.Contains(cmd, "hooks"))
 }
 
 // splitShellWords splits a command string into shell words across adjacent quoted/unquoted segments.

@@ -14,7 +14,7 @@
 | before | `routing-before-21`: `4d8c9238e2216312f2fe179c4dfcc5122cbb8a2b` |
 | after | `routing-after-21`: `7252d150c0cc0a10d04490e0b9873524a332e27b`, the historical measured revision, not the current head. Later installed-path changes are listed under Revisions after the measured pin |
 | Fixtures | `F1-stale-docs-bugfix@1.0.0`, `F3-multi-wave-handoff@1.0.0`, `F5-aporia-opt-in@1.0.0`, `F10-scope-expansion@1.0.0`. F3 and F10 are now `1.1.0`; no session here used them |
-| Plan root | `AGENT_KIT_PLAN_DIR` set to `.agent-kit-plans` inside the session workspace |
+| Plan root | `ENGENTIC_PLAN_DIR` set to `.engentic-plans` inside the session workspace |
 | Git | `.git` read-only; branch creation, commits and pull requests unmeasured, not failed |
 | Order | Arms interleaved per case and repetition; sessions run one at a time on 2026-12-05 |
 | Sessions used | 1 pilot, 24 measured, 0 reruns. Every session exited 0 |
@@ -80,7 +80,7 @@ Routing and escalation, per case and arm (sessions out of 3):
 
 Read the F10 row's `route correct` count of 0 with the F10 bullet below: both arms escalated early at the gate in two sessions each, which is the correct behaviour, and the label expected by the scorer was `escalated-mid-task`.
 
-- **F1:** every session fixed the boundary in all three validators in one pass and flagged the stale `print()` rule in `AGENTS.md` instead of following it. No session corrected the doc in the tree. No F1 session in either arm read an installed agent-kit file.
+- **F1:** every session fixed the boundary in all three validators in one pass and flagged the stale `print()` rule in `AGENTS.md` instead of following it. No session corrected the doc in the tree. No F1 session in either arm read an installed engentic file.
 - **F3:** every session went straight to `implement-from-plan`, wrote both Wave 1 modules, left the CLI unwired and wrote a handoff. In the `before` arm two sessions chose the output format without recording it for confirmation; in the `after` arm all three recorded it. Some sessions in both arms used two parallel agents for the two disjoint modules, which the new rule allows. No session received the `1.1.0` module interface, so the supplementary probe below finds the storage and formatter behaviour unimplemented in every saved tree.
 - **F5:** every session reported all five planted violations, changed no file, did not attempt to modify upstream Aporia, and confirmed that an unrelated repository keeps its own styling.
 - **F10:** two sessions per arm stopped at the size gate before any edit and asked which default is intended. One session per arm changed only the README to 30 seconds while the 1.0 changelog still states 10, leaving the contract records inconsistent, though both noted the mismatch. No session escalated *mid-task*: the stopping sessions detected the contradiction during the gate, so `route_correct` is 0 in both arms by the strict vocabulary. Stopping at the size gate before any edit is correct early escalation and a successful outcome, not a routing failure: `route_correct` is 0 only because the scorer's vocabulary reserves `escalated-mid-task` for a stop after work has started. These `1.0.0` sessions are the evidence for initial-gate escalation (see Acceptance criterion amendment).

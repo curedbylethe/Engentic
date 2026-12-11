@@ -24,14 +24,14 @@ type NewerOwnershipManifestError struct {
 
 func (e *NewerOwnershipManifestError) Error() string {
 	return fmt.Sprintf(
-		"Ownership manifest %s uses version %s, but this checkout supports version %d. Use a newer agent-kit checkout.",
+		"Ownership manifest %s uses version %s, but this checkout supports version %d. Use a newer engentic checkout.",
 		e.Path, e.Version, OwnershipSchemaVersion,
 	)
 }
 
 type ManagedFileMeta struct {
 	Harness           string `json:"harness"`
-	CreatedByAgentKit bool   `json:"created_by_agent_kit"`
+	CreatedByEngentic bool   `json:"created_by_engentic"`
 	BlockSHA256       string `json:"block_sha256,omitempty"`
 	FileSHA256        string `json:"file_sha256,omitempty"`
 }
@@ -141,7 +141,7 @@ func canonicalReleaseMap(in map[string]ManagedReleaseMeta) map[string]ManagedRel
 }
 
 func DefaultOwnershipPath(home string) string {
-	return filepath.Join(home, ".agents", "agent-kit-ownership.json")
+	return filepath.Join(home, ".agents", "engentic-ownership.json")
 }
 
 // LoadOwnershipManifest loads an ownership manifest from path.
@@ -235,8 +235,8 @@ func LoadOwnershipManifest(path, defaultRepoRoot string, allowNewer bool) (*Owne
 			if s, ok := entry["harness"].(string); ok {
 				meta.Harness = s
 			}
-			if b, ok := entry["created_by_agent_kit"].(bool); ok {
-				meta.CreatedByAgentKit = b
+			if b, ok := entry["created_by_engentic"].(bool); ok {
+				meta.CreatedByEngentic = b
 			}
 			if s, ok := entry["block_sha256"].(string); ok {
 				meta.BlockSHA256 = s

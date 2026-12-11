@@ -1,4 +1,4 @@
-"""Public-CLI parity cases for `agent-kit review dispatch`.
+"""Public-CLI parity cases for `engentic review dispatch`.
 
 These cases drive the Go binary through run_cli with a fake `cmux`
 executable on PATH. There is no Python baseline for this command.
@@ -15,7 +15,7 @@ import unittest
 from cli_test_support import resolve_binary, run_cli
 
 REPO = pathlib.Path(__file__).resolve().parent.parent
-os.environ.setdefault("AGENT_KIT_BIN", resolve_binary())
+os.environ.setdefault("ENGENTIC_BIN", resolve_binary())
 
 
 def _git(repo: pathlib.Path, *args: str) -> subprocess.CompletedProcess:
@@ -68,7 +68,7 @@ def _dispatch(*args: str, env: dict, cwd: pathlib.Path | None = None):
 
 def _registry_entries(repo: pathlib.Path) -> list:
     common = _git(repo, "rev-parse", "--git-common-dir").stdout.strip()
-    path = repo / common / "agent-kit-review-worktrees.json"
+    path = repo / common / "engentic-review-worktrees.json"
     if not path.is_file():
         return []
     return json.loads(path.read_text(encoding="utf-8"))

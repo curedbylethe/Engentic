@@ -1,4 +1,4 @@
-# agent-kit Repository Rules
+# Engentic Repository Rules
 
 ## Verification Gate
 

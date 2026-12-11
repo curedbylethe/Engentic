@@ -29,7 +29,7 @@ func TestWindowsJunctionRoundTripThroughStore(t *testing.T) {
 		t.Fatal("distinct bundles must yield distinct release IDs")
 	}
 
-	assetsRoot := filepath.Join(home, ".agents", "agent-kit")
+	assetsRoot := filepath.Join(home, ".agents", "engentic")
 	current := filepath.Join(assetsRoot, "current")
 	if err := os.MkdirAll(assetsRoot, 0o755); err != nil {
 		t.Fatal(err)
@@ -96,7 +96,7 @@ func TestWindowsDanglingJunctionRefused(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	releasesDir := filepath.Join(home, ".agents", "agent-kit", "releases")
+	releasesDir := filepath.Join(home, ".agents", "engentic", "releases")
 	if err := os.MkdirAll(releasesDir, 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -148,8 +148,8 @@ func TestWindowsDanglingJunctionRefused(t *testing.T) {
 }
 
 func TestWindowsCaseFoldedOwnershipKeys(t *testing.T) {
-	a := canonicalOwnershipKey(`C:\Users\X\.Agents\Agent-Kit\Current`)
-	b := canonicalOwnershipKey("c:/users/x/.agents/agent-kit/current")
+	a := canonicalOwnershipKey(`C:\Users\X\.Agents\Engentic\Current`)
+	b := canonicalOwnershipKey("c:/users/x/.agents/engentic/current")
 	if a != b {
 		t.Fatalf("canonical keys differ: %q vs %q", a, b)
 	}
@@ -174,7 +174,7 @@ func TestWindowsCaseFoldedOwnershipKeys(t *testing.T) {
 
 	// Save/load round trip: stored form is folded, matches across casing.
 	dir := t.TempDir()
-	ownerPath := filepath.Join(dir, "agent-kit-ownership.json")
+	ownerPath := filepath.Join(dir, "engentic-ownership.json")
 	m.setFileMeta(`C:\Users\X\Rules.md`, ManagedFileMeta{Harness: "claude-code", FileSHA256: "abc"})
 	m.setReleaseMeta(`C:\Users\X\Releases\1.0.0-abc`, ManagedReleaseMeta{Version: "1.0.0"})
 	if err := SaveOwnershipManifest(ownerPath, m); err != nil {
@@ -218,7 +218,7 @@ func TestWindowsNoReplacePublishRefusal(t *testing.T) {
 		t.Fatal(err)
 	}
 	garbageHome := t.TempDir()
-	garbageDir := filepath.Join(garbageHome, ".agents", "agent-kit", "releases", releaseID)
+	garbageDir := filepath.Join(garbageHome, ".agents", "engentic", "releases", releaseID)
 	if err := os.MkdirAll(garbageDir, 0o755); err != nil {
 		t.Fatal(err)
 	}

@@ -13,7 +13,7 @@ descriptive and the protocol outcome as **preliminary: inconclusive**.
 
 | Control | Candidate |
 | :--- | :--- |
-| agent-kit revision | `7a7e8695f729c76e538302b0bb311b023036f7b1` |
+| engentic revision | `7a7e8695f729c76e538302b0bb311b023036f7b1` |
 | OS | Darwin (macOS 27.0.1), arm64 |
 | Python | Python 3.15.2 |
 | Git | git version 2.56.1 |
@@ -37,8 +37,8 @@ Python, and Git versions. It does not record a macOS release or fixture tree.
    Only the first apply counts toward the install metric, matching the baseline.
 3. Run a second, untimed apply with `--link-bin` because the default install
    leaves the launcher link off. From the target checkout, run
-   `"$TMP_HOME/.local/bin/agent-kit" --version` and
-   `"$TMP_HOME/.local/bin/agent-kit" --help` against the generated link.
+   `"$TMP_HOME/.local/bin/engentic" --version` and
+   `"$TMP_HOME/.local/bin/engentic" --help` against the generated link.
 4. Discover with `python3 scripts/init-project.py --root "$TASK_DIR"`.
    The fixture has Python source and tests but no supported project manifest.
    Discovery returned `no-overlay-needed`. The automated driver rendered

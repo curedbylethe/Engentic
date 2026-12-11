@@ -2,7 +2,7 @@
 
 ## Tracker
 
-- Forge: GitHub (`curedbylethe/agent-kit`), CLI `gh`.
+- Forge: GitHub (`curedbylethe/Engentic`), CLI `gh`.
 - Labels: use existing repository labels (`enhancement`, `bug`, `documentation`, `accessibility`); record kind (`chore`, `test`, `refactor`) and priority (`P0`–`P3`) in the issue body where no matching label exists.
 
 ## Verification

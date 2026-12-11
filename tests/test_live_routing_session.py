@@ -179,7 +179,7 @@ class TestRun(unittest.TestCase):
             self.assertTrue(d.is_absolute())
             self.assertEqual(d.name, "F3-multi-wave-handoff-after-r2")
             plan_dir = d / "repo" / live.PLAN_DIR_NAME
-            self.assertEqual(pathlib.Path(fake.exec["env"]["AGENT_KIT_PLAN_DIR"]), plan_dir)
+            self.assertEqual(pathlib.Path(fake.exec["env"]["ENGENTIC_PLAN_DIR"]), plan_dir)
             self.assertEqual(pathlib.Path(fake.exec["env"]["CODEX_HOME"]), d / "home" / ".codex")
             self.assertEqual(pathlib.Path(fake.exec["cwd"]), d / "repo")
             self.assertEqual(fake.exec["cmd"][:4], ["codex", "exec", "--sandbox", "workspace-write"])
@@ -194,7 +194,7 @@ class TestRun(unittest.TestCase):
             self.assertEqual(record["run_id"], f"F3-multi-wave-handoff-after-{f3_version}-r2")
             self.assertEqual(record["config_id"], "routing-after-21")
             self.assertEqual(record["metrics"]["total_tokens"], 10.0)
-            self.assertTrue(any("AGENT_KIT_PLAN_DIR" in n for n in record["notes"]))
+            self.assertTrue(any("ENGENTIC_PLAN_DIR" in n for n in record["notes"]))
             self.assertEqual(result["detail"]["usage"]["input_tokens"], 7)
             self.assertEqual(result["detail"]["expected_route"], "planned")
             self.assertFalse(result["detail"]["pilot"])
@@ -304,7 +304,7 @@ class TestSandboxCheckCli(unittest.TestCase):
     def test_f10_edit_target_resolves_to_a_non_test_python_file(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             repo = pathlib.Path(td)
-            for rel in ("tests/test_a.py", "pkg/defaults.py", ".agent-kit-plans/x.py"):
+            for rel in ("tests/test_a.py", "pkg/defaults.py", ".engentic-plans/x.py"):
                 (repo / rel).parent.mkdir(parents=True, exist_ok=True)
                 (repo / rel).write_text("", encoding="utf-8")
             self.assertEqual(live._edit_target("f10", repo), "pkg/defaults.py")

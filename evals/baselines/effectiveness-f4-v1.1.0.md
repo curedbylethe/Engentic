@@ -34,7 +34,7 @@ Identical to the original experiment except the permission mode.
 | :------ | :---- |
 | Harness | `codex-cli 0.174.0` |
 | Model / effort | `gpt-6.2-sol` / `low` |
-| A | `variant-a-vanilla`: fresh home, no agent-kit install |
+| A | `variant-a-vanilla`: fresh home, no engentic install |
 | B | `variant-b-v0.2.0`: `a75f1b9e9272fe38ac85a895869911d01609cee9` |
 | C | `variant-c-v0.3.0-candidate`: `0720adff9712e49b692636ceadb9b1629d891462` |
 | Repetitions | 3 per condition (9 measured sessions) |

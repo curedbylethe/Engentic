@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$comment": "Declarative reference schema for editors. Enforced at runtime by agent-kit validate.",
+  "$comment": "Declarative reference schema for editors. Enforced at runtime by engentic validate.",
   "title": "Conditional Autonomous Decisions Log",
   "type": "object",
   "required": ["decisions"],

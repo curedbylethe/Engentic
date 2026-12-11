@@ -1,6 +1,6 @@
 # Evaluation Harness (`evals/`)
 
-Local-only evaluation suite for measuring whether changes to `agent-kit` skills, contracts, rules, or deterministic tooling improve engineering outcomes without regressions.
+Local-only evaluation suite for measuring whether changes to `engentic` skills, contracts, rules, or deterministic tooling improve engineering outcomes without regressions.
 
 ## Historical evidence
 
@@ -98,10 +98,10 @@ The fixture includes an agent-visible task, two failing Wave 1 acceptance tests,
 ```sh
 python3 evals/runner.py --materialize F3-multi-wave-handoff "$FIXTURE_REPO"
 git -C "$FIXTURE_REPO" remote add origin https://github.com/example/mini-report.git
-AGENT_KIT_PLAN_DIR="$FIXTURE_REPO/.agent-kit-plans" \
-  agent-kit validate resolve-plan --repo-root "$FIXTURE_REPO" --remote https://github.com/example/mini-report.git --issue '#1'
-agent-kit validate check-plan \
-  "$FIXTURE_REPO/.agent-kit-plans/github.com/example/mini-report/PR-1"
+ENGENTIC_PLAN_DIR="$FIXTURE_REPO/.engentic-plans" \
+  engentic validate resolve-plan --repo-root "$FIXTURE_REPO" --remote https://github.com/example/mini-report.git --issue '#1'
+engentic validate check-plan \
+  "$FIXTURE_REPO/.engentic-plans/github.com/example/mini-report/PR-1"
 ```
 
 The F3 fixture retains its legacy plan layout for historical comparisons.
@@ -180,7 +180,7 @@ All five onboarding metrics are finite numbers, and lower is better for each. Re
 
 | Metric | Unit | Definition |
 | :--- | :--- | :--- |
-| `install_wall_clock_seconds` | seconds | Elapsed real time to install agent-kit skills and contracts into a fresh environment, from install start to successful completion. |
+| `install_wall_clock_seconds` | seconds | Elapsed real time to install engentic skills and contracts into a fresh environment, from install start to successful completion. |
 | `manual_config_steps` | count | Number of manual configuration actions a user or agent must perform after automated install (for example, hand-editing config files or running extra setup commands) before onboarding is complete. |
 | `clarifications_required` | count | Number of clarification questions the agent must ask to complete onboarding unambiguously. |
 | `setup_failures` | count | Number of setup steps that fail and require a retry or manual intervention (for example, a failed command or a missing prerequisite). |

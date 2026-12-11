@@ -27,7 +27,7 @@ func makeSyntheticRepo(t *testing.T) string {
 		{"scripts/validate-workflow.py", "#!/usr/bin/env python3\n"},
 		{"schemas/handoff.json", "{}\n"},
 		{"skills/quick-task/SKILL.md", "---\nname: quick-task\ndescription: Quick task.\n---\n\n# Quick Task\n"},
-		{"bin/agent-kit", "#!/bin/sh\n"},
+		{"bin/engentic", "#!/bin/sh\n"},
 	} {
 		full := filepath.Join(repo, filepath.FromSlash(rel.path))
 		if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
@@ -400,7 +400,7 @@ func TestMidApplyFailureAndCrashBeforeAppliedFlagRollsBackCleanly(t *testing.T) 
 	if data, _ := os.ReadFile(xMD); string(data) != "orig codex\n" {
 		t.Fatalf("codex changed: %q", data)
 	}
-	if pathExistsNoFollow(filepath.Join(home, ".agents", "agent-kit", "releases")) {
+	if pathExistsNoFollow(filepath.Join(home, ".agents", "engentic", "releases")) {
 		t.Fatal("mid-apply rollback must remove newly materialized release store")
 	}
 }
@@ -905,7 +905,7 @@ func TestRollbackForceRejectsNewerSavedOwnershipBackup(t *testing.T) {
 
 	rule := filepath.Join(home, ".codex", "AGENTS.md")
 	ruleBefore, _ := os.ReadFile(rule)
-	if _, err := Rollback(backups, *res.Timestamp, true, false); err == nil || !strings.Contains(err.Error(), "Use a newer agent-kit checkout") {
+	if _, err := Rollback(backups, *res.Timestamp, true, false); err == nil || !strings.Contains(err.Error(), "Use a newer engentic checkout") {
 		t.Fatalf("expected newer manifest refusal on saved ownership backup, got %v", err)
 	}
 	if ruleAfter, _ := os.ReadFile(rule); string(ruleAfter) != string(ruleBefore) {

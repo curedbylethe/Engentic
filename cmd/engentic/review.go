@@ -8,10 +8,10 @@ import (
 	"io"
 	"strings"
 
-	"github.com/curedbylethe/agent-kit/internal/cmux"
+	"github.com/curedbylethe/Engentic/internal/cmux"
 )
 
-const reviewDispatchUsage = "Usage: agent-kit review dispatch [--repo PATH] [--head-sha REF] [--issue REF] [--pr REF] [--branch NAME] [--handoff FILE] [--reviewer-cmd CMD] [--worktree-root DIR] [--target-surface NAME] [--surface-cwd DIR] [--execute] [--cleanup-worktree PATH] [--cleanup-all]"
+const reviewDispatchUsage = "Usage: engentic review dispatch [--repo PATH] [--head-sha REF] [--issue REF] [--pr REF] [--branch NAME] [--handoff FILE] [--reviewer-cmd CMD] [--worktree-root DIR] [--target-surface NAME] [--surface-cwd DIR] [--execute] [--cleanup-worktree PATH] [--cleanup-all]"
 
 type reviewDryRunDoc struct {
 	Mode string `json:"mode"`
@@ -78,7 +78,7 @@ func runReview(args []string, stdout, stderr io.Writer) int {
 	}
 	if err != nil {
 		fmt.Fprintln(stderr, reviewDispatchUsage)
-		fmt.Fprintf(stderr, "agent-kit review dispatch: %v\n", err)
+		fmt.Fprintf(stderr, "engentic review dispatch: %v\n", err)
 		return 2
 	}
 
@@ -120,7 +120,7 @@ func runReview(args []string, stdout, stderr io.Writer) int {
 
 	if *headSHA == "" {
 		fmt.Fprintln(stderr, reviewDispatchUsage)
-		fmt.Fprintln(stderr, "agent-kit review dispatch: --head-sha is required unless --cleanup-worktree or --cleanup-all is specified")
+		fmt.Fprintln(stderr, "engentic review dispatch: --head-sha is required unless --cleanup-worktree or --cleanup-all is specified")
 		return 2
 	}
 	// An explicitly supplied empty path or branch is a refusal, not an

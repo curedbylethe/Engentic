@@ -197,7 +197,7 @@ func TestInstallLatestToklessVerifiesAndInstalls(t *testing.T) {
 		t.Setenv(key, "")
 	}
 	t.Setenv("PATH", emptyBin)
-	t.Setenv("AGENT_KIT_TOKLESS_RELEASE_BASE", "")
+	t.Setenv("ENGENTIC_TOKLESS_RELEASE_BASE", "")
 	if err := InstallLatestTokless(home); err != nil {
 		t.Fatal(err)
 	}
@@ -211,7 +211,7 @@ func TestInstallLatestToklessVerifiesAndInstalls(t *testing.T) {
 		t.Fatalf("installed binary not executable: %v %v", info, err)
 	}
 	record, err := os.ReadFile(filepath.Join(home, ".local", "share", "tokless", "install.json"))
-	if err != nil || !strings.Contains(string(record), `"method":"agent-kit"`) || !strings.Contains(string(record), `"version":"1.0.20"`) {
+	if err != nil || !strings.Contains(string(record), `"method":"engentic"`) || !strings.Contains(string(record), `"version":"1.0.20"`) {
 		t.Fatalf("install record: %v %s", err, record)
 	}
 	// The bootstrapped binary is found without tokless on PATH.
@@ -226,7 +226,7 @@ func TestInstallLatestToklessRejectsBadChecksum(t *testing.T) {
 	previous := ToklessReleaseBase
 	ToklessReleaseBase = base
 	t.Cleanup(func() { ToklessReleaseBase = previous })
-	t.Setenv("AGENT_KIT_TOKLESS_RELEASE_BASE", "")
+	t.Setenv("ENGENTIC_TOKLESS_RELEASE_BASE", "")
 
 	home := t.TempDir()
 	err := InstallLatestTokless(home)
@@ -312,7 +312,7 @@ func TestPrepareToklessPrefersBootstrappedOverOutdatedPath(t *testing.T) {
 }
 
 func TestInstallLatestToklessRejectsRemoteHTTPBase(t *testing.T) {
-	t.Setenv("AGENT_KIT_TOKLESS_RELEASE_BASE", "http://example.com/releases")
+	t.Setenv("ENGENTIC_TOKLESS_RELEASE_BASE", "http://example.com/releases")
 	err := InstallLatestTokless(t.TempDir())
 	if err == nil || !strings.Contains(err.Error(), "https") {
 		t.Fatalf("expected https rejection before any download: %v", err)
@@ -328,7 +328,7 @@ func TestInstallLatestToklessRefusesSymlinkedBin(t *testing.T) {
 	if err := makeDirLink(outside, filepath.Join(home, ".local", "bin")); err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("AGENT_KIT_TOKLESS_RELEASE_BASE", fakeReleaseServer(t, fakeToklessServeBytes(t, "1.0.20", false), false))
+	t.Setenv("ENGENTIC_TOKLESS_RELEASE_BASE", fakeReleaseServer(t, fakeToklessServeBytes(t, "1.0.20", false), false))
 	err := InstallLatestTokless(home)
 	if err == nil || !strings.Contains(err.Error(), "symlink") {
 		t.Fatalf("expected symlinked bin refusal: %v", err)

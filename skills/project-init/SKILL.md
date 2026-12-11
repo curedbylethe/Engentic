@@ -12,13 +12,13 @@ allowed-tools:
 
 # Initialize a project
 
-Use the schema-v1 report from `agent-kit init` as the discovery baseline. Do not
+Use the schema-v1 report from `engentic init` as the discovery baseline. Do not
 run remote commands, access the network, install software, or change global
 configuration.
 
 ## Discover
 
-Run from the target repository root. If `agent-kit` is unavailable, point the
+Run from the target repository root. If `engentic` is unavailable, point the
 user to `docs/GETTING-STARTED.md` and `docs/CLI.md` to install it on `PATH`,
 and stop without installing it or editing `PATH`.
 
@@ -26,8 +26,8 @@ Capture the report in a securely created temporary directory outside the
 repository. Retain its path across tool calls and remove it when finished:
 
 ```sh
-proposal_dir="$(mktemp -d /tmp/agent-kit-init.XXXXXXXXXX)" &&
-  agent-kit init --root . > "$proposal_dir/original.json"
+proposal_dir="$(mktemp -d /tmp/engentic-init.XXXXXXXXXX)" &&
+  engentic init --root . > "$proposal_dir/original.json"
 ```
 
 On command failure, report the error, clean up, and stop. Read the JSON. Require
@@ -64,7 +64,7 @@ proposal. Do not write `.agents/workflow.md` directly. Prepare a new proposal
 using the original report and the authored text:
 
 ```sh
-agent-kit init --root . --prepare "$proposal_dir/original.json" --overlay-file "$proposal_dir/overlay.md" > "$proposal_dir/prepared.json"
+engentic init --root . --prepare "$proposal_dir/original.json" --overlay-file "$proposal_dir/overlay.md" > "$proposal_dir/prepared.json"
 ```
 
 Do not refresh discovery or change the original evidence or identity. If
@@ -85,7 +85,7 @@ approval of the updated proposal.
 Only after approval, run:
 
 ```sh
-agent-kit init --root . --apply "$proposal_dir/prepared.json"
+engentic init --root . --apply "$proposal_dir/prepared.json"
 ```
 
 Report the JSON result. If application is refused, report its `reason` and stop;

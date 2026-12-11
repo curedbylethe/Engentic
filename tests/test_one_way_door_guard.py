@@ -13,7 +13,7 @@ REPO = pathlib.Path(__file__).resolve().parent.parent
 CORPUS = REPO / "internal" / "guard" / "testdata" / "corpus.json"
 SHIM = REPO / "hooks" / "one-way-door-guard.sh"
 PREFIX_BINARIES = [path for path in (
-    "/opt/homebrew/bin/agent-kit", "/usr/local/bin/agent-kit", "/home/linuxbrew/.linuxbrew/bin/agent-kit",
+    "/opt/homebrew/bin/engentic", "/usr/local/bin/engentic", "/home/linuxbrew/.linuxbrew/bin/engentic",
 ) if os.path.exists(path)]
 FORCE_PUSH = json.dumps({"tool_name": "Bash", "tool_input": {"command": "git push --force origin main"}})
 
@@ -153,14 +153,14 @@ class TestOneWayDoorGuard(unittest.TestCase):
 
         # Windows adapters invoke the Go binary directly (no shell shim).
         codex_hook = codex_snippet["hooks"]["PreToolUse"][0]["hooks"][0]
-        self.assertEqual(codex_hook["commandWindows"], "agent-kit.exe hook one-way-door --decision deny")
+        self.assertEqual(codex_hook["commandWindows"], "engentic.exe hook one-way-door --decision deny")
         self.assertEqual(codex_snippet["hooks"]["PreToolUse"][0]["matcher"], "Bash|apply_patch")
 
         claude_windows = json.loads((REPO / "adapters" / "claude-code" / "hook-snippet.windows.json").read_text(encoding="utf-8"))
         claude_win_group = claude_windows["hooks"]["PreToolUse"][0]
         self.assertEqual(claude_win_group["matcher"], "Bash|PowerShell|Write|Edit|MultiEdit")
         claude_win_hook = claude_win_group["hooks"][0]
-        self.assertEqual(claude_win_hook["command"], "agent-kit.exe")
+        self.assertEqual(claude_win_hook["command"], "engentic.exe")
         self.assertEqual(claude_win_hook["args"], ["hook", "one-way-door"])
         self.assertNotIn("shell", claude_win_hook)
         self.assertNotIn("--decision deny", " ".join(claude_win_hook["args"]))
@@ -233,7 +233,7 @@ class TestOneWayDoorGuard(unittest.TestCase):
 
 
 class TestOneWayDoorShim(unittest.TestCase):
-    """The shell hook finds the agent-kit binary and fails safe without it."""
+    """The shell hook finds the engentic binary and fails safe without it."""
 
     def setUp(self) -> None:
         tmp = tempfile.TemporaryDirectory()
@@ -245,14 +245,14 @@ class TestOneWayDoorShim(unittest.TestCase):
             directory.mkdir(parents=True)
 
     def install(self, directory: pathlib.Path, program: str) -> None:
-        # Links to native binaries stand in for a compiled agent-kit, as Homebrew links
+        # Links to native binaries stand in for a compiled engentic, as Homebrew links
         # do; macOS kills copies of platform binaries. Multicall coreutils (Ubuntu) fail
-        # under the agent-kit name, which still serves as `false`. For `echo`, bash runs
+        # under the engentic name, which still serves as `false`. For `echo`, bash runs
         # the `hook` script in the shim's working directory and prints its arguments.
         if program == "echo":
             (self.root / "hook").write_text('echo hook "$@"\n', encoding="utf-8")
             program = "bash"
-        (directory / "agent-kit").symlink_to(shutil.which(program))
+        (directory / "engentic").symlink_to(shutil.which(program))
 
     def run_shim(self, *args: str, payload: str = FORCE_PUSH) -> subprocess.CompletedProcess:
         return subprocess.run(
@@ -262,7 +262,7 @@ class TestOneWayDoorShim(unittest.TestCase):
 
     def require_no_prefix_binary(self) -> None:
         if PREFIX_BINARIES:
-            self.skipTest(f"an agent-kit binary is installed at {PREFIX_BINARIES[0]}")
+            self.skipTest(f"an engentic binary is installed at {PREFIX_BINARIES[0]}")
 
     def test_path_binary_runs_with_hook_arguments(self) -> None:
         self.install(self.path_dir, "echo")
@@ -278,21 +278,21 @@ class TestOneWayDoorShim(unittest.TestCase):
     def test_non_native_candidates_are_skipped_and_fail_safe(self) -> None:
         # Bash runs any non-native executable as a script; an empty one would exit 0 and allow.
         self.require_no_prefix_binary()
-        launcher = self.path_dir / "agent-kit"
+        launcher = self.path_dir / "engentic"
         for content in ("#!/bin/sh\necho launcher\n", "", "exit 0\n"):
             with self.subTest(content=content):
                 launcher.write_text(content, encoding="utf-8")
                 launcher.chmod(0o755)
                 out = json.loads(self.run_shim().stdout)["hookSpecificOutput"]
                 self.assertEqual(out["permissionDecision"], "ask")
-                self.assertIn("needs agent-kit", out["permissionDecisionReason"])
+                self.assertIn("needs engentic", out["permissionDecisionReason"])
 
     def test_failing_binary_fails_safe(self) -> None:
         self.install(self.path_dir, "false")
         for decision in ("ask", "deny"):
             out = json.loads(self.run_shim("--decision", decision).stdout)["hookSpecificOutput"]
             self.assertEqual(out["permissionDecision"], decision)
-            self.assertIn("could not run agent-kit", out["permissionDecisionReason"])
+            self.assertIn("could not run engentic", out["permissionDecisionReason"])
 
     def test_no_binary_fails_safe(self) -> None:
         self.require_no_prefix_binary()
@@ -301,7 +301,7 @@ class TestOneWayDoorShim(unittest.TestCase):
             self.assertEqual(json.loads(result.stdout), {"hookSpecificOutput": {
                 "hookEventName": "PreToolUse",
                 "permissionDecision": decision,
-                "permissionDecisionReason": "One-way-door guard needs agent-kit to inspect commands; interrupting by default.",
+                "permissionDecisionReason": "One-way-door guard needs engentic to inspect commands; interrupting by default.",
             }})
 
     def test_unsupported_decision_denies_before_lookup(self) -> None:

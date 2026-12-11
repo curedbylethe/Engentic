@@ -1,22 +1,22 @@
-# agent-kit
+# Engentic
 
 **AI changes who writes the code, not what constitutes good software engineering.**
 
-Agent-kit gives Claude Code, Codex, and OpenCode a shared, model-agnostic engineering workflow. Practices software engineers have refined over decades still help both people and agents scope changes, record decisions, verify behavior, and review work before merging. The workflow uses your repository’s conventions and verification commands.
+Engentic gives Claude Code, Codex, and OpenCode a shared, model-agnostic engineering workflow. Practices software engineers have refined over decades still help both people and agents scope changes, record decisions, verify behavior, and review work before merging. The workflow uses your repository’s conventions and verification commands.
 
 ## Install
 
 Use Homebrew on macOS or Linux with Git.
 
 ```sh
-brew install curedbylethe/tap/agent-kit
-agent-kit install --apply
-agent-kit doctor
+brew install curedbylethe/tap/engentic
+engentic install --apply
+engentic doctor
 ```
 
-On Windows, download the `agent-kit_<version>_windows_amd64.zip` (or `windows_arm64`) release archive, extract `agent-kit.exe`, and run `agent-kit.exe install --apply` followed by `agent-kit.exe doctor`. No administrator rights or bash are needed for installation. `agent-kit.exe init` supports project discovery and create-only overlay apply. Workflow plan paths and environment audits accept native Windows paths. On Windows, hook adapters invoke `agent-kit.exe hook one-way-door` directly; the shell wrapper itself remains POSIX-only. See [Getting started](docs/GETTING-STARTED.md#install-from-a-prebuilt-release).
+On Windows, download the `engentic_<version>_windows_amd64.zip` (or `windows_arm64`) release archive, extract `engentic.exe`, and run `engentic.exe install --apply` followed by `engentic.exe doctor`. No administrator rights or bash are needed for installation. `engentic.exe init` supports project discovery and create-only overlay apply. Workflow plan paths and environment audits accept native Windows paths. On Windows, hook adapters invoke `engentic.exe hook one-way-door` directly; the shell wrapper itself remains POSIX-only. See [Getting started](docs/GETTING-STARTED.md#install-from-a-prebuilt-release).
 
-The installer previews changes by default. Use `agent-kit install --dry-run` to inspect them before applying. Optional tools: `agent-kit install --with-tools --apply` delegates to Tokless and offers to install the latest verified Tokless binary when no compatible (v1.0.19+) installation is present.
+The installer previews changes by default. Use `engentic install --dry-run` to inspect them before applying. Optional tools: `engentic install --with-tools --apply` delegates to Tokless and offers to install the latest verified Tokless binary when no compatible (v1.0.19+) installation is present.
 
 ## Use
 

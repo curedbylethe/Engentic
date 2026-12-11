@@ -10,11 +10,11 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/curedbylethe/agent-kit/internal/fsx"
+	"github.com/curedbylethe/Engentic/internal/fsx"
 )
 
 // RegistryFilename is the managed worktree registry kept in the git common dir.
-const RegistryFilename = "agent-kit-review-worktrees.json"
+const RegistryFilename = "engentic-review-worktrees.json"
 
 // RegistryEntry is one managed review worktree record. Branch, Issue, and PR
 // serialize as JSON null when absent, never omitted.
@@ -31,7 +31,7 @@ func registryPath(commonDir string) string {
 	return filepath.Join(commonDir, RegistryFilename)
 }
 
-const registryLockFilename = "agent-kit-review-worktrees.lock"
+const registryLockFilename = "engentic-review-worktrees.lock"
 
 // acquireRegistryLock takes the exclusive registry lock in the git common
 // dir; the returned func must be called exactly once to release it.

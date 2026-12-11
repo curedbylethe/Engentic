@@ -11,7 +11,7 @@ from cli_test_support import resolve_binary
 from evals import live_review_session as review
 from evals import score_f4
 
-os.environ.setdefault("AGENT_KIT_BIN", resolve_binary())
+os.environ.setdefault("ENGENTIC_BIN", resolve_binary())
 
 
 class TestLiveReviewSession(unittest.TestCase):

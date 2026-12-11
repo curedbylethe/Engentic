@@ -11,38 +11,38 @@ For issue and pull request workflows, use an authenticated `gh` (GitHub) or
 ## Install with Homebrew
 
 ```sh
-brew install curedbylethe/tap/agent-kit
-agent-kit install --apply
-agent-kit doctor
+brew install curedbylethe/tap/engentic
+engentic install --apply
+engentic doctor
 ```
 
-The formula builds `agent-kit` from the release source tarball. It installs
-no files outside the Homebrew prefix. Run `agent-kit install --apply` yourself
-to install the managed rules and skills, then run `agent-kit doctor` to check
+The formula builds `engentic` from the release source tarball. It installs
+no files outside the Homebrew prefix. Run `engentic install --apply` yourself
+to install the managed rules and skills, then run `engentic doctor` to check
 the installation.
 
-Review the preview (`agent-kit install --dry-run`) before applying. The
+Review the preview (`engentic install --dry-run`) before applying. The
 installer targets Claude Code, Codex, and OpenCode by default. It leaves shell
-startup files and hooks unchanged. `agent-kit install --apply --with-hooks`
+startup files and hooks unchanged. `engentic install --apply --with-hooks`
 reports optional hook snippets; it does not install them automatically. The
 installer reports a `timestamp` in its apply JSON. To restore the previous
-state, use `agent-kit rollback <timestamp>`; timestamps also name directories
+state, use `engentic rollback <timestamp>`; timestamps also name directories
 under `~/.agents/backups/`. Use `--home`, `--backup-root`, and
 `--ownership-file` to select non-default locations. See
 [CLI reference](CLI.md) for details.
 
 ## Install from a prebuilt release
 
-Tagged releases (`v0.4.0` and later) publish `agent-kit_<version>_<os>_<arch>.tar.gz` archives for
-darwin/linux on amd64/arm64 and `agent-kit_<version>_windows_<arch>.zip` archives for Windows on amd64/arm64, plus `checksums.txt` and artifact attestations.
+Tagged releases (`v0.4.0` and later) publish `engentic_<version>_<os>_<arch>.tar.gz` archives for
+darwin/linux on amd64/arm64 and `engentic_<version>_windows_<arch>.zip` archives for Windows on amd64/arm64, plus `checksums.txt` and artifact attestations.
 Replace `<version>` with the release number (for example `0.4.0`):
 
 ```sh
 VERSION="<version>"
 OS="darwin"   # or "linux"
 ARCH="arm64"  # or "amd64"
-gh release download "v$VERSION" --repo curedbylethe/agent-kit \
-  --pattern "agent-kit_${VERSION}_${OS}_${ARCH}.tar.gz" \
+gh release download "v$VERSION" --repo curedbylethe/Engentic \
+  --pattern "engentic_${VERSION}_${OS}_${ARCH}.tar.gz" \
   --pattern "checksums.txt"
 ```
 
@@ -51,7 +51,7 @@ downloaded (`sha256sum` on Linux, `shasum` on macOS), then verify its
 provenance:
 
 ```sh
-ARCHIVE="agent-kit_${VERSION}_${OS}_${ARCH}.tar.gz"
+ARCHIVE="engentic_${VERSION}_${OS}_${ARCH}.tar.gz"
 entry="$(grep "${ARCHIVE}$" checksums.txt)" || {
   echo "checksums.txt has no entry for $ARCHIVE" >&2
   exit 1
@@ -60,36 +60,36 @@ entry="$(grep "${ARCHIVE}$" checksums.txt)" || {
 echo "$entry" | sha256sum -c -
 # macOS:
 echo "$entry" | shasum -a 256 -c -
-gh attestation verify "$ARCHIVE" --repo curedbylethe/agent-kit
+gh attestation verify "$ARCHIVE" --repo curedbylethe/Engentic
 ```
 
 Extract the archive and confirm the version:
 
 ```sh
 tar -xzf "$ARCHIVE"
-./agent-kit --version
+./engentic --version
 ```
 
-Move `agent-kit` onto your `PATH` (for example `$HOME/.local/bin/agent-kit`).
+Move `engentic` onto your `PATH` (for example `$HOME/.local/bin/engentic`).
 Install with the binary itself (no checkout, Python, or Go needed). Preview
 first, then apply and validate:
 
 ```sh
-agent-kit install --dry-run
-agent-kit install --apply
-agent-kit doctor
+engentic install --dry-run
+engentic install --apply
+engentic doctor
 ```
 
 On Windows, download the zip shown above, verify it with
-`Get-FileHash agent-kit_<version>_windows_<arch>.zip -Algorithm SHA256`
+`Get-FileHash engentic_<version>_windows_<arch>.zip -Algorithm SHA256`
 against `checksums.txt`, verify the attestation with
 `gh attestation verify`, then expand and run it:
 
 ```powershell
-Expand-Archive agent-kit_<version>_windows_amd64.zip -DestinationPath agent-kit-bin
-.\agent-kit-bin\agent-kit.exe install --dry-run
-.\agent-kit-bin\agent-kit.exe install --apply
-.\agent-kit-bin\agent-kit.exe doctor
+Expand-Archive engentic_<version>_windows_amd64.zip -DestinationPath engentic-bin
+.\engentic-bin\engentic.exe install --dry-run
+.\engentic-bin\engentic.exe install --apply
+.\engentic-bin\engentic.exe doctor
 ```
 
 Windows prerequisites: a current Windows with an NTFS user profile. No
@@ -106,10 +106,10 @@ temporary Go binary and forwards installer flags:
 ./install.sh --doctor
 ```
 
-To install the `agent-kit` CLI onto your Go bin directory from source, run:
+To install the `engentic` CLI onto your Go bin directory from source, run:
 
 ```sh
-go install ./cmd/agent-kit
+go install ./cmd/engentic
 ```
 
 macOS quarantine note: files downloaded through a browser or received by Mail
@@ -124,10 +124,10 @@ downloading with `gh` or `curl`, which do not attach the quarantine attribute.
 | **Claude Code** | Implemented (`~/.claude/CLAUDE.md`, `~/.claude/skills/`, `PreToolUse` hook snippet) | Verified (installer, rollback, static audit, hook tests) | Installer/doctor and direct `one-way-door-guard.sh` ask contract verified on `v0.4.0`; live isolated-HOME turn blocked by host OAuth scoping | Guardrail hooks are opt-in via `--with-hooks`. |
 | **Codex** | Implemented (`~/.codex/AGENTS.md`, `~/.agents/skills/`, `PreToolUse` `--decision deny` snippet) | Verified (installer, rollback, static audit, hook tests) | `v0.4.0` isolated-HOME `current` symlink skill discovery and `AGENTS.md` loading verified; fresh non-interactive `PreToolUse` firing unverified (see [v0.4.0 verification](RELEASE-VERIFICATION.md#v040-release)) | Codex `PreToolUse` requires `--decision deny` ([security model](SECURITY-MODEL.md)). |
 | **OpenCode** | Implemented (`~/.config/opencode/AGENTS.md`, `~/.config/opencode/skills/`, TypeScript guard plugin) | Verified (installer, rollback, JSONC audit tests) | `v0.4.0` isolated-HOME (`--standalone`) `current` symlink skill discovery and `one-way-door-guard.ts` block verified | Does not load Claude/Codex `hooks.json`; uses TS plugin hook. |
-| **`cmux` orchestration** | Implemented (opt-in detached worktree review dispatch via `agent-kit review dispatch`) | Verified (mocked `cmux` CLI + real temp git worktree tests) | No live `cmux` session run | Requires `cmux` CLI when invoked; not required for core workflows. |
+| **`cmux` orchestration** | Implemented (opt-in detached worktree review dispatch via `engentic review dispatch`) | Verified (mocked `cmux` CLI + real temp git worktree tests) | No live `cmux` session run | Requires `cmux` CLI when invoked; not required for core workflows. |
 | **Antigravity** | **Planned (not yet implemented)** | Not applicable | Not applicable | Native Antigravity discovery is deferred. |
 
-On Windows, merge the Windows hook snippet variants instead of the POSIX ones: Claude Code uses the exec-form snippet (`hook-snippet.windows.json`) and Codex uses the snippet's `commandWindows` entry. Both invoke `agent-kit.exe hook one-way-door` directly, so `agent-kit.exe` must be on `PATH`. The POSIX shell wrapper (`hooks/one-way-door-guard.sh`) still requires bash and does not run on Windows. Installation, rollback, and uninstall work without bash.
+On Windows, merge the Windows hook snippet variants instead of the POSIX ones: Claude Code uses the exec-form snippet (`hook-snippet.windows.json`) and Codex uses the snippet's `commandWindows` entry. Both invoke `engentic.exe hook one-way-door` directly, so `engentic.exe` must be on `PATH`. The POSIX shell wrapper (`hooks/one-way-door-guard.sh`) still requires bash and does not run on Windows. Installation, rollback, and uninstall work without bash.
 
 ## Add the optional toolchain
 
@@ -136,24 +136,24 @@ With a build that includes `--with-tools`, preview and apply the toolchain for o
 Use OpenCode v2 for the optional toolchain. OpenCode v1 can still use the core install.
 
 ```sh
-agent-kit install --with-tools --only codex
-agent-kit install --with-tools --only codex --apply
-agent-kit doctor --only codex
+engentic install --with-tools --only codex
+engentic install --with-tools --only codex --apply
+engentic doctor --only codex
 ```
 
-Tokless installs and configures RTK, ProjectMem, Context-Mode, and CodeGraph before agent-kit applies its core files. If either step fails, provider changes can remain. Use Tokless to remove provider-managed wiring. [Required flags, phase results, and doctor checks](CLI.md#optional-toolchain)
+Tokless installs and configures RTK, ProjectMem, Context-Mode, and CodeGraph before engentic applies its core files. If either step fails, provider changes can remain. Use Tokless to remove provider-managed wiring. [Required flags, phase results, and doctor checks](CLI.md#optional-toolchain)
 
 ### Optional integrations
 
 | Tool / Integration | Purpose | Required? | Detection | Fallback When Unavailable |
 | :--- | :--- | :--- | :--- | :--- |
-| **CodeGraph** (`codegraph_explore`, `codegraph`) | Call-graph queries and [offline repository maps](#export-a-repository-map) (`agent-kit repo-map` in the Go CLI). | No | Map export checks `.codegraph/codegraph.db`, `codegraph`, and `sqlite3` on `PATH`. | Standard file search and read tools. Map export reports missing prerequisites. |
+| **CodeGraph** (`codegraph_explore`, `codegraph`) | Call-graph queries and [offline repository maps](#export-a-repository-map) (`engentic repo-map` in the Go CLI). | No | Map export checks `.codegraph/codegraph.db`, `codegraph`, and `sqlite3` on `PATH`. | Standard file search and read tools. Map export reports missing prerequisites. |
 | **Context Mode** (`ctx_*`) | Sandbox execution and indexing for large logs or multi-source analysis. | No | MCP tool presence in harness. | Standard host read/search commands. |
 | **Project Memory** (`projectmem`) | Cross-session issue, attempt, fix, and decision log. | No | MCP tool presence in harness. | Plan directory artifacts (`DECISIONS.md`, `HANDOFF.md`) and git history. |
 | **Ponytail** (`ponytail-review`) | On-demand simplicity/bloat review discipline. | No | Skill/plugin presence in harness. | Built-in `review-plan` and `rules/core.md` simplicity principles. |
 | **RTK** (`rtk`) | Reduces shell command output. | No | Static hook or plugin check after `--with-tools`. | Ordinary shell output. |
 | **Tokless** (`tokless`) | Provider for `install --with-tools` and optional CodeGraph indexing helper (`tokless index`). | No | CLI presence on `PATH`. | Skip indexing or run `codegraph init` manually. |
-| **Watch Out Kitty** (`wok`) | Read-only host process and stale dev-service telemetry (`agent-kit audit env`). | No | `wok` CLI lookup on `PATH`. | `agent-kit audit env` reports `wok` unavailable and still runs git worktree and lock checks. |
+| **Watch Out Kitty** (`wok`) | Read-only host process and stale dev-service telemetry (`engentic audit env`). | No | `wok` CLI lookup on `PATH`. | `engentic audit env` reports `wok` unavailable and still runs git worktree and lock checks. |
 | **Aporia** (`curedbylethe/Aporia`) | Opt-in upstream design system pinned by commit SHA ([Aporia bridge](../contracts/APORIA-BRIDGE.md)). | No | Explicit `Design: Aporia` in `.agents/workflow.md` or an explicit user request. | Neutral styling and standard project design rules; Aporia is never applied unless opted in. |
 
 ## Export a repository map
@@ -161,7 +161,7 @@ Tokless installs and configures RTK, ProjectMem, Context-Mode, and CodeGraph bef
 The Go CLI uses an existing CodeGraph index to generate a self-contained HTML report. Install CodeGraph and a `sqlite3` CLI with `-json` support, then run this from an indexed checkout:
 
 ```sh
-agent-kit repo-map
+engentic repo-map
 ```
 
 If the index is missing, run `codegraph init` in the target checkout first. Pass a checkout path to map another repository. The command opens the index read-only and prints the path to a private temporary report.
@@ -169,7 +169,7 @@ If the index is missing, run `codegraph init` in the target checkout first. Pass
 Some macOS system SQLite builds cannot open a read-only WAL index after CodeGraph closes it. If SQLite reports `unable to open database file` for an accessible WAL index, put a SQLite build with read-only WAL support, such as Homebrew's `sqlite`, first on `PATH`.
 
 ```sh
-agent-kit repo-map /path/to/checkout -o /path/to/map.html --theme neutral
+engentic repo-map /path/to/checkout -o /path/to/map.html --theme neutral
 ```
 
 An explicit output path requires `--force` to replace an existing file. The report has mode `0600`. The default theme is `auto`, which uses the Aporia palette when the checkout's `.agents/workflow.md` declares `Design: Aporia`. Use `--theme aporia` or `--theme neutral` to select a palette directly.
@@ -181,8 +181,8 @@ a private directory outside the repository and save the read-only discovery
 proposal there. If either command fails, stop and clean up any directory created.
 
 ```sh
-proposal_dir="$(mktemp -d /tmp/agent-kit-init.XXXXXXXXXX)" &&
-  agent-kit init --root . > "$proposal_dir/original.json" &&
+proposal_dir="$(mktemp -d /tmp/engentic-init.XXXXXXXXXX)" &&
+  engentic init --root . > "$proposal_dir/original.json" &&
   cat "$proposal_dir/original.json"
 ```
 
@@ -194,7 +194,7 @@ If you want to add confirmed policy, write the intended UTF-8 overlay text to
 `"$proposal_dir/overlay.md"`, then prepare a new proposal from the original evidence.
 
 ```sh
-agent-kit init --root . --prepare "$proposal_dir/original.json" \
+engentic init --root . --prepare "$proposal_dir/original.json" \
   --overlay-file "$proposal_dir/overlay.md" > "$proposal_dir/prepared.json" &&
   cat "$proposal_dir/prepared.json"
 ```
@@ -203,11 +203,11 @@ Review the final `overlay.text`, `overlay.sha256`, and `proposal_digest`. After
 you approve those exact bytes and digests, apply the reviewed proposal:
 
 ```sh
-agent-kit init --root . --apply "$proposal_dir/prepared.json"
+engentic init --root . --apply "$proposal_dir/prepared.json"
 ```
 
 To apply an unchanged discovery proposal instead, review its text and digests,
-then run `agent-kit init --root . --apply "$proposal_dir/original.json"`. Apply creates
+then run `engentic init --root . --apply "$proposal_dir/original.json"`. Apply creates
 `.agents/workflow.md` only if it does not already exist. A refusal reports a
 `reason`; inspect it before proceeding. The full contract is in
 [project discovery](CLI.md#project-discovery-and-overlay-initialization-init).
@@ -284,7 +284,7 @@ and [optional integration fallbacks](#optional-integrations).
 flowchart LR
     I["1. Issue Intake<br/>/file-issue"] --> P["2. Planning<br/>/plan-from-issue"]
     F["Read-only research<br/>/research-feature"] -.-> P
-    P --> V1["Deterministic Check<br/>agent-kit validate check-plan"]
+    P --> V1["Deterministic Check<br/>engentic validate check-plan"]
     V1 --> IM["3. Implementation<br/>/implement-from-plan"]
     IM --> R["4. Independent Review<br/>/review-plan"]
     R --> A["5. Remediation<br/>/address-review"]

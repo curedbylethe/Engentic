@@ -20,7 +20,7 @@ allowed-tools:
 # Engineer
 
 Stateless orchestrator. `WORKFLOW.md`, `PLAN-FORMAT.md`, and
-`SOURCE-RESEARCH.md` in `agent-kit/contracts/` are authoritative for
+`SOURCE-RESEARCH.md` in `engentic/contracts/` are authoritative for
 orientation, plan resolution, hard stops, and outward actions. This skill only
 sequences existing skills.
 

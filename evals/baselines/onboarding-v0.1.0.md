@@ -85,7 +85,7 @@ Required manual configuration observed: `0` per run. Optional integrations: `3` 
 
 Prerequisite checks (already satisfied, not counted as manual actions):
 
-1. Harness CLI on `PATH`. Already true for all three harnesses; no action was taken, so it does not add to `manual_config_steps`. The installer only symlinks skills and shared assets under `<home>/.agents/agent-kit/`; it does not change `PATH`.
+1. Harness CLI on `PATH`. Already true for all three harnesses; no action was taken, so it does not add to `manual_config_steps`. The installer only symlinks skills and shared assets under `<home>/.agents/engentic/`; it does not change `PATH`.
 
 Optional integrations, counted separately and excluded from `manual_config_steps`:
 

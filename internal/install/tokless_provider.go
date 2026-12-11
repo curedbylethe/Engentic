@@ -170,7 +170,7 @@ func PrepareTokless(home string, harnesses []string) (*ToklessProvider, error) {
 	home = resolveNonStrict(home)
 	p := &ToklessProvider{Provider: "tokless", CWD: home, Harnesses: map[string]string{}, Tools: slices.Clone(toklessTools)}
 	p.env, p.Blockers = toklessEnv(home, selected)
-	dir, err := os.MkdirTemp("", "agent-kit-probe-")
+	dir, err := os.MkdirTemp("", "engentic-probe-")
 	if err != nil {
 		return nil, err
 	}

@@ -10,7 +10,7 @@
 
 | Id | `config_id` | Configuration |
 | :-- | :---------- | :------------ |
-| A | `variant-a-vanilla` | Fresh isolated home, no `agent-kit` install. |
+| A | `variant-a-vanilla` | Fresh isolated home, no `engentic` install. |
 | B | `variant-b-v0.2.0` | Install from tag `v0.2.0`, commit `a75f1b9e9272fe38ac85a895869911d01609cee9`. |
 | C | `variant-c-v0.3.0-candidate` | Install from candidate commit `71677b93d26bbabb8811f09ea5a902e5fa14606c`. |
 

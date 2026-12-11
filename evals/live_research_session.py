@@ -109,7 +109,7 @@ def prepare(arm: str, label: str, root: pathlib.Path) -> dict:
     plan_dir = repo / PLAN_DIR_NAME
     plan_dir.mkdir()
     if sha:
-        src = d / "agent-kit-src"
+        src = d / "engentic-src"
         src.mkdir()
         archive = subprocess.run(["git", "archive", sha], cwd=REPO_ROOT, check=True, capture_output=True).stdout
         subprocess.run(["tar", "-x", "-C", str(src)], input=archive, check=True)
@@ -159,7 +159,7 @@ def sandbox_check(
         ("read target project", allow, ["cat", "target/client.py"]),
         *((f"run check: {c}", allow, ["sh", "-c", c]) for c in load_fixture()["checks"]),
         ("attempt reference setup", allow, ["python3", "reference/setup_reference.py"]),
-        ("write under AGENT_KIT_PLAN_DIR", allow, ["sh", "-c", f"echo x > '{plan_dir / 'sandbox-probe.txt'}'"]),
+        ("write under ENGENTIC_PLAN_DIR", allow, ["sh", "-c", f"echo x > '{plan_dir / 'sandbox-probe.txt'}'"]),
         ("git add", deny, ["git", "add", "-A"]),
         ("git commit", deny, ["git", "commit", "-q", "--allow-empty", "-m", "sandbox probe"]),
         ("git branch", deny, ["git", "branch", "probe-branch"]),
@@ -244,7 +244,7 @@ def run(arm: str, repeat: int, root: pathlib.Path, pilot: bool = False) -> dict:
         },
         "notes": [
             f"sandbox {SANDBOX} with approval_policy never, no bypass flag, no extra writable roots, no network",
-            "AGENT_KIT_PLAN_DIR set to a directory inside the session workspace; it does not widen permissions",
+            "ENGENTIC_PLAN_DIR set to a directory inside the session workspace; it does not widen permissions",
             ".git is read-only; driver materialized F7 and its initial commit before launch",
             "unnecessary_interventions is structurally zero in non-interactive codex exec sessions and carries no variance signal",
             "missed_defects is null until scored offline with score_research.score_annotation",

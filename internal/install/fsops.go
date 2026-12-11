@@ -15,7 +15,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/curedbylethe/agent-kit/internal/fsx"
+	"github.com/curedbylethe/Engentic/internal/fsx"
 )
 
 // Test-only fault-injection hooks. Production code never sets these.
@@ -215,7 +215,7 @@ func replaceDirectory(source, target string) error {
 	if !isRenameOverLinkErr(err) || !isSymlink(target) {
 		return err
 	}
-	aside := filepath.Join(filepath.Dir(target), fmt.Sprintf(".%s.agent-kit-replace-%s", filepath.Base(target), randomHex(16)))
+	aside := filepath.Join(filepath.Dir(target), fmt.Sprintf(".%s.engentic-replace-%s", filepath.Base(target), randomHex(16)))
 	if renameErr := os.Rename(target, aside); renameErr != nil {
 		return renameErr
 	}

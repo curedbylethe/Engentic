@@ -145,7 +145,7 @@ func TestExecuteDispatchBlockedByRegistryLock(t *testing.T) {
 	cmuxCleanupManaged(t, repo)
 	writeFakeCmux(t, 0, "ok", "")
 	common := resolveAgainst(repo, cmuxExecTestGit(t, repo, "rev-parse", "--git-common-dir"))
-	lockFile, err := os.OpenFile(filepath.Join(common, "agent-kit-review-worktrees.lock"), os.O_CREATE|os.O_RDWR, 0600)
+	lockFile, err := os.OpenFile(filepath.Join(common, "engentic-review-worktrees.lock"), os.O_CREATE|os.O_RDWR, 0600)
 	if err != nil {
 		t.Fatal(err)
 	}

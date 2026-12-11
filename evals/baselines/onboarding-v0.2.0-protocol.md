@@ -13,7 +13,7 @@ Reference observations:
 
 | Condition | `config_id` | Description |
 | :--- | :--- | :--- |
-| A | `variant-a-vanilla` | Native agent without `agent-kit` skills. No installer or initializer steps. |
+| A | `variant-a-vanilla` | Native agent without `engentic` skills. No installer or initializer steps. |
 | B | `variant-v0.1.0` | `v0.1.0` install-only experience. Data comes from the measured record named above; do not re-measure it. |
 | C | `variant-v0.2.0` | `v0.2.0` command-line launcher plus project initializer. |
 
@@ -29,7 +29,7 @@ Run two separate pairings:
   `harness_version: n/a`. Compare the four install metrics only:
   `install_wall_clock_seconds`, `manual_config_steps`,
   `clarifications_required`, and `setup_failures`.
-- **Live comparison.** A against C. A performs no agent-kit install, so only
+- **Live comparison.** A against C. A performs no engentic install, so only
   `time_to_first_task_seconds` applies; mark the four install metrics not
   applicable and exclude them from this pairing. B is an unmatchable reference
   for live metrics: report it as a limitation, never as a baseline group. No
@@ -49,7 +49,7 @@ Capture these fields for every run record. The matched-control rule is defined i
 | `reasoning_effort` | Run-record field | Identical effort setting across compared groups; `none` only in deterministic install records. |
 | OS | Host identity (for example, Darwin/macOS `arm64`) | Identical across compared groups. |
 | Python version | `python3 --version` | Identical across compared groups. |
-| Target repository tree hash | `git rev-parse HEAD^{tree}` in the target project checkout | Identical across compared groups. Materializing the fixed-task fixture creates a fresh commit with a new timestamp, so commit hashes differ while the tree hash stays stable. The agent-kit revision is not a control; select it through `config_id`. |
+| Target repository tree hash | `git rev-parse HEAD^{tree}` in the target project checkout | Identical across compared groups. Materializing the fixed-task fixture creates a fresh commit with a new timestamp, so commit hashes differ while the tree hash stays stable. The engentic revision is not a control; select it through `config_id`. |
 | `fixture_version` | Run-record field | Identical across compared groups. |
 
 The runner groups by `fixture_id`, `fixture_version`, `harness`,
@@ -92,9 +92,9 @@ with one harness and expand later, but report which harness was covered.
 1. Dry-run: `./install.sh --home <tmp>/home --dry-run`
 2. Apply: `./install.sh --home <tmp>/home --apply --only <harness>`
 3. Doctor: `./install.sh --home <tmp>/home --doctor --only <harness>`
-4. Run `./bin/agent-kit --version` and `./bin/agent-kit --help` from the
-   agent-kit checkout.
-5. Run `./bin/agent-kit init --root <project-dir>` on the populated task fixture.
+4. Run `./bin/engentic --version` and `./bin/engentic --help` from the
+   engentic checkout.
+5. Run `./bin/engentic init --root <project-dir>` on the populated task fixture.
    Follow the [project-init workflow](../../skills/project-init/SKILL.md) to
    prepare, approve, and apply an overlay that records the fixture's gate.
    Record how the gate was sourced.
@@ -104,7 +104,7 @@ with one harness and expand later, but report which harness was covered.
    passes. Record `time_to_first_task_seconds` only after all three checks.
 
 Steps 1–3 use the installer flags already exercised in the reference record. Condition A
-performs no agent-kit install: skip steps 1–5 and start at step 6 in a native
+performs no engentic install: skip steps 1–5 and start at step 6 in a native
 harness environment, marking the four install metrics not applicable.
 
 Condition B is not re-run: use the existing measured record. Conditions A and C
