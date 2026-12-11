@@ -4,6 +4,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"strings"
 	"text/tabwriter"
 )
 
@@ -22,8 +23,12 @@ func cleanCell(s string) string {
 }
 
 // printFlagDefaults renders flags with a double-dash prefix for CLI parity.
+// Every row writes all three cells, because tabwriter aligns a column only
+// across consecutive rows that have it; padding left by an empty last cell
+// is trimmed afterwards.
 func printFlagDefaults(w io.Writer, fs *flag.FlagSet) {
-	tw := tabwriter.NewWriter(w, 0, 8, 2, ' ', 0)
+	var out strings.Builder
+	tw := tabwriter.NewWriter(&out, 0, 8, 2, ' ', 0)
 	fmt.Fprintln(tw, "  FLAG\tUSAGE\tDEFAULT")
 	fs.VisitAll(func(f *flag.Flag) {
 		name, usage := flag.UnquoteUsage(f)
@@ -39,11 +44,12 @@ func printFlagDefaults(w io.Writer, fs *flag.FlagSet) {
 				def = fmt.Sprintf("(default %s)", f.DefValue)
 			}
 		}
-		if def == "" {
-			fmt.Fprintf(tw, "%s\t%s\n", cleanCell(flagCell), cleanCell(usage))
-		} else {
-			fmt.Fprintf(tw, "%s\t%s\t%s\n", cleanCell(flagCell), cleanCell(usage), cleanCell(def))
-		}
+		fmt.Fprintf(tw, "%s\t%s\t%s\n", cleanCell(flagCell), cleanCell(usage), cleanCell(def))
 	})
-	_ = tw.Flush()
+	_ = tw.Flush() // strings.Builder writes cannot fail
+	for _, line := range strings.SplitAfter(out.String(), "\n") {
+		if line != "" {
+			fmt.Fprintln(w, strings.TrimRight(line, " \n"))
+		}
+	}
 }
