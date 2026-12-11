@@ -1001,19 +1001,60 @@ func installFlagSuffix(opts ApplyOptions, ownPath string) string {
 	var b strings.Builder
 	if home := filepath.Clean(opts.Home); home != "" && home != "." {
 		if userHome, err := os.UserHomeDir(); err != nil || filepath.Clean(userHome) != home {
-			b.WriteString(" --home " + shellQuoteForError(home))
+			b.WriteString(flagArg("home", home))
 		}
 	}
 	for _, only := range opts.Only {
-		b.WriteString(" --only " + shellQuoteForError(only))
+		b.WriteString(flagArg("only", only))
 	}
 	if ownPath != "" && ownPath != DefaultOwnershipPath(opts.Home) {
-		b.WriteString(" --ownership-file " + shellQuoteForError(ownPath))
+		b.WriteString(flagArg("ownership-file", ownPath))
 	}
 	return b.String()
 }
 
+// flagArg renders one reproduced flag. A dash-leading value must use the
+// attached --name=value form: the CLI parser rejects a following token
+// starting with '-' as a missing value (e.g. `--home -foo`), even though
+// the original `--home=-foo` invocation was accepted.
+func flagArg(name, value string) string {
+	if strings.HasPrefix(value, "-") {
+		return " --" + name + "=" + shellQuoteForError(value)
+	}
+	return " --" + name + " " + shellQuoteForError(value)
+}
+
 func shellQuoteForError(s string) string {
+	return quoteShellValue(s, usePowerShellQuoting(runtime.GOOS, os.Getenv("MSYSTEM"), os.Getenv("SHELL")))
+}
+
+// usePowerShellQuoting reports whether apostrophes must be escaped the
+// PowerShell way. No single escaping serves both PowerShell and POSIX
+// shells (verified: POSIX '\” is a PowerShell ParserError, and '"'"'
+// splits into three argv tokens for PowerShell native-command calls), so
+// Windows defaults to PowerShell unless the environment shows a POSIX
+// shell (Git Bash/MSYS sets MSYSTEM and SHELL).
+func usePowerShellQuoting(goos, msystem, shell string) bool {
+	if goos != "windows" || msystem != "" {
+		return false
+	}
+	shell = strings.ToLower(strings.ReplaceAll(shell, "\\", "/"))
+	if fields := strings.Fields(shell); len(fields) > 0 {
+		shell = fields[0]
+	} else {
+		shell = ""
+	}
+	if i := strings.LastIndex(shell, "/"); i >= 0 {
+		shell = shell[i+1:]
+	}
+	switch strings.TrimSuffix(shell, ".exe") {
+	case "bash", "zsh", "fish", "sh":
+		return false
+	}
+	return true
+}
+
+func quoteShellValue(s string, powershell bool) string {
 	if s == "" {
 		return "''"
 	}
@@ -1028,11 +1069,12 @@ func shellQuoteForError(s string) string {
 	if !needsQuote {
 		return s
 	}
-	// Single quotes disable expansion. Escape embedded apostrophes as
-	// '"'"' (close, a double-quoted apostrophe, reopen) instead of the
-	// POSIX '\'' form, because backslash is literal in PowerShell, so
-	// the result also parses when pasted there.
-	return "'" + strings.ReplaceAll(s, "'", `'"'"'`) + "'"
+	// Single quotes disable expansion. PowerShell escapes an apostrophe
+	// by doubling it; POSIX shells close, escape, and reopen ('\'').
+	if powershell {
+		return "'" + strings.ReplaceAll(s, "'", "''") + "'"
+	}
+	return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'"
 }
 
 func ApplyInstall(opts ApplyOptions) (*ApplyResult, error) {

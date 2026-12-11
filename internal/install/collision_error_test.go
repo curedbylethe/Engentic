@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -137,7 +138,7 @@ func TestCollisionErrorQuotesFlagValues(t *testing.T) {
 	msg := collisionError(blocked,
 		ApplyOptions{PlanOptions: PlanOptions{Home: home}},
 		own).Error()
-	quotedOwn := "'" + strings.ReplaceAll(own, "'", `'"'"'`) + "'"
+	quotedOwn := shellQuoteForError(own)
 	for _, want := range []string{"--home '" + home + "'", "--ownership-file " + quotedOwn} {
 		if !strings.Contains(msg, want) {
 			t.Fatalf("collision error missing quoted %q:\n%s", want, msg)
@@ -155,25 +156,71 @@ func TestCollisionErrorQuotesEmptyOnlyValue(t *testing.T) {
 }
 
 func TestShellQuoteForError(t *testing.T) {
-	for _, tc := range []struct{ in, want string }{
-		{"", "''"},
-		{"plain", "plain"},
-		{"/h/a=b", "/h/a=b"},
-		{"/h/a%b^c", "/h/a%b^c"},
-		{"=cmd", "'=cmd'"},
-		{"%1", "'%1'"},
-		{"^neg", "'^neg'"},
-		{"a'b", `'a'"'"'b'`},
-		{"a''b", `'a'"'"''"'"'b'`},
-		{"a $b`c", "'a $b`c'"},
-		{"a\\b", "'a\\b'"},
-		{"a\nb", "'a\nb'"},
-		{"a\xffb c", "'a\xffb c'"},
-		{"~u", "'~u'"},
-		{"a\tb", "'a\tb'"},
+	// posix/ps differ only for embedded apostrophes: POSIX uses '\'',
+	// PowerShell doubles the apostrophe. No single form serves both.
+	for _, tc := range []struct{ in, posix, ps string }{
+		{"", "''", "''"},
+		{"plain", "plain", "plain"},
+		{"/h/a=b", "/h/a=b", "/h/a=b"},
+		{"/h/a%b^c", "/h/a%b^c", "/h/a%b^c"},
+		{"=cmd", "'=cmd'", "'=cmd'"},
+		{"%1", "'%1'", "'%1'"},
+		{"^neg", "'^neg'", "'^neg'"},
+		{"a'b", `'a'\''b'`, `'a''b'`},
+		{"a''b", `'a'\'''\''b'`, `'a''''b'`},
+		{"a $b`c", "'a $b`c'", "'a $b`c'"},
+		{"a\\b", "'a\\b'", "'a\\b'"},
+		{"a\nb", "'a\nb'", "'a\nb'"},
+		{"a\xffb c", "'a\xffb c'", "'a\xffb c'"},
+		{"~u", "'~u'", "'~u'"},
+		{"a\tb", "'a\tb'", "'a\tb'"},
 	} {
-		if got := shellQuoteForError(tc.in); got != tc.want {
-			t.Errorf("shellQuoteForError(%q) = %q, want %q", tc.in, got, tc.want)
+		if got := quoteShellValue(tc.in, false); got != tc.posix {
+			t.Errorf("POSIX quote(%q) = %q, want %q", tc.in, got, tc.posix)
+		}
+		if got := quoteShellValue(tc.in, true); got != tc.ps {
+			t.Errorf("PowerShell quote(%q) = %q, want %q", tc.in, got, tc.ps)
+		}
+	}
+	// Host wiring: shellQuoteForError picks the style from GOOS/env.
+	wantHost := quoteShellValue("a'b", usePowerShellQuoting(runtime.GOOS, os.Getenv("MSYSTEM"), os.Getenv("SHELL")))
+	if got := shellQuoteForError("a'b"); got != wantHost {
+		t.Errorf("shellQuoteForError host wiring = %q, want %q", got, wantHost)
+	}
+}
+
+func TestUsePowerShellQuoting(t *testing.T) {
+	for _, tc := range []struct {
+		goos, msystem, shell string
+		want                 bool
+	}{
+		{"darwin", "", "/bin/zsh", false},
+		{"linux", "", "/bin/bash", false},
+		{"windows", "", "", true},
+		{"windows", "", "C:\\Program Files\\PowerShell\\7\\pwsh.exe", true},
+		{"windows", "MINGW64", "/usr/bin/bash", false},
+		{"windows", "", "/usr/bin/bash", false},
+		{"windows", "", "/bin/sh", false},
+	} {
+		if got := usePowerShellQuoting(tc.goos, tc.msystem, tc.shell); got != tc.want {
+			t.Errorf("usePowerShellQuoting(%q, %q, %q) = %v, want %v", tc.goos, tc.msystem, tc.shell, got, tc.want)
+		}
+	}
+}
+
+func TestCollisionErrorDashLeadingFlagValues(t *testing.T) {
+	blocked := []Collision{{Path: "/h/.claude/skills/x", Reason: "existing non-owned file or directory at target path"}}
+	msg := collisionError(blocked,
+		ApplyOptions{PlanOptions: PlanOptions{Home: "-foo", Only: []string{"-x"}}},
+		"-own.json").Error()
+	for _, want := range []string{"--home=-foo", "--only=-x", "--ownership-file=-own.json"} {
+		if !strings.Contains(msg, want) {
+			t.Fatalf("dash-leading flag value not reproduced attached as %q:\n%s", want, msg)
+		}
+	}
+	for _, bad := range []string{"--home -foo", "--only -x", "--ownership-file -own.json"} {
+		if strings.Contains(msg, bad) {
+			t.Fatalf("dash-leading flag value reproduced in rejected space form %q:\n%s", bad, msg)
 		}
 	}
 }
