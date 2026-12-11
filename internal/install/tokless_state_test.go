@@ -4,8 +4,37 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 )
+
+func TestToklessExpectationKeepsSelectedToolsPerHarness(t *testing.T) {
+	home := t.TempDir()
+	path := filepath.Join(home, "ownership.json")
+	for _, selection := range []struct{ harness, agent, tool string }{
+		{"codex", "codex", "rtk"},
+		{"claude-code", "claude", "codegraph"},
+		{"codex", "codex", "projectmem"},
+	} {
+		err := RecordToklessExpectation(path, map[string]string{selection.harness: selection.agent}, []string{selection.tool}, "1.0", "applied", "applied")
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	manifest, err := LoadOwnershipManifest(path, "", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	report := inspectTokless(home, manifest.Tokless, []string{"claude-code", "codex"})
+	var checks []string
+	for _, check := range report.Checks {
+		checks = append(checks, check.Harness+":"+check.Tool)
+	}
+	want := []string{"claude-code:codegraph", "codex:rtk", "codex:projectmem"}
+	if !slices.Equal(checks, want) {
+		t.Fatalf("tool checks: got %v, want %v", checks, want)
+	}
+}
 
 func TestToklessExpectationScopedUpdatesAndUninstall(t *testing.T) {
 	home := t.TempDir()

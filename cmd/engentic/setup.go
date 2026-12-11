@@ -1,0 +1,130 @@
+package main
+
+import (
+	"bufio"
+	"fmt"
+	"io"
+	"slices"
+	"strconv"
+	"strings"
+
+	"github.com/curedbylethe/Engentic/internal/install"
+)
+
+func runSetup(home string, input *bufio.Reader, out, stderr io.Writer) int {
+	fmt.Fprintln(out, "Engentic setup")
+	harnesses, ok := setupChoices(out, input, "Which coding agents do you use?", install.DefaultHarnesses, "all")
+	if !ok {
+		fmt.Fprintln(out, "Setup canceled.")
+		return 0
+	}
+	if slices.Contains(harnesses, "opencode") {
+		fmt.Fprintln(out, "Optional tools for OpenCode require OpenCode v2.")
+	}
+	fmt.Fprintln(out, "\nRTK compresses command output. ProjectMem records project decisions.")
+	fmt.Fprintln(out, "Context-Mode filters large outputs. CodeGraph indexes code and callers.")
+	tools, ok := setupChoices(out, input, "Which optional tools should Tokless install?", install.ToklessTools(), "none")
+	if !ok {
+		fmt.Fprintln(out, "Setup canceled.")
+		return 0
+	}
+	fmt.Fprint(out, "Show guardrail hook setup instructions? [y/N]: ")
+	hooks := readSetupYes(input)
+
+	toolSummary := "none"
+	if len(tools) > 0 {
+		toolSummary = strings.Join(tools, ", ")
+	}
+	fmt.Fprintf(out, "\nCoding agents: %s\nOptional tools: %s\n", strings.Join(harnesses, ", "), toolSummary)
+	fmt.Fprintf(out, "Apply this setup under %s? [y/N]: ", home)
+	if !readSetupYes(input) {
+		fmt.Fprintln(out, "Setup canceled.")
+		return 0
+	}
+
+	args := []string{"--apply", "--home", home, "--only", strings.Join(harnesses, ",")}
+	if hooks {
+		args = append(args, "--with-hooks")
+	}
+	if len(tools) > 0 {
+		args = append(args, "--with-tools")
+	}
+	return runInstaller("install", args, out, stderr, &installerSetup{input, tools})
+}
+
+func setupChoices(out io.Writer, input *bufio.Reader, question string, options []string, defaultChoice string) ([]string, bool) {
+	fmt.Fprintln(out, question)
+	for i, name := range options {
+		fmt.Fprintf(out, "  %d. %s\n", i+1, name)
+	}
+	prompt := "Enter numbers separated by commas, or all"
+	if defaultChoice == "none" {
+		prompt += ", or none"
+	}
+	for {
+		fmt.Fprintf(out, "%s [%s]: ", prompt, defaultChoice)
+		line, err := input.ReadString('\n')
+		if err != nil {
+			return nil, false
+		}
+		choice := strings.ToLower(strings.TrimSpace(line))
+		if choice == "" {
+			choice = defaultChoice
+		}
+		if choice == "all" {
+			return options, true
+		}
+		if choice == "none" && defaultChoice == "none" {
+			return nil, true
+		}
+		fields := strings.Split(choice, ",")
+		selected := make([]string, 0, len(fields))
+		for _, field := range fields {
+			number, err := strconv.Atoi(strings.TrimSpace(field))
+			if err != nil || number < 1 || number > len(options) {
+				selected = nil
+				break
+			}
+			name := options[number-1]
+			if !slices.Contains(selected, name) {
+				selected = append(selected, name)
+			}
+		}
+		if len(selected) > 0 {
+			return selected, true
+		}
+		fmt.Fprintln(out, "Enter a choice from the list.")
+	}
+}
+
+func readSetupYes(input *bufio.Reader) bool {
+	line, err := input.ReadString('\n')
+	answer := strings.ToLower(strings.TrimSpace(line))
+	return err == nil && (answer == "y" || answer == "yes")
+}
+
+func printSetupResult(out, stderr io.Writer, result any) int {
+	var core *install.ApplyResult
+	switch result := result.(type) {
+	case *install.ApplyResult:
+		core = result
+	case toolchainApplyResult:
+		core = result.ApplyResult
+		if result.Detail != "" {
+			fmt.Fprintln(stderr, result.Detail)
+		}
+		if result.Status != "ok" && core != nil {
+			fmt.Fprintln(stderr, "Verification found problems. Run Engentic doctor for details.")
+		}
+	}
+	if core != nil {
+		fmt.Fprintln(out, "Engentic skills and rules installed.")
+		if core.Timestamp != nil {
+			fmt.Fprintf(out, "Backup ID: %s\n", *core.Timestamp)
+		}
+		for _, hook := range core.OptInHooks {
+			fmt.Fprintf(out, "%s guardrail hook: %s\n%s\n", hook.Harness, hook.SnippetPath, hook.Note)
+		}
+	}
+	return 0
+}

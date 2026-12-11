@@ -14,6 +14,8 @@ import (
 	"runtime"
 	"strings"
 	"time"
+
+	"github.com/curedbylethe/Engentic/internal/fsx"
 )
 
 const toklessReleaseBaseDefault = "https://github.com/HoangP8/tokless/releases/latest/download"
@@ -100,9 +102,7 @@ func toklessAssetName(goos, goarch string) (string, error) {
 	case "darwin", "linux":
 		return fmt.Sprintf("tokless-%s-%s", goos, arch), nil
 	case "windows":
-		if arch != "x64" {
-			return "", fmt.Errorf("unsupported architecture %q for Tokless on windows", goarch)
-		}
+		// Tokless ships x64 only, including for its installer on Windows on Arm.
 		return "tokless-windows-x64.exe", nil
 	default:
 		return "", fmt.Errorf("unsupported OS %q for Tokless", goos)
@@ -170,6 +170,14 @@ func InstallLatestTokless(home string) error {
 	if err := ensureDirWithinHome(home, dir); err != nil {
 		return err
 	}
+	infoDir := filepath.Join(home, ".local", "share", "tokless")
+	if runtime.GOOS == "windows" {
+		_, local := toklessWindowsAppData(home)
+		infoDir = filepath.Join(local, "tokless")
+	}
+	if err := ensureDirWithinHome(home, infoDir); err != nil {
+		return err
+	}
 	tmp, err := os.CreateTemp(dir, ".tokless-*")
 	if err != nil {
 		return err
@@ -196,7 +204,12 @@ func InstallLatestTokless(home string) error {
 		return err
 	}
 
-	version := toklessProbe(dest, "--version", home)
+	probeDir, err := os.MkdirTemp("", "engentic-probe-")
+	if err != nil {
+		return err
+	}
+	defer os.RemoveAll(probeDir)
+	version := toklessProbe(dest, "--version", probeDir)
 	if version == "" {
 		return fmt.Errorf("installed Tokless at %s does not answer --version", dest)
 	}
@@ -211,9 +224,5 @@ func InstallLatestTokless(home string) error {
 	if err != nil {
 		return err
 	}
-	infoDir := filepath.Join(home, ".local", "share", "tokless")
-	if err := ensureDirWithinHome(home, infoDir); err != nil {
-		return err
-	}
-	return os.WriteFile(filepath.Join(infoDir, "install.json"), append(data, '\n'), 0o644)
+	return fsx.AtomicWrite(filepath.Join(infoDir, "install.json"), append(data, '\n'), 0o644)
 }

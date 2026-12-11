@@ -3,6 +3,7 @@ package install
 import (
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -210,9 +211,17 @@ func TestInstallLatestToklessVerifiesAndInstalls(t *testing.T) {
 	if err != nil || (!testWindows && info.Mode().Perm()&0o100 == 0) {
 		t.Fatalf("installed binary not executable: %v %v", info, err)
 	}
-	record, err := os.ReadFile(filepath.Join(home, ".local", "share", "tokless", "install.json"))
+	recordPath := filepath.Join(home, ".local", "share", "tokless", "install.json")
+	if testWindows {
+		recordPath = filepath.Join(home, "AppData", "Local", "tokless", "install.json")
+	}
+	record, err := os.ReadFile(recordPath)
 	if err != nil || !strings.Contains(string(record), `"method":"engentic"`) || !strings.Contains(string(record), `"version":"1.0.20"`) {
 		t.Fatalf("install record: %v %s", err, record)
+	}
+	var marker struct{ Path string }
+	if err := json.Unmarshal(record, &marker); err != nil || !samePath(marker.Path, resolveNonStrict(dest)) {
+		t.Fatalf("install record executable: %q, %v", marker.Path, err)
 	}
 	// The bootstrapped binary is found without tokless on PATH.
 	p, err := PrepareTokless(home, []string{"codex"})
@@ -248,7 +257,7 @@ func TestToklessAssetName(t *testing.T) {
 		{"linux", "amd64", "tokless-linux-x64", false},
 		{"linux", "arm64", "tokless-linux-arm64", false},
 		{"windows", "amd64", "tokless-windows-x64.exe", false},
-		{"windows", "arm64", "", true},
+		{"windows", "arm64", "tokless-windows-x64.exe", false},
 		{"freebsd", "amd64", "", true},
 		{"linux", "386", "", true},
 	}

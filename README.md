@@ -10,13 +10,12 @@ Use Homebrew on macOS or Linux with Git.
 
 ```sh
 brew install curedbylethe/tap/engentic
-engentic install --apply
-engentic doctor
+engentic
 ```
 
-On Windows, download the `engentic_<version>_windows_amd64.zip` (or `windows_arm64`) release archive, extract `engentic.exe`, and run `engentic.exe install --apply` followed by `engentic.exe doctor`. No administrator rights or bash are needed for installation. `engentic.exe init` supports project discovery and create-only overlay apply. Workflow plan paths and environment audits accept native Windows paths. On Windows, hook adapters invoke `engentic.exe hook one-way-door` directly; the shell wrapper itself remains POSIX-only. See [Getting started](docs/GETTING-STARTED.md#install-from-a-prebuilt-release).
+On Windows, extract `engentic.exe` from the `windows_amd64` or `windows_arm64` release archive and double-click it. On macOS and Linux, run the extracted binary as `./engentic` in a terminal.
 
-The installer previews changes by default. Use `engentic install --dry-run` to inspect them before applying. Optional tools: `engentic install --with-tools --apply` delegates to Tokless and offers to install the latest verified Tokless binary when no compatible (v1.0.19+) installation is present.
+Setup asks which coding agents and optional Tokless tools to configure, offers guardrail hook instructions, then asks for confirmation. Use `engentic install --dry-run` to preview changes or `engentic install --apply` for a scripted core install. [Getting started](docs/GETTING-STARTED.md#install-from-a-prebuilt-release)
 
 ## Use
 

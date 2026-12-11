@@ -303,7 +303,7 @@ func inspectTokless(home string, rec *ToklessExpectation, harnesses []string) *T
 		provider, core := rec.Phases(h)
 		v.HarnessPhases[h] = ToklessPhases{provider, core}
 		if provider != "applied" || core != "applied" {
-			v.Checks = append(v.Checks, ToklessCheck{Harness: h, DoctorCheck: DoctorCheck{"FAIL", "toolchain-phase", fmt.Sprintf("Last --with-tools run for %s: provider %s, engentic %s. Resolve the failure and re-run 'engentic install --with-tools --apply'.", h, provider, core)}})
+			v.Checks = append(v.Checks, ToklessCheck{Harness: h, DoctorCheck: DoctorCheck{"FAIL", "toolchain-phase", fmt.Sprintf("Last tool setup for %s: provider %s, engentic %s. Resolve the failure, then run Engentic setup and repeat the selection.", h, provider, core)}})
 		}
 		var evidence map[string]toklessEvidence
 		var lane string
@@ -316,8 +316,9 @@ func inspectTokless(home string, rec *ToklessExpectation, harnesses []string) *T
 		} else {
 			evidence = toklessHarnessEvidence(home, h, agent)
 		}
+		tools := rec.toolsForHarness(h)
 		for _, tool := range toklessTools {
-			if len(rec.DesiredTools) > 0 && !slices.Contains(rec.DesiredTools, tool) {
+			if !slices.Contains(tools, tool) {
 				continue
 			}
 			e := evidence[tool]
@@ -326,7 +327,7 @@ func inspectTokless(home string, rec *ToklessExpectation, harnesses []string) *T
 			case e.err != nil:
 				c.Severity, c.Detail = "UNVERIFIED", "Cannot read or parse configuration."
 			case !e.found:
-				c.Severity, c.Detail = "FAIL", "Expected wiring missing. Re-run 'engentic install --with-tools --apply'."
+				c.Severity, c.Detail = "FAIL", "Expected wiring missing. Run Engentic setup and select this harness and tool."
 			}
 			v.Checks = append(v.Checks, c)
 		}

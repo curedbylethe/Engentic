@@ -27,13 +27,13 @@ func (s *stringSliceFlag) Set(v string) error {
 // installerStdin is the approval-prompt input; tests replace it.
 var installerStdin io.Reader = os.Stdin
 
-func approveToklessInstall(home, reason string, stderr io.Writer) bool {
+func approveToklessInstall(home, reason string, input *bufio.Reader, stderr io.Writer) bool {
 	dest := filepath.Join(home, ".local", "bin", "tokless")
 	if runtime.GOOS == "windows" {
 		dest += ".exe"
 	}
 	fmt.Fprintf(stderr, "No compatible Tokless found (%s).\nInstall the latest Tokless binary (verified against the release SHA256SUMS) to %s? [y/N]: ", reason, dest)
-	line, err := bufio.NewReader(installerStdin).ReadString('\n')
+	line, err := input.ReadString('\n')
 	if err != nil && line == "" {
 		return false
 	}
@@ -42,6 +42,15 @@ func approveToklessInstall(home, reason string, stderr io.Writer) bool {
 }
 
 func runInstallerCommand(command string, args []string, stdout, stderr io.Writer) int {
+	return runInstaller(command, args, stdout, stderr, nil)
+}
+
+type installerSetup struct {
+	input *bufio.Reader
+	tools []string
+}
+
+func runInstaller(command string, args []string, stdout, stderr io.Writer, setup *installerSetup) int {
 	flags := flag.NewFlagSet(command, flag.ContinueOnError)
 	flags.SetOutput(io.Discard)
 
@@ -180,6 +189,11 @@ func runInstallerCommand(command string, args []string, stdout, stderr io.Writer
 		}
 		return 0
 	}
+	var tools []string
+	if setup != nil {
+		tools = setup.tools
+		emitJSON = func(v any) int { return printSetupResult(stdout, stderr, v) }
+	}
 
 	opts := install.PlanOptions{
 		Home: *home, Only: only, OwnershipPath: *ownershipFile,
@@ -191,9 +205,13 @@ func runInstallerCommand(command string, args []string, stdout, stderr io.Writer
 			fmt.Fprintln(stderr, "ERROR:", err)
 			return 1
 		}
-		provider, err := install.PrepareTokless(*home, only)
+		provider, err := install.PrepareTokless(*home, only, tools...)
 		if *apply && provider != nil && provider.ToklessBootstrapOK {
-			if !approveToklessInstall(*home, provider.NeedsTokless, stderr) {
+			input := bufio.NewReader(installerStdin)
+			if setup != nil {
+				input = setup.input
+			}
+			if !approveToklessInstall(*home, provider.NeedsTokless, input, stderr) {
 				fmt.Fprintln(stderr, "ERROR: Tokless not installed. Nothing was changed; install Tokless v1.0.19 or newer and re-run, or approve the bootstrap prompt on --apply.")
 				return 1
 			}
@@ -201,7 +219,7 @@ func runInstallerCommand(command string, args []string, stdout, stderr io.Writer
 				fmt.Fprintln(stderr, "ERROR: installing Tokless:", installErr)
 				return 1
 			}
-			provider, err = install.PrepareTokless(*home, only)
+			provider, err = install.PrepareTokless(*home, only, tools...)
 		}
 		if err != nil && (provider == nil || *apply) {
 			fmt.Fprintln(stderr, "ERROR:", err)
@@ -341,6 +359,18 @@ func parseExactInstallerFlags(flags *flag.FlagSet, args []string, allowedPos int
 	return positionals, flags.Parse(options)
 }
 
+type toolchainApplyResult struct {
+	*install.ApplyResult
+	Mode      string `json:"mode"`
+	Status    string `json:"status"`
+	Detail    string `json:"detail,omitempty"`
+	Toolchain struct {
+		*install.ToklessProvider
+		Exit         int                          `json:"provider_exit"`
+		Verification *install.ToklessVerification `json:"verification,omitempty"`
+	} `json:"toolchain"`
+}
+
 func applyWithTools(opts install.ApplyOptions, provider *install.ToklessProvider, emit func(any) int, stderr io.Writer) int {
 	path := opts.OwnershipPath
 	if path == "" {
@@ -349,17 +379,7 @@ func applyWithTools(opts install.ApplyOptions, provider *install.ToklessProvider
 	record := func(providerPhase, corePhase string) error {
 		return install.RecordToklessExpectation(path, provider.Harnesses, provider.Tools, provider.Version, providerPhase, corePhase)
 	}
-	out := struct {
-		*install.ApplyResult
-		Mode      string `json:"mode"`
-		Status    string `json:"status"`
-		Detail    string `json:"detail,omitempty"`
-		Toolchain struct {
-			*install.ToklessProvider
-			Exit         int                          `json:"provider_exit"`
-			Verification *install.ToklessVerification `json:"verification,omitempty"`
-		} `json:"toolchain"`
-	}{Mode: "apply", Status: "incomplete"}
+	out := toolchainApplyResult{Mode: "apply", Status: "incomplete"}
 	out.Toolchain.ToklessProvider = provider
 	if err := provider.Apply(); err != nil {
 		out.Toolchain.Exit = -1
