@@ -18,13 +18,13 @@ func TestPrintFlagDefaultsAligned(t *testing.T) {
 	var out strings.Builder
 	printFlagDefaults(&out, fs)
 
-	want := `  FLAG           USAGE  DEFAULT
+	want := `  FLAG           USAGE                   DEFAULT
   --apply        apply changes
-  --home string                (default "/x")
-  --name string  display name  (default "demo")
+  --home string                          (default "/x")
+  --name string  display name            (default "demo")
   --note string  first line second line
   --root string  repository root
-  --verbose      verbose output  (default true)
+  --verbose      verbose output          (default true)
 `
 	if out.String() != want {
 		t.Fatalf("flag defaults =\n%s\nwant:\n%s", out.String(), want)

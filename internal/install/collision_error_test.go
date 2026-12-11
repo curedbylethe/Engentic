@@ -102,7 +102,7 @@ func TestCollisionErrorMigrateModeGuidesToFreshPreview(t *testing.T) {
 	}
 }
 
-func TestCollisionErrorGroupCap(t *testing.T) {
+func TestCollisionErrorShowsEveryGroup(t *testing.T) {
 	var blocked []Collision
 	for i := 0; i < 7; i++ {
 		blocked = append(blocked, Collision{
@@ -111,23 +111,17 @@ func TestCollisionErrorGroupCap(t *testing.T) {
 		})
 	}
 	msg := collisionError(blocked, ApplyOptions{PlanOptions: PlanOptions{Home: "/h"}}, "").Error()
-	for _, want := range []string{"7 target(s)", "LOCATION", "... and 2 more target(s) in 2 more location(s)"} {
+	for _, want := range []string{"7 target(s)", "LOCATION"} {
 		if !strings.Contains(msg, want) {
-			t.Fatalf("group-cap collision error missing %q:\n%s", want, msg)
+			t.Fatalf("grouped collision error missing %q:\n%s", want, msg)
 		}
 	}
-	for i := 0; i < 5; i++ {
-		if want := fmt.Sprintf("dir-%d/", i); !strings.Contains(msg, want) {
-			t.Fatalf("group-cap error should show %q within the cap:\n%s", want, msg)
-		}
+	// Every blocked target must stay recoverable: one row per location, no cap.
+	if n := strings.Count(msg, "dir-"); n != 7 {
+		t.Fatalf("grouped collision error should show all 7 location rows, found %d:\n%s", n, msg)
 	}
-	for i := 5; i < 7; i++ {
-		if want := fmt.Sprintf("dir-%d/", i); strings.Contains(msg, want) {
-			t.Fatalf("group-cap error should hide %q beyond the cap:\n%s", want, msg)
-		}
-	}
-	if n := strings.Count(msg, "dir-"); n != 5 {
-		t.Fatalf("group-cap error should show exactly 5 location rows, found %d dir- mentions:\n%s", n, msg)
+	if strings.Contains(msg, "more target(s)") {
+		t.Fatalf("grouped collision error must not truncate rows:\n%s", msg)
 	}
 }
 

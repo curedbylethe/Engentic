@@ -4,13 +4,18 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"strings"
 
 	"github.com/curedbylethe/Engentic/internal/tabtext"
 )
 
 // printFlagDefaults renders flags with a double-dash prefix for CLI parity.
+// Every row writes all three cells, because tabwriter aligns a column only
+// across consecutive rows that have it; padding left by an empty last cell
+// is trimmed afterwards.
 func printFlagDefaults(w io.Writer, fs *flag.FlagSet) {
-	tw := tabtext.NewWriter(w)
+	var out strings.Builder
+	tw := tabtext.NewWriter(&out)
 	fmt.Fprintln(tw, "  FLAG\tUSAGE\tDEFAULT")
 	fs.VisitAll(func(f *flag.Flag) {
 		name, usage := flag.UnquoteUsage(f)
@@ -26,11 +31,12 @@ func printFlagDefaults(w io.Writer, fs *flag.FlagSet) {
 				def = fmt.Sprintf("(default %s)", f.DefValue)
 			}
 		}
-		if def == "" {
-			fmt.Fprintf(tw, "%s\t%s\n", tabtext.Cell(flagCell), tabtext.Cell(usage))
-		} else {
-			fmt.Fprintf(tw, "%s\t%s\t%s\n", tabtext.Cell(flagCell), tabtext.Cell(usage), tabtext.Cell(def))
-		}
+		fmt.Fprintf(tw, "%s\t%s\t%s\n", tabtext.Cell(flagCell), tabtext.Cell(usage), tabtext.Cell(def))
 	})
-	_ = tw.Flush()
+	_ = tw.Flush() // strings.Builder writes cannot fail
+	for _, line := range strings.SplitAfter(out.String(), "\n") {
+		if line != "" {
+			fmt.Fprintln(w, strings.TrimRight(line, " \n"))
+		}
+	}
 }
