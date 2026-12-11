@@ -114,3 +114,38 @@ func TestToklessProviderBlocksUnsafeApply(t *testing.T) {
 		t.Fatalf("missing provider: %v", err)
 	}
 }
+
+func TestPrepareToklessRejectsCoreOnlyHarnesses(t *testing.T) {
+	home, _ := fakeTokless(t)
+	for _, h := range []string{"pi", "antigravity", "copilot", "cursor"} {
+		p, err := PrepareTokless(home, []string{h})
+		if err == nil || p != nil {
+			t.Fatalf("core-only %s: want nil provider + error, got provider=%+v err=%v", h, p, err)
+		}
+		want := `Tokless does not support harness(es) "` + h + `"`
+		if !strings.Contains(err.Error(), want) || !strings.Contains(err.Error(), "no Tokless agent mapping") {
+			t.Fatalf("core-only %s: error %q must contain %q + mapping note", h, err, want)
+		}
+	}
+	if _, err := PrepareTokless(home, []string{"codex", "pi"}); err == nil || !strings.Contains(err.Error(), `"pi"`) {
+		t.Fatalf("mixed explicit selection must fail naming pi, got %v", err)
+	}
+	// No explicit selection narrows the seven defaults to the Tokless-supported three.
+	p, err := PrepareTokless(home, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(p.Harnesses) != 3 {
+		t.Fatalf("default Tokless harnesses = %v, want the three supported", p.Harnesses)
+	}
+	for _, h := range []string{"claude-code", "codex", "opencode"} {
+		if _, ok := p.Harnesses[h]; !ok {
+			t.Fatalf("default Tokless harnesses missing %s: %v", h, p.Harnesses)
+		}
+	}
+	for _, h := range []string{"pi", "antigravity", "copilot", "cursor"} {
+		if _, ok := p.Harnesses[h]; ok {
+			t.Fatalf("default Tokless harnesses must exclude core-only %s: %v", h, p.Harnesses)
+		}
+	}
+}

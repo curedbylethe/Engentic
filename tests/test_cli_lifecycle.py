@@ -46,13 +46,15 @@ class TestCliLifecycle(unittest.TestCase):
             p = _run("install", "--apply", "--home", str(home))
             self.assertEqual(p.returncode, 0, p.stderr)
             data = json.loads(p.stdout)
-            self.assertEqual(data["applied_files"], 3, data)
+            self.assertEqual(data["applied_files"], 5, data)
             self.assertGreater(data["created_symlinks"], 0, data)
             self.assertTrue(data["timestamp"])
             for rel in (
                 ".claude/CLAUDE.md",
                 ".codex/AGENTS.md",
                 ".config/opencode/AGENTS.md",
+                ".pi/agent/AGENTS.md",
+                ".gemini/AGENTS.md",
                 ".agents/engentic/contracts/WORKFLOW.md",
                 ".agents/engentic-ownership.json",
             ):
@@ -61,6 +63,9 @@ class TestCliLifecycle(unittest.TestCase):
                 ".claude/skills/quick-task",
                 ".agents/skills/quick-task",
                 ".config/opencode/skills/quick-task",
+                ".gemini/config/skills/quick-task",
+                ".copilot/skills/quick-task",
+                ".cursor/skills/quick-task",
             ):
                 link = home / rel
                 self.assertTrue(link.is_symlink(), rel)
@@ -189,7 +194,10 @@ class TestCliLifecycle(unittest.TestCase):
             data = json.loads(p.stdout)
             self.assertGreater(data["removed_files"], 0, data)
             self.assertFalse((home / ".codex" / "AGENTS.md").exists())
-            self.assertFalse((home / ".agents" / "skills" / "quick-task").exists())
+            # Pi shares ~/.agents/skills with Codex and stays installed, so the
+            # shared skill link must survive a Codex-only uninstall (GAP-2).
+            self.assertTrue((home / ".agents" / "skills" / "quick-task").is_symlink())
+            self.assertIn(START, (home / ".pi" / "agent" / "AGENTS.md").read_text(encoding="utf-8"))
 
             self.assertIn(START, (home / ".claude" / "CLAUDE.md").read_text(encoding="utf-8"))
             self.assertIn(START, (home / ".config" / "opencode" / "AGENTS.md").read_text(encoding="utf-8"))
@@ -199,9 +207,10 @@ class TestCliLifecycle(unittest.TestCase):
             other = _run("doctor", "--home", str(home), "--only", "claude-code")
             self.assertEqual(other.returncode, 0, other.stdout)
             self.assertEqual(json.loads(other.stdout)["status"], "ok")
-            gone = _run("doctor", "--home", str(home), "--only", "codex")
-            self.assertNotEqual(gone.returncode, 0)
-            self.assertEqual(json.loads(gone.stdout)["status"], "fail")
+            # Pi remains installed on the shared skills root, so Pi doctor passes.
+            pi_doc = _run("doctor", "--home", str(home), "--only", "pi")
+            self.assertEqual(pi_doc.returncode, 0, pi_doc.stdout)
+            self.assertEqual(json.loads(pi_doc.stdout)["status"], "ok")
 
     def test_rollback_restores_exact_prior_state(self) -> None:
         with tempfile.TemporaryDirectory() as td:

@@ -115,9 +115,24 @@ func TestSetupAcceptsAllHarnesses(t *testing.T) {
 	if code := runSetup(home, input, &out, &stderr, setupChoices); code != 0 {
 		t.Fatalf("exit %d: %s", code, stderr.String())
 	}
-	for _, path := range []string{".claude/CLAUDE.md", ".codex/AGENTS.md", ".config/opencode/AGENTS.md"} {
+	for _, path := range []string{".claude/CLAUDE.md", ".codex/AGENTS.md", ".config/opencode/AGENTS.md", ".pi/agent/AGENTS.md", ".gemini/AGENTS.md"} {
 		if _, err := os.Stat(filepath.Join(home, filepath.FromSlash(path))); err != nil {
 			t.Error(err)
+		}
+	}
+	for _, name := range install.DefaultHarnesses {
+		if !strings.Contains(out.String(), name) {
+			t.Errorf("picker output missing harness %s:\n%s", name, out.String())
+		}
+	}
+	if !strings.Contains(out.String(), "7. cursor") {
+		t.Errorf("picker list must number all seven harnesses:\n%s", out.String())
+	}
+	for _, dir := range []string{".claude/skills", ".agents/skills", ".config/opencode/skills", ".gemini/config/skills", ".copilot/skills", ".cursor/skills"} {
+		link := filepath.Join(home, filepath.FromSlash(dir), "engineer")
+		info, err := os.Lstat(link)
+		if err != nil || info.Mode()&os.ModeSymlink == 0 {
+			t.Errorf("skill link %s: %v", link, err)
 		}
 	}
 }

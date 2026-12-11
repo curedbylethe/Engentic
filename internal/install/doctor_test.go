@@ -418,6 +418,69 @@ func TestExtractHookScriptTokenUserProfileBackslash(t *testing.T) {
 	}
 }
 
+func TestDoctorCoreOnlyHarnessesReportNoSafetyHook(t *testing.T) {
+	bundle := makeBundle("0.4.0", "# Core\n", map[string]string{
+		"quick-task": "---\nname: quick-task\ndescription: Quick.\n---\n",
+	})
+	for _, h := range []string{"pi", "antigravity", "copilot", "cursor"} {
+		t.Run(h, func(t *testing.T) {
+			home := t.TempDir()
+			if _, err := ApplyInstall(ApplyOptions{
+				PlanOptions: PlanOptions{Home: home, Assets: &bundle, Only: []string{h}},
+				BackupRoot:  filepath.Join(home, ".agents", "backups"),
+			}); err != nil {
+				t.Fatal(err)
+			}
+			doc, err := RunDoctorWithOptions(DoctorOptions{
+				Home:           home,
+				Only:           []string{h},
+				Assets:         &bundle,
+				LookPath:       func(string) (string, error) { return "", os.ErrNotExist },
+				SelfExecutable: func() (string, error) { return "/usr/local/bin/engentic", nil },
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if doc.Status != "ok" {
+				t.Fatalf("core-only %s doctor status = %s, checks=%+v", h, doc.Status, doc.Checks)
+			}
+			c, ok := findCheck(doc.Checks, "safety-hook")
+			want := h + " has no safety hook (core-only harness); no hook coverage is installed or claimed."
+			if !ok || c.Severity != "INFO" || c.Detail != want {
+				t.Fatalf("want INFO safety-hook %q, got %+v", want, c)
+			}
+		})
+	}
+	t.Run("mixed selection reports core-only only", func(t *testing.T) {
+		home := t.TempDir()
+		if _, err := ApplyInstall(ApplyOptions{
+			PlanOptions: PlanOptions{Home: home, Assets: &bundle, Only: []string{"codex", "pi"}},
+			BackupRoot:  filepath.Join(home, ".agents", "backups"),
+		}); err != nil {
+			t.Fatal(err)
+		}
+		doc, err := RunDoctorWithOptions(DoctorOptions{
+			Home:           home,
+			Only:           []string{"codex", "pi"},
+			Assets:         &bundle,
+			LookPath:       func(string) (string, error) { return "", os.ErrNotExist },
+			SelfExecutable: func() (string, error) { return "/usr/local/bin/engentic", nil },
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		var hookChecks []DoctorCheck
+		for _, c := range doc.Checks {
+			if c.Check == "safety-hook" {
+				hookChecks = append(hookChecks, c)
+			}
+		}
+		if len(hookChecks) != 1 || !strings.HasPrefix(hookChecks[0].Detail, "pi has no safety hook") {
+			t.Fatalf("mixed doctor must flag pi only, got %+v", hookChecks)
+		}
+	})
+}
+
 // A quoted Windows drive-letter hook path must keep its backslashes:
 // inside double quotes a backslash escapes only " or \ itself.
 func TestExtractHookScriptTokenQuotedDriveLetterPath(t *testing.T) {
