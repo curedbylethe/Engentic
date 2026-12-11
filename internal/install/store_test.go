@@ -11,15 +11,16 @@ import (
 
 func makeBundle(version, ruleCore string, skills map[string]string) AssetBundle {
 	mfs := fstest.MapFS{
-		"VERSION":                                &fstest.MapFile{Data: []byte(version + "\n")},
-		"rules/core.md":                          &fstest.MapFile{Data: []byte(ruleCore)},
-		"rules/style.md":                         &fstest.MapFile{Data: []byte("# Style\n")},
-		"rules/tools.md":                         &fstest.MapFile{Data: []byte("# Tools\n")},
-		"contracts/WORKFLOW.md":                  &fstest.MapFile{Data: []byte("# Workflow " + version + "\n")},
-		"contracts/PLAN-FORMAT.md":               &fstest.MapFile{Data: []byte("# Plan Format " + version + "\n")},
-		"schemas/handoff.schema.json":            &fstest.MapFile{Data: []byte("{}\n")},
-		"hooks/one-way-door-guard.sh":            &fstest.MapFile{Data: []byte("#!/usr/bin/env bash\nexit 0\n")},
-		"adapters/claude-code/hook-snippet.json": &fstest.MapFile{Data: []byte(`{"hooks":{}}`)},
+		"VERSION":                                        &fstest.MapFile{Data: []byte(version + "\n")},
+		"rules/core.md":                                  &fstest.MapFile{Data: []byte(ruleCore)},
+		"rules/style.md":                                 &fstest.MapFile{Data: []byte("# Style\n")},
+		"rules/tools.md":                                 &fstest.MapFile{Data: []byte("# Tools\n")},
+		"contracts/WORKFLOW.md":                          &fstest.MapFile{Data: []byte("# Workflow " + version + "\n")},
+		"contracts/PLAN-FORMAT.md":                       &fstest.MapFile{Data: []byte("# Plan Format " + version + "\n")},
+		"schemas/handoff.schema.json":                    &fstest.MapFile{Data: []byte("{}\n")},
+		"hooks/one-way-door-guard.sh":                    &fstest.MapFile{Data: []byte("#!/usr/bin/env bash\nexit 0\n")},
+		"adapters/claude-code/hook-snippet.json":         &fstest.MapFile{Data: []byte(`{"hooks":{}}`)},
+		"adapters/claude-code/hook-snippet.windows.json": &fstest.MapFile{Data: []byte(`{"hooks":{}}`)},
 	}
 	for name, body := range skills {
 		mfs["skills/"+name+"/SKILL.md"] = &fstest.MapFile{Data: []byte(body)}
