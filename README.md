@@ -15,7 +15,7 @@ engentic
 
 On Windows, extract `engentic.exe` from the `windows_amd64` or `windows_arm64` release archive and double-click it. On macOS and Linux, run the extracted binary as `./engentic` in a terminal.
 
-Choose coding agents and optional Tokless tools with inline checkboxes. Setup offers guardrail hook instructions and lists any skills it will replace and back up before asking for confirmation. Use `engentic install --dry-run` to preview changes or `engentic install --apply` for a scripted core install. [Getting started](docs/GETTING-STARTED.md#install-from-a-prebuilt-release)
+Choose coding agents and optional Tokless tools with inline checkboxes. Setup can install a safety hook that checks for risky commands. Review the selections and any skill replacements before confirming. Use `engentic install --dry-run` to preview changes or `engentic install --apply` for a scripted core install. [Getting started](docs/GETTING-STARTED.md#install-from-a-prebuilt-release)
 
 ## Use
 

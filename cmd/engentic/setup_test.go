@@ -48,6 +48,80 @@ func TestSetupToolSelection(t *testing.T) {
 	}
 }
 
+func TestSetupInstallsSafetyHooksAndRollsBack(t *testing.T) {
+	home := t.TempDir()
+	for _, key := range []string{"CLAUDE_CONFIG_DIR", "CODEX_HOME", "XDG_CONFIG_HOME", "OPENCODE_CONFIG_DIR", "OPENCODE_CONFIG_DIR_V2"} {
+		t.Setenv(key, "")
+	}
+	claude := filepath.Join(home, ".claude", "settings.json")
+	codex := filepath.Join(home, ".codex", "hooks.json")
+	plugin := filepath.Join(home, ".config", "opencode", "plugins", "engentic-one-way-door-guard.ts")
+	original := []byte("{\"hooks\":{\"PreToolUse\":[{\"matcher\":\"Bash\",\"hooks\":[{\"type\":\"command\",\"command\":\"existing-hook\"}]}]},\"custom\": true}\n")
+	if err := os.MkdirAll(filepath.Dir(claude), 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(claude, original, 0600); err != nil {
+		t.Fatal(err)
+	}
+	run := func(confirm string) {
+		t.Helper()
+		var out, stderr bytes.Buffer
+		input := bufio.NewReader(strings.NewReader("\n\ny\n" + confirm + "\n"))
+		if code := runSetup(home, input, &out, &stderr, setupChoices); code != 0 {
+			t.Fatalf("exit %d: %s%s", code, out.String(), stderr.String())
+		}
+	}
+	run("n")
+	if _, err := os.Stat(codex); !os.IsNotExist(err) {
+		t.Fatalf("declining setup changed hook config: %v", err)
+	}
+	run("y")
+	run("y")
+	for path, marker := range map[string]string{
+		claude: "one-way-door",
+		codex:  "commandWindows",
+		plugin: `id: "engentic-one-way-door-guard"`,
+	} {
+		data, err := os.ReadFile(path)
+		if err != nil || strings.Count(string(data), marker) != 1 {
+			t.Fatalf("expected one installed hook in %s: %v %s", path, err, data)
+		}
+		if path == claude && (!bytes.Contains(data, []byte("existing-hook")) || !bytes.Contains(data, []byte(`"custom": true`))) {
+			t.Fatalf("existing config lost: %s", data)
+		}
+	}
+	backups := filepath.Join(home, ".agents", "backups")
+	entries, err := os.ReadDir(backups)
+	if err != nil || len(entries) != 1 {
+		t.Fatalf("expected one backup: %v %v", entries, err)
+	}
+	if _, err := install.Rollback(backups, entries[0].Name(), false, false); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := os.ReadFile(claude); err != nil || !bytes.Equal(got, original) {
+		t.Fatalf("original settings not restored: %v %s", err, got)
+	}
+	for _, path := range []string{codex, plugin} {
+		if _, err := os.Stat(path); !os.IsNotExist(err) {
+			t.Fatalf("rollback left %s: %v", path, err)
+		}
+	}
+}
+
+func TestSetupAcceptsAllHarnesses(t *testing.T) {
+	home := t.TempDir()
+	var out, stderr bytes.Buffer
+	input := bufio.NewReader(strings.NewReader("\n\nn\ny\n"))
+	if code := runSetup(home, input, &out, &stderr, setupChoices); code != 0 {
+		t.Fatalf("exit %d: %s", code, stderr.String())
+	}
+	for _, path := range []string{".claude/CLAUDE.md", ".codex/AGENTS.md", ".config/opencode/AGENTS.md"} {
+		if _, err := os.Stat(filepath.Join(home, filepath.FromSlash(path))); err != nil {
+			t.Error(err)
+		}
+	}
+}
+
 func TestSetupChecklist(t *testing.T) {
 	var out bytes.Buffer
 	options := []string{"claude-code", "codex"}
@@ -137,8 +211,52 @@ func TestSetupAppliesSelectedOptionalTool(t *testing.T) {
 	if code := runSetup(home, bufio.NewReader(strings.NewReader("2\n4\ny\ny\n")), &out, &stderr, setupChoices); code != 0 {
 		t.Fatalf("exit %d: %s\n%s", code, out.String(), stderr.String())
 	}
-	if !strings.Contains(out.String(), "codex guardrail hook:") {
-		t.Fatalf("missing hook instructions:\n%s", out.String())
+	if !strings.Contains(out.String(), "Safety hook installed.") {
+		t.Fatalf("missing hook result:\n%s", out.String())
+	}
+}
+
+func TestSetupOffersCoreWhenOptionalToolsAreBlocked(t *testing.T) {
+	t.Setenv("PATH", teststub.Install(t, "tokless"))
+	t.Setenv("CODEX_HOME", t.TempDir())
+	for _, answer := range []string{"y", "n"} {
+		t.Run(answer, func(t *testing.T) {
+			home := t.TempDir()
+			var out, stderr bytes.Buffer
+			input := bufio.NewReader(strings.NewReader("3\n4\nn\ny\n" + answer + "\n"))
+			if code := runSetup(home, input, &out, &stderr, setupChoices); code != 0 {
+				t.Fatalf("exit %d: %s", code, stderr.String())
+			}
+			if !strings.Contains(stderr.String(), "CODEX_HOME is outside") ||
+				!strings.Contains(out.String(), "without optional tools?") {
+				t.Fatalf("missing fallback: %s%s", out.String(), stderr.String())
+			}
+			_, err := os.Stat(filepath.Join(home, ".config", "opencode", "AGENTS.md"))
+			if answer == "y" && err != nil || answer == "n" && !os.IsNotExist(err) {
+				t.Fatalf("answer=%s, stat=%v", answer, err)
+			}
+		})
+	}
+}
+
+func TestSetupReportsMissingOptionalWiring(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("PATH", teststub.Install(t, "tokless"))
+	t.Setenv("TEST_SETUP_HOME", home)
+	for _, key := range []string{"XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_STATE_HOME", "XDG_CACHE_HOME", "CLAUDE_CONFIG_DIR", "CODEX_HOME", "OPENCODE_CONFIG", "OPENCODE_CONFIG_DIR", "OPENCODE_CONFIG_DIR_V2"} {
+		t.Setenv(key, "")
+	}
+	var out, stderr bytes.Buffer
+	input := bufio.NewReader(strings.NewReader("3\n4\nn\ny\n"))
+	if code := runSetup(home, input, &out, &stderr, setupChoices); code != 1 {
+		t.Fatalf("exit %d: %s%s", code, out.String(), stderr.String())
+	}
+	if !strings.Contains(out.String(), "Engentic skills and rules installed.") ||
+		!strings.Contains(stderr.String(), "Optional tool setup is incomplete.") {
+		t.Fatalf("missing separate results: %s%s", out.String(), stderr.String())
+	}
+	if _, err := os.Stat(filepath.Join(home, ".config", "opencode", "AGENTS.md")); err != nil {
+		t.Fatal(err)
 	}
 }
 
@@ -170,11 +288,14 @@ func fakeSetupTokless() int {
 	case "--help":
 		os.Stdout.WriteString("--add\n--no-project\n--no-self-update\n")
 	default:
-		if !slices.Equal(os.Args[1:], []string{"--tools", "codegraph", "--agents", "codex", "--add", "--no-project", "--no-self-update"}) {
-			return 2
-		}
 		expected, err := os.Stat(os.Getenv("TEST_SETUP_HOME"))
 		if err != nil || !os.SameFile(info, expected) {
+			return 2
+		}
+		if slices.Equal(os.Args[1:], []string{"--tools", "codegraph", "--agents", "opencode2", "--add", "--no-project", "--no-self-update"}) {
+			return 0
+		}
+		if !slices.Equal(os.Args[1:], []string{"--tools", "codegraph", "--agents", "codex", "--add", "--no-project", "--no-self-update"}) {
 			return 2
 		}
 		dir := filepath.Join(home, ".codex")

@@ -7,8 +7,9 @@
 Run `engentic` in a terminal to start setup. On Windows, you can also
 double-click `engentic.exe`. Setup uses inline checkboxes for coding agents
 and optional tools on supported terminals. Completed checklists clear from
-the screen. Set `NO_COLOR` to disable color. Setup offers guardrail hook
-instructions and requires confirmation before applying. A bare launch with redirected input or
+the screen. Set `NO_COLOR` to disable color. Setup can install the safety hook
+and backs up the settings it changes. Setup requires confirmation before applying.
+A bare launch with redirected input or
 output prints usage. Use `engentic install` for the JSON preview and
 `engentic install --apply` to apply the core install.
 
@@ -187,7 +188,7 @@ engentic install --with-tools --only codex --apply
 engentic doctor --only codex
 ```
 
-Preview checks the core install plan, calls `tokless --version` and `tokless --help`, and reports the proposed command. With OpenCode selected, the optional toolchain requires OpenCode v2 and uses the provider ID `opencode2`. OpenCode v1 is outdated. For v1, use a core install or upgrade OpenCode before adding the toolchain. The other provider IDs are `claude` and `codex`. A missing or outdated provider blocks apply until an approved bootstrap provides a capable Tokless; a missing or unsupported OpenCode version blocks apply before the provider can change configuration. Tokless v1.0.18 lacks the required flags. The v1.0.19 source advertises all three, so v1.0.19 is the required minimum version. [Provider verification record](RELEASE-VERIFICATION.md#v041-tokless-integration)
+Preview checks the core install plan, calls `tokless --version` and `tokless --help`, and reports the proposed command. For OpenCode, Engentic requests the `opencode2` target and Tokless detects whether OpenCode v2 is installed. The other provider IDs are `claude` and `codex`. A missing or outdated provider blocks apply until an approved bootstrap provides a capable Tokless. If Tokless skips OpenCode, Engentic still installs skills and rules and reports incomplete optional tool wiring. Tokless v1.0.18 lacks the required flags. The v1.0.19 source advertises all three, so v1.0.19 is the required minimum version. [Provider verification record](RELEASE-VERIFICATION.md#v041-tokless-integration)
 
 Apply runs these steps in order.
 
