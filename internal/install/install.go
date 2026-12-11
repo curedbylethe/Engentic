@@ -12,6 +12,7 @@ import (
 	"slices"
 	"sort"
 	"strings"
+	"text/tabwriter"
 	"time"
 	"unicode/utf8"
 
@@ -909,10 +910,7 @@ func collisionError(blocked []Collision, opts ApplyOptions, ownPath string) erro
 	flags := installFlagSuffix(opts, ownPath)
 	var b strings.Builder
 	fmt.Fprintf(&b, "Refusing install due to non-owned target collisions: %d target(s) already exist and are not owned by Engentic. Nothing was changed.\n\nBlocked targets:\n", len(blocked))
-	for _, line := range groupedCollisionLines(blocked) {
-		b.WriteString(line)
-		b.WriteByte('\n')
-	}
+	b.WriteString(blockedTargetsTable(blocked))
 	b.WriteByte('\n')
 	if opts.Migrate {
 		fmt.Fprintf(&b, "What to do next — run this yourself:\n  Migration cannot replace these targets. For each one, move the existing target manually to a safe location, then re-run:\n    engentic install --apply%s\n", flags)
@@ -926,13 +924,29 @@ func collisionError(blocked []Collision, opts ApplyOptions, ownPath string) erro
 	return errors.New(strings.TrimRight(b.String(), "\n"))
 }
 
-func groupedCollisionLines(blocked []Collision) []string {
+// blockedTargetsTable renders blocked targets as aligned columns via
+// text/tabwriter: full paths for a few targets, or locations with grouped
+// target names when there are many. Cell values are sanitized first
+// because tabwriter treats tab/newline as structure.
+func blockedTargetsTable(blocked []Collision) string {
+	clean := func(s string) string {
+		return strings.Map(func(r rune) rune {
+			switch r {
+			case '\t', '\v', '\n', '\f', '\r':
+				return ' '
+			}
+			return r
+		}, s)
+	}
+	var b strings.Builder
+	w := tabwriter.NewWriter(&b, 0, 8, 2, ' ', 0)
 	if len(blocked) <= 5 {
-		lines := make([]string, len(blocked))
-		for i, c := range blocked {
-			lines[i] = fmt.Sprintf("  - %s (%s)", c.Path, c.Reason)
+		fmt.Fprintln(w, "  TARGET\tSTATE")
+		for _, c := range blocked {
+			fmt.Fprintf(w, "  %s\t%s\n", clean(c.Path), clean(c.Reason))
 		}
-		return lines
+		_ = w.Flush() // strings.Builder writes cannot fail
+		return b.String()
 	}
 	type group struct {
 		dir, reason string
@@ -959,18 +973,19 @@ func groupedCollisionLines(blocked []Collision) []string {
 	if len(shown) > 5 {
 		shown = shown[:5]
 	}
-	lines := make([]string, 0, len(shown)+1)
+	fmt.Fprintln(w, "  LOCATION\tTARGETS\tSTATE")
 	for _, g := range shown {
-		lines = append(lines, fmt.Sprintf("  - %s/: %s (%s)", filepath.ToSlash(g.dir), strings.Join(g.names, ", "), g.reason))
+		fmt.Fprintf(w, "  %s/\t%s\t%s\n", clean(filepath.ToSlash(g.dir)), clean(strings.Join(g.names, ", ")), clean(g.reason))
 	}
+	_ = w.Flush() // strings.Builder writes cannot fail
 	if len(groups) > len(shown) {
 		remaining := 0
 		for _, g := range groups[len(shown):] {
 			remaining += len(g.names)
 		}
-		lines = append(lines, fmt.Sprintf("  ... and %d more target(s) in %d more location(s); re-run the migration preview for the full list", remaining, len(groups)-len(shown)))
+		fmt.Fprintf(&b, "  ... and %d more target(s) in %d more location(s); re-run the migration preview for the full list\n", remaining, len(groups)-len(shown))
 	}
-	return lines
+	return b.String()
 }
 
 // installFlagSuffix reproduces the non-default flags of the failed

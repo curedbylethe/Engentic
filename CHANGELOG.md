@@ -4,7 +4,7 @@
 
 ### Fixed
 
-- Collision refusal during `install --apply` now lists blocked targets grouped by directory (instead of one long semicolon-joined line), states that nothing was changed, and prints the exact migrate/manual-move commands to run next, reproducing any non-default `--home`, `--only`, or `--ownership-file` flags.
+- Collision refusal during `install --apply` now renders blocked targets as an aligned table (grouped by directory when there are many, instead of one long semicolon-joined line), states that nothing was changed, and prints the exact migrate/manual-move commands to run next, reproducing any non-default `--home`, `--only`, or `--ownership-file` flags.
 
 ## [0.5.0] - 2026-12-11
 

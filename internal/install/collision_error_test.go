@@ -15,6 +15,8 @@ func TestCollisionErrorSingleShowsFullPathAndSteps(t *testing.T) {
 	for _, want := range []string{
 		"Refusing install due to non-owned target collisions: 1 target(s)",
 		"Nothing was changed.",
+		"TARGET",
+		"STATE",
 		blocked[0].Path,
 		"engentic install --migrate --dry-run --home " + home + " --only claude-code",
 		"engentic install --migrate --apply --review-token <TOKEN from the latest preview>",
@@ -49,7 +51,7 @@ func TestCollisionErrorManyGroupsByDirectory(t *testing.T) {
 	if strings.Count(msg, "/home/u/.claude/skills/") != 1 {
 		t.Fatalf("expected one grouped .claude line:\n%s", msg)
 	}
-	for _, want := range []string{"26 target(s)", "skill-00", "skill-12", "existing non-owned symlink)", "--migrate --dry-run"} {
+	for _, want := range []string{"26 target(s)", "LOCATION", "TARGETS", "STATE", "skill-00", "skill-12", "existing non-owned symlink", "--migrate --dry-run"} {
 		if !strings.Contains(msg, want) {
 			t.Fatalf("grouped collision error missing %q:\n%s", want, msg)
 		}
@@ -57,6 +59,14 @@ func TestCollisionErrorManyGroupsByDirectory(t *testing.T) {
 	// Default home is not reproduced in suggested commands.
 	if strings.Contains(msg, "--home "+userHome) {
 		t.Fatalf("unexpected --home for default home:\n%s", msg)
+	}
+}
+
+func TestCollisionErrorSanitizesCells(t *testing.T) {
+	blocked := []Collision{{Path: "/h/a\tb", Reason: "bad\nreason\ttab"}}
+	msg := collisionError(blocked, ApplyOptions{PlanOptions: PlanOptions{Home: "/h"}}, "").Error()
+	if !strings.Contains(msg, "bad reason tab") || !strings.Contains(msg, "/h/a b") {
+		t.Fatalf("cell control characters not sanitized to spaces:\n%s", msg)
 	}
 }
 
