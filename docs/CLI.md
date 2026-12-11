@@ -180,7 +180,7 @@ engentic validate check-plan <plan-dir> --repo-root .
 
 ## Optional toolchain
 
-Use `engentic install --with-tools` to preview adding RTK, ProjectMem, Context-Mode, and CodeGraph through Tokless. Tokless v1.0.19 or newer is required. Use `--only codex`, `--only claude-code`, or `--only opencode` to select a harness for the optional toolchain. Pi, Antigravity, Copilot (`github-copilot` alias), and Cursor are core-only in wave 1 and cannot be selected with `--with-tools` (no Tokless agent mapping); selecting one fails with an unsupported-harness error. Plain install works without Tokless for every harness. On apply, a missing or outdated Tokless triggers an approval prompt to install the latest Tokless (see step 2 below).
+Use `engentic install --with-tools` to preview adding RTK, ProjectMem, Context-Mode, and CodeGraph through Tokless. Tokless v1.0.19 or newer is required. Use `--only codex`, `--only claude-code`, or `--only opencode` to select a harness for the optional toolchain. Pi, Antigravity, Copilot (`github-copilot` alias), and Cursor are core-only in wave 1 and cannot be selected with `--with-tools` (no Tokless agent mapping); selecting one via CLI flags fails with an unsupported-harness error (interactive setup reports the tools as unavailable and offers a core-only install instead). Plain install works without Tokless for every harness. On apply, a missing or outdated Tokless triggers an approval prompt to install the latest Tokless (see step 2 below).
 
 ```sh
 engentic install --with-tools --only codex

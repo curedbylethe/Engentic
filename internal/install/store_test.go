@@ -1064,3 +1064,45 @@ func TestPiCodexSharedSkillRootDedupeAndSelectiveUninstall(t *testing.T) {
 	t.Run("codex then pi", func(t *testing.T) { run(t, "codex", "pi") })
 	t.Run("pi then codex", func(t *testing.T) { run(t, "pi", "codex") })
 }
+
+func TestWithHooksReportsNoHookForCoreOnly(t *testing.T) {
+	bundle := makeBundle("0.4.0", "# Core\n", map[string]string{
+		"quick-task": "---\nname: quick-task\ndescription: Quick.\n---\n",
+	})
+	countNotes := func(hooks []OptInHook, h string) int {
+		n := 0
+		for _, o := range hooks {
+			if o.Harness == h && o.Note == "No safety hook available for this harness (core-only support); no hook is installed." {
+				n++
+			}
+		}
+		return n
+	}
+	for _, tc := range []struct {
+		name string
+		opts PlanOptions
+	}{
+		{"with-hooks pi", PlanOptions{Only: []string{"pi"}, WithHooks: true}},
+		{"with-hooks mixed", PlanOptions{Only: []string{"claude-code", "copilot"}, WithHooks: true}},
+		{"both flags pi deduped", PlanOptions{Only: []string{"pi"}, WithHooks: true, InstallSafetyHooks: true}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			home := t.TempDir()
+			tc.opts.Home = home
+			tc.opts.Assets = &bundle
+			plan, err := PlanInstall(tc.opts)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, h := range tc.opts.Only {
+				want := 1
+				if h == "claude-code" {
+					want = 0
+				}
+				if got := countNotes(plan.OptInHooks, h); got != want {
+					t.Fatalf("%s: OptInHooks for %s = %d notes, want %d (%+v)", tc.name, h, got, want, plan.OptInHooks)
+				}
+			}
+		})
+	}
+}

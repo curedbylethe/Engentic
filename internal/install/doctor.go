@@ -292,31 +292,42 @@ func RunDoctorWithOptions(opts DoctorOptions) (*DoctorReport, error) {
 
 	for _, rawPath := range msKeys {
 		meta, _ := ownership.symlinkMeta(rawPath)
-		if isKnownHarness(meta.Harness) && !slices.Contains(harnesses, meta.Harness) {
+		// Planning dedupes shared targets (pi+codex -> ~/.agents/skills) under
+		// the first-selected harness, so attribution alone cannot scope a
+		// single-sharer doctor run. Credit every selected harness whose skill
+		// dir holds this link before applying the attribution skip.
+		var sharers []string
+		if meta.Kind == "skill" {
+			dir := filepath.Dir(filepath.Clean(rawPath))
+			for h, rel := range HarnessSkillDirs {
+				if slices.Contains(harnesses, h) &&
+					filepath.Join(append([]string{home}, rel...)...) == dir {
+					sharers = append(sharers, h)
+				}
+			}
+		}
+		if isKnownHarness(meta.Harness) && !slices.Contains(harnesses, meta.Harness) && len(sharers) == 0 {
 			continue
 		}
 		checkedManagedLinks++
+		credit := sharers
 		if slices.Contains(harnesses, meta.Harness) {
 			checkedHarnessLinks++
 			installedHarnesses[meta.Harness] = true
-			if meta.Kind == "skill" {
-				// Planning dedupes shared targets (pi+codex -> ~/.agents/skills)
-				// under the first harness; credit every selected harness whose
-				// skill dir holds this link, else the sharer looks skill-less.
-				credit := []string{meta.Harness}
-				for h, rel := range HarnessSkillDirs {
-					if h != meta.Harness && slices.Contains(harnesses, h) &&
-						filepath.Join(append([]string{home}, rel...)...) == filepath.Dir(filepath.Clean(rawPath)) {
-						credit = append(credit, h)
-					}
-				}
-				for _, h := range credit {
-					if ownedSkillsByHarness[h] == nil {
-						ownedSkillsByHarness[h] = map[string]bool{}
-					}
-					ownedSkillsByHarness[h][filepath.Base(rawPath)] = true
-				}
+			if meta.Kind == "skill" && !slices.Contains(credit, meta.Harness) {
+				credit = append(credit, meta.Harness)
 			}
+		}
+		if len(sharers) > 0 && !slices.Contains(harnesses, meta.Harness) {
+			// Sharer credit stands in for the unattributed harness link.
+			checkedHarnessLinks++
+		}
+		for _, h := range credit {
+			installedHarnesses[h] = true
+			if ownedSkillsByHarness[h] == nil {
+				ownedSkillsByHarness[h] = map[string]bool{}
+			}
+			ownedSkillsByHarness[h][filepath.Base(rawPath)] = true
 		}
 		if !isSymlink(rawPath) {
 			checks = append(checks, DoctorCheck{
