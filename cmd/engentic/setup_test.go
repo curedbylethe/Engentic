@@ -10,6 +10,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/curedbylethe/Engentic/internal/install"
 	"github.com/curedbylethe/Engentic/internal/teststub"
 )
 
@@ -25,7 +26,7 @@ func TestSetupCoreInstallAndCancellation(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			home := t.TempDir()
 			var out, stderr bytes.Buffer
-			if code := runSetup(home, bufio.NewReader(strings.NewReader(tt.input)), &out, &stderr); code != 0 {
+			if code := runSetup(home, bufio.NewReader(strings.NewReader(tt.input)), &out, &stderr, setupChoices); code != 0 {
 				t.Fatalf("exit %d: %s", code, stderr.String())
 			}
 			_, err := os.Stat(filepath.Join(home, ".codex", "AGENTS.md"))
@@ -47,6 +48,80 @@ func TestSetupToolSelection(t *testing.T) {
 	}
 }
 
+func TestSetupChecklist(t *testing.T) {
+	var out bytes.Buffer
+	options := []string{"claude-code", "codex"}
+	input := bufio.NewReader(strings.NewReader(" \x1b[B \r \n"))
+	got, ok := setupChecklist(&out, input, "Agents", options, "all", true)
+	if !ok || !slices.Equal(got, []string{"codex"}) {
+		t.Fatalf("choices: %v, accepted: %v", got, ok)
+	}
+	output := out.String()
+	if !strings.Contains(output, "Select at least one") || !strings.Contains(output, "\x1b[1;36m") ||
+		!strings.HasSuffix(output, "\x1b[4A\r\x1b[J") {
+		t.Fatalf("checklist output: %q", output)
+	}
+	out.Reset()
+	if _, ok := setupChecklist(&out, bufio.NewReader(strings.NewReader("q")), "Agents", options, "all", false); ok ||
+		strings.Contains(out.String(), "\x1b[1;36m") {
+		t.Fatalf("monochrome cancellation: %q", out.String())
+	}
+}
+
+func TestSetupSkillMigration(t *testing.T) {
+	for _, tt := range []struct {
+		name, confirmation string
+		file               bool
+		code               int
+	}{
+		{"apply", "y\n", false, 0},
+		{"decline", "n\n", false, 0},
+		{"blocked", "y\n", true, 1},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			home := t.TempDir()
+			skill := filepath.Join(home, ".agents", "skills", "engineer")
+			original := skill
+			if !tt.file {
+				original = filepath.Join(skill, "SKILL.md")
+			}
+			if err := os.MkdirAll(filepath.Dir(original), 0700); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(original, []byte("old skill"), 0600); err != nil {
+				t.Fatal(err)
+			}
+			var out, stderr bytes.Buffer
+			input := bufio.NewReader(strings.NewReader("2\n\nn\n" + tt.confirmation))
+			if code := runSetup(home, input, &out, &stderr, setupChoices); code != tt.code {
+				t.Fatalf("exit %d, want %d: %s", code, tt.code, stderr.String())
+			}
+			backups := filepath.Join(home, ".agents", "backups")
+			if tt.name == "apply" {
+				entries, err := os.ReadDir(backups)
+				if err != nil || len(entries) != 1 {
+					t.Fatalf("backups: %v, %v", entries, err)
+				}
+				if data, err := os.ReadFile(original); err != nil || string(data) == "old skill" {
+					t.Fatalf("release skill absent: %v", err)
+				}
+				if _, err := install.Rollback(backups, entries[0].Name(), false, false); err != nil {
+					t.Fatal(err)
+				}
+			} else if _, err := os.Stat(backups); !os.IsNotExist(err) {
+				t.Fatalf("unexpected backup state: %v", err)
+			}
+			if data, err := os.ReadFile(original); err != nil || string(data) != "old skill" {
+				t.Fatalf("original skill lost: %q, %v", data, err)
+			}
+			if tt.file && !strings.Contains(stderr.String(), "move these items aside") ||
+				!tt.file && !strings.Contains(out.String(), "keep a rollback backup:") {
+				t.Fatalf("missing migration message: %s%s", out.String(), stderr.String())
+			}
+		})
+	}
+}
+
 func TestSetupAppliesSelectedOptionalTool(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("PATH", teststub.Install(t, "tokless"))
@@ -54,8 +129,12 @@ func TestSetupAppliesSelectedOptionalTool(t *testing.T) {
 		t.Setenv(key, "")
 	}
 	t.Setenv("TEST_SETUP_HOME", home)
+	skill := filepath.Join(home, ".agents", "skills", "engineer")
+	if err := os.MkdirAll(skill, 0700); err != nil {
+		t.Fatal(err)
+	}
 	var out, stderr bytes.Buffer
-	if code := runSetup(home, bufio.NewReader(strings.NewReader("2\n4\ny\ny\n")), &out, &stderr); code != 0 {
+	if code := runSetup(home, bufio.NewReader(strings.NewReader("2\n4\ny\ny\n")), &out, &stderr, setupChoices); code != 0 {
 		t.Fatalf("exit %d: %s\n%s", code, out.String(), stderr.String())
 	}
 	if !strings.Contains(out.String(), "codex guardrail hook:") {

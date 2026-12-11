@@ -24,7 +24,7 @@ func main() {
 		if err != nil {
 			fmt.Fprintln(os.Stderr, "ERROR:", err)
 		} else {
-			code = runSetup(home, input, os.Stdout, os.Stderr)
+			code = runSetup(home, input, os.Stdout, os.Stderr, terminalSetupChoices)
 		}
 		if pause {
 			fmt.Fprint(os.Stdout, "Press Enter to close. ")

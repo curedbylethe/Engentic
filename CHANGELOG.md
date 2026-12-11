@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Changed
+
+- Bare `engentic` uses inline checkboxes and clears completed lists on supported terminals. Setup previews eligible skill replacements and applies them with a rollback backup after confirmation.
+
 ## [0.5.1] - 2026-12-11
 
 ### Added
