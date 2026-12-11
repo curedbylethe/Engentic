@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.5.1] - 2026-12-11
+
 ### Added
 
 - Start interactive setup by running Engentic without arguments on Windows, macOS, and Linux. Choose coding agents, optional Tokless tools, and guardrail hook instructions before applying.
