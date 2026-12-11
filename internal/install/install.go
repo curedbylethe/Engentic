@@ -934,13 +934,16 @@ func collisionError(blocked []Collision, opts ApplyOptions, ownPath string) erro
 // because tabwriter treats tab/newline as structure.
 func blockedTargetsTable(blocked []Collision) string {
 	clean := func(s string) string {
-		return strings.Map(func(r rune) rune {
-			switch r {
+		// Byte-wise, not strings.Map: Map would replace invalid UTF-8
+		// bytes in Unix filenames with U+FFFD, making paths uncopyable.
+		b := []byte(s)
+		for i, c := range b {
+			switch c {
 			case '\t', '\v', '\n', '\f', '\r':
-				return ' '
+				b[i] = ' '
 			}
-			return r
-		}, s)
+		}
+		return string(b)
 	}
 	var b strings.Builder
 	w := tabwriter.NewWriter(&b, 0, 8, 2, ' ', 0)
@@ -1011,11 +1014,25 @@ func installFlagSuffix(opts ApplyOptions, ownPath string) string {
 }
 
 func shellQuoteForError(s string) string {
-	if s == "" || !strings.ContainsAny(s, " \t\n\v\f\r'\"$`\\!#&|;<>(){}[]*?~") {
+	if s == "" {
+		return "''"
+	}
+	needsQuote := strings.ContainsAny(s, " \t\n\v\f\r'\"$`\\!#&|;<>(){}[]*?~")
+	if !needsQuote {
+		// zsh expands a leading =, %, or ^ in an unquoted word.
+		switch s[0] {
+		case '=', '%', '^':
+			needsQuote = true
+		}
+	}
+	if !needsQuote {
 		return s
 	}
-	// Single quotes disable shell expansion; escape embedded ones as '\''.
-	return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'"
+	// Single quotes disable expansion. Escape embedded apostrophes as
+	// '"'"' (close, a double-quoted apostrophe, reopen) instead of the
+	// POSIX '\'' form, because backslash is literal in PowerShell, so
+	// the result also parses when pasted there.
+	return "'" + strings.ReplaceAll(s, "'", `'"'"'`) + "'"
 }
 
 func ApplyInstall(opts ApplyOptions) (*ApplyResult, error) {

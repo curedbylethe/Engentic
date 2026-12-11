@@ -72,6 +72,19 @@ func TestCollisionErrorSanitizesCells(t *testing.T) {
 	}
 }
 
+func TestCollisionErrorPreservesInvalidUTF8(t *testing.T) {
+	// Unix filenames may hold invalid UTF-8 bytes; the table must pass
+	// them through byte-for-byte so the path stays copyable.
+	blocked := []Collision{{Path: "/h/a\xff\tb", Reason: "bad\xffreason"}}
+	msg := collisionError(blocked, ApplyOptions{PlanOptions: PlanOptions{Home: "/h"}}, "").Error()
+	if !strings.Contains(msg, "/h/a\xff b") || !strings.Contains(msg, "bad\xffreason") {
+		t.Fatalf("invalid UTF-8 bytes not preserved in table:\n%q", msg)
+	}
+	if strings.Contains(msg, "\uFFFD") {
+		t.Fatalf("invalid UTF-8 bytes replaced with U+FFFD:\n%q", msg)
+	}
+}
+
 func TestCollisionErrorMigrateModeGuidesToFreshPreview(t *testing.T) {
 	blocked := []Collision{{Path: "/h/.local/bin/engentic", Reason: "outside migration scope"}}
 	msg := collisionError(blocked, ApplyOptions{PlanOptions: PlanOptions{Home: "/h"}, Migrate: true}, "").Error()
@@ -102,21 +115,65 @@ func TestCollisionErrorGroupCap(t *testing.T) {
 			t.Fatalf("group-cap collision error missing %q:\n%s", want, msg)
 		}
 	}
-	if strings.Contains(msg, "dir-6/") {
-		t.Fatalf("group-cap error should hide groups beyond the cap:\n%s", msg)
+	for i := 0; i < 5; i++ {
+		if want := fmt.Sprintf("dir-%d/", i); !strings.Contains(msg, want) {
+			t.Fatalf("group-cap error should show %q within the cap:\n%s", want, msg)
+		}
+	}
+	for i := 5; i < 7; i++ {
+		if want := fmt.Sprintf("dir-%d/", i); strings.Contains(msg, want) {
+			t.Fatalf("group-cap error should hide %q beyond the cap:\n%s", want, msg)
+		}
+	}
+	if n := strings.Count(msg, "dir-"); n != 5 {
+		t.Fatalf("group-cap error should show exactly 5 location rows, found %d dir- mentions:\n%s", n, msg)
 	}
 }
 
 func TestCollisionErrorQuotesFlagValues(t *testing.T) {
 	blocked := []Collision{{Path: "/h/.claude/skills/x", Reason: "existing non-owned file or directory at target path"}}
 	home := filepath.Join(string(os.PathSeparator)+"h", "a $b")
-	own := filepath.Join(string(os.PathSeparator)+"h", "own file.json")
+	own := filepath.Join(string(os.PathSeparator)+"h", "own'file.json")
 	msg := collisionError(blocked,
 		ApplyOptions{PlanOptions: PlanOptions{Home: home}},
 		own).Error()
-	for _, want := range []string{"--home '" + home + "'", "--ownership-file '" + own + "'"} {
+	quotedOwn := "'" + strings.ReplaceAll(own, "'", `'"'"'`) + "'"
+	for _, want := range []string{"--home '" + home + "'", "--ownership-file " + quotedOwn} {
 		if !strings.Contains(msg, want) {
 			t.Fatalf("collision error missing quoted %q:\n%s", want, msg)
+		}
+	}
+}
+
+func TestCollisionErrorQuotesEmptyOnlyValue(t *testing.T) {
+	blocked := []Collision{{Path: "/h/.claude/skills/x", Reason: "existing non-owned file or directory at target path"}}
+	msg := collisionError(blocked,
+		ApplyOptions{PlanOptions: PlanOptions{Home: "/h", Only: []string{""}}}, "").Error()
+	if !strings.Contains(msg, "--only ''") {
+		t.Fatalf("empty --only value not quoted as '':\n%s", msg)
+	}
+}
+
+func TestShellQuoteForError(t *testing.T) {
+	for _, tc := range []struct{ in, want string }{
+		{"", "''"},
+		{"plain", "plain"},
+		{"/h/a=b", "/h/a=b"},
+		{"/h/a%b^c", "/h/a%b^c"},
+		{"=cmd", "'=cmd'"},
+		{"%1", "'%1'"},
+		{"^neg", "'^neg'"},
+		{"a'b", `'a'"'"'b'`},
+		{"a''b", `'a'"'"''"'"'b'`},
+		{"a $b`c", "'a $b`c'"},
+		{"a\\b", "'a\\b'"},
+		{"a\nb", "'a\nb'"},
+		{"a\xffb c", "'a\xffb c'"},
+		{"~u", "'~u'"},
+		{"a\tb", "'a\tb'"},
+	} {
+		if got := shellQuoteForError(tc.in); got != tc.want {
+			t.Errorf("shellQuoteForError(%q) = %q, want %q", tc.in, got, tc.want)
 		}
 	}
 }
