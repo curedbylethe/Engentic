@@ -21,7 +21,7 @@ Confirm to install the managed rules and skills. Run `engentic doctor`
 to check the installation.
 
 Review the preview (`engentic install --dry-run`) before applying. The
-installer targets Claude Code, Codex, and OpenCode by default. It leaves shell
+installer targets Claude Code, Codex, OpenCode, Pi, Antigravity, Muse Copilot, and Cursor by default. It leaves shell
 startup files and hooks unchanged. `engentic install --apply --with-hooks`
 reports optional hook snippets; it does not install them automatically. The
 installer reports a `timestamp` in its apply JSON. To restore the previous
@@ -136,7 +136,12 @@ downloading with `gh` or `curl`, which do not attach the quarantine attribute.
 | **Codex** | Implemented (`~/.codex/AGENTS.md`, `~/.agents/skills/`, `PreToolUse` `--decision deny` snippet) | Verified (installer, rollback, static audit, hook tests) | `v0.4.0` isolated-HOME `current` symlink skill discovery and `AGENTS.md` loading verified; fresh non-interactive `PreToolUse` firing unverified (see [v0.4.0 verification](RELEASE-VERIFICATION.md#v040-release)) | Codex `PreToolUse` requires `--decision deny` ([security model](SECURITY-MODEL.md)). |
 | **OpenCode** | Implemented (`~/.config/opencode/AGENTS.md`, `~/.config/opencode/skills/`, TypeScript guard plugin) | Verified (installer, rollback, JSONC audit tests) | `v0.4.0` isolated-HOME (`--standalone`) `current` symlink skill discovery and `one-way-door-guard.ts` block verified | Does not load Claude/Codex `hooks.json`; uses TS plugin hook. |
 | **`cmux` orchestration** | Implemented (opt-in detached worktree review dispatch via `engentic review dispatch`) | Verified (mocked `cmux` CLI + real temp git worktree tests) | No live `cmux` session run | Requires `cmux` CLI when invoked; not required for core workflows. |
-| **Antigravity** | **Planned (not yet implemented)** | Not applicable | Not applicable | Native Antigravity discovery is deferred. |
+| **Pi** | Implemented, core-only (`~/.pi/agent/AGENTS.md`, `~/.agents/skills/`; no safety hook and no Tokless mapping in wave 1) | Verified (installer dry-run/apply/rollback, shared-root selective uninstall, static audit) | Not verified in a live Pi session | Shares `~/.agents/skills/` with Codex; planning emits one link per skill and selective uninstall leaves shared skills while the other harness remains. `doctor` reports "no safety hook". |
+| **Antigravity** | Implemented, core-only (`~/.gemini/AGENTS.md`, `~/.gemini/config/skills/`; no safety hook and no Tokless mapping in wave 1) | Verified (installer dry-run/apply/rollback, static audit) | Not verified in a live Antigravity session | No documented tool-call hook surface; hook support deferred. `doctor` reports "no safety hook". |
+| **Muse** | Implemented, core-only, skills-only (`~/.copilot/skills/`; no rules file, no safety hook, no Tokless mapping in wave 1) | Verified (installer dry-run/apply/rollback, static audit) | Not verified in a live Copilot session | No settled global rules file verified from official docs, so no rules target is written. `--only github-copilot` aliases to `copilot`. `doctor` reports "no safety hook". |
+| **Cursor** | Implemented, core-only, skills-only (`~/.cursor/skills/`; no rules file, no safety hook, no Tokless mapping in wave 1) | Verified (installer dry-run/apply/rollback, static audit) | Not verified in a live Cursor session | No settled global rules file verified from official docs, so no rules target is written. `doctor` reports "no safety hook". |
+| **T3 Code** | Not an install target | Not applicable | Not applicable | T3 Code is a control plane over provider harnesses, not a harness itself; installs into Pi, Antigravity, Claude Code, Codex, and OpenCode surface automatically. |
+| **DeepSeek Harness** | Deferred | Not applicable | Not applicable | Deferred while developer-preview with announced compatibility-breaking changes. Its surfaces (`~/.dsh/AGENTS.md`, `~/.agents/skills`) fit core-only install when stable. |
 
 On Windows, merge the Windows hook snippet variants instead of the POSIX ones: Claude Code uses the exec-form snippet (`hook-snippet.windows.json`) and Codex uses the snippet's `commandWindows` entry. Both invoke `engentic.exe hook one-way-door` directly, so `engentic.exe` must be on `PATH`. The POSIX shell wrapper (`hooks/one-way-door-guard.sh`) still requires bash and does not run on Windows. Installation, rollback, and uninstall work without bash.
 

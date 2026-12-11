@@ -17,7 +17,7 @@ Thank you for your interest in contributing to `engentic`. Contributions are pro
 - `skills/` — Role-separated skills that reference `contracts/` instead of duplicating lifecycle rules.
 - `rules/` — Modular global instruction blocks (`core.md`, `style.md`, `tools.md`).
 - `scripts/` — Zero-dependency contributor/release helpers (`verify-citations.py`, `measure-harness-runtime.py`, `verify-release-binary.sh`).
-- `hooks/` and `adapters/` — Opt-in guardrails and thin harness adapters (`claude-code`, `codex`, `opencode`, `cmux`).
+- `hooks/` and `adapters/` — Opt-in guardrails and thin harness adapters (`claude-code`, `codex`, `opencode`, `pi`, `antigravity`, `copilot`, `cursor`, `cmux`).
 - `schemas/` and `evals/` — Declarative JSON schemas, deterministic fixtures (`F1`–`F11`), and evaluation runner.
 - `tests/` — Standard-library `unittest` suite exercising CLI subcommands, wrappers, and eval mechanics.
 
