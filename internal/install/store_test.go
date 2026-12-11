@@ -823,3 +823,244 @@ func TestHookSnippetRelpathSelectsWindowsClaudeSnippet(t *testing.T) {
 		}
 	}
 }
+
+func TestNormalizeHarnessesAliasesAndError(t *testing.T) {
+	cases := []struct {
+		only []string
+		want []string
+	}{
+		{[]string{"github-copilot"}, []string{"copilot"}},
+		{[]string{"GitHub-Copilot"}, []string{"copilot"}},
+		{[]string{" pi "}, []string{"pi"}},
+		{[]string{"antigravity"}, []string{"antigravity"}},
+		{[]string{"copilot", "cursor"}, []string{"copilot", "cursor"}},
+		{[]string{"codex", "codex", "pi"}, []string{"codex", "pi"}},
+		{[]string{"claude"}, []string{"claude-code"}},
+	}
+	for _, tc := range cases {
+		got, err := NormalizeHarnesses(tc.only)
+		if err != nil {
+			t.Fatalf("NormalizeHarnesses(%v): %v", tc.only, err)
+		}
+		if strings.Join(got, ",") != strings.Join(tc.want, ",") {
+			t.Errorf("NormalizeHarnesses(%v) = %v, want %v", tc.only, got, tc.want)
+		}
+	}
+	got, err := NormalizeHarnesses(nil)
+	if err != nil || strings.Join(got, ",") != "claude-code,codex,opencode,pi,antigravity,copilot,cursor" {
+		t.Fatalf("default harnesses = %v, err=%v", got, err)
+	}
+	_, err = NormalizeHarnesses([]string{"bogus"})
+	for _, want := range []string{`"bogus"`, "claude-code", "codex", "opencode", "pi", "antigravity", "copilot", "cursor"} {
+		if err == nil || !strings.Contains(err.Error(), want) {
+			t.Fatalf("error %v must contain %q", err, want)
+		}
+	}
+}
+
+var coreOnlyHarnesses = []struct {
+	name      string
+	rulesRel  string // slash form; empty for skills-only harnesses
+	skillsRel string
+}{
+	{"pi", ".pi/agent/AGENTS.md", ".agents/skills"},
+	{"antigravity", ".gemini/AGENTS.md", ".gemini/config/skills"},
+	{"copilot", "", ".copilot/skills"},
+	{"cursor", "", ".cursor/skills"},
+}
+
+func skillLinkPaths(specs []SymlinkSpec) []string {
+	var paths []string
+	for _, s := range specs {
+		if s.Kind == "skill" {
+			paths = append(paths, s.Path)
+		}
+	}
+	return paths
+}
+
+func TestCoreOnlyHarnessDryRunTargets(t *testing.T) {
+	bundle := makeBundle("0.4.0", "# Core\n", map[string]string{
+		"quick-task": "---\nname: quick-task\ndescription: Quick.\n---\n",
+		"engineer":   "---\nname: engineer\ndescription: Engineer.\n---\n",
+	})
+	for _, tc := range coreOnlyHarnesses {
+		t.Run(tc.name, func(t *testing.T) {
+			home := t.TempDir()
+			plan, err := PlanInstall(PlanOptions{Home: home, Assets: &bundle, Only: []string{tc.name}, InstallSafetyHooks: true})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(plan.Collisions) != 0 {
+				t.Fatalf("collisions: %+v", plan.Collisions)
+			}
+			if pathExistsNoFollow(filepath.Join(home, ".agents", "engentic")) {
+				t.Fatal("dry-run must not materialize a release")
+			}
+			wantRules := ""
+			if tc.rulesRel != "" {
+				wantRules = filepath.Join(home, filepath.FromSlash(tc.rulesRel))
+			}
+			gotRules := 0
+			for _, w := range plan.Writes {
+				if w.Error != "" {
+					t.Fatalf("write error for %s: %+v", w.Target, w.Error)
+				}
+				base := filepath.Base(w.Target)
+				if base == "settings.json" || base == "hooks.json" || strings.HasSuffix(base, "one-way-door-guard.ts") {
+					t.Fatalf("core-only harness must plan no safety hook, got write %s", w.Target)
+				}
+				if w.Target == wantRules {
+					gotRules++
+				}
+			}
+			if wantRules != "" && gotRules != 1 {
+				t.Fatalf("want exactly one rules write at %s, got %d (%+v)", wantRules, gotRules, plan.Writes)
+			}
+			if wantRules == "" && len(plan.Writes) != 0 {
+				t.Fatalf("skills-only harness must plan no file writes, got %+v", plan.Writes)
+			}
+			links := skillLinkPaths(plan.CreateSymlinks)
+			if len(links) != 2 {
+				t.Fatalf("want 2 skill links, got %v", links)
+			}
+			skillRoot := filepath.Join(home, filepath.FromSlash(tc.skillsRel))
+			for _, link := range links {
+				if filepath.Dir(link) != skillRoot {
+					t.Fatalf("skill link %s not under %s", link, skillRoot)
+				}
+			}
+			foundNoHook := false
+			for _, h := range plan.OptInHooks {
+				if h.Harness == tc.name && strings.Contains(h.Note, "No safety hook available") {
+					foundNoHook = true
+				}
+			}
+			if !foundNoHook {
+				t.Fatalf("InstallSafetyHooks on core-only %s must report no hook, got %+v", tc.name, plan.OptInHooks)
+			}
+		})
+	}
+}
+
+func TestCoreOnlyHarnessApplyAndRollback(t *testing.T) {
+	bundle := makeBundle("0.4.0", "# Core\n", map[string]string{
+		"quick-task": "---\nname: quick-task\ndescription: Quick.\n---\n",
+	})
+	for _, tc := range coreOnlyHarnesses {
+		t.Run(tc.name, func(t *testing.T) {
+			home := t.TempDir()
+			backups := filepath.Join(home, ".agents", "backups")
+			res, err := ApplyInstall(ApplyOptions{
+				PlanOptions: PlanOptions{Home: home, Assets: &bundle, Only: []string{tc.name}},
+				BackupRoot:  backups,
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if res.Timestamp == nil {
+				t.Fatal("apply must return a backup timestamp")
+			}
+			skillLink := filepath.Join(home, filepath.FromSlash(tc.skillsRel), "quick-task")
+			if !isSymlink(skillLink) {
+				t.Fatalf("skill link missing after apply: %s", skillLink)
+			}
+			rulesPath := ""
+			if tc.rulesRel != "" {
+				rulesPath = filepath.Join(home, filepath.FromSlash(tc.rulesRel))
+				if !isRegularFileFollow(rulesPath) {
+					t.Fatalf("rules file missing after apply: %s", rulesPath)
+				}
+			}
+			if _, err := Rollback(backups, *res.Timestamp, false, false); err != nil {
+				t.Fatal(err)
+			}
+			if rulesPath != "" && pathExistsNoFollow(rulesPath) {
+				t.Fatalf("rollback left rules file %s", rulesPath)
+			}
+			if pathExistsNoFollow(skillLink) {
+				t.Fatalf("rollback left skill link %s", skillLink)
+			}
+			if pathExistsNoFollow(filepath.Join(home, ".agents", "engentic", "current")) {
+				t.Fatal("rollback left current link")
+			}
+		})
+	}
+}
+
+func TestPiCodexSharedSkillRootDedupeAndSelectiveUninstall(t *testing.T) {
+	bundle := makeBundle("0.4.0", "# Core\n", map[string]string{
+		"quick-task": "---\nname: quick-task\ndescription: Quick.\n---\n",
+		"engineer":   "---\nname: engineer\ndescription: Engineer.\n---\n",
+	})
+	run := func(t *testing.T, first, second string) {
+		t.Helper()
+		home := t.TempDir()
+		backups := filepath.Join(home, ".agents", "backups")
+		plan, err := PlanInstall(PlanOptions{Home: home, Assets: &bundle, Only: []string{first, second}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		links := skillLinkPaths(plan.CreateSymlinks)
+		seen := map[string]bool{}
+		for _, link := range links {
+			if seen[link] {
+				t.Fatalf("duplicate planned link %s", link)
+			}
+			seen[link] = true
+			if filepath.Dir(link) != filepath.Join(home, ".agents", "skills") {
+				t.Fatalf("shared link %s not under ~/.agents/skills", link)
+			}
+		}
+		if len(links) != 2 || len(plan.Collisions) != 0 {
+			t.Fatalf("want 2 deduped links and no collisions, got %v / %+v", links, plan.Collisions)
+		}
+		if _, err := ApplyInstall(ApplyOptions{
+			PlanOptions: PlanOptions{Home: home, Assets: &bundle, Only: []string{first, second}},
+			BackupRoot:  backups,
+		}); err != nil {
+			t.Fatal(err)
+		}
+		shared := filepath.Join(home, ".agents", "skills", "quick-task")
+		if !isSymlink(shared) || !isSymlink(filepath.Join(home, ".agents", "skills", "engineer")) {
+			t.Fatal("shared skill links missing after apply")
+		}
+		rules := map[string]string{
+			"codex": filepath.Join(home, ".codex", "AGENTS.md"),
+			"pi":    filepath.Join(home, ".pi", "agent", "AGENTS.md"),
+		}
+		un, err := ApplyUninstall(home, backups, []string{first}, "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !isSymlink(shared) {
+			t.Fatalf("selective uninstall of %s removed shared skill still used by %s", first, second)
+		}
+		if pathExistsNoFollow(rules[first]) {
+			t.Fatalf("selective uninstall of %s left its rules file", first)
+		}
+		if !isRegularFileFollow(rules[second]) {
+			t.Fatalf("selective uninstall of %s removed %s rules file", first, second)
+		}
+		skipped := 0
+		for _, s := range un.SkippedSymlinks {
+			if strings.Contains(s.Reason, "shared skill target still used by "+second) {
+				skipped++
+			}
+		}
+		if skipped != 2 {
+			t.Fatalf("want 2 shared-target skips naming %s, got %+v", second, un.SkippedSymlinks)
+		}
+		if _, err := ApplyUninstall(home, backups, []string{second}, ""); err != nil {
+			t.Fatal(err)
+		}
+		if pathExistsNoFollow(shared) {
+			t.Fatal("uninstalling both shared-root harnesses must remove shared skills")
+		}
+		if pathExistsNoFollow(rules[second]) {
+			t.Fatalf("uninstall of %s left its rules file", second)
+		}
+	}
+	t.Run("codex then pi", func(t *testing.T) { run(t, "codex", "pi") })
+	t.Run("pi then codex", func(t *testing.T) { run(t, "pi", "codex") })
+}

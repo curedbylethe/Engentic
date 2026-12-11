@@ -77,6 +77,18 @@ PATH = "/home/person/Downloads/tool"
   FAIL      static              nested-mcp-servers       opencode.jsonc has nested mcp.servers block (overlapping keys: a, z). Verify whether OpenCode ignores or double-spawns it at runtime.
   FAIL      static              dual-plugin-keys         opencode.jsonc defines both 'plugins' (plural) and 'plugin' (singular).
   WARN      runtime-unmeasured  dynamic-context-pruning  opencode-dcp plugin configured; measure runtime KV-cache hit rate impact before judging.
+
+== pi (instructions: 0 B) ==
+  PASS: no static anomalies detected
+
+== antigravity (instructions: 0 B) ==
+  PASS: no static anomalies detected
+
+== copilot (instructions: 0 B) ==
+  PASS: no static anomalies detected
+
+== cursor (instructions: 0 B) ==
+  PASS: no static anomalies detected
 `
 	if out.String() != want {
 		t.Fatalf("report text =\n%s\nwant:\n%s", out.String(), want)
@@ -98,7 +110,7 @@ func TestHarnessEmptyReport(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := `{"note":"Static config checks only. Runtime tool-discovery and KV-cache metrics must be measured separately per harness.","harnesses":[{"harness":"claude-code","instruction_bytes":0,"findings":[]},{"harness":"codex","instruction_bytes":0,"findings":[]},{"harness":"opencode","instruction_bytes":0,"findings":[]}]}`
+	want := `{"note":"Static config checks only. Runtime tool-discovery and KV-cache metrics must be measured separately per harness.","harnesses":[{"harness":"claude-code","instruction_bytes":0,"findings":[]},{"harness":"codex","instruction_bytes":0,"findings":[]},{"harness":"opencode","instruction_bytes":0,"findings":[]},{"harness":"pi","instruction_bytes":0,"findings":[]},{"harness":"antigravity","instruction_bytes":0,"findings":[]},{"harness":"copilot","instruction_bytes":0,"findings":[]},{"harness":"cursor","instruction_bytes":0,"findings":[]}]}`
 	if string(got) != want {
 		t.Fatalf("report JSON = %s; want %s", got, want)
 	}
@@ -106,7 +118,7 @@ func TestHarnessEmptyReport(t *testing.T) {
 	if err := report.WriteText(&out); err != nil {
 		t.Fatal(err)
 	}
-	if strings.Count(out.String(), "  PASS: no static anomalies detected\n") != 3 {
+	if strings.Count(out.String(), "  PASS: no static anomalies detected\n") != 7 {
 		t.Fatalf("expected a PASS line for each harness: %s", out.String())
 	}
 }

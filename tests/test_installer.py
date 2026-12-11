@@ -599,7 +599,7 @@ class TestInstaller(unittest.TestCase):
 
             # Dry-run writes nothing on a fresh HOME
             plan = _plan_install(home)
-            self.assertEqual(len(plan["writes"]), 3)
+            self.assertEqual(len(plan["writes"]), 5)
             self.assertGreater(len(plan["create_symlinks"]), 0)
             self.assertEqual(plan["collisions"], [])
             self.assertFalse((home / ".claude").exists())
@@ -607,7 +607,7 @@ class TestInstaller(unittest.TestCase):
 
             # Apply installs rules, skill symlinks, shared contracts/hooks/store, and passes doctor
             res = _apply_install(home)
-            self.assertEqual(res["applied_files"], 3)
+            self.assertEqual(res["applied_files"], 5)
             self.assertGreater(res["created_symlinks"], 0)
             self.assertTrue((home / ".agents" / "engentic" / "contracts" / "WORKFLOW.md").is_file())
             self.assertTrue((home / ".agents" / "engentic" / "hooks" / "one-way-door-guard.sh").is_file())
@@ -615,7 +615,7 @@ class TestInstaller(unittest.TestCase):
             self.assertTrue((home / ".claude" / "skills" / "quick-task" / "SKILL.md").is_file())
             self.assertTrue((home / ".agents" / "skills" / "quick-task" / "SKILL.md").is_file())
             self.assertTrue((home / ".config" / "opencode" / "skills" / "quick-task" / "SKILL.md").is_file())
-            for skills_dir in (".claude/skills", ".agents/skills", ".config/opencode/skills"):
+            for skills_dir in (".claude/skills", ".agents/skills", ".config/opencode/skills", ".gemini/config/skills", ".copilot/skills", ".cursor/skills"):
                 for skill in ("project-init", "research-feature"):
                     self.assertTrue((home / skills_dir / skill / "SKILL.md").is_file())
 
@@ -631,7 +631,7 @@ class TestInstaller(unittest.TestCase):
 
             # Uninstall removes owned entries and created rule files cleanly
             un = _apply_uninstall(home)
-            self.assertEqual(un["removed_files"], 3)
+            self.assertEqual(un["removed_files"], 5)
             self.assertGreater(un["removed_symlinks"], 0)
             self.assertFalse((home / ".claude" / "CLAUDE.md").exists())
             self.assertFalse((home / ".claude" / "skills" / "quick-task").exists())
@@ -643,7 +643,7 @@ class TestInstaller(unittest.TestCase):
             self.assertTrue((home / ".claude" / "skills" / "quick-task").is_symlink())
 
             rb_init = _rollback(home, res["timestamp"])
-            self.assertEqual(rb_init["restored_files"], 3)
+            self.assertEqual(rb_init["restored_files"], 5)
             self.assertGreater(rb_init["removed_created_symlinks"], 0)
             self.assertFalse((home / ".claude" / "CLAUDE.md").exists())
             self.assertFalse((home / ".claude" / "skills" / "quick-task").exists())
@@ -951,7 +951,7 @@ class TestInstaller(unittest.TestCase):
         with tempfile.TemporaryDirectory() as td:
             home = pathlib.Path(td)
             expected = (REPO / "skills/engineer/SKILL.md").read_text(encoding="utf-8")
-            skill_dirs = (".claude/skills", ".agents/skills", ".config/opencode/skills")
+            skill_dirs = (".claude/skills", ".agents/skills", ".config/opencode/skills", ".gemini/config/skills", ".copilot/skills", ".cursor/skills")
 
             res = _apply_install(home)
             for skills_dir in skill_dirs:
