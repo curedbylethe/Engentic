@@ -1414,6 +1414,7 @@ func applyInstall(opts ApplyOptions, preflightOnly bool) (*ApplyResult, error) {
 		Timestamp:   ts,
 		Home:        opts.Home,
 		Operation:   op,
+		SafetyHooks: opts.InstallSafetyHooks,
 		Status:      "in_progress",
 		Files:       []BackupFileRecord{},
 		Symlinks:    []BackupSymlinkRecord{},
@@ -2530,7 +2531,7 @@ func Rollback(backupRoot, timestamp string, force, recoverMode bool) (*RollbackR
 	targetKey := ParseBackupTimestamp(targetTS)
 	targetHome := manifest.Home
 
-	if opLabel == "migrate" && targetHome != "" {
+	if (opLabel == "migrate" || manifest.SafetyHooks) && targetHome != "" {
 		homeClean := filepath.Clean(targetHome)
 		var paths []string
 		for _, rec := range manifest.Files {
