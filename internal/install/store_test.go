@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"testing/fstest"
@@ -11,15 +12,16 @@ import (
 
 func makeBundle(version, ruleCore string, skills map[string]string) AssetBundle {
 	mfs := fstest.MapFS{
-		"VERSION":                                &fstest.MapFile{Data: []byte(version + "\n")},
-		"rules/core.md":                          &fstest.MapFile{Data: []byte(ruleCore)},
-		"rules/style.md":                         &fstest.MapFile{Data: []byte("# Style\n")},
-		"rules/tools.md":                         &fstest.MapFile{Data: []byte("# Tools\n")},
-		"contracts/WORKFLOW.md":                  &fstest.MapFile{Data: []byte("# Workflow " + version + "\n")},
-		"contracts/PLAN-FORMAT.md":               &fstest.MapFile{Data: []byte("# Plan Format " + version + "\n")},
-		"schemas/handoff.schema.json":            &fstest.MapFile{Data: []byte("{}\n")},
-		"hooks/one-way-door-guard.sh":            &fstest.MapFile{Data: []byte("#!/usr/bin/env bash\nexit 0\n")},
-		"adapters/claude-code/hook-snippet.json": &fstest.MapFile{Data: []byte(`{"hooks":{}}`)},
+		"VERSION":                                        &fstest.MapFile{Data: []byte(version + "\n")},
+		"rules/core.md":                                  &fstest.MapFile{Data: []byte(ruleCore)},
+		"rules/style.md":                                 &fstest.MapFile{Data: []byte("# Style\n")},
+		"rules/tools.md":                                 &fstest.MapFile{Data: []byte("# Tools\n")},
+		"contracts/WORKFLOW.md":                          &fstest.MapFile{Data: []byte("# Workflow " + version + "\n")},
+		"contracts/PLAN-FORMAT.md":                       &fstest.MapFile{Data: []byte("# Plan Format " + version + "\n")},
+		"schemas/handoff.schema.json":                    &fstest.MapFile{Data: []byte("{}\n")},
+		"hooks/one-way-door-guard.sh":                    &fstest.MapFile{Data: []byte("#!/usr/bin/env bash\nexit 0\n")},
+		"adapters/claude-code/hook-snippet.json":         &fstest.MapFile{Data: []byte(`{"hooks":{}}`)},
+		"adapters/claude-code/hook-snippet.windows.json": &fstest.MapFile{Data: []byte(`{"hooks":{}}`)},
 	}
 	for name, body := range skills {
 		mfs["skills/"+name+"/SKILL.md"] = &fstest.MapFile{Data: []byte(body)}
@@ -133,8 +135,10 @@ func TestInstallAndUpgradeSwapsOnlyCurrentAndNeverStoresExecutablePath(t *testin
 	if pathExistsNoFollow(filepath.Join(home, ".agents")) {
 		t.Fatal("dry-run must not create .agents or materialize release")
 	}
-	if len(dry.OptInHooks) == 0 || !strings.Contains(dry.OptInHooks[0].SnippetPath, filepath.Join(".agents", "agent-kit", "current", "adapters")) {
-		t.Fatalf("expected --with-hooks snippet path through current, got %+v", dry.OptInHooks)
+	snippet, _ := HookSnippetRelpath("claude-code", runtime.GOOS)
+	wantSnippet := filepath.Join(home, ".agents", "agent-kit", "current", filepath.FromSlash(snippet))
+	if len(dry.OptInHooks) != 1 || dry.OptInHooks[0].SnippetPath != wantSnippet {
+		t.Fatalf("expected --with-hooks snippet %s, got %+v", wantSnippet, dry.OptInHooks)
 	}
 
 	res1, err := ApplyInstall(ApplyOptions{
@@ -797,5 +801,25 @@ func TestUninstallSkipsReleaseBehindSymlinkedReleasesDir(t *testing.T) {
 	}
 	if data, err := os.ReadFile(sentinel); err != nil || string(data) != "precious\n" {
 		t.Fatalf("uninstall must never delete outside symlinked releases dir: got %q (err=%v)", string(data), err)
+	}
+}
+
+func TestHookSnippetRelpathSelectsWindowsClaudeSnippet(t *testing.T) {
+	cases := []struct {
+		harness, goos, want string
+		ok                  bool
+	}{
+		{"claude-code", "windows", "adapters/claude-code/hook-snippet.windows.json", true},
+		{"claude-code", "darwin", "adapters/claude-code/hook-snippet.json", true},
+		{"claude-code", "linux", "adapters/claude-code/hook-snippet.json", true},
+		{"codex", "windows", "adapters/codex/hook-snippet.json", true},
+		{"opencode", "windows", "adapters/opencode/one-way-door-guard.ts", true},
+		{"unknown", "windows", "", false},
+	}
+	for _, tc := range cases {
+		got, ok := HookSnippetRelpath(tc.harness, tc.goos)
+		if got != tc.want || ok != tc.ok {
+			t.Errorf("HookSnippetRelpath(%q, %q) = %q, %v; want %q, %v", tc.harness, tc.goos, got, ok, tc.want, tc.ok)
+		}
 	}
 }

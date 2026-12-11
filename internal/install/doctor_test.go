@@ -61,16 +61,98 @@ func TestDoctorUpToDatePassesOnLFAndCRLF(t *testing.T) {
 				t.Fatalf("expected ok status, got %+v", doc)
 			}
 			for _, c := range doc.Checks {
-				if testWindows && c.Check == "hooks-posix-only" {
-					// WARN by design on Windows (doctor.go); status stays ok.
-					continue
-				}
 				if c.Severity != "PASS" {
 					t.Fatalf("unexpected non-PASS check on up-to-date %s install: %+v", tc.name, c)
 				}
 			}
 		})
 	}
+}
+
+func TestDoctorWindowsHookPosixOnlyWarning(t *testing.T) {
+	bundle := makeBundle("0.4.0", "# Core\n", map[string]string{
+		"quick-task": "---\nname: quick-task\ndescription: Quick.\n---\n",
+	})
+	selfBin := filepath.Join(t.TempDir(), "agent-kit")
+	if err := os.WriteFile(selfBin, []byte("bin"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+
+	setup := func(t *testing.T, configRel string, config string) (string, string) {
+		t.Helper()
+		home := t.TempDir()
+		if _, err := ApplyInstall(ApplyOptions{
+			PlanOptions: PlanOptions{Home: home, Assets: &bundle, Only: []string{"claude-code", "codex"}},
+			BackupRoot:  filepath.Join(home, ".agents", "backups"),
+		}); err != nil {
+			t.Fatal(err)
+		}
+		cfgPath := filepath.Join(home, filepath.FromSlash(configRel))
+		if err := os.MkdirAll(filepath.Dir(cfgPath), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(cfgPath, []byte(config), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		return home, cfgPath
+	}
+	run := func(t *testing.T, home, goos string) []DoctorCheck {
+		t.Helper()
+		doc, err := RunDoctorWithOptions(DoctorOptions{
+			Home:           home,
+			Only:           []string{"claude-code", "codex"},
+			Assets:         &bundle,
+			LookPath:       func(string) (string, error) { return selfBin, nil },
+			SelfExecutable: func() (string, error) { return selfBin, nil },
+			GOOS:           goos,
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return doc.Checks
+	}
+	staleCodex := `{"hooks":{"PreToolUse":[{"matcher":"Bash","hooks":[{"type":"command","command":"$HOME/.agents/agent-kit/hooks/one-way-door-guard.sh --decision deny"}]}]}}`
+	nativeCodex := `{"hooks":{"PreToolUse":[{"matcher":"Bash","hooks":[{"type":"command","command":"$HOME/.agents/agent-kit/hooks/one-way-door-guard.sh --decision deny","commandWindows":"agent-kit.exe hook one-way-door --decision deny"}]}]}}`
+	nativeClaude := `{"hooks":{"PreToolUse":[{"matcher":"Bash|PowerShell","hooks":[{"type":"command","command":"agent-kit.exe","args":["hook","one-way-door"]}]}]}}`
+
+	t.Run("windows warns on stale POSIX config", func(t *testing.T) {
+		home, cfgPath := setup(t, ".codex/hooks.json", staleCodex)
+		checks := run(t, home, "windows")
+		c, ok := findCheck(checks, "hooks-posix-only")
+		if !ok || c.Severity != "WARN" || !strings.Contains(c.Detail, cfgPath) {
+			t.Fatalf("expected hooks-posix-only WARN naming %s, got %+v", cfgPath, c)
+		}
+	})
+	t.Run("windows no warn on native configs", func(t *testing.T) {
+		home, _ := setup(t, ".codex/hooks.json", nativeCodex)
+		claudePath := filepath.Join(home, ".claude", "settings.json")
+		if err := os.WriteFile(claudePath, []byte(nativeClaude), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		checks := run(t, home, "windows")
+		if c, present := findCheck(checks, "hooks-posix-only"); present {
+			t.Fatalf("unexpected hooks-posix-only warning: %+v", c)
+		}
+		if c, present := findCheck(checks, "hook-command-path"); present {
+			t.Fatalf("unexpected hook-command-path warning for native agent-kit.exe commands: %+v", c)
+		}
+	})
+	t.Run("windows warns when commandWindows is not the native guard invocation", func(t *testing.T) {
+		bogus := `{"hooks":{"PreToolUse":[{"matcher":"Bash","hooks":[{"type":"command","command":"$HOME/.agents/agent-kit/hooks/one-way-door-guard.sh --decision deny","commandWindows":"agent-kit unrelated"}]}]}}`
+		home, _ := setup(t, ".codex/hooks.json", bogus)
+		checks := run(t, home, "windows")
+		c, ok := findCheck(checks, "hooks-posix-only")
+		if !ok || c.Severity != "WARN" {
+			t.Fatalf("expected hooks-posix-only WARN for bogus commandWindows, got %+v", c)
+		}
+	})
+	t.Run("non-windows no warn on POSIX config", func(t *testing.T) {
+		home, _ := setup(t, ".codex/hooks.json", staleCodex)
+		checks := run(t, home, "darwin")
+		if c, present := findCheck(checks, "hooks-posix-only"); present {
+			t.Fatalf("unexpected hooks-posix-only warning on darwin: %+v", c)
+		}
+	})
 }
 
 func TestDoctorReportsStaleReleaseRuleBlockAndSkillSet(t *testing.T) {
