@@ -902,6 +902,102 @@ type ApplyResult struct {
 	RetainedMigrationDirs     []string        `json:"retained_migration_directories,omitempty"`
 }
 
+// collisionError renders blocked targets readably (grouped by directory
+// when there are many) and tells the user the exact commands to run
+// themselves. It never changes anything on disk.
+func collisionError(blocked []Collision, opts ApplyOptions, ownPath string) error {
+	flags := installFlagSuffix(opts, ownPath)
+	var b strings.Builder
+	fmt.Fprintf(&b, "Refusing install due to non-owned target collisions: %d target(s) already exist and are not owned by Engentic. Nothing was changed.\n\nBlocked targets:\n", len(blocked))
+	for _, line := range groupedCollisionLines(blocked) {
+		b.WriteString(line)
+		b.WriteByte('\n')
+	}
+	b.WriteByte('\n')
+	if opts.Migrate {
+		fmt.Fprintf(&b, "What to do next — run this yourself:\n  Migration cannot replace these targets. For each one, move the existing target manually to a safe location, then re-run:\n    engentic install --apply%s\n", flags)
+	} else {
+		fmt.Fprintf(&b, "What to do next — run these yourself, in order:\n")
+		fmt.Fprintf(&b, "  1. Preview which collisions migration can replace (changes nothing):\n       engentic install --migrate --dry-run%s\n", flags)
+		b.WriteString("  2. For each target the preview marks \"refuse\", move the existing target manually to a safe location.\n     Migration cannot replace regular files or non-skill targets (such as a binary link).\n")
+		fmt.Fprintf(&b, "  3. If any target is marked \"replace\", preview once more (step 2 changed the state, so the old token is stale), then apply that preview:\n       engentic install --migrate --apply --review-token <TOKEN from the latest preview>%s\n", flags)
+		fmt.Fprintf(&b, "  4. If every target was \"refuse\", re-run the normal install:\n       engentic install --apply%s\n", flags)
+	}
+	return errors.New(strings.TrimRight(b.String(), "\n"))
+}
+
+func groupedCollisionLines(blocked []Collision) []string {
+	if len(blocked) <= 5 {
+		lines := make([]string, len(blocked))
+		for i, c := range blocked {
+			lines[i] = fmt.Sprintf("  - %s (%s)", c.Path, c.Reason)
+		}
+		return lines
+	}
+	type group struct {
+		dir, reason string
+		names       []string
+	}
+	var groups []*group
+	byKey := map[string]*group{}
+	for _, c := range blocked {
+		reason := c.Reason
+		if strings.HasPrefix(reason, "existing non-owned symlink") {
+			reason = "existing non-owned symlink"
+		}
+		dir := filepath.Dir(c.Path)
+		key := dir + "\x00" + reason
+		g := byKey[key]
+		if g == nil {
+			g = &group{dir: dir, reason: reason}
+			byKey[key] = g
+			groups = append(groups, g)
+		}
+		g.names = append(g.names, filepath.Base(c.Path))
+	}
+	shown := groups
+	if len(shown) > 5 {
+		shown = shown[:5]
+	}
+	lines := make([]string, 0, len(shown)+1)
+	for _, g := range shown {
+		lines = append(lines, fmt.Sprintf("  - %s/: %s (%s)", filepath.ToSlash(g.dir), strings.Join(g.names, ", "), g.reason))
+	}
+	if len(groups) > len(shown) {
+		remaining := 0
+		for _, g := range groups[len(shown):] {
+			remaining += len(g.names)
+		}
+		lines = append(lines, fmt.Sprintf("  ... and %d more target(s) in %d more location(s); re-run the migration preview for the full list", remaining, len(groups)-len(shown)))
+	}
+	return lines
+}
+
+// installFlagSuffix reproduces the non-default flags of the failed
+// invocation so the suggested commands can be pasted as-is.
+func installFlagSuffix(opts ApplyOptions, ownPath string) string {
+	var b strings.Builder
+	if home := filepath.Clean(opts.Home); home != "" && home != "." {
+		if userHome, err := os.UserHomeDir(); err != nil || filepath.Clean(userHome) != home {
+			b.WriteString(" --home " + shellQuoteForError(home))
+		}
+	}
+	if len(opts.Only) > 0 {
+		b.WriteString(" --only " + strings.Join(opts.Only, ","))
+	}
+	if ownPath != "" && ownPath != DefaultOwnershipPath(opts.Home) {
+		b.WriteString(" --ownership-file " + shellQuoteForError(ownPath))
+	}
+	return b.String()
+}
+
+func shellQuoteForError(s string) string {
+	if s == "" || !strings.ContainsAny(s, " \t'\"$`\\!#&|;<>(){}[]*?~") {
+		return s
+	}
+	return fmt.Sprintf("%q", s)
+}
+
 func ApplyInstall(opts ApplyOptions) (*ApplyResult, error) {
 	return applyInstall(opts, false)
 }
@@ -951,14 +1047,7 @@ func applyInstall(opts ApplyOptions, preflightOnly bool) (*ApplyResult, error) {
 		blocked = plan.Collisions
 	}
 	if len(blocked) > 0 {
-		parts := make([]string, len(blocked))
-		for i, c := range blocked {
-			parts[i] = fmt.Sprintf("%s (%s)", c.Path, c.Reason)
-		}
-		return nil, fmt.Errorf(
-			"Refusing install due to non-owned target collisions: %s. Preview with --migrate --dry-run or move the existing target manually.",
-			strings.Join(parts, "; "),
-		)
+		return nil, collisionError(blocked, opts, ownPath)
 	}
 	if opts.Migrate && (opts.ReviewToken == "" || opts.ReviewToken != plan.ReviewToken) {
 		return nil, errors.New("Migration review token missing or changed; run --migrate --dry-run again")

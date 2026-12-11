@@ -136,6 +136,8 @@ class TestCliLifecycle(unittest.TestCase):
             self.assertNotEqual(p.returncode, 0)
             self.assertIn("ERROR:", p.stderr)
             self.assertIn("Refusing install due to non-owned target collisions", p.stderr)
+            self.assertIn("Nothing was changed.", p.stderr)
+            self.assertIn("engentic install --migrate --dry-run", p.stderr)
             self.assertIn(str(colliding), p.stderr)
             self.assertEqual(p.stdout, "")
             self.assertFalse((home / ".agents" / "backups").exists())
