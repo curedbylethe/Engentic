@@ -123,7 +123,14 @@ jobs:
           if (-not $ts) { throw "apply did not report a backup timestamp" }
           $doctorOut = (& $exe doctor --home $akHome 2>&1) -join "`n"
           if ($LASTEXITCODE -ne 0) { throw "doctor failed" }
-          if ($doctorOut -notmatch 'hooks-posix-only') { throw "doctor did not emit the hooks-posix-only warning" }
+          if ($doctorOut -match 'hooks-posix-only') { throw "doctor warned about POSIX hooks on a clean install" }
+          $staleDir = Join-Path $akHome ".codex"
+          New-Item -ItemType Directory -Force $staleDir | Out-Null
+          $stalePath = Join-Path $staleDir "hooks.json"
+          Set-Content -Path $stalePath -Value '{"hooks":{"PreToolUse":[{"matcher":"Bash","hooks":[{"type":"command","command":"$HOME/.agents/agent-kit/hooks/one-way-door-guard.sh"}]}]}}' -Encoding utf8
+          $doctorOut = (& $exe doctor --home $akHome 2>&1) -join "`n"
+          if ($doctorOut -notmatch 'hooks-posix-only') { throw "doctor did not warn about stale POSIX hook config" }
+          Remove-Item $stalePath
           & $exe rollback $ts --home $akHome
           if ($LASTEXITCODE -ne 0) { throw "rollback failed" }
           & $exe install --apply --home $akHome
