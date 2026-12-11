@@ -131,7 +131,9 @@ func TestSetupAcceptsAllHarnesses(t *testing.T) {
 	for _, dir := range []string{".claude/skills", ".agents/skills", ".config/opencode/skills", ".gemini/config/skills", ".copilot/skills", ".cursor/skills"} {
 		link := filepath.Join(home, filepath.FromSlash(dir), "engineer")
 		info, err := os.Lstat(link)
-		if err != nil || info.Mode()&os.ModeSymlink == 0 {
+		// Windows directory links are NTFS junctions, which os.Lstat
+		// reports as ModeIrregular rather than ModeSymlink.
+		if err != nil || info.Mode()&(os.ModeSymlink|os.ModeIrregular) == 0 {
 			t.Errorf("skill link %s: %v", link, err)
 		}
 	}
