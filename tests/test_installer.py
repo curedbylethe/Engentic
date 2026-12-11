@@ -9,12 +9,12 @@ import unittest
 
 from cli_test_support import REPO, run_installer as _run_installer
 
-MANAGED_START = "<!-- agent-kit:managed-rules:start -->"
+MANAGED_START = "<!-- engentic:managed-rules:start -->"
 OWNERSHIP_SCHEMA_VERSION = 2
 
 
 def _default_ownership_path(home: pathlib.Path) -> pathlib.Path:
-    return home / ".agents" / "agent-kit-ownership.json"
+    return home / ".agents" / "engentic-ownership.json"
 
 
 def _apply_install(
@@ -226,7 +226,7 @@ class TestInstaller(unittest.TestCase):
         with tempfile.TemporaryDirectory() as td:
             home = pathlib.Path(td)
             _apply_install(home, only=["codex"])
-            release_dir = (home / ".agents/agent-kit/current").resolve()
+            release_dir = (home / ".agents/engentic/current").resolve()
             (release_dir / "skills/quick-task/SKILL.md").unlink()
             (release_dir / "contracts").rename(release_dir / "moved-contracts")
 
@@ -266,7 +266,7 @@ class TestInstaller(unittest.TestCase):
             result = _run_installer("--home", str(home), "--uninstall", "--only", "codex")
             self.assertEqual(result.returncode, 1)
             self.assertIn("Uninstall preflight failed", result.stderr)
-            self.assertIn("Malformed or duplicate agent-kit delimiters", result.stderr)
+            self.assertIn("Malformed or duplicate engentic delimiters", result.stderr)
             self.assertEqual(rule.read_text(), MANAGED_START + "\n")
             self.assertEqual(os.readlink(skill), link_text)
             self.assertEqual(manifest.read_bytes(), ownership)
@@ -503,7 +503,7 @@ class TestInstaller(unittest.TestCase):
             self.assertEqual(plan["migrations"][0]["type"], "relative-symlink")
             self.assertEqual(plan["migrations"][0]["equivalence"], "equivalent")
             result = _apply_install(home, only=["claude-code"], migrate=True, review_token=plan["review_token"])
-            self.assertEqual(os.readlink(link), str(home / ".agents/agent-kit/current/skills/quick-task"))
+            self.assertEqual(os.readlink(link), str(home / ".agents/engentic/current/skills/quick-task"))
             _rollback(home, result["timestamp"])
             self.assertFalse(os.path.isabs(os.readlink(link)))
 
@@ -568,9 +568,9 @@ class TestInstaller(unittest.TestCase):
             res = _apply_install(home)
             self.assertEqual(res["applied_files"], 3)
             self.assertGreater(res["created_symlinks"], 0)
-            self.assertTrue((home / ".agents" / "agent-kit" / "contracts" / "WORKFLOW.md").is_file())
-            self.assertTrue((home / ".agents" / "agent-kit" / "hooks" / "one-way-door-guard.sh").is_file())
-            self.assertTrue((home / ".agents" / "agent-kit" / "current" / "RELEASE.json").is_file())
+            self.assertTrue((home / ".agents" / "engentic" / "contracts" / "WORKFLOW.md").is_file())
+            self.assertTrue((home / ".agents" / "engentic" / "hooks" / "one-way-door-guard.sh").is_file())
+            self.assertTrue((home / ".agents" / "engentic" / "current" / "RELEASE.json").is_file())
             self.assertTrue((home / ".claude" / "skills" / "quick-task" / "SKILL.md").is_file())
             self.assertTrue((home / ".agents" / "skills" / "quick-task" / "SKILL.md").is_file())
             self.assertTrue((home / ".config" / "opencode" / "skills" / "quick-task" / "SKILL.md").is_file())
@@ -594,7 +594,7 @@ class TestInstaller(unittest.TestCase):
             self.assertGreater(un["removed_symlinks"], 0)
             self.assertFalse((home / ".claude" / "CLAUDE.md").exists())
             self.assertFalse((home / ".claude" / "skills" / "quick-task").exists())
-            self.assertFalse((home / ".agents" / "agent-kit" / "contracts").exists())
+            self.assertFalse((home / ".agents" / "engentic" / "contracts").exists())
 
             # Rollback of initial install restores clean pre-install state (after rolling back uninstall first)
             _rollback(home, un["timestamp"])
@@ -617,7 +617,7 @@ class TestInstaller(unittest.TestCase):
             foreign_dead = home / ".claude" / "skills" / "foreign-dead"
             foreign_dead.symlink_to(home / "does-not-exist")
 
-            # Collision with a foreign skill sharing an agent-kit skill name must fail preflight cleanly
+            # Collision with a foreign skill sharing an engentic skill name must fail preflight cleanly
             colliding = home / ".claude" / "skills" / "quick-task"
             colliding.mkdir(parents=True)
             (colliding / "SKILL.md").write_text("# foreign quick-task\n", encoding="utf-8")
@@ -677,7 +677,7 @@ class TestInstaller(unittest.TestCase):
             for k, v in shared_before.items():
                 self.assertEqual(bak_own["managed_symlinks"].get(k), v)
 
-            self.assertTrue((home / ".agents" / "agent-kit" / "contracts" / "WORKFLOW.md").is_file())
+            self.assertTrue((home / ".agents" / "engentic" / "contracts" / "WORKFLOW.md").is_file())
             self.assertEqual(_run_doctor(home, only=["claude-code"])["status"], "ok")
 
             _rollback(home, un["timestamp"])
@@ -687,10 +687,10 @@ class TestInstaller(unittest.TestCase):
             self.assertEqual(_run_doctor(home, only=["claude-code", "codex"])["status"], "ok")
 
             _apply_uninstall(home, only=["claude-code"])
-            self.assertTrue((home / ".agents" / "agent-kit" / "contracts").is_symlink())
+            self.assertTrue((home / ".agents" / "engentic" / "contracts").is_symlink())
             _apply_uninstall(home, only=["codex"])
-            self.assertFalse((home / ".agents" / "agent-kit" / "contracts").exists())
-            self.assertFalse((home / ".agents" / "agent-kit" / "contracts").is_symlink())
+            self.assertFalse((home / ".agents" / "engentic" / "contracts").exists())
+            self.assertFalse((home / ".agents" / "engentic" / "contracts").is_symlink())
 
     def test_doctor_detects_symlink_target_drift_and_uninstalled_only_harness(self) -> None:
         with tempfile.TemporaryDirectory() as td:
@@ -719,7 +719,7 @@ class TestInstaller(unittest.TestCase):
             res_claude = _apply_install(home, only=["claude-code"])
             res_codex = _apply_install(home, only=["codex"])
 
-            shared_contracts = home / ".agents" / "agent-kit" / "contracts"
+            shared_contracts = home / ".agents" / "engentic" / "contracts"
             self.assertTrue(shared_contracts.is_symlink())
             own_before = json.loads(own_path.read_text(encoding="utf-8"))
             self.assertTrue(any(v.get("harness") == "codex" for v in own_before["managed_symlinks"].values()))
@@ -811,7 +811,7 @@ class TestInstaller(unittest.TestCase):
             self.assertFalse(codex_lg.is_symlink())
             self.assertTrue(claude_lg.is_symlink())
             self.assertEqual(os.readlink(claude_lg), str(foreign_src))
-            self.assertFalse((home / ".agents" / "agent-kit" / "current" / "skills" / "logo-generator").exists())
+            self.assertFalse((home / ".agents" / "engentic" / "current" / "skills" / "logo-generator").exists())
 
     def test_migration_refuses_protected_path_inside_target(self) -> None:
         with tempfile.TemporaryDirectory() as td:
@@ -834,7 +834,7 @@ class TestInstaller(unittest.TestCase):
             token = _plan_install(home, only=["claude-code"], migrate=True)["review_token"]
             result = _apply_install(home, only=["claude-code"], migrate=True, review_token=token)
             self.assertTrue(target.is_symlink())
-            self.assertEqual(os.readlink(target), str(home / ".agents/agent-kit/current/skills/quick-task"))
+            self.assertEqual(os.readlink(target), str(home / ".agents/engentic/current/skills/quick-task"))
             self.assertEqual(result["migrated_skills"], 1)
 
     def test_migration_refuses_symlinked_ownership_inside_target(self) -> None:
@@ -885,7 +885,7 @@ class TestInstaller(unittest.TestCase):
             self.assertEqual(applied.returncode, 0, applied.stderr)
             data = json.loads(applied.stdout)
             self.assertEqual(data["migrated_skills"], 2)
-            expected_skill_target = str(home / ".agents/agent-kit/current/skills/quick-task")
+            expected_skill_target = str(home / ".agents/engentic/current/skills/quick-task")
             self.assertTrue(claude.is_symlink())
             self.assertEqual(os.readlink(claude), expected_skill_target)
             self.assertTrue(codex.is_symlink())

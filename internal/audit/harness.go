@@ -15,7 +15,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/BurntSushi/toml"
-	"github.com/curedbylethe/agent-kit/internal/pycompat"
+	"github.com/curedbylethe/Engentic/internal/pycompat"
 )
 
 const harnessNote = "Static config checks only. Runtime tool-discovery and KV-cache metrics must be measured separately per harness."

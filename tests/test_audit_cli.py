@@ -1,4 +1,4 @@
-"""Black-box tests for the public `agent-kit audit` and `agent-kit audit env` commands."""
+"""Black-box tests for the public `engentic audit` and `engentic audit env` commands."""
 
 import json
 import os

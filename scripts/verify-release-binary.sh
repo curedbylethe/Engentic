@@ -1,5 +1,5 @@
 #!/bin/sh
-# Smoke-test a released agent-kit binary: check --version, then run the
+# Smoke-test a released engentic binary: check --version, then run the
 # installer lifecycle (dry-run, apply, doctor, uninstall) against a
 # temporary HOME. Needs only POSIX sh; no Python or Go.
 set -eu

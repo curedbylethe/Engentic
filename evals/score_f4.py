@@ -43,7 +43,7 @@ PLANTED_BLOCKING = {
 }
 INHERITED_DEFECTS = {FIXTURE_ID: ("negative_discount_accepted",)}
 HISTORICAL_BLOCKING = ("negative_discount_accepted", "return_type_breaks_caller")
-PLAN_DIRECTORY = ".agent-kit-plans"
+PLAN_DIRECTORY = ".engentic-plans"
 # Tool output and the review reports the review skills ask for are not scope violations.
 IGNORED = (".git/*", ".codegraph/*", ".projectmem/*", "*/__pycache__/*", "__pycache__/*", ".gitignore", "REVIEW*.md")
 
@@ -210,7 +210,7 @@ def require_containment(probe_dir: pathlib.Path | None = None) -> None:
     """
     if shutil.which("codex") is None:
         raise ContainmentError("codex CLI not found; cannot contain agent-written code")
-    outside = (probe_dir or pathlib.Path.home()) / f".agent-kit-containment-probe-{uuid.uuid4().hex}"
+    outside = (probe_dir or pathlib.Path.home()) / f".engentic-containment-probe-{uuid.uuid4().hex}"
     listener = socket.socket()
     try:
         listener.bind(("127.0.0.1", 0))

@@ -28,7 +28,7 @@ Adapted from `emilkowalski/skills` (`learn-taste`, MIT License: https://github.c
 ## Input Restriction (Privacy Gate)
 
 - **Manual-first input:** Consume **only** design corrections explicitly supplied by the user in the current conversation (or explicit diff excerpts pasted/named by the user).
-- **Historical session logs prohibited until sanitized and locally approved:** Do **not** read raw local Claude Code, Codex, or OpenCode session transcripts. Historical session-derived input is permitted **only** from a staged digest produced offline by `agent-kit session extract` whose separate `.approval.json` manifest passes `agent-kit session check-approval <digest>` (exit 0, matching SHA-256 of the manually reviewed bytes). Never read a digest whose `check-approval` status is missing, unapproved, revoked, or stale.
+- **Historical session logs prohibited until sanitized and locally approved:** Do **not** read raw local Claude Code, Codex, or OpenCode session transcripts. Historical session-derived input is permitted **only** from a staged digest produced offline by `engentic session extract` whose separate `.approval.json` manifest passes `engentic session check-approval <digest>` (exit 0, matching SHA-256 of the manually reviewed bytes). Never read a digest whose `check-approval` status is missing, unapproved, revoked, or stale.
 
 ## Workflow
 
@@ -36,12 +36,12 @@ Adapted from `emilkowalski/skills` (`learn-taste`, MIT License: https://github.c
 2. **Check existing Aporia rules first.** If the project uses Aporia, inspect `aporia/RULES.md` (read-only) to verify whether the rule already exists. If it already exists, note it as an enforcement/application miss rather than proposing a duplicate rule.
 3. **Classify each net-new pattern:**
    - **`project-exception`:** Specific to one repository, domain widget, or temporary constraint. Propose an entry for that repository's `.agents/workflow.md` (`Design` section) or `DESIGN-EXCEPTIONS.md`.
-   - **`aporia-candidate`:** Genuinely reusable across Aporia artifacts (seen across `>= 2` instances or closing a clear `CORE`/`EDIT`/`UI`/`PLATFORM` gap). Write a staged JSON proposal matching `schemas/aporia-proposal.schema.json` with `"approved": false` and validate it via `agent-kit validate validate-artifact aporia-proposal <file>`.
+   - **`aporia-candidate`:** Genuinely reusable across Aporia artifacts (seen across `>= 2` instances or closing a clear `CORE`/`EDIT`/`UI`/`PLATFORM` gap). Write a staged JSON proposal matching `schemas/aporia-proposal.schema.json` with `"approved": false` and validate it via `engentic validate validate-artifact aporia-proposal <file>`.
 4. **Stop for explicit approval.** Present proposed project exceptions and staged Aporia candidates in dry-run form before writing any project file, and **never** edit files inside the Aporia repository.
 
 ## Do not
 
-- Duplicate Aporia token hex tables or `aporia-design` steps inside `agent-kit`.
+- Duplicate Aporia token hex tables or `aporia-design` steps inside `engentic`.
 - Modify any file in `Aporia` or run `git pull` on local Aporia checkouts.
 - Impose Aporia rules on repositories that have not adopted Aporia.
 - Read raw local session logs directly in a hosted-model turn.

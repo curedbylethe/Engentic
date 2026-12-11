@@ -13,7 +13,7 @@ import (
 	"runtime"
 	"strings"
 
-	"github.com/curedbylethe/agent-kit/internal/install"
+	"github.com/curedbylethe/Engentic/internal/install"
 )
 
 type stringSliceFlag []string
@@ -57,7 +57,7 @@ func runInstallerCommand(command string, args []string, stdout, stderr io.Writer
 	flags.Var(&only, "only", "Limit to harness(es): claude-code, codex, opencode")
 	withTools := flags.Bool("with-tools", false, "Add RTK, ProjectMem, Context-Mode and CodeGraph through Tokless")
 	withHooks := flags.Bool("with-hooks", false, "Report opt-in guardrail hook snippets without auto-editing configs")
-	pruneManagedBroken := flags.Bool("prune-managed-broken", false, "Remove broken symlinks owned by agent-kit")
+	pruneManagedBroken := flags.Bool("prune-managed-broken", false, "Remove broken symlinks owned by engentic")
 	fullDiff := flags.Bool("full-diff", false, "Include surrounding lines in dry-run diffs")
 	linkBin := flags.Bool("link-bin", false, "Unsupported in standalone binary (refused; install binary on PATH directly)")
 	force := flags.Bool("force", false, "Allow --rollback to overwrite post-install edits")
@@ -71,14 +71,14 @@ func runInstallerCommand(command string, args []string, stdout, stderr io.Writer
 	rollback := flags.String("rollback", "", "Restore exact prior state from backup timestamp")
 
 	requiredPos := 0
-	usage := "Usage: agent-kit install [options]"
+	usage := "Usage: engentic install [options]"
 	switch command {
 	case "uninstall":
-		usage = "Usage: agent-kit uninstall [options]"
+		usage = "Usage: engentic uninstall [options]"
 	case "doctor":
-		usage = "Usage: agent-kit doctor [options]"
+		usage = "Usage: engentic doctor [options]"
 	case "rollback":
-		usage = "Usage: agent-kit rollback <timestamp> [options]"
+		usage = "Usage: engentic rollback <timestamp> [options]"
 		requiredPos = 1
 	}
 
@@ -138,7 +138,7 @@ func runInstallerCommand(command string, args []string, stdout, stderr io.Writer
 	}
 	if parseErr != nil {
 		fmt.Fprintln(stderr, usage)
-		fmt.Fprintf(stderr, "agent-kit %s: %v\n", command, parseErr)
+		fmt.Fprintf(stderr, "engentic %s: %v\n", command, parseErr)
 		return 2
 	}
 

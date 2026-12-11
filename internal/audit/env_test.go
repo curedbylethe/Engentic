@@ -10,7 +10,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/curedbylethe/agent-kit/internal/teststub"
+	"github.com/curedbylethe/Engentic/internal/teststub"
 )
 
 func TestMain(m *testing.M) {

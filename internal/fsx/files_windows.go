@@ -38,7 +38,7 @@ func atomicWrite(path string, data io.Reader, mode fs.FileMode) (err error) {
 	if dir == "" {
 		dir = "."
 	}
-	tmp, err := os.CreateTemp(dir, ".agent-kit-*.tmp")
+	tmp, err := os.CreateTemp(dir, ".engentic-*.tmp")
 	if err != nil {
 		return err
 	}

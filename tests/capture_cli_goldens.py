@@ -131,7 +131,7 @@ def capture_case(name, root):
 
 
 def main():
-    with tempfile.TemporaryDirectory(prefix="agent-kit-goldens-") as temp:
+    with tempfile.TemporaryDirectory(prefix="engentic-goldens-") as temp:
         root = pathlib.Path(temp).resolve() / "fixture"
         results = {}
         for name in CASES:

@@ -6,13 +6,13 @@ import (
 	"os"
 	"strings"
 
-	"github.com/curedbylethe/agent-kit/internal/guard"
+	"github.com/curedbylethe/Engentic/internal/guard"
 )
 
 var stdin io.Reader = os.Stdin
 
 func runHook(args []string, stdout, stderr io.Writer) int {
-	const usage = "Usage: agent-kit hook one-way-door [--decision ask|deny]"
+	const usage = "Usage: engentic hook one-way-door [--decision ask|deny]"
 	if len(args) == 1 && (args[0] == "--help" || args[0] == "-h") {
 		fmt.Fprintln(stdout, usage)
 		return 0

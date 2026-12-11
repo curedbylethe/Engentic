@@ -1,5 +1,5 @@
 {
-  "description": "Opt-in defense-in-depth PreToolUse hook snippet for Codex hooks.json. Uses --decision deny because Codex PreToolUse does not support permissionDecision 'ask' (unsupported values report hook failure and allow the call). Verify hook ordering alongside tokless codex-perm (see docs/SECURITY-MODEL.md) and keep Codex sandbox + approval_policy as primary controls. On Windows, commandWindows invokes agent-kit.exe directly and requires it on PATH.",
+  "description": "Opt-in defense-in-depth PreToolUse hook snippet for Codex hooks.json. Uses --decision deny because Codex PreToolUse does not support permissionDecision 'ask' (unsupported values report hook failure and allow the call). Verify hook ordering alongside tokless codex-perm (see docs/SECURITY-MODEL.md) and keep Codex sandbox + approval_policy as primary controls. On Windows, commandWindows invokes engentic.exe directly and requires it on PATH.",
   "hooks": {
     "PreToolUse": [
       {
@@ -7,8 +7,8 @@
         "hooks": [
           {
             "type": "command",
-            "command": "$HOME/.agents/agent-kit/hooks/one-way-door-guard.sh --decision deny",
-            "commandWindows": "agent-kit.exe hook one-way-door --decision deny",
+            "command": "$HOME/.agents/engentic/hooks/one-way-door-guard.sh --decision deny",
+            "commandWindows": "engentic.exe hook one-way-door --decision deny",
             "timeout": 5
           }
         ]

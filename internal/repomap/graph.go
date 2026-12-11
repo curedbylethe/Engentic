@@ -12,7 +12,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/curedbylethe/agent-kit/internal/pycompat"
+	"github.com/curedbylethe/Engentic/internal/pycompat"
 )
 
 type Graph struct {

@@ -242,7 +242,7 @@ func TestAtomicWriteStagesInRelativeTargetsParent(t *testing.T) {
 		if err != nil {
 			return 0, err
 		}
-		if len(files) != 1 || !strings.HasPrefix(files[0].Name(), ".agent-kit-") {
+		if len(files) != 1 || !strings.HasPrefix(files[0].Name(), ".engentic-") {
 			return 0, errors.New("temporary file is not a sibling")
 		}
 		return 0, io.EOF

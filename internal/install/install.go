@@ -15,8 +15,8 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/curedbylethe/agent-kit/internal/fsx"
-	"github.com/curedbylethe/agent-kit/internal/pycompat"
+	"github.com/curedbylethe/Engentic/internal/fsx"
+	"github.com/curedbylethe/Engentic/internal/pycompat"
 )
 
 var DefaultHarnesses = []string{"claude-code", "codex", "opencode"}
@@ -87,7 +87,7 @@ type SymlinkSpec struct {
 func desiredStoreSymlinks(home string, harnesses []string, bundle AssetBundle, releaseID string) []SymlinkSpec {
 	var desired []SymlinkSpec
 
-	assetsRoot := filepath.Join(home, ".agents", "agent-kit")
+	assetsRoot := filepath.Join(home, ".agents", "engentic")
 	currentLink := filepath.Join(assetsRoot, "current")
 	desired = append(desired, SymlinkSpec{
 		Path:       currentLink,
@@ -445,7 +445,7 @@ func PlanInstall(opts PlanOptions) (*InstallPlan, error) {
 
 func planInstallInternal(opts PlanOptions, allowNewer bool) (*InstallPlan, error) {
 	if opts.LinkBin {
-		return nil, errors.New("--link-bin is not supported by the standalone binary; place agent-kit on PATH through your package manager or ~/.local/bin directly")
+		return nil, errors.New("--link-bin is not supported by the standalone binary; place engentic on PATH through your package manager or ~/.local/bin directly")
 	}
 	opts.Home = filepath.Clean(opts.Home)
 	if opts.OwnershipPath != "" {
@@ -464,7 +464,7 @@ func planInstallInternal(opts PlanOptions, allowNewer bool) (*InstallPlan, error
 	if err != nil {
 		return nil, err
 	}
-	assetsRoot := filepath.Join(opts.Home, ".agents", "agent-kit")
+	assetsRoot := filepath.Join(opts.Home, ".agents", "engentic")
 	releaseDir := filepath.Join(assetsRoot, "releases", releaseID)
 
 	ownership, err := LoadOwnershipManifest(ownPath, "", allowNewer)
@@ -536,7 +536,7 @@ func planInstallInternal(opts PlanOptions, allowNewer bool) (*InstallPlan, error
 
 	// Plan removal of owned obsolete links:
 	// - owned Python-era scripts asset link (when target matches recorded target)
-	// - owned $HOME/.local/bin/agent-kit launcher link ONLY when manifest records it as owned
+	// - owned $HOME/.local/bin/engentic launcher link ONLY when manifest records it as owned
 	//   AND its current target equals the recorded target (otherwise report and leave alone)
 	// - obsolete managed skill symlinks (logo-generator or store-linked skills removed in a newer release)
 	seenRemove := make(map[string]bool, len(removeBroken))
@@ -548,7 +548,7 @@ func planInstallInternal(opts PlanOptions, allowNewer bool) (*InstallPlan, error
 		ownedKeys = append(ownedKeys, k)
 	}
 	slices.Sort(ownedKeys)
-	binLinkPath := filepath.Join(opts.Home, ".local", "bin", "agent-kit")
+	binLinkPath := filepath.Join(opts.Home, ".local", "bin", "engentic")
 	binOwned := false
 
 	for _, rawPath := range ownedKeys {
@@ -965,7 +965,7 @@ func applyInstall(opts ApplyOptions, preflightOnly bool) (*ApplyResult, error) {
 	}
 
 	bundle := resolveAssetBundle(opts.PlanOptions)
-	assetsRoot := filepath.Join(opts.Home, ".agents", "agent-kit")
+	assetsRoot := filepath.Join(opts.Home, ".agents", "engentic")
 	releasesDir := filepath.Join(assetsRoot, "releases")
 	releaseDir := plan.ReleaseDir
 
@@ -1385,7 +1385,7 @@ func applyInstall(opts ApplyOptions, preflightOnly bool) (*ApplyResult, error) {
 				return nil, err
 			}
 			rec.AfterTarget = desiredItem.LinkTarget
-			rec.StagedDirectory = filepath.Join(filepath.Dir(item.Path), ".agent-kit-migration-"+randomHex(16))
+			rec.StagedDirectory = filepath.Join(filepath.Dir(item.Path), ".engentic-migration-"+randomHex(16))
 
 			info2, err := os.Stat(item.Path)
 			if err != nil {
@@ -1555,11 +1555,11 @@ func applyInstall(opts ApplyOptions, preflightOnly bool) (*ApplyResult, error) {
 
 			createdByUs := !item.existed
 			if prev, exists := ownership.fileMeta(item.target); exists {
-				createdByUs = prev.CreatedByAgentKit
+				createdByUs = prev.CreatedByEngentic
 			}
 			ownership.ManagedFiles[canonicalOwnershipKey(item.target)] = ManagedFileMeta{
 				Harness:           item.harness,
-				CreatedByAgentKit: createdByUs,
+				CreatedByEngentic: createdByUs,
 				BlockSHA256:       blockSHA,
 				FileSHA256:        actualAfter,
 			}
@@ -1871,7 +1871,7 @@ func planUninstallInternal(home string, only []string, ownershipPath string, ful
 			continue
 		}
 		meta, _ := ownership.fileMeta(t)
-		deleteFile := meta.CreatedByAgentKit && pyTrimSpace(remaining) == ""
+		deleteFile := meta.CreatedByEngentic && pyTrimSpace(remaining) == ""
 		action := "strip_block"
 		var afterSHA *string
 		afterBytes := len([]byte(remaining))
@@ -1959,7 +1959,7 @@ func planUninstallInternal(home string, only []string, ownershipPath string, ful
 	pruneStaleReleases := []string{}
 	skippedReleases := []SkippedSymlink{}
 	if includeShared && len(ownership.ManagedReleases) > 0 {
-		assetsRoot := filepath.Join(home, ".agents", "agent-kit")
+		assetsRoot := filepath.Join(home, ".agents", "engentic")
 		releasesDir := filepath.Join(assetsRoot, "releases")
 		unsafeParent := isSymlink(assetsRoot) || isSymlink(releasesDir)
 		relKeys := make([]string, 0, len(ownership.ManagedReleases))
@@ -2236,7 +2236,7 @@ func ApplyUninstall(home, backupRoot string, only []string, ownershipPath string
 	}
 
 	removedReleases := 0
-	assetsRoot := filepath.Join(home, ".agents", "agent-kit")
+	assetsRoot := filepath.Join(home, ".agents", "engentic")
 	releasesDir := filepath.Join(assetsRoot, "releases")
 	unsafeReleaseParent := isSymlink(assetsRoot) || isSymlink(releasesDir)
 	skippedReleases := plan.SkippedReleases
@@ -2759,7 +2759,7 @@ func Rollback(backupRoot, timestamp string, force, recoverMode bool) (*RollbackR
 	}
 
 	if len(manifest.CreatedReleases) > 0 && targetHome != "" {
-		assetsRoot := filepath.Join(filepath.Clean(targetHome), ".agents", "agent-kit")
+		assetsRoot := filepath.Join(filepath.Clean(targetHome), ".agents", "engentic")
 		releasesDir := filepath.Join(assetsRoot, "releases")
 		if !isSymlink(assetsRoot) && isRealDir(assetsRoot) && !isSymlink(releasesDir) && isRealDir(releasesDir) {
 			for _, rawRel := range manifest.CreatedReleases {

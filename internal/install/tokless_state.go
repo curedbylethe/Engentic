@@ -4,7 +4,7 @@ import "time"
 
 type ToklessPhases struct {
 	Provider string `json:"provider_phase"`
-	Core     string `json:"agent_kit_phase"`
+	Core     string `json:"engentic_phase"`
 }
 
 type ToklessExpectation struct {
@@ -13,7 +13,7 @@ type ToklessExpectation struct {
 	Harnesses                map[string]string        `json:"harnesses"`
 	ProviderVersionEffective string                   `json:"provider_version_effective"`
 	ProviderPhase            string                   `json:"provider_phase"`
-	AgentKitPhase            string                   `json:"agent_kit_phase"`
+	EngenticPhase            string                   `json:"engentic_phase"`
 	HarnessPhases            map[string]ToklessPhases `json:"harness_phases,omitempty"`
 	RecordedAt               string                   `json:"recorded_at"`
 }
@@ -23,10 +23,10 @@ func (rec *ToklessExpectation) Phases(harness string) (provider, core string) {
 	if phases, ok := rec.HarnessPhases[harness]; ok {
 		return phases.Provider, phases.Core
 	}
-	return rec.ProviderPhase, rec.AgentKitPhase
+	return rec.ProviderPhase, rec.EngenticPhase
 }
 
-func RecordToklessExpectation(ownershipPath string, harnesses map[string]string, desiredTools []string, providerVersion, providerPhase, agentKitPhase string) error {
+func RecordToklessExpectation(ownershipPath string, harnesses map[string]string, desiredTools []string, providerVersion, providerPhase, engenticPhase string) error {
 	m, err := LoadOwnershipManifest(ownershipPath, "", false)
 	if err != nil {
 		return err
@@ -48,11 +48,11 @@ func RecordToklessExpectation(ownershipPath string, harnesses map[string]string,
 	}
 	for harness, agent := range harnesses {
 		rec.Harnesses[harness] = agent
-		rec.HarnessPhases[harness] = ToklessPhases{providerPhase, agentKitPhase}
+		rec.HarnessPhases[harness] = ToklessPhases{providerPhase, engenticPhase}
 	}
 	rec.ProviderVersionEffective = providerVersion
 	rec.ProviderPhase = providerPhase
-	rec.AgentKitPhase = agentKitPhase
+	rec.EngenticPhase = engenticPhase
 	rec.DesiredTools = desiredTools
 	rec.RecordedAt = time.Now().UTC().Format(time.RFC3339)
 	return SaveOwnershipManifest(ownershipPath, m)

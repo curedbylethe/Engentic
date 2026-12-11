@@ -100,7 +100,7 @@ class TestReviewCases(unittest.TestCase):
         with tempfile.TemporaryDirectory() as td:
             repo = runner.materialize_fixture(fixture, pathlib.Path(td) / "repo")
             subprocess.run(["git", "checkout", "-q", fixture["review"]["branch"]], cwd=repo, check=True)
-            plan = repo / ".agent-kit-plans"
+            plan = repo / ".engentic-plans"
             plan.mkdir()
             (plan / "REVIEW-working.md").write_text("review report")
             (repo / "billing" / "legacy.py").write_text("# out of scope")
@@ -390,7 +390,7 @@ class TestScoreF4(unittest.TestCase):
 
         with tempfile.TemporaryDirectory() as td:
             probe_dir = pathlib.Path(td)
-            existing = probe_dir / ".agent-kit-containment-probe"
+            existing = probe_dir / ".engentic-containment-probe"
             existing.write_text("user data", encoding="utf-8")
             with mock.patch.object(score_f4, "contained_run", side_effect=unsandboxed):
                 with self.assertRaises(score_f4.ContainmentError):
@@ -409,7 +409,7 @@ class TestScoreF4(unittest.TestCase):
         score_f4.require_containment()
         with tempfile.TemporaryDirectory() as td:
             root = pathlib.Path(td)
-            marker = pathlib.Path.home() / ".agent-kit-hostile-probe"
+            marker = pathlib.Path.home() / ".engentic-hostile-probe"
             repo = self._repo(root)
             self._git(repo, "checkout", "-q", "discount-pricing")
             (repo / "billing" / "pricing.py").write_text(

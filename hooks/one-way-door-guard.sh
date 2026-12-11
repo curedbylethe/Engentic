@@ -38,10 +38,10 @@ fi
 
 # Never store the binary's absolute path in harness configuration: package
 # managers move it on upgrade. Look it up on every call instead.
-find_agent_kit() {
+find_engentic() {
   local candidate header
-  for candidate in "$(command -v agent-kit || true)" /opt/homebrew/bin/agent-kit \
-    /usr/local/bin/agent-kit /home/linuxbrew/.linuxbrew/bin/agent-kit "${HOME:-}/.local/bin/agent-kit"; do
+  for candidate in "$(command -v engentic || true)" /opt/homebrew/bin/engentic \
+    /usr/local/bin/engentic /home/linuxbrew/.linuxbrew/bin/engentic "${HOME:-}/.local/bin/engentic"; do
     [[ -n "$candidate" && -f "$candidate" && -x "$candidate" ]] || continue
     header=""
     LC_ALL=C IFS= read -r -n 4 header <"$candidate" || true
@@ -58,12 +58,12 @@ find_agent_kit() {
   return 1
 }
 
-if AGENT_KIT="$(find_agent_kit)"; then
+if ENGENTIC="$(find_engentic)"; then
   # Not exec: if the binary cannot run or crashes, still print a decision.
-  "$AGENT_KIT" hook one-way-door --decision "$DECISION" && exit 0
-  printf '{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"%s","permissionDecisionReason":"One-way-door guard could not run agent-kit; interrupting by default."}}\n' "$DECISION"
+  "$ENGENTIC" hook one-way-door --decision "$DECISION" && exit 0
+  printf '{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"%s","permissionDecisionReason":"One-way-door guard could not run engentic; interrupting by default."}}\n' "$DECISION"
   exit 0
 fi
 
-printf '{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"%s","permissionDecisionReason":"One-way-door guard needs agent-kit to inspect commands; interrupting by default."}}\n' "$DECISION"
+printf '{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"%s","permissionDecisionReason":"One-way-door guard needs engentic to inspect commands; interrupting by default."}}\n' "$DECISION"
 exit 0

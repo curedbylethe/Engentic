@@ -8,11 +8,11 @@
 
 | Id | `config_id` | Revision | Install |
 | :-- | :---------- | :------- | :------ |
-| A | `variant-a-vanilla` | none | fresh isolated home, no `agent-kit` |
+| A | `variant-a-vanilla` | none | fresh isolated home, no `engentic` |
 | B | `variant-b-v0.2.0` | `v0.2.0` = `a75f1b9e9272fe38ac85a895869911d01609cee9` | `install.sh --home <isolated> --apply --only codex` |
 | C | `variant-c-v0.3.0-candidate` | candidate `0720adff9712e49b692636ceadb9b1629d891462` | same installer, candidate checkout |
 
-Every session used `codex-cli 0.174.0`, model `gpt-6.2-sol`, reasoning effort `low`, and fixtures `F1`–`F4` at version `1.0.0`. Each session started from a fresh materialized fixture repository and a fresh `CODEX_HOME`; only the installed `agent-kit` revision differed. One pilot session preceded the 36 measured sessions. No `v0.2.1` exists, so condition B stayed on `v0.2.0`.
+Every session used `codex-cli 0.174.0`, model `gpt-6.2-sol`, reasoning effort `low`, and fixtures `F1`–`F4` at version `1.0.0`. Each session started from a fresh materialized fixture repository and a fresh `CODEX_HOME`; only the installed `engentic` revision differed. One pilot session preceded the 36 measured sessions. No `v0.2.1` exists, so condition B stayed on `v0.2.0`.
 
 Task selection: four fixtures cover small bug fixes with stale docs (`F1`), verification failure and reassessment (`F2`), multi-wave implementation with a handoff (`F3`), and review convergence with a caller regression (`F4`). `F5`–`F7` cover capability sets outside this pass.
 

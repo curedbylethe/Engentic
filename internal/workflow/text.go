@@ -5,7 +5,7 @@ import (
 	"os"
 	"unicode/utf8"
 
-	"github.com/curedbylethe/agent-kit/internal/pycompat"
+	"github.com/curedbylethe/Engentic/internal/pycompat"
 )
 
 const pythonWhitespace = `\t-\r\x1c-\x20\x{85}\p{Z}`

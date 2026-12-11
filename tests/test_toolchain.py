@@ -115,7 +115,7 @@ class TestToolchainCLI(unittest.TestCase):
         return [c for c in self.calls() if c["argv"] not in (["--version"], ["--help"])]
 
     def ownership(self):
-        return json.loads((self.home / ".agents/agent-kit-ownership.json").read_text())
+        return json.loads((self.home / ".agents/engentic-ownership.json").read_text())
 
     def test_plain_install_and_doctor_leave_provider_alone(self):
         self.report("install")
@@ -231,7 +231,7 @@ class TestToolchainCLI(unittest.TestCase):
         try:
             result = self.cli(
                 "install", "--with-tools", "--apply", "--only", "codex",
-                PATH="", AGENT_KIT_TOKLESS_RELEASE_BASE=f"http://127.0.0.1:{server.server_address[1]}",
+                PATH="", ENGENTIC_TOKLESS_RELEASE_BASE=f"http://127.0.0.1:{server.server_address[1]}",
                 input="y\n",
             )
         finally:
@@ -243,7 +243,7 @@ class TestToolchainCLI(unittest.TestCase):
         installed = self.home / ".local/bin/tokless"
         self.assertTrue(installed.is_file())
         record = json.loads((self.home / ".local/share/tokless/install.json").read_text())
-        self.assertEqual(record["method"], "agent-kit")
+        self.assertEqual(record["method"], "engentic")
         self.assertEqual(self.ownership()["integrations"]["tokless"]["desired_tools"],
                          ["rtk", "projectmem", "context-mode", "codegraph"])
         self.assertTrue((self.home / ".codex/config.toml").is_file())
@@ -284,7 +284,7 @@ class TestToolchainCLI(unittest.TestCase):
             result = self.cli(
                 "install", "--with-tools", "--apply", "--only", "codex",
                 PATH=str(outdated_dir),
-                AGENT_KIT_TOKLESS_RELEASE_BASE=f"http://127.0.0.1:{server.server_address[1]}",
+                ENGENTIC_TOKLESS_RELEASE_BASE=f"http://127.0.0.1:{server.server_address[1]}",
                 input="y\n",
             )
         finally:
@@ -306,7 +306,7 @@ class TestToolchainCLI(unittest.TestCase):
         skill.mkdir(parents=True)
         self.assertEqual(self.cli("install", "--with-tools", "--apply", "--only", "codex").returncode, 1)
         self.assertEqual(self.installs(), [])
-        self.assertFalse((self.home / ".agents/agent-kit-ownership.json").exists())
+        self.assertFalse((self.home / ".agents/engentic-ownership.json").exists())
 
     def test_default_symlink_redirects_refuse_before_apply(self):
         outside = self.home.parent / "outside"
@@ -335,7 +335,7 @@ class TestToolchainCLI(unittest.TestCase):
         self.assertEqual((report["status"], report["toolchain"]["provider_exit"]), ("incomplete", 3))
         self.assertFalse((self.home / ".codex/AGENTS.md").exists())
         record = self.ownership()["integrations"]["tokless"]
-        self.assertEqual((record["provider_phase"], record["agent_kit_phase"]), ("failed", "not-started"))
+        self.assertEqual((record["provider_phase"], record["engentic_phase"]), ("failed", "not-started"))
         self.assertFalse(self.ownership()["managed_files"])
         self.assertEqual(self.apply("--only", "codex")["status"], "ok")
         self.assertEqual(self.report("doctor", "--only", "codex")["status"], "ok")
@@ -347,7 +347,7 @@ class TestToolchainCLI(unittest.TestCase):
         self.assertTrue((self.home / ".codex/config.toml").exists())
         self.assertEqual(collision.read_text(), "foreign")
         record = self.ownership()["integrations"]["tokless"]
-        self.assertEqual((record["provider_phase"], record["agent_kit_phase"]), ("applied", "failed"))
+        self.assertEqual((record["provider_phase"], record["engentic_phase"]), ("applied", "failed"))
         doctor = self.report("doctor", "--only", "codex", exit_code=1)
         self.assertIn("toolchain-phase", {c.get("check") for c in doctor["toolchain"]["checks"]})
         collision.unlink()
@@ -375,7 +375,7 @@ class TestToolchainCLI(unittest.TestCase):
         self.assertEqual(len(verification["checks"]), 12)
         self.assertTrue(all(c["severity"] == "PASS" for c in verification["checks"]))
         self.assertFalse(verification["runtime_probed"])
-        self.assertIn("agent-kit:managed-rules:start", (self.home / ".config/opencode/AGENTS.md").read_text())
+        self.assertIn("engentic:managed-rules:start", (self.home / ".config/opencode/AGENTS.md").read_text())
 
         def snapshot():
             return {p: (p.read_bytes(), p.stat().st_mtime_ns) for p in self.home.rglob("*")

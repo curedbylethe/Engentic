@@ -303,13 +303,13 @@ func inspectTokless(home string, rec *ToklessExpectation, harnesses []string) *T
 		provider, core := rec.Phases(h)
 		v.HarnessPhases[h] = ToklessPhases{provider, core}
 		if provider != "applied" || core != "applied" {
-			v.Checks = append(v.Checks, ToklessCheck{Harness: h, DoctorCheck: DoctorCheck{"FAIL", "toolchain-phase", fmt.Sprintf("Last --with-tools run for %s: provider %s, agent-kit %s. Resolve the failure and re-run 'agent-kit install --with-tools --apply'.", h, provider, core)}})
+			v.Checks = append(v.Checks, ToklessCheck{Harness: h, DoctorCheck: DoctorCheck{"FAIL", "toolchain-phase", fmt.Sprintf("Last --with-tools run for %s: provider %s, engentic %s. Resolve the failure and re-run 'engentic install --with-tools --apply'.", h, provider, core)}})
 		}
 		var evidence map[string]toklessEvidence
 		var lane string
 		if h == "opencode" {
 			if agent != "opencode2" {
-				v.Checks = append(v.Checks, ToklessCheck{Harness: h, DoctorCheck: DoctorCheck{"UNVERIFIED", "toolchain", "Tokless integration requires OpenCode v2. Upgrade OpenCode and re-run 'agent-kit install --with-tools --apply --only opencode'."}})
+				v.Checks = append(v.Checks, ToklessCheck{Harness: h, DoctorCheck: DoctorCheck{"UNVERIFIED", "toolchain", "Tokless integration requires OpenCode v2. Upgrade OpenCode and re-run 'engentic install --with-tools --apply --only opencode'."}})
 				continue
 			}
 			evidence, lane = openCodeEvidence(home)
@@ -326,7 +326,7 @@ func inspectTokless(home string, rec *ToklessExpectation, harnesses []string) *T
 			case e.err != nil:
 				c.Severity, c.Detail = "UNVERIFIED", "Cannot read or parse configuration."
 			case !e.found:
-				c.Severity, c.Detail = "FAIL", "Expected wiring missing. Re-run 'agent-kit install --with-tools --apply'."
+				c.Severity, c.Detail = "FAIL", "Expected wiring missing. Re-run 'engentic install --with-tools --apply'."
 			}
 			v.Checks = append(v.Checks, c)
 		}

@@ -19,12 +19,12 @@ import (
 const toklessReleaseBaseDefault = "https://github.com/HoangP8/tokless/releases/latest/download"
 
 // ToklessReleaseBase overrides the download base when set. Tests use it to
-// point installs at a local server; AGENT_KIT_TOKLESS_RELEASE_BASE wins.
+// point installs at a local server; ENGENTIC_TOKLESS_RELEASE_BASE wins.
 var ToklessReleaseBase string
 
 func toklessReleaseBaseURL() (string, error) {
 	base := toklessReleaseBaseDefault
-	override := os.Getenv("AGENT_KIT_TOKLESS_RELEASE_BASE")
+	override := os.Getenv("ENGENTIC_TOKLESS_RELEASE_BASE")
 	if override == "" {
 		override = ToklessReleaseBase
 	}
@@ -206,7 +206,7 @@ func InstallLatestTokless(home string) error {
 		Path    string `json:"path"`
 		Version string `json:"version"`
 		At      string `json:"at"`
-	}{"agent-kit", dest, version, time.Now().UTC().Format("2006-01-02T15:04:05Z")}
+	}{"engentic", dest, version, time.Now().UTC().Format("2006-01-02T15:04:05Z")}
 	data, err := json.Marshal(record)
 	if err != nil {
 		return err

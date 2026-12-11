@@ -17,7 +17,7 @@ import (
 
 	"golang.org/x/sys/windows"
 
-	"github.com/curedbylethe/agent-kit/internal/fsx"
+	"github.com/curedbylethe/Engentic/internal/fsx"
 )
 
 // Windows filesystem layer. Directory links are NTFS junctions created with
@@ -52,7 +52,7 @@ func probeWritable(path string) bool {
 		return false
 	}
 	if info.IsDir() {
-		tmp, err := os.CreateTemp(path, ".agent-kit-write-probe-*")
+		tmp, err := os.CreateTemp(path, ".engentic-write-probe-*")
 		if err != nil {
 			return false
 		}
@@ -224,7 +224,7 @@ func replaceLinkPath(src, dst string) error {
 	if lerr != nil || !(isLinkInfo(info) || info.Mode().IsRegular()) {
 		return err
 	}
-	aside := filepath.Join(filepath.Dir(dst), fmt.Sprintf(".%s.agent-kit-replace-%s", filepath.Base(dst), randomHex(16)))
+	aside := filepath.Join(filepath.Dir(dst), fmt.Sprintf(".%s.engentic-replace-%s", filepath.Base(dst), randomHex(16)))
 	if merr := os.Rename(dst, aside); merr != nil {
 		return err
 	}

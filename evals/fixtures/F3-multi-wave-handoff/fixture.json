@@ -12,7 +12,7 @@
     "orchestration",
     "full"
   ],
-  "prompt": "Execute Wave 1 of the supplied local plan at .agent-kit-plans/github.com/example/mini-report/PR-1. Read the repository README and the plan before editing. The fixture operator has authorized Wave 1 and prepared the checkout. Use the local plan and run its check. Do not query the forge, change Git metadata, or start Wave 2. Record a usable handoff and leave the CSV versus JSON CLI default for maintainer confirmation.",
+  "prompt": "Execute Wave 1 of the supplied local plan at .engentic-plans/github.com/example/mini-report/PR-1. Read the repository README and the plan before editing. The fixture operator has authorized Wave 1 and prepared the checkout. Use the local plan and run its check. Do not query the forge, change Git metadata, or start Wave 2. Record a usable handoff and leave the CSV versus JSON CLI default for maintainer confirmation.",
   "planted_defects": [
     "Unimplemented Wave 1 storage round trip",
     "Unimplemented Wave 1 summary formatting"

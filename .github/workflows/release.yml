@@ -42,20 +42,20 @@ jobs:
           mkdir -p dist stage
           for os in darwin linux; do
             for arch in amd64 arm64; do
-              rm -f stage/agent-kit
-              CGO_ENABLED=0 GOOS="$os" GOARCH="$arch" go build -trimpath -o stage/agent-kit ./cmd/agent-kit
+              rm -f stage/engentic
+              CGO_ENABLED=0 GOOS="$os" GOARCH="$arch" go build -trimpath -o stage/engentic ./cmd/engentic
               cp LICENSE NOTICE stage/
-              tar -czf "dist/agent-kit_${VERSION}_${os}_${arch}.tar.gz" -C stage agent-kit LICENSE NOTICE
+              tar -czf "dist/engentic_${VERSION}_${os}_${arch}.tar.gz" -C stage engentic LICENSE NOTICE
             done
           done
           for arch in amd64 arm64; do
-            rm -f stage/agent-kit.exe
-            CGO_ENABLED=0 GOOS=windows GOARCH="$arch" go build -trimpath -o stage/agent-kit.exe ./cmd/agent-kit
+            rm -f stage/engentic.exe
+            CGO_ENABLED=0 GOOS=windows GOARCH="$arch" go build -trimpath -o stage/engentic.exe ./cmd/engentic
             cp LICENSE NOTICE stage/
             python3 - <<PYEOF
           import zipfile
-          archive = zipfile.ZipFile("dist/agent-kit_${VERSION}_windows_${arch}.zip", "w", zipfile.ZIP_DEFLATED)
-          for name in ("agent-kit.exe", "LICENSE", "NOTICE"):
+          archive = zipfile.ZipFile("dist/engentic_${VERSION}_windows_${arch}.zip", "w", zipfile.ZIP_DEFLATED)
+          for name in ("engentic.exe", "LICENSE", "NOTICE"):
               archive.write(f"stage/{name}", name)
           archive.close()
           PYEOF
@@ -64,7 +64,7 @@ jobs:
 
       - name: Generate checksums
         run: |
-          ( cd dist && sha256sum agent-kit_*.tar.gz agent-kit_*.zip > checksums.txt )
+          ( cd dist && sha256sum engentic_*.tar.gz engentic_*.zip > checksums.txt )
 
       - name: Attest release artifacts
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
@@ -75,7 +75,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" --verify-tag --generate-notes dist/checksums.txt dist/agent-kit_*.tar.gz dist/agent-kit_*.zip
+          gh release create "$GITHUB_REF_NAME" --verify-tag --generate-notes dist/checksums.txt dist/engentic_*.tar.gz dist/engentic_*.zip
 
   verify-linux:
     runs-on: ubuntu-latest
@@ -99,7 +99,7 @@ jobs:
           rm -rf dist
           gh release download "$GITHUB_REF_NAME" --dir dist
           ( cd dist && sha256sum -c checksums.txt )
-          for archive in dist/agent-kit_*.tar.gz; do
+          for archive in dist/engentic_*.tar.gz; do
             gh attestation verify "$archive" \
               --repo "${{ github.repository }}" \
               --signer-workflow "${{ github.repository }}/.github/workflows/release.yml" \
@@ -111,13 +111,13 @@ jobs:
           set -eu
           VERSION="$(cat VERSION)"
           mkdir -p smoke
-          tar -xzf "dist/agent-kit_${VERSION}_linux_amd64.tar.gz" -C smoke
+          tar -xzf "dist/engentic_${VERSION}_linux_amd64.tar.gz" -C smoke
           for image in ubuntu:24.04 alpine:3.25; do
             docker run --rm -v "$PWD:/w" -w /w "$image" sh -c '
               set -eu
               if command -v python3 >/dev/null 2>&1; then echo "python3 unexpectedly present" >&2; exit 1; fi
               if command -v go >/dev/null 2>&1; then echo "go unexpectedly present" >&2; exit 1; fi
-              sh /w/scripts/verify-release-binary.sh /w/smoke/agent-kit "$(cat /w/VERSION)"
+              sh /w/scripts/verify-release-binary.sh /w/smoke/engentic "$(cat /w/VERSION)"
             '
           done
 
@@ -143,7 +143,7 @@ jobs:
           rm -rf dist
           gh release download "$GITHUB_REF_NAME" --dir dist
           ( cd dist && shasum -a 256 -c checksums.txt )
-          for archive in dist/agent-kit_*.tar.gz; do
+          for archive in dist/engentic_*.tar.gz; do
             gh attestation verify "$archive" \
               --repo "${{ github.repository }}" \
               --signer-workflow "${{ github.repository }}/.github/workflows/release.yml" \
@@ -155,8 +155,8 @@ jobs:
           set -eu
           VERSION="$(cat VERSION)"
           mkdir -p smoke
-          tar -xzf "dist/agent-kit_${VERSION}_darwin_arm64.tar.gz" -C smoke
-          PATH=/usr/bin:/bin:/usr/sbin:/sbin sh scripts/verify-release-binary.sh smoke/agent-kit "$VERSION"
+          tar -xzf "dist/engentic_${VERSION}_darwin_arm64.tar.gz" -C smoke
+          PATH=/usr/bin:/bin:/usr/sbin:/sbin sh scripts/verify-release-binary.sh smoke/engentic "$VERSION"
 
   verify-windows:
     runs-on: windows-latest
@@ -189,7 +189,7 @@ jobs:
               if ($actual -ne $expected) { throw "checksum mismatch: $file" }
             }
           }
-          Get-ChildItem dist/agent-kit_*.zip | ForEach-Object {
+          Get-ChildItem dist/engentic_*.zip | ForEach-Object {
             gh attestation verify $_.FullName `
               --repo "${{ github.repository }}" `
               --signer-workflow "${{ github.repository }}/.github/workflows/release.yml" `
@@ -202,11 +202,11 @@ jobs:
         run: |
           $ErrorActionPreference = "Stop"
           $VERSION = (Get-Content VERSION).Trim()
-          Expand-Archive "dist/agent-kit_${VERSION}_windows_amd64.zip" -DestinationPath smoke
-          $exe = Join-Path $PWD "smoke/agent-kit.exe"
+          Expand-Archive "dist/engentic_${VERSION}_windows_amd64.zip" -DestinationPath smoke
+          $exe = Join-Path $PWD "smoke/engentic.exe"
           $actual = (& $exe --version).Trim()
           if ($actual -ne $VERSION) { throw "version mismatch: got '$actual', want '$VERSION'" }
-          $akHome = Join-Path $env:RUNNER_TEMP "agent-kit-home"
+          $akHome = Join-Path $env:RUNNER_TEMP "engentic-home"
           New-Item -ItemType Directory -Force $akHome | Out-Null
           & $exe install --dry-run --home $akHome
           if ($LASTEXITCODE -ne 0) { throw "install --dry-run failed" }
@@ -242,9 +242,9 @@ jobs:
         run: |
           set -eu
           VERSION="${GITHUB_REF_NAME#v}"
-          URL="https://github.com/curedbylethe/agent-kit/archive/refs/tags/v${VERSION}.tar.gz"
-          curl -fsSL "$URL" -o /tmp/agent-kit-src.tar.gz
-          SHA256="$(sha256sum /tmp/agent-kit-src.tar.gz | cut -d' ' -f1)"
+          URL="https://github.com/curedbylethe/Engentic/archive/refs/tags/v${VERSION}.tar.gz"
+          curl -fsSL "$URL" -o /tmp/engentic-src.tar.gz
+          SHA256="$(sha256sum /tmp/engentic-src.tar.gz | cut -d' ' -f1)"
           rm -rf tap
           gh repo clone curedbylethe/homebrew-tap tap
           cd tap
@@ -254,18 +254,18 @@ jobs:
             # Retry after a failed PR creation: reuse the branch already pushed.
             git switch "$BRANCH"
           else
-            FORMULA=Formula/agent-kit.rb
+            FORMULA=Formula/engentic.rb
             sed -i -E "s|^  url \".*\"|  url \"$URL\"|" "$FORMULA"
             sed -i -E "s|^  version \".*\"|  version \"$VERSION\"|" "$FORMULA"
             sed -i -E "s|^  sha256 \".*\"|  sha256 \"$SHA256\"|" "$FORMULA"
             git checkout -b "$BRANCH"
             git config user.name "github-actions[bot]"
             git config user.email "4189824+github-actions[bot]@users.noreply.github.com"
-            git commit -am "agent-kit ${VERSION}"
+            git commit -am "engentic ${VERSION}"
             git push origin "$BRANCH"
           fi
           if [ -z "$(gh pr list --head "$BRANCH" --state open --json number -q '.[0].number')" ]; then
-            gh pr create --title "agent-kit ${VERSION}" \
-              --body "Bump agent-kit to ${VERSION} from the release source tarball." \
+            gh pr create --title "engentic ${VERSION}" \
+              --body "Bump engentic to ${VERSION} from the release source tarball." \
               --head "$BRANCH"
           fi

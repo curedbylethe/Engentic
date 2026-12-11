@@ -43,26 +43,26 @@ jobs:
 
       - name: Build CLI and run black-box conformance suite
         run: |
-          go build -o "$RUNNER_TEMP/agent-kit" ./cmd/agent-kit
+          go build -o "$RUNNER_TEMP/engentic" ./cmd/engentic
           sqlite3 -json :memory: 'SELECT 1' >/dev/null
-          AGENT_KIT_BIN="$RUNNER_TEMP/agent-kit" python3 -m unittest discover -s tests -v
+          ENGENTIC_BIN="$RUNNER_TEMP/engentic" python3 -m unittest discover -s tests -v
 
       - name: Validate skill frontmatter
         run: |
-          "$RUNNER_TEMP/agent-kit" validate check-skills skills/
+          "$RUNNER_TEMP/engentic" validate check-skills skills/
 
       - name: Verify deterministic evaluation fixtures
         run: python3 evals/runner.py --all --verify-fixtures
 
       - name: Smoke-test binary and developer install wrapper in isolated HOME
         run: |
-          sh scripts/verify-release-binary.sh "$RUNNER_TEMP/agent-kit" "$(cat VERSION)"
+          sh scripts/verify-release-binary.sh "$RUNNER_TEMP/engentic" "$(cat VERSION)"
           TMP_HOME="$(mktemp -d)"
           trap 'rm -rf "$TMP_HOME"' EXIT
           ./install.sh --dry-run --home "$TMP_HOME"
           ./install.sh --apply --home "$TMP_HOME"
-          AGENT_KIT_BIN="$RUNNER_TEMP/agent-kit" ./install.sh --doctor --home "$TMP_HOME"
-          AGENT_KIT_BIN="$RUNNER_TEMP/agent-kit" ./install.sh --uninstall --home "$TMP_HOME"
+          ENGENTIC_BIN="$RUNNER_TEMP/engentic" ./install.sh --doctor --home "$TMP_HOME"
+          ENGENTIC_BIN="$RUNNER_TEMP/engentic" ./install.sh --uninstall --home "$TMP_HOME"
 
       - name: Cross-build the Go CLI
         env:
@@ -73,7 +73,7 @@ jobs:
               ext=""
               if [ "$os" = windows ]; then ext=".exe"; fi
               GOOS="$os" GOARCH="$arch" go build -trimpath \
-                -o "$RUNNER_TEMP/agent-kit-$os-$arch$ext" ./cmd/agent-kit
+                -o "$RUNNER_TEMP/engentic-$os-$arch$ext" ./cmd/engentic
             done
           done
 
@@ -106,17 +106,17 @@ jobs:
           go test -count=1 ./internal/initproj/
 
       - name: Test workflow, audit, and CLI on Windows
-        run: go test -count=1 ./internal/workflow/ ./internal/audit/ ./cmd/agent-kit/
+        run: go test -count=1 ./internal/workflow/ ./internal/audit/ ./cmd/engentic/
 
       - name: Build CLI
-        run: go build -o "$env:RUNNER_TEMP\agent-kit.exe" ./cmd/agent-kit
+        run: go build -o "$env:RUNNER_TEMP\engentic.exe" ./cmd/engentic
 
       - name: Smoke-test installer lifecycle in isolated home
         shell: pwsh
         run: |
-          $akHome = Join-Path $env:RUNNER_TEMP "agent-kit-home"
+          $akHome = Join-Path $env:RUNNER_TEMP "engentic-home"
           New-Item -ItemType Directory -Force $akHome | Out-Null
-          $exe = Join-Path $env:RUNNER_TEMP "agent-kit.exe"
+          $exe = Join-Path $env:RUNNER_TEMP "engentic.exe"
           $applyJson = (& $exe install --apply --home $akHome) -join "`n"
           if ($LASTEXITCODE -ne 0) { throw "install --apply failed" }
           $ts = ($applyJson | ConvertFrom-Json).timestamp

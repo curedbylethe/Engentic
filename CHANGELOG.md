@@ -2,13 +2,19 @@
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-11
+
+### Changed
+
+- Rename the project to Engentic: binary `engentic`, Go module `github.com/curedbylethe/Engentic`, environment variable `ENGENTIC_PLAN_DIR`, plan root `.engentic-plans`, ownership manifest `~/.agents/engentic-ownership.json`, and releases under `~/.agents/engentic/releases/`. Release archives are `engentic_<version>_*.tar.gz` / `.zip`, and the Homebrew formula is `curedbylethe/tap/engentic`. Breaking: pre-rename ownership manifests and release directories are not read or migrated; run `engentic install --apply` after upgrading to repoint managed links.
+
 ## [0.4.2] - 2026-12-11
 
 ### Added
 
 - On `install --with-tools --apply`, check for a compatible Tokless (v1.0.19 or newer) first. When it is missing or outdated, ask for approval, then download the latest Tokless release binary, verify it against the release `SHA256SUMS`, install it to `<home>/.local/bin/tokless`, and continue the apply. Declining installs nothing; preview never prompts or downloads. [CLI reference](docs/CLI.md#optional-toolchain)
 
-- Add Windows support: release zips ship `agent-kit.exe` for windows/amd64 and windows/arm64. The installer uses NTFS junctions for owned directory links, needs no administrator rights, and compares ownership paths case-insensitively. Backups and rollback record read-only state instead of POSIX mode bits on Windows, where privacy relies on user profile ACLs. Hook adapters invoke `agent-kit.exe hook one-way-door` directly on Windows (Codex `commandWindows`, Claude exec-form snippet), so the guard runs there; `doctor` warns (`hooks-posix-only`) only when an installed config still references the POSIX shell guard.
+- Add Windows support: release zips ship `engentic.exe` for windows/amd64 and windows/arm64. The installer uses NTFS junctions for owned directory links, needs no administrator rights, and compares ownership paths case-insensitively. Backups and rollback record read-only state instead of POSIX mode bits on Windows, where privacy relies on user profile ACLs. Hook adapters invoke `engentic.exe hook one-way-door` directly on Windows (Codex `commandWindows`, Claude exec-form snippet), so the guard runs there; `doctor` warns (`hooks-posix-only`) only when an installed config still references the POSIX shell guard.
 
 ### Fixed
 
@@ -16,7 +22,7 @@
 - Run the full installer test suite on Windows CI with junction-aware fixtures and Windows mode mapping; the Windows CI step now fails when any Go test command fails.
 - Remove owned Windows releases during uninstall when the manifest and store paths differ in case.
 - Fix a Windows crash when locking the review worktree registry.
-- Keep Windows drive paths intact during `agent-kit init` discovery and overlay apply.
+- Keep Windows drive paths intact during `engentic init` discovery and overlay apply.
 
 ## [0.4.1] - 2026-12-10
 
@@ -32,45 +38,45 @@
 ## [0.4.0] - 2026-12-09
 
 ### Added
-- Export offline CodeGraph repository maps with `agent-kit repo-map` using the optional `sqlite3` CLI. Reports retain the existing themes and private file permissions.
-- Materialize embedded assets from the standalone `agent-kit` Go binary into an immutable release store (`$HOME/.agents/agent-kit/releases/<version>-<digest12>/`) selected by a `current` symlink, migrate v0.3.x Python installations to manifest version 2 (converting owned links, removing owned `scripts` and verified owned `$HOME/.local/bin/agent-kit` launcher links with full rollback), clean up owned store releases on `uninstall` with rollback, and extend `doctor` to report stale releases, stale vs hand-edited rule blocks, stale skill sets, `PATH` shadowing, and hook commands outside `$HOME/.agents/agent-kit/hooks/`.
-- Run the read-only harness and environment audits directly as `agent-kit audit` and `agent-kit audit env`.
-- Run `agent-kit install`, `uninstall`, `rollback`, `doctor`, and `--migrate` directly in the standalone Go binary with backup compatibility, review tokens, byte preservation, and newer-manifest mutation guards (while read-only commands still work).
-- Add `agent-kit session` for offline JSONL extraction and SHA-256-bound approval manifests (`evals/staging/` requires Git to ignore both the digest and its approval sidecar).
-- Run `agent-kit init` directly in the standalone Go binary for read-only discovery, prepare, and create-only atomic apply.
-- Run the one-way-door guard as `agent-kit hook one-way-door` in the Go binary, preserving Unicode whitespace and word-boundary matching.
+- Export offline CodeGraph repository maps with `engentic repo-map` using the optional `sqlite3` CLI. Reports retain the existing themes and private file permissions.
+- Materialize embedded assets from the standalone `engentic` Go binary into an immutable release store (`$HOME/.agents/engentic/releases/<version>-<digest12>/`) selected by a `current` symlink, migrate v0.3.x Python installations to manifest version 2 (converting owned links, removing owned `scripts` and verified owned `$HOME/.local/bin/engentic` launcher links with full rollback), clean up owned store releases on `uninstall` with rollback, and extend `doctor` to report stale releases, stale vs hand-edited rule blocks, stale skill sets, `PATH` shadowing, and hook commands outside `$HOME/.agents/engentic/hooks/`.
+- Run the read-only harness and environment audits directly as `engentic audit` and `engentic audit env`.
+- Run `engentic install`, `uninstall`, `rollback`, `doctor`, and `--migrate` directly in the standalone Go binary with backup compatibility, review tokens, byte preservation, and newer-manifest mutation guards (while read-only commands still work).
+- Add `engentic session` for offline JSONL extraction and SHA-256-bound approval manifests (`evals/staging/` requires Git to ignore both the digest and its approval sidecar).
+- Run `engentic init` directly in the standalone Go binary for read-only discovery, prepare, and create-only atomic apply.
+- Run the one-way-door guard as `engentic hook one-way-door` in the Go binary, preserving Unicode whitespace and word-boundary matching.
 - Run all seven workflow validator commands (`lint-upstream`, `check-plan`, `check-skills`, `validate-artifact`, `resolve-plan`, `migrate-plans`, `verify-citations`) directly in the Go binary. Plan resolution retains existing namespaces; `migrate-plans` previews by default and refuses existing targets; `verify-citations` verifies pinned `owner/repo@<sha>:<path>#L<a>-L<b>` ranges against local checkouts via `git show`.
-- Run opt-in independent review dispatch as `agent-kit review dispatch`. Dry run resolves the full SHA and branch context without creating anything; `--execute` creates, registers, and verifies a pinned clean detached worktree before running `cmux`, and cleanup removes only registered clean worktrees (never user-owned or dirty ones).
-- Publish prebuilt `agent-kit` archives for darwin/linux on amd64/arm64 with `checksums.txt` and artifact attestations on every `v*` tag, and verify the published assets with `scripts/verify-release-binary.sh`; see the prebuilt-release instructions in `docs/GETTING-STARTED.md`.
-- Publish a source-building Homebrew formula in `curedbylethe/homebrew-tap` (`brew install curedbylethe/tap/agent-kit`) with `brew test-bot` CI and bottle publishing; the release workflow bumps the formula to each new tag tarball when the `TAP_TOKEN` secret is set.
+- Run opt-in independent review dispatch as `engentic review dispatch`. Dry run resolves the full SHA and branch context without creating anything; `--execute` creates, registers, and verifies a pinned clean detached worktree before running `cmux`, and cleanup removes only registered clean worktrees (never user-owned or dirty ones).
+- Publish prebuilt `engentic` archives for darwin/linux on amd64/arm64 with `checksums.txt` and artifact attestations on every `v*` tag, and verify the published assets with `scripts/verify-release-binary.sh`; see the prebuilt-release instructions in `docs/GETTING-STARTED.md`.
+- Publish a source-building Homebrew formula in `curedbylethe/homebrew-tap` (`brew install curedbylethe/tap/engentic`) with `brew test-bot` CI and bottle publishing; the release workflow bumps the formula to each new tag tarball when the `TAP_TOKEN` secret is set.
 
 ### Changed
 
-- Cut over end-user runtime and documentation to the standalone Go `agent-kit` binary. Skills, contracts, schemas, and user docs invoke `agent-kit` commands directly with no end-user Python requirement (`scripts/verify-citations.py` and `scripts/measure-harness-runtime.py` remain contributor/eval helpers).
-- `install.sh` is now a minimal developer wrapper around `./cmd/agent-kit` that builds and runs installer flags in a temporary Go build directory while preserving caller `PWD`.
-- `hooks/one-way-door-guard.sh` requires a compiled `agent-kit` binary on `PATH`, in Homebrew prefixes, or in `$HOME/.local/bin`. If the binary is absent or fails to run, the hook returns the configured `--decision` (`ask` or `deny`) to interrupt by default instead of calling a Python fallback.
-- CI (`.github/workflows/ci.yml`) validates the Go binary (`go vet ./...`, `go test -race ./...`), Python test suite against `AGENT_KIT_BIN`, `validate check-skills`, deterministic eval fixtures, `scripts/verify-release-binary.sh`, and isolated-HOME `./install.sh` lifecycle checks on Linux and macOS.
+- Cut over end-user runtime and documentation to the standalone Go `engentic` binary. Skills, contracts, schemas, and user docs invoke `engentic` commands directly with no end-user Python requirement (`scripts/verify-citations.py` and `scripts/measure-harness-runtime.py` remain contributor/eval helpers).
+- `install.sh` is now a minimal developer wrapper around `./cmd/engentic` that builds and runs installer flags in a temporary Go build directory while preserving caller `PWD`.
+- `hooks/one-way-door-guard.sh` requires a compiled `engentic` binary on `PATH`, in Homebrew prefixes, or in `$HOME/.local/bin`. If the binary is absent or fails to run, the hook returns the configured `--decision` (`ask` or `deny`) to interrupt by default instead of calling a Python fallback.
+- CI (`.github/workflows/ci.yml`) validates the Go binary (`go vet ./...`, `go test -race ./...`), Python test suite against `ENGENTIC_BIN`, `validate check-skills`, deterministic eval fixtures, `scripts/verify-release-binary.sh`, and isolated-HOME `./install.sh` lifecycle checks on Linux and macOS.
 
 ### Removed
 
-- Deleted the Python CLI and runtime script layer (`scripts/{cli,install,sync-adapters,validate-workflow,init-project,extract-session-signals,audit-harness,audit-agent-env,export-repo-map}.py`, `adapters/cmux/dispatch-review.py`, and `bin/agent-kit`), along with their three internal Python unit test modules (`tests/test_{audit_agent_env,audit_harness,sync_adapters}.py`). Static golden baselines captured prior to deletion remain under `tests/testdata/`, `internal/session/testdata/`, and `cmd/agent-kit/testdata/` for parity regression checks.
+- Deleted the Python CLI and runtime script layer (`scripts/{cli,install,sync-adapters,validate-workflow,init-project,extract-session-signals,audit-harness,audit-agent-env,export-repo-map}.py`, `adapters/cmux/dispatch-review.py`, and `bin/engentic`), along with their three internal Python unit test modules (`tests/test_{audit_agent_env,audit_harness,sync_adapters}.py`). Static golden baselines captured prior to deletion remain under `tests/testdata/`, `internal/session/testdata/`, and `cmd/engentic/testdata/` for parity regression checks.
 - Removed the inline `python3` fallback from `hooks/one-way-door-guard.sh`.
 
 ### Breaking
 
-- End-user installations no longer create or honor `<checkout>/bin/agent-kit` or `--link-bin`. Install the standalone `agent-kit` binary on `PATH` (via Homebrew, GitHub Releases, or `go install ./cmd/agent-kit`).
-- Environments running `hooks/one-way-door-guard.sh` without a compiled `agent-kit` binary on `PATH`/Homebrew/`~/.local/bin` interrupt tool calls with the configured `--decision` by default.
+- End-user installations no longer create or honor `<checkout>/bin/engentic` or `--link-bin`. Install the standalone `engentic` binary on `PATH` (via Homebrew, GitHub Releases, or `go install ./cmd/engentic`).
+- Environments running `hooks/one-way-door-guard.sh` without a compiled `engentic` binary on `PATH`/Homebrew/`~/.local/bin` interrupt tool calls with the configured `--decision` by default.
 
 ### Fixed
 
-- Render double-dash flags (`--apply`, `--home`, etc.) consistently across Go subcommand `--help` output (`cmd/agent-kit/help.go`).
+- Render double-dash flags (`--apply`, `--home`, etc.) consistently across Go subcommand `--help` output (`cmd/engentic/help.go`).
 - The one-way-door hook now denies when `--decision` has no value. Before, it exited with an error and printed no decision, so the harness let the tool call continue.
 - Refuse newer ownership manifests before apply, uninstall, or rollback can change files. The error shows both schema versions and directs users to a compatible release.
 
 ### Upgrading from v0.3.x
 
-1. Install `agent-kit` v0.4.0 via Homebrew (`brew install curedbylethe/tap/agent-kit`), a prebuilt release binary from GitHub Releases, or `go install ./cmd/agent-kit`.
-2. Run `agent-kit install --dry-run` to preview migration to ownership manifest schema version 2, then run `agent-kit install --apply` and `agent-kit doctor`. Owned links move to `~/.agents/agent-kit/releases/<version>-<digest12>/` via `current`, any owned `scripts` link is removed, and any owned `$HOME/.local/bin/agent-kit` checkout symlink matching its recorded target is cleaned up with full rollback support (`agent-kit rollback <timestamp>`).
+1. Install `engentic` v0.4.0 via Homebrew (`brew install curedbylethe/tap/engentic`), a prebuilt release binary from GitHub Releases, or `go install ./cmd/engentic`.
+2. Run `engentic install --dry-run` to preview migration to ownership manifest schema version 2, then run `engentic install --apply` and `engentic doctor`. Owned links move to `~/.agents/engentic/releases/<version>-<digest12>/` via `current`, any owned `scripts` link is removed, and any owned `$HOME/.local/bin/engentic` checkout symlink matching its recorded target is cleaned up with full rollback support (`engentic rollback <timestamp>`).
 3. Remove any leftover `<checkout>/bin` entry from your shell `PATH`.
 
 ### Release approval
@@ -109,7 +115,7 @@ Not live-verified: the integrated release, `engineer`, plan storage and `migrate
 
 ### Upgrading from v0.3.0
 
-Plans stored by v0.3.0 stay discoverable without migration. To move them to the Git-root layout, run `python3 <agent-kit>/scripts/validate-workflow.py migrate-plans` from each repository checkout to preview the moves, then add `--apply`; see the [CLI reference](docs/CLI.md). Then follow [Upgrading from v0.1.0](#upgrading-from-v010), including its recovery steps, with `v0.3.1` in place of `v0.2.0` in the `git fetch` and `git switch` commands and the v0.3.1 checkout used for rollback. The new `engineer` skill can collide with an existing skill of the same name; the installer preview reports it.
+Plans stored by v0.3.0 stay discoverable without migration. To move them to the Git-root layout, run `python3 <engentic>/scripts/validate-workflow.py migrate-plans` from each repository checkout to preview the moves, then add `--apply`; see the [CLI reference](docs/CLI.md). Then follow [Upgrading from v0.1.0](#upgrading-from-v010), including its recovery steps, with `v0.3.1` in place of `v0.2.0` in the `git fetch` and `git switch` commands and the v0.3.1 checkout used for rollback. The new `engineer` skill can collide with an existing skill of the same name; the installer preview reports it.
 
 ### Release approval
 
@@ -125,7 +131,7 @@ Plans stored by v0.3.0 stay discoverable without migration. To move them to the 
 
 ### Changed
 
-- Resolve the plan root from `AGENT_KIT_PLAN_DIR`, otherwise `$HOME/.agents/plans/`. The legacy `$HOME/.opencode/plan/` directory is no longer consulted, even when it exists. To keep using plans stored there, set `AGENT_KIT_PLAN_DIR` to that directory.
+- Resolve the plan root from `ENGENTIC_PLAN_DIR`, otherwise `$HOME/.agents/plans/`. The legacy `$HOME/.opencode/plan/` directory is no longer consulted, even when it exists. To keep using plans stored there, set `ENGENTIC_PLAN_DIR` to that directory.
 - Consolidate the `research-feature` skill and the shared source research contract from 1,183 to 963 words without removing a rule. The F7 and reuse comparisons measured the earlier 1,183-word text; no live session ran the consolidated text.
 - Trim generic reuse and style wording from the installed startup rules, reducing the managed block from 529 to 490 words. All six F3 2.0.0 runs passed task and handoff review. The original token criterion failed, and the post-hoc credit estimates were mixed. The maintainer retained the simplification.
 - Planning reuses applicable research and investigates only the gaps that affect the decision. When a plan relies on external research, review checks the evidence, licensing obligations, and rationale for adopted abstractions.
@@ -165,7 +171,7 @@ Not live-verified: the integrated release, the consolidated research text, revie
 
 ### Upgrading from v0.2.0
 
-If your plans live under `$HOME/.opencode/plan/`, set `AGENT_KIT_PLAN_DIR` to that directory before upgrading, or move the plans to `$HOME/.agents/plans/`. Then follow [Upgrading from v0.1.0](#upgrading-from-v010), including its recovery steps, with `v0.3.0` in place of `v0.2.0` in the `git fetch` and `git switch` commands and the v0.3.0 checkout used for rollback. The new `research-feature` skill can collide with an existing skill of the same name; the installer preview reports it, and migration handles it as described there.
+If your plans live under `$HOME/.opencode/plan/`, set `ENGENTIC_PLAN_DIR` to that directory before upgrading, or move the plans to `$HOME/.agents/plans/`. Then follow [Upgrading from v0.1.0](#upgrading-from-v010), including its recovery steps, with `v0.3.0` in place of `v0.2.0` in the `git fetch` and `git switch` commands and the v0.3.0 checkout used for rollback. The new `research-feature` skill can collide with an existing skill of the same name; the installer preview reports it, and migration handles it as described there.
 
 ### Release approval
 
@@ -178,10 +184,10 @@ If your plans live under `$HOME/.opencode/plan/`, set `AGENT_KIT_PLAN_DIR` to th
 
 ### Added
 
-- Run installer, uninstaller, rollback, doctor, audit, validation, and project initialization commands through `bin/agent-kit`. Use `--version` to print the version recorded by the checkout.
-- Add an optional launcher link at `$HOME/.local/bin/agent-kit` with `install --apply --link-bin`. Doctor reports a moved checkout and prints a recovery command with the original installation options.
+- Run installer, uninstaller, rollback, doctor, audit, validation, and project initialization commands through `bin/engentic`. Use `--version` to print the version recorded by the checkout.
+- Add an optional launcher link at `$HOME/.local/bin/engentic` with `install --apply --link-bin`. Doctor reports a moved checkout and prints a recovery command with the original installation options.
 - Preview existing skill collisions and apply a migration with the preview's review token. The installer backs up replaced directories and links for rollback and can take ownership of already-correct skill links during reviewed migration.
-- Inspect project evidence with `agent-kit init`. Prepare a reviewed overlay from that evidence and create `.agents/workflow.md` atomically. Use the `project-init` skill for guided onboarding and approval in Claude Code, Codex, or OpenCode.
+- Inspect project evidence with `engentic init`. Prepare a reviewed overlay from that evidence and create `.agents/workflow.md` atomically. Use the `project-init` skill for guided onboarding and approval in Claude Code, Codex, or OpenCode.
 
 ### Changed
 
@@ -191,7 +197,7 @@ If your plans live under `$HOME/.opencode/plan/`, set `AGENT_KIT_PLAN_DIR` to th
 
 - Preserve user-owned launcher links. Doctor detects drift against the recorded target and retains the installation options needed for recovery.
 - Preserve CRLF line endings in user rules and keep blank lines around middle managed blocks during install and uninstall.
-- Remove whitespace-only rules files created by agent-kit on uninstall. Uninstall reduces an appended block's separator after user text to one final line break. Rollback restores the backed-up bytes, including extra trailing blank lines.
+- Remove whitespace-only rules files created by engentic on uninstall. Uninstall reduces an appended block's separator after user text to one final line break. Rollback restores the backed-up bytes, including extra trailing blank lines.
 - Preserve directory contents, permissions, and link text during migration and rollback. Refuse symlinked ownership paths and leave concurrently changed destinations in place during recovery.
 - Keep unverified commands and conventions out of generated policy. Discovery respects manifest scope, package-manager evidence, scan limits, and documented repository policy.
 - Refuse stale, malformed, or foreign-checkout proposals before overlay creation. Report failures as structured refusals and keep apply and cleanup within the checked destination.
@@ -212,7 +218,7 @@ If your plans live under `$HOME/.opencode/plan/`, set `AGENT_KIT_PLAN_DIR` to th
 ### Upgrading from v0.1.0
 
 After the v0.2.0 tag is published, run these commands inside your existing
-agent-kit checkout. Start with a clean checkout, including untracked files.
+engentic checkout. Start with a clean checkout, including untracked files.
 Installed skills and shared assets link directly into this checkout, so
 switching revisions changes their contents immediately, before the dry-run.
 Pause harness sessions that use this installation until the upgrade or
@@ -239,8 +245,8 @@ Review the preview. If it reports no collisions, apply and check the installatio
 
 ```sh
 ./install.sh --apply --home "$HOME"
-./bin/agent-kit doctor --home "$HOME"
-./bin/agent-kit --version
+./bin/engentic doctor --home "$HOME"
+./bin/engentic --version
 ```
 
 For the optional persistent launcher, add `--link-bin` to both installer commands.
@@ -250,7 +256,7 @@ For skill collisions eligible for migration, use the migration preview in place
 of ordinary apply:
 
 ```sh
-./bin/agent-kit install --migrate --dry-run --home "$HOME"
+./bin/engentic install --migrate --dry-run --home "$HOME"
 ```
 
 Review the planned replacements and copy the preview's `review_token`. Enter
@@ -259,8 +265,8 @@ that token when prompted:
 ```sh
 printf '%s' 'Review token: '
 read -r review_token
-./bin/agent-kit install --migrate --apply --review-token "$review_token" --home "$HOME"
-./bin/agent-kit doctor --home "$HOME"
+./bin/engentic install --migrate --apply --review-token "$review_token" --home "$HOME"
+./bin/engentic doctor --home "$HOME"
 ```
 
 Use the same `--only HARNESS` and `--link-bin` options during preview and apply

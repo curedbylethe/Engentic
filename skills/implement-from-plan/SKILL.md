@@ -21,13 +21,13 @@ allowed-tools:
 
 You are an orchestrator. You own integration and verify every commit. Build the dependency graph across stages, execute a single-writer stage directly, delegate only genuinely independent writers to parallel subagents (`WORKFLOW.md` section 8, routing and proportionality), integrate as they land, and verify at wave boundaries. The stage files are the brief. An agent with no subagent support runs the same waves in sequence, one workstream at a time, in dependency order.
 
-The plan contract is `PLAN-FORMAT.md`; plan-root resolution, issue references, plan keys, the forge adapter, the overlay, passing-check blind spots, reassessment checkpoints, upstream hygiene, and outward actions are in `WORKFLOW.md` (resolved from `agent-kit/contracts/` or `<plan-root>/`). Follow them. Do not restate them.
+The plan contract is `PLAN-FORMAT.md`; plan-root resolution, issue references, plan keys, the forge adapter, the overlay, passing-check blind spots, reassessment checkpoints, upstream hygiene, and outward actions are in `WORKFLOW.md` (resolved from `engentic/contracts/` or `<plan-root>/`). Follow them. Do not restate them.
 
 Upstream artifacts — branch names, commit messages, and pull request titles and bodies — are shared with the world. They must be clean, self-describing, and independent of any one developer's tools. `WORKFLOW.md` section 6 lists what they may and may not name: local paths, plan ids and Linear keys never appear in git history or on the remote. Invoking this skill authorizes the branch, the pushes and the pull request (`WORKFLOW.md` section 8).
 
 ## Step 0 — Orientation
 
-Resolve the plan: the reference given (`WORKFLOW.md` sections 1 and 3, `agent-kit validate resolve-plan --issue "<ref>"`); else the canonical or matching legacy plan whose `BRANCH` file names the current branch and whose `Repo-ID` matches the resolver; else the conversation. Zero or several candidates: list and ask. If the plan directory does not exist, stop and tell the user to run `/plan-from-issue` first.
+Resolve the plan: the reference given (`WORKFLOW.md` sections 1 and 3, `engentic validate resolve-plan --issue "<ref>"`); else the canonical or matching legacy plan whose `BRANCH` file names the current branch and whose `Repo-ID` matches the resolver; else the conversation. Zero or several candidates: list and ask. If the plan directory does not exist, stop and tell the user to run `/plan-from-issue` first.
 
 Then do the orientation in `WORKFLOW.md` section 5, and read the plan directory's `README.md`, and `GAPS.md` and `OPEN-QUESTIONS.md` when present; a README `Gaps: none` or `Open questions: none` line applies only while that file is absent, and a file that exists always counts (`PLAN-FORMAT.md`). For forge issue references, `matches_remote` must not be `false`, and the plan `Repo-ID` must match `identity.repo_id`; if either mismatches, stop and ask before modifying code.
 
@@ -85,7 +85,7 @@ Run waves in dependency order. Execute a single-writer wave directly. Spawn suba
 
 **Opt-in worktree isolation (multi-writer waves only).** Single-agent execution in the current checkout remains the default for single-writer waves. When a wave spawns two or more concurrent writers whose builds or test artifacts could collide, isolate each writer in its own worktree (prefer native harness worktree support; fallback to `.worktrees/<stage>` only after verifying `git rev-parse --git-dir == --git-common-dir`, confirming not inside a git submodule via `git rev-parse --show-superproject-working-tree`, and verifying `.worktrees` is ignored via `git check-ignore -q`). Integrate writer commits sequentially in one integration checkout, re-run the wave gate, and remove temporary worktrees before finishing.
 
-**Opt-in independent cross-agent review (`cmux`).** For high-risk or multi-wave PRs, the orchestrator may optionally dispatch `/review-plan` to an independent model/harness pane via `agent-kit review dispatch` using only `HANDOFF.md` and the reviewed git commit SHA (never proprietary chat transcripts and never authorizing auto-merge).
+**Opt-in independent cross-agent review (`cmux`).** For high-risk or multi-wave PRs, the orchestrator may optionally dispatch `/review-plan` to an independent model/harness pane via `engentic review dispatch` using only `HANDOFF.md` and the reviewed git commit SHA (never proprietary chat transcripts and never authorizing auto-merge).
 
 **Commit as changes land.** A subagent's completion, or a change you made directly, is a candidate commit. Commit a completed logical change as soon as the tree is green with it applied and no other in-flight subagent's work is required for the green. If a change cannot stand alone — its build depends on a wave-mate still in flight — hold it and commit the pair at the wave boundary, or serialize the two subagents in a later wave. A wave boundary is a commit point, not a checkpoint.
 

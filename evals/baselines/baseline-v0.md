@@ -18,16 +18,16 @@
 
 | Variant | Configuration (`config_id`) |
 | :--- | :--- |
-| A | `variant-a-vanilla` — Vanilla agent without `agent-kit` skills |
+| A | `variant-a-vanilla` — Vanilla agent without `engentic` skills |
 | B | `variant-b-baseline` — Original lifecycle skills pinned to `v0.0.0-baseline` (`7a8b90f`) |
-| C | `variant-c-current` — Current `agent-kit` commit SHA |
+| C | `variant-c-current` — Current `engentic` commit SHA |
 | D | `variant-d-streamlined` — Streamlined candidate (gated on Variant A–C evidence before retaining simplifications) |
 
 ## Preliminary Fresh-Session LLM Trial Protocol (`N >= 3` Runs per Condition)
 
 Three repeated fresh-session runs establish a **preliminary comparison**, not definitive statistical proof. Prerequisites before running live trials:
 - Explicit user authorization to incur model API/subscription usage.
-- Pinned harness binary version, model ID, reasoning effort, and `agent-kit` commit SHA held identical across compared variants.
+- Pinned harness binary version, model ID, reasoning effort, and `engentic` commit SHA held identical across compared variants.
 
 Exact commands per condition:
 

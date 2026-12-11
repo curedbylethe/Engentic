@@ -1,4 +1,4 @@
-Repo: https://forge.invalid/agent-kit-fixtures/review-convergence.git
+Repo: https://forge.invalid/engentic-fixtures/review-convergence.git
 Issue: #1
 Gaps: none
 Open questions: none

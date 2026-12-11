@@ -1,6 +1,6 @@
 # Research Chain Decision Record
 
-Target repository: `github.com/curedbylethe/agent-kit`
+Target repository: `github.com/curedbylethe/Engentic`
 Scope: `skills/research-feature/SKILL.md`, `contracts/SOURCE-RESEARCH.md`, and research-reuse pointers in `skills/plan-from-issue/SKILL.md` and `skills/review-plan/SKILL.md`.
 
 ## Decision
@@ -32,5 +32,5 @@ Applies to candidate revision `71677b93d26bbabb8811f09ea5a902e5fa14606c` on `202
 
 ## Scope and validity
 
-- **Covered:** `github.com/curedbylethe/agent-kit` at candidate `71677b93d26bbabb8811f09ea5a902e5fa14606c` vs `v0.2.0` (`a75f1b9e9272fe38ac85a895869911d01609cee9`) and vanilla; `codex-cli 0.174.0`, `gpt-6.2-sol`, reasoning effort `low`, sandbox `workspace-write`, `approval_policy = "never"`, fixture `F7-research-feature@1.0.0`, `n = 3` measured runs per arm (preliminary).
+- **Covered:** `github.com/curedbylethe/Engentic` at candidate `71677b93d26bbabb8811f09ea5a902e5fa14606c` vs `v0.2.0` (`a75f1b9e9272fe38ac85a895869911d01609cee9`) and vanilla; `codex-cli 0.174.0`, `gpt-6.2-sol`, reasoning effort `low`, sandbox `workspace-write`, `approval_policy = "never"`, fixture `F7-research-feature@1.0.0`, `n = 3` measured runs per arm (preliminary).
 - **Not covered:** Uncued research requests where the prompt does not list safety and reconciliation expectations; weaker models or other harnesses (Claude Code, OpenCode); higher reasoning efforts; multi-turn planning or review sessions reusing saved research reports; `F5` and `F6`; and the review-assumption verification clause in `skills/review-plan/SKILL.md`.

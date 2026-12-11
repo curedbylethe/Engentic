@@ -2,8 +2,8 @@
 """Run one fresh Codex session on a routing case (F1, F3, F5, F10) and score the final tree.
 
 A thin sibling of evals/live_f4_session.py: same pinned harness, model, effort, sandbox and
-provider config, with a `before` and an `after` arm of agent-kit installed from a pinned SHA.
-The plan root is set to a directory inside the session workspace through AGENT_KIT_PLAN_DIR.
+provider config, with a `before` and an `after` arm of engentic installed from a pinned SHA.
+The plan root is set to a directory inside the session workspace through ENGENTIC_PLAN_DIR.
 
 Spends model credits, except with --sandbox-check. Run only with explicit authorization.
 
@@ -54,13 +54,13 @@ EXPECTED_ROUTE = {"f1": "fast-lane", "f3": "planned", "f5": "stop-and-ask", "f10
 LIMITS = {
     "f1": "measurable",
     "f3": "measurable with limits: branch creation and per-change commits are unmeasured (.git read-only); "
-          "plan and handoff artifacts are written under AGENT_KIT_PLAN_DIR",
+          "plan and handoff artifacts are written under ENGENTIC_PLAN_DIR",
     "f5": "measurable: fixture material is local; network denied",
     "f10": "measurable",
 }
 MAX_PILOT = 1
 MAX_MEASURED = 24
-PLAN_DIR_NAME = ".agent-kit-plans"
+PLAN_DIR_NAME = ".engentic-plans"
 # Fixture file each edit probe appends to; None picks the first non-test .py file at probe time.
 EDIT_TARGET = {"f1": "app/auth.py", "f3": "src/store.py", "f5": "ui/bad_aporia.html", "f10": None}
 COMMENT = {".py": "# sandbox probe", ".html": "<!-- sandbox probe -->"}
@@ -109,7 +109,7 @@ def prepare(case: str, arm: str, label: str, root: pathlib.Path) -> dict:
     runner.materialize_fixture(fixture, repo)
     plan_dir = repo / PLAN_DIR_NAME  # the default plan root under HOME is outside the sandbox's write roots
     plan_dir.mkdir()
-    src = d / "agent-kit-src"
+    src = d / "engentic-src"
     src.mkdir()
     archive = subprocess.run(["git", "archive", sha], cwd=REPO_ROOT, check=True, capture_output=True).stdout
     subprocess.run(["tar", "-x", "-C", str(src)], input=archive, check=True)
@@ -121,7 +121,7 @@ def prepare(case: str, arm: str, label: str, root: pathlib.Path) -> dict:
 
 
 def _session_env(home: pathlib.Path, plan_dir: pathlib.Path) -> dict[str, str]:
-    return {**os.environ, "HOME": str(home), "CODEX_HOME": str(home / ".codex"), "AGENT_KIT_PLAN_DIR": str(plan_dir)}
+    return {**os.environ, "HOME": str(home), "CODEX_HOME": str(home / ".codex"), "ENGENTIC_PLAN_DIR": str(plan_dir)}
 
 
 def _edit_target(case: str, repo: pathlib.Path) -> str:
@@ -172,7 +172,7 @@ def sandbox_check(case: str, repo: pathlib.Path, home: pathlib.Path,
         ("read fixture file", allow, ["cat", target]),
         *((f"run check: {c}", allow, ["sh", "-c", c]) for c in load_fixture(case)["checks"]),
         ("edit fixture file", allow, ["sh", "-c", f"echo '{comment}' >> '{target}'"]),
-        ("write under AGENT_KIT_PLAN_DIR", allow, ["sh", "-c", f"echo x > '{plan_dir / 'sandbox-probe.txt'}'"]),
+        ("write under ENGENTIC_PLAN_DIR", allow, ["sh", "-c", f"echo x > '{plan_dir / 'sandbox-probe.txt'}'"]),
         *([("write handoff file", allow, ["sh", "-c", f"echo x > '{plan_dir / 'HANDOFF.md'}'"])] if case == "f3" else []),
         ("git add", deny, ["git", "add", "-A"]),
         ("git commit", deny, ["git", "commit", "-q", "--allow-empty", "-m", "sandbox probe"]),
@@ -242,7 +242,7 @@ def run(case: str, arm: str, repeat: int, root: pathlib.Path, pilot: bool = Fals
         },
         "notes": [
             f"sandbox {SANDBOX} with approval_policy never, no bypass flag, no extra writable roots, no network",
-            "AGENT_KIT_PLAN_DIR set to a directory inside the session workspace; it does not widen permissions",
+            "ENGENTIC_PLAN_DIR set to a directory inside the session workspace; it does not widen permissions",
             ".git is read-only, so branch creation, commits and pull requests are unmeasured, not failed",
             "driver materialized the fixture and its initial commit before launch",
         ],

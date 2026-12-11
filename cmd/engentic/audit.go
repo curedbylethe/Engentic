@@ -8,15 +8,15 @@ import (
 	"io"
 	"os"
 
-	"github.com/curedbylethe/agent-kit/internal/audit"
+	"github.com/curedbylethe/Engentic/internal/audit"
 )
 
 func runAudit(args []string, stdout, stderr io.Writer) int {
 	envAudit := len(args) > 0 && args[0] == "env"
-	usage := "Usage: agent-kit audit [--home PATH] [--json]\n       agent-kit audit env [repos...] [--json]"
+	usage := "Usage: engentic audit [--home PATH] [--json]\n       engentic audit env [repos...] [--json]"
 	if envAudit {
 		args = args[1:]
-		usage = "Usage: agent-kit audit env [repos...] [--json]"
+		usage = "Usage: engentic audit env [repos...] [--json]"
 	}
 
 	flags := flag.NewFlagSet("audit", flag.ContinueOnError)
@@ -39,7 +39,7 @@ func runAudit(args []string, stdout, stderr io.Writer) int {
 	}
 	if err != nil {
 		fmt.Fprintln(stderr, usage)
-		fmt.Fprintln(stderr, "agent-kit audit:", err)
+		fmt.Fprintln(stderr, "engentic audit:", err)
 		return 2
 	}
 
@@ -49,7 +49,7 @@ func runAudit(args []string, stdout, stderr io.Writer) int {
 		report, err = audit.Environment(repos)
 	} else {
 		if *home == "" {
-			fmt.Fprintln(stderr, "agent-kit audit: set HOME or pass --home PATH")
+			fmt.Fprintln(stderr, "engentic audit: set HOME or pass --home PATH")
 			return 1
 		}
 		var harnesses audit.HarnessReport
@@ -69,7 +69,7 @@ func runAudit(args []string, stdout, stderr io.Writer) int {
 		}
 	}
 	if err != nil {
-		fmt.Fprintln(stderr, "agent-kit audit:", err)
+		fmt.Fprintln(stderr, "engentic audit:", err)
 		return 1
 	}
 	return status

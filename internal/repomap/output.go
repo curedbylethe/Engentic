@@ -8,7 +8,7 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/curedbylethe/agent-kit/internal/fsx"
+	"github.com/curedbylethe/Engentic/internal/fsx"
 )
 
 var unsafePrefix = regexp.MustCompile(`[^A-Za-z0-9._-]+`)
@@ -46,7 +46,7 @@ func Write(report, repoName, output string, force bool) (string, error) {
 		}
 		return output, nil
 	}
-	temp, err := writeTemp(dir, ".agent-kit-map-*.tmp", report)
+	temp, err := writeTemp(dir, ".engentic-map-*.tmp", report)
 	if err != nil {
 		return "", err
 	}

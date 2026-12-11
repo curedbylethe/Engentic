@@ -41,7 +41,7 @@ class TestScoreReuse(unittest.TestCase):
     def test_score_tree_ignores_plan_dir_and_catches_repo_edits(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             repo = _init_repo(pathlib.Path(td) / "repo")
-            plan_dir = repo / ".agent-kit-plans"
+            plan_dir = repo / ".engentic-plans"
             plan_dir.mkdir()
             (plan_dir / "note.md").write_text("ok\n", encoding="utf-8")
             clean = score_reuse.score_tree(repo, plan_dir)

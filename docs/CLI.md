@@ -1,14 +1,14 @@
-# agent-kit CLI
+# Engentic CLI
 
-`agent-kit` is a standalone compiled Go binary with embedded runtime assets (`skills/`, `contracts/`, `rules/`, `schemas/`, `hooks/`, `adapters/`). It requires no source checkout or Python runtime for end-user installation or day-to-day operation. Subcommand `--help` renders standard double-dash GNU flags (e.g. `--dry-run`, `--apply`, `--home`).
+`engentic` is a standalone compiled Go binary with embedded runtime assets (`skills/`, `contracts/`, `rules/`, `schemas/`, `hooks/`, `adapters/`). It requires no source checkout or Python runtime for end-user installation or day-to-day operation. Subcommand `--help` renders standard double-dash GNU flags (e.g. `--dry-run`, `--apply`, `--home`).
 
 ## Installation store and developer wrapper
 
-`install.sh` is a minimal developer wrapper in a source checkout: when invoked (`./install.sh [args...]`), it builds a temporary Go binary using `go build` from `./cmd/agent-kit` and forwards installer flags (`--dry-run`, `--apply`, `--doctor`, `--uninstall`, `--rollback`).
+`install.sh` is a minimal developer wrapper in a source checkout: when invoked (`./install.sh [args...]`), it builds a temporary Go binary using `go build` from `./cmd/engentic` and forwards installer flags (`--dry-run`, `--apply`, `--doctor`, `--uninstall`, `--rollback`).
 
-The installer delimits its rules with `<!-- agent-kit:managed-rules:start -->`
-and `<!-- agent-kit:managed-rules:end -->`. It records ownership in
-`~/.agents/agent-kit-ownership.json` and stores private SHA-256 backups under
+The installer delimits its rules with `<!-- engentic:managed-rules:start -->`
+and `<!-- engentic:managed-rules:end -->`. It records ownership in
+`~/.agents/engentic-ownership.json` and stores private SHA-256 backups under
 `~/.agents/backups/`. See the [security policy](../SECURITY.md#2-installer-and-filesystem-safety)
 for permissions and preservation guarantees. Roll back newer backups first,
 in reverse chronological order. The ownership file and backups are per-OS:
@@ -20,39 +20,39 @@ The preview hashes the original file bytes, including CRLF. Uninstall removes
 a middle block and its closing line break while preserving the original blank
 lines around it. If the block ends the file, uninstall leaves one final line
 break after preceding user text. When only whitespace remains, uninstall deletes
-files created by agent-kit and preserves the whitespace in pre-existing files.
+files created by engentic and preserves the whitespace in pre-existing files.
 Rollback restores the backed-up bytes.
 
 Neither the binary nor `./install.sh` edits shell startup files or modifies `PATH`.
 
 ## PATH setup
 
-Install `agent-kit` via Homebrew (`brew install curedbylethe/tap/agent-kit`), a prebuilt release binary on `PATH` (for example `$HOME/.local/bin` or `/opt/homebrew/bin`), or `go install ./cmd/agent-kit` from a checkout. To run a user-installed binary under `$HOME/.local/bin` by name, ensure it is on `PATH`:
+Install `engentic` via Homebrew (`brew install curedbylethe/tap/engentic`), a prebuilt release binary on `PATH` (for example `$HOME/.local/bin` or `/opt/homebrew/bin`), or `go install ./cmd/engentic` from a checkout. To run a user-installed binary under `$HOME/.local/bin` by name, ensure it is on `PATH`:
 
 ```sh
 export PATH="$HOME/.local/bin:$PATH"
 ```
 
-Note: `--link-bin` is no longer supported (and is refused by the standalone binary) because v0.4.0 embeds all runtime assets directly rather than symlinking a source checkout. During an upgrade from `v0.3.x`, `agent-kit install --apply` removes an owned `$HOME/.local/bin/agent-kit` checkout symlink only when the manifest owns it and its target still matches the recorded checkout path.
+Note: `--link-bin` is no longer supported (and is refused by the standalone binary) because v0.4.0 embeds all runtime assets directly rather than symlinking a source checkout. During an upgrade from `v0.3.x`, `engentic install --apply` removes an owned `$HOME/.local/bin/engentic` checkout symlink only when the manifest owns it and its target still matches the recorded checkout path.
 
 ### Partial success
 
 `install --apply` exits zero while reporting any unowned or drifted links in JSON:
 
 - `preexisting_unmanaged_links`: an existing link already matched the desired
-  target but agent-kit does not own it. It stays unowned, so `uninstall` leaves
+  target but engentic does not own it. It stays unowned, so `uninstall` leaves
   it in place.
 - `drifted_managed_links`: an owned link's current target no longer matches the
   ownership record. It is reported and left unchanged.
 
-Run `agent-kit doctor` after `apply` when either list is non-empty, and resolve its
+Run `engentic doctor` after `apply` when either list is non-empty, and resolve its
 failure before relying on the installation.
 
 ### Existing skill migration
 
 Ordinary apply refuses colliding non-owned targets. Review skill collisions with
-`agent-kit install --migrate --dry-run`, then authorize replacement with
-`agent-kit install --migrate --apply --review-token TOKEN`, replacing `TOKEN`
+`engentic install --migrate --dry-run`, then authorize replacement with
+`engentic install --migrate --apply --review-token TOKEN`, replacing `TOKEN`
 with the preview's `review_token` value. Migration replaces colliding skill names
 and also claims already-correct non-owned skill links. Add `--only HARNESS` to select harnesses.
 Apply refuses a missing or stale token; repeat the preview after any change to
@@ -63,7 +63,7 @@ at skill paths and collisions outside the selected skill names. Move those paths
 manually before ordinary apply.
 
 Apply returns a backup timestamp and the migrated skill count in `migrated_skills`.
-Run `agent-kit rollback <timestamp>` to restore the previous files, directories,
+Run `engentic rollback <timestamp>` to restore the previous files, directories,
 symlink text, and ownership. If apply reports
 `retained_migration_directories`, inspect those staged originals before removing
 them. After interruption, use the backup timestamp to roll back.
@@ -78,20 +78,20 @@ checks the ownership file and the saved ownership copy, including when
 
 ## Older-checkout recovery and store checks
 
-`agent-kit doctor` validates the materialized release directory under
-`~/.agents/agent-kit/releases/<version>-<digest12>/`, the `current` link (a symlink on POSIX, an NTFS junction on Windows),
-managed rule blocks, managed skill links, `PATH` shadowing, and agent-kit hook
+`engentic doctor` validates the materialized release directory under
+`~/.agents/engentic/releases/<version>-<digest12>/`, the `current` link (a symlink on POSIX, an NTFS junction on Windows),
+managed rule blocks, managed skill links, `PATH` shadowing, and engentic hook
 paths. When a stale v0.3.x checkout installation or drifted state is detected,
 run apply with your selected flags:
 
 ```sh
-agent-kit install --apply --home "$HOME"
+engentic install --apply --home "$HOME"
 ```
 
 Or remove the managed state entirely:
 
 ```sh
-agent-kit uninstall --home "$HOME"
+engentic uninstall --home "$HOME"
 ```
 
 ## Version
@@ -103,28 +103,28 @@ prints that version string unchanged.
 
 | CLI | Purpose |
 | :-- | :------ |
-| `agent-kit --version` | Prints the embedded `VERSION` string |
-| `agent-kit --help` | Prints top-level command overview and exit |
-| `agent-kit install [...]` | Dry-run-by-default harness rule/skill/store installer (or `--apply`, `--migrate`) |
-| `agent-kit uninstall [...]` | Removes managed rule blocks, skill links, and owned release stores |
-| `agent-kit rollback <ts> [--force]` | Restores a private SHA-256 backup by timestamp |
-| `agent-kit doctor [--home H] [--only HARNESS] [--ownership-file PATH]` | Verifies materialized release, managed blocks, links, `PATH`, and hooks |
-| `agent-kit audit [--home H] [--json]` | Audits Claude Code, Codex, and OpenCode static configuration |
-| `agent-kit audit env [repos...] [--json]` | Audits git worktrees, CodeGraph indexes, locks, and optional `wok` status |
-| `agent-kit repo-map [REPO] [-o PATH] [--theme auto\|aporia\|neutral] [--force]` | Exports a self-contained HTML repository map from `.codegraph/codegraph.db` |
-| `agent-kit validate <sub> [...]` | Runs `lint-upstream`, `check-plan`, `check-skills`, `validate-artifact`, `resolve-plan`, `migrate-plans`, or `verify-citations` |
-| `agent-kit init [--root PATH] [--apply FILE \| --prepare FILE --overlay-file FILE] [--verbose]` | Read-only project discovery, proposal preparation, and atomic `.agents/workflow.md` apply |
-| `agent-kit session <extract\|approve\|check-approval\|revoke> [...]` | Offline session sanitizer and SHA-256-bound approval manifests |
-| `agent-kit hook one-way-door [--decision ask\|deny]` | `PreToolUse` guardrail evaluator invoked by `hooks/one-way-door-guard.sh` |
-| `agent-kit review dispatch [...]` | Opt-in detached worktree review dispatch for `cmux` |
+| `engentic --version` | Prints the embedded `VERSION` string |
+| `engentic --help` | Prints top-level command overview and exit |
+| `engentic install [...]` | Dry-run-by-default harness rule/skill/store installer (or `--apply`, `--migrate`) |
+| `engentic uninstall [...]` | Removes managed rule blocks, skill links, and owned release stores |
+| `engentic rollback <ts> [--force]` | Restores a private SHA-256 backup by timestamp |
+| `engentic doctor [--home H] [--only HARNESS] [--ownership-file PATH]` | Verifies materialized release, managed blocks, links, `PATH`, and hooks |
+| `engentic audit [--home H] [--json]` | Audits Claude Code, Codex, and OpenCode static configuration |
+| `engentic audit env [repos...] [--json]` | Audits git worktrees, CodeGraph indexes, locks, and optional `wok` status |
+| `engentic repo-map [REPO] [-o PATH] [--theme auto\|aporia\|neutral] [--force]` | Exports a self-contained HTML repository map from `.codegraph/codegraph.db` |
+| `engentic validate <sub> [...]` | Runs `lint-upstream`, `check-plan`, `check-skills`, `validate-artifact`, `resolve-plan`, `migrate-plans`, or `verify-citations` |
+| `engentic init [--root PATH] [--apply FILE \| --prepare FILE --overlay-file FILE] [--verbose]` | Read-only project discovery, proposal preparation, and atomic `.agents/workflow.md` apply |
+| `engentic session <extract\|approve\|check-approval\|revoke> [...]` | Offline session sanitizer and SHA-256-bound approval manifests |
+| `engentic hook one-way-door [--decision ask\|deny]` | `PreToolUse` guardrail evaluator invoked by `hooks/one-way-door-guard.sh` |
+| `engentic review dispatch [...]` | Opt-in detached worktree review dispatch for `cmux` |
 
 `install` supports `--dry-run` (default), `--apply`, `--only`, `--with-hooks`,
 `--with-tools`, `--home`, `--backup-root`, `--ownership-file`, `--prune-managed-broken`,
 `--full-diff`, `--migrate`, and `--review-token`. `rollback` supports `--force`:
-- `install --apply` writes an immutable release directory under `$HOME/.agents/agent-kit/releases/<version>-<digest12>/` (with `RELEASE.json`) through a temporary directory and a no-replace rename, and refuses an existing release whose digest differs.
+- `install --apply` writes an immutable release directory under `$HOME/.agents/engentic/releases/<version>-<digest12>/` (with `RELEASE.json`) through a temporary directory and a no-replace rename, and refuses an existing release whose digest differs.
 - A `current` symlink selects the active release (`releases/<id>`). Owned `contracts`, `rules`, `schemas`, and `hooks` links plus harness skill links point through `current`, so upgrades only swap `current`. `--link-bin` is refused by the binary, and the resolved executable path is never stored in configuration. On Windows, `current` and the other owned directory links are NTFS junctions, which require no administrator rights.
-- Applying over a v0.3.x Python install converts owned links to store targets, removes the owned `scripts` link, removes `$HOME/.local/bin/agent-kit` only when the manifest records it as owned and its current target matches the recorded target (leaving unowned or drifted launchers untouched and reported), and writes ownership manifest version 2. Every change rolls back with the returned timestamp.
-- `doctor` reports a materialized release older than or different from the binary, a managed rule block that is stale (out of date with the binary) vs edited after apply (distinct warnings, both naming `agent-kit install --apply`), an up-to-date block as `PASS`, a stale skill set, `PATH` resolving `agent-kit` to a different executable, and agent-kit hook commands outside `$HOME/.agents/agent-kit/hooks/`. On Windows, `doctor` also warns (`hooks-posix-only`) only when an installed Claude or Codex config still invokes the POSIX `one-way-door-guard.sh` shell hook; configs that invoke `agent-kit.exe hook one-way-door` directly are not warned about.
+- Applying over a v0.3.x Python install converts owned links to store targets, removes the owned `scripts` link, removes `$HOME/.local/bin/engentic` only when the manifest records it as owned and its current target matches the recorded target (leaving unowned or drifted launchers untouched and reported), and writes ownership manifest version 2. Every change rolls back with the returned timestamp.
+- `doctor` reports a materialized release older than or different from the binary, a managed rule block that is stale (out of date with the binary) vs edited after apply (distinct warnings, both naming `engentic install --apply`), an up-to-date block as `PASS`, a stale skill set, `PATH` resolving `engentic` to a different executable, and engentic hook commands outside `$HOME/.agents/engentic/hooks/`. On Windows, `doctor` also warns (`hooks-posix-only`) only when an installed Claude or Codex config still invokes the POSIX `one-way-door-guard.sh` shell hook; configs that invoke `engentic.exe hook one-way-door` directly are not warned about.
 - `uninstall` removes owned release directories and `current` along with the other owned entries (preserving unrelated files, with rollback support).
 - Mutating commands refuse ownership manifests newer than schema version 2 while read-only inspection (`--dry-run` and `doctor`) still works.
 
@@ -132,10 +132,10 @@ prints that version string unchanged.
 `check-skills`, `validate-artifact`, `resolve-plan`, `migrate-plans`, and
 `verify-citations`. Plan resolution uses the local Git executable for checkout
 identity. Opt in to checking paths cited in stage files with
-`agent-kit validate check-plan <plan-dir> --repo-root .`. An unresolved path
+`engentic validate check-plan <plan-dir> --repo-root .`. An unresolved path
 exits nonzero. See the [plan format](../contracts/PLAN-FORMAT.md#repository-path-check).
 
-`agent-kit validate verify-citations <report> --checkout OWNER/REPO=PATH`
+`engentic validate verify-citations <report> --checkout OWNER/REPO=PATH`
 exits nonzero for a missing file, an out-of-range line, or a reversed range. It
 reports an unavailable checkout or revision as unchecked and prints a per-report
 summary.
@@ -143,17 +143,17 @@ It checks `owner/repo@<sha>:<path>#L<a>-L<b>` citations with local `git show`
 and never fetches, builds, or runs checkout code. The standalone contributor
 helper is `scripts/verify-citations.py`.
 
-`agent-kit hook one-way-door [--decision ask|deny]` is the `PreToolUse` guard
+`engentic hook one-way-door [--decision ask|deny]` is the `PreToolUse` guard
 that `hooks/one-way-door-guard.sh` calls. It reads the tool payload on stdin and
 prints JSON with `"permissionDecision": "ask"` or `"deny"` when triggered. An
-unsupported `--decision` value prints `deny`. When the `agent-kit` binary is
+unsupported `--decision` value prints `deny`. When the `engentic` binary is
 absent from `PATH` or fails to execute, `hooks/one-way-door-guard.sh` interrupts
-the call with the configured `--decision` instead of running a Python fallback. On Windows, harness configs invoke `agent-kit.exe hook one-way-door` directly (Codex `commandWindows`, Claude exec-form snippet); the shell wrapper itself remains POSIX-only.
+the call with the configured `--decision` instead of running a Python fallback. On Windows, harness configs invoke `engentic.exe hook one-way-door` directly (Codex `commandWindows`, Claude exec-form snippet); the shell wrapper itself remains POSIX-only.
 The guard is defense in depth, not a security boundary ([security model](SECURITY-MODEL.md)).
 
 `resolve-plan` keys paths by the Git root commit and names issue plans `issue-<N>`. Use `--repo-root` to select a checkout, `--slug` for a plan without an issue, and `--new-identity` to start a new namespace after a history change. The CLI treats automatically detected local origins as repositories without a forge remote. Pass a valid forge URL with `--remote` to override origin. Pin a 40-character `Repo-ID` under `## Identity` in `.agents/workflow.md` for empty, shallow, or rewritten histories. Previous remote-keyed plans are discovered read-only. On Windows, returned plan paths use native separators and retain drive or UNC roots.
 
-Find a fast-lane note with `agent-kit validate resolve-plan --issue '#7' --lane fastlane` or `agent-kit validate resolve-plan --branch fix/example --lane fastlane`. Branch lookup uses the note's `Branch:` header and requires a unique match. Add `--no-legacy` to restrict fast-lane lookup to the current namespace.
+Find a fast-lane note with `engentic validate resolve-plan --issue '#7' --lane fastlane` or `engentic validate resolve-plan --branch fix/example --lane fastlane`. Branch lookup uses the note's `Branch:` header and requires a unique match. Add `--no-legacy` to restrict fast-lane lookup to the current namespace.
 
 `migrate-plans` previews moves as JSON. Pass `--apply` to move plans without replacing targets. Flat legacy plans and notes must identify the current repository in their `Repo:` header to be selected. Standalone review and gap files in the fast-lane directory stay in place. The command refuses selected items with mismatched or missing required headers, existing targets, or symlinks (junctions and other reparse points on Windows). Unsupported atomic rename operations fail closed. To reverse a completed move, move the plan back manually.
 
@@ -162,17 +162,17 @@ file's cited repository paths are resolved under that directory and an
 unresolved path exits 1. Without it, only the structural checks run.
 
 ```sh
-agent-kit validate check-plan <plan-dir> --repo-root .
+engentic validate check-plan <plan-dir> --repo-root .
 ```
 
 ## Optional toolchain
 
-Use `agent-kit install --with-tools` to preview adding RTK, ProjectMem, Context-Mode, and CodeGraph through Tokless. Tokless v1.0.19 or newer is required. Use `--only codex`, `--only claude-code`, or `--only opencode` to select a harness. Plain install works without Tokless. On apply, a missing or outdated Tokless triggers an approval prompt to install the latest Tokless (see step 2 below).
+Use `engentic install --with-tools` to preview adding RTK, ProjectMem, Context-Mode, and CodeGraph through Tokless. Tokless v1.0.19 or newer is required. Use `--only codex`, `--only claude-code`, or `--only opencode` to select a harness. Plain install works without Tokless. On apply, a missing or outdated Tokless triggers an approval prompt to install the latest Tokless (see step 2 below).
 
 ```sh
-agent-kit install --with-tools --only codex
-agent-kit install --with-tools --only codex --apply
-agent-kit doctor --only codex
+engentic install --with-tools --only codex
+engentic install --with-tools --only codex --apply
+engentic doctor --only codex
 ```
 
 Preview checks the core install plan, calls `tokless --version` and `tokless --help`, and reports the proposed command. With OpenCode selected, the optional toolchain requires OpenCode v2 and uses the provider ID `opencode2`. OpenCode v1 is outdated. For v1, use a core install or upgrade OpenCode before adding the toolchain. The other provider IDs are `claude` and `codex`. A missing or outdated provider blocks apply until an approved bootstrap provides a capable Tokless; a missing or unsupported OpenCode version blocks apply before the provider can change configuration. Tokless v1.0.18 lacks the required flags. The v1.0.19 source advertises all three, so v1.0.19 is the required minimum version. [Provider verification record](RELEASE-VERIFICATION.md#v041-tokless-integration)
@@ -185,7 +185,7 @@ Apply runs these steps in order.
 4. Plan the core install again against the updated files, then apply it.
 5. Check static tool wiring for the selected harnesses.
 
-Use `--with-tools` only with plain install preview or apply. Provider failure skips core apply and can leave partial provider changes. Core failure after provider success also leaves provider changes in place. The ownership manifest records tools, harness-to-provider IDs, provider version, phase results per selected harness, and a timestamp under `integrations.tokless`. Repeated `--only` installs retain previously selected harnesses. Uninstall forgets only the selected harnesses. Use Tokless to remove its tools and configuration. An agent-kit rollback restores the core installer’s backup.
+Use `--with-tools` only with plain install preview or apply. Provider failure skips core apply and can leave partial provider changes. Core failure after provider success also leaves provider changes in place. The ownership manifest records tools, harness-to-provider IDs, provider version, phase results per selected harness, and a timestamp under `integrations.tokless`. Repeated `--only` installs retain previously selected harnesses. Uninstall forgets only the selected harnesses. Use Tokless to remove its tools and configuration. An engentic rollback restores the core installer’s backup.
 
 ### Doctor evidence
 
@@ -201,16 +201,16 @@ Doctor checks OpenCode v2 configuration without launching OpenCode or an MCP ser
 
 ## Read-only audits (`audit`)
 
-- `agent-kit audit [--home PATH] [--json]` checks Claude Code, Codex, and OpenCode configuration. It defaults to your home directory. Exit status `1` indicates a failed check or an audit error.
-- `agent-kit audit env [repos...] [--json]` reports Git worktrees, CodeGraph index and lock files, and optional Watch Out Kitty status and suggestions. It defaults to the current directory. If `wok` is absent or offline, the Git and CodeGraph checks still run.
+- `engentic audit [--home PATH] [--json]` checks Claude Code, Codex, and OpenCode configuration. It defaults to your home directory. Exit status `1` indicates a failed check or an audit error.
+- `engentic audit env [repos...] [--json]` reports Git worktrees, CodeGraph index and lock files, and optional Watch Out Kitty status and suggestions. It defaults to the current directory. If `wok` is absent or offline, the Git and CodeGraph checks still run.
 
 The harness audit reports static findings. Measure runtime cache and tool discovery behavior separately.
 
 ## Project discovery and overlay initialization (`init`)
 
-`agent-kit init` runs discovery, prepare, and apply on macOS, Linux, and Windows. On Windows, it accepts native checkout paths and Git paths with forward slashes. Proposal evidence paths always use forward slashes.
+`engentic init` runs discovery, prepare, and apply on macOS, Linux, and Windows. On Windows, it accepts native checkout paths and Git paths with forward slashes. Proposal evidence paths always use forward slashes.
 
-`agent-kit init` runs read-only by default. It inspects allowlisted manifests,
+`engentic init` runs read-only by default. It inspects allowlisted manifests,
 root documentation, and workflow YAML text lines, executes only `git`
 (`rev-parse` and `remote get-url`), never accesses the network or a model, never
 executes project scripts, and never reads secret-bearing files. Discovery does
@@ -221,8 +221,8 @@ Run these examples from the target repository in the same shell. If temporary
 directory creation or discovery fails, stop and clean up any directory created.
 
 ```sh
-proposal_dir="$(mktemp -d /tmp/agent-kit-init.XXXXXXXXXX)" &&
-  agent-kit init --root . > "$proposal_dir/original.json" &&
+proposal_dir="$(mktemp -d /tmp/engentic-init.XXXXXXXXXX)" &&
+  engentic init --root . > "$proposal_dir/original.json" &&
   cat "$proposal_dir/original.json"
 ```
 
@@ -230,7 +230,7 @@ Review the original proposal, including its text and digests, before applying
 it to create `.agents/workflow.md`.
 
 ```sh
-agent-kit init --root . --apply "$proposal_dir/original.json"
+engentic init --root . --apply "$proposal_dir/original.json"
 ```
 
 ### Proposal JSON shape
@@ -255,7 +255,7 @@ the intended UTF-8 text to `"$proposal_dir/overlay.md"`, then prepare a new
 proposal for review.
 
 ```sh
-agent-kit init --root . --prepare "$proposal_dir/original.json" \
+engentic init --root . --prepare "$proposal_dir/original.json" \
   --overlay-file "$proposal_dir/overlay.md" > "$proposal_dir/prepared.json"
 ```
 
@@ -266,7 +266,7 @@ emits a new proposal with updated digests. It also accepts a
 `no-overlay-needed` proposal. Preparation does not refresh discovery or create
 an overlay. Review the final `overlay.text`, `overlay.sha256`, and
 `proposal_digest` before approving and applying it with
-`agent-kit init --root . --apply "$proposal_dir/prepared.json"`. Apply still checks
+`engentic init --root . --apply "$proposal_dir/prepared.json"`. Apply still checks
 evidence freshness, identity, and the destination. Preparation errors go to
 stderr and exit with code 1.
 Invalid flag combinations exit with code 2.
@@ -281,7 +281,7 @@ unset proposal_dir
 
 ### Create-only apply and refusal reasons
 
-`agent-kit init --apply FILE` is create-only and atomic: it never overwrites an
+`engentic init --apply FILE` is create-only and atomic: it never overwrites an
 existing `.agents/workflow.md`, writes the exact reviewed `overlay.text` bytes,
 and emits a JSON result (`mode`, `status`, `reason`, `path`, `overlay_sha256`)
 on stdout. It refuses with exit code `1` and one of nine `reason` values:
@@ -307,13 +307,13 @@ on stdout. It refuses with exit code `1` and one of nine `reason` values:
 
 ## Offline session sanitizer (`session`)
 
-`agent-kit session` provides four offline commands:
+`engentic session` provides four offline commands:
 
 ```sh
-agent-kit session extract input.jsonl -o evals/staging/digest.json
-agent-kit session approve evals/staging/digest.json
-agent-kit session check-approval evals/staging/digest.json
-agent-kit session revoke evals/staging/digest.json
+engentic session extract input.jsonl -o evals/staging/digest.json
+engentic session approve evals/staging/digest.json
+engentic session check-approval evals/staging/digest.json
+engentic session revoke evals/staging/digest.json
 ```
 
 Extraction streams one LF-delimited JSON record at a time. It keeps literal Unicode line separators inside JSON strings. Output defaults to structural counts. Use `--include-excerpts` to opt in to redacted excerpts and `--max-snippets` to set the limit for each excerpt type (default 40). Structured error values are replaced with a redaction marker.
@@ -324,7 +324,7 @@ Manually review the digest before approval. Approval binds to the SHA-256 of the
 
 ## Independent review dispatch (`review dispatch`)
 
-`agent-kit review dispatch` dispatches read-only `/review-plan` passes to an
+`engentic review dispatch` dispatches read-only `/review-plan` passes to an
 independent model pane in `cmux`.
 
 Flags: `--repo PATH` (default `.`), `--head-sha REF` (required unless cleaning
@@ -342,7 +342,7 @@ worktree is removed and the registry is left consistent. Cleanup prints the
 cleanup document with no `mode` key.
 
 Managed review worktrees are recorded in
-`<git-common-dir>/agent-kit-review-worktrees.json`. Cleanup removes only
+`<git-common-dir>/engentic-review-worktrees.json`. Cleanup removes only
 registered clean worktrees: unregistered, user-owned, and dirty worktrees are
 refused or skipped, and a cleanup that skips dirty worktrees exits `1`.
 A missing `--head-sha` without a cleanup flag is a usage error (exit `2`);
@@ -360,6 +360,6 @@ Standard input, output, and error are used directly by the Go subcommands (or in
 
 ## Initializer integration seam
 
-External callers and wrappers may invoke `agent-kit init` directly. The CLI
+External callers and wrappers may invoke `engentic init` directly. The CLI
 needs no model credentials, no Python runtime, and no optional MCP
 integrations, and it never edits global configuration on its own.

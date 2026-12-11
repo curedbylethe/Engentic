@@ -20,7 +20,7 @@ func TestDoctorUpToDatePassesOnLFAndCRLF(t *testing.T) {
 	bundle := makeBundle("0.4.0", "# Core\n\nRule one.\n", map[string]string{
 		"quick-task": "---\nname: quick-task\ndescription: Quick.\n---\n",
 	})
-	selfBin := filepath.Join(t.TempDir(), "agent-kit")
+	selfBin := filepath.Join(t.TempDir(), "engentic")
 	if err := os.WriteFile(selfBin, []byte("bin"), 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -73,7 +73,7 @@ func TestDoctorWindowsHookPosixOnlyWarning(t *testing.T) {
 	bundle := makeBundle("0.4.0", "# Core\n", map[string]string{
 		"quick-task": "---\nname: quick-task\ndescription: Quick.\n---\n",
 	})
-	selfBin := filepath.Join(t.TempDir(), "agent-kit")
+	selfBin := filepath.Join(t.TempDir(), "engentic")
 	if err := os.WriteFile(selfBin, []byte("bin"), 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -111,9 +111,9 @@ func TestDoctorWindowsHookPosixOnlyWarning(t *testing.T) {
 		}
 		return doc.Checks
 	}
-	staleCodex := `{"hooks":{"PreToolUse":[{"matcher":"Bash","hooks":[{"type":"command","command":"$HOME/.agents/agent-kit/hooks/one-way-door-guard.sh --decision deny"}]}]}}`
-	nativeCodex := `{"hooks":{"PreToolUse":[{"matcher":"Bash","hooks":[{"type":"command","command":"$HOME/.agents/agent-kit/hooks/one-way-door-guard.sh --decision deny","commandWindows":"agent-kit.exe hook one-way-door --decision deny"}]}]}}`
-	nativeClaude := `{"hooks":{"PreToolUse":[{"matcher":"Bash|PowerShell","hooks":[{"type":"command","command":"agent-kit.exe","args":["hook","one-way-door"]}]}]}}`
+	staleCodex := `{"hooks":{"PreToolUse":[{"matcher":"Bash","hooks":[{"type":"command","command":"$HOME/.agents/engentic/hooks/one-way-door-guard.sh --decision deny"}]}]}}`
+	nativeCodex := `{"hooks":{"PreToolUse":[{"matcher":"Bash","hooks":[{"type":"command","command":"$HOME/.agents/engentic/hooks/one-way-door-guard.sh --decision deny","commandWindows":"engentic.exe hook one-way-door --decision deny"}]}]}}`
+	nativeClaude := `{"hooks":{"PreToolUse":[{"matcher":"Bash|PowerShell","hooks":[{"type":"command","command":"engentic.exe","args":["hook","one-way-door"]}]}]}}`
 
 	t.Run("windows warns on stale POSIX config", func(t *testing.T) {
 		home, cfgPath := setup(t, ".codex/hooks.json", staleCodex)
@@ -134,11 +134,11 @@ func TestDoctorWindowsHookPosixOnlyWarning(t *testing.T) {
 			t.Fatalf("unexpected hooks-posix-only warning: %+v", c)
 		}
 		if c, present := findCheck(checks, "hook-command-path"); present {
-			t.Fatalf("unexpected hook-command-path warning for native agent-kit.exe commands: %+v", c)
+			t.Fatalf("unexpected hook-command-path warning for native engentic.exe commands: %+v", c)
 		}
 	})
 	t.Run("windows warns when commandWindows is not the native guard invocation", func(t *testing.T) {
-		bogus := `{"hooks":{"PreToolUse":[{"matcher":"Bash","hooks":[{"type":"command","command":"$HOME/.agents/agent-kit/hooks/one-way-door-guard.sh --decision deny","commandWindows":"agent-kit unrelated"}]}]}}`
+		bogus := `{"hooks":{"PreToolUse":[{"matcher":"Bash","hooks":[{"type":"command","command":"$HOME/.agents/engentic/hooks/one-way-door-guard.sh --decision deny","commandWindows":"engentic unrelated"}]}]}}`
 		home, _ := setup(t, ".codex/hooks.json", bogus)
 		checks := run(t, home, "windows")
 		c, ok := findCheck(checks, "hooks-posix-only")
@@ -178,7 +178,7 @@ func TestDoctorReportsStaleReleaseRuleBlockAndSkillSet(t *testing.T) {
 		Only:           []string{"codex"},
 		Assets:         &v2,
 		LookPath:       func(string) (string, error) { return "", os.ErrNotExist },
-		SelfExecutable: func() (string, error) { return "/usr/local/bin/agent-kit", nil },
+		SelfExecutable: func() (string, error) { return "/usr/local/bin/engentic", nil },
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -188,12 +188,12 @@ func TestDoctorReportsStaleReleaseRuleBlockAndSkillSet(t *testing.T) {
 	}
 
 	relCheck, ok := findCheck(doc.Checks, "materialized-release")
-	if !ok || relCheck.Severity != "WARN" || !strings.Contains(relCheck.Detail, "binary 0.4.1") || !strings.Contains(relCheck.Detail, "materialized 0.4.0") || !strings.Contains(relCheck.Detail, "agent-kit install --apply") {
+	if !ok || relCheck.Severity != "WARN" || !strings.Contains(relCheck.Detail, "binary 0.4.1") || !strings.Contains(relCheck.Detail, "materialized 0.4.0") || !strings.Contains(relCheck.Detail, "engentic install --apply") {
 		t.Fatalf("expected stale materialized-release WARN, got %+v", relCheck)
 	}
 
 	ruleCheck, ok := findCheck(doc.Checks, "managed-rule-block-stale")
-	if !ok || ruleCheck.Severity != "WARN" || !strings.Contains(ruleCheck.Detail, "0.4.1") || !strings.Contains(ruleCheck.Detail, "agent-kit install --apply") {
+	if !ok || ruleCheck.Severity != "WARN" || !strings.Contains(ruleCheck.Detail, "0.4.1") || !strings.Contains(ruleCheck.Detail, "engentic install --apply") {
 		t.Fatalf("expected managed-rule-block-stale WARN, got %+v", ruleCheck)
 	}
 	if _, modified := findCheck(doc.Checks, "managed-rule-block-modified"); modified {
@@ -201,7 +201,7 @@ func TestDoctorReportsStaleReleaseRuleBlockAndSkillSet(t *testing.T) {
 	}
 
 	skillCheck, ok := findCheck(doc.Checks, "stale-skill-set")
-	if !ok || skillCheck.Severity != "WARN" || !strings.Contains(skillCheck.Detail, "missing: new-skill") || !strings.Contains(skillCheck.Detail, "obsolete: old-skill") || !strings.Contains(skillCheck.Detail, "agent-kit install --apply") {
+	if !ok || skillCheck.Severity != "WARN" || !strings.Contains(skillCheck.Detail, "missing: new-skill") || !strings.Contains(skillCheck.Detail, "obsolete: old-skill") || !strings.Contains(skillCheck.Detail, "engentic install --apply") {
 		t.Fatalf("expected stale-skill-set WARN naming missing and obsolete skills, got %+v", skillCheck)
 	}
 }
@@ -234,13 +234,13 @@ func TestDoctorDistinguishesHandEditedRuleBlockFromStaleBlock(t *testing.T) {
 		Only:           []string{"codex"},
 		Assets:         &v1,
 		LookPath:       func(string) (string, error) { return "", os.ErrNotExist },
-		SelfExecutable: func() (string, error) { return "/usr/local/bin/agent-kit", nil },
+		SelfExecutable: func() (string, error) { return "/usr/local/bin/engentic", nil },
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
 	modCheck, ok := findCheck(doc.Checks, "managed-rule-block-modified")
-	if !ok || modCheck.Severity != "WARN" || !strings.Contains(modCheck.Detail, "edited after apply") || !strings.Contains(modCheck.Detail, "agent-kit install --apply") {
+	if !ok || modCheck.Severity != "WARN" || !strings.Contains(modCheck.Detail, "edited after apply") || !strings.Contains(modCheck.Detail, "engentic install --apply") {
 		t.Fatalf("expected managed-rule-block-modified WARN, got %+v (all=%+v)", modCheck, doc.Checks)
 	}
 	if _, stale := findCheck(doc.Checks, "managed-rule-block-stale"); stale {
@@ -261,8 +261,8 @@ func TestDoctorReportsPathShadowingAndHookCommandsOutsideStableDir(t *testing.T)
 	}
 
 	binDir := t.TempDir()
-	selfBin := filepath.Join(binDir, "brew-agent-kit")
-	shadowBin := filepath.Join(binDir, "old-launcher-agent-kit")
+	selfBin := filepath.Join(binDir, "brew-engentic")
+	shadowBin := filepath.Join(binDir, "old-launcher-engentic")
 	if err := os.WriteFile(selfBin, []byte("new"), 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -280,7 +280,7 @@ func TestDoctorReportsPathShadowingAndHookCommandsOutsideStableDir(t *testing.T)
         "matcher": "Bash",
         "hooks": [
           {"type": "command", "command": "/old/checkout/hooks/one-way-door-guard.sh"},
-          {"type": "command", "command": "$HOME/.agents/agent-kit/hooks/one-way-door-guard.sh"},
+          {"type": "command", "command": "$HOME/.agents/engentic/hooks/one-way-door-guard.sh"},
           {"type": "command", "command": "tokless hook pre-tool"},
         ]
       }
@@ -291,7 +291,7 @@ func TestDoctorReportsPathShadowingAndHookCommandsOutsideStableDir(t *testing.T)
 		t.Fatal(err)
 	}
 
-	// Codex hooks.json with unexpanded <AGENT_KIT_ROOT> and tilde stable path.
+	// Codex hooks.json with unexpanded <ENGENTIC_ROOT> and tilde stable path.
 	codexHooks := filepath.Join(home, ".codex", "hooks.json")
 	codexJSON := `{
   "hooks": {
@@ -299,8 +299,8 @@ func TestDoctorReportsPathShadowingAndHookCommandsOutsideStableDir(t *testing.T)
       {
         "matcher": "Bash",
         "hooks": [
-          {"type": "command", "command": "<AGENT_KIT_ROOT>/hooks/one-way-door-guard.sh --decision deny"},
-          {"type": "command", "command": "~/.agents/agent-kit/hooks/one-way-door-guard.sh --decision deny"}
+          {"type": "command", "command": "<ENGENTIC_ROOT>/hooks/one-way-door-guard.sh --decision deny"},
+          {"type": "command", "command": "~/.agents/engentic/hooks/one-way-door-guard.sh --decision deny"}
         ]
       }
     ]
@@ -333,10 +333,10 @@ func TestDoctorReportsPathShadowingAndHookCommandsOutsideStableDir(t *testing.T)
 		}
 	}
 	if len(hookWarns) != 2 {
-		t.Fatalf("expected exactly 2 hook-command-path warnings (checkout + AGENT_KIT_ROOT), got %+v", hookWarns)
+		t.Fatalf("expected exactly 2 hook-command-path warnings (checkout + ENGENTIC_ROOT), got %+v", hookWarns)
 	}
 	joined := hookWarns[0].Detail + "\n" + hookWarns[1].Detail
-	if !strings.Contains(joined, "/old/checkout/hooks/one-way-door-guard.sh") || !strings.Contains(joined, "<AGENT_KIT_ROOT>/hooks/one-way-door-guard.sh") {
+	if !strings.Contains(joined, "/old/checkout/hooks/one-way-door-guard.sh") || !strings.Contains(joined, "<ENGENTIC_ROOT>/hooks/one-way-door-guard.sh") {
 		t.Fatalf("unexpected hook warnings: %+v", hookWarns)
 	}
 	if strings.Contains(joined, "tokless") {
@@ -365,9 +365,9 @@ func TestDoctorHookCommandPathHandlesRelativeHomeQuotedHomeAndBashWrapper(t *tes
       {
         "matcher": "Bash",
         "hooks": [
-          {"type": "command", "command": "$HOME/.agents/agent-kit/hooks/one-way-door-guard.sh"},
-          {"type": "command", "command": "\"$HOME\"/.agents/agent-kit/hooks/one-way-door-guard.sh"},
-          {"type": "command", "command": "bash $HOME/.agents/agent-kit/hooks/one-way-door-guard.sh"}
+          {"type": "command", "command": "$HOME/.agents/engentic/hooks/one-way-door-guard.sh"},
+          {"type": "command", "command": "\"$HOME\"/.agents/engentic/hooks/one-way-door-guard.sh"},
+          {"type": "command", "command": "bash $HOME/.agents/engentic/hooks/one-way-door-guard.sh"}
         ]
       }
     ]
@@ -382,7 +382,7 @@ func TestDoctorHookCommandPathHandlesRelativeHomeQuotedHomeAndBashWrapper(t *tes
 		Only:           []string{"claude-code"},
 		Assets:         &bundle,
 		LookPath:       func(string) (string, error) { return "", os.ErrNotExist },
-		SelfExecutable: func() (string, error) { return "/usr/local/bin/agent-kit", nil },
+		SelfExecutable: func() (string, error) { return "/usr/local/bin/engentic", nil },
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -397,8 +397,8 @@ func TestDoctorHookCommandPathHandlesRelativeHomeQuotedHomeAndBashWrapper(t *tes
 func TestExpandHomePrefixUserProfile(t *testing.T) {
 	home := filepath.Join("home", "user")
 	cases := map[string]string{
-		"%USERPROFILE%/.agents/agent-kit/hooks/one-way-door-guard.sh":     filepath.Join(home, ".agents", "agent-kit", "hooks", "one-way-door-guard.sh"),
-		"%USERPROFILE%\\.agents\\agent-kit\\hooks\\one-way-door-guard.sh": filepath.Join(home, ".agents", "agent-kit", "hooks", "one-way-door-guard.sh"),
+		"%USERPROFILE%/.agents/engentic/hooks/one-way-door-guard.sh":     filepath.Join(home, ".agents", "engentic", "hooks", "one-way-door-guard.sh"),
+		"%USERPROFILE%\\.agents\\engentic\\hooks\\one-way-door-guard.sh": filepath.Join(home, ".agents", "engentic", "hooks", "one-way-door-guard.sh"),
 	}
 	normalize := func(s string) string { return strings.ReplaceAll(s, "\\", "/") }
 	for token, want := range cases {
@@ -411,8 +411,8 @@ func TestExpandHomePrefixUserProfile(t *testing.T) {
 // A %USERPROFILE% hook command written with backslashes must survive
 // splitShellWords escapes and expand into the stable hooks directory.
 func TestExtractHookScriptTokenUserProfileBackslash(t *testing.T) {
-	got := extractHookScriptToken(`bash "%USERPROFILE%\.agents\agent-kit\hooks\one-way-door-guard.sh"`)
-	want := `%USERPROFILE%\.agents\agent-kit\hooks\one-way-door-guard.sh`
+	got := extractHookScriptToken(`bash "%USERPROFILE%\.agents\engentic\hooks\one-way-door-guard.sh"`)
+	want := `%USERPROFILE%\.agents\engentic\hooks\one-way-door-guard.sh`
 	if got != want {
 		t.Errorf("extractHookScriptToken backslash command = %q, want %q", got, want)
 	}
@@ -421,8 +421,8 @@ func TestExtractHookScriptTokenUserProfileBackslash(t *testing.T) {
 // A quoted Windows drive-letter hook path must keep its backslashes:
 // inside double quotes a backslash escapes only " or \ itself.
 func TestExtractHookScriptTokenQuotedDriveLetterPath(t *testing.T) {
-	got := extractHookScriptToken(`bash "C:\Users\me\.agents\agent-kit\hooks\one-way-door-guard.sh"`)
-	want := `C:\Users\me\.agents\agent-kit\hooks\one-way-door-guard.sh`
+	got := extractHookScriptToken(`bash "C:\Users\me\.agents\engentic\hooks\one-way-door-guard.sh"`)
+	want := `C:\Users\me\.agents\engentic\hooks\one-way-door-guard.sh`
 	if got != want {
 		t.Errorf("extractHookScriptToken drive-letter command = %q, want %q", got, want)
 	}

@@ -17,7 +17,7 @@ import (
 
 	"golang.org/x/sys/unix"
 
-	"github.com/curedbylethe/agent-kit/internal/fsx"
+	"github.com/curedbylethe/Engentic/internal/fsx"
 )
 
 func isSymlink(path string) bool {

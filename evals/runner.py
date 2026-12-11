@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Zero-dependency local evaluation harness for agent-kit."""
+"""Zero-dependency local evaluation harness for engentic."""
 
 from __future__ import annotations
 
@@ -541,7 +541,7 @@ def compare_summaries(
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Local evaluation harness for agent-kit.")
+    parser = argparse.ArgumentParser(description="Local evaluation harness for engentic.")
     parser.add_argument("--list", action="store_true", help="List available fixtures")
     parser.add_argument("--verify-fixtures", action="store_true", help="Validate fixture manifests and execute fixture checks")
     parser.add_argument("--fixture", action="append", default=[], help="Select specific fixture ID(s)")

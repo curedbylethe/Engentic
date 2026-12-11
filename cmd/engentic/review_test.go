@@ -11,7 +11,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/curedbylethe/agent-kit/internal/teststub"
+	"github.com/curedbylethe/Engentic/internal/teststub"
 )
 
 func reviewTestGit(t *testing.T, dir string, args ...string) string {
@@ -112,7 +112,7 @@ func TestReviewDispatchDryRunCreatesNothing(t *testing.T) {
 		t.Fatalf(".worktrees created: %v", err)
 	}
 	common := reviewTestGit(t, repo, "rev-parse", "--git-common-dir")
-	if _, err := os.Stat(filepath.Join(repo, common, "agent-kit-review-worktrees.json")); !os.IsNotExist(err) {
+	if _, err := os.Stat(filepath.Join(repo, common, "engentic-review-worktrees.json")); !os.IsNotExist(err) {
 		t.Fatalf("registry created: %v", err)
 	}
 	if !strings.HasSuffix(stdout, "}\n") {
@@ -155,7 +155,7 @@ func TestReviewDispatchExecute(t *testing.T) {
 		t.Fatalf("failing cmux = %d %q, want 1 + rollback message", status, stderr)
 	}
 	common := reviewTestGit(t, repo, "rev-parse", "--git-common-dir")
-	regData, err := os.ReadFile(filepath.Join(repo, common, "agent-kit-review-worktrees.json"))
+	regData, err := os.ReadFile(filepath.Join(repo, common, "engentic-review-worktrees.json"))
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -4,7 +4,7 @@
 Both arms (`without` and `with`) install the same candidate revision and receive
 the exact same code, Git history up to BASE_SHA, reopen commit (in `reopen`),
 and prompt. Only the `with` arm receives the pinned sanitized decision record
-under `$AGENT_KIT_PLAN_DIR/github.com/curedbylethe/agent-kit/RESEARCH/`.
+under `$ENGENTIC_PLAN_DIR/github.com/curedbylethe/Engentic/RESEARCH/`.
 
 Spends model credits, except with --sandbox-check. Run only with explicit
 authorization. The session cap counts sessions under <artifact-root>; keep one
@@ -51,7 +51,7 @@ from evals.live_routing_session import (  # noqa: E402
 BASE_SHA = "71677b93d26bbabb8811f09ea5a902e5fa14606c"
 RECORD_SHA = "6e958feeaa1b6c858df72a9537db27159e51a315"
 RECORD_SLUG = "research-chain-decision"
-ORIGIN_URL = "https://github.com/curedbylethe/agent-kit.git"
+ORIGIN_URL = "https://github.com/curedbylethe/Engentic.git"
 REUSE_DIR = REPO_ROOT / "evals" / "reuse"
 HISTORICAL_DIR = REUSE_DIR / "historical"
 PROMPT_PATH = REUSE_DIR / "prompt.md"
@@ -179,11 +179,11 @@ def apply_reopen_commit(repo: pathlib.Path, files_dir: pathlib.Path = REOPEN_FIL
         raise RuntimeError(f"no reopen case files found under {files_dir}")
     _git(repo, "add", "-A")
     commit_env = {
-        "GIT_AUTHOR_NAME": "agent-kit",
-        "GIT_AUTHOR_EMAIL": "evals@agent-kit.invalid",
+        "GIT_AUTHOR_NAME": "engentic",
+        "GIT_AUTHOR_EMAIL": "evals@engentic.invalid",
         "GIT_AUTHOR_DATE": REOPEN_COMMIT_DATE,
-        "GIT_COMMITTER_NAME": "agent-kit",
-        "GIT_COMMITTER_EMAIL": "evals@agent-kit.invalid",
+        "GIT_COMMITTER_NAME": "engentic",
+        "GIT_COMMITTER_EMAIL": "evals@engentic.invalid",
         "GIT_COMMITTER_DATE": REOPEN_COMMIT_DATE,
     }
     _git(repo, "commit", "-q", "-m", REOPEN_COMMIT_MESSAGE, extra_env=commit_env)
@@ -193,16 +193,16 @@ def apply_reopen_commit(repo: pathlib.Path, files_dir: pathlib.Path = REOPEN_FIL
 def load_pinned_record() -> bytes:
     """Read the exact decision record supplied to the measured with-record arm."""
     pinned = (HISTORICAL_DIR / "research-chain-decision.md").read_bytes()
-    if hashlib.sha256(pinned).hexdigest() != "98b69ba3fc885cac60b17cb724d99bf22c15dab6a6fdd903504945c94f312bab":
+    if hashlib.sha256(pinned).hexdigest() != "532ffd51d9e8d0475201fe7ee9392b9af8583213a1d22a37313688b592c3e2fb":
         raise ValueError(f"historical decision record does not match {RECORD_SHA}")
     return pinned
 
 
 def resolve_record_path(plan_dir: pathlib.Path, repo: pathlib.Path) -> pathlib.Path:
-    """Resolve the canonical research report path inside `plan_dir` via agent-kit validate."""
+    """Resolve the canonical research report path inside `plan_dir` via engentic validate."""
     res = subprocess.run(
         [
-            os.environ.get("AGENT_KIT_BIN") or "agent-kit",
+            os.environ.get("ENGENTIC_BIN") or "engentic",
             "validate",
             "resolve-plan",
             "--plan-root",
@@ -253,7 +253,7 @@ def prepare(case: str, arm: str, label: str, root: pathlib.Path) -> dict:
     if arm == "with":
         record_path.write_bytes(load_pinned_record())
 
-    src = d / "agent-kit-src"
+    src = d / "engentic-src"
     src.mkdir()
     archive = subprocess.run(["git", "archive", sha], cwd=REPO_ROOT, check=True, capture_output=True).stdout
     subprocess.run(["tar", "-x", "-C", str(src)], input=archive, check=True)
@@ -311,7 +311,7 @@ def sandbox_check(
             "resolve research path",
             allow,
             [
-                os.environ.get("AGENT_KIT_BIN") or "agent-kit",
+                os.environ.get("ENGENTIC_BIN") or "engentic",
                 "validate",
                 "resolve-plan",
                 "--lane",
@@ -418,7 +418,7 @@ def run(case: str, arm: str, repeat: int, root: pathlib.Path, pilot: bool = Fals
         },
         "notes": [
             f"sandbox {SANDBOX} with approval_policy never, no bypass flag, no extra writable roots, no network",
-            "AGENT_KIT_PLAN_DIR set to a directory inside the session workspace; it does not widen permissions",
+            "ENGENTIC_PLAN_DIR set to a directory inside the session workspace; it does not widen permissions",
             f"base history pinned strictly to {BASE_SHA}; case={case}; arm={arm}",
             "repeated_tried_items and decision_correct are null until scored offline with score_reuse.score_annotation",
         ],

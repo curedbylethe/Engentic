@@ -21,7 +21,7 @@
 # Local generated state and backups
 evals/staging/
 backups/
-agent-kit-ownership.json
+engentic-ownership.json
 *.approval.json
 *-arch-map*.html
 

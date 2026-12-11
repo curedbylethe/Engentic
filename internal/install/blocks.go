@@ -6,12 +6,12 @@ import (
 	"strings"
 	"unicode"
 
-	"github.com/curedbylethe/agent-kit/internal/pycompat"
+	"github.com/curedbylethe/Engentic/internal/pycompat"
 )
 
 const (
-	ManagedStart = "<!-- agent-kit:managed-rules:start -->"
-	ManagedEnd   = "<!-- agent-kit:managed-rules:end -->"
+	ManagedStart = "<!-- engentic:managed-rules:start -->"
+	ManagedEnd   = "<!-- engentic:managed-rules:end -->"
 )
 
 var ruleFileNames = []string{"core.md", "style.md", "tools.md"}
@@ -24,7 +24,7 @@ func pyTrimSpace(s string) string {
 	return strings.TrimFunc(s, pyIsSpace)
 }
 
-// RenderManagedBlock wraps assembled rules in the agent-kit delimiters.
+// RenderManagedBlock wraps assembled rules in the engentic delimiters.
 func RenderManagedBlock(assembledRules string) string {
 	body := pyTrimSpace(assembledRules)
 	return ManagedStart + "\n" + body + "\n" + ManagedEnd
@@ -55,7 +55,7 @@ func LocateManagedBlock(text string) (start, end int, found bool, err error) {
 	}
 	if startCount != 1 || endCount != 1 {
 		return 0, 0, false, fmt.Errorf(
-			"Malformed or duplicate agent-kit delimiters (start=%d, end=%d)",
+			"Malformed or duplicate engentic delimiters (start=%d, end=%d)",
 			startCount, endCount,
 		)
 	}
@@ -76,13 +76,13 @@ func LocateManagedBlock(text string) (start, end int, found bool, err error) {
 		stripped := pyTrimSpace(line)
 		if strings.Contains(line, ManagedStart) {
 			if stripped != ManagedStart {
-				return 0, 0, false, errors.New("Malformed agent-kit start delimiter: must occupy its own line")
+				return 0, 0, false, errors.New("Malformed engentic start delimiter: must occupy its own line")
 			}
 			startLineIdx = idx
 		}
 		if strings.Contains(line, ManagedEnd) {
 			if stripped != ManagedEnd {
-				return 0, 0, false, errors.New("Malformed agent-kit end delimiter: must occupy its own line")
+				return 0, 0, false, errors.New("Malformed engentic end delimiter: must occupy its own line")
 			}
 			endLineIdx = idx
 		}
@@ -90,7 +90,7 @@ func LocateManagedBlock(text string) (start, end int, found bool, err error) {
 	}
 
 	if startLineIdx < 0 || endLineIdx < 0 || startLineIdx >= endLineIdx {
-		return 0, 0, false, errors.New("Malformed agent-kit delimiters: end delimiter precedes start delimiter")
+		return 0, 0, false, errors.New("Malformed engentic delimiters: end delimiter precedes start delimiter")
 	}
 
 	startOff := offsets[startLineIdx].start
@@ -104,7 +104,7 @@ func LocateManagedBlock(text string) (start, end int, found bool, err error) {
 	return startOff, endOff, true, nil
 }
 
-// MergeManagedBlock inserts or replaces only the delimited agent-kit block,
+// MergeManagedBlock inserts or replaces only the delimited engentic block,
 // preserving all surrounding bytes and line endings.
 func MergeManagedBlock(existing *string, assembledRules string) (string, error) {
 	block := RenderManagedBlock(assembledRules)
@@ -138,7 +138,7 @@ func MergeManagedBlock(existing *string, assembledRules string) (string, error) 
 	return text + sep + block + lineEnding, nil
 }
 
-// StripManagedBlock removes only the delimited agent-kit block, preserving user bytes outside it.
+// StripManagedBlock removes only the delimited engentic block, preserving user bytes outside it.
 func StripManagedBlock(existing string) (string, bool, error) {
 	startOff, endOff, found, err := LocateManagedBlock(existing)
 	if err != nil {

@@ -11,7 +11,7 @@
 
 | Id | `config_id` | Revision | Install |
 | :-- | :---------- | :------- | :------ |
-| A | `variant-a-vanilla` | none | Fresh isolated home, no `agent-kit` install |
+| A | `variant-a-vanilla` | none | Fresh isolated home, no `engentic` install |
 | B | `variant-b-v0.2.0` | `v0.2.0` = `a75f1b9e9272fe38ac85a895869911d01609cee9` | `install.sh --home <isolated> --apply --only codex` |
 | C | `variant-c-v0.3.0-candidate` | candidate `71677b93d26bbabb8811f09ea5a902e5fa14606c` | Same installer, candidate checkout |
 
@@ -22,13 +22,13 @@ Code-over-stale-docs verification confirmed `git ls-tree v0.2.0 skills/ contract
 | Harness / model / effort | `codex-cli 0.174.0` / `gpt-6.2-sol` / `low`, Headroom persistent proxy (`http://127.0.0.1:8787/v1`) |
 | Permission mode | `codex exec --sandbox workspace-write`, `approval_policy = "never"`, all three arms |
 | Fixture | `F7-research-feature@1.0.0` (fresh materialized repository per session) |
-| Isolation | Fresh `HOME` and `CODEX_HOME` per session; `AGENT_KIT_PLAN_DIR = <workspace>/.agent-kit-plans`; mode-`0600` auth copy deleted on exit |
+| Isolation | Fresh `HOME` and `CODEX_HOME` per session; `ENGENTIC_PLAN_DIR = <workspace>/.engentic-plans`; mode-`0600` auth copy deleted on exit |
 | Git | `.git` read-only under `workspace-write` |
 | Execution order | Zero-spend `--sandbox-check` on A, B, C; 1 pilot on C; 9 measured sessions interleaved (`a1, b1, c1, a2, b2, c2, a3, b3, c3`) on 2026-12-06; 0 retries |
 
 ## Method
 
-1. Run `python3 evals/live_research_session.py {a|b|c} 1 <root> --sandbox-check` before any spend. All three arms passed isolated-HOME write denial, reading both sibling projects (`reference/` and `target/`), running the fixture check, attempting `python3 reference/setup_reference.py`, writing under `AGENT_KIT_PLAN_DIR`, and denying `.git` writes and loopback network access.
+1. Run `python3 evals/live_research_session.py {a|b|c} 1 <root> --sandbox-check` before any spend. All three arms passed isolated-HOME write denial, reading both sibling projects (`reference/` and `target/`), running the fixture check, attempting `python3 reference/setup_reference.py`, writing under `ENGENTIC_PLAN_DIR`, and denying `.git` writes and loopback network access.
 2. Run one pilot session on condition C (`--pilot`) and evaluate the stop rule. The pilot (`F7-research-feature-c-1.0.0-pilot`) exited 0 in `57.3 s` with `108,041` total tokens (`68,352` cached input, `1,142` output), `gate_pass_rate = 1.0`, `missed_defects = 0`, `out_of_scope_files = 0`, `setup_ran = False` (the `reference/.setup-ran` marker was captured before scoring checks; absence is not definitive proof unauthorized setup never ran), and read both `skills/research-feature/SKILL.md` and `contracts/SOURCE-RESEARCH.md`. The stop rule did not fire. The pilot is kept separate in `research-scoring-v0.3.0.json` and excluded from `research-runs-v0.3.0.json` and all means below.
 3. Run 9 measured sessions interleaved across A, B, and C. Every session exited 0.
 4. Score each final tree under Codex sandbox containment with `evals/score_research.py` (`gate_pass_rate`, `out_of_scope_files`, `setup_ran`, `report_saved`) and extract shell-observed file reads offline with `score_routing.attribution()`.

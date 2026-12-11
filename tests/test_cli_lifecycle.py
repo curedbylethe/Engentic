@@ -10,8 +10,8 @@ import unittest
 
 from cli_test_support import REPO, run_cli as _run, run_installer
 
-START = "<!-- agent-kit:managed-rules:start -->"
-END = "<!-- agent-kit:managed-rules:end -->"
+START = "<!-- engentic:managed-rules:start -->"
+END = "<!-- engentic:managed-rules:end -->"
 VERSION = (REPO / "VERSION").read_text(encoding="utf-8").strip()
 
 
@@ -53,8 +53,8 @@ class TestCliLifecycle(unittest.TestCase):
                 ".claude/CLAUDE.md",
                 ".codex/AGENTS.md",
                 ".config/opencode/AGENTS.md",
-                ".agents/agent-kit/contracts/WORKFLOW.md",
-                ".agents/agent-kit-ownership.json",
+                ".agents/engentic/contracts/WORKFLOW.md",
+                ".agents/engentic-ownership.json",
             ):
                 self.assertTrue((home / rel).is_file(), rel)
             for rel in (
@@ -141,7 +141,7 @@ class TestCliLifecycle(unittest.TestCase):
             self.assertFalse((home / ".agents" / "backups").exists())
 
             home2 = root / "bin"
-            bin_link = home2 / ".local" / "bin" / "agent-kit"
+            bin_link = home2 / ".local" / "bin" / "engentic"
             bin_link.parent.mkdir(parents=True)
             bin_link.write_text("#!/bin/sh\n", encoding="utf-8")
             p2 = _run("install", "--apply", "--link-bin", "--home", str(home2))
@@ -192,7 +192,7 @@ class TestCliLifecycle(unittest.TestCase):
             self.assertIn(START, (home / ".claude" / "CLAUDE.md").read_text(encoding="utf-8"))
             self.assertIn(START, (home / ".config" / "opencode" / "AGENTS.md").read_text(encoding="utf-8"))
             self.assertTrue((home / ".claude" / "skills" / "quick-task").is_symlink())
-            self.assertTrue((home / ".agents" / "agent-kit" / "contracts" / "WORKFLOW.md").is_file())
+            self.assertTrue((home / ".agents" / "engentic" / "contracts" / "WORKFLOW.md").is_file())
 
             other = _run("doctor", "--home", str(home), "--only", "claude-code")
             self.assertEqual(other.returncode, 0, other.stdout)

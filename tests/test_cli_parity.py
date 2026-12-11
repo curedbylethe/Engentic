@@ -196,7 +196,7 @@ class TestGoldenFixtures(unittest.TestCase):
                 "--review-token", preview2["review_token"],
             )
             self.assertEqual(applied2["migrated_skills"], 3)
-            own_path = home / ".agents" / "agent-kit-ownership.json"
+            own_path = home / ".agents" / "engentic-ownership.json"
             own = json.loads(own_path.read_text(encoding="utf-8"))
             self.assertEqual(own["version"], 2)
 
@@ -223,33 +223,33 @@ class TestGoldenFixtures(unittest.TestCase):
             old_checkout = root / "old-checkout"
             (old_checkout / "scripts").mkdir(parents=True)
             (old_checkout / "bin").mkdir(parents=True)
-            (old_checkout / "bin" / "agent-kit").write_text("#!/bin/sh\n", encoding="utf-8")
+            (old_checkout / "bin" / "engentic").write_text("#!/bin/sh\n", encoding="utf-8")
             for sub in ("contracts", "rules", "schemas"):
                 (old_checkout / sub).mkdir()
             (old_checkout / "contracts" / "WORKFLOW.md").write_text("# wf\n", encoding="utf-8")
 
-            bin_link = home / ".local" / "bin" / "agent-kit"
+            bin_link = home / ".local" / "bin" / "engentic"
             bin_link.parent.mkdir(parents=True)
-            bin_link.symlink_to(old_checkout / "bin" / "agent-kit")
-            scripts_link = home / ".agents" / "agent-kit" / "scripts"
+            bin_link.symlink_to(old_checkout / "bin" / "engentic")
+            scripts_link = home / ".agents" / "engentic" / "scripts"
             scripts_link.parent.mkdir(parents=True)
             scripts_link.symlink_to(old_checkout / "scripts")
-            contracts_link = home / ".agents" / "agent-kit" / "contracts"
+            contracts_link = home / ".agents" / "engentic" / "contracts"
             contracts_link.symlink_to(old_checkout / "contracts")
 
-            own_path = home / ".agents" / "agent-kit-ownership.json"
+            own_path = home / ".agents" / "engentic-ownership.json"
             own_path.write_text(json.dumps({
                 "version": 1,
                 "repo_root": str(old_checkout),
                 "managed_files": {},
                 "managed_symlinks": {
-                    str(bin_link): {"harness": "shared", "kind": "bin", "link_target": str(old_checkout / "bin" / "agent-kit")},
+                    str(bin_link): {"harness": "shared", "kind": "bin", "link_target": str(old_checkout / "bin" / "engentic")},
                     str(scripts_link): {"harness": "shared", "kind": "asset", "link_target": str(old_checkout / "scripts")},
                     str(contracts_link): {"harness": "shared", "kind": "asset", "link_target": str(old_checkout / "contracts")},
                 },
             }), encoding="utf-8")
 
-            current_link = home / ".agents" / "agent-kit" / "current"
+            current_link = home / ".agents" / "engentic" / "current"
             bin_target_before = os.readlink(bin_link)
             scripts_target_before = os.readlink(scripts_link)
 
@@ -284,7 +284,7 @@ class TestGoldenFixtures(unittest.TestCase):
             self.assertEqual(os.readlink(bin_link), bin_target_before)
             self.assertEqual(os.readlink(scripts_link), scripts_target_before)
             self.assertFalse(current_link.exists() or current_link.is_symlink())
-            self.assertFalse((home / ".agents" / "agent-kit" / "releases").exists())
+            self.assertFalse((home / ".agents" / "engentic" / "releases").exists())
             self.assertEqual(json.loads(own_path.read_text(encoding="utf-8"))["version"], 1)
 
     def test_session_extraction_writes_a_digest_and_matching_manifest(self):

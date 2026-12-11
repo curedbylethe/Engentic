@@ -171,7 +171,7 @@ func TestStandaloneInstallRunsOutsideCheckoutAndRefusesLinkBin(t *testing.T) {
 		}
 	}
 
-	ownBytes, err := os.ReadFile(filepath.Join(home, ".agents", "agent-kit-ownership.json"))
+	ownBytes, err := os.ReadFile(filepath.Join(home, ".agents", "engentic-ownership.json"))
 	if err != nil {
 		t.Fatal(err)
 	}

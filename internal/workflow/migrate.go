@@ -6,7 +6,7 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/curedbylethe/agent-kit/internal/fsx"
+	"github.com/curedbylethe/Engentic/internal/fsx"
 )
 
 var (

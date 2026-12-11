@@ -132,7 +132,7 @@ class TestResearchDriver(unittest.TestCase):
             self.assertFalse(any(c[:2] == ["git", "archive"] for c in fake_a.calls))
             self.assertFalse(any(c[0].endswith("install.sh") for c in fake_a.calls))
             self.assertTrue((ctx_a["home"] / ".codex" / "config.toml").is_file())
-            self.assertFalse((ctx_a["dir"] / "agent-kit-src").exists())
+            self.assertFalse((ctx_a["dir"] / "engentic-src").exists())
 
             fake_b = _FakeInstall()
             with mock.patch.object(live.subprocess, "run", side_effect=fake_b):

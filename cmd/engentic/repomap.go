@@ -9,10 +9,10 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/curedbylethe/agent-kit/internal/repomap"
+	"github.com/curedbylethe/Engentic/internal/repomap"
 )
 
-const repoMapUsage = "Usage: agent-kit repo-map [repo] [-o PATH | --output PATH] [--force] [--theme auto|aporia|neutral]"
+const repoMapUsage = "Usage: engentic repo-map [repo] [-o PATH | --output PATH] [--force] [--theme auto|aporia|neutral]"
 
 func runRepoMap(args []string, stdout, stderr io.Writer) int {
 	flags := flag.NewFlagSet("repo-map", flag.ContinueOnError)
@@ -47,7 +47,7 @@ func runRepoMap(args []string, stdout, stderr io.Writer) int {
 	}
 	if err != nil {
 		fmt.Fprintln(stderr, repoMapUsage)
-		fmt.Fprintln(stderr, "agent-kit repo-map:", err)
+		fmt.Fprintln(stderr, "engentic repo-map:", err)
 		return 2
 	}
 	flags.Visit(func(f *flag.Flag) {

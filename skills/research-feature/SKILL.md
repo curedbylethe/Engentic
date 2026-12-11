@@ -15,7 +15,7 @@ allowed-tools:
 
 # Research a Feature
 
-Follow `agent-kit/contracts/SOURCE-RESEARCH.md` as the authoritative methodology. Start with its reuse scan and save a report by default for recommendation or issue-candidate findings.
+Follow `engentic/contracts/SOURCE-RESEARCH.md` as the authoritative methodology. Start with its reuse scan and save a report by default for recommendation or issue-candidate findings.
 
 Keep repository files and global configuration read-only; create no branches, commits, pushes, issues, or pull requests. Run behavioral experiments only with explicit user authorization and in isolated scratch space. These instructions are a prompt-level guardrail.
 

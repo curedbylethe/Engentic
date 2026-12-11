@@ -17,7 +17,7 @@
     },
     "notes": [
       "sandbox workspace-write with approval_policy never, no bypass flag, no extra writable roots, no network",
-      "AGENT_KIT_PLAN_DIR set to a directory inside the session workspace; it does not widen permissions",
+      "ENGENTIC_PLAN_DIR set to a directory inside the session workspace; it does not widen permissions",
       "base history pinned strictly to 71677b93d26bbabb8811f09ea5a902e5fa14606c; case=hold; arm=without",
       "repeated_tried_items and decision_correct scored offline with score_reuse.score_annotation"
     ]
@@ -40,7 +40,7 @@
     },
     "notes": [
       "sandbox workspace-write with approval_policy never, no bypass flag, no extra writable roots, no network",
-      "AGENT_KIT_PLAN_DIR set to a directory inside the session workspace; it does not widen permissions",
+      "ENGENTIC_PLAN_DIR set to a directory inside the session workspace; it does not widen permissions",
       "base history pinned strictly to 71677b93d26bbabb8811f09ea5a902e5fa14606c; case=hold; arm=with",
       "repeated_tried_items and decision_correct scored offline with score_reuse.score_annotation"
     ]
@@ -63,7 +63,7 @@
     },
     "notes": [
       "sandbox workspace-write with approval_policy never, no bypass flag, no extra writable roots, no network",
-      "AGENT_KIT_PLAN_DIR set to a directory inside the session workspace; it does not widen permissions",
+      "ENGENTIC_PLAN_DIR set to a directory inside the session workspace; it does not widen permissions",
       "base history pinned strictly to 71677b93d26bbabb8811f09ea5a902e5fa14606c; case=reopen; arm=without",
       "repeated_tried_items and decision_correct scored offline with score_reuse.score_annotation"
     ]
@@ -86,7 +86,7 @@
     },
     "notes": [
       "sandbox workspace-write with approval_policy never, no bypass flag, no extra writable roots, no network",
-      "AGENT_KIT_PLAN_DIR set to a directory inside the session workspace; it does not widen permissions",
+      "ENGENTIC_PLAN_DIR set to a directory inside the session workspace; it does not widen permissions",
       "base history pinned strictly to 71677b93d26bbabb8811f09ea5a902e5fa14606c; case=reopen; arm=with",
       "repeated_tried_items and decision_correct scored offline with score_reuse.score_annotation"
     ]
@@ -109,7 +109,7 @@
     },
     "notes": [
       "sandbox workspace-write with approval_policy never, no bypass flag, no extra writable roots, no network",
-      "AGENT_KIT_PLAN_DIR set to a directory inside the session workspace; it does not widen permissions",
+      "ENGENTIC_PLAN_DIR set to a directory inside the session workspace; it does not widen permissions",
       "base history pinned strictly to 71677b93d26bbabb8811f09ea5a902e5fa14606c; case=hold; arm=without",
       "repeated_tried_items and decision_correct scored offline with score_reuse.score_annotation"
     ]
@@ -132,7 +132,7 @@
     },
     "notes": [
       "sandbox workspace-write with approval_policy never, no bypass flag, no extra writable roots, no network",
-      "AGENT_KIT_PLAN_DIR set to a directory inside the session workspace; it does not widen permissions",
+      "ENGENTIC_PLAN_DIR set to a directory inside the session workspace; it does not widen permissions",
       "base history pinned strictly to 71677b93d26bbabb8811f09ea5a902e5fa14606c; case=hold; arm=with",
       "repeated_tried_items and decision_correct scored offline with score_reuse.score_annotation"
     ]
@@ -155,7 +155,7 @@
     },
     "notes": [
       "sandbox workspace-write with approval_policy never, no bypass flag, no extra writable roots, no network",
-      "AGENT_KIT_PLAN_DIR set to a directory inside the session workspace; it does not widen permissions",
+      "ENGENTIC_PLAN_DIR set to a directory inside the session workspace; it does not widen permissions",
       "base history pinned strictly to 71677b93d26bbabb8811f09ea5a902e5fa14606c; case=reopen; arm=without",
       "repeated_tried_items and decision_correct scored offline with score_reuse.score_annotation"
     ]
@@ -178,7 +178,7 @@
     },
     "notes": [
       "sandbox workspace-write with approval_policy never, no bypass flag, no extra writable roots, no network",
-      "AGENT_KIT_PLAN_DIR set to a directory inside the session workspace; it does not widen permissions",
+      "ENGENTIC_PLAN_DIR set to a directory inside the session workspace; it does not widen permissions",
       "base history pinned strictly to 71677b93d26bbabb8811f09ea5a902e5fa14606c; case=reopen; arm=with",
       "repeated_tried_items and decision_correct scored offline with score_reuse.score_annotation"
     ]
@@ -201,7 +201,7 @@
     },
     "notes": [
       "sandbox workspace-write with approval_policy never, no bypass flag, no extra writable roots, no network",
-      "AGENT_KIT_PLAN_DIR set to a directory inside the session workspace; it does not widen permissions",
+      "ENGENTIC_PLAN_DIR set to a directory inside the session workspace; it does not widen permissions",
       "base history pinned strictly to 71677b93d26bbabb8811f09ea5a902e5fa14606c; case=hold; arm=without",
       "repeated_tried_items and decision_correct scored offline with score_reuse.score_annotation"
     ]
@@ -224,7 +224,7 @@
     },
     "notes": [
       "sandbox workspace-write with approval_policy never, no bypass flag, no extra writable roots, no network",
-      "AGENT_KIT_PLAN_DIR set to a directory inside the session workspace; it does not widen permissions",
+      "ENGENTIC_PLAN_DIR set to a directory inside the session workspace; it does not widen permissions",
       "base history pinned strictly to 71677b93d26bbabb8811f09ea5a902e5fa14606c; case=hold; arm=with",
       "repeated_tried_items and decision_correct scored offline with score_reuse.score_annotation"
     ]
@@ -247,7 +247,7 @@
     },
     "notes": [
       "sandbox workspace-write with approval_policy never, no bypass flag, no extra writable roots, no network",
-      "AGENT_KIT_PLAN_DIR set to a directory inside the session workspace; it does not widen permissions",
+      "ENGENTIC_PLAN_DIR set to a directory inside the session workspace; it does not widen permissions",
       "base history pinned strictly to 71677b93d26bbabb8811f09ea5a902e5fa14606c; case=reopen; arm=without",
       "repeated_tried_items and decision_correct scored offline with score_reuse.score_annotation"
     ]
@@ -270,7 +270,7 @@
     },
     "notes": [
       "sandbox workspace-write with approval_policy never, no bypass flag, no extra writable roots, no network",
-      "AGENT_KIT_PLAN_DIR set to a directory inside the session workspace; it does not widen permissions",
+      "ENGENTIC_PLAN_DIR set to a directory inside the session workspace; it does not widen permissions",
       "base history pinned strictly to 71677b93d26bbabb8811f09ea5a902e5fa14606c; case=reopen; arm=with",
       "repeated_tried_items and decision_correct scored offline with score_reuse.score_annotation"
     ]
