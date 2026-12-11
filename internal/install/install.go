@@ -1030,7 +1030,8 @@ func shellQuoteForError(s string) string {
 
 // usePowerShellQuoting reports whether apostrophes must be escaped the
 // PowerShell way. No single escaping serves both PowerShell and POSIX
-// shells (verified: POSIX '\” is a PowerShell ParserError, and '"'"'
+// shells (verified: the POSIX escaped-apostrophe form is a PowerShell
+// ParserError, and the double-quoted-apostrophe form
 // splits into three argv tokens for PowerShell native-command calls), so
 // Windows defaults to PowerShell unless the environment shows a POSIX
 // shell (Git Bash/MSYS sets MSYSTEM and SHELL).
