@@ -5,6 +5,7 @@
 ### Changed
 
 - Human-readable CLI output now uses aligned tables like the install collision refusal: `audit` text findings render as severity/kind/check/detail columns, `audit env` key/value sections align per section, and `--help` flag listings align flag/usage/default columns. JSON output is unchanged.
+- All aligned tables now share one cell sanitizer and tabwriter configuration, and the table-versus-lines decision for the remaining long-form messages is documented in the CLI output convention: validate/init diagnostics, citations, and rollback refusals stay as lines, with their reasons stated there.
 
 ### Fixed
 
