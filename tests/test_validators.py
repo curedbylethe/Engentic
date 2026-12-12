@@ -1604,6 +1604,8 @@ class TestSubagentLaneContract(unittest.TestCase):
             "Other harnesses pass nothing; Copilot and some Pi extensions then use their own default model.",
             "Never edit agent definitions or global configuration to lower a lane.",
             "`$CLAUDE_EFFORT`",
+            "comparing names is deliberate, so a lower tier never runs at a higher effort name even when it costs less per token.",
+            "a subagent default the user set (Codex `[agents] default_subagent_reasoning_effort`, Claude Code `CLAUDE_CODE_SUBAGENT_MODEL_FORCE`) applies as set, even above the parent.",
         ):
             self.assertIn(expected, workflow)
 

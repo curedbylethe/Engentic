@@ -286,7 +286,9 @@ the lane's own work:
   parent's effort name, or that model's lowest effort when the parent's effort is
   unknown. Tiers, cheapest first: Claude `haiku` < `sonnet` < `opus` <
   `fable`; OpenAI `luna` < `terra` < `sol` < `astra`. An unlisted vendor or
-  an unknown parent model allows only the first move.
+  an unknown parent model allows only the first move. Effort names are
+  calibrated per model; comparing names is deliberate, so a lower tier never
+  runs at a higher effort name even when it costs less per token.
 
 Set effort whenever the model changes: a subagent on another model otherwise
 runs at that model's default. Pass both only as per-call parameters: Claude
@@ -295,7 +297,10 @@ Code Agent `model` (an alias) and `effort`; Codex `spawn_agent` `model` and
 model ID with `[effort=...]`. Other harnesses pass nothing; Copilot and some
 Pi extensions then use their own default model. Never edit agent definitions
 or global configuration to lower a lane. Claude Code exposes the
-parent's effort as `$CLAUDE_EFFORT`; elsewhere treat it as unknown.
+parent's effort as `$CLAUDE_EFFORT`; elsewhere treat it as unknown. When
+the parent cannot see its own value, a subagent default the user set (Codex
+`[agents] default_subagent_reasoning_effort`, Claude Code
+`CLAUDE_CODE_SUBAGENT_MODEL_FORCE`) applies as set, even above the parent.
 
 ## 9. Research (optional)
 
