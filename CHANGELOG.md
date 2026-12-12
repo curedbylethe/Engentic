@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+### Added
+
+- `engentic decide` keeps one append-only decision log per repository, `DECISIONS.md` in the plan namespace. `decide add` appends the next `D-<n>` entry and can supersede a current one; `decide list` prints the current decisions; `decide check` and `check-plan` validate ids and supersede links. Earlier entries are never rewritten.
+
+### Changed
+
+- The workflow skills read the current decisions during orientation and append their decisions and discovered constraints before the final report, superseding entries their work replaced. Plan directories no longer hold `DECISIONS.md`; confirmation items go to `OPEN-QUESTIONS.md`. Sessions that invoke no workflow skill are unchanged.
+
 ## [0.5.2] - 2026-12-12
 
 ### Added

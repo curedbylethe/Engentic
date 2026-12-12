@@ -78,6 +78,7 @@ Resolve repository identity with `engentic validate resolve-plan`. The identity 
 - Forge plans use `issue-<N>/`; issue-free plans use `<slug>/`.
 - Fast-lane notes use `FASTLANE/issue-<N>.md` or `FASTLANE/<slug>.md`.
 - Research reports use `RESEARCH/<slug>.md`.
+- The repository decision log is `DECISIONS.md` in the namespace, shared by every plan and note.
 - Linear plans and notes retain `PR-<LINEAR-KEY>/` and `FASTLANE/<LINEAR-KEY>.md`.
 
 New plans start with `Repo-ID: <40-hex identity>`, `Repo: <origin URL | none>`, and `Issue: <reference>`. Use the resolver's `issue_header` for the issue line. Skills compare the plan's `Repo-ID` with `identity.repo_id`; stop on mismatch or when `matches_remote` is `false`. A null `matches_remote` means no remote is known. Forge operations use the recorded issue reference. A fork cannot reuse another repository's issue plan: the resolver rejects mismatched qualified issue references and suggests `--slug`.
@@ -85,6 +86,14 @@ New plans start with `Repo-ID: <40-hex identity>`, `Repo: <origin URL | none>`, 
 For a bare issue reference stored in an existing plan or fast-lane note, the resolver checks its recorded forge `Repo:` against the requested issue's repository.
 
 Empty or shallow repositories need a `Repo-ID` pin; shallow clones may instead be unshallowed. If history changed, pin the previous identity or pass `--new-identity` to start a separate namespace. Multiple namespaces with the same root suffix are an error.
+
+### Decision log
+
+The decision log keeps the current decisions and their full history for every task a workflow skill runs. It is append-only: write entries only with `engentic decide add`, never edit or delete one, and replace a current decision with a new entry that passes `--supersedes D-<n>`.
+
+- **Read** the current entries with `engentic decide list` during orientation, and follow them unless the task gives material new evidence.
+- **Append** before the final report when the task chose between viable approaches, discovered a constraint, abandoned an approach, or changed something a current entry states (`--title`, `--decision`, `--rejected`, `--evidence`). The last case also supersedes that entry. A trivial task (one obvious change, no alternative) appends nothing.
+- The log is part of the opted-in workflow only. A session that invokes no workflow skill does not read or write it.
 
 Previous `<host>/<owner>/<repo>/PR-<N>/` and flat `PR-<repo>-<N>/` layouts are discovered read-only only when repository and issue headers match. Never silently move them. `migrate-plans` previews moves by default; `--apply` uses atomic no-replace rename where available and refuses unsupported platforms. Existing targets are never replaced. Migrate before modifying a discovered legacy plan. Once work starts, `BRANCH` names the branch, and `README.md` gains `PR: #N`.
 
@@ -225,7 +234,7 @@ agent configurations).
 
 Invoking `engineer` authorizes the outward actions of its delegated skills and, when the overlay permits, one duplicate-checked forge issue for a free-text task requiring a plan. It does not authorize merges, approvals, change requests, thread resolution, force-pushes, direct issue closure, deployment, or changes to protected upstream repositories or global configurations.
 
-**Consequential Trade-Off Approval Gate:** Before planning or implementation, present viable options when they include a new dependency, external service, architectural boundary change, or ongoing maintenance, licensing, security, or portability obligation. Include a dependency-free option when feasible, explain practical trade-offs, recommend one, and wait for approval. Record approved choices and rejected alternatives in `DECISIONS.md`; do not reopen them without material new evidence.
+**Consequential Trade-Off Approval Gate:** Before planning or implementation, present viable options when they include a new dependency, external service, architectural boundary change, or ongoing maintenance, licensing, security, or portability obligation. Include a dependency-free option when feasible, explain practical trade-offs, recommend one, and wait for approval. Record approved choices and rejected alternatives in the decision log (section 3) with `engentic decide add`; do not reopen them without material new evidence.
 
 **No-code completion:** If existing code, configuration, or another solution achieves the goal without new code, report `No change needed / Existing solution available`. Apply the trade-off gate to consequential external adoption.
 
