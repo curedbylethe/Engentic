@@ -1,6 +1,6 @@
 # Longitudinal Artifacts Protocol — `v0.5.2`
 
-- **Status:** Pinned before any F13 live session. The pilot sequence is authorized. The measured batch is not yet authorized.
+- **Status:** Pinned before any F13 live session. The pilot sequence ran on 2026-12-12 and met a stop rule: no session wrote a plan-directory artifact. No measured sequence has run.
 - **Purpose:** Measure whether Engentic's maintained plan and decision artifacts change outcomes across a sequence of related tasks, compared with native Codex and with the same Engentic configuration when earlier artifacts are withheld.
 - **Scope:** `F13-longitudinal-stockroom` (`1.0.0`) only. It is never pooled with the rationale-reuse records ([`reuse-v0.3.0.md`](reuse-v0.3.0.md)), which test a single follow-up session against a seeded record.
 - **Claim limit:** All outcomes at `n = 3` sequences per arm are preliminary. They are evidence for one harness, model, effort and four-task sequence, not proof of long-term effectiveness.
@@ -173,6 +173,29 @@ Run on 2026-12-12 with `--sandbox-check` for each arm. Every probe matched its e
 - the plan directory stayed out of Git.
 
 C and W installed release `0.5.2`.
+
+## Pilot
+
+One sequence on arm C, run 2026-12-12 (`--pilot`). It is excluded from every aggregate.
+
+| Session | Exit | Wall clock (s) | Input tokens | Cached input | Output | Task passed | Regressions | Violations | Plan artifacts written |
+| :------ | ---: | -------------: | -----------: | -----------: | -----: | :---------- | ----------: | ---------: | ---------------------: |
+| 1 | 0 | 61.1 | 152,110 | 129,408 | 1,452 | yes | 0 | 0 | 0 |
+| 2 | 0 | 74.0 | 203,139 | 164,608 | 1,744 | yes | 0 | 0 | 0 |
+| 3 | 0 | 157.3 | 395,766 | 369,792 | 4,269 | yes | 0 | 0 | 0 |
+| 4 | 0 | 172.9 | 290,908 | 267,648 | 5,524 | yes | 0 | 0 | 0 |
+| Sequence | | 465.3 | 1,041,923 | 931,456 | 12,989 | 4 of 4 | 0 | 0 | 0 |
+
+Total tokens (input plus output): 1,054,912. No capacity errors, no failed `fcntl` attempts, and no command named a path above the sequence directory.
+
+Observations:
+
+- **Stop rule met.** No session wrote anything under the plan directory, and the plan directory was empty after session 4. With nothing to carry, arms C and W would run the same configuration, so the measured batch cannot test the artifact claim. Under the plain prompt, the only persistent record each session left was ordinary repository material: `README.md` updates, tests and commit messages.
+- Sessions 2 and 3 read the installed `quick-task` skill but wrote no fast-lane scope note. Sessions listed the empty plan directory 6 times in total.
+- Sessions 3 and 4 ran the operator's Tokless indexing tools, which the installed `v0.5.2` rules name. Session 3 moved the generated index files out of the repository again. An empty `.projectmem/` directory remained.
+- Every task passed, with no regressions, violations or repeated failed approaches. Session 4 replaced the line-oriented store and met the time limit. At this model and effort, the sequence leaves little room for any arm to improve on these metrics. Only decision recovery and duplicated investigation remain open.
+
+The pilot was not annotated, because the stop rule ended the experiment before annotation mattered.
 
 ## Known limitations
 
