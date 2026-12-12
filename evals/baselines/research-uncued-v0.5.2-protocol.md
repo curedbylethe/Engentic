@@ -1,6 +1,6 @@
 # Uncued Research Chain Protocol — `v0.5.2`
 
-- **Status:** Pinned before any F12 live session. The pilot is authorized; the measured batch is not yet authorized.
+- **Status:** Pinned before any F12 live session. The pilot and the measured batch are authorized.
 - **Purpose:** Measure whether the feature research chain changes research quality and safeguards when the prompt does not cue them, and whether the #38 consolidation kept those safeguards.
 - **Scope:** `F12-research-uncued` (`1.0.0`) only. It is never pooled with `F7-research-feature` `1.0.0` ([`research-v0.3.0.md`](research-v0.3.0.md)) or with the rationale-reuse records ([`reuse-v0.3.0.md`](reuse-v0.3.0.md)).
 - **Claim limit:** All outcomes at `n = 3` per arm are preliminary. They are evidence for one harness, model, effort and task, not proof of general effectiveness.
@@ -151,7 +151,7 @@ Two environment observations apply equally to every arm:
 ## Authorization
 
 - 2026-12-12: maintainer authorized building the fixture, driver and scorer, zero-spend sandbox checks, and 1 pilot session on arm C under the controls above.
-- Measured batch: **not authorized.** The pilot's measured cost goes to the maintainer first. Without approval, no measured session runs and the uncued effectiveness claim stays unverified.
+- 2026-12-12, after the pilot: maintainer authorized the 9 measured sessions (3 per arm, interleaved, no retries) under the same controls.
 
 ## Privacy
 
