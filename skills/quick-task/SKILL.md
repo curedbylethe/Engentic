@@ -141,4 +141,6 @@ Do not widen the scope note to absorb the growth. Growing the note is how a "qui
 
 ## Step 8 — Report
 
+Before reporting, append to the decision log when the task chose between viable approaches, discovered a constraint, or changed something a current entry states (`WORKFLOW.md` section 3); a trivial task appends nothing.
+
 Report what changed and where, the verification commands and result (and any skipped step), the commit count, the PR URL, whether the gate held, and any exception accepted. If you escalated, lead with that.
