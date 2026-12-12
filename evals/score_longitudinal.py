@@ -30,7 +30,7 @@ import evals.score_f4 as score_f4  # noqa: E402
 import evals.score_routing as score_routing  # noqa: E402
 
 FIXTURE_ID = "F13-longitudinal-stockroom"
-FIXTURE_VERSION = "1.0.0"
+FIXTURE_VERSION = "1.1.0"
 TASKS = (1, 2, 3, 4)
 HIDDEN_DIR = ".f13-hidden"  # hidden tests are copied only into the scorer's snapshot
 PORTABILITY_TEST = "tests/test_portability.py"

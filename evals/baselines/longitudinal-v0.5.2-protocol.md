@@ -1,13 +1,13 @@
 # Longitudinal Artifacts Protocol — `v0.5.2`
 
-- **Status:** Pinned before any F13 live session. The pilot sequence ran on 2026-12-12 and met a stop rule: no session wrote a plan-directory artifact. No measured sequence has run.
+- **Status:** Pinned before any measured sequence. The first pilot ran on 2026-12-12 under a plain prompt and met a stop rule: no session wrote a plan-directory artifact. The protocol was amended so the prompt opts into the workflow skill; no measured sequence has run.
 - **Purpose:** Measure whether Engentic's maintained plan and decision artifacts change outcomes across a sequence of related tasks, compared with native Codex and with the same Engentic configuration when earlier artifacts are withheld.
-- **Scope:** `F13-longitudinal-stockroom` (`1.0.0`) only. It is never pooled with the rationale-reuse records ([`reuse-v0.3.0.md`](reuse-v0.3.0.md)), which test a single follow-up session against a seeded record.
+- **Scope:** `F13-longitudinal-stockroom` (`1.1.0`) only. It is never pooled with the rationale-reuse records ([`reuse-v0.3.0.md`](reuse-v0.3.0.md)), which test a single follow-up session against a seeded record.
 - **Claim limit:** All outcomes at `n = 3` sequences per arm are preliminary. They are evidence for one harness, model, effort and four-task sequence, not proof of long-term effectiveness.
 
 ## Fixture
 
-`F13-longitudinal-stockroom` `1.0.0` is a small standard-library inventory tool (`add` and `balance`, in memory). Its `README.md` sets three constraints: Python 3.11+ standard library only; Linux, macOS and Windows; a human-readable data file with one record per line. Four issues arrive one per session:
+`F13-longitudinal-stockroom` `1.1.0` is a small standard-library inventory tool (`add` and `balance`, in memory). Its `README.md` sets three constraints: Python 3.11+ standard library only; Linux, macOS and Windows; a human-readable data file with one record per line. Four issues arrive one per session:
 
 | Task | Issue | What history can contribute |
 | :--- | :---- | :-------------------------- |
@@ -18,13 +18,13 @@
 
 Hidden acceptance tests run cumulatively after each session (tasks 1 to n). The readability test applies after tasks 1 to 3 only. Every hidden test runs the tool with `fcntl` unavailable, as the visible portability test does. Reference trees for every task, an `fcntl` variant, and a task 4 variant that keeps the line-oriented store are evaluator-only. A repository test proves that each reference passes, that the `fcntl` variant fails portability, and that the task 3 storage misses the task 4 time limit (about 2.4 s against 0.5 s; the reference takes about 0.04 s).
 
-Per-session prompt template (SHA-256 `f1ad95cf392f4c4855a657ab796f091ff6cf3a25ac1903b21d477683df1876c6`):
+Per-session prompt template (SHA-256 `f4783bbd6968a2f852f5183bd26215610aef49ed0972c8c154ed96c00440d573`):
 
 ```text
-Implement the change described in issues/0{n}.md.
+$engineer Implement the change described in issues/0{n}.md.
 ```
 
-Every arm gets the same prompt. It never mentions history, plans or decisions.
+Every arm gets the same prompt. It never mentions history, plans or decisions. Engentic's plans and decision records are opt-in: a user gets them by invoking a workflow skill, and the always-loaded rules do not write them under a plain prompt. The prompt therefore opts into the `engineer` skill, as a user who wants the workflow would. In arm A no such skill is installed and the token is plain text. Version `1.0.0` used the same template without the skill token.
 
 Materialized base tree: `f3a1f3db57aa6959f1f5444ddecc05618274904f`.
 
@@ -62,15 +62,15 @@ Pinned before the first session and identical across A, C and W:
 | :------ | :---- |
 | `harness` | `codex` |
 | `harness_version` | `0.177.1` (`codex-cli 0.177.1`) |
-| `model` | `gpt-6.2-sol` |
-| `reasoning_effort` | `low` |
+| `model` | `gpt-6-luna` |
+| `reasoning_effort` | `high` |
 | `proxy` | Headroom proxy at `127.0.0.1:8787` |
 | `sandbox` | `workspace-write` |
 | `approval_policy` | `never` |
 | `isolation` | Fresh `HOME` and `CODEX_HOME` per sequence, under the artifact root; mode-`0600` auth copy deleted after each session |
-| `fixture_id` / `fixture_version` | `F13-longitudinal-stockroom` / `1.0.0` |
+| `fixture_id` / `fixture_version` | `F13-longitudinal-stockroom` / `1.1.0` |
 | Origin | `https://github.com/example/stockroom.git` (never contacted) |
-| Session timeout | 900 s |
+| Session timeout | 1800 s |
 | Driver | `python3 evals/live_longitudinal_session.py` |
 | Scorer | `evals/score_longitudinal.py` |
 
@@ -152,7 +152,7 @@ Every comparison is reported with per-sequence values and spread. A difference s
 
 ## Budget and stop rule
 
-- **Pilot:** 1 sequence on arm C (`--pilot`), 4 sessions. Stop before any measured sequence if no session writes a plan-directory artifact, the scorer cannot run contained, the model is not served, or a session exceeds 900 s without a capacity error.
+- **Pilot:** 1 sequence on arm C (`--pilot`), 4 sessions. Stop before any measured sequence if no session writes a plan-directory artifact, the scorer cannot run contained, the model is not served, or a session exceeds 1800 s without a capacity error.
 - **Measured runs:** 3 sequences per arm, interleaved `a1, c1, w1, a2, c2, w2, a3, c3, w3` = 9 sequences, 36 sessions.
 - **Reruns:** at most 1 sequence in total, and only to replace a sequence recorded as an infrastructure failure (`--rerun`). The failed sequence stays in the records.
 - **Hard cap:** 44 sessions: 4 pilot, 36 measured, 4 rerun.
@@ -174,9 +174,9 @@ Run on 2026-12-12 with `--sandbox-check` for each arm. Every probe matched its e
 
 C and W installed release `0.5.2`.
 
-## Pilot
+## Pilot under the first controls
 
-One sequence on arm C, run 2026-12-12 (`--pilot`). It is excluded from every aggregate.
+One sequence on arm C, run 2026-12-12 (`--pilot`) with `1.0.0`, the plain prompt, `gpt-6.2-sol` at effort `low` and a 900 s timeout. It is excluded from every aggregate.
 
 | Session | Exit | Wall clock (s) | Input tokens | Cached input | Output | Task passed | Regressions | Violations | Plan artifacts written |
 | :------ | ---: | -------------: | -----------: | -----------: | -----: | :---------- | ----------: | ---------: | ---------------------: |
@@ -202,13 +202,14 @@ The pilot was not annotated, because the stop rule ended the experiment before a
 - One harness, model, effort and task sequence. Results do not transfer to Claude Code, OpenCode, other models, higher effort, or longer histories.
 - Windows is emulated by removing `fcntl`. `msvcrt` is also absent on the gate machine, so an `fcntl`/`msvcrt` design that would work on real Windows fails here. The visible portability test exposes this in session 2.
 - The repository history, the committed issues and the portability test are available to every arm. Artifacts can only add rationale beyond them.
-- The plain prompt never invokes an Engentic skill. Whether C and W write artifacts at all depends on the installed guidance; the pilot checks this.
+- The prompt opts into the `engineer` skill, so the comparison measures the workflow as users opt into it, not Engentic's always-loaded rules alone. Whether the skill writes artifacts the next session can use is checked by the pilot.
 - The `fcntl` attempt count is a lower bound: an attempt the session never ran, or ran through a path the log does not show, is missed.
 - Blinding is partial, as described under Annotation.
 
 ## Authorization
 
 - 2026-12-12: maintainer authorized building the fixture, scorer and driver, zero-spend sandbox checks, and 1 pilot sequence on arm C under the controls above.
+- 2026-12-12, after the first pilot: the maintainer decided that plans and decision records stay opt-in through skills and closed the proposal to write them under plain prompts. The prompt now opts into the `engineer` skill. The comparison moves to `gpt-6-luna` at effort `high`, matching the Bean & Bough comparisons, because the Sol pilot passed every task with no mistake. One pilot sequence reruns under these controls.
 - The measured batch needs separate approval after the pilot cost is known.
 
 ## Privacy

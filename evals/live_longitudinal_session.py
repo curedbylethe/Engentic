@@ -38,11 +38,8 @@ import time
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
 import evals.runner as runner  # noqa: E402
 import evals.score_longitudinal as score_longitudinal  # noqa: E402
+import evals.live_f4_session as live_f4  # noqa: E402
 from evals.live_f4_session import (  # noqa: E402
-    CONFIG_TOML,
-    EFFORT,
-    EXEC_TIMEOUT_SECONDS,
-    MODEL,
     REPO_ROOT,
     SANDBOX,
     installed_harness_version,
@@ -66,6 +63,12 @@ MAX_PILOT = 1
 MAX_REPEAT = 3
 MAX_MEASURED = 9  # sequences: 3 arms x MAX_REPEAT
 MAX_RERUNS = 1  # sequences rerun after an infrastructure failure, preapproved in the protocol
+# Moved to Luna at high effort after the Sol pilot passed every task (maintainer choice, 2026-12-12).
+MODEL = "gpt-6-luna"
+EFFORT = "high"
+CONFIG_TOML = live_f4.CONFIG_TOML.replace(f'model = "{live_f4.MODEL}"', f'model = "{MODEL}"').replace(
+    f'model_reasoning_effort = "{live_f4.EFFORT}"', f'model_reasoning_effort = "{EFFORT}"')
+EXEC_TIMEOUT_SECONDS = 1800  # the opted-in workflow plans before it edits
 STALL_SECONDS = 300  # after a capacity error, a log silent this long ends the session
 POLL_SECONDS = 5
 BODY_LIMIT = 2000
