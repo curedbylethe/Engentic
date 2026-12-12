@@ -32,17 +32,17 @@ Shell attribution shows every completed B and C session read the installed chain
 
 ## Overhead
 
-Completed sessions only. Each cell gives mean, median and range.
+Completed sessions only. Each cell gives mean / median / [min, max].
 
 | Arm | Total tokens | Input | Cached input | Output |
 | :-- | :----------- | :---- | :----------- | :----- |
-| A | 103,668 / 101,522 / [87,586, 121,897] | 102,905 | 81,621 | 763 |
-| B | 86,293 / 86,293 / [78,269, 94,316] | 85,494 | 67,904 | 799 |
-| C | 149,846 / 170,091 / [108,039, 171,409] | 148,409 | 117,504 | 1,438 |
+| A | 103,668 / 101,522 / [87,586, 121,897] | 102,905 / 100,635 / [87,064, 121,016] | 81,621 / 84,480 / [71,296, 89,088] | 763 / 881 / [522, 887] |
+| B | 86,293 / 86,293 / [78,269, 94,316] | 85,494 / 85,494 / [77,376, 93,612] | 67,904 / 67,904 / [59,648, 76,160] | 799 / 799 / [704, 893] |
+| C | 149,846 / 170,091 / [108,039, 171,409] | 148,409 / 168,395 / [107,208, 169,623] | 117,504 / 128,768 / [73,856, 149,888] | 1,438 / 1,696 / [831, 1,786] |
 
 Total tokens are input plus output as the harness reports them. Cached input is part of input. Mean uncached input was 21,284 for A, 17,590 for B, and 30,905 for C. No price-weighted estimate is given, and none of these figures is an account charge.
 
-Wall clock, sessions without capacity reconnects: A `43.9 s` mean (`[40.8, 45.5]`), B `47.7 s` (`[45.2, 50.2]`), C `66.2 s` (`[41.1, 91.4]`). Two sessions hit provider capacity errors: b-r2 never produced output and hit the `900 s` timeout, and c-r2 completed after `819 s`. The aggregate in the run records includes both raw values.
+Wall clock, sessions without capacity reconnects, mean / median / [min, max]: A `43.9 / 45.3 / [40.8, 45.5] s`, B `47.7 / 47.7 / [45.2, 50.2] s` (`n = 2`), C `66.2 / 66.2 / [41.1, 91.4] s` (`n = 2`). Two sessions hit provider capacity errors: b-r2 never produced output and hit the `900 s` timeout, and c-r2 completed after `819 s`. The aggregate in the run records includes both raw values.
 
 ## Decision rule
 

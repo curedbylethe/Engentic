@@ -270,7 +270,7 @@ start without an issue, plan, workflow overlay, or target repository.
 | Harness | Invocation | Runtime verification |
 | :------ | :--------- | :------------------- |
 | Claude Code | `/research-feature` | No live run |
-| Codex | `$research-feature` | Preliminary F7 sessions on a pre-release revision; the consolidated text has no live run |
+| Codex | `$research-feature` | Preliminary F7 sessions on a pre-release revision, and preliminary uncued F12 sessions on the `v0.5.2` text ([report](../evals/baselines/research-uncued-v0.5.2.md)) |
 | OpenCode | Ask the agent to use the `research-feature` skill | No live run |
 
 You can ask any harness in plain language. Example questions follow.
