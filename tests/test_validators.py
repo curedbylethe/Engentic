@@ -1588,6 +1588,8 @@ class TestSubagentLaneContract(unittest.TestCase):
             "| `implement-from-plan` writer whose stage is low on all five signals | `reduced` |",
             "fixers and every other writer; `review-plan` lanes, `engineer` review, `research-feature` streams | `inherit` |",
             "An `inherit` lane passes no model and no effort.",
+            "An omitted value inherits only when neither the agent type nor a harness default sets it;",
+            "otherwise use a type that sets neither, or pass the parent's value per call.",
             "The same model at its lowest supported effort.",
             "or that model's lowest effort when the parent's effort is unknown.",
             "Claude `haiku` < `sonnet` < `opus` < `fable`",
@@ -1597,7 +1599,7 @@ class TestSubagentLaneContract(unittest.TestCase):
             "`reasoning_effort`",
             "`list_agent_models`",
             "`[effort=...]`",
-            "Other harnesses inherit.",
+            "Other harnesses pass nothing; Copilot and some Pi extensions then use their own default model.",
             "Never edit agent definitions or global configuration to lower a lane.",
             "`$CLAUDE_EFFORT`",
         ):
