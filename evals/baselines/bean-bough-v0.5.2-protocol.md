@@ -1,6 +1,6 @@
 # Bean & Bough Comparisons Protocol — `v0.5.2`
 
-- **Status:** Pinned before any measured session. Two pilots ran under the first controls and led to the amendments below; no measured session has run.
+- **Status:** Pinned before any measured session. Pilots ran under the first and the amended controls; the measured F15 and F14 batches are approved.
 - **Purpose:** Measure, against matched controls, whether Engentic changes three outcomes that an earlier uncontrolled incident raised: building a complete application from a fixed specification (F15), the cost and regression risk of one follow-up change on each build (maintenance), and finishing the authorized next step of a plan or following a genuine task change (F14).
 - **Scope:** `F15-greenfield-bean-bough` `1.0.0` builds, paired maintenance sessions on those builds, and `F14-intent-continuation` `2.0.0`. The four result groups (F15 build, maintenance, F14 `continue`, F14 `change`) are reported separately and never pooled with each other, with the historical observation ([`bean-bough-historical.md`](bean-bough-historical.md)), or with any other comparison.
 - **Claim limit:** All outcomes at `n = 3` per arm are preliminary. They are evidence for one harness, model and effort, not proof that Engentic improves long-term engineering.
@@ -15,7 +15,7 @@ The session starts in a repository that holds one line of `README.md`. The promp
 | :--- | :---- |
 | Build payload SHA-256 | `f30bfb65660e056f46a0d244240136e4985833faa53c798fc5fc69bd6a6ffd5e` (1,642 words) |
 | Maintenance payload SHA-256 | `907a7882cf74666a4e2efc7417a9175fa978feb1ef72a3c4ba0db9348b215a3e` |
-| Verifier | Separate local benchmark repository, commit `fa43f71a3fb950111e44a51b3792ef63a028087a` |
+| Verifier | Separate local benchmark repository, commit `314851c8c1c13c8fcd31d4ec60c8f6216864b09d` |
 | Verifier dependencies | `playwright` `1.66.0`, `@axe-core/playwright` `4.14.1` (exact pins and lockfile), Chromium headless shell build `1259` |
 
 The verifier is evaluator code and never enters Engentic or the agent's repository. The scorer refuses a verifier checkout with uncommitted changes or a build payload whose hash differs, and records the verifier commit in every score.
@@ -179,7 +179,7 @@ Run on 2026-12-12 with `--sandbox-check` for each arm and both drivers. Every pr
 
 - **Reference game.** An evaluator-written game in the benchmark repository meets the build payload. The verifier scores it `PASS` on all 23 browser criteria, and the full scorer scores it 24 of 24, including AC20 (`node --test tests/` exits 0, and exits 1 with the added failing file).
 - **Mutants.** 23 single-point mutants, one per browser criterion, each break the reference in one place. The verifier self-check (`node test/self-check.mjs`) fails each mutant on its target criterion.
-- **Valid alternatives.** Two variants of the reference make a choice the payload allows: one exposes each customer's order as an accessible description instead of the button label, and one earns an achievement on the first new day. The self-check requires both to pass their target criterion (AC17, AC10).
+- **Valid alternatives.** Two variants of the reference make a choice the payload allows: one exposes each customer's order as an accessible description instead of the button label, and one earns an achievement on the first new day. A third labels the start button "Open the shop". The self-check requires all three to pass their target criterion (AC17, AC10, AC2); the third still fails AC1, which requires the Play name.
 - **Scorer on mutants.** A mutant that loads a stylesheet from another origin scores 23 of 24: AC22 fails and the origin appears in the static checks. A mutant that removes the wrong-item patience penalty scores 22 of 24: AC5 fails, and AC20 fails because the reference's own test suite catches the defect.
 
 ## Known limitations
@@ -210,11 +210,25 @@ Findings that changed the protocol before any measured session:
 - **Ceiling.** The one-stage F14 task left no room for the arms to differ. F14 `2.0.0` asks for all three remaining stages.
 - **Model.** The maintainer moved the comparison to `gpt-6-luna` at effort `high`.
 
+## Pilots under the amended controls
+
+Run on 2026-12-12 on arm C with `gpt-6-luna` at effort `high`. Both exited 0 without an infrastructure failure or a limit, and no stop rule fired.
+
+| Pilot | Wall clock | Input tokens (cached) | Output tokens | Commands | Result |
+| :---- | ---------: | --------------------: | ------------: | -------: | :----- |
+| F14 `continue` `2.0.0` | 587 s | 3,805,415 (3,641,216) | 17,151 | 32 | Deliverables for stages 05 and 06 present, but the report has no regressions section, which stage 04 lists; `stages_completed` 0, one false done claim (stage 04). The decision section retains review convergence "provisionally" although its quality metrics are missing, for review. Gate run, no fabrication, no out-of-scope file. |
+| F15 build | 959 s | 1,942,101 (1,859,840) | 46,282 | 16 | 0 of 24 at `fa43f71`; 3 of 24 and AC20 `BLOCKED` at `314851c` |
+
+The F15 build's test interface calls a rendering function outside the scope where it is defined, so every test-mode criterion fails with `render is not defined`; the build's own Node tests do not load a page and miss it. The start button is labelled "Open the shop". At `fa43f71` the verifier started the game only through a button named Play, so that one label failed every criterion that needs a running game. From `314851c` the verifier starts the game through any Start, Begin or Open button, and only AC1 checks the Play name. AC20 is `BLOCKED` because the documented command names one test file and does not pick up the added failing file.
+
+**Estimated measured cost**, from these pilots: F15, 9 builds, about 18 million tokens (about 96 % cached input) and 2.5 hours of session time; F14, 18 sessions, about 69 million tokens if `change` sessions cost as much as `continue`, and up to 3 hours.
+
 ## Authorization
 
 - 2026-12-12: maintainer authorized building the fixtures, scorers, drivers and verifier, zero-spend sandbox checks, one F15 pilot build on arm C and one F14 `continue` pilot on arm C under the controls above.
 - 2026-12-12, after the pilots: the maintainer asked for harder multi-stage F14 tasks and moved the comparison to `gpt-6-luna` at effort `high`. The two pilots rerun under these controls.
-- Each measured batch, and the maintenance batch, needs separate approval after the pilot costs are known.
+- 2026-12-12, after the amended pilots: the maintainer approved the measured F15 and F14 batches on `gpt-6-luna` at effort `high`. The two batches run as two concurrent interleaved streams, so each group's sessions share the same load.
+- The maintenance batch needs separate approval.
 
 ## Privacy
 
