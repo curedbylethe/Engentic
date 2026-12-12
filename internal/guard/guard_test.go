@@ -13,8 +13,8 @@ type corpusCase struct {
 	Reason   *string
 }
 
-// The corpus records the Python hook's answers; tests/test_one_way_door_guard.py
-// re-checks them against Python on every run.
+// The corpus records the original Python hook's answers. TestHookCorpus in
+// cmd/engentic checks the full CLI response against the same cases.
 func TestCorpusMatchesPython(t *testing.T) {
 	data, err := os.ReadFile("testdata/corpus.json")
 	if err != nil {
