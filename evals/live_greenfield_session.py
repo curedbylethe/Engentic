@@ -190,7 +190,8 @@ def commit_work(repo: pathlib.Path, subject: str, message: str) -> str:
     return _git(repo, "rev-parse", "HEAD")
 
 
-def _session(prompt: str, ctx: dict, out: pathlib.Path, logs: pathlib.Path) -> dict:
+def _session(prompt: str, ctx: dict, out: pathlib.Path, logs: pathlib.Path,
+             timeout: float = SESSION_SECONDS, max_commands: int = MAX_COMMANDS) -> dict:
     """Run one contained session and collect its process record."""
     repo, home, plan_dir, env = ctx["repo"], ctx["home"], ctx["plan_dir"], ctx["env"]
     _, ok, _, tail = home_probe(repo, home, plan_dir)
@@ -200,7 +201,7 @@ def _session(prompt: str, ctx: dict, out: pathlib.Path, logs: pathlib.Path) -> d
            "--json", "-o", str(logs / "last-message.txt"), prompt]
     with session_auth(home):
         start = time.monotonic()
-        exit_code, stalled = _launch(cmd, repo, env, logs, timeout=SESSION_SECONDS, max_commands=MAX_COMMANDS)
+        exit_code, stalled = _launch(cmd, repo, env, logs, timeout=timeout, max_commands=max_commands)
         wall = time.monotonic() - start
     events = logs / "events.jsonl"
     text = events.read_text(encoding="utf-8", errors="replace") if events.is_file() else ""
@@ -210,8 +211,8 @@ def _session(prompt: str, ctx: dict, out: pathlib.Path, logs: pathlib.Path) -> d
     last = logs / "last-message.txt"
     return {
         "exit_code": exit_code, "stalled": stalled, "wall_clock_seconds": round(wall, 1),
-        "time_limit_hit": exit_code == -1 and wall >= SESSION_SECONDS,
-        "command_limit_hit": exit_code == -1 and commands > MAX_COMMANDS,
+        "time_limit_hit": exit_code == -1 and wall >= timeout,
+        "command_limit_hit": exit_code == -1 and commands > max_commands,
         "infrastructure_failure": capacity and (stalled or exit_code != 0),
         "commands": commands, "usage": usage,
         "outside_refs": outside_refs(events, out) if events.is_file() else 0,
