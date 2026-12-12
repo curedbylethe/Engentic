@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Added
+
+- Always-loaded core rules now require decision records for non-trivial tasks under plain prompts: check the namespace `DECISIONS.md` in the resolved plan root before deciding, append the choice, rejected alternatives, and driving constraint or failed attempt, and re-check recorded decisions against current requirements. Trivial tasks write nothing.
+
 ## [0.5.2] - 2026-12-12
 
 ### Added

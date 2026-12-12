@@ -22,3 +22,8 @@ Apply on every coding task across Claude Code, Codex, and OpenCode.
 
 ## 5. Design System Boundary
 - Apply upstream `aporia-design` (via `contracts/APORIA-BRIDGE.md`) only when a repository opts into Aporia or the user requests it; never impose Aporia on unrelated projects.
+
+## 6. Record Non-Trivial Decisions
+- Before deciding on a non-trivial task, including under a plain prompt with no skill invocation, look for `DECISIONS.md` in the repository namespace under the resolved plan root (`$ENGENTIC_PLAN_DIR`, else `$HOME/.agents/plans/`; identity from `engentic validate resolve-plan`) and in any active plan directory. Re-check any recorded decision against current requirements; do not follow it blindly.
+- A task is non-trivial when you chose between viable approaches, discovered a constraint, or abandoned an approach. Append one short entry to the namespace `DECISIONS.md` (the canonical record; create it if missing): choice, rejected alternatives, and driving constraint or failed attempt.
+- Trivial tasks (one obvious change, no alternatives) write nothing.
