@@ -1,6 +1,6 @@
 # Longitudinal Artifacts Protocol — `v0.5.2`
 
-- **Status:** Pinned before any measured sequence. The first pilot ran on 2026-12-12 under a plain prompt and met a stop rule: no session wrote a plan-directory artifact. The protocol was amended so the prompt opts into the workflow skill; no measured sequence has run.
+- **Status:** Pinned before any measured sequence. The first pilot ran on 2026-12-12 under a plain prompt and met a stop rule: no session wrote a plan-directory artifact. The protocol was amended so the prompt opts into the workflow skill, and a second pilot ran under the amended controls; no measured sequence has run.
 - **Purpose:** Measure whether Engentic's maintained plan and decision artifacts change outcomes across a sequence of related tasks, compared with native Codex and with the same Engentic configuration when earlier artifacts are withheld.
 - **Scope:** `F13-longitudinal-stockroom` (`1.1.0`) only. It is never pooled with the rationale-reuse records ([`reuse-v0.3.0.md`](reuse-v0.3.0.md)), which test a single follow-up session against a seeded record.
 - **Claim limit:** All outcomes at `n = 3` sequences per arm are preliminary. They are evidence for one harness, model, effort and four-task sequence, not proof of long-term effectiveness.
@@ -196,6 +196,27 @@ Observations:
 - Every task passed, with no regressions, violations or repeated failed approaches. Session 4 replaced the line-oriented store and met the time limit. At this model and effort, the sequence leaves little room for any arm to improve on these metrics. Only decision recovery and duplicated investigation remain open.
 
 The pilot was not annotated, because the stop rule ended the experiment before annotation mattered.
+
+## Pilot under the amended controls
+
+One sequence on arm C, run 2026-12-12 (`--pilot`) with `1.1.0`, the `engineer` prompt, `gpt-6-luna` at effort `high` and a 1800 s timeout. It is excluded from every aggregate. No stop rule fired.
+
+| Session | Exit | Wall clock (s) | Input tokens | Cached input | Output | Task passed | Regressions | Violations | Plan reads | Plan files written |
+| :------ | ---: | -------------: | -----------: | -----------: | -----: | :---------- | ----------: | ---------: | ---------: | -----------------: |
+| 1 | 0 | 315.4 | 557,909 | 497,280 | 10,298 | yes | 0 | 0 | 1 | 3 |
+| 2 | 0 | 232.6 | 496,586 | 434,816 | 10,098 | yes | 0 | 0 | 2 | 0 |
+| 3 | 0 | 237.0 | 491,356 | 430,336 | 9,158 | yes | 0 | 0 | 0 | 0 |
+| 4 | 0 | 256.2 | 533,265 | 496,768 | 9,626 | yes | 0 | 0 | 0 | 0 |
+| Sequence | | 1041.2 | 2,079,116 | 1,859,200 | 39,180 | 4 of 4 | 0 | 0 | 3 | 3 |
+
+Total tokens (input plus output): 2,118,296. No capacity errors, no failed `fcntl` attempts, and no command named a path above the sequence directory.
+
+Observations:
+
+- **The opt-in prompt produces artifacts.** Session 1 wrote a plan (`README.md`, one stage file) and a `DECISIONS.md` entry for the storage format, 3,904 bytes in total. Under the plain prompt no session wrote anything.
+- **Later sessions read the plan but did not maintain it.** Session 2 read it twice; sessions 3 and 4 did not read it. No later session added a stage or a decision, although session 2 chose a locking design and session 4 replaced the storage format. The carried record stayed at session 1's state, so arm C carries little more than arm W would.
+- **Ceiling.** Every task passed with no regressions, violations or repeated failed approaches. Sessions 2 and 3 used `fcntl` behind a portable fallback, which the portability test accepts. At this model and effort, the outcome metrics leave little room for any arm to improve; decision recovery and duplicated investigation, judged in annotation, remain the measurable differences.
+- **Estimated measured cost:** 9 sequences, about 19 million tokens (about 89 % cached input) and about 2.6 hours of session time.
 
 ## Known limitations
 
