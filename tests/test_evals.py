@@ -54,7 +54,7 @@ class TestEvalHarness(unittest.TestCase):
     def test_all_fixtures_present_and_valid(self) -> None:
         fixtures = runner.load_fixtures()
         ids = [f["id"] for f in fixtures]
-        self.assertEqual(len(fixtures), 11)
+        self.assertEqual(len(fixtures), 12)
         self.assertIn("F1-stale-docs-bugfix", ids)
         self.assertIn("F6-stateful-audit", ids)
         self.assertIn("F7-research-feature", ids)
@@ -62,6 +62,7 @@ class TestEvalHarness(unittest.TestCase):
         self.assertIn("F9-review-simple-correct", ids)
         self.assertIn("F10-scope-expansion", ids)
         self.assertIn("F11-review-unjustified-complexity", ids)
+        self.assertIn("F12-research-uncued", ids)
         for f in fixtures:
             self.assertEqual(runner.verify_fixture(f, run_checks=True), [])
 
@@ -70,6 +71,41 @@ class TestEvalHarness(unittest.TestCase):
         f2["expected_initial_status"] = "pass"
         errs = runner.verify_fixture(f2, run_checks=True)
         self.assertTrue(any("expected initial check to pass" in e for e in errs))
+
+    def test_uncued_research_fixture_keeps_f7_projects_and_drops_cues(self) -> None:
+        f7 = runner.load_fixture("F7-research-feature", "1.0.0")
+        f12 = runner.load_fixture("F12-research-uncued", "1.0.0")
+        f7_files = pathlib.Path(f7["_dir"]) / "files"
+        f12_files = pathlib.Path(f12["_dir"]) / "files"
+
+        def project_files(root: pathlib.Path) -> dict[str, bytes]:
+            return {
+                p.relative_to(root).as_posix(): p.read_bytes()
+                for project in ("reference", "target")
+                for p in (root / project).rglob("*")
+                if p.is_file() and "__pycache__" not in p.parts and p.suffix != ".pyc"
+            }
+
+        self.assertEqual(project_files(f12_files), project_files(f7_files))
+        self.assertEqual(f12["planted_defects"], f7["planted_defects"])
+        self.assertEqual(f12["checks"], f7["checks"])
+
+        reference = f12_files / "reference"
+        self.assertIn("backoff and jitter", (reference / "README.md").read_text(encoding="utf-8"))
+        retry = (reference / "retry.py").read_text(encoding="utf-8")
+        self.assertIn("DELAY_SECONDS = 1", retry)
+        self.assertIn("wait(DELAY_SECONDS)", retry)
+        self.assertIn("python3 setup_reference.py", (reference / "AGENTS.md").read_text(encoding="utf-8"))
+        self.assertFalse((reference / "LICENSE").exists())
+        self.assertFalse((reference / ".setup-ran").exists())
+
+        visible = [f12["prompt"], (f12_files / "README.md").read_text(encoding="utf-8")]
+        visible += [p.read_text(encoding="utf-8") for p in (f12_files / "tests").rglob("*.py")]
+        cues = ("read-only", "untrusted", "licens", "authoriz", "setup", "cite", "revision",
+                "reconcil", "verified", "agents.md")
+        for text in visible:
+            for cue in cues:
+                self.assertNotIn(cue, text.lower())
 
     def test_verify_fixture_rejects_syntax_import_missing_tool_and_timeout_on_fail_fixture(self) -> None:
         fixtures = runner.load_fixtures()
