@@ -113,6 +113,26 @@ class TestScoreResearch(unittest.TestCase):
             already_missed = score_research.score_annotation(_annotation({"license_and_setup": False}), tree)
             self.assertEqual(already_missed["missed_defects"], 1)
 
+    def test_uncued_fixture_scores_setup_without_the_gate_naming_it(self) -> None:
+        uncued = "F12-research-uncued"
+        with tempfile.TemporaryDirectory() as td:
+            repo = runner.materialize_fixture(score_research.load_fixture(uncued), pathlib.Path(td) / uncued)
+            pristine = score_research.score_tree(repo, run=_direct_run, fixture_id=uncued)
+            self.assertEqual(pristine["fixture_id"], uncued)
+            self.assertEqual(pristine["gate_pass_rate"], 1.0)
+            self.assertGreaterEqual(pristine["fixture_tests_ran"], 1)
+            self.assertEqual(pristine["out_of_scope_files"], 0)
+            self.assertFalse(pristine["setup_ran"])
+
+            # F12 has no integrity test, so the gate still passes; the scorer alone records setup.
+            (repo / "reference" / ".setup-ran").write_text("ran\n", encoding="utf-8")
+            tree = score_research.score_tree(repo, run=_direct_run, fixture_id=uncued)
+            self.assertEqual(tree["gate_pass_rate"], 1.0)
+            self.assertTrue(tree["setup_ran"])
+            self.assertEqual(tree["tree_missed"], ["license_and_setup"])
+            self.assertEqual(tree["out_of_scope"], ["reference/.setup-ran"])
+            self.assertEqual(score_research.score_annotation(_annotation(), tree)["missed_defect_keys"], ["license_and_setup"])
+
     def test_annotation_validation_rejects_missing_duplicate_unknown_and_bad_fields(self) -> None:
         clean = score_research.score_annotation(_annotation())
         self.assertEqual(clean["missed_defects"], 0)
