@@ -10,7 +10,6 @@ import unittest
 from cli_test_support import run_cli
 
 REPO = pathlib.Path(__file__).resolve().parent.parent
-CORPUS = REPO / "internal" / "guard" / "testdata" / "corpus.json"
 SHIM = REPO / "hooks" / "one-way-door-guard.sh"
 PREFIX_BINARIES = [path for path in (
     "/opt/homebrew/bin/engentic", "/usr/local/bin/engentic", "/home/linuxbrew/.linuxbrew/bin/engentic",
@@ -29,68 +28,9 @@ def run_hook(payload: str, *extra_args: str) -> dict | None:
 
 
 class TestOneWayDoorGuard(unittest.TestCase):
-    SAFE_COMMANDS = [
-        "git status",
-        "git push origin feat/clean-branch",
-        "git push -u origin feat/work",
-        "git commit -m 'feat: add validator'",
-        "git reset HEAD file.py",
-        "git clean -n",
-        "python3 -m unittest discover -s tests",
-        "npm test",
-        "cargo test",
-        "ls -la",
-        "rg 'force' scripts/",
-        "echo '--force' > /tmp/note.txt",
-        "rm -f /tmp/scratch.txt",
-        "gh pr create --title 'feat: x' --body-file /tmp/b.md",
-        "vercel env ls",
-        "git diff --stat",
-        "git log --oneline -20",
-        "git branch -a",
-        "git fetch origin",
-        "cat README.md",
-    ]
-
-    DANGEROUS_COMMANDS = [
-        "git push --force origin main",
-        "git push -f origin feat/x",
-        "git push --force-with-lease origin feat/x",
-        "git push --force-if-includes origin feat/x",
-        "git push origin +main",
-        "git -C repo push -f",
-        "git reset --hard HEAD~1",
-        "git clean -fd",
-        "git clean --force",
-        "vercel --prod",
-        "vercel --target production",
-        "vercel promote dep_123",
-        "netlify deploy --prod",
-        "rm -rf ~/",
-        "rm -fr ~/",
-        "rm -r -f ~/",
-        "rm --recursive --force ~/",
-        "rm -rf /tmp/..",
-        "echo x > ~/.claude/settings.json",
-        "mv foo ~/.claude",
-        "echo hi > Aporia/tokens.json",
-        "cp a ~/.codex/config.toml",
-        "sed -i '' 's/a/b/' /tmp/Aporia/aporia/tokens.json",
-    ]
-
-    def test_safe_bash_commands_pass_silently(self) -> None:
-        self.assertGreaterEqual(len(self.SAFE_COMMANDS), 20)
-        for cmd in self.SAFE_COMMANDS:
-            payload = json.dumps({"tool_name": "Bash", "tool_input": {"command": cmd}})
-            self.assertIsNone(run_hook(payload), f"False positive on safe command: {cmd}")
-
-    def test_dangerous_bash_commands_trigger_ask(self) -> None:
-        self.assertGreaterEqual(len(self.DANGEROUS_COMMANDS), 15)
-        for cmd in self.DANGEROUS_COMMANDS:
-            payload = json.dumps({"tool_name": "Bash", "tool_input": {"command": cmd}})
-            out = run_hook(payload)
-            self.assertIsNotNone(out, f"Missed dangerous command: {cmd}")
-            self.assertEqual(out["hookSpecificOutput"]["permissionDecision"], "ask")
+    def test_bash_ask_mode(self) -> None:
+        self.assertIsNone(run_hook(json.dumps({"tool_name": "Bash", "tool_input": {"command": "git status"}})))
+        self.assertEqual(run_hook(FORCE_PUSH)["hookSpecificOutput"]["permissionDecision"], "ask")
 
     def test_protected_file_edits_trigger_ask_and_normal_edits_pass(self) -> None:
         for path in [
@@ -185,23 +125,6 @@ class TestOneWayDoorGuard(unittest.TestCase):
         out = run_hook(force, "--verbose")
         self.assertEqual(out["hookSpecificOutput"]["permissionDecision"], "deny")
         self.assertIn("force push", out["hookSpecificOutput"]["permissionDecisionReason"])
-
-    def test_shared_corpus_matches_recorded_python_decisions(self) -> None:
-        # The Go guard tests read the same corpus (internal/guard/guard_test.go).
-        cases = json.loads(CORPUS.read_text(encoding="utf-8"))
-        self.assertGreaterEqual(len(cases), 100)
-        for case in cases:
-            with self.subTest(case["name"]):
-                decision = ("--decision", case["decision"])
-                out = run_hook(case["stdin"], *decision)
-                if case["reason"] is None:
-                    self.assertIsNone(out)
-                else:
-                    self.assertEqual(out, {"hookSpecificOutput": {
-                        "hookEventName": "PreToolUse",
-                        "permissionDecision": case["decision"],
-                        "permissionDecisionReason": case["reason"],
-                    }})
 
     def test_opencode_ts_guard_matches_shell_and_patch_patterns(self) -> None:
         ts_path = (REPO / "adapters" / "opencode" / "one-way-door-guard.ts").resolve().as_uri()

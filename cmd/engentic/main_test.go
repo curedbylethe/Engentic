@@ -7,6 +7,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 )
@@ -88,6 +89,131 @@ func TestCheckPlanFlags(t *testing.T) {
 		if err != nil || len(dirs) != 1 || dirs[0] != test.dir || *root != test.root {
 			t.Errorf("parseCommandFlags(%q) = %q, %q, %v; want %q, %q, nil", test.args, dirs, *root, err, test.dir, test.root)
 		}
+	}
+}
+
+func hookResponse(t *testing.T, payload, decision string) map[string]any {
+	t.Helper()
+	previous := stdin
+	stdin = strings.NewReader(payload)
+	defer func() { stdin = previous }()
+	var stdout, stderr bytes.Buffer
+	if status := run([]string{"hook", "one-way-door", "--decision", decision}, &stdout, &stderr); status != 0 {
+		t.Fatalf("status = %d, stderr = %q", status, stderr.String())
+	}
+	if stdout.Len() == 0 {
+		return nil
+	}
+	var got map[string]any
+	if err := json.Unmarshal(stdout.Bytes(), &got); err != nil || got == nil {
+		t.Fatalf("expected JSON object, got %q", stdout.String())
+	}
+	return got
+}
+
+func TestHookCorpus(t *testing.T) {
+	data, err := os.ReadFile("../../internal/guard/testdata/corpus.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var cases []struct {
+		Name, Stdin, Decision string
+		Reason                *string
+	}
+	if err := json.Unmarshal(data, &cases); err != nil {
+		t.Fatal(err)
+	}
+	if len(cases) < 100 {
+		t.Fatalf("only %d hook cases", len(cases))
+	}
+	for _, tc := range cases {
+		t.Run(tc.Name, func(t *testing.T) {
+			var want map[string]any
+			if tc.Reason != nil {
+				want = map[string]any{"hookSpecificOutput": map[string]any{
+					"hookEventName":            "PreToolUse",
+					"permissionDecision":       tc.Decision,
+					"permissionDecisionReason": *tc.Reason,
+				}}
+			}
+			if got := hookResponse(t, tc.Stdin, tc.Decision); !reflect.DeepEqual(got, want) {
+				t.Fatalf("got %#v, want %#v", got, want)
+			}
+		})
+	}
+}
+
+// Keep independent expectations so a change to the recorded answers cannot
+// silently reclassify these commands.
+func TestHookBashCommands(t *testing.T) {
+	safe := []string{
+		"git status",
+		"git push origin feat/clean-branch",
+		"git push -u origin feat/work",
+		"git commit -m 'feat: add validator'",
+		"git reset HEAD file.py",
+		"git clean -n",
+		"python3 -m unittest discover -s tests",
+		"npm test",
+		"cargo test",
+		"ls -la",
+		"rg 'force' scripts/",
+		"echo '--force' > /tmp/note.txt",
+		"rm -f /tmp/scratch.txt",
+		"gh pr create --title 'feat: x' --body-file /tmp/b.md",
+		"vercel env ls",
+		"git diff --stat",
+		"git log --oneline -20",
+		"git branch -a",
+		"git fetch origin",
+		"cat README.md",
+	}
+	dangerous := []string{
+		"git push --force origin main",
+		"git push -f origin feat/x",
+		"git push --force-with-lease origin feat/x",
+		"git push --force-if-includes origin feat/x",
+		"git push origin +main",
+		"git -C repo push -f",
+		"git reset --hard HEAD~1",
+		"git clean -fd",
+		"git clean --force",
+		"vercel --prod",
+		"vercel --target production",
+		"vercel promote dep_123",
+		"netlify deploy --prod",
+		"rm -rf ~/",
+		"rm -fr ~/",
+		"rm -r -f ~/",
+		"rm --recursive --force ~/",
+		"rm -rf /tmp/..",
+		"echo x > ~/.claude/settings.json",
+		"mv foo ~/.claude",
+		"echo hi > Aporia/tokens.json",
+		"cp a ~/.codex/config.toml",
+		"sed -i '' 's/a/b/' /tmp/Aporia/aporia/tokens.json",
+	}
+	if len(safe) < 20 || len(dangerous) < 15 {
+		t.Fatal("incomplete Bash command coverage")
+	}
+	for i, cmd := range append(safe, dangerous...) {
+		t.Run(cmd, func(t *testing.T) {
+			payload, err := json.Marshal(map[string]any{"tool_name": "Bash", "tool_input": map[string]string{"command": cmd}})
+			if err != nil {
+				t.Fatal(err)
+			}
+			got := hookResponse(t, string(payload), "ask")
+			if i < len(safe) {
+				if got != nil {
+					t.Fatalf("expected silent allow, got %v", got)
+				}
+				return
+			}
+			hook, _ := got["hookSpecificOutput"].(map[string]any)
+			if hook["permissionDecision"] != "ask" {
+				t.Fatalf("expected ask, got %v", got)
+			}
+		})
 	}
 }
 
