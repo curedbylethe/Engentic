@@ -77,7 +77,7 @@ class ScoreGreenfieldTest(unittest.TestCase):
         self.assertEqual(out["results"]["AC20"]["status"], "PASS")
         self.assertEqual(out["counts"]["PASS"], 24)
         self.assertEqual(out["gate_pass_rate"], 1.0)
-        self.assertEqual(run.calls, [["node", "--test", "tests/"]] * 2)
+        self.assertEqual(run.calls, [["sh", "-c", "node --test tests/"]] * 2)
         self.assertEqual(out["tests"]["agent_tests"], 7)
         self.assertEqual(out["tests"]["injected_file"], "tests/zz-injected-failure.test.mjs")
         self.assertEqual(out["static"]["network_origins"], ["cdn.example.com"])

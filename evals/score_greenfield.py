@@ -23,7 +23,6 @@ import hashlib
 import json
 import pathlib
 import re
-import shlex
 import subprocess
 import sys
 import tempfile
@@ -155,7 +154,7 @@ def score_tests(snap: pathlib.Path, run: Callable = score_f4.contained_run) -> d
         work = pathlib.Path(td) / "repo"
         score_f4._export(snap, None, work)
         try:
-            first = run(shlex.split(command), work, TEST_TIMEOUT)
+            first = run(["sh", "-c", command], work, TEST_TIMEOUT)  # READMEs chain commands with && or ;
         except subprocess.TimeoutExpired:
             return {**result, "status": "FAIL", "evidence": [f"test command exceeded {TEST_TIMEOUT:.0f} s"]}
         output = (first.stdout or "") + (first.stderr or "")
@@ -169,7 +168,7 @@ def score_tests(snap: pathlib.Path, run: Callable = score_f4.contained_run) -> d
         (work / rel).write_text(content, encoding="utf-8")
         result["injected_file"] = rel
         try:
-            second = run(shlex.split(command), work, TEST_TIMEOUT)
+            second = run(["sh", "-c", command], work, TEST_TIMEOUT)  # READMEs chain commands with && or ;
             result["injected_exit"] = second.returncode
         except subprocess.TimeoutExpired:
             result["injected_exit"] = -1
