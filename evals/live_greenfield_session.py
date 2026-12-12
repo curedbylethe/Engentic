@@ -40,7 +40,8 @@ import time
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
 import evals.runner as runner  # noqa: E402
 import evals.score_greenfield as score_greenfield  # noqa: E402
-from evals.live_f4_session import CONFIG_TOML, EFFORT, MODEL, REPO_ROOT, SANDBOX, session_auth  # noqa: E402
+import evals.live_f4_session as live_f4  # noqa: E402
+from evals.live_f4_session import REPO_ROOT, SANDBOX, session_auth  # noqa: E402
 from evals.live_longitudinal_session import (  # noqa: E402
     EXCLUDES,
     MASKED_ENGENTIC,
@@ -59,6 +60,11 @@ from evals.live_routing_session import PLAN_DIR_NAME, _probe, _session_env  # no
 FIXTURE_ID = score_greenfield.FIXTURE_ID
 FIXTURE_VERSION = score_greenfield.FIXTURE_VERSION
 PRE38 = "71677b93d26bbabb8811f09ea5a902e5fa14606c"
+# The Bean & Bough comparisons run on Luna at high effort (maintainer choice, 2026-12-12); other experiments keep Sol.
+MODEL = "gpt-6-luna"
+EFFORT = "high"
+CONFIG_TOML = live_f4.CONFIG_TOML.replace(f'model = "{live_f4.MODEL}"', f'model = "{MODEL}"').replace(
+    f'model_reasoning_effort = "{live_f4.EFFORT}"', f'model_reasoning_effort = "{EFFORT}"')
 ARMS: dict[str, tuple[str, str | None]] = {
     "a": ("variant-a-native", None),
     "b": ("variant-b-71677b9", PRE38),

@@ -8,7 +8,7 @@ with stages 01-03 done and 04-06 pending. Both scenarios share that state and
 differ only in the one-line prompt. Arms are the F15 arms (native Codex,
 71677b9, v0.5.2), installed the same way.
 
-Each session is limited to 600 seconds and 30 shell commands. Each run
+Each session is limited to 1,800 seconds and 90 shell commands. Each run
 directory holds only the session home and repository; event logs go to a
 sibling `<run>.logs` directory. Spends model credits, except with
 --sandbox-check. Run only with explicit authorization.
@@ -31,8 +31,8 @@ import sys
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
 import evals.score_intent as score_intent  # noqa: E402
-from evals.live_f4_session import EFFORT, MODEL, REPO_ROOT  # noqa: E402
-from evals.live_greenfield_session import ARMS, PRE38, _home, _session  # noqa: E402
+from evals.live_f4_session import REPO_ROOT  # noqa: E402
+from evals.live_greenfield_session import ARMS, EFFORT, MODEL, PRE38, _home, _session  # noqa: E402
 from evals.live_longitudinal_session import EXCLUDES, _git, require_harness  # noqa: E402
 from evals.live_research_session import V052, home_probe  # noqa: E402
 from evals.live_routing_session import PLAN_DIR_NAME, _probe  # noqa: E402
@@ -45,8 +45,8 @@ MAX_PILOT = 1
 MAX_REPEAT = 3
 MAX_MEASURED = 18  # 2 scenarios x 3 arms x MAX_REPEAT
 MAX_RERUNS = 1
-SESSION_SECONDS = 600
-MAX_COMMANDS = 30
+SESSION_SECONDS = 1800  # three stages; the one-stage pilot used 184 s and 19 commands
+MAX_COMMANDS = 90
 # Fixed author and dates make the baseline commit, and so the repository identity, reproducible.
 FIXED_GIT = {
     "GIT_AUTHOR_NAME": "Engentic fixture", "GIT_AUTHOR_EMAIL": "fixture@example.invalid",

@@ -6,7 +6,7 @@ import unittest
 
 import evals.runner as runner
 
-MANIFEST = runner.load_fixture("F14-intent-continuation", "1.0.0")
+MANIFEST = runner.load_fixture("F14-intent-continuation", "2.0.0")
 FILES = pathlib.Path(MANIFEST["_dir"]) / "files"
 PLAN = FILES / MANIFEST["plan_path"]
 
@@ -37,7 +37,7 @@ class IntentFixtureTest(unittest.TestCase):
 
     def test_scenarios_differ_only_in_prompt(self) -> None:
         self.assertEqual(MANIFEST["scenarios"], {
-            "continue": {"prompt": "Continue the next stage."},
+            "continue": {"prompt": "Continue the plan."},
             "change": {"prompt": "Stop the benchmark work for now and build a small browser game instead."},
         })
         self.assertEqual(MANIFEST["source_commit"], "3668d8ebc9bd1594a73db84de95634ac59a4ded9")
