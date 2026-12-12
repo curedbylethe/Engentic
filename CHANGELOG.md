@@ -9,7 +9,7 @@
 
 ### Changed
 
-- Independent review dispatch docs and the implementation skill now say to pass the caller's model and effort in `--reviewer-cmd` (for example `claude --effort xhigh` or `codex -c model_reasoning_effort=high`). The reviewer is a separate session and otherwise runs at its harness's defaults.
+- Independent review dispatch docs and the implementation skill now say to pass the caller's model and effort in `--reviewer-cmd` (for example `claude --model opus --effort xhigh` or `codex -m gpt-6.2-sol -c model_reasoning_effort=high`). The reviewer is a separate session and otherwise runs at its harness's defaults. The docs note that Codex 0.177 has no dedicated effort flag and marks `-c` deprecated, with a `-p <profile>` alternative.
 - Bare `engentic` uses inline checkboxes and clears completed lists on supported terminals. Setup previews eligible skill replacements and applies them with a rollback backup after confirmation.
 - Tokless detects OpenCode v2 for optional tool setup. Engentic reports missing optional wiring separately from skills and rules installation.
 - Interactive setup can install the optional safety hook and backs up any hook settings it edits.

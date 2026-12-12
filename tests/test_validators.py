@@ -1610,6 +1610,13 @@ class TestSubagentLaneContract(unittest.TestCase):
     def test_review_dispatch_carries_caller_effort(self) -> None:
         text = self._normalized("skills/implement-from-plan/SKILL.md")
         self.assertIn("put the caller's model and effort in `--reviewer-cmd`", text)
+        self.assertIn("`claude --model <model> --effort <level>`", text)
+        self.assertIn("`codex -m <model> -c model_reasoning_effort=<level>`", text)
+        for rel in ("docs/CLI.md", "adapters/cmux/README.md"):
+            doc = self._normalized(rel)
+            self.assertIn("effort alone starts the reviewer on the user's default model", doc, rel)
+            self.assertIn("Codex 0.177 has no dedicated effort flag", doc, rel)
+            self.assertIn("`-p <profile>`", doc, rel)
         self.assertIn("An existing `--target-surface` or another vendor's harness keeps its own settings.", text)
 
     def test_reduced_lane_skills_point_at_contract(self) -> None:
