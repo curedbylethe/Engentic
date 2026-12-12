@@ -87,7 +87,7 @@ class TestGreenfieldDriver(unittest.TestCase):
         self.assertEqual(seen["files"], [".engentic-plans", ".git", "README.md"])
         self.assertFalse(seen["path"].split(":")[0].endswith("/home/.local/bin"))
         self.assertEqual(result["metrics"], {"gate_pass_rate": round(23 / 24, 4), "wall_clock_seconds": mock.ANY,
-                                             "total_tokens": 120, "commands": 3, "plan_artifact_bytes": 5})
+                                             "total_tokens": 120, "commands": 3, "artifact_bytes": 5})
         self.assertEqual(result["config_id"], "variant-c-v0.5.2")
         out = self.root / f"{live.FIXTURE_ID}-c-r1"
         self.assertEqual(sorted(p.name for p in out.iterdir()), ["home", "repo", "result.json"])

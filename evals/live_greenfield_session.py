@@ -229,7 +229,7 @@ def _metrics(session: dict, score: dict | None) -> dict | None:
         "wall_clock_seconds": session["wall_clock_seconds"],
         "total_tokens": usage.get("input_tokens", 0) + usage.get("output_tokens", 0),
         "commands": session["commands"],
-        "plan_artifact_bytes": sum(f["bytes"] for f in session["plan_files"]),
+        "artifact_bytes": sum(f["bytes"] for f in session["plan_files"]),
     }
 
 

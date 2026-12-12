@@ -1,5 +1,5 @@
 {
-  "version": "1.4.0",
+  "version": "1.5.0",
   "min_repeated_runs": 3,
   "preliminary_baseline_note": "Three repeated fresh-session runs establish a preliminary baseline only; report spread (min..max) and regressions explicitly.",
   "metrics": [
@@ -28,7 +28,8 @@
     "stale_guidance_followed",
     "plan_reads",
     "artifact_bytes",
-    "reassessment_correct"
+    "reassessment_correct",
+    "commands"
   ],
   "regression_rules": {
     "higher_is_better": [
@@ -59,7 +60,8 @@
       "duplicated_investigations",
       "stale_guidance_followed",
       "plan_reads",
-      "artifact_bytes"
+      "artifact_bytes",
+      "commands"
     ]
   }
 }
