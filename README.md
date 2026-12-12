@@ -27,6 +27,8 @@ Engineer <your task or issue number>
 
 The `engineer` skill checks for an existing solution, routes bounded work to `quick-task`, and coordinates planning, implementation, and optional independent review for larger changes. Merging stays with a human.
 
+The always-loaded core rules also apply under plain prompts with no skill invocation. On a non-trivial task, the agent checks the repository namespace `DECISIONS.md` under the resolved plan root before deciding, records the choice with rejected alternatives and the driving constraint, and re-checks recorded decisions against current requirements instead of following them blindly. Trivial tasks write nothing.
+
 For individual stages, use `file-issue`, `research-feature`, `plan-from-issue`, `implement-from-plan`, `review-plan`, or `address-review`. Other skills include `project-init`, `state-audit`, `app-documentation`, `design-taste`, and `skill-eval`.
 
 ## Documentation

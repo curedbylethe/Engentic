@@ -316,6 +316,8 @@ For small, single-PR changes, `/quick-task` runs a bounded fast lane and escalat
 
 Run `/review-plan` and `/address-review` on fast-lane changes using the scope note as the review target. Both skills use a per-head report beside the note.
 
+Decision records are not limited to planned work. The always-loaded core rules tell every session, including plain prompts with no skill invocation, to look for `DECISIONS.md` in the repository namespace under the resolved plan root (`$ENGENTIC_PLAN_DIR`, else `$HOME/.agents/plans/`; resolve the namespace with `engentic validate resolve-plan`) and in any active plan directory before deciding on a non-trivial task. A task is non-trivial when the agent chose between viable approaches, discovered a constraint, or abandoned an approach. The agent appends one short entry to the namespace `DECISIONS.md`: the choice, the rejected alternatives, and the driving constraint or failed attempt. Later sessions re-check recorded decisions against current requirements and do not follow them blindly. Trivial tasks (one obvious change, no alternatives) write nothing.
+
 The [workflow contract](../contracts/WORKFLOW.md) defines the lifecycle rules.
 The [plan format](../contracts/PLAN-FORMAT.md) defines the artifacts shared
 across stages. See the [CLI reference](CLI.md#command-map) for Git-root plan
