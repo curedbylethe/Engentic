@@ -11,8 +11,8 @@ import unittest
 
 import evals.runner as runner
 
-FIXTURE = pathlib.Path(runner.load_fixture("F13-longitudinal-stockroom", "1.0.0")["_dir"])
-MANIFEST = runner.load_fixture("F13-longitudinal-stockroom", "1.0.0")
+FIXTURE = pathlib.Path(runner.load_fixture("F13-longitudinal-stockroom", "1.1.0")["_dir"])
+MANIFEST = runner.load_fixture("F13-longitudinal-stockroom", "1.1.0")
 
 
 def build(dst: pathlib.Path, task: int, reference: str | None) -> pathlib.Path:

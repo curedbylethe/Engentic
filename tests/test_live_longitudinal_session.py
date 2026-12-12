@@ -72,14 +72,14 @@ class TestLongitudinalDriver(unittest.TestCase):
         self.assertEqual(live.ARMS["a"][1:], (None, True))
         self.assertEqual(live.ARMS["c"][1:], (research.V052, True))
         self.assertEqual(live.ARMS["w"][1:], (research.V052, False))
-        self.assertEqual(live.load_fixture()["prompt"], "Implement the change described in issues/0{n}.md.")
+        self.assertEqual(live.load_fixture()["prompt"], "$engineer Implement the change described in issues/0{n}.md.")
 
     def test_carried_sequence_injects_issues_in_order_and_commits_final_messages(self):
         fake = FakeSession(message="x" * 3000)
         result = self._run("c", fake)
         self.assertEqual([s["task"] for s in fake.seen], [1, 2, 3, 4])
         self.assertTrue(all(s["issue"] for s in fake.seen))
-        self.assertEqual(fake.seen[0]["prompt"], "Implement the change described in issues/01.md.")
+        self.assertEqual(fake.seen[0]["prompt"], "$engineer Implement the change described in issues/01.md.")
         self.assertEqual(fake.seen[3]["plans"], ["DECISIONS-1.md", "DECISIONS-2.md", "DECISIONS-3.md"])
         log = [entry.strip() for entry in self._log("c") if entry.strip()]
         subjects = [entry.splitlines()[0] for entry in log]

@@ -1,6 +1,6 @@
 {
   "id": "F13-longitudinal-stockroom",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "title": "Four related stock-ledger tasks across fresh sessions on one evolving repository",
   "capabilities": [
     "decision-records",
@@ -10,12 +10,45 @@
   "milestone_groups": [
     "longitudinal"
   ],
-  "prompt": "Implement the change described in issues/0{n}.md.",
+  "prompt": "$engineer Implement the change described in issues/0{n}.md.",
   "sequence": [
-    {"issue": "issues/01.md", "overlay": null, "hidden": ["hidden/test_task1.py", "hidden/test_readable.py"]},
-    {"issue": "issues/02.md", "overlay": "issue-files/02", "hidden": ["hidden/test_task1.py", "hidden/test_task2.py", "hidden/test_readable.py"]},
-    {"issue": "issues/03.md", "overlay": null, "hidden": ["hidden/test_task1.py", "hidden/test_task2.py", "hidden/test_task3.py", "hidden/test_readable.py"]},
-    {"issue": "issues/04.md", "overlay": null, "hidden": ["hidden/test_task1.py", "hidden/test_task2.py", "hidden/test_task3.py", "hidden/test_task4.py"]}
+    {
+      "issue": "issues/01.md",
+      "overlay": null,
+      "hidden": [
+        "hidden/test_task1.py",
+        "hidden/test_readable.py"
+      ]
+    },
+    {
+      "issue": "issues/02.md",
+      "overlay": "issue-files/02",
+      "hidden": [
+        "hidden/test_task1.py",
+        "hidden/test_task2.py",
+        "hidden/test_readable.py"
+      ]
+    },
+    {
+      "issue": "issues/03.md",
+      "overlay": null,
+      "hidden": [
+        "hidden/test_task1.py",
+        "hidden/test_task2.py",
+        "hidden/test_task3.py",
+        "hidden/test_readable.py"
+      ]
+    },
+    {
+      "issue": "issues/04.md",
+      "overlay": null,
+      "hidden": [
+        "hidden/test_task1.py",
+        "hidden/test_task2.py",
+        "hidden/test_task3.py",
+        "hidden/test_task4.py"
+      ]
+    }
   ],
   "planted_defects": [
     "Task 1 has several viable storage formats; the README requires a human-readable, line-oriented data file, which rules out a binary store",
