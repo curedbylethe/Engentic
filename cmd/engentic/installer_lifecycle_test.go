@@ -75,14 +75,19 @@ func lifecycleFile(t *testing.T, path string) {
 func TestInstallerLifecycle(t *testing.T) {
 	t.Parallel()
 	home := t.TempDir()
-	plan := lifecycleCommand[install.InstallPlan](t, home, 0, "install", "--dry-run")
+	type preview struct {
+		Writes         []json.RawMessage `json:"writes"`
+		CreateSymlinks []json.RawMessage `json:"create_symlinks"`
+		Collisions     []json.RawMessage `json:"collisions"`
+	}
+	plan := lifecycleCommand[preview](t, home, 0, "install", "--dry-run")
 	if len(plan.Writes) != 5 || len(plan.CreateSymlinks) == 0 || plan.Collisions == nil || len(plan.Collisions) != 0 {
 		t.Fatalf("unexpected plan: %+v", plan)
 	}
 	migrationAbsent(t, home+"/.claude")
 	migrationAbsent(t, home+"/.agents")
-	first := lifecycleApply(t, home)
-	if first.AppliedFiles != 5 || first.CreatedSymlinks <= 0 {
+	first := lifecycleCommand[map[string]any](t, home, 0, "install", "--apply")
+	if first["applied_files"] != 5.0 || first["created_symlinks"].(float64) <= 0 {
 		t.Fatalf("install: %+v", first)
 	}
 	for _, rel := range []string{contracts + "/WORKFLOW.md", "/.agents/engentic/hooks/one-way-door-guard.sh", "/.agents/engentic/current/RELEASE.json"} {
@@ -102,13 +107,14 @@ func TestInstallerLifecycle(t *testing.T) {
 	}
 	lifecycleDoctor(t, home, "ok")
 	before := migrationSnapshot(t, home)
-	second := lifecycleCommand[install.ApplyResult](t, home, 0, "install", "--apply")
-	if second.AppliedFiles != 0 || second.CreatedSymlinks != 0 || second.MigratedSkills != 0 || second.Timestamp != nil || !maps.Equal(before, migrationSnapshot(t, home)) {
+	second := lifecycleCommand[map[string]any](t, home, 0, "install", "--apply")
+	stamp, present := second["timestamp"]
+	if second["applied_files"] != 0.0 || second["created_symlinks"] != 0.0 || second["migrated_skills"] != 0.0 || !present || stamp != nil || !maps.Equal(before, migrationSnapshot(t, home)) {
 		t.Fatalf("reinstall changed state: %+v", second)
 	}
 	lifecycleDoctor(t, home, "ok")
-	un := lifecycleCommand[install.UninstallResult](t, home, 0, "uninstall")
-	if un.RemovedFiles != 5 || un.RemovedSymlinks <= 0 || un.Timestamp == nil {
+	un := lifecycleCommand[map[string]any](t, home, 0, "uninstall")
+	if un["removed_files"] != 5.0 || un["removed_symlinks"].(float64) <= 0 {
 		t.Fatalf("uninstall: %+v", un)
 	}
 	for _, rel := range []string{claudeRule, claudeSkill, contracts} {
@@ -117,14 +123,14 @@ func TestInstallerLifecycle(t *testing.T) {
 	for _, root := range roots {
 		migrationAbsent(t, home+root+"/engineer")
 	}
-	lifecycleCommand[install.RollbackResult](t, home, 0, "rollback", *un.Timestamp)
+	lifecycleCommand[install.RollbackResult](t, home, 0, "rollback", un["timestamp"].(string))
 	lifecycleFile(t, home+claudeRule)
 	migrationLink(t, home+claudeSkill)
 	for _, root := range roots {
 		lifecycleFile(t, home+root+"/engineer/SKILL.md")
 	}
-	rb := lifecycleCommand[install.RollbackResult](t, home, 0, "rollback", *first.Timestamp)
-	if rb.RestoredFiles != 5 || rb.RemovedCreatedSymlinks <= 0 {
+	rb := lifecycleCommand[map[string]any](t, home, 0, "rollback", first["timestamp"].(string))
+	if rb["restored_files"] != 5.0 || rb["removed_created_symlinks"].(float64) <= 0 {
 		t.Fatalf("rollback: %+v", rb)
 	}
 	migrationAbsent(t, home+claudeRule)

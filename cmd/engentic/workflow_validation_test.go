@@ -54,7 +54,13 @@ func TestWorkflowLocalCloneOrigins(t *testing.T) {
 	repo, _ := reviewTestRepo(t)
 	root := reviewTestGit(t, repo, "rev-list", "--max-parents=0", "HEAD")
 	plans := t.TempDir()
-	for _, origin := range []string{repo, workflowFileURL(repo)} {
+	origins := []string{workflowFileURL(repo)}
+	// Drive-letter paths can be interpreted as SCP remotes. Keep the original
+	// POSIX path case and exercise unambiguous file URLs everywhere.
+	if filepath.VolumeName(repo) == "" {
+		origins = append(origins, repo)
+	}
+	for _, origin := range origins {
 		clone := filepath.Join(t.TempDir(), "clone")
 		reviewTestGit(t, repo, "clone", "-q", "--no-checkout", origin, clone)
 		got := resolveWorkflow(t, plans, clone, "--issue", "#5")
