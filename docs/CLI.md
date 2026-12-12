@@ -347,6 +347,12 @@ is reachable from the current branch), `--handoff FILE`, `--reviewer-cmd CMD`
 `--surface-cwd DIR`), `--execute`, `--cleanup-worktree PATH`, `--cleanup-all`.
 No positional arguments are accepted.
 
+The reviewer runs as a separate session, at its harness's default model and
+effort. `--reviewer-cmd` is launched as given with the prompt appended, so it
+can carry the caller's settings: `--reviewer-cmd "claude --effort xhigh"` or
+`--reviewer-cmd "codex -c model_reasoning_effort=high"`. An existing
+`--target-surface` keeps its own settings.
+
 Dry run is the default: it resolves the full SHA and branch context and prints
 `{"mode":"dry-run", ...plan}` without creating anything. `--execute` creates
 the pinned review worktree, registers it, verifies it, and runs `cmux`,

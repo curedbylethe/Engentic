@@ -193,6 +193,8 @@ func TestBuildReviewerLaunchCommand(t *testing.T) {
 		{`opencode --prompt 'old'`, "new msg", "opencode --prompt 'old' 'new msg'"},
 		{"/usr/bin/opencode", "hi there", "/usr/bin/opencode --prompt 'hi there'"},
 		{"my-agent --flag", "hi there", "my-agent --flag 'hi there'"},
+		{"claude --effort xhigh", "hi there", "claude --effort xhigh 'hi there'"},
+		{"codex -c model_reasoning_effort=high", "hi there", "codex -c model_reasoning_effort=high 'hi there'"},
 		{"agent", "it's quoted", "agent 'it'\\''s quoted'"},
 		{"agent", "simple", "agent simple"},
 	} {

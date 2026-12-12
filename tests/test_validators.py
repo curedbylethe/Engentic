@@ -1607,6 +1607,11 @@ class TestSubagentLaneContract(unittest.TestCase):
         ):
             self.assertIn(expected, workflow)
 
+    def test_review_dispatch_carries_caller_effort(self) -> None:
+        text = self._normalized("skills/implement-from-plan/SKILL.md")
+        self.assertIn("put the caller's model and effort in `--reviewer-cmd`", text)
+        self.assertIn("An existing `--target-surface` or another vendor's harness keeps its own settings.", text)
+
     def test_reduced_lane_skills_point_at_contract(self) -> None:
         for skill in ("plan-from-issue", "file-issue", "implement-from-plan"):
             text = self._normalized(f"skills/{skill}/SKILL.md")
