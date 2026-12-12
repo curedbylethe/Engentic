@@ -224,7 +224,8 @@ End with one line: the user can now run `/plan-from-issue #N` to plan it.
 A short bug report: do the steps directly.
 
 A large input — a multi-paragraph complaint, a thread, a document reference —
-spawn read-only reconnaissance subagents to read the codebase in parallel while
+spawn read-only reconnaissance subagents, each a `reduced` lane
+(`WORKFLOW.md` section 8), to read the codebase in parallel while
 you draft the skeleton, using the briefs in `plan-from-issue` Step 3 (domain,
 integration, UI, tests, conventions). Without subagent support, read the same
 areas yourself in that order.

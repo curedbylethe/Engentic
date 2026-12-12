@@ -83,7 +83,7 @@ For an explicit `/engineer` handoff from an escalated `FASTLANE/` note marked `R
 
 Run one reconnaissance path per unknown; read small or already-known areas directly, without a subagent. Spawn subagents concurrently only for two or more genuinely independent unknown areas. A single-area plan needs one report or your own read, not a second report that covers nothing new. While reconnaissance runs, you may draft the plan's `README.md` index and the `GAPS.md` skeleton from the issue alone. Draft each stage file as soon as the reconnaissance covering it has landed, so the stage reflects the tree rather than the issue's assumptions.
 
-Each subagent is read-only. Each reports with file paths and line numbers and distinguishes **verified** (read in the tree) from **inferred**. Optional roles, adjusted to the project:
+Each subagent is read-only and runs as a `reduced` lane (`WORKFLOW.md` section 8). Each reports with file paths and line numbers and distinguishes **verified** (read in the tree) from **inferred**. Optional roles, adjusted to the project:
 
 - **Domain** — the types and invariants this issue touches.
 - **Integration** — any wire-level or external-system behaviour involved.

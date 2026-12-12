@@ -1575,6 +1575,41 @@ class TestEngineerContract(unittest.TestCase):
         )
 
 
+class TestSubagentLaneContract(unittest.TestCase):
+    def _normalized(self, rel: str) -> str:
+        return " ".join((REPO / rel).read_text(encoding="utf-8").split())
+
+    def test_workflow_caps_subagent_model_and_effort(self) -> None:
+        workflow = self._normalized("contracts/WORKFLOW.md")
+        for expected in (
+            "**Subagent model and effort.**",
+            "A subagent never runs on a higher model tier or at a higher effort than its parent.",
+            "| `plan-from-issue` and `file-issue` reconnaissance | `reduced` |",
+            "| `implement-from-plan` writer whose stage is low on all five signals | `reduced` |",
+            "fixers and every other writer; `review-plan` lanes, `engineer` review, `research-feature` streams | `inherit` |",
+            "An `inherit` lane passes no model and no effort.",
+            "The same model at its lowest supported effort.",
+            "or that model's lowest effort when the parent's effort is unknown.",
+            "Claude `haiku` < `sonnet` < `opus` < `fable`",
+            "OpenAI `luna` < `terra` < `sol` < `astra`",
+            "an unknown parent model allows only the first move.",
+            "Set effort whenever the model changes",
+            "`reasoning_effort`",
+            "`list_agent_models`",
+            "`[effort=...]`",
+            "Other harnesses inherit.",
+            "Never edit agent definitions or global configuration to lower a lane.",
+            "`$CLAUDE_EFFORT`",
+        ):
+            self.assertIn(expected, workflow)
+
+    def test_reduced_lane_skills_point_at_contract(self) -> None:
+        for skill in ("plan-from-issue", "file-issue", "implement-from-plan"):
+            text = self._normalized(f"skills/{skill}/SKILL.md")
+            self.assertIn("`reduced` lane", text, skill)
+            self.assertIn("(`WORKFLOW.md` section 8)", text, skill)
+
+
 class TestQuickTaskContract(unittest.TestCase):
     def test_forge_issue_checks_open_pull_requests(self) -> None:
         quick_task = " ".join(
