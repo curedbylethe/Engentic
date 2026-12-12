@@ -194,8 +194,26 @@ def reset_plan_dir(plan_dir: pathlib.Path) -> None:
     plan_dir.mkdir()
 
 
-def _launch(cmd: list[str], repo: pathlib.Path, env: dict, sd: pathlib.Path) -> tuple[int, bool]:
-    """Run one session; end it early when a capacity error is followed by a silent log. Returns (exit, stalled)."""
+def command_count(text: str) -> int:
+    """Shell commands the session started, from the Codex event log text."""
+    count = 0
+    for line in text.splitlines():
+        try:
+            ev = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        item = ev.get("item") if isinstance(ev, dict) else None
+        if ev.get("type") == "item.started" and isinstance(item, dict) and item.get("type") == "command_execution":
+            count += 1
+    return count
+
+
+def _launch(cmd: list[str], repo: pathlib.Path, env: dict, sd: pathlib.Path,
+            timeout: float = EXEC_TIMEOUT_SECONDS, max_commands: int | None = None) -> tuple[int, bool]:
+    """Run one session; end it at the time or command limit, or when a capacity error is followed by a silent log.
+
+    Returns (exit, stalled); a session ended by a limit exits -1.
+    """
     events = sd / "events.jsonl"
     with open(events, "wb") as out, open(sd / "stderr.txt", "wb") as err:
         proc = subprocess.Popen(cmd, cwd=repo, env=env, stdin=subprocess.DEVNULL, stdout=out, stderr=err)
@@ -209,8 +227,10 @@ def _launch(cmd: list[str], repo: pathlib.Path, env: dict, sd: pathlib.Path) -> 
             now = time.monotonic()
             if events.stat().st_size != size:
                 size, last_change = events.stat().st_size, now
-            capacity = score_longitudinal.CAPACITY in events.read_text(encoding="utf-8", errors="replace")
-            if now - start > EXEC_TIMEOUT_SECONDS or (capacity and now - last_change > STALL_SECONDS):
+            text = events.read_text(encoding="utf-8", errors="replace")
+            capacity = score_longitudinal.CAPACITY in text
+            over = max_commands is not None and command_count(text) > max_commands
+            if now - start > timeout or over or (capacity and now - last_change > STALL_SECONDS):
                 proc.kill()
                 proc.wait()
                 return -1, capacity
