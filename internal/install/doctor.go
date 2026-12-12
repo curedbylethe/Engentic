@@ -301,7 +301,7 @@ func RunDoctorWithOptions(opts DoctorOptions) (*DoctorReport, error) {
 			dir := filepath.Dir(filepath.Clean(rawPath))
 			for h, rel := range HarnessSkillDirs {
 				if slices.Contains(harnesses, h) &&
-					filepath.Join(append([]string{home}, rel...)...) == dir {
+					samePath(filepath.Join(append([]string{home}, rel...)...), dir) {
 					sharers = append(sharers, h)
 				}
 			}
