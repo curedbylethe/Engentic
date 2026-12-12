@@ -71,38 +71,9 @@ jobs:
         with:
           python-version: '3.12'
 
-      - name: Vet and test Go
+      - name: Verify Go, Python, fixtures and installer lifecycle
         if: needs.changes.outputs.docs != 'true'
-        run: |
-          go vet ./...
-          go test -race -count=1 ./...
-
-      - name: Build CLI and run black-box conformance suite
-        if: needs.changes.outputs.docs != 'true'
-        run: |
-          go build -o "$RUNNER_TEMP/engentic" ./cmd/engentic
-          sqlite3 -json :memory: 'SELECT 1' >/dev/null
-          ENGENTIC_BIN="$RUNNER_TEMP/engentic" python3 scripts/run-tests.py
-
-      - name: Validate skill frontmatter
-        if: needs.changes.outputs.docs != 'true'
-        run: |
-          "$RUNNER_TEMP/engentic" validate check-skills skills/
-
-      - name: Verify deterministic evaluation fixtures
-        if: needs.changes.outputs.docs != 'true'
-        run: python3 evals/runner.py --all --verify-fixtures
-
-      - name: Smoke-test binary and developer install wrapper in isolated HOME
-        if: needs.changes.outputs.docs != 'true'
-        run: |
-          sh scripts/verify-release-binary.sh "$RUNNER_TEMP/engentic" "$(cat VERSION)"
-          TMP_HOME="$(mktemp -d)"
-          trap 'rm -rf "$TMP_HOME"' EXIT
-          ./install.sh --dry-run --home "$TMP_HOME"
-          ENGENTIC_BIN="$RUNNER_TEMP/engentic" ./install.sh --apply --home "$TMP_HOME"
-          ENGENTIC_BIN="$RUNNER_TEMP/engentic" ./install.sh --doctor --home "$TMP_HOME"
-          ENGENTIC_BIN="$RUNNER_TEMP/engentic" ./install.sh --uninstall --home "$TMP_HOME"
+        run: sh scripts/verify.sh --ci
 
       - name: Cross-build the Go CLI
         if: needs.changes.outputs.docs != 'true' && matrix.os == 'ubuntu-latest'

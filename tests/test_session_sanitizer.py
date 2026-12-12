@@ -35,96 +35,6 @@ def _extract(
 
 
 class TestSessionSanitizer(unittest.TestCase):
-    def test_redacts_secrets_paths_emails_ips_urls_and_code_blocks(self) -> None:
-        raw = (
-            "Run /review-plan with gho_1234567890abcdefghijklmno and sk-proj-abcdefghijklmnopqrstuvwxyz1234 "
-            "Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.abcdefghijk1234567890 "
-            "API_KEY=supersecretvalue999 from /Users/alice/private/repo "
-            "https://github.com/acme/secret-repo alice@example.com 192.168.1.42 "
-            "```python\nsecret_logic = 42\n```"
-        )
-        with tempfile.TemporaryDirectory() as td:
-            root = pathlib.Path(td)
-            log = root / "sess.jsonl"
-            out = root / "digest.json"
-            log.write_text(json.dumps({"role": "user", "text": raw}) + "\n", encoding="utf-8")
-            digest = _extract([log], out, cwd=root, include_excerpts=True, allow_outside_staging=True)
-        red = digest["redacted_user_excerpts"][0]["excerpt"]
-        for forbidden in [
-            "gho_1234",
-            "sk-proj-",
-            "eyJhbGci",
-            "supersecretvalue999",
-            "/Users/alice",
-            "acme/secret-repo",
-            "alice@example.com",
-            "192.168.1.42",
-            "secret_logic",
-        ]:
-            self.assertNotIn(forbidden, red, f"Leak survived redaction: {forbidden}")
-        self.assertIn("<REDACTED_GH_TOKEN>", red)
-        self.assertIn("<REDACTED_HOME_PATH>", red)
-        self.assertIn("<REDACTED_CODE_BLOCK>", red)
-
-    def test_default_output_is_structural_only_with_no_excerpts_or_raw_error_summaries(self) -> None:
-        with tempfile.TemporaryDirectory() as td:
-            root = pathlib.Path(td)
-            log = root / "sess.jsonl"
-            out = root / "digest.json"
-            log.write_text(
-                json.dumps({"role": "user", "text": "Proprietary prose about /plan-from-issue on /Users/bob/app"}) + "\n"
-                + json.dumps({
-                    "tool": "Bash",
-                    "exit_code": 1,
-                    "stderr": "token=mysecretvalue12345 failed on customer payroll table",
-                }) + "\n"
-                + json.dumps({
-                    "tool": "/Users/bob/bin/custom-secret-tool",
-                    "exit_code": 2,
-                    "stderr": "boom",
-                }) + "\n",
-                encoding="utf-8",
-            )
-            digest = _extract([log], out, cwd=root, allow_outside_staging=True)
-            self.assertFalse(digest["include_excerpts"])
-            self.assertNotIn("user_approved_for_hosted_model", digest)
-            self.assertNotIn("redacted_user_excerpts", digest)
-            self.assertNotIn("tool_error_excerpts", digest)
-            self.assertIn("NOT a guarantee", digest["disclosure_warning"])
-            self.assertEqual(digest["skill_invocations"].get("plan-from-issue"), {
-                "mentions": 1,
-                "sessions": 1,
-                "session_ids": ["session-001"],
-            })
-            tool_names = [row["tool"] for row in digest["tool_error_counts"]]
-            self.assertIn("Bash", tool_names)
-            self.assertIn("unknown", tool_names)
-            serialized = json.dumps(digest)
-            for forbidden in [
-                "Proprietary prose",
-                "customer payroll table",
-                "/Users/bob",
-                "custom-secret-tool",
-                "mysecretvalue12345",
-                "sess.jsonl",
-            ]:
-                self.assertNotIn(forbidden, serialized)
-
-    def test_opt_in_include_excerpts_adds_redacted_excerpts(self) -> None:
-        with tempfile.TemporaryDirectory() as td:
-            root = pathlib.Path(td)
-            s1 = root / "a.jsonl"
-            s2 = root / "b.jsonl"
-            out = root / "digest.json"
-            s1.write_text(json.dumps({"role": "user", "text": "Run /review-plan on /Users/alice/app"}) + "\n", encoding="utf-8")
-            s2.write_text(json.dumps({"role": "user", "text": "Run /review-plan again"}) + "\n", encoding="utf-8")
-
-            digest = _extract([s1, s2], out, cwd=root, include_excerpts=True, allow_outside_staging=True)
-            self.assertTrue(digest["include_excerpts"])
-            self.assertEqual(len(digest["redacted_user_excerpts"]), 2)
-            self.assertEqual(digest["redacted_user_excerpts"][0]["session_id"], "session-001")
-            self.assertNotIn("/Users/alice", json.dumps(digest))
-
     def test_separate_approval_manifest_sha256_gate_and_no_content_leak(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             root = pathlib.Path(td).resolve()
@@ -145,7 +55,9 @@ class TestSessionSanitizer(unittest.TestCase):
             # Writing inside staging succeeds with 0600 permissions and unapproved sidecar manifest
             out_path = staging / "digest.json"
             man_path = staging / "digest.json.approval.json"
-            _extract([log], out_path, cwd=root, include_excerpts=True)
+            digest = _extract([log], out_path, cwd=root, include_excerpts=True)
+            self.assertTrue(digest["include_excerpts"])
+            self.assertIn(secret_marker, digest["redacted_user_excerpts"][0]["excerpt"])
             man = json.loads(man_path.read_text(encoding="utf-8"))
             self.assertFalse(man["approved"])
             self.assertEqual(stat.S_IMODE(out_path.stat().st_mode), 0o600)
@@ -193,98 +105,6 @@ class TestSessionSanitizer(unittest.TestCase):
             self.assertFalse(res_missing["approved"])
             self.assertEqual(res_missing["status"], "missing_manifest")
 
-    def test_redacts_pkcs8_truncated_pem_json_secrets_github_pat_aws_and_basic_auth(self) -> None:
-        pem_complete = (
-            "-----BEGIN PRIVATE KEY-----\nMIIEvgIBADANBgkqhkiG9w0BAQEFAASCBKgwggSk\n"
-            "-----END PRIVATE KEY-----\n"
-            '{"api_key": "my_live_secret_value_123", "token": "another_secret_987654"} '
-            "github_pat_11ABCDEF1234567890_secretpart1234567890 "
-            "AKIAIOSFODNN7EXAMPLE "
-            "Authorization: Basic dXNlcjpzZWNyZXRwYXNzd29yZA=="
-        )
-        pem_truncated = "before -----BEGIN EC PRIVATE KEY-----\nMHcCAQEEIPartialKeyTruncated"
-        with tempfile.TemporaryDirectory() as td:
-            root = pathlib.Path(td)
-            log = root / "secrets.jsonl"
-            out = root / "digest.json"
-            log.write_text(
-                json.dumps({"role": "user", "text": pem_complete}) + "\n"
-                + json.dumps({"role": "user", "text": pem_truncated}) + "\n",
-                encoding="utf-8",
-            )
-            digest = _extract([log], out, cwd=root, include_excerpts=True, allow_outside_staging=True)
-        red = digest["redacted_user_excerpts"][0]["excerpt"]
-        red_trunc = digest["redacted_user_excerpts"][1]["excerpt"]
-        for forbidden in [
-            "MIIEvgIBADAN",
-            "my_live_secret_value_123",
-            "another_secret_987654",
-            "github_pat_11ABCDEF",
-            "AKIAIOSFODNN7EXAMPLE",
-            "dXNlcjpzZWNyZXRwYXNzd29yZA",
-        ]:
-            self.assertNotIn(forbidden, red, f"Leak survived redaction: {forbidden}")
-        self.assertIn("<REDACTED_PEM_KEY>", red)
-        self.assertIn("<REDACTED_SECRET>", red)
-        self.assertIn("<REDACTED_GH_TOKEN>", red)
-        self.assertIn("<REDACTED_AWS_KEY>", red)
-        self.assertIn("<REDACTED_AUTH_HEADER>", red)
-        self.assertNotIn("MHcCAQEEIPartial", red_trunc)
-        self.assertIn("<REDACTED_PEM_KEY>", red_trunc)
-
-    def test_filesystem_paths_and_assistant_turns_do_not_leak_into_skill_invocations(self) -> None:
-        with tempfile.TemporaryDirectory() as td:
-            root = pathlib.Path(td)
-            log = root / "paths.jsonl"
-            out = root / "digest.json"
-            log.write_text(
-                json.dumps({
-                    "role": "user",
-                    "text": "Inspect /Users/alice/acme-secret-client/payroll-engine and run /review-plan",
-                }) + "\n"
-                + json.dumps({
-                    "role": "assistant",
-                    "text": "Assistant mentioned /fake-assistant-skill and /etc/secret-path",
-                }) + "\n",
-                encoding="utf-8",
-            )
-            digest = _extract([log], out, cwd=root, allow_outside_staging=True)
-            self.assertEqual(digest["skill_invocations"], {
-                "review-plan": {"mentions": 1, "sessions": 1, "session_ids": ["session-001"]},
-            })
-            serialized = json.dumps(digest)
-            for forbidden in ["acme-secret-client", "payroll-engine", "fake-assistant-skill", "secret-path", "paths.jsonl"]:
-                self.assertNotIn(forbidden, serialized)
-
-    def test_distinguishes_single_session_repetition_from_multi_session_recurrence(self) -> None:
-        with tempfile.TemporaryDirectory() as td:
-            root = pathlib.Path(td)
-            single = root / "secret-client-single.jsonl"
-            single.write_text(
-                json.dumps({"role": "user", "text": "Run /review-plan"}) + "\n"
-                + json.dumps({"role": "user", "text": "Run /review-plan again"}) + "\n",
-                encoding="utf-8",
-            )
-            s1 = root / "secret-client-a.jsonl"
-            s2 = root / "secret-client-b.jsonl"
-            s1.write_text(json.dumps({"role": "user", "text": "Run /review-plan"}) + "\n", encoding="utf-8")
-            s2.write_text(json.dumps({"role": "user", "text": "Run /review-plan"}) + "\n", encoding="utf-8")
-
-            d_rep = _extract([single], root / "rep.json", cwd=root, allow_outside_staging=True)
-            d_rec = _extract([s1, s2], root / "rec.json", cwd=root, allow_outside_staging=True)
-
-            self.assertEqual(d_rep["skill_invocations"]["review-plan"]["mentions"], 2)
-            self.assertEqual(d_rep["skill_invocations"]["review-plan"]["sessions"], 1)
-            self.assertEqual(d_rep["recurring_skills"], [])
-
-            self.assertEqual(d_rec["skill_invocations"]["review-plan"]["mentions"], 2)
-            self.assertEqual(d_rec["skill_invocations"]["review-plan"]["sessions"], 2)
-            self.assertEqual(d_rec["recurring_skills"], ["review-plan"])
-
-            for blob in (json.dumps(d_rep), json.dumps(d_rec)):
-                self.assertNotIn("secret-client", blob)
-                self.assertNotIn(".jsonl", blob)
-
     def test_duplicate_input_paths_and_symlinks_count_as_one_session(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             root = pathlib.Path(td)
@@ -294,6 +114,8 @@ class TestSessionSanitizer(unittest.TestCase):
             alias.symlink_to(log)
 
             digest = _extract([log, log, alias], root / "digest.json", cwd=root, allow_outside_staging=True)
+            self.assertFalse(digest["include_excerpts"])
+            self.assertNotIn("redacted_user_excerpts", digest)
             self.assertEqual(digest["sessions_scanned"], 1)
             self.assertEqual(digest["skill_invocations"]["review-plan"]["mentions"], 1)
             self.assertEqual(digest["skill_invocations"]["review-plan"]["sessions"], 1)

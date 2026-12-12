@@ -17,6 +17,7 @@ class TestCliRunner(unittest.TestCase):
     def test_default_resolves_go_binary(self):
         result = run_cli("--version")
         self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stderr, "")
         self.assertEqual(result.stdout.strip(), (REPO / "VERSION").read_text(encoding="utf-8").strip())
 
     def test_installer_modes_forward_to_public_subcommands(self):
@@ -129,92 +130,6 @@ class TestGoldenFixtures(unittest.TestCase):
             proposal["proposal_digest"] = "0" * 64
             with self.assertRaises(AssertionError):
                 assert_result(self, expected, {**actual, "stdout": json.dumps(proposal)})
-
-    def test_installer_migration_rollback_review_token_and_newer_manifest(self):
-        with tempfile.TemporaryDirectory() as temp:
-            root = pathlib.Path(temp)
-            home = root / "home"
-            rule = home / ".claude" / "CLAUDE.md"
-            rule.parent.mkdir(parents=True)
-            original_rule = b"# Personal rules\r\n\r\nKeep me.\r\n"
-            rule.write_bytes(original_rule)
-            os.chmod(rule, 0o640)
-
-            codex_skill = home / ".agents" / "skills" / "quick-task"
-            codex_skill.mkdir(parents=True)
-            skill_file = codex_skill / "SKILL.md"
-            skill_file.write_text("custom codex skill\n", encoding="utf-8")
-            os.chmod(skill_file, 0o640)
-            os.chmod(codex_skill, 0o750)
-            (codex_skill / "rel-link").symlink_to("../../outside")
-
-            claude_skills = home / ".claude" / "skills"
-            claude_skills.mkdir(parents=True)
-            rel_target = os.path.relpath(codex_skill, claude_skills)
-            claude_skill = claude_skills / "quick-task"
-            claude_skill.symlink_to(rel_target)
-
-            opencode_skills = home / ".config" / "opencode" / "skills"
-            opencode_skills.mkdir(parents=True)
-            abs_dir = root / "foreign-opencode-skill"
-            abs_dir.mkdir()
-            (abs_dir / "SKILL.md").write_text("abs foreign\n", encoding="utf-8")
-            opencode_skill = opencode_skills / "quick-task"
-            opencode_skill.symlink_to(abs_dir)
-
-            def invoke(*args, code=0):
-                result = run_cli(*args)
-                self.assertEqual(result.returncode, code, result.stderr)
-                return json.loads(result.stdout) if result.stdout else None
-
-            preview = invoke("install", "--home", str(home), "--migrate", "--dry-run")
-            applied = invoke(
-                "install", "--home", str(home), "--migrate", "--apply",
-                "--review-token", preview["review_token"],
-            )
-            self.assertEqual(applied["migrated_skills"], 3)
-            self.assertTrue(codex_skill.is_symlink())
-            self.assertTrue(claude_skill.is_symlink())
-            self.assertTrue(opencode_skill.is_symlink())
-
-            rb = invoke("rollback", applied["timestamp"], "--home", str(home))
-            self.assertGreater(rb["restored_files"], 0)
-            self.assertEqual(rb["restored_directories"], 1)
-            self.assertEqual(rule.read_bytes(), original_rule)
-            self.assertEqual(rule.stat().st_mode & 0o777, 0o640)
-            self.assertTrue(codex_skill.is_dir() and not codex_skill.is_symlink())
-            self.assertEqual(codex_skill.stat().st_mode & 0o777, 0o750)
-            self.assertEqual(skill_file.read_text(encoding="utf-8"), "custom codex skill\n")
-            self.assertEqual(skill_file.stat().st_mode & 0o777, 0o640)
-            self.assertEqual(os.readlink(codex_skill / "rel-link"), "../../outside")
-            self.assertEqual(os.readlink(claude_skill), rel_target)
-            self.assertEqual(os.readlink(opencode_skill), str(abs_dir))
-
-            preview2 = invoke("install", "--home", str(home), "--migrate", "--dry-run")
-            applied2 = invoke(
-                "install", "--home", str(home), "--migrate", "--apply",
-                "--review-token", preview2["review_token"],
-            )
-            self.assertEqual(applied2["migrated_skills"], 3)
-            own_path = home / ".agents" / "engentic-ownership.json"
-            own = json.loads(own_path.read_text(encoding="utf-8"))
-            self.assertEqual(own["version"], 2)
-
-            # Read-only commands work on v3 manifest while Go mutations refuse v3.
-            own["version"] = 3
-            own_path.write_text(json.dumps(own), encoding="utf-8")
-            dry = invoke("install", "--dry-run", "--home", str(home))
-            self.assertEqual(dry["mode"], "dry-run")
-            doc = invoke("doctor", "--home", str(home))
-            self.assertEqual(doc["status"], "ok")
-            for cmd in (
-                ("install", "--apply", "--home", str(home)),
-                ("uninstall", "--home", str(home)),
-                ("rollback", applied2["timestamp"], "--home", str(home), "--force"),
-            ):
-                refused = run_cli(*cmd)
-                self.assertEqual(refused.returncode, 1, refused.stdout)
-                self.assertIn("version 3", refused.stderr)
 
     def test_go_migrates_python_v1_install_and_rolls_back(self):
         with tempfile.TemporaryDirectory() as temp:

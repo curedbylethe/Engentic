@@ -52,30 +52,31 @@ CLI commands `check-plan`, `lint-upstream`, `resolve-plan`, and
   unresolved shared assets. They check that duplicate skills and broken
   foreign links produce warnings. They verify uninstall preflight and rollback
   refusals for corrupt backups and changed or missing managed targets.
-  [Installer tests](../tests/test_installer.py)
-- Launcher tests cover a missing CLI script, an unreadable `VERSION`, and a
-  stale launcher link after the checkout moves. Relinking restores access.
-  [CLI tests](../tests/test_cli.py)
+  [Installer lifecycle](../cmd/engentic/installer_lifecycle_test.go) and [migration tests](../cmd/engentic/installer_migration_test.go)
+- [Go CLI tests](../cmd/engentic/cli_semantics_test.go) cover help, invalid commands
+  and proposal handling. [Process tests](../tests/test_cli_lifecycle.py) exercise
+  streams, command status, version reporting and the installer wrapper.
+
 - Initializer tests cover invalid UTF-8 proposals, evidence that exceeds the
   size cap at apply time, and a proposal reused after the checkout moves with
   the same evidence and remote. Each refusal leaves the overlay absent.
-  [Initializer tests](../tests/test_init_project.py)
+  [Initializer tests](../cmd/engentic/init_project_test.go) and [CLI integration](../tests/test_init_project.py)
 - The isolated Codex install, upgrade, doctor, uninstall, and rollback test
   checks user rule paragraphs, an unrelated configuration file, a user skill,
   and a broken foreign symlink. It checks bytes or link text and modes at each
   step. The upgrade uses a simulated v0.1.0-style rules block with current
-  ownership metadata. [Preservation tests](../tests/test_preservation.py)
+  ownership metadata. [Preservation tests](../cmd/engentic/preservation_test.go)
 - The in-place upgrade regression exercises two revisions in one checkout.
   It verifies that linked contents change at checkout time, and that restoring
   the old installation after apply requires both installer rollback and a switch
-  to the original revision. [Installer tests](../tests/test_installer.py)
+  to the original revision. [Installer lifecycle](../cmd/engentic/installer_lifecycle_test.go) and [migration tests](../cmd/engentic/installer_migration_test.go)
 - An independent implementation review reproduced incorrect preview hashes
   for CRLF rules files and lost blank lines on uninstall. The fix hashes
   original bytes, preserves existing line endings on apply, and preserves
   user text and blank lines on both sides of a middle block on uninstall.
   Tests cover installer and sync previews, apply and idempotence, middle and
   trailing block removal, and exact-byte rollback.
-  [CRLF regression tests](../tests/test_preservation.py)
+  [CRLF regression tests](../cmd/engentic/preservation_test.go)
 
 The preservation checks exercise LF and CRLF fixtures. For a block at end of
 file, uninstall reduces the trailing separator after user text to one final
@@ -148,7 +149,7 @@ finds the repository's verification documentation through initializer discovery,
 and uses its gate to prepare, apply, and check an overlay. This exercises the
 documented workflow with a scripted driver. Independent discovery by a live
 agent, live forge workflows, and conflicting instructions remain unverified.
-[Initializer tests](../tests/test_init_project.py)
+[Initializer tests](../cmd/engentic/init_project_test.go) and [CLI integration](../tests/test_init_project.py)
 [Live smoke commands, results, and limitations](../evals/baselines/onboarding-live-v0.2.0.md)
 
 The protocol's matched native-agent versus v0.2.0 live comparison is outstanding.

@@ -1,4 +1,4 @@
-"""CLI lifecycle conformance: apply/reinstall/upgrade/collision/doctor/uninstall/rollback.
+"""CLI lifecycle conformance: apply/collision/doctor/uninstall/rollback.
 
 Every scenario runs in a temporary HOME. No test touches the real $HOME.
 """
@@ -11,7 +11,6 @@ import unittest
 from cli_test_support import REPO, run_cli as _run, run_installer
 
 START = "<!-- engentic:managed-rules:start -->"
-END = "<!-- engentic:managed-rules:end -->"
 VERSION = (REPO / "VERSION").read_text(encoding="utf-8").strip()
 
 
@@ -79,55 +78,6 @@ class TestCliLifecycle(unittest.TestCase):
             self.assertTrue(wrapped_data["timestamp"])
             self.assertTrue((home2 / ".claude" / "CLAUDE.md").is_file())
             self.assertEqual(p.stderr, "")
-
-    def test_reinstall_is_idempotent(self) -> None:
-        with tempfile.TemporaryDirectory() as td:
-            home = pathlib.Path(td) / "home"
-            first = _apply(home)
-            self.assertGreater(first["applied_files"], 0)
-            links_before = sorted(
-                str(p) for p in home.rglob("*") if p.is_symlink() and "backups" not in p.parts
-            )
-            second = _apply(home)
-            self.assertEqual(second["applied_files"], 0, second)
-            self.assertEqual(second["created_symlinks"], 0, second)
-            self.assertIsNone(second["timestamp"], second)
-            links_after = sorted(
-                str(p) for p in home.rglob("*") if p.is_symlink() and "backups" not in p.parts
-            )
-            self.assertEqual(links_after, links_before)
-            doc = _run("doctor", "--home", str(home))
-            self.assertEqual(doc.returncode, 0, doc.stdout)
-            self.assertEqual(json.loads(doc.stdout)["status"], "ok")
-
-    def test_upgrade_refreshes_managed_block_and_takes_backup(self) -> None:
-        with tempfile.TemporaryDirectory() as td:
-            home = pathlib.Path(td) / "home"
-            first = _apply(home)
-            ts1 = first["timestamp"]
-            rule = home / ".claude" / "CLAUDE.md"
-            original = rule.read_text(encoding="utf-8")
-            start = original.index(START)
-            end = original.index(END) + len(END)
-            rule.write_text(original[:start] + START + "\n# stale managed content\n" + END + original[end:], encoding="utf-8")
-
-            second = _apply(home)
-            ts2 = second["timestamp"]
-            self.assertTrue(ts2)
-            self.assertNotEqual(ts2, ts1)
-            refreshed = rule.read_text(encoding="utf-8")
-            self.assertNotIn("# stale managed content", refreshed)
-            self.assertEqual(refreshed.count(START), 1)
-            self.assertEqual(refreshed.count(END), 1)
-
-            backup_dir = home / ".agents" / "backups" / ts2
-            self.assertTrue(backup_dir.is_dir())
-            manifest = json.loads((backup_dir / "manifest.json").read_text(encoding="utf-8"))
-            self.assertEqual(manifest["operation"], "install")
-            records = [r for r in manifest["files"] if r["target"] == str(rule)]
-            self.assertEqual(len(records), 1, manifest)
-            self.assertTrue(pathlib.Path(records[0]["backup_file"]).is_file())
-            self.assertTrue((backup_dir / "files").is_dir())
 
     def test_collision_refuses_apply_and_link_bin_without_backup(self) -> None:
         with tempfile.TemporaryDirectory() as td:

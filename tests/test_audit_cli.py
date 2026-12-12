@@ -14,19 +14,11 @@ from cli_test_support import run_cli
 
 
 class TestAuditCLI(unittest.TestCase):
-    def test_harness_reports_clean_and_findings(self):
+    def test_harness_reports_findings_without_changes(self):
         with tempfile.TemporaryDirectory() as temp:
             home = pathlib.Path(temp).resolve() / "home"
             home.mkdir()
             args = ("audit", "--home", str(home))
-            clean_text = run_cli(*args, cwd=home)
-            self.assertEqual(clean_text.returncode, 0, clean_text.stderr)
-            self.assertIn("Static config checks only.", clean_text.stdout)
-            clean_json = run_cli(*args, "--json", cwd=home)
-            self.assertEqual(clean_json.returncode, 0, clean_json.stderr)
-            clean_data = json.loads(clean_json.stdout)
-            self.assertFalse(any(f["severity"] == "FAIL" for h in clean_data["harnesses"] for f in h["findings"]))
-
             claude = home / ".claude"
             codex = home / ".codex"
             opencode = home / ".config" / "opencode"

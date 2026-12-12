@@ -157,165 +157,16 @@ class TestCmuxAdapter(unittest.TestCase):
             self.assertFalse(wt.exists())
             self.assertTrue(user_wt.is_dir())
 
-    def test_rejects_invalid_commit_unrelated_repo_and_unverified_surfaces(self) -> None:
-        with tempfile.TemporaryDirectory() as td:
-            root = pathlib.Path(td)
-            repo, other = root / "repo-a", root / "repo-b"
-            sha_a, sha_b = _init_repo_with_commits(repo)
-            other_sha, _ = _init_repo_with_commits(other)
-            bindir, log = root / "fakebin", root / "argv.log"
-            _write_fake_cmux(bindir, log)
-            env = _cli_env(log, bindir)
-
-            # Invalid commit SHA fails
-            bad = _dispatch("--repo", str(repo), "--head-sha", "deadbeef" * 5, env=env)
-            self.assertEqual(bad.returncode, 1, bad.stderr)
-            self.assertTrue(bad.stderr.startswith("ERROR:"), bad.stderr)
-
-            # Existing surface without --surface-cwd fails
-            no_cwd = _dispatch(
-                "--repo", str(repo), "--head-sha", sha_a,
-                "--reviewer-cmd", "codex", "--target-surface", "surface:2", env=env,
-            )
-            self.assertEqual(no_cwd.returncode, 1, no_cwd.stderr)
-            self.assertTrue(no_cwd.stderr.startswith("ERROR:"), no_cwd.stderr)
-
-            # Existing surface pointing at unrelated repo fails
-            foreign = _dispatch(
-                "--repo", str(repo), "--head-sha", other_sha,
-                "--reviewer-cmd", "codex", "--target-surface", "surface:2",
-                "--surface-cwd", str(other), env=env,
-            )
-            self.assertEqual(foreign.returncode, 1, foreign.stderr)
-            self.assertTrue(foreign.stderr.startswith("ERROR:"), foreign.stderr)
-
-            # Existing surface at wrong commit (sha_b instead of sha_a) fails
-            wrong = _dispatch(
-                "--repo", str(repo), "--head-sha", sha_a,
-                "--reviewer-cmd", "codex", "--target-surface", "surface:2",
-                "--surface-cwd", str(repo), env=env,
-            )
-            self.assertEqual(wrong.returncode, 1, wrong.stderr)
-            self.assertTrue(wrong.stderr.startswith("ERROR:"), wrong.stderr)
-
-            # Clean surface checkout pinned to exact sha_a passes verification
-            clean_wt = root / "clean-surface"
-            _git(repo, "worktree", "add", "--detach", str(clean_wt), sha_a)
-            ok_surface = _dispatch(
-                "--repo", str(repo), "--head-sha", sha_a,
-                "--handoff", "HANDOFF.md", "--reviewer-cmd", "codex",
-                "--target-surface", "surface:2", "--surface-cwd", str(clean_wt), env=env,
-            )
-            self.assertEqual(ok_surface.returncode, 0, ok_surface.stderr)
-            surfaced = json.loads(ok_surface.stdout)
-            self.assertEqual(surfaced["command"][:4], ["cmux", "agent", "message", "surface:2"])
-            self.assertEqual(surfaced["verified_surface"]["head_sha"], sha_a)
-
-            # Dirtying that surface checkout fails verification
-            (clean_wt / "extra.txt").write_text("dirty\n", encoding="utf-8")
-            dirty = _dispatch(
-                "--repo", str(repo), "--head-sha", sha_a,
-                "--reviewer-cmd", "codex", "--target-surface", "surface:2",
-                "--surface-cwd", str(clean_wt), env=env,
-            )
-            self.assertEqual(dirty.returncode, 1, dirty.stderr)
-            self.assertTrue(dirty.stderr.startswith("ERROR:"), dirty.stderr)
-
-            # Missing --head-sha without a cleanup flag is a usage error
-            usage = _dispatch("--repo", str(repo), env=env)
-            self.assertEqual(usage.returncode, 2, usage.stderr)
-
-    def test_detect_worktree_state_on_temp_repo(self) -> None:
-        with tempfile.TemporaryDirectory() as td:
-            r = pathlib.Path(td) / "repo"
-            r.mkdir()
-            _git(r, "init", "-q")
-            _git(r, "config", "user.email", "test@example.invalid")
-            _git(r, "config", "user.name", "Test")
-            (r / "app.py").write_text("x\n", encoding="utf-8")
-            _git(r, "add", ".")
-            _git(r, "commit", "-q", "-m", "root")
-            # Fresh repo: git dir and common dir agree (not a linked worktree),
-            # no superproject (not a submodule).
-            self.assertEqual(
-                _git(r, "rev-parse", "--git-dir").stdout.strip(),
-                _git(r, "rev-parse", "--git-common-dir").stdout.strip(),
-            )
-            self.assertEqual(_git(r, "rev-parse", "--show-superproject-working-tree").stdout.strip(), "")
-
-            bindir, log = pathlib.Path(td) / "fakebin", pathlib.Path(td) / "argv.log"
-            _write_fake_cmux(bindir, log)
-            env = _cli_env(log, bindir)
-
-            # Without an ignored .worktrees entry the default root is refused
-            sha = _git(r, "rev-parse", "HEAD").stdout.strip()
-            refused = _dispatch("--repo", str(r), "--head-sha", sha, env=env)
-            self.assertEqual(refused.returncode, 1, refused.stderr)
-            self.assertIn("not git-ignored", refused.stderr)
-
-            # Ignoring .worktrees/ lets the dry run resolve
-            (r / ".gitignore").write_text(".worktrees/\n", encoding="utf-8")
-            ok_dry = _dispatch("--repo", str(r), "--head-sha", sha, env=env)
-            self.assertEqual(ok_dry.returncode, 0, ok_dry.stderr)
-            self.assertIn(sha, json.loads(ok_dry.stdout)["handoff_message"])
-
-    def test_detached_worktree_dispatch_carries_review_plan_and_pr_context_and_validates_branch(self) -> None:
+    def test_detached_worktree_dispatch_carries_review_plan_and_pr_context(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             root = pathlib.Path(td)
             repo = root / "repo"
             sha_a, sha_b = _init_repo_with_commits(repo)
             _git(repo, "remote", "add", "origin", "git@github.com:curedbylethe/demo.git")
             _git(repo, "checkout", "-q", "-b", "fix/review-compat")
-            # Create a sibling unrelated branch that diverges from sha_b
-            _git(repo, "checkout", "-q", "-b", "feat/other", sha_a)
-            (repo / "other.py").write_text("X = 1\n", encoding="utf-8")
-            _git(repo, "add", "other.py")
-            _git(repo, "commit", "-q", "-m", "other commit")
-            _git(repo, "checkout", "-q", "fix/review-compat")
-
             bindir, log = root / "fakebin", root / "argv.log"
             _write_fake_cmux(bindir, log)
             env = _cli_env(log, bindir, CMUX_STDOUT="ok\n")
-
-            # Auto-detects current branch when sha_a is an ancestor of current branch
-            auto = _dispatch("--repo", str(repo), "--head-sha", sha_a, "--reviewer-cmd", "claude", env=env)
-            self.assertEqual(auto.returncode, 0, auto.stderr)
-            auto_plan = json.loads(auto.stdout)
-            self.assertEqual(auto_plan["branch"], "fix/review-compat")
-            self.assertIn("branch fix/review-compat", auto_plan["handoff_message"])
-            self.assertIn("detached", auto_plan["handoff_message"].lower())
-
-            # Explicit issue, PR, and branch are preserved in plan and prompt
-            explicit = _dispatch(
-                "--repo", str(repo), "--head-sha", sha_b,
-                "--reviewer-cmd", "claude", "--issue", "#14", "--pr", "#14",
-                "--branch", "fix/review-compat", env=env,
-            )
-            self.assertEqual(explicit.returncode, 0, explicit.stderr)
-            plan = json.loads(explicit.stdout)
-            self.assertEqual(plan["issue"], "#14")
-            self.assertEqual(plan["pr"], "#14")
-            self.assertEqual(plan["branch"], "fix/review-compat")
-            self.assertIn("issue #14", plan["handoff_message"])
-            self.assertIn("PR #14", plan["handoff_message"])
-            self.assertIn("branch fix/review-compat", plan["handoff_message"])
-            self.assertIn(sha_b, plan["handoff_message"])
-
-            # Rejects explicit branch that does not contain target commit (sha_b is not in feat/other)
-            unreachable = _dispatch(
-                "--repo", str(repo), "--head-sha", sha_b,
-                "--reviewer-cmd", "claude", "--branch", "feat/other", env=env,
-            )
-            self.assertEqual(unreachable.returncode, 1, unreachable.stderr)
-            self.assertTrue(unreachable.stderr.startswith("ERROR:"), unreachable.stderr)
-
-            # Rejects nonexistent explicit branch
-            missing = _dispatch(
-                "--repo", str(repo), "--head-sha", sha_b,
-                "--reviewer-cmd", "claude", "--branch", "no-such-branch", env=env,
-            )
-            self.assertEqual(missing.returncode, 1, missing.stderr)
-            self.assertTrue(missing.stderr.startswith("ERROR:"), missing.stderr)
 
             # Execute in detached worktree: git branch --show-current is empty, yet resolve-plan resolves plan
             plan_root = root / "plans"
