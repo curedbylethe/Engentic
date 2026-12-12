@@ -126,6 +126,7 @@ prints that version string unchanged.
 | `engentic audit env [repos...] [--json]` | Audits git worktrees, CodeGraph indexes, locks, and optional `wok` status |
 | `engentic repo-map [REPO] [-o PATH] [--theme auto\|aporia\|neutral] [--force]` | Exports a self-contained HTML repository map from `.codegraph/codegraph.db` |
 | `engentic validate <sub> [...]` | Runs `lint-upstream`, `check-plan`, `check-skills`, `validate-artifact`, `resolve-plan`, `migrate-plans`, or `verify-citations` |
+| `engentic decide <add\|list\|check> [...]` | Appends to, prints the current entries of, or checks the repository's append-only decision log |
 | `engentic init [--root PATH] [--apply FILE \| --prepare FILE --overlay-file FILE] [--verbose]` | Read-only project discovery, proposal preparation, and atomic `.agents/workflow.md` apply |
 | `engentic session <extract\|approve\|check-approval\|revoke> [...]` | Offline session sanitizer and SHA-256-bound approval manifests |
 | `engentic hook one-way-door [--decision ask\|deny]` | `PreToolUse` guardrail evaluator invoked by `hooks/one-way-door-guard.sh` |
@@ -147,6 +148,15 @@ prints that version string unchanged.
 identity. Opt in to checking paths cited in stage files with
 `engentic validate check-plan <plan-dir> --repo-root .`. An unresolved path
 exits nonzero. See the [plan format](../contracts/PLAN-FORMAT.md#repository-path-check).
+
+`engentic decide` keeps the repository decision log, `DECISIONS.md` in the
+plan namespace (`<plan-root>/<name>-<root12>/`). `decide add --title T
+--decision D [--rejected R] [--evidence E] [--supersedes D-<n>]` appends the
+next entry and never rewrites earlier ones; `--supersedes` must name a current
+entry. `decide list` prints the current entries (`--all` adds superseded ones),
+and `decide check [file]` exits nonzero for a malformed log: ids out of order,
+a supersede link to a missing or later entry, or an entry superseded twice.
+`check-plan` runs the same check on the log beside a canonical plan.
 
 `engentic validate verify-citations <report> --checkout OWNER/REPO=PATH`
 exits nonzero for a missing file, an out-of-range line, or a reversed range. It
