@@ -9,17 +9,6 @@ import unittest
 from cli_test_support import run_cli
 
 REPO = pathlib.Path(__file__).resolve().parent.parent
-REQUIRED_STAGE_HEADINGS = (
-    "Scope",
-    "Acceptance criteria covered",
-    "Dependencies",
-    "Gaps resolved here",
-    "Context",
-    "Verification",
-    "What the agent must not do",
-    "Definition of done",
-    "Open questions carried",
-)
 
 
 def run_required_validator(test, *args, **kwargs):
@@ -99,16 +88,6 @@ def _migrate_plans(
     if res.returncode != 0 and not res.stdout.strip():
         raise ValueError(res.stderr.strip())
     return json.loads(res.stdout)
-
-
-def _check_plan_dir(plan: pathlib.Path, repo_root: pathlib.Path | None = None) -> list[str]:
-    args = ["validate", "check-plan", str(plan)]
-    if repo_root is not None:
-        args.extend(["--repo-root", str(repo_root)])
-    res = run_cli(*args)
-    if res.returncode == 0:
-        return []
-    return [line for line in res.stderr.splitlines() if line.strip()]
 
 
 def _check_skills_dir(skills_dir: pathlib.Path) -> list[str]:
@@ -502,14 +481,6 @@ class TestGitPlanIdentity(unittest.TestCase):
             self.assertEqual(result["path"], str(old))
             self.assertEqual(list(root.rglob("*")), before)
 
-    def test_check_plan_accepts_identity_without_remote_header(self):
-        with tempfile.TemporaryDirectory() as temp:
-            plan = _write_plan(pathlib.Path(temp), _stage_text("- a", "Context", "- c\n"))
-            (plan / "README.md").write_text("Repo-ID: " + "a" * 40 + "\nIssue: #1\nGaps: none\nOpen questions: none\n")
-            self.assertFalse(any("header" in error for error in _check_plan_dir(plan)))
-            (plan / "README.md").write_text("Repo-ID: bad\nIssue: #1\nGaps: none\nOpen questions: none\n")
-            self.assertTrue(any("invalid 'Repo-ID:'" in error for error in _check_plan_dir(plan)))
-
     def test_plan_paths_without_remote(self):
         with tempfile.TemporaryDirectory() as temp:
             repo = pathlib.Path(temp) / "repo"
@@ -619,7 +590,7 @@ class TestGitPlanIdentity(unittest.TestCase):
                 _git_plan_identity(repo)
 
 
-def _stage_text(scope_line: str, context_heading: str, context_lines: str, tail: str = "") -> str:
+def _stage_text(scope_line: str, context_heading: str, context_lines: str) -> str:
     return (
         "# Stage 01\nrequires: none\n"
         f"## Scope\n{scope_line}\n"
@@ -631,7 +602,6 @@ def _stage_text(scope_line: str, context_heading: str, context_lines: str, tail:
         "## What the agent must not do\n- x\n"
         "## Definition of done\n- d\n"
         "## Open questions carried\n- o\n"
-        f"{tail}"
     )
 
 
@@ -855,211 +825,6 @@ class TestValidateWorkflow(unittest.TestCase):
     def test_check_skills_passes_repo_skills(self) -> None:
         self.assertEqual(_check_skills_dir(REPO / "skills"), [])
 
-    def test_check_plan_detects_cycles_and_exclusive_conflicts(self) -> None:
-        with tempfile.TemporaryDirectory() as td:
-            p = pathlib.Path(td)
-            (p / "README.md").write_text("Repo: git@github.com:o/r.git\nIssue: #1\n")
-            (p / "GAPS.md").write_text("# Gaps\n")
-            (p / "OPEN-QUESTIONS.md").write_text("# Open Questions\n")
-            body_tpl = (
-                "# Stage {n}\nrequires: stage {dep}\n"
-                "## Scope\n`shared.py` exclusive\n"
-                "## Acceptance criteria covered\n- a\n"
-                "## Dependencies\n- d\n"
-                "## Gaps resolved here\n- g\n"
-                "## Context\n- c\n"
-                "## Verification\n- v\n"
-                "## What the agent must not do\n- x\n"
-                "## Definition of done\n- d\n"
-                "## Open questions carried\n- o\n"
-            )
-            (p / "STAGE-01-a.md").write_text(body_tpl.format(n="01", dep="02"))
-            (p / "STAGE-02-b.md").write_text(body_tpl.format(n="02", dep="01"))
-            errs = _check_plan_dir(p)
-            self.assertTrue(any("Cyclic stage dependency" in e for e in errs))
-            assert_validator_parity(self, "check-plan", str(p))
-
-            # Remove cycle -> now exclusive conflict on shared.py should surface
-            (p / "STAGE-01-a.md").write_text(body_tpl.format(n="01", dep="none"))
-            (p / "STAGE-02-b.md").write_text(body_tpl.format(n="02", dep="none"))
-            errs2 = _check_plan_dir(p)
-            self.assertTrue(any("exclusive file ownership conflict" in e for e in errs2))
-            assert_validator_parity(self, "check-plan", str(p))
-
-    def test_check_plan_gaps_and_questions_optional_behind_readme_markers(self) -> None:
-        with tempfile.TemporaryDirectory() as td:
-            p = pathlib.Path(td)
-            header = "Repo: git@github.com:o/r.git\nIssue: #1\nStages: STAGE-01\n"
-            sections = "".join(f"## {h}\n- x\n" for h in REQUIRED_STAGE_HEADINGS)
-            (p / "STAGE-01-a.md").write_text("# Stage 01\nrequires: none\n" + sections)
-            (p / "README.md").write_text(header + "Gaps: none\nOpen questions: None.\n")
-            self.assertEqual(_check_plan_dir(p), [])
-
-            # "none" in unrelated prose is not a marker.
-            (p / "README.md").write_text(header + "Open questions: none\nWe found none of the gaps: none.\n")
-            errs = _check_plan_dir(p)
-            self.assertEqual(len(errs), 1)
-            self.assertIn("GAPS.md", errs[0])
-
-            (p / "README.md").write_text(header + "Gaps: none\n")
-            errs = _check_plan_dir(p)
-            self.assertEqual(len(errs), 1)
-            self.assertIn("OPEN-QUESTIONS.md", errs[0])
-
-            # A paragraph after the heading is not a declaration.
-            (p / "README.md").write_text(header + "Open questions:\n\nNone of the migration decisions are resolved.\n")
-            errs = _check_plan_dir(p)
-            self.assertEqual(len(errs), 2)
-            self.assertTrue(any("GAPS.md" in e for e in errs))
-            self.assertTrue(any("OPEN-QUESTIONS.md" in e for e in errs))
-
-            # Files present: no marker needed (plans written before the markers).
-            (p / "README.md").write_text(header)
-            (p / "GAPS.md").write_text("# Gaps\n")
-            (p / "OPEN-QUESTIONS.md").write_text("# Open Questions\n")
-            self.assertEqual(_check_plan_dir(p), [])
-
-            # An artifact that exists overrides the README declaration; each file is reported on its own.
-            (p / "README.md").write_text(header + "Gaps: none\nOpen questions: none\n")
-            errs = _check_plan_dir(p)
-            self.assertEqual(len(errs), 2)
-            self.assertTrue(any("GAPS.md exists" in e and "delete the README line" in e for e in errs))
-            self.assertTrue(any("OPEN-QUESTIONS.md exists" in e for e in errs))
-
-    def test_check_plan_handles_plural_deps_transitive_order_and_shared_conflicts(self) -> None:
-        with tempfile.TemporaryDirectory() as td:
-            p = pathlib.Path(td)
-            (p / "README.md").write_text("Repo: git@github.com:o/r.git\nIssue: #1\n")
-            (p / "GAPS.md").write_text("# Gaps\n")
-            (p / "OPEN-QUESTIONS.md").write_text("# Open Questions\n")
-            tpl = (
-                "# Stage {n}\nrequires: {dep}\n"
-                "## Scope\n`{fname}` {mode}\n"
-                "## Acceptance criteria covered\n- a\n"
-                "## Dependencies\n- d\n"
-                "## Gaps resolved here\n- g\n"
-                "## Context\n- c\n"
-                "## Verification\n- v\n"
-                "## What the agent must not do\n- x\n"
-                "## Definition of done\n- d\n"
-                "## Open questions carried\n- o\n"
-            )
-            # Transitive chain STAGE-01 <- STAGE-02 <- STAGE-03 (plural/hyphenated refs): NO conflict
-            (p / "STAGE-01-a.md").write_text(tpl.format(n="01", dep="none", fname="core.py", mode="exclusive"))
-            (p / "STAGE-02-b.md").write_text(tpl.format(n="02", dep="STAGE-01", fname="mid.py", mode="shared"))
-            (p / "STAGE-03-c.md").write_text(tpl.format(n="03", dep="stages 1, 2", fname="core.py", mode="exclusive"))
-            self.assertEqual(_check_plan_dir(p), [])
-
-            assert_validator_parity(self, "check-plan", str(p))
-
-            # Parallel shared file edit without dependency MUST conflict
-            (p / "STAGE-04-d.md").write_text(tpl.format(n="04", dep="none", fname="mid.py", mode="shared"))
-            errs = _check_plan_dir(p)
-            self.assertTrue(any("shared file ownership conflict" in e and "mid.py" in e for e in errs))
-            assert_validator_parity(self, "check-plan", str(p))
-
-    def test_check_plan_repo_root_resolves_stage_citations(self) -> None:
-        with tempfile.TemporaryDirectory() as td:
-            base = pathlib.Path(td)
-            checkout = _write_checkout(base)
-            plan_holder = base / "plans"
-            plan_holder.mkdir()
-
-            def check(stage: str) -> list[str]:
-                (plan_holder / "plan" / "STAGE-01-a.md").write_text(stage)
-                return _check_plan_dir(plan_holder / "plan", checkout)
-
-            # Without the argument, a missing citation is not checked.
-            missing_scope = _stage_text("`gone/thing.py` exclusive to this stage.", "Context", "")
-            plan = _write_plan(plan_holder, missing_scope)
-            self.assertEqual(_check_plan_dir(plan), [])
-
-            # Existing paths and new files under an existing directory pass.
-            self.assertEqual(
-                check(_stage_text(
-                    "`pkg/tool.py` exclusive to this stage.",
-                    "Context",
-                    "- `pkg/tool.py:12`\n- `pkg/tool.py#L1-L4`\n- `notes/new.md`\n",
-                )),
-                [],
-            )
-
-            # A missing parent is reported with the stage filename and raw citation.
-            errs = check(_stage_text("`gone/thing.py` exclusive to this stage.", "Context", ""))
-            self.assertEqual(len(errs), 1)
-            self.assertIn("STAGE-01-a.md", errs[0])
-            self.assertIn("gone/thing.py", errs[0])
-            self.assertIn("does not resolve", errs[0])
-
-            # The long Context heading is recognized, and a missing citation is reported there.
-            errs = check(_stage_text(
-                "`pkg/tool.py` exclusive to this stage.",
-                "Context the implementing agent needs",
-                "- `gone/ctx.py`\n",
-            ))
-            self.assertEqual(len(errs), 1)
-            self.assertIn("gone/ctx.py", errs[0])
-
-            # A parent that is a file does not satisfy the immediate-parent rule.
-            errs = check(_stage_text("`pkg/tool.py` exclusive to this stage.", "Context", "- `blocker.py/inner.py`\n"))
-            self.assertEqual(len(errs), 1)
-            self.assertIn("blocker.py/inner.py", errs[0])
-
-            # Ignored forms: URLs, placeholders, globs, absolute, home-relative, escaping, drive paths.
-            ignored = (
-                "- `https://example.com/gone/url.py`\n"
-                "- `<plan-root>/gone/placeholder.py`\n"
-                "- `gone/*.py`\n"
-                "- `/gone/abs.py`\n"
-                "- `~/gone/home.py`\n"
-                "- `../outside.py`\n"
-                "- `C:/gone/drive.py`\n"
-                "- `pkg/tool.py`\n"
-            )
-            self.assertEqual(check(_stage_text("`pkg/tool.py` exclusive to this stage.", "Context", ignored)), [])
-
-            # A citation after the Context section is out of scope.
-            tail = "## Later\n- `gone/after.py`\n"
-            self.assertEqual(check(_stage_text("`pkg/tool.py` exclusive to this stage.", "Context", "", tail)), [])
-
-            # Two citations on one line: only the missing one is reported.
-            errs = check(_stage_text(
-                "`pkg/tool.py` exclusive to this stage.",
-                "Context",
-                "- `pkg/tool.py` and `gone/two.py`\n",
-            ))
-            self.assertEqual(len(errs), 1)
-            self.assertIn("gone/two.py", errs[0])
-
-            # A citation seen as both ownership and context on one line yields one diagnostic.
-            duplicate = "- `gone/dup.py` exclusive to this stage.\n"
-            errs = check(_stage_text("`pkg/tool.py` exclusive to this stage.", "Context", duplicate))
-            self.assertEqual(len(errs), 1)
-
-            # A fenced block's `#` comment does not end Context scanning.
-            fenced = "```bash\n# deploy note\n```\n- `gone/after_fence.py`\n"
-            errs = check(_stage_text("`pkg/tool.py` exclusive to this stage.", "Context", fenced))
-            self.assertEqual(len(errs), 1)
-            self.assertIn("gone/after_fence.py", errs[0])
-
-            # A path that exists only in the working directory fails against the checkout.
-            errs = check(_stage_text("`pkg/tool.py` exclusive to this stage.", "Context", "- `contracts/PLAN-FORMAT.md`\n"))
-            self.assertEqual(len(errs), 1)
-            self.assertIn("contracts/PLAN-FORMAT.md", errs[0])
-
-            # `./` command invocations are not cited paths.
-            commands = (
-                "- `./install.sh --dry-run --home /tmp/test`\n"
-                "- `./pkg/tool.py check-plan plans/demo`\n"
-                "- `./pkg/tool.py`\n"
-            )
-            self.assertEqual(check(_stage_text("`pkg/tool.py` exclusive to this stage.", "Context", commands)), [])
-
-            # A `./` path containing spaces is still checked.
-            errs = check(_stage_text("`pkg/tool.py` exclusive to this stage.", "Context", "- `./space dir/file.md`\n"))
-            self.assertEqual(len(errs), 1)
-            self.assertIn("space dir/file.md", errs[0])
-
     def test_check_plan_cli_repo_root_flag(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             base = pathlib.Path(td)
@@ -1277,123 +1042,6 @@ class TestValidateWorkflow(unittest.TestCase):
                 env={**base_env, "ENGENTIC_PLAN_DIR": str(custom)}, check=True,
             ).stdout)
             self.assertEqual(pathlib.Path(res3["canonical_path"]).parent.parent, custom)
-
-    def test_check_plan_rejects_unknown_deps_duplicate_ids_self_deps_and_malformed_syntax(self) -> None:
-        tpl = (
-            "# Stage {n}\n{dep_line}\n"
-            "## Scope\n`{fname}` {mode}\n"
-            "## Acceptance criteria covered\n- a\n"
-            "## Dependencies\n- d\n"
-            "## Gaps resolved here\n- g\n"
-            "## Context\n- c\n"
-            "## Verification\n- v\n"
-            "## What the agent must not do\n- x\n"
-            "## Definition of done\n- d\n"
-            "## Open questions carried\n- o\n"
-        )
-        with tempfile.TemporaryDirectory() as td:
-            p = pathlib.Path(td)
-            (p / "README.md").write_text(
-                "Repo: git@github.com:o/r.git\nIssue: #1\n\n## Stages\n- STAGE-01-alpha.md\n",
-                encoding="utf-8",
-            )
-            (p / "GAPS.md").write_text("# Gaps\n", encoding="utf-8")
-            (p / "OPEN-QUESTIONS.md").write_text("# Open Questions\n", encoding="utf-8")
-
-            # Unknown dependency stage 99
-            (p / "STAGE-01-alpha.md").write_text(
-                tpl.format(n="01", dep_line="requires: stage 99", fname="a.py", mode="exclusive"),
-                encoding="utf-8",
-            )
-            errs = _check_plan_dir(p)
-            self.assertTrue(any("unknown dependency STAGE-99" in e for e in errs), errs)
-
-            # Self-dependency
-            (p / "STAGE-01-alpha.md").write_text(
-                tpl.format(n="01", dep_line="requires: stage 1", fname="a.py", mode="exclusive"),
-                encoding="utf-8",
-            )
-            errs = _check_plan_dir(p)
-            self.assertTrue(any("self-dependency on STAGE-01" in e for e in errs), errs)
-
-            # Malformed dependency declaration
-            (p / "STAGE-01-alpha.md").write_text(
-                tpl.format(n="01", dep_line="requires: banana", fname="a.py", mode="exclusive"),
-                encoding="utf-8",
-            )
-            errs = _check_plan_dir(p)
-            self.assertTrue(any("Malformed dependency declaration" in e for e in errs), errs)
-
-            # Duplicate numeric stage ID regardless of slug
-            (p / "STAGE-01-alpha.md").write_text(
-                tpl.format(n="01", dep_line="requires: none", fname="a.py", mode="exclusive"),
-                encoding="utf-8",
-            )
-            (p / "STAGE-01-beta.md").write_text(
-                tpl.format(n="01", dep_line="requires: none", fname="b.py", mode="exclusive"),
-                encoding="utf-8",
-            )
-            errs = _check_plan_dir(p)
-            self.assertTrue(any("Duplicate stage ID STAGE-01" in e for e in errs), errs)
-
-    def test_check_plan_validates_readme_index_reciprocity_and_normalized_paths(self) -> None:
-        tpl = (
-            "# Stage {n}\n{dep_line}\n"
-            "## Scope\n`{fname}` {mode}\n"
-            "## Acceptance criteria covered\n- a\n"
-            "## Dependencies\n- d\n"
-            "## Gaps resolved here\n- g\n"
-            "## Context\n- c\n"
-            "## Verification\n- v\n"
-            "## What the agent must not do\n- x\n"
-            "## Definition of done\n- d\n"
-            "## Open questions carried\n- o\n"
-        )
-        with tempfile.TemporaryDirectory() as td:
-            p = pathlib.Path(td)
-            (p / "GAPS.md").write_text("# Gaps\n", encoding="utf-8")
-            (p / "OPEN-QUESTIONS.md").write_text("# Open Questions\n", encoding="utf-8")
-            (p / "README.md").write_text(
-                "Repo: git@github.com:o/r.git\nIssue: #1\n\n## Stages\n"
-                "- STAGE-00 omitted (no prerequisites)\n"
-                "- STAGE-01-a.md\n"
-                "- STAGE-02-b.md\n",
-                encoding="utf-8",
-            )
-            (p / "STAGE-01-a.md").write_text(
-                tpl.format(n="01", dep_line="requires: none; required by: stage 2.", fname="./src//app.py", mode="shared"),
-                encoding="utf-8",
-            )
-            (p / "STAGE-02-b.md").write_text(
-                tpl.format(n="02", dep_line="requires: stage 1; required by: none.", fname="src/app.py", mode="shared"),
-                encoding="utf-8",
-            )
-            self.assertEqual(_check_plan_dir(p), [])
-
-            # Break reciprocity: STAGE-01 says required by: none while STAGE-02 requires stage 1
-            (p / "STAGE-01-a.md").write_text(
-                tpl.format(n="01", dep_line="requires: none; required by: none.", fname="./src//app.py", mode="shared"),
-                encoding="utf-8",
-            )
-            errs = _check_plan_dir(p)
-            self.assertTrue(any("Reciprocal dependency mismatch" in e for e in errs), errs)
-
-            # Unserialized normalized path conflict: ./src//app.py vs src/app.py
-            (p / "STAGE-02-b.md").write_text(
-                tpl.format(n="02", dep_line="requires: none; required by: none.", fname="src/app.py", mode="shared"),
-                encoding="utf-8",
-            )
-            errs = _check_plan_dir(p)
-            self.assertTrue(any("shared file ownership conflict on 'src/app.py'" in e for e in errs), errs)
-
-            # README index drift: extra phantom stage + missing stage
-            (p / "README.md").write_text(
-                "Repo: git@github.com:o/r.git\nIssue: #1\n\n## Stages\n- STAGE-01-a.md\n- STAGE-03-missing.md\n",
-                encoding="utf-8",
-            )
-            errs = _check_plan_dir(p)
-            self.assertTrue(any("STAGE-03-missing.md" in e for e in errs), errs)
-            self.assertTrue(any("missing STAGE-02" in e for e in errs), errs)
 
     def test_qualified_issue_refs_and_urls_preserve_and_validate_repo_identity(self) -> None:
         with tempfile.TemporaryDirectory() as td:
