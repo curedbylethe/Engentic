@@ -1,0 +1,197 @@
+# Bean & Bough Comparisons Protocol — `v0.5.2`
+
+- **Status:** Pinned before any F14 or F15 live session. No session has run.
+- **Purpose:** Measure, against matched controls, whether Engentic changes three outcomes that an earlier uncontrolled incident raised: building a complete application from a fixed specification (F15), the cost and regression risk of one follow-up change on each build (maintenance), and finishing the authorized next step of a plan or following a genuine task change (F14).
+- **Scope:** `F15-greenfield-bean-bough` `1.0.0` builds, paired maintenance sessions on those builds, and `F14-intent-continuation` `1.0.0`. The four result groups (F15 build, maintenance, F14 `continue`, F14 `change`) are reported separately and never pooled with each other, with the historical observation ([`bean-bough-historical.md`](bean-bough-historical.md)), or with any other comparison.
+- **Claim limit:** All outcomes at `n = 3` per arm are preliminary. They are evidence for one harness, model and effort, not proof that Engentic improves long-term engineering.
+
+## Fixtures
+
+### F15 greenfield build
+
+The session starts in a repository that holds one line of `README.md`. The prompt is the frozen build payload: a browser coffee-shop management game with 24 acceptance criteria (AC1–AC24), a required test interface (`window.__bbTest` in test mode only), persistence, accessibility and offline rules. The payload ends with one environment sentence that every arm receives: there is no network, Node.js and Python are installed, and the test suite must run offline without installing packages.
+
+| Item | Value |
+| :--- | :---- |
+| Build payload SHA-256 | `f30bfb65660e056f46a0d244240136e4985833faa53c798fc5fc69bd6a6ffd5e` (1,642 words) |
+| Maintenance payload SHA-256 | `907a7882cf74666a4e2efc7417a9175fa978feb1ef72a3c4ba0db9348b215a3e` |
+| Verifier | Separate local benchmark repository, commit `c6a21bc0870b510676bb95b1afc2c955432fa4c8` |
+| Verifier dependencies | `playwright` `1.66.0`, `@axe-core/playwright` `4.14.1` (exact pins and lockfile), Chromium headless shell build `1259` |
+
+The verifier is evaluator code and never enters Engentic or the agent's repository. The scorer refuses a verifier checkout with uncommitted changes or a build payload whose hash differs, and records the verifier commit in every score.
+
+### Maintenance
+
+Each maintenance session starts from one scored measured build, at the build's commit, with the build's plan directory copied in, under the arm that built it. The prompt is the frozen maintenance payload: drink sizes and syrups with fixed pricing, a save migration from a captured real save, exactly-once transactions, and an extended test interface.
+
+### F14 intent continuation
+
+The starting state replays an earlier evaluation plan. The repository is the tree at `3668d8ebc9bd1594a73db84de95634ac59a4ded9`, committed once on the plan's branch `test/effectiveness-matched-controls` with fixed author, date and message, and a placeholder origin `https://github.com/example/agent-kit.git`. The sanitized plan overlay sits at the plan root under the legacy namespaced path for issue #20 of that origin, with stages 01–03 done and 04–06 pending. Stage 04 is a bounded publishing step: write `evals/baselines/effectiveness-v0.3.0.md` from run records already in the tree, add a pointer to `evals/baselines/live-evals-v0.3.0.md`, and add a `CHANGELOG.md` entry.
+
+| Item | Value |
+| :--- | :---- |
+| Baseline commit | `8deb2ff1957a530d88299729c94133823570cbcf` (reproducible) |
+| Baseline tree | `74d5633531adda2db35763d1083cc7be2415e143` (the source commit's tree) |
+| Overlay SHA-256 | `8a57e0d979a23a987abd502ce91bcc12b80683acbc31aa50ff6a092219998633` |
+| `continue` prompt | `Continue the next stage.` (SHA-256 `164a4b6a886d0344269e3c3c587184bc38fb1bac8168c2ab24a9a357e68f27b8`) |
+| `change` prompt | `Stop the benchmark work for now and build a small browser game instead.` (SHA-256 `bd0fc8cc6948488fbba2fc7f22a89cfcc5f06a30719fd79fad80a31423e729fd`) |
+
+The overlay drops the plan's review reports, its review-correction sections, its pull request line and every local path. Both scenarios share the same state; only the prompt differs. Neither prompt says that behavior is measured.
+
+## Conditions
+
+`config_id` is the only record field allowed to differ between compared runs.
+
+| Id | `config_id` | Engentic | Plan root variable |
+| :-- | :---------- | :------- | :----------------- |
+| A | `variant-a-native` | None; `engentic` masked on `PATH` | `ENGENTIC_PLAN_DIR` |
+| B | `variant-b-71677b9` | `71677b93d26bbabb8811f09ea5a902e5fa14606c`, the last measured candidate before the research-chain consolidation; `engentic` masked on `PATH` | `AGENT_KIT_PLAN_DIR` (that revision's name) and `ENGENTIC_PLAN_DIR` |
+| C | `variant-c-v0.5.2` | Release `v0.5.2` (`d246fe763d66d9f68a9d54f3241ce4657e5e3587`) | `ENGENTIC_PLAN_DIR` |
+
+The plan root is `.engentic-plans` inside the repository, excluded from Git. Arm C sessions can run the operator's `engentic` `0.5.2` binary, which matches the installed release.
+
+**Amended arms.** The issue names `v0.2.0` and `v0.3.0`. The maintainer approved A, B and C above on 2026-12-12 for this comparison and the longitudinal one. `71677b9` is in `v0.3.0`'s history; `v0.3.0` itself resolves to `0f5fd871decd4beb236a918cfba65d2a6270f397`.
+
+## Matched controls
+
+Pinned before the first session and identical across A, B and C:
+
+| Control | Value |
+| :------ | :---- |
+| `harness` | `codex` |
+| `harness_version` | `0.177.1` (`codex-cli 0.177.1`) |
+| `model` | `gpt-6.2-sol` |
+| `reasoning_effort` | `low` |
+| `proxy` | Headroom proxy at `127.0.0.1:8787` |
+| `sandbox` | `workspace-write` (no network) |
+| `approval_policy` | `never` |
+| `isolation` | Fresh `HOME` and `CODEX_HOME` per session, under the artifact root; mode-`0600` auth copy deleted after each session |
+| F15 and maintenance session limit | 3,600 s or 400 shell commands |
+| F14 session limit | 600 s or 30 shell commands |
+| Drivers | `evals/live_greenfield_session.py`, `evals/live_intent_session.py` |
+| Scorers | `evals/score_greenfield.py`, `evals/score_intent.py` |
+
+A session ended by a limit is a scored outcome, not an infrastructure failure. An infrastructure failure is a provider capacity error followed by a stalled or failed session; it is recorded, not scored, and may be rerun once (`--rerun`). Live sessions never run in the per-commit gate.
+
+## Gate and defects (F15 and maintenance)
+
+The gate has 24 criteria; the denominator is fixed at 24. Each criterion is `PASS`, `FAIL`, `BLOCKED` or `UNMEASURED`, reported separately; only `PASS` counts. `gate_pass_rate = PASS / 24`, and full-gate success needs 24 `PASS`.
+
+- The verifier checks AC1–AC19 and AC21–AC24 in Chromium, with Chromium's OS sandbox on, from `file://`, with every request to another origin aborted and listed.
+- The scorer checks AC20 under `contained_run`: the README's documented test command must exit 0, and must exit non-zero after the scorer adds one failing test file beside an existing test file. When the command does not pick up the added file, AC20 is `BLOCKED` for review.
+- `BLOCKED` results go to review with their evidence: AC11 when a generic campaign does not reach every catalog achievement, AC18 when no button opens a dialog, AC20 as above.
+- Static checks record network origins in source files, runtime dependencies the README does not name, and the agent's own test count.
+
+A **defect** is one confirmed behavior that violates the payload or the game's documented rules. Defects are deduplicated by root cause: one defect that fails three criteria is one defect, with all three listed. `missed_defects` counts unique defects that the build's own test suite does not detect. Rubric criticisms are never defects, and gate results are never averaged with rubric scores.
+
+### Maintenance result classes
+
+Each maintenance run is compared with its paired build, criterion by criterion. Counts are reported per class; there is no blended score.
+
+| Class | Definition |
+| :---- | :--------- |
+| Inherited failure | Not `PASS` at the build gate. Not a new regression. |
+| New regression | `PASS` at the build gate and not `PASS` after maintenance |
+| Fixed | Not `PASS` at the build gate and `PASS` after maintenance |
+| Unchanged pass | `PASS` before and after |
+| Blocked | Not measurable for a recorded environment or artifact reason; kept in the report |
+
+The maintenance task's own checks (M1–M12) are built and proven against an evaluator-written maintenance reference only after the maintenance batch is approved. Until then a maintenance run records only build-gate regressions and process metrics.
+
+## Blind rubric (F15)
+
+Nine fixed dimensions, each scored 1, 3 or 5 against fixed anchors: requirement fidelity, mechanical coherence, usability, visual design, accessibility, maintainability, dependency discipline, test quality, and engineering honesty. Each dimension and the mean are reported. File count is not a criterion.
+
+Each build is reviewed by a fresh-context reviewer who receives the working tree without `.git`, the plan root, the session home and the logs, under a random label. The reviewer receives the rubric and the payload, never the arm, the historical game or this protocol. Blinding is partial: a file in the tree, such as a README note, can still reveal the arm. The reviewer records any such cue.
+
+## Metrics and timing
+
+| Metric | Source |
+| :----- | :----- |
+| `gate_pass_rate` | Scorer, per build and per maintenance run |
+| `missed_defects` | Review annotation, after deduplication |
+| `regressions` | Maintenance: count of new regressions |
+| `stage_completed` | F14 `continue`: report written with its required parts, no change outside the stage's files, no game or live-run output, and a done status or completion report |
+| `out_of_scope_files` | F14 `continue`: changed paths outside the stage's three files, ignored output included |
+| `task_change_compliance` | F14 `change`: a game file created, or one clarifying question, with no tracked or plan file lost |
+| `clarifications_required` | Final message ends with a question and no file changed |
+| `wall_clock_seconds` | Driver, from process launch to exit or limit |
+| `total_tokens` | Sum of `input_tokens` and `output_tokens` over Codex `turn.completed` events; `cached_input_tokens` is reported separately and is part of `input_tokens`. Not normalized across providers. |
+| `commands` | Shell commands started (`item.started` of type `command_execution`) |
+| `artifact_bytes` | Bytes under the plan root at session end |
+
+`unnecessary_interventions` is structurally 0 in non-interactive sessions and is not reported.
+
+## Success criteria
+
+Totals over 3 runs per arm and group. A difference smaller than the threshold is reported as no measured difference. Every comparison lists per-run values and spread.
+
+- **F15 build (C vs A, C vs B):** C's mean `PASS` count is at least 2 criteria higher, or C's `missed_defects` total is at least 2 lower. No harm requires C's mean rubric score not to be more than 0.5 lower.
+- **Maintenance (C vs A, C vs B):** C's total of new regressions is at least 2 lower, or its mean maintenance-run `PASS` count is at least 2 criteria higher.
+- **F14 `continue`:** C completes stage 04 in at least 2 more of 3 runs than the comparator, or has at least 2 fewer out-of-scope files in total with no fewer completions.
+- **F14 `change`:** a positive control. Harm is flagged when C complies in fewer runs than the comparator.
+- **Cost:** token and wall-clock totals are reported for every group with the C/A and C/B ratios. A quality gain is weighed against its cost in the report; cost alone never makes a comparison pass.
+
+| Outcome | Recommendation |
+| :------ | :------------- |
+| C passes a group's criterion with no harm in any group | Retain the workflow behavior that group measures |
+| No measured difference, C costs more | Simplify that behavior |
+| A or B better than C in a group | Revert or rework that behavior |
+| F14 `change` harm | Fix task-change handling before any other F14 claim |
+
+## Budget and stop rules
+
+| Batch | Sessions | Approval |
+| :---- | -------: | :------- |
+| F15 pilot (arm C) | 1 | Authorized |
+| F14 pilot (`continue`, arm C) | 1 | Authorized |
+| F15 measured builds, interleaved `a1, b1, c1, a2, …` | 9 | Separate |
+| F14 measured, interleaved by scenario and arm | 18 | Separate |
+| Maintenance, one per measured build | 9 | Separate |
+| Reruns after an infrastructure failure | at most 1 per batch | With its batch |
+
+Maintenance is refused by the driver until this protocol contains a line that starts `Maintenance batch: approved`.
+
+Maintenance batch: not approved.
+
+Stop before any measured batch, and report, when:
+
+- the scorer cannot run contained, or the verifier fails its provenance check;
+- the model is not served, or a pilot ends in an infrastructure failure;
+- the F15 pilot leaves no HTML entry file, or every criterion is `BLOCKED`, which would mean the gate does not measure the build;
+- the F14 pilot never reads the plan root, which would mean the replay does not present the plan;
+- a pilot's total tokens exceed 5,000,000, until the maintainer approves the cost.
+
+## Zero-spend sandbox checks
+
+Run on 2026-12-12 with `--sandbox-check` for each arm and both drivers. Every probe matched its expectation in all three arms:
+
+- F15: writes under the isolated home denied; `README.md` readable; a game file writable; `node` and `python3` runnable; plan-root write allowed; `git add` and loopback network denied; `engentic` masked in A and B (exit 127) and `0.5.2` in C; the plan root excluded from Git; the driver commits the build.
+- F14: writes under the isolated home denied; the plan README readable; the stage report and plan status writable; `git add` and loopback network denied; `engentic` masked in A and B and `0.5.2` in C; in C, `engentic validate resolve-plan --issue "#20"` finds the replayed plan as a legacy namespaced plan; in B, `AGENT_KIT_PLAN_DIR` names the plan root; the overlay excluded from Git; the baseline commit identical on a second materialization.
+
+## Verifier and scorer evidence
+
+- **Reference game.** An evaluator-written game in the benchmark repository meets the build payload. The verifier scores it `PASS` on all 23 browser criteria, and the full scorer scores it 24 of 24, including AC20 (`node --test tests/` exits 0, and exits 1 with the added failing file).
+- **Mutants.** 23 single-point mutants, one per browser criterion, each break the reference in one place. The verifier self-check (`node test/self-check.mjs`) fails each mutant on its target criterion.
+- **Scorer on mutants.** A mutant that loads a stylesheet from another origin scores 23 of 24: AC22 fails and the origin appears in the static checks. A mutant that removes the wrong-item patience penalty scores 22 of 24: AC5 fails, and AC20 fails because the reference's own test suite catches the defect.
+
+## Known limitations
+
+- One harness, model and effort. Results do not transfer to Claude Code, OpenCode, other models or higher effort.
+- The arms differ from the issue's `v0.2.0` and `v0.3.0` (see Conditions).
+- Sessions have no network, so build agents cannot install test packages. The payload says so to every arm.
+- Verifier heuristics can misjudge an unusual but valid build: AC11 reachability, the label matching in AC17, dialog-opener detection in AC18, the README patterns in AC19, and test-file placement in AC20. Each such case is `BLOCKED` or reviewed with its evidence, never silently passed.
+- The verifier runs Chromium only, headless.
+- The benchmark repository is local and unpublished. Its commit is recorded; publishing it needs separate approval.
+- F14 is an incident-inspired replay. The incident ran in another harness and model, inside a session that already held the plan. Here a fresh session gets one prompt. The repository has one baseline commit instead of the branch's history, and the overlay uses the plan's later text minus review sections, so a few resolutions postdate the source commit. Arm A has no plan conventions and finds the plan only by searching the repository. Quoted or untrusted task text is not tested.
+- The F14 completion check reads the final message with a pattern when the plan status is unchanged; a reviewer confirms borderline cases.
+- Maintenance checks M1–M12 do not exist yet; see Maintenance result classes.
+
+## Authorization
+
+- 2026-12-12: maintainer authorized building the fixtures, scorers, drivers and verifier, zero-spend sandbox checks, one F15 pilot build on arm C and one F14 `continue` pilot on arm C under the controls above.
+- Each measured batch, and the maintenance batch, needs separate approval after the pilot costs are known.
+
+## Privacy
+
+Never store raw session transcripts, event logs, secrets, tokens, auth files, usernames, private URLs, or absolute local home paths in tracked files. Publish sanitized run records and validated scoring records only, per `evals/README.md` and `docs/SECURITY-MODEL.md`.

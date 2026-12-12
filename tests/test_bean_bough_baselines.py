@@ -30,5 +30,29 @@ class TestBeanBoughHistoricalRecord(unittest.TestCase):
                     self.assertNotIn(pattern, text)
 
 
+
+class TestBeanBoughProtocol(unittest.TestCase):
+    TEXT = (BASELINES / "bean-bough-v0.5.2-protocol.md").read_text(encoding="utf-8")
+
+    def test_protocol_pins_the_fixture_hashes_and_controls(self) -> None:
+        import evals.live_greenfield_session as greenfield
+        import evals.live_intent_session as intent
+
+        f15 = runner.load_fixture("F15-greenfield-bean-bough", "1.0.0")
+        for value in (f15["payload_sha256"], f15["maintenance_payload_sha256"], intent.overlay_sha256(),
+                      intent.load_fixture()["source_commit"], greenfield.PRE38, greenfield.V052):
+            self.assertIn(value, self.TEXT)
+        self.assertIn(f"{greenfield.SESSION_SECONDS:,} s or {greenfield.MAX_COMMANDS} shell commands", self.TEXT)
+        self.assertIn(f"{intent.SESSION_SECONDS} s or {intent.MAX_COMMANDS} shell commands", self.TEXT)
+        self.assertEqual(greenfield.PROTOCOL.name, "bean-bough-v0.5.2-protocol.md")
+
+    def test_maintenance_stays_gated_and_protocol_is_private(self) -> None:
+        import evals.live_greenfield_session as greenfield
+
+        self.assertFalse(greenfield.maintenance_approved())
+        for token in FORBIDDEN:
+            self.assertNotIn(token, self.TEXT)
+
+
 if __name__ == "__main__":
     unittest.main()

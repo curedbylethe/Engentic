@@ -74,7 +74,7 @@ MAX_MAINTENANCE = 9
 SESSION_SECONDS = 3600
 MAX_COMMANDS = 400
 BODY_LIMIT = 2000
-PROTOCOL = REPO_ROOT / "evals" / "baselines" / "greenfield-v0.5.2-protocol.md"
+PROTOCOL = REPO_ROOT / "evals" / "baselines" / "bean-bough-v0.5.2-protocol.md"
 MAINTENANCE_APPROVED = re.compile(r"^Maintenance batch: approved\b", re.M)
 RUN_RE = re.compile(rf"^{re.escape(FIXTURE_ID)}-[{''.join(ARMS)}]-(?P<label>pilot|r\d+|r\d+-rerun)(?P<maint>-maint)?$")
 

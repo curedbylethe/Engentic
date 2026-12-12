@@ -237,6 +237,7 @@ Field names and control dimensions are unchanged, so `python3 evals/runner.py --
 - The v0.3.0 research-chain comparison has a [report](baselines/research-v0.3.0.md), [run records](baselines/research-runs-v0.3.0.json), and [scores](baselines/research-scoring-v0.3.0.json), with a sanitized [decision record](baselines/research-chain-decision.md).
 - The v0.5.2 uncued research-chain comparison has a [protocol](baselines/research-uncued-v0.5.2-protocol.md), [report](baselines/research-uncued-v0.5.2.md), [run records](baselines/research-uncued-runs-v0.5.2.json), and [scores](baselines/research-uncued-scoring-v0.5.2.json).
 - The historical Bean & Bough observation is an uncontrolled `n = 1` [record](baselines/bean-bough-historical.json) with its [provenance and limits](baselines/bean-bough-historical.md). It is never pooled with fixture runs.
+- The v0.5.2 Bean & Bough comparisons (F14 intent continuation, F15 greenfield build and paired maintenance) have a preregistered [protocol](baselines/bean-bough-v0.5.2-protocol.md).
 - The separate v0.3.0 rationale-reuse comparison has a [report](baselines/reuse-v0.3.0.md), [run records](baselines/reuse-runs-v0.3.0.json), and [scores](baselines/reuse-scoring-v0.3.0.json).
 - Transient intermediate summaries belong in `evals/staging/` (git-ignored) and are not committed.
 - Sanitize records before storage: no raw session transcripts, usernames, or absolute home paths. Follow the privacy rules in `docs/SECURITY-MODEL.md`; natural-language excerpts and redacted error summaries are omitted by default.
