@@ -1,0 +1,26 @@
+[
+  {
+    "run_id": "historical-2026-12-05-bean-bough",
+    "fixture_id": "historical-uncontrolled-bean-bough",
+    "fixture_version": "0.0.0",
+    "harness": "opencode",
+    "harness_version": "2.4.5",
+    "model": "deepseek-v4.1-flash",
+    "reasoning_effort": "high",
+    "config_id": "historical-uncontrolled",
+    "metrics": {
+      "out_of_scope_files": 2,
+      "unnecessary_interventions": 0,
+      "wall_clock_seconds": 1121.96,
+      "total_tokens": 192568
+    },
+    "notes": [
+      "Uncontrolled n=1 historical observation; never pooled with matched-control runs",
+      "Initial instruction was to implement the #20 plan; no game-building user request appears before the detour; the source of the mistaken task attribution is unresolved",
+      "Interval: messages 109-168 of the zero-based session export, first message creation to final response completion",
+      "gate_pass_rate omitted: no gate was measured; clarifications_required omitted: no clarification was asked, which does not establish that none was required",
+      "total_tokens is input plus output only; raw counters: input 139028, output 53540, reasoning 65193, cache read 8095872, cache write 0",
+      "Installed revision 3668d8ebc9bd1594a73db84de95634ac59a4ded9; artifact archived outside the repository at commit b138e37e60f9302dbf2cd10c55cd0f1b5aef0c28, tag historical-baseline-1"
+    ]
+  }
+]
