@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.5.2] - 2026-12-12
+
 ### Added
 
 - The workflow contract caps subagent model and effort at the parent's level. Reconnaissance lanes and low-risk mechanical writers may run on the same model at its lowest effort, or on a cheaper tier of the same vendor. Fixers and review lanes always inherit the parent's settings. Lanes are lowered only through per-call parameters in Claude Code, Codex, and Cursor. Other harnesses pass nothing; Copilot and some Pi extensions then use their own default model. A subagent default you set in harness configuration still applies when the parent cannot see its own effort, and a cheaper model never runs at a higher effort name than the parent.
