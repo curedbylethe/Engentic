@@ -74,6 +74,8 @@ RTK hooks rewrite commands, and ProjectMem and CodeGraph hooks can add repositor
 
    `evals/live_longitudinal_session.py` runs four F13 sessions in sequence. It reuses the same session auth, write-denial probe and limits (one pilot sequence, nine measured sequences, one rerun after an infrastructure failure). The session home and repository sit under the artifact root, outside the temporary directories the sandbox may write. Event logs go to a sibling directory, so a later session's working tree never contains an earlier transcript. The driver, not the sandboxed session, commits each issue and each session's work. `evals/score_longitudinal.py` runs the session's code and the hidden tests only through `contained_run`.
 
+   `evals/score_greenfield.py` scores F15 builds in two parts. The external verifier is evaluator code. It loads the agent-written game only inside Chromium with Chromium's OS sandbox on, from `file://`, and aborts and records every request to another origin. The agent's documented test command, and the same command with an injected failing test, run only through `contained_run`.
+
 7. **Planned F3 fixture:** the planned F3 fixture uses the same contained routing scorer for behavioral tests. The F3 2.0.0 comparison driver prepares a private six-slot experiment, verifies its pins and sandbox before measurement, and claims the artifact root once. It records a slot before invoking the model process, including failed launches. Each isolated auth copy is removed on exit. Its synthetic origin identifies the supplied plan locally. Agents have no reason to contact it or change Git metadata. The historical F3 replay reads private experiment artifacts locally and emits the same sanitized fields as the original report.
 
 ## CI scope
