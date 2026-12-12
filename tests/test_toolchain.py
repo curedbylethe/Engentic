@@ -22,11 +22,10 @@ FAKE_TOKLESS = textwrap.dedent('''\
         with open(log, "a") as f:
             f.write(json.dumps({"argv": args, "cwd": os.getcwd(), "home": os.environ.get("HOME")}) + "\\n")
     if args == ["--version"]:
-        print(os.environ.get("FAKE_TOKLESS_VERSION", "1.0.19")); sys.exit(0)
+        print("1.0.19"); sys.exit(0)
     if args == ["--help"]:
         print("Flags:\\n  --agents <list>  x\\n  --tools <list>  x")
-        if not os.environ.get("FAKE_TOKLESS_OLD"):
-            print("  --add  x\\n  --no-project  x\\n  --no-self-update  x")
+        print("  --add  x\\n  --no-project  x\\n  --no-self-update  x")
         sys.exit(0)
     print("provider stdout line")
     print("provider progress line", file=sys.stderr)
@@ -145,63 +144,6 @@ class TestToolchainCLI(unittest.TestCase):
         self.assertTrue(any(check["severity"] == "FAIL" and check["harness"] == "opencode"
                             for check in result["toolchain"]["verification"]["checks"]))
 
-    def test_missing_tokless_with_opencode_v1_offers_bootstrap(self):
-        fakebin = self.home / "fakebin"
-        fakebin.mkdir()
-        opencode = fakebin / "opencode"
-        opencode.write_text('#!/bin/sh\necho "${FAKE_OPENCODE_VERSION:-2.4.5}"\n')
-        opencode.chmod(0o755)
-        result = self.cli(
-            "install", "--with-tools", "--apply", "--only", "opencode",
-            PATH=str(fakebin), FAKE_OPENCODE_VERSION="1.14.2", input="n\n",
-        )
-        self.assertEqual(result.returncode, 1)
-        self.assertIn("Tokless not installed", result.stderr)
-        self.assertIn("Install the latest Tokless", result.stderr)
-        self.assertFalse((self.home / ".local").exists())
-
-    def test_missing_tokless_with_redirect_blocker_never_prompts(self):
-        result = self.cli(
-            "install", "--with-tools", "--apply", "--only", "codex",
-            PATH="", CODEX_HOME=str(self.home.parent), input="y\n",
-        )
-        self.assertEqual(result.returncode, 1)
-        self.assertIn("CODEX_HOME", result.stderr)
-        self.assertNotIn("Install the latest Tokless", result.stderr)
-        self.assertFalse((self.home / ".local").exists())
-
-    def test_missing_provider_unsafe_flags_and_redirect_refuse_before_apply(self):
-        for env, reason in (({"PATH": ""}, "tokless"), ({"FAKE_TOKLESS_OLD": "1"}, "--no-project"),
-                            ({"CODEX_HOME": str(self.home.parent)}, "CODEX_HOME")):
-            with self.subTest(env=env):
-                preview = self.report("install", "--with-tools", "--only", "codex", exit_code=1, **env)
-                self.assertFalse(preview["toolchain"]["ready"])
-                self.assertIn(reason, " ".join(preview["toolchain"]["blockers"]))
-                result = self.cli("install", "--with-tools", "--apply", "--only", "codex", input="", **env)
-                self.assertEqual(result.returncode, 1)
-                self.assertIn(reason, result.stderr)
-                self.assertEqual(self.installs(), [])
-                self.assertEqual(list(self.home.iterdir()), [])
-
-    def test_bootstrap_declined_or_eof_installs_nothing(self):
-        for answer in ("n\n", "", "maybe\n"):
-            with self.subTest(answer=answer):
-                result = self.cli("install", "--with-tools", "--apply", "--only", "codex",
-                                  PATH="", input=answer)
-                self.assertEqual(result.returncode, 1)
-                self.assertIn("Install the latest Tokless", result.stderr)
-                self.assertIn("Tokless not installed", result.stderr)
-                self.assertEqual(list(self.home.iterdir()), [])
-
-    def test_below_required_version_preview_never_prompts_or_downloads(self):
-        preview = self.report("install", "--with-tools", "--only", "codex", exit_code=1,
-                              FAKE_TOKLESS_VERSION="1.0.18")
-        self.assertFalse(preview["toolchain"]["ready"])
-        self.assertIn("required version 1.0.19", " ".join(preview["toolchain"]["blockers"]))
-        self.assertEqual(self.installs(), [])
-        self.assertEqual(list(self.home.iterdir()), [])
-        self.assertFalse((self.home / ".local").exists())
-
     @unittest.skipIf(sys.platform.startswith("win"), "fake provider is a POSIX script")
     def test_bootstrap_approved_installs_verified_latest_and_applies(self):
         fake = (f"#!{sys.executable}\n" + FAKE_TOKLESS).encode()
@@ -228,7 +170,7 @@ class TestToolchainCLI(unittest.TestCase):
                 pass
 
         server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Release)
-        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread = threading.Thread(target=server.serve_forever, args=(0.01,), daemon=True)
         thread.start()
         try:
             result = self.cli(
@@ -275,7 +217,7 @@ class TestToolchainCLI(unittest.TestCase):
                 pass
 
         server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Release)
-        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread = threading.Thread(target=server.serve_forever, args=(0.01,), daemon=True)
         thread.start()
         outdated_dir = self.home / "outdated-bin"
         outdated_dir.mkdir()
@@ -309,24 +251,6 @@ class TestToolchainCLI(unittest.TestCase):
         self.assertEqual(self.cli("install", "--with-tools", "--apply", "--only", "codex").returncode, 1)
         self.assertEqual(self.installs(), [])
         self.assertFalse((self.home / ".agents/engentic-ownership.json").exists())
-
-    def test_default_symlink_redirects_refuse_before_apply(self):
-        outside = self.home.parent / "outside"
-        outside.mkdir()
-        for name in (".codex", ".codex/config.toml", ".config"):
-            with self.subTest(path=name):
-                redirect = self.home / name
-                target = outside / ("config.toml" if name.endswith(".toml") else "")
-                redirect.parent.mkdir(parents=True, exist_ok=True)
-                redirect.symlink_to(target)
-                try:
-                    result = self.cli("install", "--with-tools", "--apply", "--only", "codex")
-                    self.assertEqual(result.returncode, 1)
-                    self.assertIn("outside --home", result.stderr)
-                    self.assertEqual(self.installs(), [])
-                    self.assertEqual(list(outside.iterdir()), [])
-                finally:
-                    redirect.unlink()
 
     def test_provider_failure_routes_output_and_retry_completes(self):
         result = self.cli("install", "--with-tools", "--apply", "--only", "codex", FAKE_TOKLESS_EXIT="3")

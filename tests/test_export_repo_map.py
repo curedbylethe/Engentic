@@ -54,20 +54,6 @@ class TestGoRepoMap(unittest.TestCase):
             self.skipTest("sqlite3 CLI unavailable")
         (self.tools / "sqlite3").symlink_to(sqlite)
 
-    def test_missing_prerequisites(self):
-        missing = self.run_export()
-        self.assertEqual(missing.returncode, 1, missing.stderr)
-        self.assertIn("codegraph init", missing.stderr)
-        _make_fixture_db(self.repo)
-        missing = self.run_export()
-        self.assertEqual(missing.returncode, 1, missing.stderr)
-        self.assertIn("Install sqlite3", missing.stderr)
-        self.link_sqlite()
-        (self.tools / "codegraph").unlink()
-        missing = self.run_export()
-        self.assertEqual(missing.returncode, 1, missing.stderr)
-        self.assertIn("Install CodeGraph", missing.stderr)
-
     def test_html_themes_xss_escaping_and_private_output(self):
         self.link_sqlite()
         _make_fixture_db(self.repo)

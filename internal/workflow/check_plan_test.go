@@ -174,3 +174,19 @@ func TestCheckPlanCitations(t *testing.T) {
 		})
 	}
 }
+
+func TestCheckPlanMissingReadme(t *testing.T) {
+	dir := t.TempDir()
+	writePlanStage(t, dir, "01-a", "none", "`gone/thing.py` exclusive to this stage.", "\n`absent/place.go:2`")
+	got := CheckPlan(dir, "")
+	checkDiagnostics(t, got, "Missing required plan file: README.md")
+	if strings.Contains(strings.Join(got, "\n"), "README.md missing") {
+		t.Fatalf("checked missing README headers: %v", got)
+	}
+	readme := filepath.Join(dir, "README.md")
+	identityTestWrite(t, readme, "")
+	checkDiagnostics(t, CheckPlan(dir, ""), "README.md missing 'Issue:' header")
+	identityTestWrite(t, readme, planHeader+noArtifacts)
+	checkDiagnostics(t, CheckPlan(dir, ""))
+	checkDiagnostics(t, CheckPlan(dir, t.TempDir()), "gone/thing.py", "absent/place.go")
+}

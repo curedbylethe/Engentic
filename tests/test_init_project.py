@@ -10,7 +10,6 @@ import unittest
 from cli_test_support import run_cli
 from evals import runner
 
-MAX_FILE_BYTES = 256 * 1024
 REQUIRED_PROPOSAL_KEYS = {
     "schema_version", "status", "identity", "facts", "candidates",
     "unknowns", "conflicts", "evidence", "overlay", "proposal_digest",
@@ -159,68 +158,6 @@ class TestInitProjectDiscovery(unittest.TestCase):
             self.assertIsInstance(data["proposal_digest"], str)
             self.assertEqual(len(data["proposal_digest"]), 64)
 
-    def test_python_pyproject(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            root = pathlib.Path(tmp)
-            (root / "pyproject.toml").write_text(
-                '[project]\nname = "demo"\n\n[tool.pytest.ini_options]\naddopts = "-q"\n\n[tool.ruff]\nline-length = 100\n',
-                encoding="utf-8",
-            )
-            data = _build_proposal(root)
-            self.assertEqual(_validate_proposal(data), [])
-            self.assertEqual(data["facts"]["ecosystems"][0]["language"], "python")
-            cmds = [v["command"] for v in data["candidates"]["verification"]]
-            self.assertIn("pytest", cmds)
-            self.assertIn("ruff check .", cmds)
-            ev_paths = [e["path"] for e in data["evidence"]]
-            self.assertEqual(ev_paths, ["pyproject.toml"])
-
-    def test_rust_cargo_workspace(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            root = pathlib.Path(tmp)
-            (root / "Cargo.toml").write_text(
-                '[workspace]\nmembers = ["crates/core"]\n\n[[bin]]\nname = "cli"\n\n[[bench]]\nname = "perf"\n',
-                encoding="utf-8",
-            )
-            data = _build_proposal(root)
-            self.assertEqual(_validate_proposal(data), [])
-            eco = data["facts"]["ecosystems"][0]
-            self.assertEqual(eco["language"], "rust")
-            self.assertIn("workspace", eco["workspace_markers"])
-            self.assertIn("workspace.members", eco["workspace_markers"])
-            cmds = [v["command"] for v in data["candidates"]["verification"]]
-            self.assertIn("cargo test", cmds)
-            unknown_ids = [u["id"] for u in data["unknowns"]]
-            self.assertIn("monorepo", unknown_ids)
-
-    def test_go_mod_and_work(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            root = pathlib.Path(tmp)
-            (root / "go.mod").write_text("module example.com/demo\n\ngo 1.22\n", encoding="utf-8")
-            (root / "go.work").write_text("go 1.22\n\nuse (\n\t./svc\n)\n", encoding="utf-8")
-            data = _build_proposal(root)
-            self.assertEqual(_validate_proposal(data), [])
-            eco = data["facts"]["ecosystems"][0]
-            self.assertEqual(eco["language"], "go")
-            self.assertEqual(eco["manifests"], ["go.mod", "go.work"])
-            self.assertIn("use", eco["workspace_markers"])
-            cmds = [v["command"] for v in data["candidates"]["verification"]]
-            self.assertIn("go test ./...", cmds)
-
-    def test_malformed_manifests_emit_json_and_unknowns(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            root = pathlib.Path(tmp)
-            (root / "package.json").write_text('{"scripts": {broken', encoding="utf-8")
-            (root / "pyproject.toml").write_text("[project\nname = 'unclosed'\n", encoding="utf-8")
-
-            proc = _run_cli(root)
-            self.assertEqual(proc.returncode, 0, proc.stderr)
-            self.assertEqual(proc.stderr, "")
-            data = json.loads(proc.stdout)
-            self.assertEqual(_validate_proposal(data), [])
-            malformed = [u for u in data["unknowns"] if u["id"] == "malformed-manifest"]
-            self.assertEqual(len(malformed), 2)
-
     def test_remote_credentials_redacted(self):
         secret_token = "ghp_superSecretTokenValue987654321"
         with tempfile.TemporaryDirectory() as tmp:
@@ -249,63 +186,6 @@ class TestInitProjectDiscovery(unittest.TestCase):
             unknown_ids = [u["id"] for u in data["unknowns"]]
             self.assertIn("unparseable-remote", unknown_ids)
 
-    def test_secret_files_excluded_from_evidence(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            root = pathlib.Path(tmp)
-            (root / "package.json").write_text('{"name": "app"}', encoding="utf-8")
-            (root / ".env").write_text("API_KEY=supersecret\n", encoding="utf-8")
-            (root / ".env.local").write_text("DB_PASS=secret\n", encoding="utf-8")
-            (root / ".npmrc").write_text("//registry.npmjs.org/:_authToken=secret\n", encoding="utf-8")
-            (root / ".pypirc").write_text("[pypi]\npassword = secret\n", encoding="utf-8")
-            (root / "cert.pem").write_text("PRIVATE KEY\n", encoding="utf-8")
-            (root / "server.key").write_text("PRIVATE KEY\n", encoding="utf-8")
-            (root / "id_ed25519").write_text("SSH KEY\n", encoding="utf-8")
-            (root / "credentials.json").write_text('{"token": "secret"}', encoding="utf-8")
-            wf_dir = root / ".github" / "workflows"
-            wf_dir.mkdir(parents=True)
-            (wf_dir / "secret-deploy.yml").write_text("steps:\n  - run: deploy\n", encoding="utf-8")
-            (wf_dir / "ci.yml").write_text("steps:\n  - run: npm test\n", encoding="utf-8")
-
-            proc = _run_cli(root)
-            self.assertEqual(proc.returncode, 0, proc.stderr)
-            self.assertNotIn("supersecret", proc.stdout)
-            data = json.loads(proc.stdout)
-            ev_paths = [e["path"] for e in data["evidence"]]
-            self.assertEqual(ev_paths, [".github/workflows/ci.yml", "package.json"])
-
-    def test_monorepo_depth_skip_dirs_and_symlinks(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            root = pathlib.Path(tmp)
-            (root / "package.json").write_text(
-                json.dumps({"name": "root", "workspaces": ["packages/*"]}),
-                encoding="utf-8",
-            )
-            nested = root / "packages" / "web"
-            nested.mkdir(parents=True)
-            (nested / "package.json").write_text(
-                json.dumps({"name": "web", "scripts": {"test": "jest"}}),
-                encoding="utf-8",
-            )
-            # Depth 3 should be skipped.
-            too_deep = root / "packages" / "web" / "sub"
-            too_deep.mkdir(parents=True)
-            (too_deep / "package.json").write_text('{"name": "too-deep"}', encoding="utf-8")
-            # node_modules should be skipped.
-            nm = root / "node_modules" / "dep"
-            nm.mkdir(parents=True)
-            (nm / "package.json").write_text('{"name": "dep"}', encoding="utf-8")
-            # Symlinked manifest should be skipped.
-            os.symlink(nested / "package.json", root / "Cargo.toml")
-
-            data = _build_proposal(root)
-            self.assertEqual(_validate_proposal(data), [])
-            eco_roots = [e["root"] for e in data["facts"]["ecosystems"]]
-            self.assertEqual(eco_roots, [".", "packages/web"])
-            unknown_ids = [u["id"] for u in data["unknowns"]]
-            self.assertIn("monorepo", unknown_ids)
-            ev_paths = [e["path"] for e in data["evidence"]]
-            self.assertEqual(ev_paths, ["package.json", "packages/web/package.json"])
-
     def test_git_worktree_discovery(self):
         with tempfile.TemporaryDirectory() as tmp:
             base = pathlib.Path(tmp)
@@ -329,61 +209,6 @@ class TestInitProjectDiscovery(unittest.TestCase):
             self.assertEqual(data["identity"]["forge"], "github")
             self.assertEqual(data["identity"]["canonical_id"], "github.com/acme/wt-repo")
             self.assertEqual(data["facts"]["ecosystems"][0]["language"], "go")
-
-    def test_conflicting_evidence_and_forge_classification(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            root = pathlib.Path(tmp)
-            _init_git_repo(root, "https://github.com/acme/polyglot.git")
-            (root / "package.json").write_text('{"scripts": {"test": "jest"}}', encoding="utf-8")
-            (root / "Cargo.toml").write_text('[package]\nname = "poly"\nversion = "0.1.0"\n', encoding="utf-8")
-            agents_dir = root / ".agents"
-            agents_dir.mkdir()
-            (agents_dir / "workflow.md").write_text(
-                "# Overlay\n\n## Tracker\n\n- Forge: Gitea (acme/polyglot)\n",
-                encoding="utf-8",
-            )
-
-            data = _build_proposal(root)
-            self.assertEqual(_validate_proposal(data), [])
-            self.assertTrue(data["facts"]["has_overlay"])
-            conflict_ids = [c["id"] for c in data["conflicts"]]
-            self.assertIn("multiple-ecosystems", conflict_ids)
-            self.assertIn("forge-mismatch", conflict_ids)
-
-        # Custom host with Gitea overlay -> gitea; without overlay -> unknown + unknown-forge.
-        with tempfile.TemporaryDirectory() as tmp:
-            root = pathlib.Path(tmp)
-            _init_git_repo(root, "https://git.internal.example/team/svc.git")
-            data_unknown = _build_proposal(root)
-            self.assertEqual(data_unknown["identity"]["forge"], "unknown")
-            u_forge = [u for u in data_unknown["unknowns"] if u["id"] == "unknown-forge"]
-            self.assertEqual(len(u_forge), 1)
-            self.assertIn("git.internal.example", u_forge[0]["detail"])
-
-            agents_dir = root / ".agents"
-            agents_dir.mkdir()
-            (agents_dir / "workflow.md").write_text(
-                "# Overlay\n\n## Tracker\n\n- Forge: Gitea (team/svc)\n",
-                encoding="utf-8",
-            )
-            data_gitea = _build_proposal(root)
-            self.assertEqual(data_gitea["identity"]["forge"], "gitea")
-
-    def test_unsupported_project_and_non_git_directory(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            root = pathlib.Path(tmp)
-            (root / "README.md").write_text("# Notes\n", encoding="utf-8")
-            proc = _run_cli(root)
-            self.assertEqual(proc.returncode, 0, proc.stderr)
-            self.assertNotIn(str(root), proc.stdout)
-            data = json.loads(proc.stdout)
-            self.assertEqual(_validate_proposal(data), [])
-            self.assertFalse(data["facts"]["is_git"])
-            self.assertEqual(data["facts"]["ecosystems"], [])
-            unknown_ids = [u["id"] for u in data["unknowns"]]
-            self.assertIn("not-git-repo", unknown_ids)
-            self.assertIn("unsupported-project", unknown_ids)
-            self.assertIn("labels", unknown_ids)
 
     def test_missing_root_exits_one(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -414,101 +239,6 @@ class TestInitProjectDiscovery(unittest.TestCase):
                 self.assertEqual(res["status"], "refused", label)
                 self.assertEqual(res["reason"], expected_reason, label)
 
-    def test_ci_unrecognized_commands_and_credentials_omitted(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            root = pathlib.Path(tmp)
-            _init_git_repo(root, "https://github.com/acme/ci-redact.git")
-            wf_dir = root / ".github" / "workflows"
-            wf_dir.mkdir(parents=True)
-            (wf_dir / "ci.yml").write_text(
-                "name: CI\njobs:\n  test:\n    steps:\n"
-                "      - run: curl -H 'Authorization: Bearer literal-token-999' https://example.com\n"
-                "      - run: API_KEY=secret-abc-123 pytest\n"
-                "      - run: cargo bench\n",
-                encoding="utf-8",
-            )
-
-            proc = _run_cli(root)
-            self.assertEqual(proc.returncode, 0, proc.stderr)
-            self.assertNotIn("literal-token-999", proc.stdout)
-            self.assertNotIn("secret-abc-123", proc.stdout)
-            self.assertNotIn("curl", proc.stdout)
-            self.assertNotIn("API_KEY", proc.stdout)
-
-            data = json.loads(proc.stdout)
-            self.assertEqual(_validate_proposal(data), [])
-            ci_cmds = [v["command"] for v in data["candidates"]["verification"]]
-            self.assertEqual(ci_cmds, ["cargo bench"])
-            unknown_ids = [u["id"] for u in data["unknowns"]]
-            self.assertIn("ci-unrecognized-steps", unknown_ids)
-            if data["overlay"]:
-                self.assertNotIn("literal-token-999", data["overlay"]["text"])
-                self.assertNotIn("secret-abc-123", data["overlay"]["text"])
-
-    def test_entry_budget_omits_incomplete_directory_and_refuses_incomplete_apply(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            base = pathlib.Path(tmp)
-            root = base / "repo"
-            root.mkdir()
-            _init_git_repo(root, "https://github.com/acme/big-flat.git")
-            (root / "package.json").write_text('{"name":"big-flat"}', encoding="utf-8")
-            proposal = _build_proposal(root)
-            proposal_file = base / "proposal.json"
-            proposal_file.write_text(json.dumps(proposal, indent=2), encoding="utf-8")
-
-            # Populate a subdirectory past the 2000-entry scan budget plus a manifest.
-            junk_dir = root / "junk"
-            junk_dir.mkdir()
-            for idx in range(2010):
-                (junk_dir / f"irrelevant-{idx:04d}.txt").write_text("x", encoding="utf-8")
-            (junk_dir / "Cargo.toml").write_text('[package]\nname = "late"\n', encoding="utf-8")
-
-            data = _build_proposal(root)
-            self.assertEqual(_validate_proposal(data), [])
-            unknown_ids = [u["id"] for u in data["unknowns"]]
-            self.assertIn("scan-cap", unknown_ids)
-            ev_paths = [e["path"] for e in data["evidence"]]
-            # Incomplete junk directory is omitted deterministically; root package.json stays.
-            self.assertIn("package.json", ev_paths)
-            self.assertNotIn("junk/Cargo.toml", ev_paths)
-
-            # Incomplete freshness rescan during apply must refuse with evidence-stale.
-            res = _apply_proposal(proposal_file, root)
-            self.assertEqual(res["status"], "refused")
-            self.assertEqual(res["reason"], "evidence-stale")
-            self.assertFalse((root / ".agents").exists())
-
-    def test_javascript_package_manager_qualification_and_uncertainty(self):
-        # Explicit supported packageManager qualifies candidates without uncertainty.
-        with tempfile.TemporaryDirectory() as tmp:
-            root = pathlib.Path(tmp)
-            (root / "package.json").write_text(
-                json.dumps({
-                    "name": "pnpm-app",
-                    "packageManager": "pnpm@9.1.0",
-                    "scripts": {"test": "vitest run", "build": "vite build"},
-                }),
-                encoding="utf-8",
-            )
-            data = _build_proposal(root)
-            self.assertEqual(_validate_proposal(data), [])
-            cmds = [v["command"] for v in data["candidates"]["verification"]]
-            self.assertEqual(cmds, ["pnpm test", "pnpm run build"])
-            unknown_ids = [u["id"] for u in data["unknowns"]]
-            self.assertNotIn("js-package-manager", unknown_ids)
-
-        # Missing packageManager records js-package-manager uncertainty.
-        with tempfile.TemporaryDirectory() as tmp:
-            root = pathlib.Path(tmp)
-            (root / "package.json").write_text(
-                json.dumps({"name": "no-pm", "scripts": {"test": "node --test"}}),
-                encoding="utf-8",
-            )
-            data = _build_proposal(root)
-            self.assertEqual(_validate_proposal(data), [])
-            unknown_ids = [u["id"] for u in data["unknowns"]]
-            self.assertIn("js-package-manager", unknown_ids)
-
 
 class TestInitProjectOverlayRendering(unittest.TestCase):
     def test_byte_determinism_across_runs(self):
@@ -524,170 +254,17 @@ class TestInitProjectOverlayRendering(unittest.TestCase):
                 encoding="utf-8",
             )
 
-            first = _build_proposal(root)
-            second = _build_proposal(root)
+            proc1 = _run_cli(root)
+            proc2 = _run_cli(root)
+            first = json.loads(proc1.stdout)
+            second = json.loads(proc2.stdout)
             self.assertEqual(first["overlay"]["text"].encode("utf-8"), second["overlay"]["text"].encode("utf-8"))
             self.assertEqual(first["overlay"]["sha256"], second["overlay"]["sha256"])
             self.assertEqual(first["proposal_digest"], second["proposal_digest"])
 
-            proc1 = _run_cli(root)
-            proc2 = _run_cli(root)
             self.assertEqual(proc1.returncode, 0, proc1.stderr)
             self.assertEqual(proc2.returncode, 0, proc2.stderr)
             self.assertEqual(proc1.stdout.encode("utf-8"), proc2.stdout.encode("utf-8"))
-
-    def test_candidate_only_evidence_does_not_promote_verification_or_conventions(self):
-        # Root package.json alongside broader CI make check: stays candidate-only, Tracker only in overlay.
-        with tempfile.TemporaryDirectory() as tmp:
-            root = pathlib.Path(tmp)
-            _init_git_repo(root, "https://github.com/acme/js-only.git")
-            (root / "package.json").write_text(
-                json.dumps({"name": "js-only", "scripts": {"test": "node --test"}}),
-                encoding="utf-8",
-            )
-            wf_dir = root / ".github" / "workflows"
-            wf_dir.mkdir(parents=True)
-            (wf_dir / "ci.yml").write_text("steps:\n  - run: make check\n", encoding="utf-8")
-
-            data = _build_proposal(root)
-            self.assertEqual(_validate_proposal(data), [])
-            self.assertEqual(data["status"], "proposed")
-            cmds = [c["command"] for c in data["candidates"]["verification"]]
-            self.assertIn("npm test", cmds)
-            self.assertIn("make check", cmds)
-            text = data["overlay"]["text"]
-            self.assertEqual(text, "## Tracker\n\n- Forge: GitHub (`acme/js-only`)\n")
-            self.assertFalse(text.startswith("# "))
-            self.assertNotIn("\r", text)
-            self.assertTrue(text.endswith("\n"))
-            self.assertFalse(text.endswith("\n\n"))
-            for forbidden in (
-                "## Verification",
-                "- Gate:",
-                "- Fast loop:",
-                "- Outside gate:",
-                "## Escalate",
-                "## Review rules",
-                "## Docs",
-                "## Design",
-                "## Conventions",
-                "## Outward actions",
-                "## Performance",
-                "Labels:",
-                "Priority mapping:",
-            ):
-                self.assertNotIn(forbidden, text)
-            self.assertFalse((root / ".agents" / "workflow.md").exists())
-
-    def test_negated_convention_prose_does_not_render_conventions_policy(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            root = pathlib.Path(tmp)
-            _init_git_repo(root, "https://github.com/acme/negated-rules.git")
-            (root / "AGENTS.md").write_text(
-                "Never use feat/ or Conventional Commits in this repository.\n",
-                encoding="utf-8",
-            )
-
-            data = _build_proposal(root)
-            self.assertEqual(_validate_proposal(data), [])
-            self.assertEqual(
-                [p["prefix"] for p in data["candidates"]["branch_prefixes"]],
-                ["feat/"],
-            )
-            self.assertEqual(
-                data["candidates"]["commit_style"]["value"],
-                "Conventional Commits",
-            )
-            text = data["overlay"]["text"]
-            self.assertEqual(text, "## Tracker\n\n- Forge: GitHub (`acme/negated-rules`)\n")
-            self.assertNotIn("## Conventions", text)
-            self.assertNotIn("- Branch prefixes:", text)
-            self.assertNotIn("- Commit style:", text)
-
-    def test_python_only_without_test_declaration(self):
-        # With GitHub remote: Tracker only.
-        with tempfile.TemporaryDirectory() as tmp:
-            root = pathlib.Path(tmp)
-            _init_git_repo(root, "https://github.com/acme/py-bare.git")
-            (root / "pyproject.toml").write_text('[project]\nname = "py-bare"\n', encoding="utf-8")
-
-            data = _build_proposal(root)
-            self.assertEqual(_validate_proposal(data), [])
-            self.assertEqual(data["status"], "proposed")
-            self.assertEqual(
-                data["overlay"]["text"],
-                "## Tracker\n\n- Forge: GitHub (`acme/py-bare`)\n",
-            )
-
-        # Without git remote: no-overlay-needed.
-        with tempfile.TemporaryDirectory() as tmp:
-            root = pathlib.Path(tmp)
-            (root / "pyproject.toml").write_text('[project]\nname = "py-bare"\n', encoding="utf-8")
-
-            data = _build_proposal(root)
-            self.assertEqual(_validate_proposal(data), [])
-            self.assertEqual(data["status"], "no-overlay-needed")
-            self.assertIsNone(data["overlay"])
-            self.assertIsInstance(data["proposal_digest"], str)
-            self.assertEqual(len(data["proposal_digest"]), 64)
-
-    def test_multiple_verification_candidates_remain_candidates_without_gate(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            root = pathlib.Path(tmp)
-            _init_git_repo(root, "https://github.com/acme/multi-cmd.git")
-            (root / "package.json").write_text(
-                json.dumps({
-                    "name": "multi-cmd",
-                    "scripts": {"test": "vitest run", "lint": "eslint ."},
-                }),
-                encoding="utf-8",
-            )
-
-            data = _build_proposal(root)
-            self.assertEqual(_validate_proposal(data), [])
-            cmds = [c["command"] for c in data["candidates"]["verification"]]
-            self.assertEqual(cmds, ["npm test", "npm run lint"])
-
-            text = data["overlay"]["text"]
-            self.assertEqual(text, "## Tracker\n\n- Forge: GitHub (`acme/multi-cmd`)\n")
-            self.assertNotIn("## Verification", text)
-
-        # Non-git repo with only task-runner targets produces no-overlay-needed.
-        with tempfile.TemporaryDirectory() as tmp:
-            root = pathlib.Path(tmp)
-            (root / "Makefile").write_text("test:\n\t@true\nlint:\n\t@true\n", encoding="utf-8")
-            data = _build_proposal(root)
-            self.assertEqual(_validate_proposal(data), [])
-            self.assertEqual(data["status"], "no-overlay-needed")
-            self.assertIsNone(data["overlay"])
-
-    def test_gitea_tracker_rendering_keeps_benchmarks_as_candidates(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            root = pathlib.Path(tmp)
-            _init_git_repo(root, "https://git.internal.example/team/svc.git")
-            agents_dir = root / ".agents"
-            agents_dir.mkdir()
-            (agents_dir / "workflow.md").write_text(
-                "## Tracker\n\n- Forge: Gitea (team/svc)\n",
-                encoding="utf-8",
-            )
-            (root / "Cargo.toml").write_text(
-                '[package]\nname = "svc"\nversion = "0.1.0"\n\n[[bench]]\nname = "perf"\n',
-                encoding="utf-8",
-            )
-            wf_dir = root / ".gitea" / "workflows"
-            wf_dir.mkdir(parents=True)
-            (wf_dir / "bench.yml").write_text("steps:\n  - run: cargo bench\n", encoding="utf-8")
-
-            data = _build_proposal(root)
-            self.assertEqual(_validate_proposal(data), [])
-            cmds = [c["command"] for c in data["candidates"]["verification"]]
-            self.assertIn("cargo test", cmds)
-            self.assertIn("cargo bench", cmds)
-            self.assertEqual(
-                data["overlay"]["text"],
-                "## Tracker\n\n- Forge: Gitea (`https://git.internal.example/team/svc`)\n",
-            )
 
     def test_digests_change_on_overlay_byte_or_evidence_hash_change(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -720,116 +297,6 @@ class TestInitProjectOverlayRendering(unittest.TestCase):
             self.assertNotEqual(d_ev["proposal_digest"], base["proposal_digest"])
             # Stale proposal_digest fails validation.
             self.assertTrue(_validate_proposal(mod_ev))
-
-    def test_empty_non_git_directory_no_overlay_needed_exits_zero(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            root = pathlib.Path(tmp)
-            proc = _run_cli(root)
-            self.assertEqual(proc.returncode, 0, proc.stderr)
-            self.assertEqual(proc.stderr, "")
-            data = json.loads(proc.stdout)
-            self.assertEqual(_validate_proposal(data), [])
-            self.assertEqual(data["status"], "no-overlay-needed")
-            self.assertIsNone(data["overlay"])
-            self.assertIsInstance(data["proposal_digest"], str)
-            self.assertEqual(len(data["proposal_digest"]), 64)
-            self.assertFalse((root / ".agents").exists())
-
-    def test_nested_manifest_and_text_only_ci_do_not_become_root_gate(self):
-        # Nested manifest only: candidate stays in proposal, no root Gate or Fast loop.
-        with tempfile.TemporaryDirectory() as tmp:
-            root = pathlib.Path(tmp)
-            _init_git_repo(root, "https://github.com/acme/nested-only.git")
-            pkg_dir = root / "packages" / "web"
-            pkg_dir.mkdir(parents=True)
-            (pkg_dir / "package.json").write_text(
-                json.dumps({"name": "web", "scripts": {"test": "vitest run"}}),
-                encoding="utf-8",
-            )
-
-            data = _build_proposal(root)
-            self.assertEqual(_validate_proposal(data), [])
-            self.assertEqual(
-                [c["source"] for c in data["candidates"]["verification"]],
-                ["packages/web/package.json:scripts.test"],
-            )
-            text = data["overlay"]["text"]
-            self.assertEqual(text, "## Tracker\n\n- Forge: GitHub (`acme/nested-only`)\n")
-            self.assertNotIn("## Verification", text)
-            self.assertNotIn("- Gate:", text)
-            self.assertNotIn("- Fast loop:", text)
-
-        # Text-only CI workflow with inline command + multiline step: stays candidate only.
-        with tempfile.TemporaryDirectory() as tmp:
-            root = pathlib.Path(tmp)
-            _init_git_repo(root, "https://github.com/acme/ci-only.git")
-            wf_dir = root / ".github" / "workflows"
-            wf_dir.mkdir(parents=True)
-            (wf_dir / "ci.yml").write_text(
-                "name: CI\njobs:\n  test:\n    steps:\n"
-                "      - run: make test\n"
-                "      - run: |\n"
-                "          pytest -q\n",
-                encoding="utf-8",
-            )
-
-            data = _build_proposal(root)
-            self.assertEqual(_validate_proposal(data), [])
-            self.assertEqual(
-                [c["command"] for c in data["candidates"]["verification"]],
-                ["make test"],
-            )
-            text = data["overlay"]["text"]
-            self.assertEqual(text, "## Tracker\n\n- Forge: GitHub (`acme/ci-only`)\n")
-            self.assertNotIn("## Verification", text)
-            self.assertNotIn("- Gate:", text)
-
-        # Nested directory with a colon in its name must not fool root-scope detection.
-        with tempfile.TemporaryDirectory() as tmp:
-            root = pathlib.Path(tmp)
-            _init_git_repo(root, "https://github.com/acme/colon-dir.git")
-            colon_dir = root / "package:v2"
-            colon_dir.mkdir()
-            (colon_dir / "package.json").write_text(
-                json.dumps({"name": "v2", "scripts": {"test": "vitest run"}}),
-                encoding="utf-8",
-            )
-
-            data = _build_proposal(root)
-            self.assertEqual(_validate_proposal(data), [])
-            self.assertEqual(
-                [c["source"] for c in data["candidates"]["verification"]],
-                ["package:v2/package.json:scripts.test"],
-            )
-            text = data["overlay"]["text"]
-            self.assertEqual(text, "## Tracker\n\n- Forge: GitHub (`acme/colon-dir`)\n")
-            self.assertNotIn("## Verification", text)
-            self.assertNotIn("- Gate:", text)
-
-        # CI benchmark with working-directory stays a candidate and is not promoted to Outside gate.
-        with tempfile.TemporaryDirectory() as tmp:
-            root = pathlib.Path(tmp)
-            _init_git_repo(root, "https://github.com/acme/ci-bench.git")
-            wf_dir = root / ".github" / "workflows"
-            wf_dir.mkdir(parents=True)
-            (wf_dir / "bench.yml").write_text(
-                "name: Bench\njobs:\n  bench:\n    defaults:\n      run:\n"
-                "        working-directory: crates/bench\n"
-                "    steps:\n"
-                "      - run: cargo bench\n",
-                encoding="utf-8",
-            )
-
-            data = _build_proposal(root)
-            self.assertEqual(_validate_proposal(data), [])
-            self.assertEqual(
-                [c["command"] for c in data["candidates"]["verification"]],
-                ["cargo bench"],
-            )
-            text = data["overlay"]["text"]
-            self.assertEqual(text, "## Tracker\n\n- Forge: GitHub (`acme/ci-bench`)\n")
-            self.assertNotIn("## Verification", text)
-            self.assertNotIn("- Outside gate:", text)
 
 
 class TestPrepareProposal(unittest.TestCase):
@@ -870,107 +337,6 @@ class TestPrepareProposal(unittest.TestCase):
             self.assertEqual((root / ".agents/workflow.md").read_bytes(), overlay.read_bytes())
             self.assertIn("Ran 1 test", subprocess.check_output(gate.split(), cwd=root, stderr=subprocess.STDOUT, text=True))
 
-    def test_prepare_rejects_invalid_flag_combinations(self):
-        cases = (
-            ("--prepare", "proposal.json"),
-            ("--overlay-file", "overlay.md"),
-            ("--apply", "proposal.json", "--prepare", "proposal.json", "--overlay-file", "overlay.md"),
-        )
-        with tempfile.TemporaryDirectory() as tmp:
-            for args in cases:
-                with self.subTest(args=args):
-                    result = _run_cli(pathlib.Path(tmp), *args)
-                    self.assertEqual(result.returncode, 2, result.stderr)
-
-    def test_prepare_preserves_evidence_and_applies_exact_reviewed_text(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            base = pathlib.Path(tmp)
-            root = base / "repo"
-            root.mkdir()
-            _init_git_repo(root, "https://github.com/acme/demo.git")
-            (root / "package.json").write_text('{"name":"demo"}', encoding="utf-8")
-            original = _build_proposal(root)
-            proposal = base / "original.json"
-            proposal.write_text(json.dumps(original), encoding="utf-8")
-            overlay = base / "overlay.md"
-            overlay.write_text("## Verification\n\n- Gate: make check\n", encoding="utf-8")
-            prepared = _run_cli(root, "--prepare", str(proposal), "--overlay-file", str(overlay))
-            self.assertEqual(prepared.returncode, 0, prepared.stderr)
-            data = json.loads(prepared.stdout)
-            self.assertEqual(data["identity"], original["identity"])
-            self.assertEqual(data["evidence"], original["evidence"])
-            self.assertEqual(data["overlay"]["text"], overlay.read_text())
-            self.assertEqual(_validate_proposal(data), [])
-            self.assertFalse((root / ".agents").exists())
-            out = base / "prepared.json"
-            out.write_text(prepared.stdout, encoding="utf-8")
-            applied = _run_cli(root, "--apply", str(out))
-            self.assertEqual(applied.returncode, 0, applied.stdout + applied.stderr)
-            self.assertEqual((root / ".agents/workflow.md").read_bytes(), overlay.read_bytes())
-            self.assertEqual(json.loads(_run_cli(root, "--apply", str(out)).stdout)["reason"], "overlay-exists")
-            self.assertEqual((root / ".agents/workflow.md").read_bytes(), overlay.read_bytes())
-
-    def test_prepare_refuses_tampered_original(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            base = pathlib.Path(tmp)
-            original = _build_proposal(base)
-            original["facts"]["has_overlay"] = not original["facts"]["has_overlay"]
-            proposal = base / "original.json"
-            proposal.write_text(json.dumps(original), encoding="utf-8")
-            overlay = base / "overlay.md"
-            overlay.write_text("## Verification\n\n- Gate: make check\n", encoding="utf-8")
-            prepared = _run_cli(base, "--prepare", str(proposal), "--overlay-file", str(overlay))
-            self.assertNotEqual(prepared.returncode, 0)
-            self.assertIn("proposal_digest", prepared.stderr)
-            self.assertFalse((base / ".agents").exists())
-
-    def test_prepare_rejects_bad_overlay_and_original_overlay_digest(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            base = pathlib.Path(tmp)
-            _init_git_repo(base, "https://github.com/acme/demo.git")
-            original = _build_proposal(base)
-            proposal = base / "original.json"
-            overlay = base / "overlay.md"
-            overlay.write_text("## Verification\n", encoding="utf-8")
-            original["overlay"]["sha256"] = "0" * 64
-            proposal.write_text(json.dumps(original), encoding="utf-8")
-            rejected = _run_cli(base, "--prepare", str(proposal), "--overlay-file", str(overlay))
-            self.assertNotEqual(rejected.returncode, 0)
-            self.assertIn("overlay.sha256", rejected.stderr)
-            original = _build_proposal(base)
-            proposal.write_text(json.dumps(original), encoding="utf-8")
-            for invalid in (b"", b"no newline", b"\xff"):
-                overlay.write_bytes(invalid)
-                rejected = _run_cli(base, "--prepare", str(proposal), "--overlay-file", str(overlay))
-                self.assertNotEqual(rejected.returncode, 0)
-                self.assertFalse((base / ".agents").exists())
-
-    def test_prepare_no_overlay_and_stale_evidence(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            base = pathlib.Path(tmp)
-            root = base / "repo"
-            root.mkdir()
-            _init_git_repo(root)
-            manifest = root / "package.json"
-            manifest.write_text('{"name":"before"}', encoding="utf-8")
-            original = _build_proposal(root)
-            self.assertEqual(original["status"], "no-overlay-needed")
-            proposal = base / "original.json"
-            proposal.write_text(json.dumps(original), encoding="utf-8")
-            overlay = base / "overlay.md"
-            overlay.write_text("## Verification\n\n- Gate: make check\n", encoding="utf-8")
-            manifest.write_text('{"name":"after"}', encoding="utf-8")
-            prepared = _run_cli(root, "--prepare", str(proposal), "--overlay-file", str(overlay))
-            self.assertEqual(prepared.returncode, 0, prepared.stderr)
-            data = json.loads(prepared.stdout)
-            self.assertEqual(data["status"], "proposed")
-            self.assertEqual(data["evidence"], original["evidence"])
-            out = base / "prepared.json"
-            out.write_text(prepared.stdout, encoding="utf-8")
-            refused = _run_cli(root, "--apply", str(out))
-            self.assertEqual(json.loads(refused.stdout)["reason"], "evidence-stale")
-            self.assertFalse((root / ".agents").exists())
-
 
 class TestInitProjectApply(unittest.TestCase):
     def _make_proposed_repo(self, base: pathlib.Path) -> tuple[pathlib.Path, pathlib.Path, dict]:
@@ -986,43 +352,6 @@ class TestInitProjectApply(unittest.TestCase):
         proposal_file = base / "proposal.json"
         proposal_file.write_text(json.dumps(proposal, indent=2), encoding="utf-8")
         return root, proposal_file, proposal
-
-    def test_apply_refuses_undecodable_proposal(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            root, proposal_file, _ = self._make_proposed_repo(pathlib.Path(tmp))
-            proposal_file.write_bytes(b"\xff")
-
-            proc = _run_cli(root, "--apply", str(proposal_file))
-            self.assertEqual(proc.returncode, 1)
-            self.assertEqual(proc.stderr, "")
-            self.assertEqual(json.loads(proc.stdout)["reason"], "parse-error")
-            self.assertFalse((root / ".agents").exists())
-
-    def test_apply_refuses_evidence_that_now_exceeds_size_limit(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            root, proposal_file, _ = self._make_proposed_repo(pathlib.Path(tmp))
-            with (root / "package.json").open("ab") as evidence:
-                evidence.truncate(MAX_FILE_BYTES + 1)
-
-            result = _apply_proposal(proposal_file, root)
-            self.assertEqual(result["status"], "refused")
-            self.assertEqual(result["reason"], "evidence-stale")
-            self.assertFalse((root / ".agents").exists())
-
-    def test_apply_refuses_same_evidence_and_remote_in_a_different_checkout(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            base = pathlib.Path(tmp)
-            root, proposal_file, proposal = self._make_proposed_repo(base)
-            moved = root.rename(base / "moved")
-            moved_proposal = _build_proposal(moved)
-            self.assertEqual(moved_proposal["evidence"], proposal["evidence"])
-            self.assertNotEqual(moved_proposal["identity"]["checkout_id"], proposal["identity"]["checkout_id"])
-
-            proc = _run_cli(moved, "--apply", str(proposal_file))
-            self.assertEqual(proc.returncode, 1)
-            self.assertEqual(proc.stderr, "")
-            self.assertEqual(json.loads(proc.stdout)["reason"], "identity-mismatch")
-            self.assertFalse((moved / ".agents").exists())
 
     def test_apply_creates_exact_bytes_mode_0644_under_umask_0000_and_cleans_temp(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -1056,164 +385,16 @@ class TestInitProjectApply(unittest.TestCase):
             # Only workflow.md in .agents (no temp files left behind).
             self.assertEqual(sorted(os.listdir(root / ".agents")), ["workflow.md"])
 
-    def test_second_apply_refuses_overlay_exists_and_preserves_bytes(self):
+    def test_refuse_rehashed_unsafe_evidence_paths(self):
         with tempfile.TemporaryDirectory() as tmp:
             base = pathlib.Path(tmp)
             root, proposal_file, proposal = self._make_proposed_repo(base)
 
-            first = _run_cli(root, "--apply", str(proposal_file))
-            self.assertEqual(first.returncode, 0, first.stderr)
-            dest = root / ".agents" / "workflow.md"
-            original_bytes = dest.read_bytes()
-
-            second = _run_cli(root, "--apply", str(proposal_file))
-            self.assertEqual(second.returncode, 1)
-            res = json.loads(second.stdout)
-            self.assertEqual(res["mode"], "apply")
-            self.assertEqual(res["status"], "refused")
-            self.assertEqual(res["reason"], "overlay-exists")
-            self.assertEqual(res["path"], ".agents/workflow.md")
-            self.assertEqual(dest.read_bytes(), original_bytes)
-            self.assertEqual(sorted(os.listdir(root / ".agents")), ["workflow.md"])
-
-    def test_refuse_parse_error(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            base = pathlib.Path(tmp)
-            root, _, _ = self._make_proposed_repo(base)
-
-            # Missing proposal file.
-            proc_missing = _run_cli(root, "--apply", str(base / "nope.json"))
-            self.assertEqual(proc_missing.returncode, 1)
-            res_missing = json.loads(proc_missing.stdout)
-            self.assertEqual(res_missing["status"], "refused")
-            self.assertEqual(res_missing["reason"], "parse-error")
-
-            # Invalid JSON.
-            bad_json = base / "bad.json"
-            bad_json.write_text("{not-json", encoding="utf-8")
-            res_bad = _apply_proposal(bad_json, root)
-            self.assertEqual(res_bad["status"], "refused")
-            self.assertEqual(res_bad["reason"], "parse-error")
-
-            # Non-object JSON.
-            list_json = base / "list.json"
-            list_json.write_text("[1, 2, 3]", encoding="utf-8")
-            res_list = _apply_proposal(list_json, root)
-            self.assertEqual(res_list["status"], "refused")
-            self.assertEqual(res_list["reason"], "parse-error")
-            self.assertFalse((root / ".agents").exists())
-
-    def test_refuse_schema_mismatch(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            base = pathlib.Path(tmp)
-            root, proposal_file, proposal = self._make_proposed_repo(base)
-
-            bad = json.loads(json.dumps(proposal))
-            bad["schema_version"] = 2
-            proposal_file.write_text(json.dumps(bad), encoding="utf-8")
-
-            proc = _run_cli(root, "--apply", str(proposal_file))
-            self.assertEqual(proc.returncode, 1)
-            res = json.loads(proc.stdout)
-            self.assertEqual(res["status"], "refused")
-            self.assertEqual(res["reason"], "schema-mismatch")
-            self.assertFalse((root / ".agents").exists())
-
-            # Unhashable enum values (array / object) must refuse as JSON, never raise TypeError.
-            unhashable_cases = [
-                ("status", []),
-                ("status", {"nested": True}),
-                (("identity", "forge"), []),
-                (("identity", "forge"), {"kind": "github"}),
-                (("facts", "ecosystems", 0, "language"), []),
-                (("facts", "ecosystems", 0, "language"), {"lang": "javascript"}),
-            ]
-            for path_spec, bad_val in unhashable_cases:
-                mutated = json.loads(json.dumps(proposal))
-                if isinstance(path_spec, str):
-                    mutated[path_spec] = bad_val
-                else:
-                    cursor = mutated
-                    for key in path_spec[:-1]:
-                        cursor = cursor[key]
-                    cursor[path_spec[-1]] = bad_val
-                proposal_file.write_text(json.dumps(mutated), encoding="utf-8")
-                proc_bad = _run_cli(root, "--apply", str(proposal_file))
-                self.assertEqual(proc_bad.returncode, 1)
-                self.assertEqual(proc_bad.stderr, "")
-                res_bad = json.loads(proc_bad.stdout)
-                self.assertEqual(res_bad["status"], "refused")
-                self.assertEqual(res_bad["reason"], "schema-mismatch")
-
-            # Unpaired Unicode surrogate in overlay.text must refuse schema-mismatch as JSON.
-            surrogate_doc = json.loads(json.dumps(proposal))
-            surrogate_doc["overlay"]["text"] = "## Tracker\n\n- Forge: \ud800\n"
-            proposal_file.write_text(
-                json.dumps(surrogate_doc, ensure_ascii=True),
-                encoding="utf-8",
-            )
-            proc_surrogate = _run_cli(root, "--apply", str(proposal_file))
-            self.assertEqual(proc_surrogate.returncode, 1)
-            self.assertEqual(proc_surrogate.stderr, "")
-            res_surrogate = json.loads(proc_surrogate.stdout)
-            self.assertEqual(res_surrogate["status"], "refused")
-            self.assertEqual(res_surrogate["reason"], "schema-mismatch")
-            self.assertFalse((root / ".agents").exists())
-
-    def test_refuse_digest_mismatch(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            base = pathlib.Path(tmp)
-            root, proposal_file, proposal = self._make_proposed_repo(base)
-
-            # Mutated overlay.text (overlay.sha256 mismatch).
-            mod_text = json.loads(json.dumps(proposal))
-            mod_text["overlay"]["text"] = mod_text["overlay"]["text"].replace("GitHub", "GitHuB")
-            proposal_file.write_text(json.dumps(mod_text), encoding="utf-8")
-            res1 = _apply_proposal(proposal_file, root)
-            self.assertEqual(res1["status"], "refused")
-            self.assertEqual(res1["reason"], "digest-mismatch")
-
-            # Mutated proposal_digest.
-            mod_digest = json.loads(json.dumps(proposal))
-            old = mod_digest["proposal_digest"]
-            mod_digest["proposal_digest"] = ("0" if old[0] != "0" else "1") + old[1:]
-            proposal_file.write_text(json.dumps(mod_digest), encoding="utf-8")
-            res2 = _apply_proposal(proposal_file, root)
-            self.assertEqual(res2["status"], "refused")
-            self.assertEqual(res2["reason"], "digest-mismatch")
-            self.assertFalse((root / ".agents").exists())
-
-    def test_refuse_evidence_stale(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            base = pathlib.Path(tmp)
-            root, proposal_file, proposal = self._make_proposed_repo(base)
-
-            # Adding a new allowlisted evidence file (e.g. root Makefile) makes the proposal stale.
-            (root / "Makefile").write_text("test:\n\t@true\n", encoding="utf-8")
-            res_added = _apply_proposal(proposal_file, root)
-            self.assertEqual(res_added["status"], "refused")
-            self.assertEqual(res_added["reason"], "evidence-stale")
-            (root / "Makefile").unlink()
-
-            # Modified evidence file.
-            (root / "package.json").write_text('{"name": "changed"}', encoding="utf-8")
-            res_mod = _apply_proposal(proposal_file, root)
-            self.assertEqual(res_mod["status"], "refused")
-            self.assertEqual(res_mod["reason"], "evidence-stale")
-
-            # Deleted evidence file.
-            (root / "package.json").unlink()
-            res_del = _apply_proposal(proposal_file, root)
-            self.assertEqual(res_del["status"], "refused")
-            self.assertEqual(res_del["reason"], "evidence-stale")
-
-            # Symlinked evidence file.
             outside = base / "outside.json"
-            outside.write_text(
-                json.dumps({"name": "demo-app", "scripts": {"test": "node --test"}}),
-                encoding="utf-8",
-            )
+            outside.write_bytes((root / "package.json").read_bytes())
+            (root / "package.json").unlink()
             os.symlink(outside, root / "package.json")
+
             res_sym = _apply_proposal(proposal_file, root)
             self.assertEqual(res_sym["status"], "refused")
             self.assertEqual(res_sym["reason"], "evidence-stale")
@@ -1247,19 +428,6 @@ class TestInitProjectApply(unittest.TestCase):
             res_nul = json.loads(proc_nul.stdout)
             self.assertEqual(res_nul["status"], "refused")
             self.assertEqual(res_nul["reason"], "evidence-stale")
-            self.assertFalse((root / ".agents").exists())
-
-    def test_refuse_identity_mismatch(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            base = pathlib.Path(tmp)
-            root, proposal_file, _ = self._make_proposed_repo(base)
-
-            _git(root, "remote", "set-url", "origin", "https://github.com/acme/other-repo.git")
-            proc = _run_cli(root, "--apply", str(proposal_file))
-            self.assertEqual(proc.returncode, 1)
-            res = json.loads(proc.stdout)
-            self.assertEqual(res["status"], "refused")
-            self.assertEqual(res["reason"], "identity-mismatch")
             self.assertFalse((root / ".agents").exists())
 
     def test_refuse_unsafe_path_symlink_and_non_dir(self):
@@ -1305,24 +473,6 @@ class TestInitProjectApply(unittest.TestCase):
                 self.assertEqual(res["status"], "refused")
                 self.assertEqual(res["reason"], "unsafe-path")
                 self.assertEqual(os.listdir(agents_dir), [])
-
-    def test_refuse_no_overlay(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            base = pathlib.Path(tmp)
-            root = base / "empty"
-            root.mkdir()
-            proposal = _build_proposal(root)
-            self.assertEqual(proposal["status"], "no-overlay-needed")
-            proposal_file = base / "no-overlay.json"
-            proposal_file.write_text(json.dumps(proposal, indent=2), encoding="utf-8")
-
-            proc = _run_cli(root, "--apply", str(proposal_file))
-            self.assertEqual(proc.returncode, 1)
-            res = json.loads(proc.stdout)
-            self.assertEqual(res["status"], "refused")
-            self.assertEqual(res["reason"], "no-overlay")
-            self.assertIsNone(res["overlay_sha256"])
-            self.assertFalse((root / ".agents").exists())
 
     def test_apply_inside_git_worktree_and_remote_change_mismatch(self):
         with tempfile.TemporaryDirectory() as tmp:

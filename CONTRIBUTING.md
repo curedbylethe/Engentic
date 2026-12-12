@@ -16,7 +16,7 @@ Thank you for your interest in contributing to `engentic`. Contributions are pro
 - `contracts/` — Canonical workflow contracts (`WORKFLOW.md`, `PLAN-FORMAT.md`, `OVERLAY-TEMPLATE.md`, `APORIA-BRIDGE.md`).
 - `skills/` — Role-separated skills that reference `contracts/` instead of duplicating lifecycle rules.
 - `rules/` — Modular global instruction blocks (`core.md`, `style.md`, `tools.md`).
-- `scripts/` — Zero-dependency contributor/release helpers (`verify-citations.py`, `measure-harness-runtime.py`, `verify-release-binary.sh`).
+- `scripts/` — Verification, test scheduling and release helpers.
 - `hooks/` and `adapters/` — Opt-in guardrails and thin harness adapters (`claude-code`, `codex`, `opencode`, `pi`, `antigravity`, `copilot`, `cursor`, `cmux`).
 - `schemas/` and `evals/` — Declarative JSON schemas, deterministic fixtures (`F1`–`F11`), and evaluation runner.
 - `tests/` — Standard-library `unittest` suite exercising CLI subcommands, wrappers, and eval mechanics.
@@ -34,30 +34,22 @@ Thank you for your interest in contributing to `engentic`. Contributions are pro
 This section is the canonical verification gate. Run all of it before committing or opening a pull request:
 
 ```sh
-set -e
-go vet ./...
-go test -race ./...
-
-TMP_BIN="$(mktemp -d)"
-TMP_HOME="$(mktemp -d)"
-trap 'rm -rf "$TMP_BIN" "$TMP_HOME"' EXIT
-
-go build -ldflags="-s -w" -trimpath \
-  -o "$TMP_BIN/engentic" ./cmd/engentic
-ENGENTIC_BIN="$TMP_BIN/engentic" python3 scripts/run-tests.py
-"$TMP_BIN/engentic" validate check-skills skills/
-python3 evals/runner.py --all --verify-fixtures
-sh scripts/verify-release-binary.sh "$TMP_BIN/engentic" "$(cat VERSION)"
-
-ENGENTIC_BIN= ./install.sh --dry-run --home "$TMP_HOME"
-ENGENTIC_BIN="$TMP_BIN/engentic" ./install.sh --apply --home "$TMP_HOME"
-ENGENTIC_BIN="$TMP_BIN/engentic" ./install.sh --doctor --home "$TMP_HOME"
-ENGENTIC_BIN="$TMP_BIN/engentic" ./install.sh --uninstall --home "$TMP_HOME"
+sh scripts/verify.sh
 ```
 
-The runner shares one CLI binary across two Python workers. Use `python3 scripts/run-tests.py --workers 1` for serial diagnosis. For individual test timings on Python 3.12+, run `python3 -m unittest discover -s tests --durations 20`. The dry run exercises the wrapper build. The remaining installer checks reuse the stripped binary in the same isolated home.
+The [gate](scripts/verify.sh) builds the stripped CLI, then runs three groups concurrently. It waits for all three and fails if any fails.
 
-CI uses a plain CLI build on Linux and macOS and caches Go modules and compilation outputs. Tests still execute on every full run. Ubuntu cross-builds all six targets. Windows runs its native checks separately. A newer run cancels older runs for the same PR only. See [CI scope](docs/SECURITY-MODEL.md#ci-scope) for prose-only changes.
+- Go vet and race tests use the native Go build and test caches. To force a fresh test run, use `go test -race -count=1 ./...`.
+- Go tests exercise package functions and command dispatch directly. Two Python workers share one CLI binary and take whole modules from a queue. The larger evaluation suites start first.
+- Skill validation, deterministic fixtures, release verification and installer checks run in sequence. The wrapper builds its own binary for the dry run and reuses the gate binary for the remaining isolated lifecycle.
+
+Linux and macOS CI use `sh scripts/verify.sh --ci` with a plain build, a SQLite probe and fresh race tests. Ubuntu cross-builds all six targets. A newer run cancels older runs for the same PR only. See [CI scope](docs/SECURITY-MODEL.md#ci-scope) for prose-only changes.
+
+### Local iteration
+
+Use `python3 scripts/run-tests.py --workers 1` for serial diagnosis. Python 3.12+ supports `python3 -m unittest discover -s tests --durations 20` for profiling.
+
+Use `python3 scripts/run-tests.py --cache` between edits to reuse passing, unskipped baseline, telemetry and release-workflow checks. The marker under `tests/__pycache__/` depends on the interpreter, runner, selected test sources, evaluation modules, baseline files, telemetry script and release workflow. The runner reports cache hits separately. CLI, Git, sandbox and other integration tests still execute. Neither mandatory gate uses this flag.
 
 The Windows CI job runs the full eligible Go suites for workflow, audit, the
 CLI, and the installer package, along with the other explicitly listed

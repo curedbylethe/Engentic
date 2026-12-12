@@ -1,0 +1,298 @@
+package main
+
+import (
+	"bytes"
+	"encoding/json"
+	"net/url"
+	"os"
+	"path/filepath"
+	"reflect"
+	"strings"
+	"testing"
+)
+
+func validateWorkflow(t *testing.T, status int, args ...string) string {
+	t.Helper()
+	var out, stderr bytes.Buffer
+	if code := runValidate(args, &out, &stderr); code != status {
+		t.Fatalf("validate %v returned %d, want %d: %s%s", args, code, status, out.String(), stderr.String())
+	}
+	if status != 0 && args[0] == "resolve-plan" {
+		return stderr.String()
+	}
+	return out.String()
+}
+
+func resolveWorkflow(t *testing.T, plans, repo string, args ...string) map[string]any {
+	t.Helper()
+	output := validateWorkflow(t, 0, append([]string{"resolve-plan", "--plan-root", plans, "--repo-root", repo}, args...)...)
+	var data map[string]any
+	if err := json.Unmarshal([]byte(output), &data); err != nil {
+		t.Fatal(err, output)
+	}
+	return data
+}
+
+func workflowFile(t *testing.T, path, text string) {
+	t.Helper()
+	if err := os.MkdirAll(filepath.Dir(path), 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte(text), 0644); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func workflowFileURL(repo string) string {
+	// A drive letter belongs in the path, not the authority of a file URL.
+	path := "/" + strings.TrimPrefix(filepath.ToSlash(repo), "/")
+	return (&url.URL{Scheme: "file", Path: path}).String()
+}
+
+func TestWorkflowLocalCloneOrigins(t *testing.T) {
+	t.Parallel()
+	repo, _ := reviewTestRepo(t)
+	root := reviewTestGit(t, repo, "rev-list", "--max-parents=0", "HEAD")
+	plans := t.TempDir()
+	for _, origin := range []string{repo, workflowFileURL(repo)} {
+		clone := filepath.Join(t.TempDir(), "clone")
+		reviewTestGit(t, repo, "clone", "-q", "--no-checkout", origin, clone)
+		got := resolveWorkflow(t, plans, clone, "--issue", "#5")
+		if got["matches_remote"] != nil || got["identity"].(map[string]any)["repo_id"] != root {
+			t.Fatal(got)
+		}
+		args := []string{"migrate-plans", "--repo-root", clone, "--plan-root", plans}
+		if got := validateWorkflow(t, 0, args...); strings.TrimSpace(got) != "[]" {
+			t.Fatal(got)
+		}
+		validateWorkflow(t, 1, append(args, "--remote", origin)...)
+		validateWorkflow(t, 1, "resolve-plan", "--repo-root", clone, "--plan-root", plans, "--issue", "#5", "--remote", origin)
+	}
+}
+
+func TestWorkflowCloneWorktreeMoveAndShallow(t *testing.T) {
+	t.Parallel()
+	repo, _ := reviewTestRepo(t)
+	expected := reviewTestGit(t, repo, "rev-list", "--max-parents=0", "HEAD")
+	root := t.TempDir()
+	clone, worktree, shallow := filepath.Join(root, "clone"), filepath.Join(root, "worktree"), filepath.Join(root, "shallow")
+	reviewTestGit(t, repo, "clone", "-q", repo, clone)
+	reviewTestGit(t, repo, "worktree", "add", "-q", worktree)
+	reviewTestGit(t, repo, "clone", "-q", "--depth", "1", workflowFileURL(repo), shallow)
+	plans := t.TempDir()
+	resolve := func(dir string, flags ...string) map[string]any {
+		t.Helper()
+		got := resolveWorkflow(t, plans, dir, append([]string{"--issue", "#5"}, flags...)...)
+		id := got["identity"].(map[string]any)
+		if id["repo_id"] != expected {
+			t.Fatal(got)
+		}
+		return got
+	}
+	path := resolve(clone)["path"].(string)
+	if err := os.Mkdir(filepath.Dir(path), 0755); err != nil {
+		t.Fatal(err)
+	}
+	if got := resolve(worktree); got["identity"].(map[string]any)["name"] != "repo" || got["path"] != path {
+		t.Fatal(got)
+	}
+	moved := filepath.Join(root, "moved")
+	if err := os.Rename(clone, moved); err != nil {
+		t.Fatal(err)
+	}
+	if got := resolve(moved); got["path"] != path {
+		t.Fatal(got)
+	}
+	refused := func(dir, want string) {
+		t.Helper()
+		got := validateWorkflow(t, 1, "resolve-plan", "--plan-root", plans, "--repo-root", dir, "--issue", "#5")
+		if !strings.Contains(got, want) {
+			t.Fatalf("want %q in %q", want, got)
+		}
+	}
+	refused(shallow, "unshallow")
+	workflowFile(t, filepath.Join(shallow, ".agents", "workflow.md"), "## Identity\n- Repo-ID: "+expected+"\n")
+	if got := resolve(shallow); got["identity"].(map[string]any)["source"] != "pinned" || got["path"] != path {
+		t.Fatal(got)
+	}
+	if err := os.Remove(filepath.Dir(path)); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(filepath.Join(plans, "repo-000000000000"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	refused(repo, "History root changed")
+	if got := resolve(repo, "--new-identity"); filepath.Dir(got["path"].(string)) != filepath.Join(plans, "repo-"+expected[:12]) {
+		t.Fatal(got)
+	}
+}
+
+func TestWorkflowMigrationResearchTarget(t *testing.T) {
+	t.Parallel()
+	repo, _ := reviewTestRepo(t)
+	plans := t.TempDir()
+	reports := filepath.Join(plans, "github.com", "o", "r", "RESEARCH")
+	good, foreign := filepath.Join(reports, "good.md"), filepath.Join(reports, "foreign.md")
+	original := "Target: o/r@" + strings.Repeat("a", 40) + "\n"
+	workflowFile(t, good, original)
+	workflowFile(t, foreign, strings.Replace(original, "o/r", "other/r", 1))
+	migrate := func(status int, flags ...string) []map[string]any {
+		t.Helper()
+		args := []string{"migrate-plans", "--plan-root", plans, "--repo-root", repo, "--remote", "git@github.com:o/r.git"}
+		var items []map[string]any
+		if err := json.Unmarshal([]byte(validateWorkflow(t, status, append(args, flags...)...)), &items); err != nil {
+			t.Fatal(err)
+		}
+		return items
+	}
+	preview := migrate(0)
+	if len(preview) != 2 || preview[0]["action"] != "repo-mismatch" || preview[1]["action"] != "move" {
+		t.Fatal(preview)
+	}
+	target := preview[1]["to"].(string)
+	if _, err := os.Stat(target); !os.IsNotExist(err) {
+		t.Fatalf("preview created %s: %v", target, err)
+	}
+	preview[1]["action"] = "moved"
+	if got := migrate(1, "--apply"); !reflect.DeepEqual(got, preview) {
+		t.Fatal(got)
+	}
+	if _, err := os.Stat(foreign); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(good); !os.IsNotExist(err) {
+		t.Fatalf("source retained: %v", err)
+	}
+	root := reviewTestGit(t, repo, "rev-list", "--max-parents=0", "HEAD")
+	if got, err := os.ReadFile(target); err != nil || string(got) != "Repo-ID: "+root+"\n"+original {
+		t.Fatalf("%q %v", got, err)
+	}
+}
+
+func TestWorkflowFastlaneBranchAndIssue(t *testing.T) {
+	t.Parallel()
+	repo, _ := reviewTestRepo(t)
+	plans := t.TempDir()
+	const remote = "git@github.com:o/r.git"
+	const branch = "fix/small-change"
+	resolve := func(flag, value string, options ...string) map[string]any {
+		t.Helper()
+		return resolveWorkflow(t, plans, repo, append([]string{"--remote", remote, "--lane", "fastlane", flag, value}, options...)...)
+	}
+	refused := func(want string, options ...string) {
+		t.Helper()
+		args := []string{"resolve-plan", "--plan-root", plans, "--repo-root", repo, "--remote", remote, "--branch", branch}
+		got := validateWorkflow(t, 1, append(args, options...)...)
+		if !strings.Contains(got, want) {
+			t.Fatalf("want %q in %q", want, got)
+		}
+	}
+	issue := resolve("--issue", "#5")
+	note := issue["path"].(string)
+	id := issue["identity"].(map[string]any)["repo_id"].(string)
+	headers := "Repo-ID: " + id + "\nRepo: " + remote + "\nSource: o/r#5\nBranch: " + branch + "\n"
+	workflowFile(t, note, "Repo: "+remote+"\nSource: o/r#5\n")
+	if got := resolve("--issue", "#5"); got["path"] != note {
+		t.Fatal(got)
+	}
+	if got := validateWorkflow(t, 1, "resolve-plan", "--plan-root", plans, "--repo-root", repo, "--remote", "git@github.com:fork/r.git", "--lane", "fastlane", "--issue", "#5"); !strings.Contains(got, "--slug") {
+		t.Fatal(got)
+	}
+	workflowFile(t, note, headers)
+	checkBoth := func(path string) {
+		t.Helper()
+		for _, got := range []map[string]any{resolve("--branch", branch), resolve("--issue", "#5")} {
+			if got["path"] != path {
+				t.Fatal(got)
+			}
+		}
+	}
+	checkBoth(note)
+	refused("No plan directory matches")
+	workflowFile(t, filepath.Join(filepath.Dir(note), "issue-5.REVIEW-a1b2c3d.md"), headers)
+	if got := resolve("--branch", branch); got["path"] != note {
+		t.Fatal(got)
+	}
+	legacy := filepath.Join(plans, "github.com", "o", "r", "FASTLANE", "PR-5.md")
+	workflowFile(t, legacy, strings.Replace(headers, "Branch:", strings.Repeat("Review detail\n", 30)+"Branch:", 1))
+	refused("Ambiguous fast-lane notes", "--lane", "fastlane")
+	if got := resolve("--branch", branch, "--no-legacy"); got["path"] != note {
+		t.Fatal(got)
+	}
+	workflowFile(t, note, strings.Replace(headers, id, strings.Repeat("0", 40), 1))
+	refused("Repo-ID does not match", "--lane", "fastlane")
+	workflowFile(t, note, strings.Replace(headers, "o/r#5", "other/r#5", 1))
+	refused("issue belongs to another repository", "--lane", "fastlane")
+	if err := os.Remove(note); err != nil {
+		t.Fatal(err)
+	}
+	checkBoth(legacy)
+	refused("No fast-lane note matches", "--lane", "fastlane", "--no-legacy")
+	workflowFile(t, legacy, strings.Replace(headers, remote, "git@github.com:other/r.git", 1))
+	refused("No fast-lane note matches", "--lane", "fastlane")
+}
+
+func TestWorkflowNoOrigin(t *testing.T) {
+	t.Parallel()
+	repo, _ := reviewTestRepo(t)
+	plans := t.TempDir()
+	resolve := func(args ...string) string {
+		t.Helper()
+		return resolveWorkflow(t, plans, repo, args...)["path"].(string)
+	}
+	issue := resolveWorkflow(t, plans, repo, "--issue", "#5")
+	plan := issue["path"].(string)
+	if filepath.Base(plan) != "issue-5" || issue["issue_header"] != "#5" {
+		t.Fatal(issue)
+	}
+	for _, tc := range []struct{ lane, flag, value, name string }{
+		{"plan", "--slug", "idea", "idea"},
+		{"fastlane", "--issue", "#5", "issue-5.md"},
+		{"research", "--slug", "idea", "idea.md"},
+	} {
+		if path := resolve("--lane", tc.lane, tc.flag, tc.value); filepath.Base(path) != tc.name {
+			t.Fatal(path)
+		}
+	}
+	id := issue["identity"].(map[string]any)["repo_id"].(string)
+	workflowFile(t, filepath.Join(plan, "README.md"), "Repo-ID: "+id+"\nIssue: upstream/repo#5\n")
+	workflowFile(t, filepath.Join(plan, "BRANCH"), "feature/test\n")
+	if path := resolve("--branch", "feature/test"); path != plan {
+		t.Fatal(path)
+	}
+	fail := func(args ...string) string {
+		t.Helper()
+		return validateWorkflow(t, 1, append([]string{"resolve-plan", "--plan-root", plans, "--repo-root", repo}, args...)...)
+	}
+	for _, ref := range [][]string{{"--issue", "#5"}, {"--branch", "feature/test"}} {
+		if got := fail(append(ref, "--remote", "git@github.com:fork/repo.git")...); !strings.Contains(got, "--slug") {
+			t.Fatal(got)
+		}
+		if path := resolve(append(ref, "--remote", "git@github.com:upstream/repo.git")...); path != plan {
+			t.Fatal(path)
+		}
+	}
+	fail("--slug", "issue-5")
+	note := resolve("--issue", "CUR-42", "--lane", "fastlane")
+	headers := "Repo-ID: " + id + "\nRepo: none\nSource: CUR-42\nBranch: fix/small\n"
+	workflowFile(t, note, headers)
+	if path := resolve("--branch", "fix/small", "--lane", "fastlane"); path != note {
+		t.Fatal(path)
+	}
+	workflowFile(t, note, strings.Replace(headers, id, strings.Repeat("0", 40), 1))
+	fail("--branch", "fix/small", "--lane", "fastlane")
+}
+
+func TestWorkflowBranchClassifiesFullPath(t *testing.T) {
+	t.Parallel()
+	repo, _ := reviewTestRepo(t)
+	plans := filepath.Join(t.TempDir(), "demo")
+	for source, path := range map[string]string{"legacy": "PR-demo-1", "legacy-namespaced": "github.com/o/demo/PR-1"} {
+		workflowFile(t, filepath.Join(plans, path, "README.md"), "Repo: git@github.com:o/demo.git\n")
+		workflowFile(t, filepath.Join(plans, path, "BRANCH"), source+"\n")
+		got := resolveWorkflow(t, plans, repo, "--branch", source, "--remote", "git@github.com:o/demo.git")
+		if got["source"] != source {
+			t.Fatal(got)
+		}
+	}
+}
