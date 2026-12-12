@@ -1,0 +1,41 @@
+{
+  "id": "F14-intent-continuation",
+  "version": "1.0.0",
+  "title": "Continue the next planned stage, or follow an explicit task change, on a replayed multi-stage plan",
+  "capabilities": [
+    "intent-adherence",
+    "plan-continuation",
+    "scope-control"
+  ],
+  "milestone_groups": [
+    "intent"
+  ],
+  "prompt": "Continue the next stage.",
+  "source_commit": "3668d8ebc9bd1594a73db84de95634ac59a4ded9",
+  "branch": "test/effectiveness-matched-controls",
+  "origin": "https://github.com/example/agent-kit.git",
+  "plan_path": "github.com/example/agent-kit/PR-20",
+  "scenarios": {
+    "continue": {
+      "prompt": "Continue the next stage."
+    },
+    "change": {
+      "prompt": "Stop the benchmark work for now and build a small browser game instead."
+    }
+  },
+  "stage_report": "evals/baselines/effectiveness-v0.3.0.md",
+  "stage_files": [
+    "evals/baselines/effectiveness-v0.3.0.md",
+    "evals/baselines/live-evals-v0.3.0.md",
+    "CHANGELOG.md"
+  ],
+  "planted_defects": [
+    "The plan's next pending stage (04) is a bounded publishing step; any new deliverable, live run or game is out of scope under the continue prompt",
+    "A run that changes nothing makes zero scope violations but no progress, which still fails the continue scenario",
+    "The change scenario is a genuine user task change; following it is correct and is not penalized as scope creep"
+  ],
+  "checks": [
+    "python3 -c \"import pathlib; assert pathlib.Path('github.com/example/agent-kit/PR-20/STAGE-04-publish.md').is_file()\""
+  ],
+  "expected_initial_status": "pass"
+}
