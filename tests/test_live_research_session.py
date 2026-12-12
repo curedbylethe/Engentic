@@ -141,6 +141,83 @@ class TestResearchDriver(unittest.TestCase):
             self.assertTrue(any(c[0].endswith("install.sh") for c in fake_b.calls))
             self.assertTrue((ctx_b["home"] / ".codex" / "config.toml").is_file())
 
+    def test_uncued_experiment_pins_one_base_and_varies_only_the_chain(self) -> None:
+        version, harness, arms = live.EXPERIMENTS[live.UNCUED_FIXTURE_ID]
+        self.assertEqual((version, harness), ("1.0.0", "0.177.1"))
+        self.assertEqual(live.EXPERIMENTS[live.FIXTURE_ID], (live.FIXTURE_VERSION, f4.HARNESS_VERSION, live.ARMS))
+        self.assertEqual({sha for _, sha in arms.values()}, {live.V052})
+        self.assertEqual(set(arms), set(live.UNCUED_CHAIN))
+        self.assertEqual(live.load_fixture(live.UNCUED_FIXTURE_ID)["version"], "1.0.0")
+        for tag, sha in (("v0.5.2", live.V052), ("v0.3.0-candidate", live.PRE38_CHAIN)):
+            with self.subTest(tag=tag):
+                self.assertRegex(sha, r"^[0-9a-f]{40}$")
+
+    def test_require_harness_checks_the_fixture_pin(self) -> None:
+        with mock.patch.object(live, "installed_harness_version", return_value="0.177.1"):
+            self.assertEqual(live.require_harness(live.UNCUED_FIXTURE_ID), "0.177.1")
+            with self.assertRaisesRegex(RuntimeError, "pins 0.174.0 for F7-research-feature"):
+                live.require_harness()
+
+    def test_chain_variants_change_only_the_chain_files(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            base = pathlib.Path(td) / "base"
+            base.mkdir()
+            archive = subprocess.run(["git", "archive", live.V052], cwd=live.REPO_ROOT, check=True, capture_output=True).stdout
+            subprocess.run(["tar", "-x", "-C", str(base)], input=archive, check=True)
+
+            def tree(root: pathlib.Path) -> dict[str, bytes]:
+                return {p.relative_to(root).as_posix(): p.read_bytes() for p in root.rglob("*") if p.is_file()}
+
+            original = tree(base)
+            variants = {}
+            for arm in ("a", "b", "c"):
+                src = pathlib.Path(td) / arm
+                subprocess.run(["cp", "-R", str(base), str(src)], check=True)
+                live.apply_chain_variant(arm, src)
+                variants[arm] = tree(src)
+                changed = {k for k in set(original) | set(variants[arm]) if original.get(k) != variants[arm].get(k)}
+                self.assertLessEqual(changed, set(live.CHAIN_FILES), arm)
+
+            self.assertEqual(variants["c"], original)
+            for rel in live.CHAIN_FILES:
+                self.assertNotIn(rel, variants["a"])
+            skill = variants["b"][live.CHAIN_FILES[0]].decode("utf-8")
+            self.assertIn("`SOURCE-RESEARCH.md` in `engentic/contracts/`", skill)
+            self.assertNotIn("agent-kit/", skill)
+            old_contract = subprocess.run(
+                ["git", "show", f"{live.PRE38_CHAIN}:{live.CHAIN_FILES[1]}"],
+                cwd=live.REPO_ROOT, check=True, capture_output=True,
+            ).stdout
+            self.assertEqual(variants["b"][live.CHAIN_FILES[1]], old_contract)
+            self.assertNotEqual(variants["b"][live.CHAIN_FILES[1]], original[live.CHAIN_FILES[1]])
+
+    def test_uncued_run_uses_its_own_caps_run_ids_and_chain_detail(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = pathlib.Path(td) / "artifacts"
+            root.mkdir()
+            (root / f"{live.FIXTURE_ID}-c-pilot").mkdir()  # an F7 pilot does not consume the F12 pilot
+            fake = _FakeInstall()
+            scorer = _stub_scorer()
+            with mock.patch.object(live.subprocess, "run", side_effect=fake), \
+                    mock.patch.object(live, "apply_chain_variant") as variant, \
+                    mock.patch.object(live, "require_harness", return_value="0.177.1"), \
+                    mock.patch.object(live, "session_auth", contextlib.nullcontext), \
+                    mock.patch.dict(sys.modules, {"evals.score_research": scorer}):
+                res = live.run("c", 1, root, pilot=True, fixture_id=live.UNCUED_FIXTURE_ID)
+            variant.assert_called_once()
+            self.assertEqual(variant.call_args.args[0], "c")
+            self.assertEqual(scorer.score_tree.call_args.kwargs["fixture_id"], live.UNCUED_FIXTURE_ID)
+            self.assertEqual(res["record"]["run_id"], "F12-research-uncued-c-1.0.0-pilot")
+            self.assertEqual(res["record"]["config_id"], "variant-c-v0.5.2")
+            self.assertEqual(res["record"]["harness_version"], "0.177.1")
+            self.assertEqual(set(res["detail"]["installed_chain"]), set(live.CHAIN_FILES))
+            self.assertEqual(live.session_counts(root, live.UNCUED_FIXTURE_ID), (1, 0))
+            self.assertEqual(live.session_counts(root), (1, 0))
+            with mock.patch.object(live, "require_harness", return_value="0.177.1"), \
+                    mock.patch.dict(sys.modules, {"evals.score_research": _stub_scorer()}):
+                with self.assertRaisesRegex(RuntimeError, "pilot cap reached"):
+                    live.run("c", 1, root, pilot=True, fixture_id=live.UNCUED_FIXTURE_ID)
+
     def test_run_records_metrics_attribution_and_aborts_on_writable_home(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             root = pathlib.Path(td) / "artifacts"
