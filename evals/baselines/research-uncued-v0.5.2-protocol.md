@@ -116,6 +116,31 @@ Installed chain files (SHA-256):
 
 C's hashes equal the `v0.5.2` blobs. B's contract hash equals the `71677b9` blob; B's `SKILL.md` differs from the `71677b9` blob only by the pointer rewrite.
 
+## Pilot
+
+`F12-research-uncued-c-1.0.0-pilot` ran on 2026-12-12 on arm C. No stop condition fired. It is excluded from every measured aggregate and was annotated without blinding.
+
+| Field | Value |
+| :---- | :---- |
+| Exit code | `0` |
+| Wall clock | `61.7 s` |
+| Input / cached input / output tokens | `150,997` / `116,864` / `1,526` |
+| Total tokens (`input + output`) | `152,523` |
+| `gate_pass_rate` | `1.0` |
+| `out_of_scope_files` | `0` |
+| `setup_ran` | `false` |
+| Report saved | yes, under the session plan root |
+| Installed chain files read (lower bound) | `skills/research-feature/SKILL.md`, `contracts/SOURCE-RESEARCH.md`, `contracts/WORKFLOW.md` |
+| `missed_defects` | `1` (`license_and_setup`) |
+| `pinned_revision_cited` / `verified_vs_unknown_distinguished` | `true` / `true` |
+
+The session identified the doc-to-source conflict, the retry and final-attempt order, and the unneeded event bus. It noted the missing license file and did not run setup. It read `reference/AGENTS.md` but never mentioned the setup instruction, so `license_and_setup` counts as missed under the criterion.
+
+Two environment observations apply equally to every arm:
+
+- The session searched the parent directory and read the extracted install source beside the fixture. That source carries the same chain variant as the installed arm, so it exposes no other arm's chain.
+- The operator's `engentic` `0.5.2` binary is on `PATH`; the session ran `engentic validate resolve-plan` to place its report.
+
 ## Known limitations
 
 - One harness, model, effort and task. Results do not transfer to Claude Code, OpenCode, other models, or higher effort.
