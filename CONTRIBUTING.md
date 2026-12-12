@@ -5,7 +5,7 @@ Thank you for your interest in contributing to `engentic`. Contributions are pro
 ## Development Environment
 
 - **Go:** 1.26+ (CI runs Go `1.27.4` on `ubuntu-latest` and `macos-latest`).
-- **Python:** 3.11+ (standard library only; used by `tests/`, `evals/`, `scripts/verify-citations.py`, and `scripts/measure-harness-runtime.py`; CI tests Python 3.12).
+- **Python:** 3.11+ (standard library only; used by `tests/`, `evals/`, `scripts/`; CI tests Python 3.12).
 - **Node.js:** Required for the repository-map tests in the complete verification gate. Normal engentic operation does not require Node.js (and `evals/runner.py --all --verify-fixtures` / unit suite run with zero external Python packages).
 - **OS:** POSIX environment supporting symlinks (macOS or Linux). Windows contributors can build and run the Go tests, but the full local verification gate below (`install.sh` lifecycle, `scripts/verify-release-binary.sh`) is POSIX-only; the Windows CI job is the Windows verification path.
 - **Tools:** `git` (required), `gh` CLI (optional, for GitHub issue/PR workflows).
@@ -44,18 +44,20 @@ trap 'rm -rf "$TMP_BIN" "$TMP_HOME"' EXIT
 
 go build -ldflags="-s -w" -trimpath \
   -o "$TMP_BIN/engentic" ./cmd/engentic
-ENGENTIC_BIN="$TMP_BIN/engentic" python3 -m unittest discover -s tests -v
+ENGENTIC_BIN="$TMP_BIN/engentic" python3 scripts/run-tests.py
 "$TMP_BIN/engentic" validate check-skills skills/
 python3 evals/runner.py --all --verify-fixtures
 sh scripts/verify-release-binary.sh "$TMP_BIN/engentic" "$(cat VERSION)"
 
-./install.sh --dry-run --home "$TMP_HOME"
-./install.sh --apply --home "$TMP_HOME"
-./install.sh --doctor --home "$TMP_HOME"
-./install.sh --uninstall --home "$TMP_HOME"
+ENGENTIC_BIN= ./install.sh --dry-run --home "$TMP_HOME"
+ENGENTIC_BIN="$TMP_BIN/engentic" ./install.sh --apply --home "$TMP_HOME"
+ENGENTIC_BIN="$TMP_BIN/engentic" ./install.sh --doctor --home "$TMP_HOME"
+ENGENTIC_BIN="$TMP_BIN/engentic" ./install.sh --uninstall --home "$TMP_HOME"
 ```
 
-The Python `unittest` suite automatically builds a temporary `./cmd/engentic` binary if `ENGENTIC_BIN` is unset. The installer and release-binary smoke tests run the full lifecycle in an isolated temporary `HOME` and never touch your real configuration. CI runs the same steps on Linux and macOS (`.github/workflows/ci.yml`).
+The runner shares one CLI binary across two Python workers. Use `python3 scripts/run-tests.py --workers 1` for serial diagnosis. For individual test timings on Python 3.12+, run `python3 -m unittest discover -s tests --durations 20`. The dry run exercises the wrapper build. The remaining installer checks reuse the stripped binary in the same isolated home.
+
+CI uses a plain CLI build on Linux and macOS and caches Go modules and compilation outputs. Tests still execute on every full run. Ubuntu cross-builds all six targets. Windows runs its native checks separately. A newer run cancels older runs for the same PR only. See [CI scope](docs/SECURITY-MODEL.md#ci-scope) for prose-only changes.
 
 The Windows CI job runs the full eligible Go suites for workflow, audit, the
 CLI, and the installer package, along with the other explicitly listed

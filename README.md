@@ -35,4 +35,4 @@ For individual stages, use `file-issue`, `research-feature`, `plan-from-issue`, 
 - [CLI reference](docs/CLI.md) and [architecture](docs/ARCHITECTURE.md)
 - [Security policy](SECURITY.md) and [security model](docs/SECURITY-MODEL.md)
 - [Source research](contracts/SOURCE-RESEARCH.md), [evaluation guide](evals/README.md), and [release verification](docs/RELEASE-VERIFICATION.md)
-- [Contributing](CONTRIBUTING.md), [Apache 2.0 license](LICENSE), and [third-party attribution](docs/LICENSES-AND-ATTRIBUTION.md)
+- [Contributing and local verification](CONTRIBUTING.md#verification-gate), [Apache 2.0 license](LICENSE), and [third-party attribution](docs/LICENSES-AND-ATTRIBUTION.md)
