@@ -7,6 +7,7 @@ Thin adapter leveraging locally installed `cmux` (`cmux new-workspace`, `cmux ag
 - Pass `--issue`, `--pr`, and/or `--branch` (or let `--branch` auto-detect when `--head-sha` is reachable from the current branch) so `/review-plan` resolves the plan directory and open PR cleanly inside the detached worktree where `git branch --show-current` is empty.
 - Dispatching to an existing `--target-surface` requires `--surface-cwd` and verifies matching repository identity, exact `HEAD`, and a clean worktree before messaging.
 - Managed review worktrees are recorded in `<git-common-dir>/engentic-review-worktrees.json`; `--cleanup-worktree` / `--cleanup-all` remove only registered clean worktrees and never delete user-owned or dirty worktrees. If `cmux` launch fails, the freshly created review worktree is cleaned up automatically.
+- The reviewer is a separate session at its harness's default model and effort. Put the caller's settings in `--reviewer-cmd` (for example `--reviewer-cmd "claude --effort xhigh"` or `--reviewer-cmd "codex -c model_reasoning_effort=high"`) so the review runs at the caller's level. An existing `--target-surface` keeps its own settings.
 - Never reads proprietary chat histories and never authorizes auto-merge (`WORKFLOW.md` section 8 applies to every pane).
 
 ```sh
