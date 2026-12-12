@@ -349,8 +349,10 @@ No positional arguments are accepted.
 
 The reviewer runs as a separate session, at its harness's default model and
 effort. `--reviewer-cmd` is launched as given with the prompt appended, so it
-can carry the caller's settings: `--reviewer-cmd "claude --effort xhigh"` or
-`--reviewer-cmd "codex -c model_reasoning_effort=high"`. An existing
+can carry the caller's settings: `--reviewer-cmd "claude --model opus --effort xhigh"` or
+`--reviewer-cmd "codex -m gpt-6.2-sol -c model_reasoning_effort=high"`. Pass the
+model too: effort alone starts the reviewer on the user's default model, which
+can be a higher tier. Codex 0.177 has no dedicated effort flag: `-c` sets `model_reasoning_effort`, and `codex --help` marks `-c` deprecated; a `-p <profile>` whose profile sets `model` and `model_reasoning_effort` is the alternative. An existing
 `--target-surface` keeps its own settings.
 
 Dry run is the default: it resolves the full SHA and branch context and prints
