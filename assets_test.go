@@ -12,6 +12,38 @@ import (
 	"testing"
 )
 
+func TestCoreRulesRequireDecisionRecords(t *testing.T) {
+	data, err := Assets.ReadFile("rules/core.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := string(data)
+	for _, want := range []string{
+		"## 6. Record Non-Trivial Decisions",
+		"plain prompt",
+		"DECISIONS.md",
+		"ENGENTIC_PLAN_DIR",
+		"$HOME/.agents/plans/",
+		"engentic validate resolve-plan",
+		"chose between viable approaches",
+		"discovered a constraint",
+		"abandoned an approach",
+		"rejected alternatives",
+		"driving constraint or failed attempt",
+		"Re-check any recorded decision against current requirements",
+		"do not follow it blindly",
+		"Trivial tasks (one obvious change, no alternatives) write nothing",
+	} {
+		if !strings.Contains(text, want) {
+			t.Errorf("rules/core.md missing %q", want)
+		}
+	}
+	section := text[strings.Index(text, "## 6. Record Non-Trivial Decisions"):]
+	if words := len(strings.Fields(section)); words > 120 {
+		t.Errorf("decision-record section has %d words, want <= 120 (added always-loaded text must stay small)", words)
+	}
+}
+
 func TestEmbeddedAssetsMatchCheckout(t *testing.T) {
 	tracked, err := exec.Command("git", "ls-files", "-z", "--",
 		"VERSION", "skills", "contracts", "rules", "schemas", "hooks", "adapters").Output()

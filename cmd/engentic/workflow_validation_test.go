@@ -289,6 +289,35 @@ func TestWorkflowNoOrigin(t *testing.T) {
 	fail("--branch", "fix/small", "--lane", "fastlane")
 }
 
+func TestWorkflowNamespaceDecisionRecordPersists(t *testing.T) {
+	t.Parallel()
+	repo, _ := reviewTestRepo(t)
+	plans := t.TempDir()
+	first := resolveWorkflow(t, plans, repo, "--slug", "plain-task")
+	path := first["path"].(string)
+	namespace := filepath.Dir(path)
+	record := filepath.Join(namespace, "DECISIONS.md")
+	text := "# Decisions\n\nChoice: namespace record\nRejected: flat plan-root file\nWhy: later session must find it by repo identity\n"
+	workflowFile(t, record, text)
+	// A later session resolving a different task finds the same namespace,
+	// so the record at namespace/DECISIONS.md stays discoverable.
+	issue := resolveWorkflow(t, plans, repo, "--issue", "#162")
+	if got := filepath.Dir(issue["path"].(string)); got != namespace {
+		t.Fatalf("issue namespace = %q, want %q", got, namespace)
+	}
+	again := resolveWorkflow(t, plans, repo, "--slug", "plain-task")
+	if again["path"] != path {
+		t.Fatalf("slug path changed: %v, want %q", again["path"], path)
+	}
+	data, err := os.ReadFile(record)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(data) != text {
+		t.Fatalf("namespace DECISIONS.md = %q, want %q", data, text)
+	}
+}
+
 func TestWorkflowBranchClassifiesFullPath(t *testing.T) {
 	t.Parallel()
 	repo, _ := reviewTestRepo(t)
