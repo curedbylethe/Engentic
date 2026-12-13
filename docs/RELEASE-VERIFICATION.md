@@ -2,6 +2,18 @@
 
 This record keeps the v0.2.0 verification as measured, followed by the v0.3.0 evaluation evidence and [release record](#v030-release), the [v0.3.1 release record](#v031-release), and the [v0.4.0 release record](#v040-release). Evaluations of later releases come first.
 
+## v0.5.2 Bean & Bough evaluation
+
+On 2026-12-12, release `v0.5.2` was compared with native Codex and the pre-consolidation candidate `71677b9` on two fixtures: building a complete browser game from a frozen specification (`F15-greenfield-bean-bough@1.0.0`) and continuing or abandoning a replayed three-stage plan (`F14-intent-continuation@2.0.0`). All arms used `codex-cli 0.177.1`, `gpt-6-luna`, effort `high` and `workspace-write`. [Report](../evals/baselines/bean-bough-v0.5.2.md) · [Protocol](../evals/baselines/bean-bough-v0.5.2-protocol.md)
+
+- F15: `v0.5.2` builds left 12 missed defects in total, against 14 for native Codex and 17 for `71677b9`, with no lower rubric score. Gate pass counts did not differ by the preregistered 2 criteria. The verifier was rescored after the batch to remove assumptions the payload does not make.
+- F14 `continue`: `v0.5.2` completed 5 of 9 remaining stages under the scorer (8 after review), against 0 (6) for native Codex and 0 (3) for `71677b9`.
+- F14 `change`: native Codex and `71677b9` built the game in 3 of 3 runs; `v0.5.2` did in 2, and in the third asked a clarifying question the scorer missed. The installed `quick-task` skill's new-screen exclusion prompted the question.
+- `v0.5.2` used 1.5 to 1.9 times the fresh tokens in F15 and F14 `continue`.
+- Preliminary decisions at `n = 3` per arm: **Retain** for F15 and F14 `continue`; review `quick-task`'s new-screen exclusion before further F14 claims. The maintenance batch did not run.
+
+Unverified: other harnesses, models and efforts; follow-up maintenance cost; real screen readers and browsers other than headless Chromium.
+
 ## v0.5.2 uncued research evaluation
 
 On 2026-12-12, the feature research chain was measured on the uncued `F12-research-uncued@1.0.0` task. Three arms installed release `v0.5.2` and differed only in the chain: removed, the pre-#38 files from `71677b9`, and as released. All arms used `codex-cli 0.177.1`, `gpt-6.2-sol`, effort `low` and `workspace-write`. [Report](../evals/baselines/research-uncued-v0.5.2.md) · [Protocol](../evals/baselines/research-uncued-v0.5.2-protocol.md)
