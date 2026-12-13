@@ -46,10 +46,10 @@ class TestBeanBoughProtocol(unittest.TestCase):
         self.assertIn(f"{intent.SESSION_SECONDS} s or {intent.MAX_COMMANDS} shell commands", self.TEXT)
         self.assertEqual(greenfield.PROTOCOL.name, "bean-bough-v0.5.2-protocol.md")
 
-    def test_maintenance_stays_gated_and_protocol_is_private(self) -> None:
+    def test_maintenance_approval_is_recorded_and_protocol_is_private(self) -> None:
         import evals.live_greenfield_session as greenfield
 
-        self.assertFalse(greenfield.maintenance_approved())
+        self.assertTrue(greenfield.maintenance_approved())  # maintainer approval, 2026-12-13
         for token in FORBIDDEN:
             self.assertNotIn(token, self.TEXT)
 

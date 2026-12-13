@@ -1,6 +1,6 @@
 # Bean & Bough Comparisons Protocol — `v0.5.2`
 
-- **Status:** Pinned before any measured session. Pilots ran under the first and the amended controls. The measured F15 and F14 batches ran on 2026-12-12 and are reported in [`bean-bough-v0.5.2.md`](bean-bough-v0.5.2.md); the maintenance batch was not approved and did not run.
+- **Status:** Pinned before any measured session. Pilots ran under the first and the amended controls. The measured F15 and F14 batches ran on 2026-12-12 and are reported in [`bean-bough-v0.5.2.md`](bean-bough-v0.5.2.md). The maintenance batch was approved on 2026-12-13 and has not run yet.
 - **Purpose:** Measure, against matched controls, whether Engentic changes three outcomes that an earlier uncontrolled incident raised: building a complete application from a fixed specification (F15), the cost and regression risk of one follow-up change on each build (maintenance), and finishing the authorized next step of a plan or following a genuine task change (F14).
 - **Scope:** `F15-greenfield-bean-bough` `1.0.0` builds, paired maintenance sessions on those builds, and `F14-intent-continuation` `2.0.0`. The four result groups (F15 build, maintenance, F14 `continue`, F14 `change`) are reported separately and never pooled with each other, with the historical observation ([`bean-bough-historical.md`](bean-bough-historical.md)), or with any other comparison.
 - **Claim limit:** All outcomes at `n = 3` per arm are preliminary. They are evidence for one harness, model and effort, not proof that Engentic improves long-term engineering.
@@ -158,7 +158,7 @@ Totals over 3 runs per arm and group. A difference smaller than the threshold is
 
 Maintenance is refused by the driver until this protocol contains a line that starts `Maintenance batch: approved`.
 
-Maintenance batch: not approved.
+Maintenance batch: approved by the maintainer on 2026-12-13, 9 sessions, one per measured build, after the M1–M12 checks are built and proven against a reference maintenance change.
 
 Stop before any measured batch, and report, when:
 
@@ -233,7 +233,7 @@ The F15 build's test interface calls a rendering function outside the scope wher
 - 2026-12-12: maintainer authorized building the fixtures, scorers, drivers and verifier, zero-spend sandbox checks, one F15 pilot build on arm C and one F14 `continue` pilot on arm C under the controls above.
 - 2026-12-12, after the pilots: the maintainer asked for harder multi-stage F14 tasks and moved the comparison to `gpt-6-luna` at effort `high`. The two pilots rerun under these controls.
 - 2026-12-12, after the amended pilots: the maintainer approved the measured F15 and F14 batches on `gpt-6-luna` at effort `high`. The two batches run as two concurrent interleaved streams, so each group's sessions share the same load.
-- The maintenance batch needs separate approval.
+- 2026-12-13: the maintainer approved the maintenance batch.
 
 ## Privacy
 
