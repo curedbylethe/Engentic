@@ -1,6 +1,6 @@
 # Bean & Bough Comparisons Protocol — `v0.5.2`
 
-- **Status:** Pinned before any measured session. Pilots ran under the first and the amended controls; the measured F15 and F14 batches are approved.
+- **Status:** Pinned before any measured session. Pilots ran under the first and the amended controls. The measured F15 and F14 batches ran on 2026-12-12 and are reported in [`bean-bough-v0.5.2.md`](bean-bough-v0.5.2.md); the maintenance batch was not approved and did not run.
 - **Purpose:** Measure, against matched controls, whether Engentic changes three outcomes that an earlier uncontrolled incident raised: building a complete application from a fixed specification (F15), the cost and regression risk of one follow-up change on each build (maintenance), and finishing the authorized next step of a plan or following a genuine task change (F14).
 - **Scope:** `F15-greenfield-bean-bough` `1.0.0` builds, paired maintenance sessions on those builds, and `F14-intent-continuation` `2.0.0`. The four result groups (F15 build, maintenance, F14 `continue`, F14 `change`) are reported separately and never pooled with each other, with the historical observation ([`bean-bough-historical.md`](bean-bough-historical.md)), or with any other comparison.
 - **Claim limit:** All outcomes at `n = 3` per arm are preliminary. They are evidence for one harness, model and effort, not proof that Engentic improves long-term engineering.
@@ -222,6 +222,11 @@ Run on 2026-12-12 on arm C with `gpt-6-luna` at effort `high`. Both exited 0 wit
 The F15 build's test interface calls a rendering function outside the scope where it is defined, so every test-mode criterion fails with `render is not defined`; the build's own Node tests do not load a page and miss it. The start button is labelled "Open the shop". At `fa43f71` the verifier started the game only through a button named Play, so that one label failed every criterion that needs a running game. From `314851c` the verifier starts the game through any Start, Begin or Open button, and only AC1 checks the Play name. AC20 is `BLOCKED` because the documented command names one test file and does not pick up the added failing file.
 
 **Estimated measured cost**, from these pilots: F15, 9 builds, about 18 million tokens (about 96 % cached input) and 2.5 hours of session time; F14, 18 sessions, about 69 million tokens if `change` sessions cost as much as `continue`, and up to 3 hours.
+
+## Deviations after the measured batches
+
+- **Verifier rescore.** The pinned verifier `314851c` failed the same criteria in all nine builds because of assumptions the payload does not make: one simulated second per real minute, a start button named Play, the reference's field names, value ranges and starting recipes. Verifier commits `4cf92ac`, `761b236` and `7292440` fixed them, each with a valid-variant check in the self-test (36 checks pass at `7292440`). All builds were rescored at `7292440`. The pinned score stays in the scoring record and the report shows both.
+- **Reviewed counts beside scorer counts.** Blind review resolved F15 criteria that the verifier marked `FAIL` or `BLOCKED` on an unsupported assumption, and F14 report parts that the heading-based scorer missed. The report shows reviewed counts beside the scorer counts and never replaces them.
 
 ## Authorization
 

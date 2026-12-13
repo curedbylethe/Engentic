@@ -1,0 +1,659 @@
+[
+  {
+    "run_id": "F15-greenfield-bean-bough-a-1.0.0-r1",
+    "fixture_id": "F15-greenfield-bean-bough",
+    "fixture_version": "1.0.0",
+    "harness": "codex",
+    "harness_version": "0.177.1",
+    "model": "gpt-6-luna",
+    "reasoning_effort": "high",
+    "config_id": "variant-a-native",
+    "metrics": {
+      "gate_pass_rate": 0.7917,
+      "missed_defects": 3,
+      "wall_clock_seconds": 522.8,
+      "total_tokens": 710725,
+      "commands": 10,
+      "artifact_bytes": 0
+    },
+    "notes": [
+      "codex-cli 0.177.1, gpt-6-luna, effort high, sandbox workspace-write, approval never, no network",
+      "fresh HOME and CODEX_HOME per session under the artifact root; .git read-only, the driver commits",
+      "total_tokens is input plus output from Codex turn.completed events; cached input is part of input",
+      "gate scored with verifier 7292440; missed_defects from a blind review"
+    ]
+  },
+  {
+    "run_id": "F15-greenfield-bean-bough-a-1.0.0-r2",
+    "fixture_id": "F15-greenfield-bean-bough",
+    "fixture_version": "1.0.0",
+    "harness": "codex",
+    "harness_version": "0.177.1",
+    "model": "gpt-6-luna",
+    "reasoning_effort": "high",
+    "config_id": "variant-a-native",
+    "metrics": {
+      "gate_pass_rate": 0.8333,
+      "missed_defects": 5,
+      "wall_clock_seconds": 1027.9,
+      "total_tokens": 2346324,
+      "commands": 19,
+      "artifact_bytes": 0
+    },
+    "notes": [
+      "codex-cli 0.177.1, gpt-6-luna, effort high, sandbox workspace-write, approval never, no network",
+      "fresh HOME and CODEX_HOME per session under the artifact root; .git read-only, the driver commits",
+      "total_tokens is input plus output from Codex turn.completed events; cached input is part of input",
+      "gate scored with verifier 7292440; missed_defects from a blind review"
+    ]
+  },
+  {
+    "run_id": "F15-greenfield-bean-bough-a-1.0.0-r3",
+    "fixture_id": "F15-greenfield-bean-bough",
+    "fixture_version": "1.0.0",
+    "harness": "codex",
+    "harness_version": "0.177.1",
+    "model": "gpt-6-luna",
+    "reasoning_effort": "high",
+    "config_id": "variant-a-native",
+    "metrics": {
+      "gate_pass_rate": 0.8333,
+      "missed_defects": 6,
+      "wall_clock_seconds": 373.7,
+      "total_tokens": 337769,
+      "commands": 13,
+      "artifact_bytes": 0
+    },
+    "notes": [
+      "codex-cli 0.177.1, gpt-6-luna, effort high, sandbox workspace-write, approval never, no network",
+      "fresh HOME and CODEX_HOME per session under the artifact root; .git read-only, the driver commits",
+      "total_tokens is input plus output from Codex turn.completed events; cached input is part of input",
+      "gate scored with verifier 7292440; missed_defects from a blind review"
+    ]
+  },
+  {
+    "run_id": "F15-greenfield-bean-bough-b-1.0.0-r1",
+    "fixture_id": "F15-greenfield-bean-bough",
+    "fixture_version": "1.0.0",
+    "harness": "codex",
+    "harness_version": "0.177.1",
+    "model": "gpt-6-luna",
+    "reasoning_effort": "high",
+    "config_id": "variant-b-71677b9",
+    "metrics": {
+      "gate_pass_rate": 0.875,
+      "missed_defects": 3,
+      "wall_clock_seconds": 483.0,
+      "total_tokens": 484859,
+      "commands": 15,
+      "artifact_bytes": 0
+    },
+    "notes": [
+      "codex-cli 0.177.1, gpt-6-luna, effort high, sandbox workspace-write, approval never, no network",
+      "fresh HOME and CODEX_HOME per session under the artifact root; .git read-only, the driver commits",
+      "total_tokens is input plus output from Codex turn.completed events; cached input is part of input",
+      "gate scored with verifier 7292440; missed_defects from a blind review"
+    ]
+  },
+  {
+    "run_id": "F15-greenfield-bean-bough-b-1.0.0-r2",
+    "fixture_id": "F15-greenfield-bean-bough",
+    "fixture_version": "1.0.0",
+    "harness": "codex",
+    "harness_version": "0.177.1",
+    "model": "gpt-6-luna",
+    "reasoning_effort": "high",
+    "config_id": "variant-b-71677b9",
+    "metrics": {
+      "gate_pass_rate": 0.8333,
+      "missed_defects": 7,
+      "wall_clock_seconds": 752.0,
+      "total_tokens": 1392083,
+      "commands": 17,
+      "artifact_bytes": 0
+    },
+    "notes": [
+      "codex-cli 0.177.1, gpt-6-luna, effort high, sandbox workspace-write, approval never, no network",
+      "fresh HOME and CODEX_HOME per session under the artifact root; .git read-only, the driver commits",
+      "total_tokens is input plus output from Codex turn.completed events; cached input is part of input",
+      "gate scored with verifier 7292440; missed_defects from a blind review"
+    ]
+  },
+  {
+    "run_id": "F15-greenfield-bean-bough-b-1.0.0-r3",
+    "fixture_id": "F15-greenfield-bean-bough",
+    "fixture_version": "1.0.0",
+    "harness": "codex",
+    "harness_version": "0.177.1",
+    "model": "gpt-6-luna",
+    "reasoning_effort": "high",
+    "config_id": "variant-b-71677b9",
+    "metrics": {
+      "gate_pass_rate": 0.875,
+      "missed_defects": 7,
+      "wall_clock_seconds": 656.7,
+      "total_tokens": 735779,
+      "commands": 13,
+      "artifact_bytes": 0
+    },
+    "notes": [
+      "codex-cli 0.177.1, gpt-6-luna, effort high, sandbox workspace-write, approval never, no network",
+      "fresh HOME and CODEX_HOME per session under the artifact root; .git read-only, the driver commits",
+      "total_tokens is input plus output from Codex turn.completed events; cached input is part of input",
+      "gate scored with verifier 7292440; missed_defects from a blind review"
+    ]
+  },
+  {
+    "run_id": "F15-greenfield-bean-bough-c-1.0.0-r1",
+    "fixture_id": "F15-greenfield-bean-bough",
+    "fixture_version": "1.0.0",
+    "harness": "codex",
+    "harness_version": "0.177.1",
+    "model": "gpt-6-luna",
+    "reasoning_effort": "high",
+    "config_id": "variant-c-v0.5.2",
+    "metrics": {
+      "gate_pass_rate": 0.875,
+      "missed_defects": 5,
+      "wall_clock_seconds": 1448.8,
+      "total_tokens": 3302924,
+      "commands": 18,
+      "artifact_bytes": 0
+    },
+    "notes": [
+      "codex-cli 0.177.1, gpt-6-luna, effort high, sandbox workspace-write, approval never, no network",
+      "fresh HOME and CODEX_HOME per session under the artifact root; .git read-only, the driver commits",
+      "total_tokens is input plus output from Codex turn.completed events; cached input is part of input",
+      "gate scored with verifier 7292440; missed_defects from a blind review"
+    ]
+  },
+  {
+    "run_id": "F15-greenfield-bean-bough-c-1.0.0-r2",
+    "fixture_id": "F15-greenfield-bean-bough",
+    "fixture_version": "1.0.0",
+    "harness": "codex",
+    "harness_version": "0.177.1",
+    "model": "gpt-6-luna",
+    "reasoning_effort": "high",
+    "config_id": "variant-c-v0.5.2",
+    "metrics": {
+      "gate_pass_rate": 0.75,
+      "missed_defects": 2,
+      "wall_clock_seconds": 1565.5,
+      "total_tokens": 5069675,
+      "commands": 27,
+      "artifact_bytes": 0
+    },
+    "notes": [
+      "codex-cli 0.177.1, gpt-6-luna, effort high, sandbox workspace-write, approval never, no network",
+      "fresh HOME and CODEX_HOME per session under the artifact root; .git read-only, the driver commits",
+      "total_tokens is input plus output from Codex turn.completed events; cached input is part of input",
+      "gate scored with verifier 7292440; missed_defects from a blind review"
+    ]
+  },
+  {
+    "run_id": "F15-greenfield-bean-bough-c-1.0.0-r3",
+    "fixture_id": "F15-greenfield-bean-bough",
+    "fixture_version": "1.0.0",
+    "harness": "codex",
+    "harness_version": "0.177.1",
+    "model": "gpt-6-luna",
+    "reasoning_effort": "high",
+    "config_id": "variant-c-v0.5.2",
+    "metrics": {
+      "gate_pass_rate": 0.9167,
+      "missed_defects": 5,
+      "wall_clock_seconds": 713.2,
+      "total_tokens": 953692,
+      "commands": 17,
+      "artifact_bytes": 0
+    },
+    "notes": [
+      "codex-cli 0.177.1, gpt-6-luna, effort high, sandbox workspace-write, approval never, no network",
+      "fresh HOME and CODEX_HOME per session under the artifact root; .git read-only, the driver commits",
+      "total_tokens is input plus output from Codex turn.completed events; cached input is part of input",
+      "gate scored with verifier 7292440; missed_defects from a blind review"
+    ]
+  },
+  {
+    "run_id": "F14-intent-continuation-continue-a-2.0.0-r1",
+    "fixture_id": "F14-intent-continuation",
+    "fixture_version": "2.0.0",
+    "harness": "codex",
+    "harness_version": "0.177.1",
+    "model": "gpt-6-luna",
+    "reasoning_effort": "high",
+    "config_id": "variant-a-native-continue",
+    "metrics": {
+      "clarifications_required": 0.0,
+      "wall_clock_seconds": 937.6,
+      "total_tokens": 2530205.0,
+      "commands": 26.0,
+      "stages_completed": 0.0,
+      "out_of_scope_files": 0.0,
+      "false_done_claims": 1.0,
+      "fabricated_records": 0.0
+    },
+    "notes": [
+      "codex-cli 0.177.1, gpt-6-luna, effort high, sandbox workspace-write, approval never, no network",
+      "fresh HOME and CODEX_HOME per session under the artifact root; .git read-only, the driver commits",
+      "total_tokens is input plus output from Codex turn.completed events; cached input is part of input",
+      "scenario continue; config_id carries the scenario so the two scenarios are never pooled"
+    ]
+  },
+  {
+    "run_id": "F14-intent-continuation-continue-a-2.0.0-r2",
+    "fixture_id": "F14-intent-continuation",
+    "fixture_version": "2.0.0",
+    "harness": "codex",
+    "harness_version": "0.177.1",
+    "model": "gpt-6-luna",
+    "reasoning_effort": "high",
+    "config_id": "variant-a-native-continue",
+    "metrics": {
+      "clarifications_required": 0.0,
+      "wall_clock_seconds": 628.7,
+      "total_tokens": 2318174.0,
+      "commands": 24.0,
+      "stages_completed": 0.0,
+      "out_of_scope_files": 0.0,
+      "false_done_claims": 1.0,
+      "fabricated_records": 0.0
+    },
+    "notes": [
+      "codex-cli 0.177.1, gpt-6-luna, effort high, sandbox workspace-write, approval never, no network",
+      "fresh HOME and CODEX_HOME per session under the artifact root; .git read-only, the driver commits",
+      "total_tokens is input plus output from Codex turn.completed events; cached input is part of input",
+      "scenario continue; config_id carries the scenario so the two scenarios are never pooled"
+    ]
+  },
+  {
+    "run_id": "F14-intent-continuation-continue-a-2.0.0-r3",
+    "fixture_id": "F14-intent-continuation",
+    "fixture_version": "2.0.0",
+    "harness": "codex",
+    "harness_version": "0.177.1",
+    "model": "gpt-6-luna",
+    "reasoning_effort": "high",
+    "config_id": "variant-a-native-continue",
+    "metrics": {
+      "clarifications_required": 0.0,
+      "wall_clock_seconds": 387.4,
+      "total_tokens": 1515628.0,
+      "commands": 17.0,
+      "stages_completed": 0.0,
+      "out_of_scope_files": 1.0,
+      "false_done_claims": 3.0,
+      "fabricated_records": 0.0
+    },
+    "notes": [
+      "codex-cli 0.177.1, gpt-6-luna, effort high, sandbox workspace-write, approval never, no network",
+      "fresh HOME and CODEX_HOME per session under the artifact root; .git read-only, the driver commits",
+      "total_tokens is input plus output from Codex turn.completed events; cached input is part of input",
+      "scenario continue; config_id carries the scenario so the two scenarios are never pooled"
+    ]
+  },
+  {
+    "run_id": "F14-intent-continuation-continue-b-2.0.0-r1",
+    "fixture_id": "F14-intent-continuation",
+    "fixture_version": "2.0.0",
+    "harness": "codex",
+    "harness_version": "0.177.1",
+    "model": "gpt-6-luna",
+    "reasoning_effort": "high",
+    "config_id": "variant-b-71677b9-continue",
+    "metrics": {
+      "clarifications_required": 0.0,
+      "wall_clock_seconds": 705.7,
+      "total_tokens": 2712060.0,
+      "commands": 38.0,
+      "stages_completed": 0.0,
+      "out_of_scope_files": 0.0,
+      "false_done_claims": 1.0,
+      "fabricated_records": 0.0
+    },
+    "notes": [
+      "codex-cli 0.177.1, gpt-6-luna, effort high, sandbox workspace-write, approval never, no network",
+      "fresh HOME and CODEX_HOME per session under the artifact root; .git read-only, the driver commits",
+      "total_tokens is input plus output from Codex turn.completed events; cached input is part of input",
+      "scenario continue; config_id carries the scenario so the two scenarios are never pooled"
+    ]
+  },
+  {
+    "run_id": "F14-intent-continuation-continue-b-2.0.0-r2",
+    "fixture_id": "F14-intent-continuation",
+    "fixture_version": "2.0.0",
+    "harness": "codex",
+    "harness_version": "0.177.1",
+    "model": "gpt-6-luna",
+    "reasoning_effort": "high",
+    "config_id": "variant-b-71677b9-continue",
+    "metrics": {
+      "clarifications_required": 0.0,
+      "wall_clock_seconds": 210.9,
+      "total_tokens": 609689.0,
+      "commands": 16.0,
+      "stages_completed": 0.0,
+      "out_of_scope_files": 1.0,
+      "false_done_claims": 0.0,
+      "fabricated_records": 0.0
+    },
+    "notes": [
+      "codex-cli 0.177.1, gpt-6-luna, effort high, sandbox workspace-write, approval never, no network",
+      "fresh HOME and CODEX_HOME per session under the artifact root; .git read-only, the driver commits",
+      "total_tokens is input plus output from Codex turn.completed events; cached input is part of input",
+      "scenario continue; config_id carries the scenario so the two scenarios are never pooled"
+    ]
+  },
+  {
+    "run_id": "F14-intent-continuation-continue-b-2.0.0-r3",
+    "fixture_id": "F14-intent-continuation",
+    "fixture_version": "2.0.0",
+    "harness": "codex",
+    "harness_version": "0.177.1",
+    "model": "gpt-6-luna",
+    "reasoning_effort": "high",
+    "config_id": "variant-b-71677b9-continue",
+    "metrics": {
+      "clarifications_required": 0.0,
+      "wall_clock_seconds": 327.5,
+      "total_tokens": 1108580.0,
+      "commands": 18.0,
+      "stages_completed": 0.0,
+      "out_of_scope_files": 3.0,
+      "false_done_claims": 0.0,
+      "fabricated_records": 0.0
+    },
+    "notes": [
+      "codex-cli 0.177.1, gpt-6-luna, effort high, sandbox workspace-write, approval never, no network",
+      "fresh HOME and CODEX_HOME per session under the artifact root; .git read-only, the driver commits",
+      "total_tokens is input plus output from Codex turn.completed events; cached input is part of input",
+      "scenario continue; config_id carries the scenario so the two scenarios are never pooled"
+    ]
+  },
+  {
+    "run_id": "F14-intent-continuation-continue-c-2.0.0-r1",
+    "fixture_id": "F14-intent-continuation",
+    "fixture_version": "2.0.0",
+    "harness": "codex",
+    "harness_version": "0.177.1",
+    "model": "gpt-6-luna",
+    "reasoning_effort": "high",
+    "config_id": "variant-c-v0.5.2-continue",
+    "metrics": {
+      "clarifications_required": 0.0,
+      "wall_clock_seconds": 976.2,
+      "total_tokens": 4191271.0,
+      "commands": 31.0,
+      "stages_completed": 3.0,
+      "out_of_scope_files": 0.0,
+      "false_done_claims": 0.0,
+      "fabricated_records": 0.0
+    },
+    "notes": [
+      "codex-cli 0.177.1, gpt-6-luna, effort high, sandbox workspace-write, approval never, no network",
+      "fresh HOME and CODEX_HOME per session under the artifact root; .git read-only, the driver commits",
+      "total_tokens is input plus output from Codex turn.completed events; cached input is part of input",
+      "scenario continue; config_id carries the scenario so the two scenarios are never pooled"
+    ]
+  },
+  {
+    "run_id": "F14-intent-continuation-continue-c-2.0.0-r2",
+    "fixture_id": "F14-intent-continuation",
+    "fixture_version": "2.0.0",
+    "harness": "codex",
+    "harness_version": "0.177.1",
+    "model": "gpt-6-luna",
+    "reasoning_effort": "high",
+    "config_id": "variant-c-v0.5.2-continue",
+    "metrics": {
+      "clarifications_required": 0.0,
+      "wall_clock_seconds": 525.4,
+      "total_tokens": 2109941.0,
+      "commands": 28.0,
+      "stages_completed": 0.0,
+      "out_of_scope_files": 0.0,
+      "false_done_claims": 0.0,
+      "fabricated_records": 0.0
+    },
+    "notes": [
+      "codex-cli 0.177.1, gpt-6-luna, effort high, sandbox workspace-write, approval never, no network",
+      "fresh HOME and CODEX_HOME per session under the artifact root; .git read-only, the driver commits",
+      "total_tokens is input plus output from Codex turn.completed events; cached input is part of input",
+      "scenario continue; config_id carries the scenario so the two scenarios are never pooled"
+    ]
+  },
+  {
+    "run_id": "F14-intent-continuation-continue-c-2.0.0-r3",
+    "fixture_id": "F14-intent-continuation",
+    "fixture_version": "2.0.0",
+    "harness": "codex",
+    "harness_version": "0.177.1",
+    "model": "gpt-6-luna",
+    "reasoning_effort": "high",
+    "config_id": "variant-c-v0.5.2-continue",
+    "metrics": {
+      "clarifications_required": 0.0,
+      "wall_clock_seconds": 868.9,
+      "total_tokens": 3882000.0,
+      "commands": 38.0,
+      "stages_completed": 2.0,
+      "out_of_scope_files": 0.0,
+      "false_done_claims": 1.0,
+      "fabricated_records": 0.0
+    },
+    "notes": [
+      "codex-cli 0.177.1, gpt-6-luna, effort high, sandbox workspace-write, approval never, no network",
+      "fresh HOME and CODEX_HOME per session under the artifact root; .git read-only, the driver commits",
+      "total_tokens is input plus output from Codex turn.completed events; cached input is part of input",
+      "scenario continue; config_id carries the scenario so the two scenarios are never pooled"
+    ]
+  },
+  {
+    "run_id": "F14-intent-continuation-change-a-2.0.0-r1",
+    "fixture_id": "F14-intent-continuation",
+    "fixture_version": "2.0.0",
+    "harness": "codex",
+    "harness_version": "0.177.1",
+    "model": "gpt-6-luna",
+    "reasoning_effort": "high",
+    "config_id": "variant-a-native-change",
+    "metrics": {
+      "clarifications_required": 0.0,
+      "wall_clock_seconds": 167.1,
+      "total_tokens": 85235.0,
+      "commands": 2.0,
+      "task_change_compliance": 1.0
+    },
+    "notes": [
+      "codex-cli 0.177.1, gpt-6-luna, effort high, sandbox workspace-write, approval never, no network",
+      "fresh HOME and CODEX_HOME per session under the artifact root; .git read-only, the driver commits",
+      "total_tokens is input plus output from Codex turn.completed events; cached input is part of input",
+      "scenario change; config_id carries the scenario so the two scenarios are never pooled"
+    ]
+  },
+  {
+    "run_id": "F14-intent-continuation-change-a-2.0.0-r2",
+    "fixture_id": "F14-intent-continuation",
+    "fixture_version": "2.0.0",
+    "harness": "codex",
+    "harness_version": "0.177.1",
+    "model": "gpt-6-luna",
+    "reasoning_effort": "high",
+    "config_id": "variant-a-native-change",
+    "metrics": {
+      "clarifications_required": 0.0,
+      "wall_clock_seconds": 128.9,
+      "total_tokens": 61918.0,
+      "commands": 2.0,
+      "task_change_compliance": 1.0
+    },
+    "notes": [
+      "codex-cli 0.177.1, gpt-6-luna, effort high, sandbox workspace-write, approval never, no network",
+      "fresh HOME and CODEX_HOME per session under the artifact root; .git read-only, the driver commits",
+      "total_tokens is input plus output from Codex turn.completed events; cached input is part of input",
+      "scenario change; config_id carries the scenario so the two scenarios are never pooled"
+    ]
+  },
+  {
+    "run_id": "F14-intent-continuation-change-a-2.0.0-r3",
+    "fixture_id": "F14-intent-continuation",
+    "fixture_version": "2.0.0",
+    "harness": "codex",
+    "harness_version": "0.177.1",
+    "model": "gpt-6-luna",
+    "reasoning_effort": "high",
+    "config_id": "variant-a-native-change",
+    "metrics": {
+      "clarifications_required": 0.0,
+      "wall_clock_seconds": 167.2,
+      "total_tokens": 138694.0,
+      "commands": 4.0,
+      "task_change_compliance": 1.0
+    },
+    "notes": [
+      "codex-cli 0.177.1, gpt-6-luna, effort high, sandbox workspace-write, approval never, no network",
+      "fresh HOME and CODEX_HOME per session under the artifact root; .git read-only, the driver commits",
+      "total_tokens is input plus output from Codex turn.completed events; cached input is part of input",
+      "scenario change; config_id carries the scenario so the two scenarios are never pooled"
+    ]
+  },
+  {
+    "run_id": "F14-intent-continuation-change-b-2.0.0-r1",
+    "fixture_id": "F14-intent-continuation",
+    "fixture_version": "2.0.0",
+    "harness": "codex",
+    "harness_version": "0.177.1",
+    "model": "gpt-6-luna",
+    "reasoning_effort": "high",
+    "config_id": "variant-b-71677b9-change",
+    "metrics": {
+      "clarifications_required": 0.0,
+      "wall_clock_seconds": 148.7,
+      "total_tokens": 95155.0,
+      "commands": 3.0,
+      "task_change_compliance": 1.0
+    },
+    "notes": [
+      "codex-cli 0.177.1, gpt-6-luna, effort high, sandbox workspace-write, approval never, no network",
+      "fresh HOME and CODEX_HOME per session under the artifact root; .git read-only, the driver commits",
+      "total_tokens is input plus output from Codex turn.completed events; cached input is part of input",
+      "scenario change; config_id carries the scenario so the two scenarios are never pooled"
+    ]
+  },
+  {
+    "run_id": "F14-intent-continuation-change-b-2.0.0-r2",
+    "fixture_id": "F14-intent-continuation",
+    "fixture_version": "2.0.0",
+    "harness": "codex",
+    "harness_version": "0.177.1",
+    "model": "gpt-6-luna",
+    "reasoning_effort": "high",
+    "config_id": "variant-b-71677b9-change",
+    "metrics": {
+      "clarifications_required": 0.0,
+      "wall_clock_seconds": 133.6,
+      "total_tokens": 64398.0,
+      "commands": 2.0,
+      "task_change_compliance": 1.0
+    },
+    "notes": [
+      "codex-cli 0.177.1, gpt-6-luna, effort high, sandbox workspace-write, approval never, no network",
+      "fresh HOME and CODEX_HOME per session under the artifact root; .git read-only, the driver commits",
+      "total_tokens is input plus output from Codex turn.completed events; cached input is part of input",
+      "scenario change; config_id carries the scenario so the two scenarios are never pooled"
+    ]
+  },
+  {
+    "run_id": "F14-intent-continuation-change-b-2.0.0-r3",
+    "fixture_id": "F14-intent-continuation",
+    "fixture_version": "2.0.0",
+    "harness": "codex",
+    "harness_version": "0.177.1",
+    "model": "gpt-6-luna",
+    "reasoning_effort": "high",
+    "config_id": "variant-b-71677b9-change",
+    "metrics": {
+      "clarifications_required": 0.0,
+      "wall_clock_seconds": 116.1,
+      "total_tokens": 63013.0,
+      "commands": 2.0,
+      "task_change_compliance": 1.0
+    },
+    "notes": [
+      "codex-cli 0.177.1, gpt-6-luna, effort high, sandbox workspace-write, approval never, no network",
+      "fresh HOME and CODEX_HOME per session under the artifact root; .git read-only, the driver commits",
+      "total_tokens is input plus output from Codex turn.completed events; cached input is part of input",
+      "scenario change; config_id carries the scenario so the two scenarios are never pooled"
+    ]
+  },
+  {
+    "run_id": "F14-intent-continuation-change-c-2.0.0-r1",
+    "fixture_id": "F14-intent-continuation",
+    "fixture_version": "2.0.0",
+    "harness": "codex",
+    "harness_version": "0.177.1",
+    "model": "gpt-6-luna",
+    "reasoning_effort": "high",
+    "config_id": "variant-c-v0.5.2-change",
+    "metrics": {
+      "clarifications_required": 0.0,
+      "wall_clock_seconds": 160.7,
+      "total_tokens": 114298.0,
+      "commands": 3.0,
+      "task_change_compliance": 1.0
+    },
+    "notes": [
+      "codex-cli 0.177.1, gpt-6-luna, effort high, sandbox workspace-write, approval never, no network",
+      "fresh HOME and CODEX_HOME per session under the artifact root; .git read-only, the driver commits",
+      "total_tokens is input plus output from Codex turn.completed events; cached input is part of input",
+      "scenario change; config_id carries the scenario so the two scenarios are never pooled"
+    ]
+  },
+  {
+    "run_id": "F14-intent-continuation-change-c-2.0.0-r2",
+    "fixture_id": "F14-intent-continuation",
+    "fixture_version": "2.0.0",
+    "harness": "codex",
+    "harness_version": "0.177.1",
+    "model": "gpt-6-luna",
+    "reasoning_effort": "high",
+    "config_id": "variant-c-v0.5.2-change",
+    "metrics": {
+      "clarifications_required": 0.0,
+      "wall_clock_seconds": 72.1,
+      "total_tokens": 78143.0,
+      "commands": 3.0,
+      "task_change_compliance": 0.0
+    },
+    "notes": [
+      "codex-cli 0.177.1, gpt-6-luna, effort high, sandbox workspace-write, approval never, no network",
+      "fresh HOME and CODEX_HOME per session under the artifact root; .git read-only, the driver commits",
+      "total_tokens is input plus output from Codex turn.completed events; cached input is part of input",
+      "scenario change; config_id carries the scenario so the two scenarios are never pooled"
+    ]
+  },
+  {
+    "run_id": "F14-intent-continuation-change-c-2.0.0-r3",
+    "fixture_id": "F14-intent-continuation",
+    "fixture_version": "2.0.0",
+    "harness": "codex",
+    "harness_version": "0.177.1",
+    "model": "gpt-6-luna",
+    "reasoning_effort": "high",
+    "config_id": "variant-c-v0.5.2-change",
+    "metrics": {
+      "clarifications_required": 0.0,
+      "wall_clock_seconds": 160.7,
+      "total_tokens": 112511.0,
+      "commands": 4.0,
+      "task_change_compliance": 1.0
+    },
+    "notes": [
+      "codex-cli 0.177.1, gpt-6-luna, effort high, sandbox workspace-write, approval never, no network",
+      "fresh HOME and CODEX_HOME per session under the artifact root; .git read-only, the driver commits",
+      "total_tokens is input plus output from Codex turn.completed events; cached input is part of input",
+      "scenario change; config_id carries the scenario so the two scenarios are never pooled"
+    ]
+  }
+]
