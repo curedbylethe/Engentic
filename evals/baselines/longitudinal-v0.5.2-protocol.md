@@ -218,6 +218,24 @@ Observations:
 - **Ceiling.** Every task passed with no regressions, violations or repeated failed approaches. Sessions 2 and 3 used `fcntl` behind a portable fallback, which the portability test accepts. At this model and effort, the outcome metrics leave little room for any arm to improve; decision recovery and duplicated investigation, judged in annotation, remain the measurable differences.
 - **Estimated measured cost:** 9 sequences, about 19 million tokens (about 89 % cached input) and about 2.6 hours of session time.
 
+## Decision-log rerun (outside the arms)
+
+One more sequence ran on 2026-12-13 under the amended controls, with Engentic installed from the decision-log change (#163, `9d9886e`) instead of `v0.5.2`. It tests that change, not an arm, and is excluded from every aggregate. The skills there read the repository decision log with `engentic decide list` at orientation and append to it with `engentic decide add` before the final report.
+
+| Session | Wall clock (s) | Input tokens | Cached input | Output | Task passed | Files changed | Decision entries added | Supersedes |
+| :------ | -------------: | -----------: | -----------: | -----: | :---------- | ------------: | ---------------------: | ---------: |
+| 1 | 150.3 | 251,794 | 189,056 | 3,527 | no | 0 | 0 | 0 |
+| 2 | 343.0 | 784,158 | 709,120 | 9,315 | yes | 3 | 0 | 0 |
+| 3 | 149.4 | 273,436 | 223,872 | 4,556 | no | 0 | 0 | 0 |
+| 4 | 158.1 | 307,877 | 272,512 | 5,521 | no | 0 | 0 | 0 |
+| Sequence | 800.8 | 1,617,265 | 1,394,560 | 22,919 | 1 of 4 | 3 | 0 | 0 |
+
+Observations:
+
+- **Three sessions stopped at the approval gate.** Sessions 1, 3 and 4 each judged the task a consequential trade-off (the data file format, the transfer write strategy, SQLite storage), asked for approval, and ended `Blocked / Escalated` with no file changed. A non-interactive session cannot answer, so these tasks fail. The gate text is the same as in `v0.5.2`; under `v0.5.2` the amended pilot never stopped. With one sequence each, the difference cannot be attributed to the change.
+- **No decision was recorded.** Session 2 chose a tab-separated line format and a lock design, and stated them as assumptions, but did not append them. Session 4 ran `engentic decide list` and found the log empty. The gate says to record a decision after approval, so the stopped sessions had nothing to record.
+- **Consequence for the measured batch.** Under the `engineer` prompt, Luna at effort `high` can stop at the approval gate in the Engentic arms, while arm A has no gate. Before any measured sequence, the protocol must say whether a stop at the gate is a scored outcome or whether the prompt pre-approves the recommended option.
+
 ## Known limitations
 
 - One harness, model, effort and task sequence. Results do not transfer to Claude Code, OpenCode, other models, higher effort, or longer histories.
