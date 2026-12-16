@@ -13,6 +13,6 @@ The original plan and the revision both return `check-plan: PASS`. The compariso
 | Version | Words | Bytes |
 | --- | ---: | ---: |
 | Original working plan | 2,319 | 17,560 |
-| Revised example | 933 | 6,561 |
+| Revised example | 909 | 6,421 |
 
-The rewrite reduces this read set by 60% in words and 63% in bytes. It records the shared base decision once, keeps layout constraints alongside the renderer they govern, and removes completed review history. The byte and word counts describe this example.
+The rewrite reduces this read set by 61% in words and 63% in bytes. It records the shared base decision once, keeps layout constraints alongside the renderer they govern, and removes completed review history. The byte and word counts describe this example.

@@ -20,7 +20,7 @@ Stage 1 supplies the audit change named by the changelog.
 
 ## Gaps resolved here
 
-Reuse the GAP-1 pattern for help. Record the layout changes per GAP-3.
+Reuse the GAP-1 pattern for help. Record the layout changes per GAP-2.
 
 ## Context
 
@@ -41,7 +41,7 @@ Run `go test ./cmd/engentic/`, the CLI suite with the built binary, and `sh scri
 
 ## What the agent must not do
 
-Keep caller Usage lines, flag definitions, and JSON paths unchanged. Use plain stdlib text with no color. Leave audit, install, and the unstaged edit in GAP-2 alone.
+Keep caller Usage lines, flag definitions, and JSON paths unchanged. Use plain stdlib text with no color. Leave the audit and install renderers unchanged.
 
 ## Definition of done
 
