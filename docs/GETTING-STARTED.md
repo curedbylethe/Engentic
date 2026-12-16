@@ -175,6 +175,7 @@ Tokless installs and configures RTK, ProjectMem, Context-Mode, and CodeGraph bef
 | **Tokless** (`tokless`) | Provider for `install --with-tools` and optional CodeGraph indexing helper (`tokless index`). | No | CLI presence on `PATH`. | Skip indexing or run `codegraph init` manually. |
 | **Watch Out Kitty** (`wok`) | Read-only host process and stale dev-service telemetry (`engentic audit env`). | No | `wok` CLI lookup on `PATH`. | `engentic audit env` reports `wok` unavailable and still runs git worktree and lock checks. |
 | **Aporia** (`curedbylethe/Aporia`) | Opt-in upstream design system pinned by commit SHA ([Aporia bridge](../contracts/APORIA-BRIDGE.md)). | No | Explicit `Design: Aporia` in `.agents/workflow.md` or an explicit user request. | Neutral styling and standard project design rules; Aporia is never applied unless opted in. |
+| **Vale** (`vale`) | Local prose suggestions for Markdown. | No | `vale --version` reports `vale version 3.32.0`. | Normal editorial review. |
 
 ## Export a repository map
 
@@ -364,6 +365,13 @@ or handoff rule; none needs a multi-model benchmark.
   crossing a hard stop. The agent records `Reason: scope-growth` and continues
   into planning with the branch. A hard-stop trigger, such as a secret or a
   public default change, always stops and asks.
+
+## Check prose with Vale
+
+Vale checks prose locally and suggests edits for issues such as filler and vague
+verification claims. Set `Prose feedback` under `Docs` in `.agents/workflow.md`
+to use [Vale feedback](../contracts/PROSE-LINT.md) with a trusted project config
+or Engentic's baseline. Selected Engentic plan files use the baseline.
 
 ## First verified task
 

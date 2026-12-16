@@ -76,6 +76,13 @@ RTK hooks rewrite commands, and ProjectMem and CodeGraph hooks can add repositor
 
 7. **Planned F3 fixture:** the planned F3 fixture uses the same contained routing scorer for behavioral tests. The F3 2.0.0 comparison driver prepares a private six-slot experiment, verifies its pins and sandbox before measurement, and claims the artifact root once. It records a slot before invoking the model process, including failed launches. Each isolated auth copy is removed on exit. Its synthetic origin identifies the supplied plan locally. Agents have no reason to contact it or change Git metadata. The historical F3 replay reads private experiment artifacts locally and emits the same sanitized fields as the original report.
 
+## Optional Vale feedback
+
+Select a trusted configuration explicitly and disable global configuration.
+Engentic's baseline uses local rules without package downloads. Pass only
+the Markdown files you intend to check. Keep output from plan and scope notes
+local because findings can quote their contents.
+
 ## CI scope
 
 For pull requests and pushes to main, CI skips expensive checks only when every changed path is one of `docs/ARCHITECTURE.md`, `docs/CLI.md`, `docs/GETTING-STARTED.md`, `docs/RELEASE-VERIFICATION.md`, or `docs/SECURITY-MODEL.md`. Both required verification checks report the skip on Linux. Embedded Markdown and attribution files still trigger full verification. Manual runs, empty diffs and unknown revisions request full verification. Release workflows and the local pre-commit gate remain independent of this filter.
