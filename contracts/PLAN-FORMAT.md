@@ -12,7 +12,7 @@ Issue-free plans use a slug. Linear plans retain `PR-<KEY>/`. Previous remote-ke
 
 ## Writing a concise plan
 
-Keep the index to the required metadata, a short goal, and the stage map. Give shared rationale one home: put issue-to-tree gaps in `GAPS.md`, decisions in `DECISIONS.md` when needed, and research in its report. Link to the relevant entry from each affected stage and include the constraint it imposes on that stage.
+Keep the index to the required metadata, a short goal, and the stage map. Keep issue-to-tree gaps in `GAPS.md`, decisions in the repository decision log, and research in its report. Refer to the relevant entry from each affected stage and include the constraint it imposes on that stage.
 
 Write each stage so an independently dispatched implementer has the paths, interfaces, file ownership, exact acceptance criteria, constraints, and observable pass conditions for its work. Name a verification command or observation once and refer to it where it proves a criterion. Cut issue restatements, repeated rationale, and generic testing prose. Read the index, supporting records used by implementation, and all stages together to spot repetition across files.
 
@@ -37,7 +37,7 @@ Written later, by the skills that own them:
 - `DEPENDENCIES.md` — the stage graph and wave plan. Written by `implement-from-plan`.
 - `REVIEW-<head-sha>.md` — one per review pass, written by `review-plan`. `address-review` appends status to it.
 - `HANDOFF.md` *(conditional — omit for single-pass or trivial tasks)* — current-only execution state (`repo`, `branch`, `head_sha`, `active_stage`, `completed_commits`, `verification_status`, `failed_attempts`, `open_blockers`, `next_exact_step`). Written or updated in place only when persistence provides real value: multi-wave plans, mid-task pause/interruption, approaching context compaction, or cross-agent/cross-harness handoff.
-- `DECISIONS.md` *(conditional — omit when no consequential autonomous defaults or approved choices occurred)* — non-trivial defaults, tie-breakers, or scope trade-offs chosen without asking, with items needing human confirmation listed first and tagged `[confirm]`. Record approved architectural, dependency, and build-versus-reuse choices with rejected alternatives and rationale. Do not reopen approved choices without material new evidence. Also summarize decisions (stripped of local paths) in the PR body.
+- Decisions do not live in the plan directory. Non-trivial defaults, tie-breakers, scope trade-offs, and approved architectural, dependency, and build-versus-reuse choices go to the repository decision log (`WORKFLOW.md` section 3), with rejected alternatives and rationale. Items that need human confirmation go to `OPEN-QUESTIONS.md`. Do not reopen approved choices without material new evidence. Summarize the plan's decisions (stripped of local paths) in the PR body. A `DECISIONS.md` in an older plan directory is read-only history.
 - `RESEARCH.md` *(optional)* — issue-specific research done during targeted investigation in `plan-from-issue`. Record evidence, applicability, and open questions using [Source Research](SOURCE-RESEARCH.md).
 
 ## Fast-lane reviews

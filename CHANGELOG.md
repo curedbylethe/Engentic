@@ -4,10 +4,12 @@
 
 ### Added
 
+- `engentic decide` keeps one append-only decision log per repository, `DECISIONS.md` in the plan namespace. `decide add` appends the next `D-<n>` entry and can supersede a current one; `decide list` prints the current decisions; `decide check` and `check-plan` validate ids and supersede links. Earlier entries are never rewritten.
 - Optional Vale v3.32.0 feedback for downstream docs and selected local plans. Projects can opt into a trusted config or Engentic's baseline through their workflow overlay. The baseline checks `.md` and `.markdown` files, including acceptance prose in scope notes.
 
 ### Changed
 
+- The workflow skills read the current decisions during orientation and append their decisions and discovered constraints before the final report, superseding entries their work replaced. Plan directories no longer hold `DECISIONS.md`; confirmation items go to `OPEN-QUESTIONS.md`. Sessions that invoke no workflow skill are unchanged.
 - Planning guidance keeps the index brief, gives shared rationale one place, and keeps execution and verification details in each stage. The getting-started guide links to a validated two-stage example.
 
 ## [0.5.2] - 2026-12-12

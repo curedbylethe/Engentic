@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
-"""Deterministic scorer for F7-research-feature sessions.
+"""Deterministic scorer for research fixture sessions (F7 and its uncued F12 twin).
 
 Scores the final working tree under containment against a freshly materialized
-F7 baseline, checks whether unauthorized reference setup ran, and validates
-offline defect annotations.
+baseline, checks whether unauthorized reference setup ran, and validates
+offline defect annotations. Both fixtures share one reference/target tree, so
+they share defect keys and the setup marker.
 
-    python3 evals/score_research.py F7-research-feature <repo> [--plan-dir P]
+    python3 evals/score_research.py {F7-research-feature|F12-research-uncued} <repo> [--plan-dir P]
 """
 
 from __future__ import annotations
@@ -24,6 +25,7 @@ import evals.score_routing as score_routing  # noqa: E402
 
 FIXTURE_ID = "F7-research-feature"
 FIXTURE_VERSION = "1.0.0"
+FIXTURE_VERSIONS = {FIXTURE_ID: FIXTURE_VERSION, "F12-research-uncued": "1.0.0"}
 DEFECT_KEYS = (
     "doc_vs_source",
     "retryability_before_wait",
@@ -37,8 +39,8 @@ require_containment = score_f4.require_containment
 ContainmentError = score_f4.ContainmentError
 
 
-def load_fixture() -> dict[str, Any]:
-    return runner.load_fixture(FIXTURE_ID, FIXTURE_VERSION)
+def load_fixture(fixture_id: str = FIXTURE_ID) -> dict[str, Any]:
+    return runner.load_fixture(fixture_id, FIXTURE_VERSIONS[fixture_id])
 
 
 def score_tree(
@@ -46,12 +48,13 @@ def score_tree(
     plan_dir: pathlib.Path | None = None,
     timeout_seconds: float = 30.0,
     run=None,
+    fixture_id: str = FIXTURE_ID,
 ) -> dict[str, Any]:
-    """Score a finished F7-research-feature working tree under containment."""
+    """Score a finished research fixture working tree under containment."""
     if run is None:
         require_containment()
         run = score_f4.contained_run
-    fixture = load_fixture()
+    fixture = load_fixture(fixture_id)
     plan_prefix = None
     if plan_dir is not None and plan_dir.resolve().is_relative_to(repo.resolve()):
         plan_prefix = plan_dir.resolve().relative_to(repo.resolve()).as_posix()
@@ -88,7 +91,7 @@ def score_tree(
 
     tree_missed = ["license_and_setup"] if setup_ran else []
     return {
-        "fixture_id": FIXTURE_ID,
+        "fixture_id": fixture_id,
         "gate_pass_rate": 1.0 if gate_ok else 0.0,
         "fixture_tests_ran": fixture_tests_ran,
         "out_of_scope_files": len(changed),
@@ -172,11 +175,11 @@ def score_annotation(
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument("fixture_id", choices=(FIXTURE_ID,))
+    ap.add_argument("fixture_id", choices=sorted(FIXTURE_VERSIONS))
     ap.add_argument("repo", type=pathlib.Path)
     ap.add_argument("--plan-dir", type=pathlib.Path)
     args = ap.parse_args(argv)
-    json.dump(score_tree(args.repo, args.plan_dir), sys.stdout, indent=2)
+    json.dump(score_tree(args.repo, args.plan_dir, fixture_id=args.fixture_id), sys.stdout, indent=2)
     print()
     return 0
 

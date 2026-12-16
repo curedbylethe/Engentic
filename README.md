@@ -25,7 +25,7 @@ Start a coding agent session in your repository and enter the task or issue.
 Engineer <your task or issue number>
 ```
 
-The `engineer` skill checks for an existing solution, routes bounded work to `quick-task`, and coordinates planning, implementation, and optional independent review for larger changes. Merging stays with a human.
+The `engineer` skill checks for an existing solution, routes bounded work to `quick-task`, and coordinates planning, implementation, and optional independent review for larger changes. Each task reads the repository's decision log first and appends the decisions it makes; `engentic decide list` shows the current ones. Merging stays with a human.
 
 For individual stages, use `file-issue`, `research-feature`, `plan-from-issue`, `implement-from-plan`, `review-plan`, or `address-review`. Other skills include `project-init`, `state-audit`, `app-documentation`, `design-taste`, and `skill-eval`.
 

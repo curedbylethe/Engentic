@@ -5,6 +5,7 @@ import (
 	"maps"
 	"os"
 	"path"
+	"path/filepath"
 	"regexp"
 	"slices"
 	"strings"
@@ -17,6 +18,8 @@ import (
 // Python's regex whitespace and word classes include Unicode characters.
 const planWhitespace = "[" + pythonWhitespace + "]"
 const planNonWord = `[^\pL\pN_]`
+
+var namespaceDir = regexp.MustCompile(`-[0-9a-f]{12}$`)
 
 var (
 	planStageFilename = regexp.MustCompile(`^STAGE-(\p{Nd}{2})-[A-Za-z0-9][A-Za-z0-9._-]*\.md$`)
@@ -132,6 +135,8 @@ func CheckPlan(planDir, repoRoot string) []string {
 			diagnostics = append(diagnostics, "README.md missing 'Issue:' header")
 		}
 	}
+
+	diagnostics = append(diagnostics, namespaceDecisionDiagnostics(planDir)...)
 
 	entries, _ := os.ReadDir(planDir)
 	filesByID := make(map[string][]string)
@@ -538,4 +543,30 @@ func planLines(text string) []string {
 		lines[i] = strings.TrimRight(line, "\n\r\v\f\x1c\x1d\x1e\x85\u2028\u2029")
 	}
 	return lines
+}
+
+// namespaceDecisionDiagnostics checks the repository decision log beside a
+// canonical plan, whose parent is the <name>-<root12> namespace.
+func namespaceDecisionDiagnostics(planDir string) []string {
+	absolute, err := filepath.Abs(planDir)
+	if err != nil {
+		return nil
+	}
+	namespace := filepath.Dir(absolute)
+	if !namespaceDir.MatchString(filepath.Base(namespace)) {
+		return nil
+	}
+	path := joinPlanPath(namespace, "DECISIONS.md")
+	if !identityFile(path) {
+		return nil
+	}
+	text, err := readWorkflowText(path)
+	if err != nil {
+		return []string{"DECISIONS.md (namespace): " + err.Error()}
+	}
+	var diagnostics []string
+	for _, problem := range CheckDecisions(text) {
+		diagnostics = append(diagnostics, "DECISIONS.md (namespace): "+problem)
+	}
+	return diagnostics
 }

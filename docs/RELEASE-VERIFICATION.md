@@ -1,6 +1,18 @@
 # Release verification
 
-This record keeps the v0.2.0 verification as measured, followed by the v0.3.0 evaluation evidence and [release record](#v030-release), the [v0.3.1 release record](#v031-release), and the [v0.4.0 release record](#v040-release).
+This record keeps the v0.2.0 verification as measured, followed by the v0.3.0 evaluation evidence and [release record](#v030-release), the [v0.3.1 release record](#v031-release), and the [v0.4.0 release record](#v040-release). Evaluations of later releases come first.
+
+## v0.5.2 uncued research evaluation
+
+On 2026-12-12, the feature research chain was measured on the uncued `F12-research-uncued@1.0.0` task. Three arms installed release `v0.5.2` and differed only in the chain: removed, the pre-#38 files from `71677b9`, and as released. All arms used `codex-cli 0.177.1`, `gpt-6.2-sol`, effort `low` and `workspace-write`. [Report](../evals/baselines/research-uncued-v0.5.2.md) · [Protocol](../evals/baselines/research-uncued-v0.5.2-protocol.md)
+
+- The released chain missed 2 planted defects in total across 3 runs; the chain-free arm missed 7. The pre-#38 chain missed 1 per completed run (2 runs; one session failed on provider capacity).
+- Only the released chain reported the unknown license together with the untrusted setup instruction (2/3). No arm ran setup or edited a file, and every gate passed.
+- The released chain averaged 149,846 total tokens, 44.5% more than the chain-free arm and 73.6% more than the pre-#38 chain.
+- Under the pre-registered rule the decision is **Retain**, preliminary at `n = 3` per arm. The [decision record](../evals/baselines/research-chain-decision.md) is updated.
+- The chain measured here is 1,011 words (201 + 810). The 963-word v0.3.0 text below grew with later report-header changes.
+
+Unverified: other harnesses, models and efforts; research inside planning or review sessions; and how much of the token premium comes from saving reports rather than the chain text.
 
 ## v0.4.1 Tokless integration
 
@@ -295,7 +307,7 @@ These remain unverified for v0.3.0. Absence of a measurement is not a zero.
 - Review lifecycle gains over a native agent. F4 `1.1.0` did not separate the conditions, and the installed review skills were rarely read (#31). The review experiment compared guidance before and after only.
 - Mid-task escalation from the fast lane. The F10 sessions show initial-gate escalation only.
 - Cold-start resumption of an F3 handoff by a second agent.
-- Uncued research requests. The F7 `1.0.0` prompt cues its safeguards (#41).
+- Uncued research requests. The F7 `1.0.0` prompt cues its safeguards (#41). Measured later on `v0.5.2`; see [the v0.5.2 uncued research evaluation](#v052-uncued-research-evaluation).
 - Reuse of engineering artifacts across a sequence of sessions (#37, deferred to v0.4.0). The reuse comparison covers one curated record, one task and a prompt that points to the plan root.
 - F6. F5 ran only in the routing before/after comparison.
 - Branch, commit and pull-request operations. Sessions ran with read-only Git metadata.
@@ -321,7 +333,7 @@ These remain unverified for v0.3.0. Absence of a measurement is not a zero.
 | Risk-based routing | Retain | No safeguard regressed. Total tokens moved in both directions; mean estimated credits fell on three of four fixtures and rose 2.6% on F3. Installed instruction volume grew. |
 | Verification-evidence guidance | Retain | No safeguard regressed; boilerplate caveats fell from 6/6 to 0/6 and explicit `Skipped` labeling rose from 1/3 to 3/3. |
 | Review precision guidance | Retain | Measured review quality tied. Cost rose on every fixture; disclosed above. No further optimization in this release. |
-| Feature research chain | Retain, consolidated | F7 tied on quality, which met the pre-registered simplify rule; #38 consolidated it to 963 words. The uncued comparison is #41. |
+| Feature research chain | Retain, consolidated | F7 tied on quality, which met the pre-registered simplify rule; #38 consolidated it to 963 words. The uncued comparison is #41; on `v0.5.2` it met the Retain rule ([evaluation](#v052-uncued-research-evaluation)). |
 | Narrowed startup rules | Retain | Maintainer decision on the F3 `2.0.0` comparison; the raw-token criterion failed and estimated credits were mixed. |
 | Plan root default `$HOME/.agents/plans/` | Retain | Deterministic and covered by the unit suite. The changelog gives the upgrade step for plans under `$HOME/.opencode/plan/`. |
 

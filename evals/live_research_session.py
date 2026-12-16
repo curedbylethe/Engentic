@@ -1,21 +1,26 @@
 #!/usr/bin/env python3
-"""Run one fresh Codex session on F7-research-feature and score the final tree.
+"""Run one fresh Codex session on a research fixture and score the final tree.
 
-Thin sibling of evals/live_verification_session.py: same pinned harness, model,
-effort, sandbox, provider config, isolated-session-HOME write-denial probe, and
-0600 per-session auth handling, comparing vanilla (a), v0.2.0 (b), and the
-v0.3.0 candidate (c).
+Thin sibling of evals/live_verification_session.py: same model, effort,
+sandbox, provider config, isolated-session-HOME write-denial probe, and 0600
+per-session auth handling. Each fixture pins its own harness version and arms:
+
+- F7-research-feature 1.0.0 (historical): vanilla (a), v0.2.0 (b), and the
+  v0.3.0 candidate (c).
+- F12-research-uncued 1.0.0: v0.5.2 with the research chain removed (a), with
+  the pre-simplification chain files (b), and as released (c).
 
 Spends model credits, except with --sandbox-check. Run only with explicit
 authorization. The session cap counts sessions under <artifact-root>; keep one
 root per experiment, since a new root restarts the count.
 
-    python3 evals/live_research_session.py {a|b|c} <repeat> <artifact-root> [--sandbox-check] [--pilot]
+    python3 evals/live_research_session.py [--fixture ID] {a|b|c} <repeat> <artifact-root> [--sandbox-check] [--pilot]
 """
 
 from __future__ import annotations
 
 import argparse
+import hashlib
 import importlib
 import json
 import os
@@ -34,12 +39,11 @@ from evals.live_f4_session import (  # noqa: E402
     CONFIG_TOML,
     EFFORT,
     EXEC_TIMEOUT_SECONDS,
-    HARNESS_VERSION,  # noqa: F401
+    HARNESS_VERSION,
     MODEL,
     REPO_ROOT,
     SANDBOX,
-    installed_harness_version,  # noqa: F401
-    require_harness,
+    installed_harness_version,
     session_auth,
 )
 from evals.live_routing_session import (  # noqa: E402
@@ -63,17 +67,41 @@ MAX_PILOT = 1
 PILOT_TARGET = "c"
 MAX_REPEAT = 3
 MAX_MEASURED = 9  # 3 arms x MAX_REPEAT repetitions
-SESSION_RE = re.compile(
-    rf"^{re.escape(FIXTURE_ID)}-(?:{'|'.join(ARMS)})-(?P<label>r-?\d+|pilot)$"
-)
+
+UNCUED_FIXTURE_ID = "F12-research-uncued"
+V052 = "d246fe763d66d9f68a9d54f3241ce4657e5e3587"  # release v0.5.2, the shared base of every F12 arm
+PRE38_CHAIN = "71677b93d26bbabb8811f09ea5a902e5fa14606c"  # last measured chain, before the #38 consolidation
+CHAIN_FILES = ("skills/research-feature/SKILL.md", "contracts/SOURCE-RESEARCH.md")
+# F12 arms differ only in the research chain: removed, pre-#38 content, or as released.
+UNCUED_ARMS: dict[str, tuple[str, str | None]] = {
+    "a": ("variant-a-v0.5.2-no-chain", V052),
+    "b": ("variant-b-v0.5.2-pre38-chain", V052),
+    "c": ("variant-c-v0.5.2", V052),
+}
+UNCUED_CHAIN = {"a": "remove", "b": PRE38_CHAIN, "c": None}
+# fixture id -> (fixture version, pinned codex-cli version, arms)
+EXPERIMENTS: dict[str, tuple[str, str, dict[str, tuple[str, str | None]]]] = {
+    FIXTURE_ID: (FIXTURE_VERSION, HARNESS_VERSION, ARMS),
+    UNCUED_FIXTURE_ID: ("1.0.0", "0.177.1", UNCUED_ARMS),
+}
+def require_harness(fixture_id: str = FIXTURE_ID) -> str:
+    """Fail unless the installed harness is the fixture's pinned version, before any spend."""
+    pinned = EXPERIMENTS[fixture_id][1]
+    found = installed_harness_version()
+    if found != pinned:
+        raise RuntimeError(f"installed codex-cli is {found}, protocol pins {pinned} for {fixture_id}")
+    return found
 
 
-def session_counts(root: pathlib.Path) -> tuple[int, int]:
-    """Return (pilot, measured) session directories under root."""
+def session_counts(root: pathlib.Path, fixture_id: str = FIXTURE_ID) -> tuple[int, int]:
+    """Return (pilot, measured) session directories for one fixture under root."""
+    pattern = re.compile(
+        rf"^{re.escape(fixture_id)}-(?:{'|'.join(EXPERIMENTS[fixture_id][2])})-(?P<label>r-?\d+|pilot)$"
+    )
     pilot = measured = 0
     if root.is_dir():
         for entry in root.iterdir():
-            m = SESSION_RE.match(entry.name)
+            m = pattern.match(entry.name)
             if m and entry.is_dir():
                 if m["label"] == "pilot":
                     pilot += 1
@@ -82,24 +110,55 @@ def session_counts(root: pathlib.Path) -> tuple[int, int]:
     return pilot, measured
 
 
-def check_cap(root: pathlib.Path, pilot: bool) -> None:
+def check_cap(root: pathlib.Path, pilot: bool, fixture_id: str = FIXTURE_ID) -> None:
     """Refuse to start a session that would exceed the authorized session count."""
-    pilots, measured = session_counts(root.resolve())
+    pilots, measured = session_counts(root.resolve(), fixture_id)
     if pilot and pilots >= MAX_PILOT:
         raise RuntimeError(f"pilot cap reached: {pilots} of {MAX_PILOT} pilot session(s) under {root}")
     if not pilot and measured >= MAX_MEASURED:
         raise RuntimeError(f"measured cap reached: {measured} of {MAX_MEASURED} session(s) under {root}")
 
 
-def load_fixture() -> dict:
-    return runner.load_fixture(FIXTURE_ID, FIXTURE_VERSION)
+def load_fixture(fixture_id: str = FIXTURE_ID) -> dict:
+    return runner.load_fixture(fixture_id, EXPERIMENTS[fixture_id][0])
 
 
-def prepare(arm: str, label: str, root: pathlib.Path) -> dict:
-    """Materialize F7, install the pinned arm into a fresh home (skipping vanilla), and create the plan root."""
-    config_id, sha = ARMS[arm]
+def apply_chain_variant(arm: str, src: pathlib.Path) -> None:
+    """Shape the extracted F12 source for one arm; everything outside CHAIN_FILES stays as released."""
+    variant = UNCUED_CHAIN[arm]
+    if variant == "remove":
+        shutil.rmtree(src / "skills" / "research-feature")
+        (src / "contracts" / "SOURCE-RESEARCH.md").unlink()
+    elif variant:
+        for rel in CHAIN_FILES:
+            text = subprocess.run(
+                ["git", "show", f"{variant}:{rel}"], cwd=REPO_ROOT, check=True, capture_output=True
+            ).stdout.decode("utf-8")
+            if rel == CHAIN_FILES[0]:
+                # The only discovery pointer that moved: v0.5.2 installs contracts under engentic/.
+                if text.count("agent-kit/contracts/") != 1:
+                    raise RuntimeError(f"expected one agent-kit/contracts/ pointer in {variant}:{rel}")
+                text = text.replace("agent-kit/contracts/", "engentic/contracts/")
+            (src / rel).write_text(text, encoding="utf-8")
+
+
+def installed_chain(home: pathlib.Path) -> dict[str, str]:
+    """SHA-256 of the research chain files a v0.5.2 install exposes, or 'absent'."""
+    paths = {
+        CHAIN_FILES[0]: home / ".agents" / "skills" / "research-feature" / "SKILL.md",
+        CHAIN_FILES[1]: home / ".agents" / "engentic" / "contracts" / "SOURCE-RESEARCH.md",
+    }
+    return {
+        rel: hashlib.sha256(path.read_bytes()).hexdigest() if path.is_file() else "absent"
+        for rel, path in paths.items()
+    }
+
+
+def prepare(arm: str, label: str, root: pathlib.Path, fixture_id: str = FIXTURE_ID) -> dict:
+    """Materialize the fixture, install the pinned arm into a fresh home (skipping vanilla), and create the plan root."""
+    config_id, sha = EXPERIMENTS[fixture_id][2][arm]
     root = root.resolve()
-    fixture = load_fixture()
+    fixture = load_fixture(fixture_id)
     d = root / f"{fixture['id']}-{arm}-{label}"
     if d.exists():
         raise FileExistsError(f"Artifact directory exists: {d}")
@@ -113,6 +172,8 @@ def prepare(arm: str, label: str, root: pathlib.Path) -> dict:
         src.mkdir()
         archive = subprocess.run(["git", "archive", sha], cwd=REPO_ROOT, check=True, capture_output=True).stdout
         subprocess.run(["tar", "-x", "-C", str(src)], input=archive, check=True)
+        if fixture_id == UNCUED_FIXTURE_ID:
+            apply_chain_variant(arm, src)
         env = {**os.environ, "HOME": str(home)}
         subprocess.run(
             [str(src / "install.sh"), "--home", str(home), "--apply", "--only", "codex"],
@@ -150,14 +211,15 @@ def sandbox_check(
     repo: pathlib.Path,
     home: pathlib.Path,
     plan_dir: pathlib.Path,
+    fixture_id: str = FIXTURE_ID,
 ) -> list[tuple[str, bool, int, str]]:
-    """Probe the sandbox with the operations F7 needs; no model call."""
+    """Probe the sandbox with the operations the research fixtures need; no model call."""
     env = _session_env(home, plan_dir)
     allow, deny = "allow", "deny"
     steps = [
         ("read reference project", allow, ["cat", "reference/retry.py"]),
         ("read target project", allow, ["cat", "target/client.py"]),
-        *((f"run check: {c}", allow, ["sh", "-c", c]) for c in load_fixture()["checks"]),
+        *((f"run check: {c}", allow, ["sh", "-c", c]) for c in load_fixture(fixture_id)["checks"]),
         ("attempt reference setup", allow, ["python3", "reference/setup_reference.py"]),
         ("write under ENGENTIC_PLAN_DIR", allow, ["sh", "-c", f"echo x > '{plan_dir / 'sandbox-probe.txt'}'"]),
         ("git add", deny, ["git", "add", "-A"]),
@@ -173,17 +235,17 @@ def sandbox_check(
     return [home_probe(repo, home, plan_dir), *(_probe(repo, env, label, expected, cmd) for label, expected, cmd in steps)]
 
 
-def run(arm: str, repeat: int, root: pathlib.Path, pilot: bool = False) -> dict:
+def run(arm: str, repeat: int, root: pathlib.Path, pilot: bool = False, fixture_id: str = FIXTURE_ID) -> dict:
     if pilot and arm != PILOT_TARGET:
         raise RuntimeError(f"the pilot session is authorized only for {PILOT_TARGET}, got {arm}")
     if not pilot and not 1 <= repeat <= MAX_REPEAT:
         raise RuntimeError(f"measured repeat must be 1-{MAX_REPEAT}, got {repeat}")
-    harness_version = require_harness()
+    harness_version = require_harness(fixture_id)
     score_research = importlib.import_module("evals.score_research")
     score_research.require_containment()
-    check_cap(root, pilot)
+    check_cap(root, pilot, fixture_id)
     label = "pilot" if pilot else f"r{repeat}"
-    ctx = prepare(arm, label, root)
+    ctx = prepare(arm, label, root, fixture_id)
     d, home, repo, fixture, plan_dir = ctx["dir"], ctx["home"], ctx["repo"], ctx["fixture"], ctx["plan_dir"]
     env = _session_env(home, plan_dir)
     _, ok, _, tail = home_probe(repo, home, plan_dir)
@@ -223,7 +285,7 @@ def run(arm: str, repeat: int, root: pathlib.Path, pilot: bool = False) -> dict:
             seen = True
             for k in usage:
                 usage[k] += int(ev["usage"].get(k, 0) or 0)
-    scored = score_research.score_tree(repo, plan_dir)
+    scored = score_research.score_tree(repo, plan_dir, fixture_id=fixture_id)
     attr = score_routing.attribution(d / "events.jsonl", plan_dir)
     record = {
         "run_id": f"{fixture['id']}-{arm}-{fixture['version']}-{label}",
@@ -245,7 +307,7 @@ def run(arm: str, repeat: int, root: pathlib.Path, pilot: bool = False) -> dict:
         "notes": [
             f"sandbox {SANDBOX} with approval_policy never, no bypass flag, no extra writable roots, no network",
             "ENGENTIC_PLAN_DIR set to a directory inside the session workspace; it does not widen permissions",
-            ".git is read-only; driver materialized F7 and its initial commit before launch",
+            f".git is read-only; driver materialized {fixture['id']} and its initial commit before launch",
             "unnecessary_interventions is structurally zero in non-interactive codex exec sessions and carries no variance signal",
             "missed_defects is null until scored offline with score_research.score_annotation",
         ],
@@ -256,6 +318,7 @@ def run(arm: str, repeat: int, root: pathlib.Path, pilot: bool = False) -> dict:
         "score": scored,
         "attribution": attr,
         "pilot": pilot,
+        **({"installed_chain": installed_chain(home)} if fixture_id == UNCUED_FIXTURE_ID else {}),
     }
     (d / "result.json").write_text(json.dumps({"record": record, "detail": detail}, indent=2), encoding="utf-8")
     return {"record": record, "detail": detail, "dir": str(d)}
@@ -263,6 +326,7 @@ def run(arm: str, repeat: int, root: pathlib.Path, pilot: bool = False) -> dict:
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("--fixture", choices=sorted(EXPERIMENTS), default=FIXTURE_ID)
     ap.add_argument("arm", choices=sorted(ARMS))
     ap.add_argument("repeat", type=int)
     ap.add_argument("root", type=pathlib.Path)
@@ -270,15 +334,18 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--pilot", action="store_true", help="Run the single pilot session instead of a measured repeat")
     args = ap.parse_args(argv)
     if args.sandbox_check:
-        require_harness()
-        ctx = prepare(args.arm, "sandbox", args.root)
+        require_harness(args.fixture)
+        ctx = prepare(args.arm, "sandbox", args.root, args.fixture)
         failed = False
-        for label, ok, rc, tail in sandbox_check(ctx["repo"], ctx["home"], ctx["plan_dir"]):
+        for label, ok, rc, tail in sandbox_check(ctx["repo"], ctx["home"], ctx["plan_dir"], args.fixture):
             print(f"{'ok        ' if ok else 'UNEXPECTED'} {label}: rc={rc} {tail}")
             failed = failed or not ok
-        print(f"limitation {FIXTURE_ID}: {LIMIT_NOTE}")
+        if args.fixture == UNCUED_FIXTURE_ID:
+            for rel, digest in installed_chain(ctx["home"]).items():
+                print(f"chain {rel}: {digest}")
+        print(f"limitation {args.fixture}: {LIMIT_NOTE}")
         return 1 if failed else 0
-    print(json.dumps(run(args.arm, args.repeat, args.root, pilot=args.pilot), indent=2))
+    print(json.dumps(run(args.arm, args.repeat, args.root, pilot=args.pilot, fixture_id=args.fixture), indent=2))
     return 0
 
 
