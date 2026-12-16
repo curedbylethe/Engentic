@@ -34,6 +34,6 @@ For individual stages, use `file-issue`, `research-feature`, `plan-from-issue`, 
 - [Getting started, workflow, and compatibility](docs/GETTING-STARTED.md)
 - [CLI reference](docs/CLI.md) and [architecture](docs/ARCHITECTURE.md)
 - [Security policy](SECURITY.md) and [security model](docs/SECURITY-MODEL.md)
-- [Optional Vale prose feedback](contracts/PROSE-LINT.md)
+- [Optional local prose checks with Vale](contracts/PROSE-LINT.md)
 - [Source research](contracts/SOURCE-RESEARCH.md), [evaluation guide](evals/README.md), and [release verification](docs/RELEASE-VERIFICATION.md)
 - [Full verification](CONTRIBUTING.md#verification-gate), [local test caching](CONTRIBUTING.md#local-iteration), [Apache 2.0 license](LICENSE), and [third-party attribution](docs/LICENSES-AND-ATTRIBUTION.md)

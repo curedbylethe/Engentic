@@ -99,6 +99,18 @@ class TestVale(unittest.TestCase):
                 {"filters.md": ["Queueview.Terms"]},
             )
 
+            scope = plan.with_name("issue-9.md")
+            scope.write_text(
+                "Acceptance: The worker filter works as expected.\n"
+                "Verification: ./scripts/codegraph --check\n",
+                encoding="utf-8",
+            )
+            self.assertEqual(checks(BASELINE, scope), {scope.name: ["Engentic.Verification"]})
+
+            markdown = docs / "filters.markdown"
+            markdown.write_text(before_and_after[guide][0], encoding="utf-8")
+            self.assertEqual(checks(BASELINE, markdown), {markdown.name: ["Engentic.Filler"]})
+
             for path, (_, after) in before_and_after.items():
                 path.write_text(after + (literals if path == plan else ""), encoding="utf-8")
             self.assertEqual(checks(BASELINE, "README.md", "docs/filters.md", plan), {})

@@ -107,7 +107,7 @@ Step 0, right after `AGENTS.md` and `README.md`.
 | `Verification` | the gate (one command), the fast loop, anything that is not part of the gate, what a skip means | all |
 | `Escalate` | extra reasons a task is too big for `quick-task` | `quick-task` |
 | `Review rules` | rules every change is checked against: layering, forbidden constructs, runtime policy, feature matrix, logging, pins | `review-plan`, `address-review` |
-| `Docs` | files that must change with code; changelog generation; decision records | all |
+| `Docs` | files that must change with code; changelog generation; decision records; `Prose feedback` opt-in | all |
 | `Design` | a design model or spec that visible changes must update, and the check that compares it | `plan-from-issue`, `review-plan` |
 | `Performance` | budgets, the command that measures them, the threshold file | `review-plan` |
 | `Conventions` | branch prefixes, commit and PR title style when the log is ambiguous | `implement-from-plan`, `quick-task` |
@@ -304,9 +304,10 @@ the parent cannot see its own value, a subagent default the user set (Codex
 
 ### Optional prose feedback
 
-For an opted-in project or a user request, use [optional Vale feedback](PROSE-LINT.md)
-after drafting project Markdown or selected local plan files. Continue normal
-authoring and verification when the pinned Vale version is unavailable.
+When `Docs` in the overlay enables Vale or the user requests it, use
+[optional Vale feedback](PROSE-LINT.md) after drafting project Markdown or
+selected local plan files. Continue normal authoring and verification when the
+pinned Vale version is unavailable.
 
 ## 9. Research (optional)
 

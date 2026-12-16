@@ -4,7 +4,7 @@
 
 ### Added
 
-- Optional Vale v3.32.0 feedback for downstream docs and selected local plans. Use an opted-in project configuration for docs or Engentic's bundled baseline.
+- Optional Vale v3.32.0 feedback for downstream docs and selected local plans. Projects can opt into a trusted config or Engentic's baseline through their workflow overlay. The baseline checks `.md` and `.markdown` files, including acceptance prose in scope notes.
 
 ### Changed
 
