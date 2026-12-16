@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Changed
+
+- Planning guidance keeps the index brief, gives shared rationale one place, and keeps execution and verification details in each stage. The getting-started guide links to a validated two-stage example.
+
 ## [0.5.2] - 2026-12-12
 
 ### Added

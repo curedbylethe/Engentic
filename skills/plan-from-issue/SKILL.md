@@ -114,6 +114,8 @@ Write the directory and files `PLAN-FORMAT.md` requires, starting `README.md` wi
 - Put every gap and every open question in `GAPS.md` or `OPEN-QUESTIONS.md`, with a resolution or an escalation marker. When there are none, omit the file and write the README marker `PLAN-FORMAT.md` defines.
 - Plan files are local. They may name local paths and plan ids. Nothing the plan says is copied upstream except by `implement-from-plan`, under `WORKFLOW.md` section 6.
 
+Before validation, apply the plan format's concision guidance across the files implementation reads together. Check that each stage still carries its independently usable brief.
+
 ## Step 6 — Definition of done for this skill
 
 - Every acceptance criterion in the issue maps to at least one stage.

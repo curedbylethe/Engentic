@@ -318,8 +318,10 @@ Run `/review-plan` and `/address-review` on fast-lane changes using the scope no
 
 The [workflow contract](../contracts/WORKFLOW.md) defines the lifecycle rules.
 The [plan format](../contracts/PLAN-FORMAT.md) defines the artifacts shared
-across stages. See the [CLI reference](CLI.md#command-map) for Git-root plan
-resolution and read-only lookup of legacy remote-keyed plans.
+across stages. The [concise plan example](examples/concise-plan.md) shows a
+short index, two executable stages, and a comparison across the files
+implementation reads. See the [CLI reference](CLI.md#command-map) for Git-root
+plan resolution and read-only lookup of legacy remote-keyed plans.
 
 ## Run end-to-end with `/engineer`
 
