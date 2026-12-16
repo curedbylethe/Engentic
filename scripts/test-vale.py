@@ -50,6 +50,8 @@ class TestVale(unittest.TestCase):
             }
             literals = (
                 "Repo: Open Code\nIssue: queueview#9\nBranch: in order to\n"
+                "Source: codegraph#9\nVerification: ./scripts/codegraph --check\n"
+                "Gate exceptions: codegraph setup\nLane: quick-task\n"
                 "requires: none; required by: none.\n\n"
                 "Run `opencode` and verify the literal `works as expected`.\n\n"
                 "```text\n"

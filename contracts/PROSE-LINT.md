@@ -29,12 +29,13 @@ The Engentic baseline uses bundled rules and needs no `vale sync`.
 
 ## Engentic plans and scope notes
 
-Resolve the artifact with `engentic validate resolve-plan`. Use the installed
-Engentic baseline and pass only the Markdown files you want to check. For a
-plan, set `plan_dir` to the resolved absolute path and list its index and the
-stage or supporting files you edited:
+Resolve the artifact with `engentic validate resolve-plan --issue '#42'`.
+Replace `#42` with your issue reference. For a plan, set `plan_dir` to the
+absolute path from the resolver. Pass the index and the stage or supporting
+files you edited to the installed Engentic baseline:
 
 ```sh
+config="$HOME/.agents/engentic/contracts/vale.ini"
 vale --no-global --config="$config" "$plan_dir/README.md" "$plan_dir/STAGE-01-change.md"
 ```
 
