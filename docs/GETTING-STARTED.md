@@ -317,6 +317,8 @@ For small, single-PR changes, `/quick-task` runs a bounded fast lane and escalat
 
 Run `/review-plan` and `/address-review` on fast-lane changes using the scope note as the review target. Both skills use a per-head report beside the note.
 
+For either target, the review matrix names each claim's origin and the revision behind each check. A stale result needs a fresh check or proof that later changes leave it valid. The report also records up to eight investigated leads.
+
 The [workflow contract](../contracts/WORKFLOW.md) defines the lifecycle rules.
 The [plan format](../contracts/PLAN-FORMAT.md) defines the artifacts shared
 across stages. The [concise plan example](examples/concise-plan.md) shows a

@@ -67,9 +67,11 @@ For a fast-lane target, read the whole scope note. Use its `Verification:` along
 
 For a plan directory, read it in full: `README.md` (criteria→stages map, expected commits, verification surface), every stage file (scope, acceptance criteria covered, dependencies, verification, must-not-do, definition of done), `GAPS.md`, `OPEN-QUESTIONS.md`, and `DEPENDENCIES.md` when present (a README `Gaps: none` or `Open questions: none` line means there is nothing to check only while that file is absent; both together is a finding).
 
+For either target, read recorded failed attempts in the note, `HANDOFF.md` for a full plan, or prior review and remediation records for that target. Check nearby cases for failures later repaired.
+
 ## Step 3 — Review
 
-Apply the method to the whole scope from Step 2. When its first step asks what to review, the answer is this branch's whole implementation of the selected target. Read the connected code, not only the diff.
+Apply the method to the whole scope from Step 2. Start with a separate pass from the changed code and its callers. Then investigate leads from recorded evidence and failed attempts.
 
 These judgments apply with either method and govern severity:
 
@@ -87,11 +89,13 @@ These judgments apply with either method and govern severity:
 
 ## Step 4 — Acceptance-criteria matrix
 
-For each criterion, verbatim from the plan or fast-lane note's `Acceptance:` line, one row: met / partly met / unmet / unverifiable, plus the evidence — a path and line, a test name, or a command and its result (the gate, a named test, a CI run). A criterion with no evidence in the tree is unverifiable, not met. If the target quotes no criteria, read the issue through the adapter (or the Linear tools for a legacy key); if that fails, report and stop. Never paraphrase a criterion and never invent one.
+Use one row per criterion, verbatim from the plan or the fast-lane note's `Acceptance:` line. If none are quoted, fetch the issue through the adapter or legacy Linear tools. Stop if that fails. Add rows for other claims the review judges. Give each row its origin (acceptance criterion, recorded decision, or agent assumption), verdict (met / partly met / unmet / unverifiable), and check evidence. An agent's statement about its own work supplies a claim only.
+
+Record each check's result and revision, including source inspections with a path and line. Identify any working-tree changes the check included. Use the verification states in `WORKFLOW.md`. A check with an unknown revision cannot establish `met`. Show the new check or the verified impact of later changes when crediting stale evidence. Both `unrecorded` and `not run` leave the claim unproven.
 
 ## Step 5 — Verify every finding before it counts
 
-The method's rule stands: every finding needs a concrete case — this input or situation leads to this wrong result. Re-read the lines and confirm the case; drop whatever does not survive. Each finding carries one or more recommended approaches, each marked:
+The method's rule stands: every finding needs a concrete case — this input or situation leads to this wrong result. Re-read the lines and confirm the case. Keep at most eight investigated leads in the report, each with its evidence, code location, possible counterexample, check, and result. Only a confirmed concrete case becomes a finding. Each finding carries one or more recommended approaches, each marked:
 
 - **`[blocking]`** — wrong result, security, data loss, breaks at the expected load, an unmet acceptance criterion, a leftover that ships, a violated plan invariant or repository rule, an unresolved blocking open question, a tree the branch leaves failing a gate.
 - **`[non-blocking]`** — anything a follow-up issue can carry: polish, small speed-ups, lean-up, docs.
@@ -122,7 +126,7 @@ date: <YYYY-MM-DD>
 2. `What this change does:` — two or three sentences.
 3. Verdict — the method's, plus the reviewer's own: blocking-finding count and the single next step.
 4. Since the previous review — only when one exists (Step 2).
-5. Acceptance criteria — the matrix from Step 4.
+5. Claims — the matrix from Step 4. Include investigated leads from Step 5.
 6. Findings, numbered across all groups (Must fix / Should fix / Nice to have). Give the reviewed head, the affected behavior or reproducible failure, `path:line`, severity (`[blocking]` or `[non-blocking]`), the smallest viable fix, and what you did not verify for this finding. Keep numbers stable after posting.
 7. Scope conformance — out-of-scope files and deviations for either target. Include expected commits vs. actual and unresolved blocking questions for a full plan.
 8. `Lean:` for demonstrated simplifications and `Not checked:` for review-wide limits.
@@ -141,7 +145,7 @@ Sections, in this order:
 
 1. `## Plan review` — then the reviewed head as a full SHA linked to its commit page, and the base branch with the merge-base SHA, one line each. State that every finding is anchored to that head and that a fix lands as new commits on top of it, so a reader can tell where the fault was and where the fix arrives.
 2. `What this change does:` and the verdict, with the blocking count.
-3. Acceptance criteria table: criterion in full, status, evidence (permalink, test name, or a command anyone can run). Quote the criteria; do not point at a file that holds them.
+3. Claims table from Step 4. Quote each criterion in full. Include investigated leads from Step 5. Cite evidence the reader can access.
 4. Findings, numbered as in the file, each with the affected behavior or reproducible failure, severity, smallest viable fix, verification limits, and a permalink pinned to the reviewed head SHA.
 5. If an earlier plan review exists: `Since the previous review` — one line per earlier finding with its Step 2 status and evidence. Link the earlier comment when available.
 6. `Not checked:` — the closing line.

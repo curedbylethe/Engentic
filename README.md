@@ -29,6 +29,8 @@ The `engineer` skill checks for an existing solution, routes bounded work to `qu
 
 For individual stages, use `file-issue`, `research-feature`, `plan-from-issue`, `implement-from-plan`, `review-plan`, or `address-review`. Other skills include `project-init`, `state-audit`, `app-documentation`, `design-taste`, and `skill-eval`.
 
+The per-head `review-plan` report records claim origins, check revisions, and investigated leads for both plans and fast-lane changes.
+
 ## Documentation
 
 - [Getting started, workflow, and compatibility](docs/GETTING-STARTED.md)
