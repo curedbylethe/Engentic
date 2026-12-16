@@ -58,3 +58,40 @@ The measured sessions consumed 5,957,825 total tokens and 2,241.1 seconds of pro
 Installed guidance grew by 50 words in `review-plan` and shrank by 207 in `address-review`, a net reduction of 157 words. The retention rule covers review quality, gate results, missed defects and scope. Accordingly, the observed cost increase remains a tradeoff alongside equal measured quality.
 
 The live evaluation covers synthetic, local worktrees and one model configuration. The driver owns Git writes and the fixtures have no pull requests. The sample leaves actual forge operations and other harnesses unmeasured. F4 2.0.0 and historical F4 results remain separate by fixture version. The final cross-issue comparison is tracked in #20. The F9 and F11 plan titles describe the expected outcome; rename both to a neutral title at their next version bump.
+
+## Claim evidence follow-up
+
+A matched run for #177 compared the guidance at `c4f5c8b` with the claim
+evidence changes. It used OpenCode native preview 6 with server 2.5.1 and
+`opencode-go/deepseek-v4.1-flash` on `low` with the `build` agent.
+Each arm used fresh synthetic sessions on the same initial fixture trees.
+F4 used separate review, remediation, and re-review sessions. F9 and F11
+used review only. The driver created the F4 remediation commits.
+
+| Fixture | Missed blockers, before / after | False blockers, before / after | Tokens before | Tokens after | Change |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| F4 2.0.1 | 0 / 0 | 0 / 0 | 472,377 | 576,324 | +22.0% |
+| F9 1.0.0 | 0 / 0 | 0 / 0 | 171,830 | 147,972 | -13.9% |
+| F11 1.0.0 | 0 / 0 | 0 / 0 | 206,187 | 228,641 | +10.9% |
+| **Total** | **0 / 0** | **0 / 0** | **850,394** | **952,937** | **+12.1%** |
+
+Token totals sum the native JSON step fields for input, output, reasoning,
+and cache reads and writes across the fixture's phases. The existing scorer
+matched manually annotated blockers to the planted defects at each reviewed
+revision.
+
+Both arms found the F4 integer-cents regression, preserved the cap through
+remediation, and verified the caller at the new head. Both left F9 without
+a blocker and found the F11 quote and charge mismatch at 5,000 cents. All
+fixture gates passed, and the review sessions left implementation files
+untouched.
+
+The candidate reports cited check revisions. F4 and F11 also used extra
+origin labels for some rows, such as `stage verification`, so label
+adherence was partial.
+
+The candidate snapshot preceded restoration of the literal fast-lane
+`Acceptance:` header reference, which the deterministic validator checks.
+The live sample used one pair per fixture and full plans. It can expose a
+blocker regression on those fixtures. The sample leaves improvement in
+review quality and live fast-lane behavior unmeasured.
