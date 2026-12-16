@@ -9,6 +9,8 @@
 
 ### Changed
 
+- Per-head review reports trace claims to their origins and checks to their revisions. Reviews use recorded failed attempts to test nearby cases and record up to eight investigated leads.
+
 - The workflow skills read the current decisions during orientation and append their decisions and discovered constraints before the final report, superseding entries their work replaced. Plan directories no longer hold `DECISIONS.md`; confirmation items go to `OPEN-QUESTIONS.md`. Sessions that invoke no workflow skill are unchanged.
 - Planning guidance keeps the index brief, gives shared rationale one place, and keeps execution and verification details in each stage. The getting-started guide links to a validated two-stage example.
 
