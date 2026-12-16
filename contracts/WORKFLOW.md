@@ -147,7 +147,7 @@ say so.
    these states rather than treating any exit-zero command as proof: `pass` (ran
    and exercised the claim), `fail` (ran and failed), `skip` (the claim's check
    executed no assertions: skipped test, missing tool/service/credential, or
-   empty comparison), `not run` (available check not executed), and
+   empty comparison), `not run` (available check not executed),
    `unrecorded` (no check result or execution state recorded), `unverifiable`
    (cannot be verified here or without external state), and `stale`
    (result from an earlier revision). Record the revision for each cited
