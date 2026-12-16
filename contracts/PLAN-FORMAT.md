@@ -10,6 +10,12 @@ One directory per issue under the Git-root namespace (`WORKFLOW.md`, sections 0 
 
 Issue-free plans use a slug. Linear plans retain `PR-<KEY>/`. Previous remote-keyed and flat layouts are discovered read-only; `migrate-plans` moves them only on explicit apply.
 
+## Writing a concise plan
+
+Keep the index to the required metadata, a short goal, and the stage map. Keep issue-to-tree gaps in `GAPS.md`, decisions in the repository decision log, and research in its report. Refer to the relevant entry from each affected stage and include the constraint it imposes on that stage.
+
+Write each stage so an independently dispatched implementer has the paths, interfaces, file ownership, exact acceptance criteria, constraints, and observable pass conditions for its work. Name a verification command or observation once and refer to it where it proves a criterion. Cut issue restatements, repeated rationale, and generic testing prose. Read the index, supporting records used by implementation, and all stages together to spot repetition across files.
+
 ## Required files
 
 - `README.md` — index. Header lines first: `Repo-ID: <40-hex identity>`, `Repo: <origin URL | none>`, `Issue: <reference>`, then goals, stage list with statuses and dependencies, design artifact identifier if one was commissioned, and one `Research: <slug>` line per report whose `Issues:` line names this issue, in stable order. Reports are referenced, never copied. `implement-from-plan` adds `PR: #N` when it opens the pull request. A plan with no gaps writes a line that is exactly `Gaps: none`; a plan with no open questions writes a line that is exactly `Open questions: none` (case-insensitive; an optional trailing period is allowed). A paragraph or any other text on the line does not count. The artifact wins: when `GAPS.md` or `OPEN-QUESTIONS.md` exists, its README `none` line is deleted in the same change that creates the file, and `check-plan` fails while both exist. A `none` line never suppresses an entry, including a `blocking` question.
@@ -50,14 +56,14 @@ In this order:
 2. Scope — what this stage delivers, and what it does not. Cross-reference the stage that delivers anything adjacent. Name the meaningful changes this stage expects (see Commits).
 3. Acceptance criteria covered — the exact criteria from the issue, with the stage's verification method for each. If a criterion is only partly closed, say which parts and which stage closes the rest. (Plans written before this scheme call this section "Linear acceptance criteria covered"; it is the same section.)
 4. Dependencies — for each, the interface consumed: a type, a function, a fixture, a design artifact, a measurement.
-5. Gaps resolved here — the `GAPS.md` entries this stage closes, resolution restated. `OPEN-QUESTIONS.md` entries this stage depends on, with the decision or an escalation marker.
+5. Gaps resolved here — the `GAPS.md` entries this stage closes and the resolution it must apply in brief. `OPEN-QUESTIONS.md` entries this stage depends on, with the decision or an escalation marker.
 6. Context the implementing agent needs — module paths, types, conventions, harnesses, docs, with file paths and line numbers. Enough to implement without re-exploring the tree.
 7. Verification — test layer, file, command, or CI job from the project's own harness.
 8. What the agent must not do — issue out-of-scope, and invariants from `AGENTS.md`, the overlay or docs this stage must preserve.
 9. Definition of done — checkable tree state the project's own test and CI layers can verify.
 10. Open questions carried — ones this stage leaves, with a pointer to `OPEN-QUESTIONS.md`.
 
-A stage file is a brief, not a patch. Name modules and types by path. Do not write function bodies. Quote acceptance criteria verbatim. If a taste call has two implementations, state the choice, the alternative, and why.
+A stage file is a brief, not a patch. Name modules and types by path. Do not write function bodies. Quote acceptance criteria verbatim. For a choice between implementations, give the stage the selected approach and point to the rationale when it is recorded elsewhere.
 
 ## Repository path check
 
