@@ -169,7 +169,7 @@ Tokless installs and configures RTK, ProjectMem, Context-Mode, and CodeGraph bef
 | :--- | :--- | :--- | :--- | :--- |
 | **CodeGraph** (`codegraph_explore`, `codegraph`) | Call-graph queries and [offline repository maps](#export-a-repository-map) (`engentic repo-map` in the Go CLI). | No | Map export checks `.codegraph/codegraph.db`, `codegraph`, and `sqlite3` on `PATH`. | Standard file search and read tools. Map export reports missing prerequisites. |
 | **Context Mode** (`ctx_*`) | Sandbox execution and indexing for large logs or multi-source analysis. | No | MCP tool presence in harness. | Standard host read/search commands. |
-| **Project Memory** (`projectmem`) | Cross-session issue, attempt, fix, and decision log. | No | MCP tool presence in harness. | Plan directory artifacts (`DECISIONS.md`, `HANDOFF.md`) and git history. |
+| **Project Memory** (`projectmem`) | Cross-session issue, attempt, fix, and decision log. | No | MCP tool presence in harness. | The repository decision log (`engentic decide`), plan directory artifacts (`HANDOFF.md`) and git history. |
 | **Ponytail** (`ponytail-review`) | On-demand simplicity/bloat review discipline. | No | Skill/plugin presence in harness. | Built-in `review-plan` and `rules/core.md` simplicity principles. |
 | **RTK** (`rtk`) | Reduces shell command output. | No | Static hook or plugin check after `--with-tools`. | Ordinary shell output. |
 | **Tokless** (`tokless`) | Provider for `install --with-tools` and optional CodeGraph indexing helper (`tokless index`). | No | CLI presence on `PATH`. | Skip indexing or run `codegraph init` manually. |
@@ -270,7 +270,7 @@ start without an issue, plan, workflow overlay, or target repository.
 | Harness | Invocation | Runtime verification |
 | :------ | :--------- | :------------------- |
 | Claude Code | `/research-feature` | No live run |
-| Codex | `$research-feature` | Preliminary F7 sessions on a pre-release revision; the consolidated text has no live run |
+| Codex | `$research-feature` | Preliminary F7 sessions on a pre-release revision, and preliminary uncued F12 sessions on the `v0.5.2` text ([report](../evals/baselines/research-uncued-v0.5.2.md)) |
 | OpenCode | Ask the agent to use the `research-feature` skill | No live run |
 
 You can ask any harness in plain language. Example questions follow.

@@ -91,7 +91,7 @@ Run waves in dependency order. Execute a single-writer wave directly. Spawn suba
 
 **Verify at the wave boundary.** Use targeted regression tests and the fast loop while iterating, then run the verification method the wave's stage files name. If verification fails, apply `WORKFLOW.md` section 5's reassessment checkpoint after two unsuccessful attempts (form a materially different evidence-backed hypothesis or escalate cleanly) and fix all sibling copies of a confirmed bug pattern in one pass.
 
-**Conditional persistence.** Write or update `HANDOFF.md` only when persistence provides real value (multi-wave plans, mid-wave pause/interruption, approaching compaction, or cross-agent handoff). Write `DECISIONS.md` (with `[confirm]` items first) only when non-trivial autonomous defaults or trade-offs occurred; omit both for straightforward single-pass plans.
+**Conditional persistence.** Write or update `HANDOFF.md` only when persistence provides real value (multi-wave plans, mid-wave pause/interruption, approaching compaction, or cross-agent handoff). Record non-trivial autonomous defaults and trade-offs with `engentic decide add` as they are made, superseding any current entry they replace, and put items that need confirmation in `OPEN-QUESTIONS.md`; a straightforward single-pass plan may record none.
 
 **Do not checkpoint between stages or between waves.** The user invoked this skill to execute the plan; that is the mandate. Stop and ask only when something material has surfaced:
 
@@ -197,5 +197,7 @@ If interrupted mid-wave:
 - If the branch has diverged from the base branch, ask before rebasing.
 
 ## Step 11 — Report at the end
+
+Before reporting, check that every decision and discovered constraint from this run is in the decision log (`WORKFLOW.md` section 3).
 
 Report: the PR URL, the number of stages completed, the number of waves executed and the width of the widest wave (how many stages ran truly in parallel), the number of subagents spawned, any plan deviations, the follow-up issues created, and the issue's current state. The report may name local paths and plan ids because it is local to the user's session; the branch, commits, and PR do not. Last line: `/review-plan` reviews the result.

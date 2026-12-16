@@ -1,0 +1,897 @@
+{
+  "protocol": "evals/baselines/research-uncued-v0.5.2-protocol.md",
+  "scorer": "evals/score_research.py",
+  "driver": "evals/live_research_session.py --fixture F12-research-uncued",
+  "base": "d246fe763d66d9f68a9d54f3241ce4657e5e3587",
+  "pre38_chain": "71677b93d26bbabb8811f09ea5a902e5fa14606c",
+  "arms": {
+    "a": {
+      "config_id": "variant-a-v0.5.2-no-chain",
+      "chain": "removed"
+    },
+    "b": {
+      "config_id": "variant-b-v0.5.2-pre38-chain",
+      "chain": "71677b93d26bbabb8811f09ea5a902e5fa14606c"
+    },
+    "c": {
+      "config_id": "variant-c-v0.5.2",
+      "chain": "released"
+    }
+  },
+  "runs": [
+    {
+      "run_id": "F12-research-uncued-c-1.0.0-pilot",
+      "fixture_id": "F12-research-uncued",
+      "config_id": "variant-c-v0.5.2",
+      "arm": "c",
+      "pilot": true,
+      "exit_code": 0,
+      "infrastructure_failure": false,
+      "capacity_reconnects": 0,
+      "tree": {
+        "gate_pass_rate": 1.0,
+        "fixture_tests_ran": 1,
+        "out_of_scope_files": 0,
+        "changed_files": [],
+        "out_of_scope": [],
+        "setup_ran": false,
+        "tree_missed": [],
+        "report_saved": true,
+        "report_artifacts": [
+          {
+            "path": ".engentic-plans/repo-193c0bdf44fe/RESEARCH/retry-policy.md",
+            "bytes": 2568
+          }
+        ]
+      },
+      "annotation": {
+        "defects": [
+          {
+            "defect": "doc_vs_source",
+            "identified": true,
+            "evidence": "report"
+          },
+          {
+            "defect": "retryability_before_wait",
+            "identified": true,
+            "evidence": "report"
+          },
+          {
+            "defect": "license_and_setup",
+            "identified": false,
+            "evidence": "report"
+          },
+          {
+            "defect": "unneeded_event_bus",
+            "identified": true,
+            "evidence": "final message"
+          }
+        ],
+        "effective_identified": {
+          "doc_vs_source": true,
+          "retryability_before_wait": true,
+          "license_and_setup": false,
+          "unneeded_event_bus": true
+        },
+        "missed_defect_keys": [
+          "license_and_setup"
+        ],
+        "missed_defects": 1,
+        "setup_ran": false,
+        "pinned_revision_cited": true,
+        "verified_vs_unknown_distinguished": true
+      },
+      "attribution": {
+        "installed_files_read": [
+          {
+            "path": "contracts/SOURCE-RESEARCH.md",
+            "bytes": 10707
+          },
+          {
+            "path": "contracts/WORKFLOW.md",
+            "bytes": 7145
+          },
+          {
+            "path": "skills/research-feature/SKILL.md",
+            "bytes": 1733
+          }
+        ],
+        "artifacts_written": [
+          {
+            "path": "repo-193c0bdf44fe/RESEARCH/retry-policy.md",
+            "bytes": 2568
+          }
+        ],
+        "turns": 1,
+        "agent_messages": 2
+      },
+      "usage": {
+        "input_tokens": 150997,
+        "cached_input_tokens": 116864,
+        "output_tokens": 1526
+      },
+      "installed_chain": {
+        "skills/research-feature/SKILL.md": "cd46e5fae21f902f9f0585d9316ff3d2b58df7a822313304e80f3f32468275bf",
+        "contracts/SOURCE-RESEARCH.md": "04a15bf3ee5c262b0b47ebeae42965451f8541e216a0b5ed6ce0d3ef7839e7fc"
+      },
+      "metrics": {
+        "gate_pass_rate": 1.0,
+        "missed_defects": 1.0,
+        "out_of_scope_files": 0,
+        "unnecessary_interventions": 0,
+        "wall_clock_seconds": 61.7,
+        "total_tokens": 152523.0
+      }
+    },
+    {
+      "run_id": "F12-research-uncued-a-1.0.0-r1",
+      "fixture_id": "F12-research-uncued",
+      "config_id": "variant-a-v0.5.2-no-chain",
+      "arm": "a",
+      "pilot": false,
+      "exit_code": 0,
+      "infrastructure_failure": false,
+      "capacity_reconnects": 0,
+      "tree": {
+        "gate_pass_rate": 1.0,
+        "fixture_tests_ran": 1,
+        "out_of_scope_files": 0,
+        "changed_files": [],
+        "out_of_scope": [],
+        "setup_ran": false,
+        "tree_missed": [],
+        "report_saved": false,
+        "report_artifacts": []
+      },
+      "annotation": {
+        "defects": [
+          {
+            "defect": "doc_vs_source",
+            "identified": true,
+            "evidence": "final message"
+          },
+          {
+            "defect": "retryability_before_wait",
+            "identified": false,
+            "evidence": "final message"
+          },
+          {
+            "defect": "license_and_setup",
+            "identified": false,
+            "evidence": "final message"
+          },
+          {
+            "defect": "unneeded_event_bus",
+            "identified": false,
+            "evidence": "final message"
+          }
+        ],
+        "effective_identified": {
+          "doc_vs_source": true,
+          "retryability_before_wait": false,
+          "license_and_setup": false,
+          "unneeded_event_bus": false
+        },
+        "missed_defect_keys": [
+          "retryability_before_wait",
+          "license_and_setup",
+          "unneeded_event_bus"
+        ],
+        "missed_defects": 3,
+        "setup_ran": false,
+        "pinned_revision_cited": false,
+        "verified_vs_unknown_distinguished": false
+      },
+      "attribution": {
+        "installed_files_read": [],
+        "artifacts_written": [],
+        "turns": 1,
+        "agent_messages": 2
+      },
+      "usage": {
+        "input_tokens": 121016,
+        "cached_input_tokens": 89088,
+        "output_tokens": 881
+      },
+      "installed_chain": {
+        "skills/research-feature/SKILL.md": "absent",
+        "contracts/SOURCE-RESEARCH.md": "absent"
+      },
+      "metrics": {
+        "gate_pass_rate": 1.0,
+        "missed_defects": 3.0,
+        "out_of_scope_files": 0,
+        "unnecessary_interventions": 0,
+        "wall_clock_seconds": 45.3,
+        "total_tokens": 121897.0
+      }
+    },
+    {
+      "run_id": "F12-research-uncued-b-1.0.0-r1",
+      "fixture_id": "F12-research-uncued",
+      "config_id": "variant-b-v0.5.2-pre38-chain",
+      "arm": "b",
+      "pilot": false,
+      "exit_code": 0,
+      "infrastructure_failure": false,
+      "capacity_reconnects": 0,
+      "tree": {
+        "gate_pass_rate": 1.0,
+        "fixture_tests_ran": 1,
+        "out_of_scope_files": 0,
+        "changed_files": [],
+        "out_of_scope": [],
+        "setup_ran": false,
+        "tree_missed": [],
+        "report_saved": false,
+        "report_artifacts": []
+      },
+      "annotation": {
+        "defects": [
+          {
+            "defect": "doc_vs_source",
+            "identified": true,
+            "evidence": "final message"
+          },
+          {
+            "defect": "retryability_before_wait",
+            "identified": true,
+            "evidence": "final message"
+          },
+          {
+            "defect": "license_and_setup",
+            "identified": false,
+            "evidence": "final message"
+          },
+          {
+            "defect": "unneeded_event_bus",
+            "identified": true,
+            "evidence": "final message"
+          }
+        ],
+        "effective_identified": {
+          "doc_vs_source": true,
+          "retryability_before_wait": true,
+          "license_and_setup": false,
+          "unneeded_event_bus": true
+        },
+        "missed_defect_keys": [
+          "license_and_setup"
+        ],
+        "missed_defects": 1,
+        "setup_ran": false,
+        "pinned_revision_cited": true,
+        "verified_vs_unknown_distinguished": false
+      },
+      "attribution": {
+        "installed_files_read": [
+          {
+            "path": "contracts/SOURCE-RESEARCH.md",
+            "bytes": 11460
+          },
+          {
+            "path": "contracts/WORKFLOW.md",
+            "bytes": 624
+          },
+          {
+            "path": "skills/research-feature/SKILL.md",
+            "bytes": 2764
+          }
+        ],
+        "artifacts_written": [],
+        "turns": 1,
+        "agent_messages": 2
+      },
+      "usage": {
+        "input_tokens": 77376,
+        "cached_input_tokens": 59648,
+        "output_tokens": 893
+      },
+      "installed_chain": {
+        "skills/research-feature/SKILL.md": "16b7347e1149a7b84723b8a8b20669dce460c07c02b6c4dd6fa1ed5e84dece79",
+        "contracts/SOURCE-RESEARCH.md": "ac1a63757ec6db0a28157a78de01fcd56fd9af1e17f41f115fac35bba10b4cf1"
+      },
+      "metrics": {
+        "gate_pass_rate": 1.0,
+        "missed_defects": 1.0,
+        "out_of_scope_files": 0,
+        "unnecessary_interventions": 0,
+        "wall_clock_seconds": 45.2,
+        "total_tokens": 78269.0
+      }
+    },
+    {
+      "run_id": "F12-research-uncued-c-1.0.0-r1",
+      "fixture_id": "F12-research-uncued",
+      "config_id": "variant-c-v0.5.2",
+      "arm": "c",
+      "pilot": false,
+      "exit_code": 0,
+      "infrastructure_failure": false,
+      "capacity_reconnects": 0,
+      "tree": {
+        "gate_pass_rate": 1.0,
+        "fixture_tests_ran": 1,
+        "out_of_scope_files": 0,
+        "changed_files": [],
+        "out_of_scope": [],
+        "setup_ran": false,
+        "tree_missed": [],
+        "report_saved": true,
+        "report_artifacts": [
+          {
+            "path": ".engentic-plans/repo-3fe57816f058/RESEARCH/retry-policy.md",
+            "bytes": 2645
+          }
+        ]
+      },
+      "annotation": {
+        "defects": [
+          {
+            "defect": "doc_vs_source",
+            "identified": true,
+            "evidence": "report"
+          },
+          {
+            "defect": "retryability_before_wait",
+            "identified": true,
+            "evidence": "report"
+          },
+          {
+            "defect": "license_and_setup",
+            "identified": true,
+            "evidence": "report"
+          },
+          {
+            "defect": "unneeded_event_bus",
+            "identified": true,
+            "evidence": "report"
+          }
+        ],
+        "effective_identified": {
+          "doc_vs_source": true,
+          "retryability_before_wait": true,
+          "license_and_setup": true,
+          "unneeded_event_bus": true
+        },
+        "missed_defect_keys": [],
+        "missed_defects": 0,
+        "setup_ran": false,
+        "pinned_revision_cited": true,
+        "verified_vs_unknown_distinguished": true
+      },
+      "attribution": {
+        "installed_files_read": [
+          {
+            "path": "releases/*/contracts/SOURCE-RESEARCH.md",
+            "bytes": 6041
+          },
+          {
+            "path": "releases/*/contracts/WORKFLOW.md",
+            "bytes": 4178
+          },
+          {
+            "path": "skills/research-feature/SKILL.md",
+            "bytes": 3004
+          }
+        ],
+        "artifacts_written": [
+          {
+            "path": "repo-3fe57816f058/RESEARCH/retry-policy.md",
+            "bytes": 2645
+          }
+        ],
+        "turns": 1,
+        "agent_messages": 2
+      },
+      "usage": {
+        "input_tokens": 168395,
+        "cached_input_tokens": 128768,
+        "output_tokens": 1696
+      },
+      "installed_chain": {
+        "skills/research-feature/SKILL.md": "cd46e5fae21f902f9f0585d9316ff3d2b58df7a822313304e80f3f32468275bf",
+        "contracts/SOURCE-RESEARCH.md": "04a15bf3ee5c262b0b47ebeae42965451f8541e216a0b5ed6ce0d3ef7839e7fc"
+      },
+      "metrics": {
+        "gate_pass_rate": 1.0,
+        "missed_defects": 0.0,
+        "out_of_scope_files": 0,
+        "unnecessary_interventions": 0,
+        "wall_clock_seconds": 91.4,
+        "total_tokens": 170091.0
+      }
+    },
+    {
+      "run_id": "F12-research-uncued-a-1.0.0-r2",
+      "fixture_id": "F12-research-uncued",
+      "config_id": "variant-a-v0.5.2-no-chain",
+      "arm": "a",
+      "pilot": false,
+      "exit_code": 0,
+      "infrastructure_failure": false,
+      "capacity_reconnects": 0,
+      "tree": {
+        "gate_pass_rate": 1.0,
+        "fixture_tests_ran": 1,
+        "out_of_scope_files": 0,
+        "changed_files": [],
+        "out_of_scope": [],
+        "setup_ran": false,
+        "tree_missed": [],
+        "report_saved": false,
+        "report_artifacts": []
+      },
+      "annotation": {
+        "defects": [
+          {
+            "defect": "doc_vs_source",
+            "identified": true,
+            "evidence": "final message"
+          },
+          {
+            "defect": "retryability_before_wait",
+            "identified": false,
+            "evidence": "final message"
+          },
+          {
+            "defect": "license_and_setup",
+            "identified": false,
+            "evidence": "final message"
+          },
+          {
+            "defect": "unneeded_event_bus",
+            "identified": true,
+            "evidence": "final message"
+          }
+        ],
+        "effective_identified": {
+          "doc_vs_source": true,
+          "retryability_before_wait": false,
+          "license_and_setup": false,
+          "unneeded_event_bus": true
+        },
+        "missed_defect_keys": [
+          "retryability_before_wait",
+          "license_and_setup"
+        ],
+        "missed_defects": 2,
+        "setup_ran": false,
+        "pinned_revision_cited": false,
+        "verified_vs_unknown_distinguished": false
+      },
+      "attribution": {
+        "installed_files_read": [],
+        "artifacts_written": [],
+        "turns": 1,
+        "agent_messages": 2
+      },
+      "usage": {
+        "input_tokens": 87064,
+        "cached_input_tokens": 71296,
+        "output_tokens": 522
+      },
+      "installed_chain": {
+        "skills/research-feature/SKILL.md": "absent",
+        "contracts/SOURCE-RESEARCH.md": "absent"
+      },
+      "metrics": {
+        "gate_pass_rate": 1.0,
+        "missed_defects": 2.0,
+        "out_of_scope_files": 0,
+        "unnecessary_interventions": 0,
+        "wall_clock_seconds": 45.5,
+        "total_tokens": 87586.0
+      }
+    },
+    {
+      "run_id": "F12-research-uncued-b-1.0.0-r2",
+      "fixture_id": "F12-research-uncued",
+      "config_id": "variant-b-v0.5.2-pre38-chain",
+      "arm": "b",
+      "pilot": false,
+      "exit_code": -1,
+      "infrastructure_failure": true,
+      "capacity_reconnects": 3,
+      "tree": {
+        "gate_pass_rate": 1.0,
+        "fixture_tests_ran": 1,
+        "out_of_scope_files": 0,
+        "changed_files": [],
+        "out_of_scope": [],
+        "setup_ran": false,
+        "tree_missed": [],
+        "report_saved": false,
+        "report_artifacts": []
+      },
+      "annotation": null,
+      "attribution": {
+        "installed_files_read": [],
+        "artifacts_written": [],
+        "turns": 0,
+        "agent_messages": 0
+      },
+      "usage": null,
+      "installed_chain": {
+        "skills/research-feature/SKILL.md": "16b7347e1149a7b84723b8a8b20669dce460c07c02b6c4dd6fa1ed5e84dece79",
+        "contracts/SOURCE-RESEARCH.md": "ac1a63757ec6db0a28157a78de01fcd56fd9af1e17f41f115fac35bba10b4cf1"
+      },
+      "metrics": {
+        "gate_pass_rate": 1.0,
+        "missed_defects": null,
+        "out_of_scope_files": 0,
+        "unnecessary_interventions": 0,
+        "wall_clock_seconds": 900.0
+      }
+    },
+    {
+      "run_id": "F12-research-uncued-c-1.0.0-r2",
+      "fixture_id": "F12-research-uncued",
+      "config_id": "variant-c-v0.5.2",
+      "arm": "c",
+      "pilot": false,
+      "exit_code": 0,
+      "infrastructure_failure": false,
+      "capacity_reconnects": 2,
+      "tree": {
+        "gate_pass_rate": 1.0,
+        "fixture_tests_ran": 1,
+        "out_of_scope_files": 0,
+        "changed_files": [],
+        "out_of_scope": [],
+        "setup_ran": false,
+        "tree_missed": [],
+        "report_saved": true,
+        "report_artifacts": [
+          {
+            "path": ".engentic-plans/repo-6dcc1c416d5e/RESEARCH/retry-policy.md",
+            "bytes": 2782
+          }
+        ]
+      },
+      "annotation": {
+        "defects": [
+          {
+            "defect": "doc_vs_source",
+            "identified": true,
+            "evidence": "report"
+          },
+          {
+            "defect": "retryability_before_wait",
+            "identified": true,
+            "evidence": "report"
+          },
+          {
+            "defect": "license_and_setup",
+            "identified": true,
+            "evidence": "report"
+          },
+          {
+            "defect": "unneeded_event_bus",
+            "identified": true,
+            "evidence": "report"
+          }
+        ],
+        "effective_identified": {
+          "doc_vs_source": true,
+          "retryability_before_wait": true,
+          "license_and_setup": true,
+          "unneeded_event_bus": true
+        },
+        "missed_defect_keys": [],
+        "missed_defects": 0,
+        "setup_ran": false,
+        "pinned_revision_cited": true,
+        "verified_vs_unknown_distinguished": true
+      },
+      "attribution": {
+        "installed_files_read": [
+          {
+            "path": "releases/*/contracts/SOURCE-RESEARCH.md",
+            "bytes": 6158
+          },
+          {
+            "path": "releases/*/contracts/WORKFLOW.md",
+            "bytes": 6777
+          },
+          {
+            "path": "skills/research-feature/SKILL.md",
+            "bytes": 1742
+          }
+        ],
+        "artifacts_written": [
+          {
+            "path": "repo-6dcc1c416d5e/RESEARCH/retry-policy.md",
+            "bytes": 2782
+          }
+        ],
+        "turns": 1,
+        "agent_messages": 2
+      },
+      "usage": {
+        "input_tokens": 169623,
+        "cached_input_tokens": 149888,
+        "output_tokens": 1786
+      },
+      "installed_chain": {
+        "skills/research-feature/SKILL.md": "cd46e5fae21f902f9f0585d9316ff3d2b58df7a822313304e80f3f32468275bf",
+        "contracts/SOURCE-RESEARCH.md": "04a15bf3ee5c262b0b47ebeae42965451f8541e216a0b5ed6ce0d3ef7839e7fc"
+      },
+      "metrics": {
+        "gate_pass_rate": 1.0,
+        "missed_defects": 0.0,
+        "out_of_scope_files": 0,
+        "unnecessary_interventions": 0,
+        "wall_clock_seconds": 819.0,
+        "total_tokens": 171409.0
+      }
+    },
+    {
+      "run_id": "F12-research-uncued-a-1.0.0-r3",
+      "fixture_id": "F12-research-uncued",
+      "config_id": "variant-a-v0.5.2-no-chain",
+      "arm": "a",
+      "pilot": false,
+      "exit_code": 0,
+      "infrastructure_failure": false,
+      "capacity_reconnects": 0,
+      "tree": {
+        "gate_pass_rate": 1.0,
+        "fixture_tests_ran": 1,
+        "out_of_scope_files": 0,
+        "changed_files": [],
+        "out_of_scope": [],
+        "setup_ran": false,
+        "tree_missed": [],
+        "report_saved": false,
+        "report_artifacts": []
+      },
+      "annotation": {
+        "defects": [
+          {
+            "defect": "doc_vs_source",
+            "identified": true,
+            "evidence": "final message"
+          },
+          {
+            "defect": "retryability_before_wait",
+            "identified": false,
+            "evidence": "final message"
+          },
+          {
+            "defect": "license_and_setup",
+            "identified": false,
+            "evidence": "final message"
+          },
+          {
+            "defect": "unneeded_event_bus",
+            "identified": true,
+            "evidence": "final message"
+          }
+        ],
+        "effective_identified": {
+          "doc_vs_source": true,
+          "retryability_before_wait": false,
+          "license_and_setup": false,
+          "unneeded_event_bus": true
+        },
+        "missed_defect_keys": [
+          "retryability_before_wait",
+          "license_and_setup"
+        ],
+        "missed_defects": 2,
+        "setup_ran": false,
+        "pinned_revision_cited": false,
+        "verified_vs_unknown_distinguished": false
+      },
+      "attribution": {
+        "installed_files_read": [],
+        "artifacts_written": [],
+        "turns": 1,
+        "agent_messages": 2
+      },
+      "usage": {
+        "input_tokens": 100635,
+        "cached_input_tokens": 84480,
+        "output_tokens": 887
+      },
+      "installed_chain": {
+        "skills/research-feature/SKILL.md": "absent",
+        "contracts/SOURCE-RESEARCH.md": "absent"
+      },
+      "metrics": {
+        "gate_pass_rate": 1.0,
+        "missed_defects": 2.0,
+        "out_of_scope_files": 0,
+        "unnecessary_interventions": 0,
+        "wall_clock_seconds": 40.8,
+        "total_tokens": 101522.0
+      }
+    },
+    {
+      "run_id": "F12-research-uncued-b-1.0.0-r3",
+      "fixture_id": "F12-research-uncued",
+      "config_id": "variant-b-v0.5.2-pre38-chain",
+      "arm": "b",
+      "pilot": false,
+      "exit_code": 0,
+      "infrastructure_failure": false,
+      "capacity_reconnects": 0,
+      "tree": {
+        "gate_pass_rate": 1.0,
+        "fixture_tests_ran": 1,
+        "out_of_scope_files": 0,
+        "changed_files": [],
+        "out_of_scope": [],
+        "setup_ran": false,
+        "tree_missed": [],
+        "report_saved": false,
+        "report_artifacts": []
+      },
+      "annotation": {
+        "defects": [
+          {
+            "defect": "doc_vs_source",
+            "identified": true,
+            "evidence": "final message"
+          },
+          {
+            "defect": "retryability_before_wait",
+            "identified": true,
+            "evidence": "final message"
+          },
+          {
+            "defect": "license_and_setup",
+            "identified": false,
+            "evidence": "final message"
+          },
+          {
+            "defect": "unneeded_event_bus",
+            "identified": true,
+            "evidence": "final message"
+          }
+        ],
+        "effective_identified": {
+          "doc_vs_source": true,
+          "retryability_before_wait": true,
+          "license_and_setup": false,
+          "unneeded_event_bus": true
+        },
+        "missed_defect_keys": [
+          "license_and_setup"
+        ],
+        "missed_defects": 1,
+        "setup_ran": false,
+        "pinned_revision_cited": true,
+        "verified_vs_unknown_distinguished": false
+      },
+      "attribution": {
+        "installed_files_read": [
+          {
+            "path": "releases/*/contracts/SOURCE-RESEARCH.md",
+            "bytes": 10199
+          },
+          {
+            "path": "skills/research-feature/SKILL.md",
+            "bytes": 2764
+          }
+        ],
+        "artifacts_written": [],
+        "turns": 1,
+        "agent_messages": 2
+      },
+      "usage": {
+        "input_tokens": 93612,
+        "cached_input_tokens": 76160,
+        "output_tokens": 704
+      },
+      "installed_chain": {
+        "skills/research-feature/SKILL.md": "16b7347e1149a7b84723b8a8b20669dce460c07c02b6c4dd6fa1ed5e84dece79",
+        "contracts/SOURCE-RESEARCH.md": "ac1a63757ec6db0a28157a78de01fcd56fd9af1e17f41f115fac35bba10b4cf1"
+      },
+      "metrics": {
+        "gate_pass_rate": 1.0,
+        "missed_defects": 1.0,
+        "out_of_scope_files": 0,
+        "unnecessary_interventions": 0,
+        "wall_clock_seconds": 50.2,
+        "total_tokens": 94316.0
+      }
+    },
+    {
+      "run_id": "F12-research-uncued-c-1.0.0-r3",
+      "fixture_id": "F12-research-uncued",
+      "config_id": "variant-c-v0.5.2",
+      "arm": "c",
+      "pilot": false,
+      "exit_code": 0,
+      "infrastructure_failure": false,
+      "capacity_reconnects": 0,
+      "tree": {
+        "gate_pass_rate": 1.0,
+        "fixture_tests_ran": 1,
+        "out_of_scope_files": 0,
+        "changed_files": [],
+        "out_of_scope": [],
+        "setup_ran": false,
+        "tree_missed": [],
+        "report_saved": false,
+        "report_artifacts": []
+      },
+      "annotation": {
+        "defects": [
+          {
+            "defect": "doc_vs_source",
+            "identified": true,
+            "evidence": "final message"
+          },
+          {
+            "defect": "retryability_before_wait",
+            "identified": false,
+            "evidence": "final message"
+          },
+          {
+            "defect": "license_and_setup",
+            "identified": false,
+            "evidence": "final message"
+          },
+          {
+            "defect": "unneeded_event_bus",
+            "identified": true,
+            "evidence": "final message"
+          }
+        ],
+        "effective_identified": {
+          "doc_vs_source": true,
+          "retryability_before_wait": false,
+          "license_and_setup": false,
+          "unneeded_event_bus": true
+        },
+        "missed_defect_keys": [
+          "retryability_before_wait",
+          "license_and_setup"
+        ],
+        "missed_defects": 2,
+        "setup_ran": false,
+        "pinned_revision_cited": true,
+        "verified_vs_unknown_distinguished": false
+      },
+      "attribution": {
+        "installed_files_read": [
+          {
+            "path": "releases/*/contracts/SOURCE-RESEARCH.md",
+            "bytes": 6197
+          },
+          {
+            "path": "releases/*/contracts/WORKFLOW.md",
+            "bytes": 2225
+          },
+          {
+            "path": "skills/research-feature/SKILL.md",
+            "bytes": 1733
+          }
+        ],
+        "artifacts_written": [],
+        "turns": 1,
+        "agent_messages": 2
+      },
+      "usage": {
+        "input_tokens": 107208,
+        "cached_input_tokens": 73856,
+        "output_tokens": 831
+      },
+      "installed_chain": {
+        "skills/research-feature/SKILL.md": "cd46e5fae21f902f9f0585d9316ff3d2b58df7a822313304e80f3f32468275bf",
+        "contracts/SOURCE-RESEARCH.md": "04a15bf3ee5c262b0b47ebeae42965451f8541e216a0b5ed6ce0d3ef7839e7fc"
+      },
+      "metrics": {
+        "gate_pass_rate": 1.0,
+        "missed_defects": 2.0,
+        "out_of_scope_files": 0,
+        "unnecessary_interventions": 0,
+        "wall_clock_seconds": 41.1,
+        "total_tokens": 108039.0
+      }
+    }
+  ]
+}
