@@ -71,7 +71,7 @@ For either target, read recorded failed attempts in the note, `HANDOFF.md` for a
 
 ## Step 3 — Review
 
-Apply the method to the whole scope from Step 2. Start with a separate pass from the changed code and its callers. Then investigate leads from recorded evidence and failed attempts.
+Apply the method to the whole scope from Step 2. Start with a separate pass from the code. Read the connected code, not only the diff. Then investigate leads from recorded evidence and failed attempts.
 
 These judgments apply with either method and govern severity:
 
