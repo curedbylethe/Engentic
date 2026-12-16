@@ -42,4 +42,7 @@ For reviews, report actionable inaccuracies, missing first-use information, and 
 
 ## Finish
 
+When the project opts into Vale or the user requests it, follow
+`engentic/contracts/PROSE-LINT.md` for advisory feedback on the files you edited.
+
 Read the README as a first-time user. Confirm it answers what the app does, how to install it, and how to start using it without source-code knowledge. Ensure every example is supported, sections match the actual app, and links point to existing documentation. State any important unverified detail briefly instead of filling the gap with a guess.

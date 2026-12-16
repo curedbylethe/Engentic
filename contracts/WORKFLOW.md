@@ -302,6 +302,12 @@ the parent cannot see its own value, a subagent default the user set (Codex
 `[agents] default_subagent_reasoning_effort`, Claude Code
 `CLAUDE_CODE_SUBAGENT_MODEL_FORCE`) applies as set, even above the parent.
 
+### Optional prose feedback
+
+For an opted-in project or a user request, use [optional Vale feedback](PROSE-LINT.md)
+after drafting project Markdown or selected local plan files. Continue normal
+authoring and verification when the pinned Vale version is unavailable.
+
 ## 9. Research (optional)
 
 Research can inform a decision before issue intake or answer a targeted

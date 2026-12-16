@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Added
+
+- Optional Vale v3.32.0 feedback for downstream docs and selected local plans. Use an opted-in project configuration for docs or Engentic's bundled baseline.
+
 ### Changed
 
 - Planning guidance keeps the index brief, gives shared rationale one place, and keeps execution and verification details in each stage. The getting-started guide links to a validated two-stage example.

@@ -365,6 +365,12 @@ or handoff rule; none needs a multi-model benchmark.
   into planning with the branch. A hard-stop trigger, such as a secret or a
   public default change, always stops and asks.
 
+## Check prose with Vale
+
+Opt into [local Vale feedback](../contracts/PROSE-LINT.md) for your README,
+technical docs, or selected Engentic plan Markdown. Use your trusted project
+configuration for docs if you have one. Engentic also ships a small baseline.
+
 ## First verified task
 
 Ask the agent to make a small, specific change in the target repository. Confirm
