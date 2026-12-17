@@ -167,6 +167,26 @@ Report: the path to the review file, the verdict, the count of blocking findings
 - Invent criteria, evidence, or measurements.
 - Review code outside the selected target's implementation. A whole-repo concern goes in `Not checked:` — or becomes a non-blocking finding only when the plan's change caused it.
 
+## Two independent full reviews
+
+Use this when the user or orchestrator selects a second full review, such as for broad, hard-to-reverse exposure or an explicit request.
+
+- Give both reviewers the same requirements, base and reviewed revision. Start each in a fresh read-only context. Keep each reviewer's findings hidden until both finish.
+- Preserve existing limits: plain comments only, at most one authorized PR comment for the reconciled report, no approvals or change requests, and review lanes stay `inherit` under `WORKFLOW.md` section 8.
+- Reconcile candidates by trigger, cause and affected behavior. Combine duplicate descriptions across files while retaining distinct witnesses (`path:line` or a concrete input). Keep independently fixable causes separate even when they share a line.
+- Verify every candidate against the reviewed code, including agreements. Retain a supported one-sided finding at its consequence-based severity. Neither votes nor a rejected remedy decide whether the defect exists.
+- For conflicting predictions, trace the same concrete input through the affected caller and changed code. Use a focused check when permitted. Distinguish disproved claims from unresolved material risks, identify the missing evidence, and preserve the existing blocking rules.
+- Produce one revision-specific report per `PLAN-FORMAT.md` and at most one authorized PR comment. Never silently combine different revisions. If a reviewer fails, state the coverage gap and do not claim full coverage.
+
+Deterministic examples (candidate inputs and reconciled outcome):
+
+- Duplicate causes: two reviewers describe the same missing guard in different files. One finding retains both witnesses.
+- Same-line distinct defects: one line holds two independently fixable causes, such as an unsafe lookup and a swallowed error. Two findings remain.
+- Valid one-sided blocker: only one reviewer reports a data-loss path and tracing confirms it. Retain it at its consequence-based blocking severity.
+- Shared false alarm: both reviewers predict a crash, but the reviewed code guards the input. Drop the claim as disproved.
+- Disputed fix: reviewers disagree on the remedy while the defect is confirmed. Keep the defect and record the smallest verified fix; a rejected remedy does not remove it.
+- Incomplete review: the second reviewer fails. Report completed work and state the missing coverage; do not claim full coverage.
+
 ## Scale to the input
 
 Few stages, small diff: review in one pass.
