@@ -301,6 +301,9 @@ class TestEngineerContract(unittest.TestCase):
                 self.assertIn(clause, gate)
         engineer = self._normalized("skills/engineer/SKILL.md")
         self.assertIn("When no required confirmation blocks the work, continue automatically", engineer)
+        implement = self._normalized("skills/implement-from-plan/SKILL.md")
+        self.assertIn("the affected work still requires approval", implement)
+        self.assertIn("Continue authorized reversible work when no other stop applies", implement)
 
 
 class TestSubagentLaneContract(unittest.TestCase):
