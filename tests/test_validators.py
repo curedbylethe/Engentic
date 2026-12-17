@@ -354,5 +354,45 @@ class TestQuickTaskContract(unittest.TestCase):
         self.assertIn("tea pulls list --state open", workflow)
 
 
+class TestIndependentReviewContract(unittest.TestCase):
+    def _normalized(self, rel: str) -> str:
+        return " ".join((REPO / rel).read_text(encoding="utf-8").split())
+
+    def test_review_plan_reconciles_two_independent_full_reviews(self) -> None:
+        skill = self._normalized("skills/review-plan/SKILL.md")
+        for expected in (
+            "Use this when the user or orchestrator selects a second full review",
+            "Give both reviewers the same requirements, base and reviewed revision.",
+            "Start each in a fresh read-only context.",
+            "Keep each reviewer's findings hidden until both finish.",
+            "Preserve existing limits: plain comments only, at most one authorized PR comment for the reconciled report, no approvals or change requests, and review lanes stay `inherit` under `WORKFLOW.md` section 8.",
+            "Reconcile candidates by trigger, cause and affected behavior.",
+            "Combine duplicate descriptions across files while retaining distinct witnesses (`path:line` or a concrete input).",
+            "Keep independently fixable causes separate even when they share a line.",
+            "Verify every candidate against the reviewed code, including agreements.",
+            "Retain a supported one-sided finding at its consequence-based severity.",
+            "Neither votes nor a rejected remedy decide whether the defect exists.",
+            "trace the same concrete input through the affected caller and changed code",
+            "Use a focused check when permitted.",
+            "Distinguish disproved claims from unresolved material risks, identify the missing evidence, and preserve the existing blocking rules.",
+            "Produce one revision-specific report per `PLAN-FORMAT.md` and at most one authorized PR comment.",
+            "Never silently combine different revisions.",
+            "If a reviewer fails, state the coverage gap and do not claim full coverage.",
+        ):
+            self.assertIn(expected, skill)
+
+    def test_review_plan_has_deterministic_reconciliation_examples(self) -> None:
+        skill = self._normalized("skills/review-plan/SKILL.md")
+        for example in (
+            "- Duplicate causes: two reviewers describe the same missing guard in different files. One finding retains both witnesses.",
+            "- Same-line distinct defects: one line holds two independently fixable causes, such as an unsafe lookup and a swallowed error. Two findings remain.",
+            "- Valid one-sided blocker: only one reviewer reports a data-loss path and tracing confirms it. Retain it at its consequence-based blocking severity.",
+            "- Shared false alarm: both reviewers predict a crash, but the reviewed code guards the input. Drop the claim as disproved.",
+            "- Disputed fix: reviewers disagree on the remedy while the defect is confirmed. Keep the defect and record the smallest verified fix; a rejected remedy does not remove it.",
+            "- Incomplete review: the second reviewer fails. Report completed work and state the missing coverage; do not claim full coverage.",
+        ):
+            self.assertIn(example, skill)
+
+
 if __name__ == "__main__":
     unittest.main()

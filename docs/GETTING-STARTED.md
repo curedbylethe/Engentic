@@ -319,6 +319,8 @@ Run `/review-plan` and `/address-review` on fast-lane changes using the scope no
 
 For either target, the review matrix names each claim's origin and the revision behind each check. A stale result needs a fresh check or proof that later changes leave it valid. The report also records up to eight investigated leads.
 
+When a second full review is selected, both reviewers receive the same requirements and revision in fresh read-only contexts. Their findings stay hidden until both finish and are reconciled into one verified report that preserves supported one-sided findings.
+
 The [workflow contract](../contracts/WORKFLOW.md) defines the lifecycle rules.
 The [plan format](../contracts/PLAN-FORMAT.md) defines the artifacts shared
 across stages. The [concise plan example](examples/concise-plan.md) shows a
