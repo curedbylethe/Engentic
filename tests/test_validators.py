@@ -284,6 +284,23 @@ class TestEngineerContract(unittest.TestCase):
             "/review-plan",
             self._normalized("skills/implement-from-plan/SKILL.md"),
         )
+    def test_trade_off_gate_allows_reversible_choices_without_approval(self) -> None:
+        workflow = self._normalized("contracts/WORKFLOW.md")
+        gate = workflow.split("**Consequential Trade-Off Approval Gate:**", 1)[1]
+        gate = gate.split("**No-code completion:**", 1)[0]
+        for clause in (
+            "proceed with the recommended option within the authorized scope",
+            "Record the choice, rationale, and rejected alternatives with `engentic decide add`",
+            "summarize the choice in the final report for review",
+            "Ask before adopting a new dependency, external service, licensing or security obligation",
+            "or taking a one-way action outside the task's authorization",
+            "If the session is non-interactive or the question tool fails, continue with an authorized reversible option",
+            "A failed question or silence grants no approval",
+        ):
+            with self.subTest(clause=clause):
+                self.assertIn(clause, gate)
+        engineer = self._normalized("skills/engineer/SKILL.md")
+        self.assertIn("When no required confirmation blocks the work, continue automatically", engineer)
 
 
 class TestSubagentLaneContract(unittest.TestCase):
