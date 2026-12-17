@@ -94,6 +94,24 @@ class TestVale(unittest.TestCase):
                     plan.name: ["Engentic.Verification"],
                 },
             )
+            presentation = docs / "presentation.md"
+            presentation.write_text(
+                "[Read more](filters.md)\n\n"
+                "![Image of the filter dialog](filters.png)\n\n"
+                "Utilize the worker filter.\n\n"
+                "```sh\nqueueview filter\n...\n```\n\n"
+                "Literal ellipses outside code remain valid.\n\n...\n\n"
+                "```python\nclass Marker: ...\n```\n",
+                encoding="utf-8",
+            )
+            self.assertEqual(
+                checks(BASELINE, presentation),
+                {presentation.name: [
+                    "Engentic.LinkText", "Engentic.AltText",
+                    "Engentic.WordChoice", "Engentic.CodeOmission",
+                ]},
+            )
+
             self.assertEqual(
                 checks(project_config, "README.md", "docs/filters.md"),
                 {"filters.md": ["Queueview.Terms"]},

@@ -5,7 +5,7 @@
 ### Added
 
 - `engentic decide` keeps one append-only decision log per repository, `DECISIONS.md` in the plan namespace. `decide add` appends the next `D-<n>` entry and can supersede a current one; `decide list` prints the current decisions; `decide check` and `check-plan` validate ids and supersede links. Earlier entries are never rewritten.
-- Optional Vale v3.32.0 feedback for downstream docs and selected local plans. Projects can opt into a trusted config or Engentic's baseline through their workflow overlay. The baseline checks `.md` and `.markdown` files, including acceptance prose in scope notes.
+- Advisory feedback for edited project Markdown when compatible Vale 3.x (3.30.0 or later) is installed. Engentic's baseline checks language and Markdown presentation. Projects can select a trusted config or disable automatic feedback through their workflow overlay. Plan feedback remains opt-in.
 - Independent full reviews can be reconciled into one verified, revision-specific report. Duplicate causes merge with witnesses retained, same-line distinct defects stay separate, and supported one-sided findings keep their consequence-based severity.
 - Review effort follows potential harm, blast radius and verification gaps. Routine changes keep one review, important gaps get one bounded focused pass, and critical paths get independent full searches or concrete recovery evidence.
 

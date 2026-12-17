@@ -1,0 +1,7 @@
+extends: existence
+message: "Describe the image without the '%s' prefix."
+level: suggestion
+scope: alt
+ignorecase: true
+tokens:
+  - '^(?:image|photo|picture|screenshot|graphic) of\b'
