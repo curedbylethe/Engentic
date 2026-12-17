@@ -1,8 +1,7 @@
 extends: existence
 message: "Use link text that describes the destination."
 level: suggestion
-scope: raw
+scope: link
 ignorecase: true
-nonword: true
 tokens:
-  - '(?<!!)\[(?:click here|here|read more|this page)\](?:\(|\[)'
+  - '^(?:click here|here|read more|this page)$'
