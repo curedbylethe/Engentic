@@ -321,6 +321,8 @@ For either target, the review matrix names each claim's origin and the revision 
 
 When a second full review is selected, both reviewers receive the same requirements and revision in fresh read-only contexts. Their findings stay hidden until both finish and are reconciled into one verified report that preserves supported one-sided findings.
 
+Review effort follows potential harm, blast radius and verification gaps. Routine changes keep one review when review is due. An important known gap gets one bounded focused pass, and a disputed existing finding gets a counterexample check rather than another whole-change search. Critical exposure selects the independent full-review path when authorized, while a narrow destructive path needs concrete recovery evidence even if reviewers agree.
+
 The [workflow contract](../contracts/WORKFLOW.md) defines the lifecycle rules.
 The [plan format](../contracts/PLAN-FORMAT.md) defines the artifacts shared
 across stages. The [concise plan example](examples/concise-plan.md) shows a
