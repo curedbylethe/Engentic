@@ -375,6 +375,15 @@ or handoff rule; none needs a multi-model benchmark.
   into planning with the branch. A hard-stop trigger, such as a secret or a
   public default change discovered during fast-lane work, stops that work.
 
+## Write project documentation
+
+When your harness has Engentic rules installed, ask the agent to write or
+update a README or technical document. The rules direct it to
+`app-documentation`. In a skills-only setup, invoke `app-documentation`
+directly. The skill follows your project's instructions, keeps first-use steps
+in the README, and puts detailed reference in your existing docs. It checks
+claims, examples, and links against the project.
+
 ## Check prose with Vale
 
 Vale checks prose locally and suggests edits for issues such as filler and vague
