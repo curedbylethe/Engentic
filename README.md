@@ -27,7 +27,7 @@ Engineer <your task or issue number>
 
 The `engineer` skill checks for an existing solution, routes bounded work to `quick-task`, and coordinates planning, implementation, and optional independent review for larger changes. Each task reads the repository's decision log first and appends the decisions it makes; `engentic decide list` shows the current ones. Reversible choices the task leaves open proceed and appear in the final report. Merging stays with a human.
 
-For individual stages, use `file-issue`, `research-feature`, `plan-from-issue`, `implement-from-plan`, `review-plan`, or `address-review`. Other skills include `project-init`, `state-audit`, `app-documentation`, `design-taste`, and `skill-eval`.
+For individual stages, use `file-issue`, `research-feature`, `plan-from-issue`, `implement-from-plan`, `review-plan`, or `address-review`. Other skills include `project-init`, `state-audit`, [`app-documentation`](docs/GETTING-STARTED.md#write-project-documentation), `design-taste`, and `skill-eval`.
 
 The per-head `review-plan` report records claim origins, check revisions, and investigated leads for both plans and fast-lane changes.
 
