@@ -277,7 +277,9 @@ stage exists only when it is independently verifiable and revertible. Spawn
 writers only for genuinely independent files; a single-writer stage runs
 directly. Produce an artifact only when a reader will use it. Review depth
 follows the same signals through the existing mechanisms, such as
-`review-plan`; this paragraph adds no review step and removes none.
+`review-plan`: choose the smallest useful extra review from potential harm,
+blast radius and verification gaps; this paragraph adds no review step and
+removes none.
 
 **Subagent model and effort.** A subagent never runs on a higher model tier
 or at a higher effort than its parent. Each spawn point has a lane class:

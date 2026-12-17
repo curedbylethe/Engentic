@@ -373,5 +373,72 @@ class TestIndependentReviewContract(unittest.TestCase):
             self.assertIn(clause, skill)
 
 
+class TestReviewRoutingContract(unittest.TestCase):
+    def _normalized(self, rel: str) -> str:
+        return " ".join((REPO / rel).read_text(encoding="utf-8").split())
+
+    def test_review_plan_routes_extra_review_by_consequence(self) -> None:
+        skill = self._normalized("skills/review-plan/SKILL.md")
+        for expected in (
+            "Grade each change with the existing `WORKFLOW.md` section 8 signals (complexity, uncertainty, coupling, risk and reversibility), not file count.",
+            "Read the overlay's `Review rules` and `Verification` sections for repository rules and current checks.",
+            "Keep review optional where it is optional today, and preserve approval stops, checks and reviewer limits.",
+            "State the selected level and its reason briefly in the existing report; no new configuration system, mandatory report, trajectory capture or live experiment is needed.",
+            "**Routine:** bounded callers, easy rollback and a relevant current passing check.",
+            "Keep one independent requirements-aware review when review is due, and stop once its candidates are verified.",
+            "File count alone never triggers duplication.",
+            "**Important:** a shared consumer, changed default, cross-platform behavior or known verification gap.",
+            "Focus one bounded second pass on the affected callers, invariant and missing boundary case, including relevant failed or skipped checks.",
+            "Example: a CLI exit-code change consumed by CI with only happy-path coverage.",
+            "Use available check evidence and stop once the gap is resolved or explicitly reported.",
+            "If the uncertainty concerns only an existing finding, test its prediction against the strongest counterexample.",
+            "Avoid another whole-change search solely to settle a dispute.",
+            "**Critical:** broad or uncertain exposure, or plausible irreversible loss.",
+            "Select independent whole-change searches and consolidate them per `## Two independent full reviews` when authorized and available.",
+            "For a narrow destructive path, require concrete recovery evidence even if both reviewers agree.",
+            "Example: overwriting an existing user configuration without a proven restore path.",
+            "Reviewer agreement never downgrades a one-way door.",
+            "Reassess when new callers, stale checks or irreversible effects surface.",
+            "Treat unknown reach as at least important and plausible irreversible loss as critical until bounded.",
+            "Surface unresolved critical risks to the owner with the missing evidence.",
+            "Never imply that an unavailable second review took place.",
+        ):
+            self.assertIn(expected, skill)
+
+        workflow = self._normalized("contracts/WORKFLOW.md")
+        self.assertIn(
+            "choose the smallest useful extra review from potential harm, blast radius and verification gaps",
+            workflow,
+        )
+        self.assertIn("this paragraph adds no review step and removes none.", workflow)
+
+    def test_review_plan_has_deterministic_routing_examples(self) -> None:
+        skill = self._normalized("skills/review-plan/SKILL.md")
+        for example in (
+            "- Routine multi-file rename: ten files renamed with bounded callers, easy rollback and a relevant passing check keep one independent review; file count does not add a second.",
+            "- One-line destructive change: overwriting an existing user configuration without a proven restore path is critical and needs concrete recovery evidence even when both reviewers agree.",
+            "- Unrelated skipped check: a skipped test unrelated to the change does not raise severity; a stale, skipped or absent relevant check cannot count as passing.",
+            "- Important verification gap: a CLI exit-code change consumed by CI with only happy-path coverage gets one bounded focused pass on the affected caller and boundary case.",
+            "- Disputed finding: a disputed existing finding is tested against its strongest counterexample; no second whole-change search runs solely to settle the dispute.",
+        ):
+            self.assertIn(example, skill)
+
+    def test_review_routing_docs_match_skill(self) -> None:
+        docs = self._normalized("docs/GETTING-STARTED.md")
+        self.assertIn(
+            "Review effort follows potential harm, blast radius and verification gaps.",
+            docs,
+        )
+        self.assertIn(
+            "Critical exposure selects the independent full-review path when authorized, while a narrow destructive path needs concrete recovery evidence even if reviewers agree.",
+            docs,
+        )
+        changelog = self._normalized("CHANGELOG.md")
+        self.assertIn(
+            "Review effort follows potential harm, blast radius and verification gaps. Routine changes keep one review, important gaps get one bounded focused pass, and critical paths get independent full searches or concrete recovery evidence.",
+            changelog,
+        )
+
+
 if __name__ == "__main__":
     unittest.main()

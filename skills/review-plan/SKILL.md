@@ -170,6 +170,24 @@ Report: the path to the review file, the verdict, the count of blocking findings
 - Invent criteria, evidence, or measurements.
 - Review code outside the selected target's implementation. A whole-repo concern goes in `Not checked:` — or becomes a non-blocking finding only when the plan's change caused it.
 
+## Route extra review by consequence
+
+Grade each change with the existing `WORKFLOW.md` section 8 signals (complexity, uncertainty, coupling, risk and reversibility), not file count. Read the overlay's `Review rules` and `Verification` sections for repository rules and current checks. Keep review optional where it is optional today, and preserve approval stops, checks and reviewer limits. State the selected level and its reason briefly in the existing report; no new configuration system, mandatory report, trajectory capture or live experiment is needed.
+
+- **Routine:** bounded callers, easy rollback and a relevant current passing check. Keep one independent requirements-aware review when review is due, and stop once its candidates are verified. File count alone never triggers duplication.
+- **Important:** a shared consumer, changed default, cross-platform behavior or known verification gap. Focus one bounded second pass on the affected callers, invariant and missing boundary case, including relevant failed or skipped checks. Example: a CLI exit-code change consumed by CI with only happy-path coverage. Use available check evidence and stop once the gap is resolved or explicitly reported. If the uncertainty concerns only an existing finding, test its prediction against the strongest counterexample. Avoid another whole-change search solely to settle a dispute.
+- **Critical:** broad or uncertain exposure, or plausible irreversible loss. Select independent whole-change searches and consolidate them per `## Two independent full reviews` when authorized and available. For a narrow destructive path, require concrete recovery evidence even if both reviewers agree. Example: overwriting an existing user configuration without a proven restore path. Reviewer agreement never downgrades a one-way door.
+
+Reassess when new callers, stale checks or irreversible effects surface. Treat unknown reach as at least important and plausible irreversible loss as critical until bounded. Surface unresolved critical risks to the owner with the missing evidence. Never imply that an unavailable second review took place.
+
+Deterministic examples (candidate input and expected outcome):
+
+- Routine multi-file rename: ten files renamed with bounded callers, easy rollback and a relevant passing check keep one independent review; file count does not add a second.
+- One-line destructive change: overwriting an existing user configuration without a proven restore path is critical and needs concrete recovery evidence even when both reviewers agree.
+- Unrelated skipped check: a skipped test unrelated to the change does not raise severity; a stale, skipped or absent relevant check cannot count as passing.
+- Important verification gap: a CLI exit-code change consumed by CI with only happy-path coverage gets one bounded focused pass on the affected caller and boundary case.
+- Disputed finding: a disputed existing finding is tested against its strongest counterexample; no second whole-change search runs solely to settle the dispute.
+
 ## Two independent full reviews
 
 Use this when the user or orchestrator selects a second full review, such as for broad, hard-to-reverse exposure or an explicit request.
