@@ -350,7 +350,7 @@ review passed`, `PR opened — awaiting separate review`, or `Blocked /
 Escalated`. It proceeds with reversible choices the task leaves open and
 records them and their rejected alternatives for review. New dependencies,
 external services, licensing or security obligations, and unauthorized one-way
-actions require approval. If nobody can answer, it uses an authorized option
+actions require approval. If nobody can answer, it uses an authorized reversible option
 that meets the task when available. It files at most one duplicate-checked
 issue for a free-text task. It never merges, deploys, force-pushes, or bypasses
 protections.

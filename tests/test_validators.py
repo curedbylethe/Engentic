@@ -304,6 +304,11 @@ class TestEngineerContract(unittest.TestCase):
         implement = self._normalized("skills/implement-from-plan/SKILL.md")
         self.assertIn("the affected work still requires approval", implement)
         self.assertIn("Continue authorized reversible work when no other stop applies", implement)
+        quick_task = self._normalized("skills/quick-task/SKILL.md")
+        self.assertIn("trade-off requiring approval under WORKFLOW.md section 8", quick_task)
+        self.assertNotIn("unresolved trade-off", quick_task)
+        plan = self._normalized("skills/plan-from-issue/SKILL.md")
+        self.assertIn("Record autonomous and approved trade-offs with `engentic decide add`", plan)
 
 
 class TestSubagentLaneContract(unittest.TestCase):
