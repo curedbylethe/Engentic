@@ -245,6 +245,15 @@ class TestValidateWorkflow(unittest.TestCase):
             self.assertIn("repo-id", text, f"{skill} must verify the repository identity")
 
 
+class TestDocumentationContract(unittest.TestCase):
+    def test_installed_rules_route_readme_and_technical_docs(self):
+        rules = (REPO / "rules/core.md").read_text(encoding="utf-8")
+        self.assertIn("project README or technical docs, load the installed `app-documentation` skill", rules)
+        skill = (REPO / "skills/app-documentation/SKILL.md").read_text(encoding="utf-8")
+        for heading in ("## README", "## Technical docs", "## Verify the edits"):
+            self.assertIn(heading, skill)
+
+
 class TestEngineerContract(unittest.TestCase):
     def _normalized(self, rel: str) -> str:
         return " ".join((REPO / rel).read_text(encoding="utf-8").split())

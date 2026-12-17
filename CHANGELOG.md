@@ -11,6 +11,8 @@
 
 ### Changed
 
+- Installed Engentic rules route project documentation requests to `app-documentation`. The skill separates README first use from technical reference and checks claims, examples, and links against the project.
+
 - Engineer proceeds with reversible choices the task leaves open, even when nobody can answer. It records the choice and rejected alternatives for review. New obligations and unauthorized one-way actions still require approval.
 
 - Per-head review reports trace claims to their origins and checks to their revisions. Reviews use recorded failed attempts to test nearby cases and record up to eight investigated leads.
