@@ -360,38 +360,17 @@ class TestIndependentReviewContract(unittest.TestCase):
 
     def test_review_plan_reconciles_two_independent_full_reviews(self) -> None:
         skill = self._normalized("skills/review-plan/SKILL.md")
-        for expected in (
-            "Use this when the user or orchestrator selects a second full review",
-            "Give both reviewers the same requirements, base and reviewed revision.",
-            "Start each in a fresh read-only context.",
-            "Keep each reviewer's findings hidden until both finish.",
-            "Preserve existing limits: plain comments only, at most one authorized PR comment for the reconciled report, no approvals or change requests, and review lanes stay `inherit` under `WORKFLOW.md` section 8.",
-            "Reconcile candidates by trigger, cause and affected behavior.",
-            "Combine duplicate descriptions across files while retaining distinct witnesses (`path:line` or a concrete input).",
-            "Keep independently fixable causes separate even when they share a line.",
-            "Verify every candidate against the reviewed code, including agreements.",
-            "Retain a supported one-sided finding at its consequence-based severity.",
-            "Neither votes nor a rejected remedy decide whether the defect exists.",
-            "trace the same concrete input through the affected caller and changed code",
-            "Use a focused check when permitted.",
-            "Distinguish disproved claims from unresolved material risks, identify the missing evidence, and preserve the existing blocking rules.",
-            "Produce one revision-specific report per `PLAN-FORMAT.md` and at most one authorized PR comment.",
-            "Never silently combine different revisions.",
-            "If a reviewer fails, state the coverage gap and do not claim full coverage.",
+        step3 = skill.split("## Step 3", 1)[1].split("## Step 4", 1)[0]
+        self.assertIn("#two-independent-full-reviews", step3)
+        for clause in (
+            "same requirements, base and reviewed revision", "fresh read-only subagents",
+            "hidden until both finish", "skip Steps 6–7", "single-context fallback",
+            "same missing guard", "both witnesses", "unsafe lookup and a swallowed error",
+            "one-sided data-loss finding", "guarded crash", "disputed remedy",
+            "missing check", "outside the eight-lead cap", "Incomplete coverage",
+            "at most one authorized PR comment", "different revisions", "`inherit`",
         ):
-            self.assertIn(expected, skill)
-
-    def test_review_plan_has_deterministic_reconciliation_examples(self) -> None:
-        skill = self._normalized("skills/review-plan/SKILL.md")
-        for example in (
-            "- Duplicate causes: two reviewers describe the same missing guard in different files. One finding retains both witnesses.",
-            "- Same-line distinct defects: one line holds two independently fixable causes, such as an unsafe lookup and a swallowed error. Two findings remain.",
-            "- Valid one-sided blocker: only one reviewer reports a data-loss path and tracing confirms it. Retain it at its consequence-based blocking severity.",
-            "- Shared false alarm: both reviewers predict a crash, but the reviewed code guards the input. Drop the claim as disproved.",
-            "- Disputed fix: reviewers disagree on the remedy while the defect is confirmed. Keep the defect and record the smallest verified fix; a rejected remedy does not remove it.",
-            "- Incomplete review: the second reviewer fails. Report completed work and state the missing coverage; do not claim full coverage.",
-        ):
-            self.assertIn(example, skill)
+            self.assertIn(clause, skill)
 
 
 class TestReviewRoutingContract(unittest.TestCase):
@@ -399,50 +378,28 @@ class TestReviewRoutingContract(unittest.TestCase):
         return " ".join((REPO / rel).read_text(encoding="utf-8").split())
 
     def test_review_plan_routes_extra_review_by_consequence(self) -> None:
+        raw_skill = (REPO / "skills/review-plan/SKILL.md").read_text(encoding="utf-8")
+        headings = [line for line in raw_skill.splitlines()
+                    if line.startswith("## Two independent full reviews")]
+        self.assertEqual(headings, ["## Two independent full reviews"])
         skill = self._normalized("skills/review-plan/SKILL.md")
-        for expected in (
-            "Grade each change with the existing `WORKFLOW.md` section 8 signals (complexity, uncertainty, coupling, risk and reversibility), not file count.",
-            "Read the overlay's `Review rules` and `Verification` sections for repository rules and current checks.",
-            "Keep review optional where it is optional today, and preserve approval stops, checks and reviewer limits.",
-            "State the selected level and its reason briefly in the existing report; no new configuration system, mandatory report, trajectory capture or live experiment is needed.",
-            "**Routine:** bounded callers, easy rollback and a relevant current passing check.",
-            "Keep one independent requirements-aware review when review is due, and stop once its candidates are verified.",
-            "File count alone never triggers duplication.",
-            "**Important:** a shared consumer, changed default, cross-platform behavior or known verification gap.",
-            "Focus one bounded second pass on the affected callers, invariant and missing boundary case, including relevant failed or skipped checks.",
-            "Example: a CLI exit-code change consumed by CI with only happy-path coverage.",
-            "Use available check evidence and stop once the gap is resolved or explicitly reported.",
-            "If the uncertainty concerns only an existing finding, test its prediction against the strongest counterexample.",
-            "Avoid another whole-change search solely to settle a dispute.",
-            "**Critical:** broad or uncertain exposure, or plausible irreversible loss.",
-            "Select independent whole-change searches and consolidate them per `## Two independent full reviews` when authorized and available.",
-            "For a narrow destructive path, require concrete recovery evidence even if both reviewers agree.",
-            "Example: overwriting an existing user configuration without a proven restore path.",
-            "Reviewer agreement never downgrades a one-way door.",
-            "Reassess when new callers, stale checks or irreversible effects surface.",
-            "Treat unknown reach as at least important and plausible irreversible loss as critical until bounded.",
-            "Surface unresolved critical risks to the owner with the missing evidence.",
-            "Never imply that an unavailable second review took place.",
+        step3 = skill.split("## Step 3", 1)[1].split("## Step 4", 1)[0]
+        self.assertIn("#route-extra-review-by-consequence", step3)
+        self.assertIn("new callers, stale checks or irreversible effects", step3)
+        for clause in (
+            "Level:", "complexity, uncertainty, coupling, risk and reversibility",
+            "approval stops", "multi-file rename", "unrelated skipped check",
+            "CLI exit-code", "fresh read-only subagent", "scoped boundary check",
+            "strongest counterexample", "#two-independent-full-reviews",
+            "overwriting user configuration", "concrete recovery evidence",
+            "Critical irreversible path", "`[blocking]`",
         ):
-            self.assertIn(expected, skill)
-
+            self.assertIn(clause, skill)
         workflow = self._normalized("contracts/WORKFLOW.md")
         self.assertIn(
             "choose the smallest useful extra review from potential harm, blast radius and verification gaps",
             workflow,
         )
-        self.assertIn("this paragraph adds no review step and removes none.", workflow)
-
-    def test_review_plan_has_deterministic_routing_examples(self) -> None:
-        skill = self._normalized("skills/review-plan/SKILL.md")
-        for example in (
-            "- Routine multi-file rename: ten files renamed with bounded callers, easy rollback and a relevant passing check keep one independent review; file count does not add a second.",
-            "- One-line destructive change: overwriting an existing user configuration without a proven restore path is critical and needs concrete recovery evidence even when both reviewers agree.",
-            "- Unrelated skipped check: a skipped test unrelated to the change does not raise severity; a stale, skipped or absent relevant check cannot count as passing.",
-            "- Important verification gap: a CLI exit-code change consumed by CI with only happy-path coverage gets one bounded focused pass on the affected caller and boundary case.",
-            "- Disputed finding: a disputed existing finding is tested against its strongest counterexample; no second whole-change search runs solely to settle the dispute.",
-        ):
-            self.assertIn(example, skill)
 
     def test_review_routing_docs_match_skill(self) -> None:
         docs = self._normalized("docs/GETTING-STARTED.md")

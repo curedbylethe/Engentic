@@ -71,6 +71,10 @@ For either target, read recorded failed attempts in the note, `HANDOFF.md` for a
 
 ## Step 3 — Review
 
+Before reviewing, [route extra review by consequence](#route-extra-review-by-consequence). Reassess when new callers, stale checks or irreversible effects surface.
+
+When a second full review is selected, follow [Two independent full reviews](#two-independent-full-reviews).
+
 Apply the method to the whole scope from Step 2. Start with a separate pass from the code. Read the connected code, not only the diff. Then investigate leads from recorded evidence and failed attempts.
 
 These judgments apply with either method and govern severity:
@@ -97,7 +101,7 @@ Record each check's result and revision, including source inspections with a pat
 
 The method's rule stands: every finding needs a concrete case — this input or situation leads to this wrong result. Re-read the lines and confirm the case. Keep at most eight investigated leads in the report, each with its evidence, code location, possible counterexample, check, and result. Only a confirmed concrete case becomes a finding. Each finding carries one or more recommended approaches, each marked:
 
-- **`[blocking]`** — wrong result, security, data loss, breaks at the expected load, an unmet acceptance criterion, a leftover that ships, a violated plan invariant or repository rule, an unresolved blocking open question, a tree the branch leaves failing a gate.
+- **`[blocking]`** — wrong result, security, data loss, breaks at the expected load, an unmet acceptance criterion, a leftover that ships, a violated plan invariant or repository rule, an unresolved blocking open question, missing concrete recovery evidence on a Critical irreversible path, a tree the branch leaves failing a gate.
 - **`[non-blocking]`** — anything a follow-up issue can carry: polish, small speed-ups, lean-up, docs.
 
 Complexity is blocking only if its consequence meets a blocking criterion above.
@@ -124,10 +128,11 @@ date: <YYYY-MM-DD>
 
 1. Header — issue, branch, PR and its head at review time, base and merge-base SHA, reviewed state (commit range; dirty or clean), date, the method used.
 2. `What this change does:` — two or three sentences.
-3. Verdict — the method's, plus the reviewer's own: blocking-finding count and the single next step.
+3. Verdict — blocking-finding count and the single next step. Add `Level:` with the routing rationale. Record unresolved Critical risks with the missing evidence and raise them to the owner.
 4. Since the previous review — only when one exists (Step 2).
 5. Claims — the matrix from Step 4. Include investigated leads from Step 5.
 6. Findings, numbered across all groups (Must fix / Should fix / Nice to have). Give the reviewed head, the affected behavior or reproducible failure, `path:line`, severity (`[blocking]` or `[non-blocking]`), the smallest viable fix, and what you did not verify for this finding. Keep numbers stable after posting.
+   Record unresolved material risks and the missing check for each outside the eight-lead cap. For a failed or unavailable reviewer, put the gap in `Not checked:` and mark the verdict `Incomplete coverage`.
 7. Scope conformance — out-of-scope files and deviations for either target. Include expected commits vs. actual and unresolved blocking questions for a full plan.
 8. `Lean:` for demonstrated simplifications and `Not checked:` for review-wide limits.
 
@@ -144,8 +149,8 @@ The file stays local. The pull request gets its own comment, written for a reade
 Sections, in this order:
 
 1. `## Plan review` — then the reviewed head as a full SHA linked to its commit page, and the base branch with the merge-base SHA, one line each. State that every finding is anchored to that head and that a fix lands as new commits on top of it, so a reader can tell where the fault was and where the fix arrives.
-2. `What this change does:` and the verdict, with the blocking count.
-3. Claims table from Step 4. Quote each criterion in full. Include investigated leads from Step 5. Cite evidence the reader can access.
+2. `What this change does:` and the verdict, with the blocking count, `Level:`, the routing rationale, and any unresolved Critical risks with missing evidence.
+3. Claims table from Step 4. Quote each criterion in full. Include investigated leads from Step 5 and carry forward the unresolved risks and incomplete coverage from Step 6. Cite evidence the reader can access.
 4. Findings, numbered as in the file, each with the affected behavior or reproducible failure, severity, smallest viable fix, verification limits, and a permalink pinned to the reviewed head SHA.
 5. If an earlier plan review exists: `Since the previous review` — one line per earlier finding with its Step 2 status and evidence. Link the earlier comment when available.
 6. `Not checked:` — the closing line.
@@ -169,41 +174,21 @@ Report: the path to the review file, the verdict, the count of blocking findings
 
 ## Route extra review by consequence
 
-Grade each change with the existing `WORKFLOW.md` section 8 signals (complexity, uncertainty, coupling, risk and reversibility), not file count. Read the overlay's `Review rules` and `Verification` sections for repository rules and current checks. Keep review optional where it is optional today, and preserve approval stops, checks and reviewer limits. State the selected level and its reason briefly in the existing report; no new configuration system, mandatory report, trajectory capture or live experiment is needed.
+Use the `WORKFLOW.md` section 8 signals (complexity, uncertainty, coupling, risk and reversibility) and the overlay's review rules and verification sections. Preserve optional review, approval stops, checks and reviewer limits. An unrelated skipped check leaves the level unchanged. A stale, skipped or absent relevant check leaves a verification gap.
 
-- **Routine:** bounded callers, easy rollback and a relevant current passing check. Keep one independent requirements-aware review when review is due, and stop once its candidates are verified. File count alone never triggers duplication.
-- **Important:** a shared consumer, changed default, cross-platform behavior or known verification gap. Focus one bounded second pass on the affected callers, invariant and missing boundary case, including relevant failed or skipped checks. Example: a CLI exit-code change consumed by CI with only happy-path coverage. Use available check evidence and stop once the gap is resolved or explicitly reported. If the uncertainty concerns only an existing finding, test its prediction against the strongest counterexample. Avoid another whole-change search solely to settle a dispute.
-- **Critical:** broad or uncertain exposure, or plausible irreversible loss. Select independent whole-change searches and consolidate them per `## Two independent full reviews` when authorized and available. For a narrow destructive path, require concrete recovery evidence even if both reviewers agree. Example: overwriting an existing user configuration without a proven restore path. Reviewer agreement never downgrades a one-way door.
-
-Reassess when new callers, stale checks or irreversible effects surface. Treat unknown reach as at least important and plausible irreversible loss as critical until bounded. Surface unresolved critical risks to the owner with the missing evidence. Never imply that an unavailable second review took place.
-
-Deterministic examples (candidate input and expected outcome):
-
-- Routine multi-file rename: ten files renamed with bounded callers, easy rollback and a relevant passing check keep one independent review; file count does not add a second.
-- One-line destructive change: overwriting an existing user configuration without a proven restore path is critical and needs concrete recovery evidence even when both reviewers agree.
-- Unrelated skipped check: a skipped test unrelated to the change does not raise severity; a stale, skipped or absent relevant check cannot count as passing.
-- Important verification gap: a CLI exit-code change consumed by CI with only happy-path coverage gets one bounded focused pass on the affected caller and boundary case.
-- Disputed finding: a disputed existing finding is tested against its strongest counterexample; no second whole-change search runs solely to settle the dispute.
+- **Routine:** bounded callers, easy rollback and relevant current passing checks. A multi-file rename with these properties keeps one independent requirements-aware review when due.
+- **Important:** a shared consumer, changed default, cross-platform behavior, unknown reach or known verification gap. Use one fresh read-only subagent for the named callers, invariant and missing boundary case. If unavailable, run a scoped boundary check. For a CLI exit-code change with only happy-path coverage, check the affected CI caller's failure case. Stop when the gap is resolved or reported. For an existing disputed finding, test its strongest counterexample without repeating the whole-change search.
+- **Critical:** broad or uncertain exposure, or plausible irreversible loss. For broad Critical exposure, use [Two independent full reviews](#two-independent-full-reviews) when authorized and available. For a narrow destructive path such as overwriting user configuration, require concrete recovery evidence even when reviewers agree. Report missing evidence and unavailable review in Steps 6–7.
 
 ## Two independent full reviews
 
 Use this when the user or orchestrator selects a second full review, such as for broad, hard-to-reverse exposure or an explicit request.
 
-- Give both reviewers the same requirements, base and reviewed revision. Start each in a fresh read-only context. Keep each reviewer's findings hidden until both finish.
-- Preserve existing limits: plain comments only, at most one authorized PR comment for the reconciled report, no approvals or change requests, and review lanes stay `inherit` under `WORKFLOW.md` section 8.
-- Reconcile candidates by trigger, cause and affected behavior. Combine duplicate descriptions across files while retaining distinct witnesses (`path:line` or a concrete input). Keep independently fixable causes separate even when they share a line.
-- Verify every candidate against the reviewed code, including agreements. Retain a supported one-sided finding at its consequence-based severity. Neither votes nor a rejected remedy decide whether the defect exists.
-- For conflicting predictions, trace the same concrete input through the affected caller and changed code. Use a focused check when permitted. Distinguish disproved claims from unresolved material risks, identify the missing evidence, and preserve the existing blocking rules.
-- Produce one revision-specific report per `PLAN-FORMAT.md` and at most one authorized PR comment. Never silently combine different revisions. If a reviewer fails, state the coverage gap and do not claim full coverage.
-
-Deterministic examples (candidate inputs and reconciled outcome):
-
-- Duplicate causes: two reviewers describe the same missing guard in different files. One finding retains both witnesses.
-- Same-line distinct defects: one line holds two independently fixable causes, such as an unsafe lookup and a swallowed error. Two findings remain.
-- Valid one-sided blocker: only one reviewer reports a data-loss path and tracing confirms it. Retain it at its consequence-based blocking severity.
-- Shared false alarm: both reviewers predict a crash, but the reviewed code guards the input. Drop the claim as disproved.
-- Disputed fix: reviewers disagree on the remedy while the defect is confirmed. Keep the defect and record the smallest verified fix; a rejected remedy does not remove it.
-- Incomplete review: the second reviewer fails. Report completed work and state the missing coverage; do not claim full coverage.
+- Dispatch fresh read-only subagents with the same requirements, base and reviewed revision. Keep their candidates hidden until both finish. Ask them to return candidates only and skip Steps 6–7. Preserve approval and model limits, including `inherit`. If independent dispatch is unavailable, report the gap without a single-context fallback.
+- Group candidates by trigger, cause and affected behavior. Combine reports of the same missing guard across files and retain both witnesses. Keep distinct causes on one line, such as an unsafe lookup and a swallowed error, separate.
+- Verify every candidate at the reviewed revision. Keep a confirmed one-sided data-loss finding blocking. Drop a shared prediction of a guarded crash. A disputed remedy leaves a verified defect open with the smallest supported fix.
+- Trace conflicting predictions through the same caller and changed code with the same input. Run a focused check when permitted. Record unresolved material risks with the missing check in Step 6 and preserve existing blocking rules.
+- Produce one revision-specific report and at most one authorized PR comment. Never combine different revisions. If the second reviewer fails, report completed work and incomplete coverage in Steps 6–7.
 
 ## Scale to the input
 
