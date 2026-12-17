@@ -253,6 +253,21 @@ class TestDocumentationContract(unittest.TestCase):
         for heading in ("## README", "## Technical docs", "## Verify the edits"):
             self.assertIn(heading, skill)
 
+    def test_documentation_skill_preserves_editorial_and_vale_contract(self):
+        skill = " ".join((REPO / "skills/app-documentation/SKILL.md").read_text(encoding="utf-8").split())
+        for clause in (
+            "For an explanation, describe",
+            "Use active voice",
+            "descriptive link text",
+            "Never present planned work as available",
+            "3–5 realistic cold-reader questions",
+            "under `docs/` and link to it",
+            "when available unless the overlay sets `Prose feedback: none`",
+            "engentic/contracts/PROSE-LINT.md",
+        ):
+            with self.subTest(clause=clause):
+                self.assertIn(clause, skill)
+
 
 class TestEngineerContract(unittest.TestCase):
     def _normalized(self, rel: str) -> str:
