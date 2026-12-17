@@ -38,7 +38,7 @@ The registered sample contained 240 comments, with 60 in each pool. The provider
 | Messages | 16 of 60 | 14 | 0 |
 | Ledger | 19 of 60 | 16 | 1 |
 
-The convenience subset cannot establish precision or evaluate the paired five-point non-inferiority margin. In a blinded audit of 12 available ratings, 11 agreed with the author's reading of the pinned code. One rating was indeterminate where the author found code support. The original ratings are unchanged.
+The convenience subset cannot establish precision or evaluate the paired five-point non-inferiority margin. The [separate Codex follow-up](process-evidence-precision-follow-up.md) reports all 240 verdicts from a different judge. In a blinded audit of 12 available ratings, 11 agreed with the author's reading of the pinned code. One rating was indeterminate where the author found code support. The original ratings are unchanged.
 
 ## Usage and execution
 
