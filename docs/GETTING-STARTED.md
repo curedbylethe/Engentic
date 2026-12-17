@@ -347,9 +347,12 @@ the lifecycle skills rather than replacing them.
 It reports exactly one outcome: `No change needed / Existing solution
 available`, `Implementation complete (local, no PR)`, `PR opened — independent
 review passed`, `PR opened — awaiting separate review`, or `Blocked /
-Escalated`. It pauses before any consequential trade-off, such as a new
-dependency or external service, and files at most one duplicate-checked issue
-for a free-text task. It never merges, deploys, force-pushes, or bypasses
+Escalated`. It proceeds with reversible choices the task leaves open and
+records them and their rejected alternatives for review. New dependencies,
+external services, licensing or security obligations, and unauthorized one-way
+actions require approval. If nobody can answer, it uses an authorized option
+that meets the task when available. It files at most one duplicate-checked
+issue for a free-text task. It never merges, deploys, force-pushes, or bypasses
 protections.
 
 ### Practical composition smoke checklist
@@ -370,7 +373,7 @@ or handoff rule; none needs a multi-model benchmark.
 - **Scope-growth handoff.** Grow a fast-lane task past its assumed scope without
   crossing a hard stop. The agent records `Reason: scope-growth` and continues
   into planning with the branch. A hard-stop trigger, such as a secret or a
-  public default change, always stops and asks.
+  public default change discovered during fast-lane work, stops that work.
 
 ## Check prose with Vale
 

@@ -238,7 +238,19 @@ agent configurations).
 
 Invoking `engineer` authorizes the outward actions of its delegated skills and, when the overlay permits, one duplicate-checked forge issue for a free-text task requiring a plan. It does not authorize merges, approvals, change requests, thread resolution, force-pushes, direct issue closure, deployment, or changes to protected upstream repositories or global configurations.
 
-**Consequential Trade-Off Approval Gate:** Before planning or implementation, present viable options when they include a new dependency, external service, architectural boundary change, or ongoing maintenance, licensing, security, or portability obligation. Include a dependency-free option when feasible, explain practical trade-offs, recommend one, and wait for approval. Record approved choices and rejected alternatives in the decision log (section 3) with `engentic decide add`; do not reopen them without material new evidence.
+**Consequential Trade-Off Approval Gate:** When the task leaves a reversible
+choice open, proceed with the recommended option within the authorized scope.
+Record the choice, rationale, and rejected alternatives with `engentic decide add`
+(section 3) and summarize the choice in the final report for review. Do not
+reopen recorded choices without material new evidence.
+
+Ask before adopting a new dependency, external service, licensing or security
+obligation, or taking a one-way action outside the task's authorization.
+Present viable options, including a dependency-free option when feasible, and
+recommend one. If the session is non-interactive or the question tool fails,
+continue with an authorized reversible option if it meets the task. If the
+task requires an action that still needs approval, stop the affected work and
+report the pending decision. A failed question or silence grants no approval.
 
 **No-code completion:** If existing code, configuration, or another solution achieves the goal without new code, report `No change needed / Existing solution available`. Apply the trade-off gate to consequential external adoption.
 
@@ -262,13 +274,14 @@ can be high risk, and a ten-file mechanical rename can be bounded.
 
 Low on every signal with one writer: the fast lane, `quick-task`. Higher
 complexity or coupling that is understood and authorized: `plan-from-issue`
-then `implement-from-plan`, with stages and waves sized to the work. High
-uncertainty, security-sensitive work, a public contract or a change to an
-existing public contract or default, a migration, a one-way door, or a
-repository-defined restriction: stop and ask before editing, and plan only
-after the decision. These stops outrank every lane exception, scope note and
-in-progress stage. A signal that rises during the work routes again:
-`quick-task` escalates at its Step 6; a plan stops and asks.
+then `implement-from-plan`, with stages and waves sized to the work.
+High uncertainty, security-sensitive work, a public contract or default change,
+a migration, a one-way door, or a repository-defined restriction requires
+reassessment. Confirm scope before editing if the task does not authorize the
+boundary change or the repository requires separate approval. An unresolved
+approval stops the affected work regardless of lane or stage. When a signal
+rises during the work, route again: `quick-task` escalates at Step 6 and
+`implement-from-plan` reassesses the plan.
 
 Section 5 still governs orientation and verification, and the paragraphs above
 govern outward actions. Within them, reconnaissance depth follows the unknowns:

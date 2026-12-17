@@ -45,16 +45,16 @@ external uncertainty, unfamiliar mechanisms, or a build-versus-reuse choice;
 reuse `RESEARCH/` and `issue-<N>/RESEARCH.md` first. A report saves by default
 when it ends in a recommendation or issue candidates. Apply the Consequential
 Trade-Off Approval Gate in `WORKFLOW.md` §8 before planning or implementing,
-log approved choices and rejected alternatives (`engentic decide add`), and do
-not reopen them without material new evidence.
+record autonomous and approved choices with their rejected alternatives
+(`engentic decide add`), and report autonomous choices for review.
 
 **Step 3 — Issue, plan, implement.** For free text, search open issues, then
 file one tracking issue with `/file-issue` only when no duplicate exists and
 the overlay allows it; bundle the confirmation into an active trade-off
 checkpoint. Run `/plan-from-issue`, then `check-plan <plan-dir> --repo-root .`.
-With zero blocking open questions and zero unapproved trade-offs, continue
-automatically to `/implement-from-plan`. Replan per the reassessment checkpoint
-in `WORKFLOW.md` §5.7.
+When no required confirmation blocks the work, continue automatically to
+`/implement-from-plan`. Replan per the reassessment checkpoint in `WORKFLOW.md`
+§5.7.
 
 **Step 4 — Review.** With fresh-context subagent isolation, run local
 `/review-plan` at green `HEAD` before the PR and cap `/address-review` at two
