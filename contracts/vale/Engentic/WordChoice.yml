@@ -1,0 +1,9 @@
+extends: substitution
+message: "Consider '%s' instead of '%s' when it preserves the meaning."
+level: suggestion
+ignorecase: true
+swap:
+  prior to: before
+  utilize: use
+  sanity check: quick check
+  master/slave: primary/replica

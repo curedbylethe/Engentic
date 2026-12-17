@@ -332,10 +332,10 @@ the parent cannot see its own value, a subagent default the user set (Codex
 
 ### Optional prose feedback
 
-When `Docs` in the overlay enables Vale or the user requests it, use
-[optional Vale feedback](PROSE-LINT.md) after drafting project Markdown or
-selected local plan files. Continue normal authoring and verification when the
-pinned Vale version is unavailable.
+Follow [optional Vale feedback](PROSE-LINT.md) for project Markdown and
+selected local plan files. Project documentation uses the installed baseline
+by default when Vale is available. Plan feedback requires an overlay opt-in or
+user request. Continue normal authoring and verification if Vale cannot run.
 
 ## 9. Research (optional)
 

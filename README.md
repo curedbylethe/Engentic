@@ -36,6 +36,6 @@ The per-head `review-plan` report records claim origins, check revisions, and in
 - [Getting started, workflow, and compatibility](docs/GETTING-STARTED.md)
 - [CLI reference](docs/CLI.md) and [architecture](docs/ARCHITECTURE.md)
 - [Security policy](SECURITY.md) and [security model](docs/SECURITY-MODEL.md)
-- [Optional local prose checks with Vale](contracts/PROSE-LINT.md)
+- [Advisory prose checks with Vale](contracts/PROSE-LINT.md)
 - [Source research](contracts/SOURCE-RESEARCH.md), [evaluation guide](evals/README.md), and [release verification](docs/RELEASE-VERIFICATION.md)
 - [Full verification](CONTRIBUTING.md#verification-gate), [local test caching](CONTRIBUTING.md#local-iteration), [Apache 2.0 license](LICENSE), and [third-party attribution](docs/LICENSES-AND-ATTRIBUTION.md)

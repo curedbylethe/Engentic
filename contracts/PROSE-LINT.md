@@ -1,24 +1,26 @@
 # Optional prose feedback with Vale
 
-Vale is a local command-line checker for prose. Engentic's baseline checks the
-names OpenCode and CodeGraph, flags two filler phrases, and suggests replacing
-vague verification claims with observable results. For example:
+Vale is a local command-line checker for prose. Engentic's baseline checks
+product names, filler, wordiness, vague verification, and selected Markdown
+accessibility and formatting issues.
 
-```text
-1:12  suggestion  Replace 'works as expected' with an observable result.  Engentic.Verification
-```
+For project documentation, `app-documentation` checks edited Markdown with
+Engentic's baseline when a compatible Vale binary is on PATH. Set `Prose
+feedback: none` under `Docs` in `.agents/workflow.md` to skip automatic checks.
+For plans and scope notes, enable feedback in the overlay or request it
+explicitly. An explicit request without a selected config uses the baseline.
 
-To opt in after drafting Markdown, add a `Prose feedback` entry under `Docs` in
-`.agents/workflow.md`. Use `Vale, Engentic baseline` for the bundled rules or
-`Vale, path/to/.vale.ini` with the path to a trusted config relative to the
-checkout. An absent entry or `none` leaves feedback off unless the user
-requests it. A one-off request without a selected config uses the baseline.
+Set `Prose feedback: Vale, path/to/.vale.ini` under `Docs` to opt into a trusted
+project config. An explicit user request can also select a trusted config.
+Use a path relative to the checkout in the overlay. An absent overlay uses
+the installed baseline for project documentation.
 
 ## Install Vale
 
-Use [Vale v3.32.0](https://github.com/vale-cli/vale/releases/tag/v3.32.0).
-If Homebrew still offers that version, run `brew install vale` and confirm
-`vale --version`. Otherwise, download the pinned release archive for your OS
+Use compatible Vale 3.x releases starting at 3.30.0. The optional regression
+uses [Vale v3.32.0](https://github.com/vale-cli/vale/releases/tag/v3.32.0).
+Check the installed version with `vale --version`. To reproduce the regression,
+download the pinned release archive for your OS
 and architecture and verify it against `vale_3.32.0_checksums.txt` before
 extracting it. For example, on Apple silicon, run this in an empty directory:
 
@@ -34,11 +36,11 @@ curl -fLO "$release/$archive" &&
 On Windows, use `Get-FileHash -Algorithm SHA256` on the ZIP and compare the
 hash with its entry in the checksum file before extracting it. Put the verified
 binary on `PATH` and confirm `vale --version` reports `vale version 3.32.0`.
-If the pinned version is unavailable, continue normal editorial review.
+If a compatible version is unavailable, continue normal editorial review.
 
 ## Downstream documentation
 
-From the checkout, pass the trusted config the project opts into and list the
+From the checkout, pass the selected trusted config explicitly and list the
 files you edited. For example, with a trusted config at the project root:
 
 ```sh
@@ -53,6 +55,8 @@ vale --no-global --config="$HOME/.agents/engentic/contracts/vale.ini" README.md 
 
 Use a project config only if you trust its rules and any local assets it
 references. Set up project styles through the project's documented process.
+For broader coverage, a project can explicitly add the Google or Microsoft
+style package through `Packages` and `BasedOnStyles` in its trusted config.
 The Engentic baseline uses bundled rules and needs no `vale sync`.
 It covers `.md` and `.markdown` files. For `.mdx` or any other unsupported
 extension, a summary that reports `0 files` means Vale checked nothing.
