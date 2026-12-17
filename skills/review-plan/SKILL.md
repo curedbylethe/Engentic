@@ -71,6 +71,8 @@ For either target, read recorded failed attempts in the note, `HANDOFF.md` for a
 
 ## Step 3 — Review
 
+When a second full review is selected, follow [Two independent full reviews](#two-independent-full-reviews).
+
 Apply the method to the whole scope from Step 2. Start with a separate pass from the code. Read the connected code, not only the diff. Then investigate leads from recorded evidence and failed attempts.
 
 These judgments apply with either method and govern severity:
@@ -128,6 +130,7 @@ date: <YYYY-MM-DD>
 4. Since the previous review — only when one exists (Step 2).
 5. Claims — the matrix from Step 4. Include investigated leads from Step 5.
 6. Findings, numbered across all groups (Must fix / Should fix / Nice to have). Give the reviewed head, the affected behavior or reproducible failure, `path:line`, severity (`[blocking]` or `[non-blocking]`), the smallest viable fix, and what you did not verify for this finding. Keep numbers stable after posting.
+   Record unresolved material risks and the missing check for each outside the eight-lead cap. For a failed or unavailable reviewer, put the gap in `Not checked:` and mark the verdict `Incomplete coverage`.
 7. Scope conformance — out-of-scope files and deviations for either target. Include expected commits vs. actual and unresolved blocking questions for a full plan.
 8. `Lean:` for demonstrated simplifications and `Not checked:` for review-wide limits.
 
@@ -145,7 +148,7 @@ Sections, in this order:
 
 1. `## Plan review` — then the reviewed head as a full SHA linked to its commit page, and the base branch with the merge-base SHA, one line each. State that every finding is anchored to that head and that a fix lands as new commits on top of it, so a reader can tell where the fault was and where the fix arrives.
 2. `What this change does:` and the verdict, with the blocking count.
-3. Claims table from Step 4. Quote each criterion in full. Include investigated leads from Step 5. Cite evidence the reader can access.
+3. Claims table from Step 4. Quote each criterion in full. Include investigated leads from Step 5 and carry forward the unresolved risks and incomplete coverage from Step 6. Cite evidence the reader can access.
 4. Findings, numbered as in the file, each with the affected behavior or reproducible failure, severity, smallest viable fix, verification limits, and a permalink pinned to the reviewed head SHA.
 5. If an earlier plan review exists: `Since the previous review` — one line per earlier finding with its Step 2 status and evidence. Link the earlier comment when available.
 6. `Not checked:` — the closing line.
@@ -171,21 +174,11 @@ Report: the path to the review file, the verdict, the count of blocking findings
 
 Use this when the user or orchestrator selects a second full review, such as for broad, hard-to-reverse exposure or an explicit request.
 
-- Give both reviewers the same requirements, base and reviewed revision. Start each in a fresh read-only context. Keep each reviewer's findings hidden until both finish.
-- Preserve existing limits: plain comments only, at most one authorized PR comment for the reconciled report, no approvals or change requests, and review lanes stay `inherit` under `WORKFLOW.md` section 8.
-- Reconcile candidates by trigger, cause and affected behavior. Combine duplicate descriptions across files while retaining distinct witnesses (`path:line` or a concrete input). Keep independently fixable causes separate even when they share a line.
-- Verify every candidate against the reviewed code, including agreements. Retain a supported one-sided finding at its consequence-based severity. Neither votes nor a rejected remedy decide whether the defect exists.
-- For conflicting predictions, trace the same concrete input through the affected caller and changed code. Use a focused check when permitted. Distinguish disproved claims from unresolved material risks, identify the missing evidence, and preserve the existing blocking rules.
-- Produce one revision-specific report per `PLAN-FORMAT.md` and at most one authorized PR comment. Never silently combine different revisions. If a reviewer fails, state the coverage gap and do not claim full coverage.
-
-Deterministic examples (candidate inputs and reconciled outcome):
-
-- Duplicate causes: two reviewers describe the same missing guard in different files. One finding retains both witnesses.
-- Same-line distinct defects: one line holds two independently fixable causes, such as an unsafe lookup and a swallowed error. Two findings remain.
-- Valid one-sided blocker: only one reviewer reports a data-loss path and tracing confirms it. Retain it at its consequence-based blocking severity.
-- Shared false alarm: both reviewers predict a crash, but the reviewed code guards the input. Drop the claim as disproved.
-- Disputed fix: reviewers disagree on the remedy while the defect is confirmed. Keep the defect and record the smallest verified fix; a rejected remedy does not remove it.
-- Incomplete review: the second reviewer fails. Report completed work and state the missing coverage; do not claim full coverage.
+- Dispatch fresh read-only subagents with the same requirements, base and reviewed revision. Keep their candidates hidden until both finish. Ask them to return candidates only and skip Steps 6–7. Preserve approval and model limits, including `inherit`. If independent dispatch is unavailable, report the gap without a single-context fallback.
+- Group candidates by trigger, cause and affected behavior. Combine reports of the same missing guard across files and retain both witnesses. Keep distinct causes on one line, such as an unsafe lookup and a swallowed error, separate.
+- Verify every candidate at the reviewed revision. Keep a confirmed one-sided data-loss finding blocking. Drop a shared prediction of a guarded crash. A disputed remedy leaves a verified defect open with the smallest supported fix.
+- Trace conflicting predictions through the same caller and changed code with the same input. Run a focused check when permitted. Record unresolved material risks with the missing check in Step 6 and preserve existing blocking rules.
+- Produce one revision-specific report and at most one authorized PR comment. Never combine different revisions. If the second reviewer fails, report completed work and incomplete coverage in Steps 6–7.
 
 ## Scale to the input
 
