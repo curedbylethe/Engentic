@@ -97,7 +97,10 @@ class TestVale(unittest.TestCase):
             presentation = docs / "presentation.md"
             presentation.write_text(
                 "[Read more](filters.md)\n\n"
+                "Inline `[click here](filters.md)` stays ignored.\n\n"
+                "```markdown\n[click here](filters.md)\n```\n\n"
                 "![Image of the filter dialog](filters.png)\n\n"
+                "![A screenshot of the job list](jobs.png)\n\n"
                 "Utilize the worker filter.\n\n"
                 "```sh\nqueueview filter\n...\n```\n\n"
                 "Literal ellipses outside code remain valid.\n\n...\n\n"
@@ -107,7 +110,7 @@ class TestVale(unittest.TestCase):
             self.assertEqual(
                 checks(BASELINE, presentation),
                 {presentation.name: [
-                    "Engentic.LinkText", "Engentic.AltText",
+                    "Engentic.LinkText", "Engentic.AltText", "Engentic.AltText",
                     "Engentic.WordChoice", "Engentic.CodeOmission",
                 ]},
             )
