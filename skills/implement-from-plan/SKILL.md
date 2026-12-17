@@ -99,9 +99,9 @@ Run waves in dependency order. Execute a single-writer wave directly. Spawn suba
 - A blocking question appears.
 - Verification fails and the fix is not obvious.
 - A subagent diverges from its stage file in a way that affects files or stages it does not own.
-- A newly discovered condition from the routing block in `WORKFLOW.md` section 8 appears: a security or permission boundary, a secret, data deletion, a migration, a deploy, a change to an existing public contract or default, or a repository-defined restriction.
+- Reassessment of a newly discovered routing signal under `WORKFLOW.md` section 8 finds that the affected work still requires approval.
 
-The last one outranks the plan: no stage file, wave or already-started edit authorizes it.
+Reassess routing signals as soon as they appear. A stage file, wave or already-started edit cannot supply missing approval. Continue authorized reversible work when no other stop applies.
 
 When none of those hold, continue.
 
