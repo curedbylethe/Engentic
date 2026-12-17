@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-17
+
 ### Added
 
 - `engentic decide` keeps one append-only decision log per repository, `DECISIONS.md` in the plan namespace. `decide add` appends the next `D-<n>` entry and can supersede a current one; `decide list` prints the current decisions; `decide check` and `check-plan` validate ids and supersede links. Earlier entries are never rewritten.
