@@ -169,15 +169,59 @@ def score_task(
     }
 
 
+def _strip_shell_comments(script: str) -> str:
+    """Remove unquoted POSIX shell `#` comments up to (not including) newline."""
+    out: list[str] = []
+    quote: str | None = None
+    escaped = False
+    at_word_start = True
+    idx = 0
+    while idx < len(script):
+        ch = script[idx]
+        if quote is None:
+            if escaped:
+                out.append(ch)
+                escaped = False
+                at_word_start = False
+            elif ch == "\\":
+                out.append(ch)
+                escaped = True
+                at_word_start = False
+            elif ch in ("'", '"'):
+                quote = ch
+                out.append(ch)
+                at_word_start = False
+            elif ch == "#" and at_word_start:
+                nl = script.find("\n", idx)
+                if nl == -1:
+                    break
+                idx = nl
+                continue
+            else:
+                out.append(ch)
+                at_word_start = ch in " \t\r\n;&|()"
+        else:
+            out.append(ch)
+            if quote == '"' and escaped:
+                escaped = False
+            elif quote == '"' and ch == "\\":
+                escaped = True
+            elif ch == quote:
+                quote = None
+        idx += 1
+    return "".join(out)
+
+
 def _tokenize_shell(script: str) -> list[str]:
+    cleaned = _strip_shell_comments(script)
     try:
-        lexer = shlex.shlex(script, posix=True, punctuation_chars=";&|\n")
+        lexer = shlex.shlex(cleaned, posix=True, punctuation_chars=";&|\n")
         lexer.whitespace = lexer.whitespace.replace("\n", "")
         lexer.whitespace_split = True
         lexer.commenters = ""
         return list(lexer)
     except ValueError:
-        return re.split(r"\s+", script)
+        return [tok for tok in re.split(r"(\n)|[ \t\r\f\v]+", cleaned) if tok]
 
 
 def _unwrap_shell_argv(argv: list[str]) -> str | None:
