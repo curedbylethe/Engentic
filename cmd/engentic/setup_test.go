@@ -45,7 +45,7 @@ func TestSetupCoreInstallAndCancellation(t *testing.T) {
 }
 
 func TestSetupWithoutHarnesses(t *testing.T) {
-	t.Setenv("PATH", setupTestHarnessPath(t))
+	t.Setenv("PATH", setupTestHarnessPath(t, "agent"))
 	home := t.TempDir()
 	var out, stderr bytes.Buffer
 	if code := runSetup(home, nil, &out, &stderr, nil); code != 1 ||
@@ -54,6 +54,15 @@ func TestSetupWithoutHarnesses(t *testing.T) {
 	}
 	if entries, err := os.ReadDir(home); err != nil || len(entries) != 0 {
 		t.Fatalf("setup wrote files without a harness: %v, %v", entries, err)
+	}
+}
+
+func TestSetupHarnessesWithRelativePath(t *testing.T) {
+	dir := setupTestHarnessPath(t, "codex", "opencode-native")
+	t.Chdir(filepath.Dir(dir))
+	t.Setenv("PATH", filepath.Base(dir))
+	if got := setupHarnesses(); !slices.Equal(got, []string{"codex", "opencode"}) {
+		t.Fatalf("harnesses: %v, want Codex and OpenCode", got)
 	}
 }
 
@@ -127,7 +136,7 @@ func TestSetupInstallsSafetyHooksAndRollsBack(t *testing.T) {
 }
 
 func TestSetupAcceptsAllHarnesses(t *testing.T) {
-	t.Setenv("PATH", setupTestHarnessPath(t, "claude", "codex", "opencode-native", "pi", "agy", "copilot", "cursor-agent", "agent"))
+	t.Setenv("PATH", setupTestHarnessPath(t, "claude", "codex", "opencode", "opencode-native", "pi", "agy", "copilot", "cursor-agent"))
 	home := t.TempDir()
 	var out, stderr bytes.Buffer
 	input := bufio.NewReader(strings.NewReader("\n\nn\ny\n"))

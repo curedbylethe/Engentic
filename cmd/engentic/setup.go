@@ -4,8 +4,10 @@ import (
 	"bufio"
 	"fmt"
 	"io"
+	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strconv"
 	"strings"
@@ -74,7 +76,17 @@ func setupHarnesses() []string {
 		"claude-code": {"claude"},
 		"opencode":    {"opencode", "opencode-native"},
 		"antigravity": {"agy", "antigravity"},
-		"cursor":      {"cursor-agent", "agent", "cursor"},
+		"cursor":      {"cursor-agent", "cursor"},
+	}
+	// Check explicit PATH entries, including relative ones, without Windows' implicit current-directory search.
+	var dirs []string
+	for _, entry := range filepath.SplitList(os.Getenv("PATH")) {
+		if runtime.GOOS == "windows" && entry == "" {
+			continue
+		}
+		if dir, err := filepath.Abs(entry); err == nil {
+			dirs = append(dirs, dir)
+		}
 	}
 	var available []string
 	for _, harness := range install.DefaultHarnesses {
@@ -83,7 +95,10 @@ func setupHarnesses() []string {
 			names = []string{harness}
 		}
 		for _, name := range names {
-			if _, err := exec.LookPath(name); err == nil {
+			if slices.ContainsFunc(dirs, func(dir string) bool {
+				_, err := exec.LookPath(filepath.Join(dir, name))
+				return err == nil
+			}) {
 				available = append(available, harness)
 				break
 			}
