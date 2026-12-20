@@ -368,6 +368,9 @@ exit 2
             encoding="utf-8",
         )
         script.chmod(0o755)
+        engentic = bin_dir / "engentic"
+        engentic.write_text("#!/bin/sh\necho \"engentic 0.6.0\"\n", encoding="utf-8")
+        engentic.chmod(0o755)
         return {"PATH": f"{bin_dir}:{os.environ.get('PATH', '')}"}
 
     def test_cumulative_arms_isolation_and_identical_authorizations(self) -> None:
