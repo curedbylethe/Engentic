@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
 	"testing/fstest"
@@ -1139,6 +1140,25 @@ func TestSkillRenameUpgradeAndCrossHarnessParity(t *testing.T) {
 		}
 	}
 
+	upgradePlan, err := PlanInstall(PlanOptions{Home: home, Assets: &v2})
+	if err != nil {
+		t.Fatalf("v2 plan failed: %v", err)
+	}
+	canonicals := []string{"engentic-engineer", "engentic-patch", "engentic-review", "engentic-debug", "engentic-release"}
+	aliases := []string{"engineer", "quick-task", "review-plan"}
+	sharedSkillsDir := filepath.Join(home, ".agents", "skills")
+	seenShared := map[string]bool{}
+	for _, link := range skillLinkPaths(upgradePlan.CreateSymlinks) {
+		if filepath.Dir(link) == sharedSkillsDir {
+			if seenShared[link] {
+				t.Fatalf("duplicate Codex/Pi shared skill link planned: %s", link)
+			}
+			seenShared[link] = true
+		}
+	}
+	if len(seenShared) != len(canonicals) {
+		t.Fatalf("want %d deduped canonical shared links in %s, got %d (%v)", len(canonicals), sharedSkillsDir, len(seenShared), seenShared)
+	}
 	upgrade, err := ApplyInstall(ApplyOptions{
 		PlanOptions: PlanOptions{Home: home, Assets: &v2},
 		BackupRoot:  backups,
@@ -1152,13 +1172,13 @@ func TestSkillRenameUpgradeAndCrossHarnessParity(t *testing.T) {
 
 	roots := []string{".claude/skills", ".agents/skills", ".config/opencode/skills", ".gemini/config/skills", ".copilot/skills", ".cursor/skills"}
 	for _, root := range roots {
-		for _, skill := range []string{"engentic-engineer", "engentic-patch", "engentic-review", "engentic-debug", "engentic-release"} {
+		for _, skill := range canonicals {
 			link := filepath.Join(home, filepath.FromSlash(root), skill)
 			if !isSymlink(link) || !isRegularFileFollow(filepath.Join(link, "SKILL.md")) {
 				t.Errorf("canonical skill missing or broken at %s", link)
 			}
 		}
-		for _, alias := range []string{"engineer", "quick-task", "review-plan"} {
+		for _, alias := range aliases {
 			link := filepath.Join(home, filepath.FromSlash(root), alias)
 			yamlPath := filepath.Join(link, "agents", "openai.yaml")
 			data, readErr := os.ReadFile(yamlPath)
@@ -1177,8 +1197,19 @@ func TestSkillRenameUpgradeAndCrossHarnessParity(t *testing.T) {
 		t.Fatalf("rollback failed: %v", err)
 	}
 	for _, root := range roots {
-		if pathExistsNoFollow(filepath.Join(home, filepath.FromSlash(root), "engentic-engineer")) {
-			t.Errorf("rollback left canonical skill under %s", root)
+		for _, skill := range canonicals {
+			if pathExistsNoFollow(filepath.Join(home, filepath.FromSlash(root), skill)) {
+				t.Errorf("rollback left canonical skill %s/%s", root, skill)
+			}
+		}
+		for _, alias := range aliases {
+			legacyDir := filepath.Join(home, filepath.FromSlash(root), alias)
+			if _, err := os.Stat(filepath.Join(legacyDir, "SKILL.md")); err != nil {
+				t.Errorf("rollback did not restore legacy skill %s: %v", legacyDir, err)
+			}
+			if pathExistsNoFollow(filepath.Join(legacyDir, "agents", "openai.yaml")) {
+				t.Errorf("rollback left v2 agents/openai.yaml under %s", legacyDir)
+			}
 		}
 		legacy := filepath.Join(home, filepath.FromSlash(root), "engineer", "SKILL.md")
 		data, err := os.ReadFile(legacy)
@@ -1197,7 +1228,7 @@ func TestSkillRenameUpgradeAndCrossHarnessParity(t *testing.T) {
 		t.Fatalf("uninstall failed: %v", err)
 	}
 	for _, root := range roots {
-		for _, name := range []string{"engentic-engineer", "engineer", "engentic-debug", "engentic-release"} {
+		for _, name := range append(slices.Clone(canonicals), aliases...) {
 			if pathExistsNoFollow(filepath.Join(home, filepath.FromSlash(root), name)) {
 				t.Errorf("uninstall left %s/%s", root, name)
 			}

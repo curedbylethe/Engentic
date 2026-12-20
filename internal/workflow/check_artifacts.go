@@ -20,50 +20,112 @@ var (
 	artifactHeadSHA    = regexp.MustCompile(`^[0-9a-f]{7,40}$`)
 )
 
+func stripYAMLInlineComment(val string) string {
+	var quote byte
+	for i := 0; i < len(val); i++ {
+		c := val[i]
+		if quote != 0 {
+			if c == quote && (i == 0 || val[i-1] != '\\') {
+				quote = 0
+			}
+			continue
+		}
+		if c == '"' || c == '\'' {
+			quote = c
+			continue
+		}
+		if c == '#' && (i == 0 || val[i-1] == ' ' || val[i-1] == '\t') {
+			return strings.TrimSpace(val[:i])
+		}
+	}
+	return strings.TrimSpace(val)
+}
+
 func parseSkillDeprecation(frontmatter string) (deprecated bool, canonical string) {
-	inMetadata := false
-	metadataIndent := 0
+	var (
+		hasMetaDep, metaDep     bool
+		hasMetaCan, topDep      bool
+		hasTopDep               bool
+		metaCan, topCan         string
+		inMetadata              bool
+		metadataIndent          int
+		metadataChildIndent     = -1
+	)
+	assign := func(isMeta bool, key, rawVal string) {
+		val := strings.Trim(stripYAMLInlineComment(rawVal), `"'`)
+		switch key {
+		case "deprecated":
+			if isMeta {
+				hasMetaDep = true
+				metaDep = strings.EqualFold(val, "true")
+			} else {
+				hasTopDep = true
+				topDep = strings.EqualFold(val, "true")
+			}
+		case "canonical":
+			if isMeta {
+				hasMetaCan = true
+				metaCan = val
+			} else {
+				topCan = val
+			}
+		}
+	}
 	for line := range strings.SplitSeq(frontmatter, "\n") {
 		trimmed := strings.TrimSpace(line)
 		if trimmed == "" || strings.HasPrefix(trimmed, "#") {
 			continue
 		}
 		indent := len(line) - len(strings.TrimLeft(line, " \t"))
-		if indent == 0 {
-			inMetadata = false
-			metadataIndent = 0
-		}
 		if inMetadata && indent <= metadataIndent {
 			inMetadata = false
 			metadataIndent = 0
+			metadataChildIndent = -1
 		}
 		if indent == 0 && strings.HasPrefix(trimmed, "metadata:") {
-			rest := strings.TrimSpace(strings.TrimPrefix(trimmed, "metadata:"))
-			if rest == "" || strings.HasPrefix(rest, "#") {
+			rest := stripYAMLInlineComment(strings.TrimPrefix(trimmed, "metadata:"))
+			if rest == "" {
 				inMetadata = true
 				metadataIndent = indent
+				metadataChildIndent = -1
+			} else if strings.HasPrefix(rest, "{") && strings.HasSuffix(rest, "}") {
+				inner := strings.TrimSpace(rest[1 : len(rest)-1])
+				for entry := range strings.SplitSeq(inner, ",") {
+					k, v, ok := strings.Cut(entry, ":")
+					if !ok {
+						continue
+					}
+					assign(true, strings.Trim(strings.TrimSpace(k), `"'`), v)
+				}
 			}
 			continue
 		}
-		if indent != 0 && !inMetadata {
+		if inMetadata {
+			if metadataChildIndent < 0 {
+				metadataChildIndent = indent
+			} else if indent > metadataChildIndent {
+				continue
+			}
+		} else if indent != 0 {
 			continue
 		}
 		key, val, ok := strings.Cut(trimmed, ":")
 		if !ok {
 			continue
 		}
-		key = strings.TrimSpace(key)
-		val = strings.TrimSpace(val)
-		if hash := strings.Index(val, " #"); hash >= 0 {
-			val = strings.TrimSpace(val[:hash])
-		}
-		val = strings.Trim(val, `"'`)
-		switch key {
-		case "deprecated":
-			deprecated = strings.EqualFold(val, "true")
-		case "canonical":
-			canonical = val
-		}
+		assign(inMetadata, strings.TrimSpace(key), val)
+	}
+	switch {
+	case hasMetaDep:
+		deprecated = metaDep
+	case hasTopDep:
+		deprecated = topDep
+	}
+	switch {
+	case hasMetaCan:
+		canonical = metaCan
+	default:
+		canonical = topCan
 	}
 	return deprecated, canonical
 }
