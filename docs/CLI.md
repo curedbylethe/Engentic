@@ -348,7 +348,7 @@ Manually review the digest before approval. Approval binds to the SHA-256 of the
 
 ## Independent review dispatch (`review dispatch`)
 
-`engentic review dispatch` dispatches read-only `/review-plan` passes to an
+`engentic review dispatch` dispatches read-only `/engentic-review` passes to an
 independent model pane in `cmux`.
 
 Flags: `--repo PATH` (default `.`), `--head-sha REF` (required unless cleaning

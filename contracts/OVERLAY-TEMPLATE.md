@@ -16,7 +16,7 @@ Copy to `.agents/workflow.md` at the root of a repository and delete unused sect
 
 ## Escalate
 
-- `<extra conditions that disqualify quick-task>`
+- `<extra conditions that disqualify engentic-patch>`
 
 ## Review rules
 

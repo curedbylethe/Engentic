@@ -34,6 +34,6 @@ Resolve Aporia artifacts read-only in this order:
 
 ## 5. Governed Feedback Path
 
-Recurring UI design corrections flow through `skills/design-taste/SKILL.md`:
+Recurring UI design corrections flow through `skills/engentic-curate/SKILL.md`:
 - **Project-specific exceptions** live locally in the target repo's `.agents/workflow.md` (`Design` section) or `DESIGN-EXCEPTIONS.md`.
 - **Reusable Aporia principle candidates** are written to a staged proposal (`schemas/aporia-proposal.schema.json`, `approved: false`) and never applied to Aporia without explicit human approval and a separate PR against `curedbylethe/Aporia`.

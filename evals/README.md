@@ -172,7 +172,7 @@ pool run records across versions.
 
 ## Onboarding Evaluation
 
-This section defines an additive metric set for comparing the v0.2.0 CLI and project-init onboarding experience against the current baseline. It supplies vocabulary and a run-record contract only; it does not change `evals/runner.py`, fixtures, or the existing baseline, and it asserts no measured values.
+This section defines an additive metric set for comparing the v0.2.0 CLI and `engentic-init` onboarding experience against the current baseline. It supplies vocabulary and a run-record contract only; it does not change `evals/runner.py`, fixtures, or the existing baseline, and it asserts no measured values.
 
 ### Metrics
 

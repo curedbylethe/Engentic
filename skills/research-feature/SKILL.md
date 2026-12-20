@@ -1,26 +1,14 @@
 ---
 name: research-feature
-description: >
-  Read-only research into how software implements a feature and whether its
-  approach fits a target. Use /research-feature or ask the agent to use the
-  research-feature skill: "research how X implements Y", "reverse engineer this
-  feature", or "should we adopt Z's approach?"
-allowed-tools:
-  - Read
-  - Grep
-  - Glob
-  - Bash
-  - WebFetch
+description: Deprecated alias for engentic-research. Invoke engentic-research directly for new work.
+disable-model-invocation: true
+metadata:
+  deprecated: "true"
+  canonical: engentic-research
 ---
 
-# Research a Feature
+# Deprecated Alias: `research-feature`
 
-Follow `engentic/contracts/SOURCE-RESEARCH.md` as the authoritative methodology. Start with its reuse scan and save a report by default for recommendation or issue-candidate findings.
+> Deprecated: use `engentic-research` instead. This compatibility alias will be removed in a future release.
 
-Keep repository files and global configuration read-only; create no branches, commits, pushes, issues, or pull requests. Run behavioral experiments only with explicit user authorization and in isolated scratch space. These instructions are a prompt-level guardrail.
-
-Propose actionable issue candidates for `/file-issue`, passing the report slug and verified target when filing. Route implementation through `/plan-from-issue` or `/quick-task` according to scope, and carry research-derived requirements into the plan.
-
-## Optional integrations
-
-Use what is available without installing it: CodeGraph for navigation, Context Mode for large evidence, Project Memory for reusable findings, Ponytail for scope, and opt-in Aporia visuals. Fall back to standard search, excerpts, Markdown, and the contract's judgment. Run independent streams concurrently when subagents are available; otherwise sequentially.
+Load and execute `engentic-research` (`skills/engentic-research/SKILL.md` or native skill invocation) with the user's original arguments and context. Preserve all prerequisites, invariants, outputs, and completion criteria of `engentic-research`. Note the replacement name `engentic-research` once in your final report. Do not duplicate or diverge from `engentic-research`.
