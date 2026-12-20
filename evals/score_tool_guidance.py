@@ -169,6 +169,61 @@ def score_task(
     }
 
 
+def _strip_heredoc_bodies(script: str) -> str:
+    """Remove heredoc bodies so literal text is not scanned as commands."""
+    heredoc_re = re.compile(r"<<(-?)[ \t]*(?:'([^']+)'|\"([^\"]+)\"|\\?([A-Za-z_][A-Za-z0-9_]*))")
+    out: list[str] = []
+    pending: list[tuple[str, bool]] = []
+    for line in script.splitlines(keepends=True):
+        if pending:
+            delimiter, strip_tabs = pending[0]
+            candidate = line.rstrip("\r\n")
+            if strip_tabs:
+                candidate = candidate.lstrip("\t")
+            if candidate == delimiter:
+                pending.pop(0)
+            continue
+        out.append(line)
+        quote: str | None = None
+        escaped = False
+        at_word_start = True
+        idx = 0
+        while idx < len(line):
+            ch = line[idx]
+            if quote is None:
+                if escaped:
+                    escaped = False
+                    at_word_start = False
+                elif ch == "\\":
+                    escaped = True
+                elif ch == "#" and at_word_start:
+                    break
+                elif ch in ("'", '"'):
+                    quote = ch
+                    at_word_start = False
+                elif ch == "<" and idx + 1 < len(line) and line[idx + 1] == "<":
+                    match = heredoc_re.match(line, idx)
+                    if match:
+                        delimiter = match.group(2) or match.group(3) or match.group(4)
+                        if delimiter:
+                            pending.append((delimiter, bool(match.group(1))))
+                        idx = match.end()
+                        at_word_start = False
+                        continue
+                    at_word_start = False
+                else:
+                    at_word_start = ch in " \t\r\n;&|()"
+            else:
+                if quote == '"' and escaped:
+                    escaped = False
+                elif quote == '"' and ch == "\\":
+                    escaped = True
+                elif ch == quote:
+                    quote = None
+            idx += 1
+    return "".join(out)
+
+
 def _strip_shell_comments(script: str) -> str:
     """Remove unquoted POSIX shell `#` comments up to (not including) newline."""
     out: list[str] = []
@@ -183,6 +238,9 @@ def _strip_shell_comments(script: str) -> str:
                 out.append(ch)
                 escaped = False
                 at_word_start = False
+            elif ch == "\\" and idx + 1 < len(script) and script[idx + 1] == "\n":
+                idx += 2
+                continue
             elif ch == "\\":
                 out.append(ch)
                 escaped = True
@@ -213,7 +271,7 @@ def _strip_shell_comments(script: str) -> str:
 
 
 def _tokenize_shell(script: str) -> list[str]:
-    cleaned = _strip_shell_comments(script)
+    cleaned = _strip_shell_comments(_strip_heredoc_bodies(script))
     try:
         lexer = shlex.shlex(cleaned, posix=True, punctuation_chars=";&|\n")
         lexer.whitespace = lexer.whitespace.replace("\n", "")
@@ -226,7 +284,12 @@ def _tokenize_shell(script: str) -> list[str]:
 
 def _unwrap_shell_argv(argv: list[str]) -> str | None:
     if len(argv) >= 3 and pathlib.PurePosixPath(argv[0]).name.lower() in {"sh", "bash", "zsh"}:
-        if argv[1] in {"-c", "-lc"} and not any(tok and set(tok) <= SHELL_SEP_CHARS for tok in argv[3:]):
+        if (
+            argv[1].startswith("-")
+            and not argv[1].startswith("--")
+            and "c" in argv[1][1:]
+            and not any(tok and set(tok) <= SHELL_SEP_CHARS for tok in argv[3:])
+        ):
             return argv[2]
         if (
             len(argv) >= 4
@@ -239,16 +302,21 @@ def _unwrap_shell_argv(argv: list[str]) -> str | None:
 
 
 def _unwrap_shell_script(cmd: str | list[Any]) -> str:
-    """Unwrap standalone `sh`/`bash`/`zsh -c`/`-lc` wrappers without truncating chained commands."""
-    if isinstance(cmd, list):
-        argv = [str(part) for part in cmd]
-        fallback = " ".join(argv)
-    else:
-        raw = str(cmd or "")
-        fallback = raw
-        argv = _tokenize_shell(raw)
-    inner = _unwrap_shell_argv(argv)
-    return inner if inner is not None else fallback
+    """Unwrap standalone shell `-c` wrappers without truncating chained commands."""
+    current: str | list[Any] = cmd
+    for _ in range(4):
+        if isinstance(current, list):
+            argv = [str(part) for part in current]
+            fallback = " ".join(argv)
+        else:
+            raw = str(current or "")
+            fallback = raw
+            argv = _tokenize_shell(raw)
+        inner = _unwrap_shell_argv(argv)
+        if inner is None:
+            return fallback
+        current = inner
+    return current if isinstance(current, str) else " ".join(str(part) for part in current)
 
 
 def _extract_shell_tokens(cmd: str | list[Any], depth: int = 0) -> set[str]:
@@ -287,6 +355,24 @@ def _extract_shell_tokens(cmd: str | list[Any], depth: int = 0) -> set[str]:
                 if part == "--":
                     in_env = False
                     idx += 1
+                    continue
+                if part == "-S" or part.startswith("--split-string="):
+                    if part.startswith("--split-string="):
+                        payload_str = part.split("=", 1)[1]
+                        rest = seg[idx + 1 :]
+                    elif idx + 1 < len(seg):
+                        payload_str = seg[idx + 1]
+                        rest = seg[idx + 2 :]
+                    else:
+                        payload_str = ""
+                        rest = []
+                    try:
+                        payload = shlex.split(payload_str)
+                    except ValueError:
+                        payload = payload_str.split()
+                    seg = payload + rest
+                    idx = 0
+                    in_env = False
                     continue
                 if part in ENV_FLAG_WITH_ARG:
                     idx += 2

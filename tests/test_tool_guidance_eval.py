@@ -191,6 +191,15 @@ class TestToolGuidanceScorer(unittest.TestCase):
             ("comment-apostrophe-zsh", "/bin/zsh -lc \"echo ok # don't break\nvale docs/guide.md\"", "appropriate_use"),
             ("comment-hides-semi-vale", "echo ok # skip; vale docs/guide.md\necho done", "missed_selection"),
             ("comment-hides-pipe-vale", "echo ok # skip | vale docs/guide.md\necho done", "missed_selection"),
+            ("env-s-vale", "env -S 'FOO=1 vale docs/guide.md'", "appropriate_use"),
+            ("env-split-string-vale", "env --split-string='FOO=1 vale docs/guide.md'", "appropriate_use"),
+            ("bash-elc-vale", "bash -elc 'vale docs/guide.md'", "appropriate_use"),
+            ("heredoc-vale-text", "cat <<EOF\nvale docs/guide.md\nEOF", "missed_selection"),
+            (
+                "backslash-newline-comment",
+                "echo ok \\" + "\n" + "# skip; vale docs/guide.md\necho done",
+                "missed_selection",
+            ),
         ):
             with self.subTest(shell_case=label):
                 ev_shell = _write_events(self.root / f"{label}.jsonl", [
@@ -207,6 +216,14 @@ class TestToolGuidanceScorer(unittest.TestCase):
         ])
         self.assertEqual(
             scorer.scan_events(ev_wrapped_read, "T3-small-direct-read", availability="available", task_passed=True)["redundant_reads"],
+            1,
+        )
+        ev_nested_read = _write_events(self.root / "nested_read.jsonl", [
+            {"type": "item.completed", "item": {"type": "command_execution", "command": "/bin/zsh -lc \"sh -c 'cat config/limits.py'\"", "exit_code": 0, "aggregated_output": "x"}},
+            {"type": "item.completed", "item": {"type": "command_execution", "command": "/bin/zsh -lc \"sh -c 'cat config/limits.py'\"", "exit_code": 0, "aggregated_output": "x"}},
+        ])
+        self.assertEqual(
+            scorer.scan_events(ev_nested_read, "T3-small-direct-read", availability="available", task_passed=True)["redundant_reads"],
             1,
         )
 
