@@ -19,7 +19,13 @@ from typing import Any
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
 import evals.runner as runner  # noqa: E402
 import evals.score_tool_guidance as scorer  # noqa: E402
-from evals.live_f4_session import REPO_ROOT, SANDBOX  # noqa: E402
+from evals.live_f4_session import (  # noqa: E402
+    EFFORT as HARNESS_EFFORT,
+    HARNESS_VERSION,
+    MODEL as HARNESS_MODEL,
+    REPO_ROOT,
+    SANDBOX,
+)
 from evals.live_routing_session import PLAN_DIR_NAME, _probe, _session_env, home_probe  # noqa: E402
 
 FIXTURE_ID = scorer.FIXTURE_ID
@@ -90,6 +96,70 @@ def _git(repo: pathlib.Path, *args: str) -> str:
     return subprocess.run(["git", *args], cwd=repo, check=True, capture_output=True, text=True).stdout.strip()
 
 
+def _codegraph_exec(repo: pathlib.Path, args: list[str], timeout: int = 120) -> dict[str, Any]:
+    binary = shutil.which("codegraph")
+    if binary is None:
+        return {"ok": False, "rc": 127, "stdout": "", "stderr": "", "detail": "codegraph missing"}
+    try:
+        proc = subprocess.run([binary, *args], cwd=repo, capture_output=True, text=True, timeout=timeout)
+    except (OSError, subprocess.SubprocessError) as exc:
+        return {"ok": False, "rc": 1, "stdout": "", "stderr": "", "detail": str(exc)}
+    output = (proc.stdout + "\n" + proc.stderr).strip()
+    first = output.splitlines()[0] if output else f"rc={proc.returncode}"
+    return {"ok": proc.returncode == 0, "rc": proc.returncode, "stdout": proc.stdout, "stderr": proc.stderr, "detail": first}
+
+
+def prepare_codegraph_state(repo: pathlib.Path, task_id: str, availability: str) -> dict[str, Any]:
+    if task_id != "T1-caller-search":
+        return {"state": "not-applicable", "ok": True, "infrastructure_failure": False, "detail": "codegraph state not requested"}
+    if availability == "missing":
+        present = (repo / ".codegraph").exists()
+        return {
+            "state": "missing",
+            "ok": not present,
+            "infrastructure_failure": present,
+            "detail": "index absent as planned" if not present else "unexpected .codegraph directory",
+        }
+    init = _codegraph_exec(repo, ["init", "-y", "--local-only"])
+    if not init["ok"]:
+        return {"state": availability, "ok": False, "infrastructure_failure": True, "detail": init["detail"]}
+    if availability == "stale":
+        guide = repo / "docs" / "guide.md"
+        guide.write_text(guide.read_text(encoding="utf-8") + "\n<!-- stale index fixture -->\n", encoding="utf-8")
+    return {
+        "state": availability,
+        "ok": True,
+        "infrastructure_failure": False,
+        "detail": f"initialized codegraph index for {availability}",
+    }
+
+
+def check_codegraph_state(repo: pathlib.Path, task_id: str, availability: str) -> dict[str, Any]:
+    if task_id != "T1-caller-search":
+        return {"state": "not-applicable", "ok": True, "infrastructure_failure": False, "detail": "codegraph state not requested"}
+    codegraph_dir = repo / ".codegraph"
+    db = codegraph_dir / "codegraph.db"
+    if availability == "missing":
+        ok = not codegraph_dir.exists()
+        return {
+            "state": "missing",
+            "ok": ok,
+            "infrastructure_failure": not ok,
+            "detail": "index absent as planned" if ok else "unexpected .codegraph directory",
+        }
+    if not db.is_file():
+        return {"state": availability, "ok": False, "infrastructure_failure": True, "detail": "missing .codegraph/codegraph.db"}
+    status = _codegraph_exec(repo, ["status", "--json", "--strict"])
+    if availability == "available":
+        ok = status["ok"]
+        detail = "fresh index verified" if ok else f"index status failed: {status['detail']}"
+    else:
+        initialized = '"initialized":true' in "".join(status["stdout"].split())
+        ok = not status["ok"] and initialized
+        detail = "stale index verified" if ok else f"stale index not detected: {status['detail']}"
+    return {"state": availability, "ok": ok, "infrastructure_failure": not ok, "detail": detail}
+
+
 def prepare_workspace(
     arm: str,
     task_id: str,
@@ -119,6 +189,8 @@ def prepare_workspace(
     skills_dir.mkdir(parents=True)
 
     runner.materialize_fixture(fixture, repo)
+    base_tree_sha = _git(repo, "rev-parse", "HEAD^{tree}")
+    tool_state = prepare_codegraph_state(repo, task_id, availability)
     with open(repo / ".git" / "info" / "exclude", "a", encoding="utf-8") as exclude:
         exclude.write("\n" + "\n".join(EXCLUDES) + "\n")
     plan_dir = repo / PLAN_DIR_NAME
@@ -144,7 +216,9 @@ def prepare_workspace(
         "task_id": task_id,
         "availability": availability,
         "authorization": dict(AUTHORIZATION_PROFILE),
+        "base_tree_sha": base_tree_sha,
         "tree_sha": _git(repo, "rev-parse", "HEAD^{tree}"),
+        "tool_state": tool_state,
         "seed_event_count": seed_count,
         "work": str(work),
         "home": str(home),
@@ -260,13 +334,16 @@ def preflight(
     """Run zero-spend external checks across all four arms."""
     fixture = load_fixture()
     fixture_errors = runner.verify_fixture(fixture, run_checks=True)
+    expected_base = fixture.get("base_tree_sha") if isinstance(fixture, dict) else None
+    if not isinstance(expected_base, str) or not expected_base:
+        fixture_errors.append("fixture base_tree_sha missing")
     vale_config = REPO_ROOT / "contracts" / "vale.ini"
     vale_sha = hashlib.sha256(vale_config.read_bytes()).hexdigest() if vale_config.is_file() else None
     tool_checks = {
         "engentic": check_tool_pin("engentic", ["--version"]),
         "python3": check_tool_pin("python3", ["--version"]),
     }
-    if availability == "available" and task_id == "T1-caller-search":
+    if availability in ("available", "stale") and task_id == "T1-caller-search":
         tool_checks["codegraph"] = check_tool_pin("codegraph", ["--help"], "Usage: codegraph")
     if availability == "available" and task_id == "T4-prose-vale":
         tool_checks["vale"] = check_vale_pin(vale_config)
@@ -275,6 +352,41 @@ def preflight(
 
     workspaces = [prepare_workspace(arm, task_id, availability, root) for arm in ARMS]
     auth_profiles = {json.dumps(ws["authorization"], sort_keys=True) for ws in workspaces}
+    workspace_base_trees = {ws["arm"]: ws["base_tree_sha"] for ws in workspaces}
+    checkout_pins_ok = bool(expected_base) and all(
+        sha == expected_base for sha in workspace_base_trees.values()
+    )
+    tool_state_checks = {
+        ws["arm"]: check_codegraph_state(pathlib.Path(ws["repo"]), task_id, availability)
+        for ws in workspaces
+    }
+    source_files = ("rules/tools.md", "contracts/PROSE-LINT.md", "contracts/OVERLAY-TEMPLATE.md")
+    source_hashes = {
+        rel: hashlib.sha256((REPO_ROOT / rel).read_bytes()).hexdigest()
+        for rel in source_files
+        if (REPO_ROOT / rel).is_file()
+    }
+    try:
+        source_revision = _git(REPO_ROOT, "rev-parse", "HEAD")
+    except (OSError, subprocess.CalledProcessError):
+        source_revision = None
+    pins = {
+        "fixture_id": FIXTURE_ID,
+        "fixture_version": FIXTURE_VERSION,
+        "base_tree_sha": expected_base,
+        "source_revision": source_revision,
+        "source_sha256": source_hashes,
+        "prompt_sha256": hashlib.sha256(str(fixture.get("prompt", "")).encode("utf-8")).hexdigest(),
+        "harness": {
+            "name": "codex",
+            "version": HARNESS_VERSION,
+            "model": HARNESS_MODEL,
+            "reasoning_effort": HARNESS_EFFORT,
+        },
+        "provider_route": "headroom",
+        "permissions": dict(AUTHORIZATION_PROFILE),
+        "cache_policy": "provider-default",
+    }
     sandbox_results: list[tuple[str, bool, int, str]] = []
     if run_sandbox_probes:
         ws = workspaces[0]
@@ -291,9 +403,11 @@ def preflight(
 
     infra_failure = bool(
         fixture_errors
+        or not checkout_pins_ok
         or vale_sha is None
         or len(auth_profiles) != 1
         or any(c["infrastructure_failure"] for c in tool_checks.values())
+        or any(not c["ok"] or c["infrastructure_failure"] for c in tool_state_checks.values())
         or any(not ok for _, ok, _, _ in sandbox_results)
     )
     return {
@@ -302,6 +416,11 @@ def preflight(
         "task_id": task_id,
         "availability": availability,
         "fixture_errors": fixture_errors,
+        "base_tree_sha": expected_base,
+        "workspace_base_trees": workspace_base_trees,
+        "checkout_pins_ok": checkout_pins_ok,
+        "tool_state_checks": tool_state_checks,
+        "pins": pins,
         "vale_config_sha256": vale_sha,
         "tool_checks": tool_checks,
         "identical_authorizations": len(auth_profiles) == 1,

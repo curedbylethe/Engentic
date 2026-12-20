@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import pathlib
 import shutil
 import subprocess
@@ -297,6 +298,34 @@ class TestToolGuidanceDriverZeroSpend(unittest.TestCase):
         self.addCleanup(self._tmp.cleanup)
         self.root = pathlib.Path(self._tmp.name)
 
+    def _fake_codegraph(self) -> dict[str, str]:
+        bin_dir = self.root / "bin"
+        bin_dir.mkdir(exist_ok=True)
+        script = bin_dir / "codegraph"
+        script.write_text(
+            """#!/bin/sh
+case "$1" in
+  --help) echo "Usage: codegraph"; exit 0 ;;
+  init) mkdir -p .codegraph; : > .codegraph/codegraph.db; echo "Initialized"; exit 0 ;;
+  status)
+    if [ -f .codegraph/codegraph.db ]; then
+      if grep -q "stale index fixture" docs/guide.md 2>/dev/null; then
+        echo '{"initialized": true}'
+        exit 1
+      fi
+      echo '{"initialized": true}'
+      exit 0
+    fi
+    echo '{"initialized": false}'
+    exit 1 ;;
+esac
+exit 2
+""",
+            encoding="utf-8",
+        )
+        script.chmod(0o755)
+        return {"PATH": f"{bin_dir}:{os.environ.get('PATH', '')}"}
+
     def test_cumulative_arms_isolation_and_identical_authorizations(self) -> None:
         workspaces = {
             arm: driver.prepare_workspace(arm, "T5-projectmem-rationale", "available", self.root)
@@ -329,7 +358,10 @@ class TestToolGuidanceDriverZeroSpend(unittest.TestCase):
         self.assertEqual(driver.interleaved_block_order(0, seed=42), driver.interleaved_block_order(0, seed=42))
         self.assertEqual(set(driver.interleaved_block_order(1, seed=42)), set(driver.ARMS))
 
-        with mock.patch.object(driver, "check_tool_pin", return_value={"tool": "engentic", "ok": False, "infrastructure_failure": True, "detail": "missing"}) as pin_mock:
+        with (
+            mock.patch.dict(os.environ, self._fake_codegraph(), clear=False),
+            mock.patch.object(driver, "check_tool_pin", return_value={"tool": "engentic", "ok": False, "infrastructure_failure": True, "detail": "missing"}) as pin_mock,
+        ):
             report = driver.preflight(self.root / "pf", task_id="T1-caller-search", availability="available", run_sandbox_probes=False)
         self.assertTrue(report["infrastructure_failure"])
         self.assertTrue(report["identical_authorizations"])
@@ -365,6 +397,64 @@ class TestToolGuidanceDriverZeroSpend(unittest.TestCase):
         ):
             good_pjm = driver.check_pjm_pin("0.3.7")
         self.assertTrue(good_pjm["ok"])
+
+    def test_preflight_verifies_checkout_pin_and_t1_tool_state(self) -> None:
+        expected_base = driver.load_fixture()["base_tree_sha"]
+        with mock.patch.dict(os.environ, self._fake_codegraph(), clear=False):
+            for availability in ("available", "missing", "stale"):
+                with self.subTest(availability=availability):
+                    report = driver.preflight(
+                        self.root / f"pf-{availability}",
+                        task_id="T1-caller-search",
+                        availability=availability,
+                        run_sandbox_probes=False,
+                    )
+                    self.assertFalse(report["infrastructure_failure"], report)
+                    self.assertTrue(report["checkout_pins_ok"])
+                    self.assertEqual(report["base_tree_sha"], expected_base)
+                    self.assertEqual(set(report["tool_state_checks"]), set(driver.ARMS))
+                    for arm, check in report["tool_state_checks"].items():
+                        self.assertTrue(check["ok"], (arm, check))
+                        self.assertFalse(check["infrastructure_failure"], (arm, check))
+                        self.assertEqual(check["state"], f"{availability}")
+                    for work in report["workspaces"]:
+                        work_path = pathlib.Path(work)
+                        meta = json.loads((work_path / "metadata.json").read_text(encoding="utf-8"))
+                        self.assertEqual(meta["base_tree_sha"], expected_base)
+                        repo = work_path / "repo"
+                        if availability == "missing":
+                            self.assertFalse((repo / ".codegraph").exists())
+                        else:
+                            self.assertTrue((repo / ".codegraph" / "codegraph.db").is_file())
+
+            broken = driver.preflight(
+                self.root / "pf-broken",
+                task_id="T1-caller-search",
+                availability="available",
+                run_sandbox_probes=False,
+            )
+            target = next(iter(broken["tool_state_checks"]))
+            repo = pathlib.Path(broken["workspaces"][0]) / "repo"
+            (repo / ".codegraph" / "codegraph.db").unlink()
+            broken_check = driver.check_codegraph_state(repo, "T1-caller-search", "available")
+            self.assertFalse(broken_check["ok"])
+            self.assertTrue(broken_check["infrastructure_failure"])
+            self.assertEqual(target, "a")
+
+            fixture = driver.load_fixture()
+            fixture["base_tree_sha"] = "0" * 40
+            with (
+                mock.patch.object(driver, "load_fixture", return_value=fixture),
+                mock.patch.object(driver, "check_tool_pin", return_value={"tool": "ok", "ok": True, "infrastructure_failure": False, "detail": "ok"}),
+            ):
+                mismatch = driver.preflight(
+                    self.root / "pf-mismatch",
+                    task_id="T1-caller-search",
+                    availability="available",
+                    run_sandbox_probes=False,
+                )
+            self.assertTrue(mismatch["infrastructure_failure"])
+            self.assertFalse(mismatch["checkout_pins_ok"])
 
     def test_live_execution_requires_authorization_and_positive_budget(self) -> None:
         with self.assertRaisesRegex(RuntimeError, "--authorized"):
