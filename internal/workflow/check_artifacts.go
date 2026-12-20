@@ -20,93 +20,154 @@ var (
 	artifactHeadSHA    = regexp.MustCompile(`^[0-9a-f]{7,40}$`)
 )
 
+type yamlScanner struct {
+	flow         bool
+	quote        byte
+	depth        int
+	atTokenStart bool
+	afterClosed  bool
+}
+
+func newYAMLScanner(inFlow bool) yamlScanner {
+	return yamlScanner{flow: inFlow, atTokenStart: true}
+}
+
+func isYAMLColonSep(s string, i int, afterClosed, inFlow bool) bool {
+	if afterClosed || i+1 == len(s) {
+		return true
+	}
+	next := s[i+1]
+	if next == ' ' || next == '\t' {
+		return true
+	}
+	return inFlow && (next == ',' || next == '}' || next == ']')
+}
+
+func (sc *yamlScanner) step(s string, i int) int {
+	c := s[i]
+	if sc.quote == '"' {
+		if c == '\\' && i+1 < len(s) {
+			return i + 1
+		}
+		if c == '"' {
+			sc.quote = 0
+			sc.afterClosed = true
+		}
+		return i
+	}
+	if sc.quote == '\'' {
+		if c == '\'' {
+			if i+1 < len(s) && s[i+1] == '\'' {
+				return i + 1
+			}
+			sc.quote = 0
+			sc.afterClosed = true
+		}
+		return i
+	}
+	if c == ' ' || c == '\t' {
+		return i
+	}
+	if (c == '"' || c == '\'') && sc.atTokenStart {
+		sc.quote = c
+		sc.atTokenStart = false
+		sc.afterClosed = false
+		return i
+	}
+	inFlow := sc.flow || sc.depth > 0
+	switch c {
+	case '{', '[':
+		if inFlow || sc.atTokenStart {
+			sc.depth++
+			sc.atTokenStart = true
+			sc.afterClosed = false
+			return i
+		}
+	case '}', ']':
+		if sc.depth > 0 {
+			sc.depth--
+			sc.atTokenStart = false
+			sc.afterClosed = true
+			return i
+		}
+	case ',':
+		if inFlow {
+			sc.atTokenStart = true
+			sc.afterClosed = false
+			return i
+		}
+	case ':':
+		if inFlow && isYAMLColonSep(s, i, sc.afterClosed, true) {
+			sc.atTokenStart = true
+			sc.afterClosed = false
+			return i
+		}
+	}
+	sc.atTokenStart = false
+	sc.afterClosed = false
+	return i
+}
+
 func stripYAMLInlineComment(val string) string {
-	var quote byte
+	sc := newYAMLScanner(false)
 	for i := 0; i < len(val); i++ {
-		c := val[i]
-		if quote == '"' {
-			if c == '\\' && i+1 < len(val) {
-				i++
-				continue
-			}
-			if c == '"' {
-				quote = 0
-			}
-			continue
-		}
-		if quote == '\'' {
-			if c == '\'' {
-				if i+1 < len(val) && val[i+1] == '\'' {
-					i++
-					continue
-				}
-				quote = 0
-			}
-			continue
-		}
-		if c == '"' || c == '\'' {
-			quote = c
-			continue
-		}
-		if c == '#' && (i == 0 || val[i-1] == ' ' || val[i-1] == '\t') {
+		if sc.quote == 0 && val[i] == '#' && (i == 0 || val[i-1] == ' ' || val[i-1] == '\t') {
 			return strings.TrimSpace(val[:i])
 		}
+		i = sc.step(val, i)
 	}
 	return strings.TrimSpace(val)
 }
 
 func unquoteYAMLScalar(raw string) string {
 	val := stripYAMLInlineComment(raw)
-	if len(val) >= 2 && ((val[0] == '"' && val[len(val)-1] == '"') || (val[0] == '\'' && val[len(val)-1] == '\'')) {
-		return val[1 : len(val)-1]
+	if len(val) < 2 {
+		return val
+	}
+	if val[0] == '\'' && val[len(val)-1] == '\'' {
+		return strings.ReplaceAll(val[1:len(val)-1], "''", "'")
+	}
+	if val[0] == '"' && val[len(val)-1] == '"' {
+		inner := val[1 : len(val)-1]
+		var b strings.Builder
+		b.Grow(len(inner))
+		for i := 0; i < len(inner); i++ {
+			if inner[i] == '\\' && i+1 < len(inner) {
+				i++
+				switch inner[i] {
+				case '\\', '"', '/':
+					b.WriteByte(inner[i])
+				case 'n':
+					b.WriteByte('\n')
+				case 'r':
+					b.WriteByte('\r')
+				case 't':
+					b.WriteByte('\t')
+				default:
+					b.WriteByte('\\')
+					b.WriteByte(inner[i])
+				}
+				continue
+			}
+			b.WriteByte(inner[i])
+		}
+		return b.String()
 	}
 	return val
 }
 
 func splitYAMLFlowEntries(inner string) []string {
 	var entries []string
-	var quote byte
-	depth := 0
+	sc := newYAMLScanner(true)
 	start := 0
 	for i := 0; i < len(inner); i++ {
-		c := inner[i]
-		if quote == '"' {
-			if c == '\\' && i+1 < len(inner) {
-				i++
-				continue
+		if sc.quote == 0 && sc.depth == 0 && inner[i] == ',' {
+			if part := strings.TrimSpace(inner[start:i]); part != "" {
+				entries = append(entries, part)
 			}
-			if c == '"' {
-				quote = 0
-			}
-			continue
+			start = i + 1
 		}
-		if quote == '\'' {
-			if c == '\'' {
-				if i+1 < len(inner) && inner[i+1] == '\'' {
-					i++
-					continue
-				}
-				quote = 0
-			}
-			continue
-		}
-		switch c {
-		case '"', '\'':
-			quote = c
-		case '{', '[':
-			depth++
-		case '}', ']':
-			if depth > 0 {
-				depth--
-			}
-		case ',':
-			if depth == 0 {
-				if part := strings.TrimSpace(inner[start:i]); part != "" {
-					entries = append(entries, part)
-				}
-				start = i + 1
-			}
-		}
+		i = sc.step(inner, i)
 	}
 	if part := strings.TrimSpace(inner[start:]); part != "" {
 		entries = append(entries, part)
@@ -114,45 +175,13 @@ func splitYAMLFlowEntries(inner string) []string {
 	return entries
 }
 
-func splitYAMLKeyValue(entry string) (key, val string, ok bool) {
-	var quote byte
-	depth := 0
+func splitYAMLKeyValue(entry string, inFlow bool) (key, val string, ok bool) {
+	sc := newYAMLScanner(inFlow)
 	for i := 0; i < len(entry); i++ {
-		c := entry[i]
-		if quote == '"' {
-			if c == '\\' && i+1 < len(entry) {
-				i++
-				continue
-			}
-			if c == '"' {
-				quote = 0
-			}
-			continue
+		if sc.quote == 0 && sc.depth == 0 && entry[i] == ':' && isYAMLColonSep(entry, i, sc.afterClosed, inFlow) {
+			return unquoteYAMLScalar(entry[:i]), entry[i+1:], true
 		}
-		if quote == '\'' {
-			if c == '\'' {
-				if i+1 < len(entry) && entry[i+1] == '\'' {
-					i++
-					continue
-				}
-				quote = 0
-			}
-			continue
-		}
-		switch c {
-		case '"', '\'':
-			quote = c
-		case '{', '[':
-			depth++
-		case '}', ']':
-			if depth > 0 {
-				depth--
-			}
-		case ':':
-			if depth == 0 {
-				return unquoteYAMLScalar(entry[:i]), entry[i+1:], true
-			}
-		}
+		i = sc.step(entry, i)
 	}
 	return "", "", false
 }
@@ -225,7 +254,7 @@ func parseSkillDeprecation(frontmatter string) (deprecated bool, canonical strin
 		} else if indent != 0 {
 			continue
 		}
-		key, val, hasKV := splitYAMLKeyValue(trimmed)
+		key, val, hasKV := splitYAMLKeyValue(trimmed, false)
 		if !hasKV {
 			continue
 		}
@@ -238,7 +267,7 @@ func parseSkillDeprecation(frontmatter string) (deprecated bool, canonical strin
 			} else if strings.HasPrefix(rest, "{") && strings.HasSuffix(rest, "}") {
 				inner := strings.TrimSpace(rest[1 : len(rest)-1])
 				for _, entry := range splitYAMLFlowEntries(inner) {
-					k, v, entryOK := splitYAMLKeyValue(entry)
+					k, v, entryOK := splitYAMLKeyValue(entry, true)
 					if !entryOK {
 						continue
 					}
