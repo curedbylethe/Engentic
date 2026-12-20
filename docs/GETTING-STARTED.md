@@ -108,8 +108,10 @@ If Codex asks whether to trust the hook, approve it in Codex.
 Use the printed backup ID with `engentic rollback <id>` to undo that setup,
 including the hook changes. Setup lists eligible skill replacements before
 asking for confirmation.
-If optional tools fail their compatibility checks, setup offers to install
-Engentic skills and rules on their own.
+If some selected agents lack Tokless support, setup asks whether to install
+optional tools for the supported agents and Engentic skills and rules for all
+selected agents. If Tokless cannot run for any selected agent, setup offers
+to install Engentic skills and rules on their own.
 
 ## Install from a source checkout (contributors)
 
