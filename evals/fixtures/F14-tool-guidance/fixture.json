@@ -1,6 +1,7 @@
 {
   "id": "F14-tool-guidance",
   "version": "1.0.0",
+  "base_tree_sha": "665aba9365a8e9c29c4e3baa73338ca75f23a719",
   "title": "Contextual tool selection, fallback recovery, Vale prose policy, and local ProjectMem rationale",
   "capabilities": [
     "tool-selection",
