@@ -53,7 +53,7 @@ Status: current
 Issues: <issue references, possibly empty>
 ```
 
-Then use `Decision`, `Findings`, `Rejected or already tried`, `Reopen when`, and `Open questions`; Findings keeps evidence, target fit, and uncertainty. Save the successor before setting the old `Status: superseded by <slug>`. `file-issue` appends filed references to `Issues:`; `plan-from-issue` records matching slugs in the plan index. Without a target repository, use the conversation or a user-chosen path.
+Then use `Decision`, `Findings`, `Rejected or already tried`, `Reopen when`, and `Open questions`; Findings keeps evidence, target fit, and uncertainty. Save the successor before setting the old `Status: superseded by <slug>`. `engentic-issue` appends filed references to `Issues:`; `engentic-plan` records matching slugs in the plan index. Without a target repository, use the conversation or a user-chosen path.
 
 Cover question, provenance, license, mechanism, architecture, evidence-backed findings, target applicability, alternatives, recommendation, and open questions; shorten for small investigations. Follow the [Aporia rules](APORIA-BRIDGE.md) for optional HTML reports and visualizations.
 

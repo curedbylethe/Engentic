@@ -1,8 +1,9 @@
 # Workflow Contract
 
-This contract serves eight skills. It covers `engineer`, `file-issue`, `quick-task`,
-`plan-from-issue`, `implement-from-plan`, `review-plan`, `address-review`, and
-`research-feature`. The skills reference this contract directly.
+This contract serves the Engentic lifecycle skills: `engentic-engineer`,
+`engentic-issue`, `engentic-patch`, `engentic-plan`, `engentic-implement`,
+`engentic-review`, `engentic-remediate`, `engentic-research`, `engentic-debug`,
+and `engentic-release`. The skills reference this contract directly.
 `PLAN-FORMAT.md`, beside this file, defines the plan directory. Canonical
 contracts live in `engentic/contracts/` and may be
 symlinked into the active plan root for backward compatibility.
@@ -99,7 +100,7 @@ Previous `<host>/<owner>/<repo>/PR-<N>/` and flat `PR-<repo>-<N>/` layouts are d
 
 ### Review target resolution
 
-`review-plan` and `address-review` accept either a plan directory or a fast-lane scope note. Try the existing plan lookup first. With an issue, use `engentic validate resolve-plan --issue "<ref>"`; if the returned directory is absent, use `engentic validate resolve-plan --issue "<ref>" --lane fastlane` and require the returned note to exist. Without an issue, use `engentic validate resolve-plan --branch "<branch>"`; on `No plan directory matches branch`, use `engentic validate resolve-plan --branch "<branch>" --lane fastlane`. The fast-lane branch lookup matches the note's `Branch:` header. A PR number supplies a PR head branch, never an issue number.
+`engentic-review` and `engentic-remediate` accept either a plan directory or a fast-lane scope note when reviewing a planned or fast-lane target (Mode A). Standalone plan-free review of working-tree changes, pull requests, Git reference ranges, or targeted files uses `engentic-review` Mode B; missing targets remain a hard stop whenever an issue reference or orchestrated dispatch expects a plan or fast-lane note. Try the existing plan lookup first. With an issue, use `engentic validate resolve-plan --issue "<ref>"`; if the returned directory is absent, use `engentic validate resolve-plan --issue "<ref>" --lane fastlane` and require the returned note to exist. Without an issue, use `engentic validate resolve-plan --branch "<branch>"`; on `No plan directory matches branch`, use `engentic validate resolve-plan --branch "<branch>" --lane fastlane`. The fast-lane branch lookup matches the note's `Branch:` header. A PR number supplies a PR head branch, never an issue number.
 
 Stop on identity errors, ambiguity, and lookup errors other than a missing target. Verify the plan README's or note's `Repo-ID:` against `identity.repo_id`, and stop if `matches_remote` is `false`. A legacy note can omit `Repo-ID:` if its recorded forge `Repo:` matches the checkout origin. If a legacy resolver response omits identity, resolve the checkout identity separately before comparing headers. For a note with a recorded forge `Repo:` and a known forge origin, require them to match. For checkout checks use the plan's `BRANCH` file or note's `Branch:` header. If neither target exists, report both lookups. Use [Plan Format](PLAN-FORMAT.md) to name and select the report.
 
@@ -114,13 +115,13 @@ Step 0, right after `AGENTS.md` and `README.md`.
 | `Identity` | optional pinned `Repo-ID` | all |
 | `Tracker` | forge kind and host; label taxonomy (areas, kinds, status labels); priority mapping; title style; any issue template to follow; legacy Linear project, if any | all |
 | `Verification` | the gate (one command), the fast loop, anything that is not part of the gate, what a skip means | all |
-| `Escalate` | extra reasons a task is too big for `quick-task` | `quick-task` |
-| `Review rules` | rules every change is checked against: layering, forbidden constructs, runtime policy, feature matrix, logging, pins | `review-plan`, `address-review` |
+| `Escalate` | extra reasons a task is too big for `engentic-patch` | `engentic-patch` |
+| `Review rules` | rules every change is checked against: layering, forbidden constructs, runtime policy, feature matrix, logging, pins | `engentic-review`, `engentic-remediate` |
 | `Docs` | files that must change with code; changelog generation; decision records; `Prose feedback` opt-in | all |
 | `Tools` | optional explicit ProjectMem policy (`off` or `local`); absent creates no persistence or sharing expectation | all |
-| `Design` | a design model or spec that visible changes must update, and the check that compares it | `plan-from-issue`, `review-plan` |
-| `Performance` | budgets, the command that measures them, the threshold file | `review-plan` |
-| `Conventions` | branch prefixes, commit and PR title style when the log is ambiguous | `implement-from-plan`, `quick-task` |
+| `Design` | a design model or spec that visible changes must update, and the check that compares it | `engentic-plan`, `engentic-review` |
+| `Performance` | budgets, the command that measures them, the threshold file | `engentic-review` |
+| `Conventions` | branch prefixes, commit and PR title style when the log is ambiguous | `engentic-implement`, `engentic-patch` |
 | `Outward actions` | limits on pushing, commenting or status changes, if stricter than the skills | all |
 
 The overlay narrows or specializes. It cannot permit what a skill's "Do not"
@@ -237,7 +238,9 @@ irreversible or externally visible actions outside the skill's explicit mandate
 modifying protected upstream repositories such as `Aporia`, or altering global
 agent configurations).
 
-Invoking `engineer` authorizes the outward actions of its delegated skills and, when the overlay permits, one duplicate-checked forge issue for a free-text task requiring a plan. It does not authorize merges, approvals, change requests, thread resolution, force-pushes, direct issue closure, deployment, or changes to protected upstream repositories or global configurations.
+Invoking `engentic-engineer` authorizes the outward actions of its delegated skills and, when the overlay permits, one duplicate-checked forge issue for a free-text task requiring a plan. It does not authorize merges, approvals, change requests, thread resolution, force-pushes, direct issue closure, deployment, or changes to protected upstream repositories or global configurations.
+
+`engentic-debug` is read-only by default (root-cause investigation only). `engentic-release` is strictly read-only (readiness assessment only; actual release execution stays in deterministic CI such as `.github/workflows/release.yml`). Neither authorizes edits, tags, version bumps, publishes, or merges.
 
 **Consequential Trade-Off Approval Gate:** When the task leaves a reversible
 choice open, proceed with the recommended option within the authorized scope.
@@ -255,9 +258,9 @@ report the pending decision. A failed question or silence grants no approval.
 
 **No-code completion:** If existing code, configuration, or another solution achieves the goal without new code, report `No change needed / Existing solution available`. Apply the trade-off gate to consequential external adoption.
 
-Invoking `implement-from-plan`, `quick-task` or `address-review` authorizes
+Invoking `engentic-implement`, `engentic-patch` or `engentic-remediate` authorizes
 branch creation, pushes, a pull request and comments on it. Invoking
-`review-plan` authorizes one comment. Nothing authorizes a merge, an approval,
+`engentic-review` authorizes one comment. Nothing authorizes a merge, an approval,
 a request for changes, resolving a thread, a force-push of published commits,
 or closing an issue. The overlay's `Outward actions` may restrict this further.
 
@@ -273,16 +276,16 @@ can be high risk, and a ten-file mechanical rename can be bounded.
   repository-defined restriction.
 - **Reversibility:** the two-way vs. one-way door test above.
 
-Low on every signal with one writer: the fast lane, `quick-task`. Higher
-complexity or coupling that is understood and authorized: `plan-from-issue`
-then `implement-from-plan`, with stages and waves sized to the work.
+Low on every signal with one writer: the fast lane, `engentic-patch`. Higher
+complexity or coupling that is understood and authorized: `engentic-plan`
+then `engentic-implement`, with stages and waves sized to the work.
 High uncertainty, security-sensitive work, a public contract or default change,
 a migration, a one-way door, or a repository-defined restriction requires
 reassessment. Confirm scope before editing if the task does not authorize the
 boundary change or the repository requires separate approval. An unresolved
 approval stops the affected work regardless of lane or stage. When a signal
-rises during the work, route again: `quick-task` escalates at Step 6 and
-`implement-from-plan` reassesses the plan.
+rises during the work, route again: `engentic-patch` escalates at Step 5 and
+`engentic-implement` reassesses the plan.
 
 Section 5 still governs orientation and verification, and the paragraphs above
 govern outward actions. Within them, reconnaissance depth follows the unknowns:
@@ -291,7 +294,7 @@ stage exists only when it is independently verifiable and revertible. Spawn
 writers only for genuinely independent files; a single-writer stage runs
 directly. Produce an artifact only when a reader will use it. Review depth
 follows the same signals through the existing mechanisms, such as
-`review-plan`: choose the smallest useful extra review from potential harm,
+`engentic-review`: choose the smallest useful extra review from potential harm,
 blast radius and verification gaps; this paragraph adds no review step and
 removes none.
 
@@ -300,9 +303,9 @@ or at a higher effort than its parent. Each spawn point has a lane class:
 
 | Spawn point | Lane |
 | :---------- | :--- |
-| `plan-from-issue` and `file-issue` reconnaissance | `reduced` |
-| `implement-from-plan` writer whose stage is low on all five signals | `reduced` |
-| fixers and every other writer; `review-plan` lanes, `engineer` review, `research-feature` streams | `inherit` |
+| `engentic-plan` and `engentic-issue` reconnaissance | `reduced` |
+| `engentic-implement` writer whose stage is low on all five signals | `reduced` |
+| fixers and every other writer; `engentic-review` lanes, `engentic-engineer` review, `engentic-research` streams | `inherit` |
 
 An `inherit` lane passes no model and no effort. An omitted value inherits
 only when neither the agent type nor a harness default sets it; otherwise use
@@ -362,7 +365,7 @@ from sections 0 and 3.
 If a report already exists, choose another descriptive name or ask before
 replacing it. Keep external source checkouts read-only.
 
-Offer issue candidates and invoke `file-issue` only at the user's request.
+Offer issue candidates and invoke `engentic-issue` only at the user's request.
 Pass the report slug and verified target when filing. Carry requirements,
 evidence, and unresolved questions through the plan's gaps, stage context, and
 open questions. Follow section 6 when sharing findings or permalinks upstream.

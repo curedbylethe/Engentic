@@ -4,7 +4,7 @@ Vale is a local command-line checker for prose. Engentic's baseline checks
 product names, filler, wordiness, vague verification, and selected Markdown
 accessibility and formatting issues.
 
-For project documentation, `app-documentation` checks edited Markdown with
+For project documentation, `engentic-document` checks edited Markdown with
 Engentic's baseline when a compatible Vale binary is on PATH. Set `Prose
 feedback: none` under `Docs` in `.agents/workflow.md` to skip automatic checks.
 For plans and scope notes, enable feedback in the overlay or request it
