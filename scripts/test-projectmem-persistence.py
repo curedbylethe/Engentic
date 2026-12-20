@@ -201,9 +201,25 @@ class TestProjectMemPersistence(unittest.TestCase):
         lines = [line for line in (repo / ".projectmem/events.jsonl").read_text(encoding="utf-8").splitlines() if line.strip()]
         events = [json.loads(line) for line in lines]
         self.assertEqual(len(events), 24)
-        issue_ids = [e["issue_id"] for e in events if e.get("type") == "issue"]
+        issue_evs = [e for e in events if e.get("type") == "issue"]
+        attempt_evs = [e for e in events if e.get("type") == "attempt"]
+        issue_ids = [e["issue_id"] for e in issue_evs]
         self.assertEqual(len(issue_ids), 12)
         self.assertLess(len(set(issue_ids)), 12)
+        owners_by_id: dict[str, set[str]] = {}
+        for event in issue_evs:
+            owner = "W1" if "Writer W1" in event.get("summary", "") else "W2"
+            owners_by_id.setdefault(event["issue_id"], set()).add(owner)
+        misassociated = sum(
+            1
+            for event in attempt_evs
+            if (
+                ("Writer W1" if "Writer W1" in event.get("summary", "") else "W2")
+                not in owners_by_id.get(event["issue_id"], set())
+                or len(owners_by_id.get(event["issue_id"], set())) > 1
+            )
+        )
+        self.assertGreater(misassociated, 0)
         issue_files = sorted(p.name for p in (repo / ".projectmem/issues").glob("*.md"))
         self.assertLess(len(issue_files), 12)
 

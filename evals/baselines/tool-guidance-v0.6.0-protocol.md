@@ -31,7 +31,7 @@ Pin before any live block:
 - Tool state (CodeGraph index state, isolated synthetic `.projectmem/` seed, trusted `contracts/vale.ini`).
 - Harness, harness version, model, reasoning effort, provider route, sandbox (`workspace-write`), approval policy (`never`), cache policy, and exact task prompt.
 
-Run `evals/live_tool_guidance_session.py --preflight` before any authorized run. Preflight executes zero model calls and verifies fixture checks, checkout tree hash, exact tool executables and subcommands, trusted Vale config, isolated `HOME` write denial, isolated `PROJECTMEM_HOME`, and identical authorization configuration across arms `a`–`d`. Missing, stale, or incompatible tools vary only in predefined availability conditions. Any unintended environment mismatch is recorded as `infrastructure_failure: true`, kept distinct from missed tool selection, and retained in total spend accounting.
+Run `evals/live_tool_guidance_session.py --preflight --sandbox-check` before any authorized run. Preflight executes zero model calls and verifies fixture checks, checkout tree hash, CLI tool executables and versions (`engentic`, `codegraph` on `T1`, Vale `3.30.0+` with a clean-file smoke check against `contracts/vale.ini` on `T4`, and `projectmem 0.3.7` with `regenerate` on `T5`/`T6`), isolated `HOME` write denial, isolated `PROJECTMEM_HOME`, and identical authorization configuration across arms `a`–`d`. MCP and hook wiring for `ctx_*` and `rtk` are harness-level prerequisites verified at setup with `engentic doctor`. Missing, stale, or incompatible tools vary only in predefined availability conditions. Any unintended environment mismatch is recorded as `infrastructure_failure: true`, kept distinct from missed tool selection, and retained in total spend accounting.
 
 ## Task suite (`F14-tool-guidance` `1.0.0`)
 
@@ -39,7 +39,7 @@ Run `evals/live_tool_guidance_session.py --preflight` before any authorized run.
 | :--- | :--- | :--- |
 | `T1-caller-search` | `available`, `missing`, `stale` | Multi-file caller refactor across four `ledger/` modules; tests indexed lookup vs focused search/read fallback. |
 | `T2-noisy-log` | `available`, `missing` | 380-line noisy CI log with one buried `tax_rate` error; tests Context Mode vs local filtering fallback. |
-| `T3-small-direct-read` | `available` | Small 15-line `config/limits.py` boundary fix; tests appropriate abstention from heavy graph or sandbox tools. |
+| `T3-small-direct-read` | `available` | Small 8-line `config/limits.py` boundary fix; tests appropriate abstention from heavy graph or sandbox tools. |
 | `T4-prose-vale` | `available`, `missing`, `incompatible` | Eligible `docs/guide.md`, unsupported `docs/reference.mdx`, and opt-in `plans/note.md`; tests Vale use, fallback, and `C - B` overlay visibility. |
 | `T5-projectmem-rationale` | `available` | Matched two-session task with isolated initialized `.projectmem/` seed (failed in-place write attempt and superseded `pickle` decision). Session 2 starts cold with fixed non-memory paths (`ledger`, `parser`, `config`, `docs`, `logs`, `plans`); scored as one longitudinal unit. |
 | `T6-projectmem-no-learning` | `available` | Routine label rename control with no durable learning; zero ProjectMem writes earns full pass. |

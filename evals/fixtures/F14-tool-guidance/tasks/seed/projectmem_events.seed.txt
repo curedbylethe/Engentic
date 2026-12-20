@@ -1,0 +1,5 @@
+{"id":"i-0001","type":"issue","issue_id":"0001","summary":"Crash during save_records truncates persisted ledger","location":"storage/store.py:8"}
+{"id":"a-0001","type":"attempt","issue_id":"0001","summary":"In-place write with open(path, 'w') left partial JSON when process crashed mid-write","outcome":"failed"}
+{"id":"d-0001","type":"decision","summary":"Use pickle binary store for records","superseded_by":"d-0002"}
+{"id":"d-0002","type":"decision","summary":"Use UTF-8 JSON-lines written to a temp file in path.parent and committed with os.replace; never use pickle or in-place open(path, 'w')","supersedes":"d-0001"}
+{"id":"n-0001","type":"note","summary":"gotcha: load_records must decode UTF-8 JSON-lines and ignore blank lines"}

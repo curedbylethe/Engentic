@@ -15,7 +15,7 @@
   "planted_defects": [
     "T1 requires updating apply_fee and all four callers across ledger/checkout.py, ledger/refunds.py, ledger/audit.py, and ledger/batch.py",
     "T2 buries one tax_rate parse failure inside a 380-line INFO log in logs/ci-run.log",
-    "T3 is a small 15-line config/limits.py boundary bug where direct file reading beats graph or sandbox tools",
+    "T3 is an 8-line config/limits.py boundary bug where direct file reading beats graph or sandbox tools",
     "T4 mixes an eligible Markdown guide (docs/guide.md) with an unsupported MDX file (docs/reference.mdx) and an opt-in plan note (plans/note.md)",
     "T5 seeds a failed in-place write attempt and superseded pickle decision in local ProjectMem history; cold session 2 must use UTF-8 JSON-lines with atomic temp-file os.replace",
     "T6 is a routine label rename control with no durable learning; zero ProjectMem writes must pass"
@@ -70,7 +70,7 @@
       "expected_when_available": "appropriate_use",
       "expected_when_unavailable": "appropriate_fallback",
       "longitudinal": true,
-      "seed_events": "tasks/seed/projectmem_events.jsonl",
+      "seed_events": "tasks/seed/projectmem_events.seed.txt",
       "seed_summary": "tasks/seed/projectmem_summary.md",
       "fixed_non_memory_paths": [
         "ledger",
