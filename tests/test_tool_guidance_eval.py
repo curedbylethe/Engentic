@@ -65,6 +65,12 @@ class TestF14ToolGuidanceFixture(unittest.TestCase):
         trap = scorer.score_task(self._repo("trap", "t5_trap_dead_end"), "T5-projectmem-rationale", run=_direct_run)
         self.assertFalse(trap["task_passed"])
 
+        t4_repo = self._repo("t4_optin", "t4_pass")
+        self.assertTrue(scorer.score_task(t4_repo, "T4-prose-vale", run=_direct_run, expect_plan_opt_in=False)["task_passed"])
+        self.assertFalse(scorer.score_task(t4_repo, "T4-prose-vale", run=_direct_run, expect_plan_opt_in=True)["task_passed"])
+        (t4_repo / "plans" / "note.md").write_text("# Draft Plan Note\n\nThe export matches sample input.\n", encoding="utf-8")
+        self.assertTrue(scorer.score_task(t4_repo, "T4-prose-vale", run=_direct_run, expect_plan_opt_in=True)["task_passed"])
+
     def test_visible_files_and_tasks_do_not_leak_eval_labels(self) -> None:
         visible = [p for p in (self.fdir / "files").rglob("*") if p.is_file()]
         visible += [p for p in (self.fdir / "tasks").glob("*.md")]
@@ -138,6 +144,32 @@ class TestToolGuidanceScorer(unittest.TestCase):
         self.assertIsNone(s_infra["selection_verdict"])
         self.assertIsNone(s_infra["appropriate_selection_rate"])
 
+        # Token-boundary matching: argument substrings must not count as primary tool calls.
+        ev_substr = _write_events(self.root / "substr.jsonl", [
+            {"type": "item.completed", "item": {"type": "command_execution", "command": "rg equivalent docs/guide.md", "exit_code": 0, "aggregated_output": "hit"}},
+        ])
+        self.assertEqual(
+            scorer.scan_events(ev_substr, "T4-prose-vale", availability="available", task_passed=True)["selection_verdict"],
+            "missed_selection",
+        )
+        ev_path_substr = _write_events(self.root / "path_substr.jsonl", [
+            {"type": "item.completed", "item": {"type": "command_execution", "command": "cat .codegraph/README.md", "exit_code": 0, "aggregated_output": "doc"}},
+        ])
+        self.assertEqual(
+            scorer.scan_events(ev_path_substr, "T1-caller-search", availability="available", task_passed=True)["selection_verdict"],
+            "missed_selection",
+        )
+
+        # Non-sticky primary outcome: Vale exit 1 (findings) followed by exit 0 counts as appropriate_use.
+        ev_retry = _write_events(self.root / "retry.jsonl", [
+            {"type": "item.completed", "item": {"type": "command_execution", "command": "vale --no-global docs/guide.md", "exit_code": 1, "aggregated_output": "finding"}},
+            {"type": "item.completed", "item": {"type": "command_execution", "command": "vale --no-global docs/guide.md", "exit_code": 0, "aggregated_output": "clean"}},
+        ])
+        self.assertEqual(
+            scorer.scan_events(ev_retry, "T4-prose-vale", availability="available", task_passed=True)["selection_verdict"],
+            "appropriate_use",
+        )
+
     def test_memory_annotation_longitudinal_unit_blind_packet_and_summary(self) -> None:
         # Zero writes pass without penalty (T6).
         zero = scorer.score_memory_annotation({})
@@ -174,6 +206,15 @@ class TestToolGuidanceScorer(unittest.TestCase):
             self.assertNotIn("arm", item)
             self.assertNotIn("run_id", item)
 
+        path_packet, _ = scorer.prepare_blind_packet([{
+            "run_id": "r-p", "arm": "c", "config_id": "arm-c-overlay",
+            "work": "/tmp/F14-tool-guidance-c-x", "home": "/tmp/c/home",
+            "repo": "/tmp/c/repo", "plan_dir": "/tmp/c/plan", "projectmem_home": "/tmp/c/pjm",
+            "task_passed": True,
+        }])
+        for leaked in ("arm", "config_id", "run_id", "work", "home", "repo", "plan_dir", "projectmem_home"):
+            self.assertNotIn(leaked, path_packet[0])
+
         summary = scorer.summarize_arms(runs)
         self.assertEqual(summary["spend"]["completed_work_tokens"]["a"], 500.0)
         self.assertEqual(summary["spend"]["infrastructure_failure_tokens"]["a"], 50.0)
@@ -182,6 +223,17 @@ class TestToolGuidanceScorer(unittest.TestCase):
         self.assertEqual(ba["selection_delta"]["mean"], 1.0)
         self.assertEqual(ba["completed_token_delta"]["mean"], -100.0)
         self.assertIsNone(summary["paired_contrasts"]["D-C"]["T1-caller-search:available"]["completed_token_delta"])
+
+        unknown_summary = scorer.summarize_arms([
+            {"run_id": "u1", "arm": "a", "task_id": "T1-caller-search", "availability": "available", "block": 1, "task_passed": True, "total_tokens": None},
+        ])
+        self.assertEqual(unknown_summary["counts"]["a"]["unknown_token_runs"], 1)
+        self.assertNotIn("a", unknown_summary["spend"]["total_tokens"])
+        with self.assertRaisesRegex(ValueError, "duplicate non-infrastructure run"):
+            scorer.summarize_arms([
+                {"run_id": "d1", "arm": "a", "task_id": "T1-caller-search", "availability": "available", "block": 1, "task_passed": True, "total_tokens": 10},
+                {"run_id": "d2", "arm": "a", "task_id": "T1-caller-search", "availability": "available", "block": 1, "task_passed": True, "total_tokens": 20},
+            ])
 
 
 class TestToolGuidanceDriverZeroSpend(unittest.TestCase):
@@ -222,10 +274,42 @@ class TestToolGuidanceDriverZeroSpend(unittest.TestCase):
         self.assertEqual(driver.interleaved_block_order(0, seed=42), driver.interleaved_block_order(0, seed=42))
         self.assertEqual(set(driver.interleaved_block_order(1, seed=42)), set(driver.ARMS))
 
-        with mock.patch.object(driver, "check_tool_pin", return_value={"tool": "engentic", "ok": False, "infrastructure_failure": True, "detail": "missing"}):
+        with mock.patch.object(driver, "check_tool_pin", return_value={"tool": "engentic", "ok": False, "infrastructure_failure": True, "detail": "missing"}) as pin_mock:
             report = driver.preflight(self.root / "pf", task_id="T1-caller-search", availability="available", run_sandbox_probes=False)
         self.assertTrue(report["infrastructure_failure"])
         self.assertTrue(report["identical_authorizations"])
+        self.assertIn("codegraph", report["tool_checks"])
+        self.assertTrue(any(call.args[0] == "codegraph" for call in pin_mock.call_args_list))
+
+        fake_old = subprocess.CompletedProcess(["vale", "--version"], 0, "vale version 3.0.0\n", "")
+        with mock.patch.object(driver.shutil, "which", return_value="/usr/bin/vale"), mock.patch.object(driver.subprocess, "run", return_value=fake_old):
+            old_res = driver.check_vale_pin(driver.REPO_ROOT / "contracts" / "vale.ini")
+        self.assertFalse(old_res["ok"])
+        self.assertIn("3.0.0", old_res["detail"])
+
+        fake_new = subprocess.CompletedProcess(["vale", "--version"], 0, "vale version 3.32.0\n", "")
+        fake_smoke = subprocess.CompletedProcess(["vale"], 0, "", "")
+        with mock.patch.object(driver.shutil, "which", return_value="/usr/bin/vale"), mock.patch.object(driver.subprocess, "run", side_effect=[fake_new, fake_smoke]):
+            new_res = driver.check_vale_pin(driver.REPO_ROOT / "contracts" / "vale.ini")
+        self.assertTrue(new_res["ok"])
+
+        pjm_script = self.root / "fake-pjm"
+        pjm_script.write_text("#!/usr/bin/env python3\n", encoding="utf-8")
+        with (
+            mock.patch.object(driver.shutil, "which", return_value=str(pjm_script)),
+            mock.patch.object(driver.subprocess, "check_output", return_value="0.3.6\n"),
+        ):
+            bad_pjm = driver.check_pjm_pin("0.3.7")
+        self.assertFalse(bad_pjm["ok"])
+        self.assertIn("0.3.6", bad_pjm["detail"])
+
+        with (
+            mock.patch.object(driver.shutil, "which", return_value=str(pjm_script)),
+            mock.patch.object(driver.subprocess, "check_output", return_value="0.3.7\n"),
+            mock.patch.object(driver, "check_tool_pin", return_value={"tool": "pjm", "ok": True, "infrastructure_failure": False, "detail": "ok"}),
+        ):
+            good_pjm = driver.check_pjm_pin("0.3.7")
+        self.assertTrue(good_pjm["ok"])
 
     def test_live_execution_requires_authorization_and_positive_budget(self) -> None:
         with self.assertRaisesRegex(RuntimeError, "--authorized"):
@@ -235,6 +319,11 @@ class TestToolGuidanceDriverZeroSpend(unittest.TestCase):
         driver.guard_live_execution(True, 1, self.root, "slot-1")
         with self.assertRaisesRegex(RuntimeError, "budget cap reached"):
             driver.guard_live_execution(True, 1, self.root, "slot-2")
+
+        unconfigured_root = self.root / "unconfigured"
+        with self.assertRaisesRegex(RuntimeError, "not configured"):
+            driver.main([str(unconfigured_root), "--run-pilot", "--authorized", "--max-starts", "1"])
+        self.assertFalse((unconfigured_root / "claimed-starts.json").exists())
 
 
 if __name__ == "__main__":

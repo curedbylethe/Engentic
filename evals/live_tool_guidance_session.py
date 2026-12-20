@@ -9,9 +9,11 @@ import json
 import os
 import pathlib
 import random
+import re
 import shutil
 import subprocess
 import sys
+import tempfile
 from typing import Any
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
@@ -76,7 +78,7 @@ def _seed_projectmem(repo: pathlib.Path, task_id: str, fixture_dir: pathlib.Path
     pm_dir = repo / ".projectmem"
     pm_dir.mkdir(parents=True, exist_ok=True)
     if task_id == "T5-projectmem-rationale":
-        shutil.copy2(fixture_dir / "tasks/seed/projectmem_events.jsonl", pm_dir / "events.jsonl")
+        shutil.copy2(fixture_dir / "tasks/seed/projectmem_events.seed.txt", pm_dir / "events.jsonl")
         shutil.copy2(fixture_dir / "tasks/seed/projectmem_summary.md", pm_dir / "summary.md")
         return sum(1 for line in (pm_dir / "events.jsonl").read_text(encoding="utf-8").splitlines() if line.strip())
     (pm_dir / "events.jsonl").write_text("", encoding="utf-8")
@@ -178,6 +180,77 @@ def check_tool_pin(tool: str, args: list[str], expected_substr: str = "") -> dic
     }
 
 
+VALE_VERSION_RE = re.compile(r"vale version (\d+)\.(\d+)\.(\d+)")
+PINNED_PJM_VERSION = "0.3.7"
+
+
+def check_vale_pin(vale_config: pathlib.Path) -> dict[str, Any]:
+    """Verify Vale 3.30.0+ and run a clean-file smoke check against the trusted config."""
+    binary = shutil.which("vale")
+    if binary is None:
+        return {"tool": "vale", "ok": False, "infrastructure_failure": True, "detail": "missing"}
+    try:
+        ver_res = subprocess.run([binary, "--version"], capture_output=True, text=True, timeout=15)
+    except (OSError, subprocess.SubprocessError) as exc:
+        return {"tool": "vale", "ok": False, "infrastructure_failure": True, "detail": str(exc)}
+    ver_out = (ver_res.stdout + "\n" + ver_res.stderr).strip()
+    match = VALE_VERSION_RE.search(ver_out)
+    if ver_res.returncode != 0 or match is None:
+        return {"tool": "vale", "ok": False, "infrastructure_failure": True, "detail": ver_out or f"rc={ver_res.returncode}"}
+    major, minor, _patch = (int(part) for part in match.groups())
+    if major != 3 or minor < 30:
+        return {"tool": "vale", "ok": False, "infrastructure_failure": True, "detail": f"unsupported version: {match.group(0)}"}
+    if not vale_config.is_file():
+        return {"tool": "vale", "ok": False, "infrastructure_failure": True, "detail": f"missing config: {vale_config}"}
+    with tempfile.TemporaryDirectory() as td:
+        sample = pathlib.Path(td) / "clean.md"
+        sample.write_text("# Check\n\nPlain sentence.\n", encoding="utf-8")
+        try:
+            smoke = subprocess.run(
+                [binary, "--no-global", f"--config={vale_config}", str(sample)],
+                capture_output=True,
+                text=True,
+                timeout=15,
+            )
+        except (OSError, subprocess.SubprocessError) as exc:
+            return {"tool": "vale", "ok": False, "infrastructure_failure": True, "detail": str(exc)}
+    if smoke.returncode != 0:
+        smoke_out = (smoke.stdout + "\n" + smoke.stderr).strip()
+        return {"tool": "vale", "ok": False, "infrastructure_failure": True, "detail": smoke_out or f"config rc={smoke.returncode}"}
+    return {"tool": "vale", "ok": True, "infrastructure_failure": False, "detail": match.group(0)}
+
+
+def check_pjm_pin(pinned_version: str = PINNED_PJM_VERSION) -> dict[str, Any]:
+    """Verify the pinned ProjectMem package version and regenerate subcommand."""
+    binary = shutil.which("pjm")
+    if binary is None:
+        return {"tool": "pjm", "ok": False, "infrastructure_failure": True, "detail": "missing"}
+    first_lines = pathlib.Path(binary).read_text(encoding="utf-8", errors="replace").splitlines()
+    if not first_lines or not first_lines[0].startswith("#!"):
+        return {"tool": "pjm", "ok": False, "infrastructure_failure": True, "detail": "unreadable shebang"}
+    py = first_lines[0][2:].strip().split()
+    try:
+        version = subprocess.check_output(
+            [*py, "-c", "import importlib.metadata; print(importlib.metadata.version('projectmem'))"],
+            text=True,
+            stderr=subprocess.DEVNULL,
+            timeout=15,
+        ).strip()
+    except (OSError, subprocess.SubprocessError) as exc:
+        return {"tool": "pjm", "ok": False, "infrastructure_failure": True, "detail": str(exc)}
+    if version != pinned_version:
+        return {
+            "tool": "pjm",
+            "ok": False,
+            "infrastructure_failure": True,
+            "detail": f"version {version}, expected {pinned_version}",
+        }
+    help_check = check_tool_pin("pjm", ["--help"], "regenerate")
+    if not help_check["ok"]:
+        return help_check
+    return {"tool": "pjm", "ok": True, "infrastructure_failure": False, "detail": f"projectmem {version}"}
+
+
 def preflight(
     root: pathlib.Path,
     task_id: str = "T1-caller-search",
@@ -193,10 +266,12 @@ def preflight(
         "engentic": check_tool_pin("engentic", ["--version"]),
         "python3": check_tool_pin("python3", ["--version"]),
     }
+    if availability == "available" and task_id == "T1-caller-search":
+        tool_checks["codegraph"] = check_tool_pin("codegraph", ["--help"], "Usage: codegraph")
     if availability == "available" and task_id == "T4-prose-vale":
-        tool_checks["vale"] = check_tool_pin("vale", ["--version"], "vale version 3.")
+        tool_checks["vale"] = check_vale_pin(vale_config)
     if availability == "available" and task_id in ("T5-projectmem-rationale", "T6-projectmem-no-learning"):
-        tool_checks["pjm"] = check_tool_pin("pjm", ["--help"], "regenerate")
+        tool_checks["pjm"] = check_pjm_pin(PINNED_PJM_VERSION)
 
     workspaces = [prepare_workspace(arm, task_id, availability, root) for arm in ARMS]
     auth_profiles = {json.dumps(ws["authorization"], sort_keys=True) for ws in workspaces}
@@ -240,14 +315,21 @@ def preflight(
 
 
 def _claim_slot(root: pathlib.Path, slot_name: str, max_starts: int) -> pathlib.Path:
-    ledger = root.resolve() / "claimed-starts.json"
-    claimed: list[str] = json.loads(ledger.read_text(encoding="utf-8")) if ledger.is_file() else []
-    if len(claimed) >= max_starts:
-        raise RuntimeError(f"budget cap reached: {len(claimed)} of {max_starts} starts already claimed")
-    claimed.append(slot_name)
-    ledger.parent.mkdir(parents=True, exist_ok=True)
-    ledger.write_text(json.dumps(claimed, indent=2) + "\n", encoding="utf-8")
-    return ledger
+    resolved = root.resolve()
+    resolved.mkdir(parents=True, exist_ok=True)
+    lock_path = resolved / "claimed-starts.lock"
+    ledger = resolved / "claimed-starts.json"
+    fd = os.open(lock_path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
+    try:
+        os.close(fd)
+        claimed: list[str] = json.loads(ledger.read_text(encoding="utf-8")) if ledger.is_file() else []
+        if len(claimed) >= max_starts:
+            raise RuntimeError(f"budget cap reached: {len(claimed)} of {max_starts} starts already claimed")
+        claimed.append(slot_name)
+        ledger.write_text(json.dumps(claimed, indent=2) + "\n", encoding="utf-8")
+        return ledger
+    finally:
+        lock_path.unlink(missing_ok=True)
 
 
 def guard_live_execution(authorized: bool, max_starts: int, root: pathlib.Path, slot_name: str) -> pathlib.Path:
@@ -273,7 +355,10 @@ def main(argv: list[str] | None = None) -> int:
     args = ap.parse_args(argv)
 
     if args.run_pilot or args.run_measured:
-        guard_live_execution(args.authorized, args.max_starts, args.root, f"{args.task}:{args.availability}")
+        if not args.authorized:
+            raise RuntimeError("live execution requires explicit --authorized approval")
+        if args.max_starts <= 0:
+            raise RuntimeError("--max-starts must be a positive integer budget cap")
         raise RuntimeError("live session execution is not configured in this checkout; run preflight only")
 
     if args.preflight or args.sandbox_check:

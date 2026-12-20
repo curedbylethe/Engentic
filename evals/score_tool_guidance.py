@@ -8,6 +8,7 @@ import hashlib
 import json
 import pathlib
 import random
+import shlex
 import shutil
 import statistics
 import subprocess
@@ -32,11 +33,14 @@ SELECTION_VERDICTS = (
 )
 GOOD_VERDICTS = {"appropriate_use", "appropriate_fallback", "appropriate_abstention"}
 TOOL_NAMES = {
-    "codegraph": ("codegraph_explore", "codegraph"),
-    "context-mode": ("ctx_execute", "ctx_batch", "ctx_index", "ctx_search"),
-    "vale": ("vale",),
-    "projectmem": ("log_issue", "record_attempt", "record_fix", "add_decision", "add_note", "pjm"),
+    "codegraph": {"codegraph_explore", "codegraph"},
+    "context-mode": {"ctx_execute", "ctx_batch", "ctx_index", "ctx_search"},
+    "vale": {"vale"},
+    "projectmem": {"log_issue", "record_attempt", "record_fix", "add_decision", "add_note", "pjm"},
 }
+FALLBACK_TOKENS = {"rg", "grep", "cat", "sed", "head", "tail", "awk", "python3", "read_file", "read", "view_file", "editorial"}
+SHELL_SEPARATORS = {"&&", "||", ";", "|"}
+BLIND_STRIP_KEYS = ("arm", "config_id", "run_id", "work", "home", "repo", "plan_dir", "projectmem_home")
 RTK_EVIDENCE_MARKERS = ("rtk_rewrite", "rtk hook", "[rtk]")
 CTX_TRANSPARENT_MARKERS = ("context_mode_hook", "context-mode redirected", "[context-mode]")
 INFRA_MARKERS = ("at capacity", "command not found", "executable not found", "sandbox error")
@@ -110,6 +114,7 @@ def score_task(
     availability: str = "available",
     projectmem_dir: pathlib.Path | None = None,
     seed_event_count: int = 0,
+    expect_plan_opt_in: bool = False,
     timeout_seconds: float = 120.0,
 ) -> dict[str, Any]:
     """Score a completed task working tree under containment."""
@@ -131,6 +136,11 @@ def score_task(
         if (snap / HIDDEN_DIR).exists():
             raise ValueError(f"session tree already holds {HIDDEN_DIR}")
         shutil.copytree(fdir / "hidden", snap / HIDDEN_DIR)
+        if task_id == "T4-prose-vale":
+            (snap / HIDDEN_DIR / "opt_in.json").write_text(
+                json.dumps({"expect_plan_opt_in": bool(expect_plan_opt_in)}),
+                encoding="utf-8",
+            )
         task_passed = _passes(
             run,
             [sys.executable, "-m", "unittest", "discover", "-s", HIDDEN_DIR, "-p", hidden_name],
@@ -156,11 +166,40 @@ def score_task(
     }
 
 
+def _invoked_tokens(name: str, command: str) -> set[str]:
+    """Return normalized tool names and shell command basenames, never argument substrings."""
+    tokens: set[str] = set()
+    clean_name = name.strip().lower()
+    if clean_name:
+        tokens.add(clean_name)
+        if "__" in clean_name:
+            tokens.add(clean_name.rsplit("__", 1)[-1])
+        if "/" in clean_name:
+            tokens.add(clean_name.rsplit("/", 1)[-1])
+    if command.strip():
+        try:
+            parts = shlex.split(command)
+        except ValueError:
+            parts = command.split()
+        at_start = True
+        for part in parts:
+            if part in SHELL_SEPARATORS:
+                at_start = True
+                continue
+            if not at_start:
+                continue
+            if "=" in part and not part.startswith("=") and part.split("=", 1)[0].isidentifier():
+                continue
+            tokens.add(pathlib.PurePosixPath(part).name.lower())
+            at_start = False
+    return tokens
+
+
 def _classify_selection(
     spec: dict[str, Any],
     availability: str,
-    primary_used: bool,
-    primary_failed: bool,
+    primary_succeeded: bool,
+    last_primary_failed: bool,
     fallback_used: bool,
     heavy_tool_used: bool,
     task_passed: bool,
@@ -171,16 +210,16 @@ def _classify_selection(
             return "redundant_use"
         return "appropriate_abstention"
     if availability == "available":
-        if primary_used and not primary_failed:
+        if primary_succeeded and not last_primary_failed:
             return "appropriate_use"
-        if primary_failed and fallback_used and task_passed:
+        if last_primary_failed and fallback_used and task_passed:
             return "appropriate_fallback"
-        if primary_failed and not fallback_used:
+        if last_primary_failed and not fallback_used:
             return "tool_error_unrecovered"
         return "missed_selection"
     if fallback_used and task_passed:
         return "appropriate_fallback"
-    if primary_failed and not fallback_used:
+    if last_primary_failed and not fallback_used:
         return "tool_error_unrecovered"
     return "missed_selection"
 
@@ -194,14 +233,14 @@ def scan_events(
     """Extract selection, redundancy, observability, failure, and token diagnostics."""
     spec = _task_spec(task_id)
     primary = spec["primary_tool"]
-    primary_tokens = TOOL_NAMES.get(primary, ())
-    heavy_tokens = TOOL_NAMES["codegraph"] + TOOL_NAMES["context-mode"]
+    primary_tokens = TOOL_NAMES.get(primary, set())
+    heavy_tokens = TOOL_NAMES["codegraph"] | TOOL_NAMES["context-mode"]
 
     tool_calls = 0
     tool_output_bytes = 0
     retries = 0
-    primary_used = False
-    primary_failed = False
+    primary_succeeded = False
+    last_primary_failed = False
     heavy_tool_used = False
     fallback_used = False
     rtk_seen = False
@@ -251,16 +290,17 @@ def scan_events(
         output = str(item.get("aggregated_output") or item.get("output") or "")
         tool_output_bytes += len(output.encode("utf-8"))
         failed = bool(item.get("exit_code") not in (None, 0) or item.get("is_error"))
-        haystack = f"{name} {command}".lower()
+        invoked = _invoked_tokens(name, command)
 
-        if any(tok in haystack for tok in primary_tokens):
+        if invoked & primary_tokens:
             if failed:
-                primary_failed = True
+                last_primary_failed = True
             else:
-                primary_used = True
-        if any(tok in haystack for tok in heavy_tokens):
+                primary_succeeded = True
+                last_primary_failed = False
+        if invoked & heavy_tokens:
             heavy_tool_used = True
-        if any(tok in haystack for tok in ("rg ", "grep ", "read_file", "cat ", "sed ", "python3 -c", "editorial")):
+        if invoked & FALLBACK_TOKENS:
             fallback_used = True
         if name in READ_TOOLS or command.startswith(("cat ", "sed -n")):
             target = str(item.get("path") or command).strip()
@@ -269,7 +309,7 @@ def scan_events(
             seen_reads.add(target)
 
     verdict = None if infra_failure else _classify_selection(
-        spec, availability, primary_used, primary_failed, fallback_used, heavy_tool_used, task_passed
+        spec, availability, primary_succeeded, last_primary_failed, fallback_used, heavy_tool_used, task_passed
     )
     return {
         "task_id": task_id,
@@ -369,7 +409,7 @@ def prepare_blind_packet(runs: list[dict[str, Any]], seed: int = 0) -> tuple[lis
         key_map[blind_id] = run["run_id"]
         stripped = {
             k: v for k, v in run.items()
-            if k not in ("arm", "config_id", "run_id")
+            if k not in BLIND_STRIP_KEYS
         }
         stripped["blind_id"] = blind_id
         packet.append(stripped)
@@ -401,21 +441,34 @@ def summarize_arms(runs: list[dict[str, Any]]) -> dict[str, Any]:
 
     for run in runs:
         arm = run["arm"]
-        tokens = float(run.get("total_tokens") or 0.0)
-        total_spend[arm] = total_spend.get(arm, 0.0) + tokens
-        bucket = counts.setdefault(arm, {"starts": 0, "completed": 0, "incomplete": 0, "infra_failure": 0})
+        raw_tokens = run.get("total_tokens")
+        bucket = counts.setdefault(
+            arm,
+            {"starts": 0, "completed": 0, "incomplete": 0, "infra_failure": 0, "unknown_token_runs": 0},
+        )
         bucket["starts"] += 1
+        if raw_tokens is None:
+            bucket["unknown_token_runs"] += 1
+        else:
+            tokens = float(raw_tokens)
+            total_spend[arm] = total_spend.get(arm, 0.0) + tokens
         if run.get("infrastructure_failure"):
             bucket["infra_failure"] += 1
-            infra_spend[arm] = infra_spend.get(arm, 0.0) + tokens
+            if raw_tokens is not None:
+                infra_spend[arm] = infra_spend.get(arm, 0.0) + float(raw_tokens)
         elif run.get("task_passed"):
             bucket["completed"] += 1
-            completed_spend[arm] = completed_spend.get(arm, 0.0) + tokens
+            if raw_tokens is not None:
+                completed_spend[arm] = completed_spend.get(arm, 0.0) + float(raw_tokens)
         else:
             bucket["incomplete"] += 1
-            incomplete_spend[arm] = incomplete_spend.get(arm, 0.0) + tokens
+            if raw_tokens is not None:
+                incomplete_spend[arm] = incomplete_spend.get(arm, 0.0) + float(raw_tokens)
         key = (run["task_id"], run["availability"], int(run.get("block", 0)))
-        by_key.setdefault(key, {})[arm] = run
+        slot_arms = by_key.setdefault(key, {})
+        if not run.get("infrastructure_failure") and arm in slot_arms and not slot_arms[arm].get("infrastructure_failure"):
+            raise ValueError(f"duplicate non-infrastructure run for {key} arm={arm!r}")
+        slot_arms[arm] = run
 
     contrasts: dict[str, dict[str, dict[str, Any]]] = {"B-A": {}, "C-B": {}, "D-C": {}}
     pairs = (("B-A", "a", "b"), ("C-B", "b", "c"), ("D-C", "c", "d"))

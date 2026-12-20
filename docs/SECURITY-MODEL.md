@@ -74,9 +74,9 @@ RTK hooks rewrite commands, and ProjectMem and CodeGraph hooks can add repositor
 
    `evals/live_longitudinal_session.py` runs four F13 sessions in sequence. It reuses the same session auth, write-denial probe and limits (one pilot sequence, nine measured sequences, one rerun after an infrastructure failure). The session home and repository sit under the artifact root, outside the temporary directories the sandbox may write. Event logs go to a sibling directory, so a later session's working tree never contains an earlier transcript. The driver, not the sandboxed session, commits each issue and each session's work. `evals/score_longitudinal.py` runs the session's code and the hidden tests only through `contained_run`.
 
-8. **Contextual tool guidance evaluation (`F14`):** `evals/score_tool_guidance.py` runs task checks and hidden tests only through `score_f4.contained_run`. `evals/live_tool_guidance_session.py` isolates `HOME`, `ENGENTIC_PLAN_DIR`, and `PROJECTMEM_HOME` per workspace, keeps identical sandbox and approval permissions across arms `a`–`d`, and refuses live execution without explicit `--authorized` confirmation and a positive `--max-starts` budget cap.
-
 7. **Planned F3 fixture:** the planned F3 fixture uses the same contained routing scorer for behavioral tests. The F3 2.0.0 comparison driver prepares a private six-slot experiment, verifies its pins and sandbox before measurement, and claims the artifact root once. It records a slot before invoking the model process, including failed launches. Each isolated auth copy is removed on exit. Its synthetic origin identifies the supplied plan locally. Agents have no reason to contact it or change Git metadata. The historical F3 replay reads private experiment artifacts locally and emits the same sanitized fields as the original report.
+
+8. **Contextual tool guidance evaluation (`F14`):** `evals/score_tool_guidance.py` runs task checks and hidden tests only through `score_f4.contained_run`. `evals/live_tool_guidance_session.py` isolates `HOME`, `ENGENTIC_PLAN_DIR`, and `PROJECTMEM_HOME` per workspace, keeps identical sandbox and approval permissions across arms `a`–`d`, and refuses live execution without explicit `--authorized` confirmation and a positive `--max-starts` budget cap.
 
 ## Optional Vale feedback
 
