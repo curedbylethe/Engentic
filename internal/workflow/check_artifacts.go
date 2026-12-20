@@ -24,8 +24,22 @@ func stripYAMLInlineComment(val string) string {
 	var quote byte
 	for i := 0; i < len(val); i++ {
 		c := val[i]
-		if quote != 0 {
-			if c == quote && (i == 0 || val[i-1] != '\\') {
+		if quote == '"' {
+			if c == '\\' && i+1 < len(val) {
+				i++
+				continue
+			}
+			if c == '"' {
+				quote = 0
+			}
+			continue
+		}
+		if quote == '\'' {
+			if c == '\'' {
+				if i+1 < len(val) && val[i+1] == '\'' {
+					i++
+					continue
+				}
 				quote = 0
 			}
 			continue
@@ -41,18 +55,135 @@ func stripYAMLInlineComment(val string) string {
 	return strings.TrimSpace(val)
 }
 
+func unquoteYAMLScalar(raw string) string {
+	val := stripYAMLInlineComment(raw)
+	if len(val) >= 2 && ((val[0] == '"' && val[len(val)-1] == '"') || (val[0] == '\'' && val[len(val)-1] == '\'')) {
+		return val[1 : len(val)-1]
+	}
+	return val
+}
+
+func splitYAMLFlowEntries(inner string) []string {
+	var entries []string
+	var quote byte
+	depth := 0
+	start := 0
+	for i := 0; i < len(inner); i++ {
+		c := inner[i]
+		if quote == '"' {
+			if c == '\\' && i+1 < len(inner) {
+				i++
+				continue
+			}
+			if c == '"' {
+				quote = 0
+			}
+			continue
+		}
+		if quote == '\'' {
+			if c == '\'' {
+				if i+1 < len(inner) && inner[i+1] == '\'' {
+					i++
+					continue
+				}
+				quote = 0
+			}
+			continue
+		}
+		switch c {
+		case '"', '\'':
+			quote = c
+		case '{', '[':
+			depth++
+		case '}', ']':
+			if depth > 0 {
+				depth--
+			}
+		case ',':
+			if depth == 0 {
+				if part := strings.TrimSpace(inner[start:i]); part != "" {
+					entries = append(entries, part)
+				}
+				start = i + 1
+			}
+		}
+	}
+	if part := strings.TrimSpace(inner[start:]); part != "" {
+		entries = append(entries, part)
+	}
+	return entries
+}
+
+func splitYAMLKeyValue(entry string) (key, val string, ok bool) {
+	var quote byte
+	depth := 0
+	for i := 0; i < len(entry); i++ {
+		c := entry[i]
+		if quote == '"' {
+			if c == '\\' && i+1 < len(entry) {
+				i++
+				continue
+			}
+			if c == '"' {
+				quote = 0
+			}
+			continue
+		}
+		if quote == '\'' {
+			if c == '\'' {
+				if i+1 < len(entry) && entry[i+1] == '\'' {
+					i++
+					continue
+				}
+				quote = 0
+			}
+			continue
+		}
+		switch c {
+		case '"', '\'':
+			quote = c
+		case '{', '[':
+			depth++
+		case '}', ']':
+			if depth > 0 {
+				depth--
+			}
+		case ':':
+			if depth == 0 {
+				return unquoteYAMLScalar(entry[:i]), entry[i+1:], true
+			}
+		}
+	}
+	return "", "", false
+}
+
+func yamlBlockIndent(line string) (int, bool) {
+	spaces := 0
+	for i := 0; i < len(line); i++ {
+		switch line[i] {
+		case ' ':
+			spaces++
+		case '\t':
+			return -1, false
+		default:
+			return spaces, true
+		}
+	}
+	return spaces, true
+}
+
 func parseSkillDeprecation(frontmatter string) (deprecated bool, canonical string) {
 	var (
-		hasMetaDep, metaDep     bool
-		hasMetaCan, topDep      bool
-		hasTopDep               bool
-		metaCan, topCan         string
-		inMetadata              bool
-		metadataIndent          int
-		metadataChildIndent     = -1
+		hasMetaDep, metaDep bool
+		hasMetaCan, topDep  bool
+		hasTopDep           bool
+		metaCan, topCan     string
+		inMetadata          bool
+		metadataIndent      int
+		metadataChildIndent = -1
 	)
 	assign := func(isMeta bool, key, rawVal string) {
-		val := strings.Trim(stripYAMLInlineComment(rawVal), `"'`)
+		val := unquoteYAMLScalar(rawVal)
 		switch key {
 		case "deprecated":
 			if isMeta {
@@ -76,29 +207,14 @@ func parseSkillDeprecation(frontmatter string) (deprecated bool, canonical strin
 		if trimmed == "" || strings.HasPrefix(trimmed, "#") {
 			continue
 		}
-		indent := len(line) - len(strings.TrimLeft(line, " \t"))
+		indent, ok := yamlBlockIndent(line)
+		if !ok {
+			continue
+		}
 		if inMetadata && indent <= metadataIndent {
 			inMetadata = false
 			metadataIndent = 0
 			metadataChildIndent = -1
-		}
-		if indent == 0 && strings.HasPrefix(trimmed, "metadata:") {
-			rest := stripYAMLInlineComment(strings.TrimPrefix(trimmed, "metadata:"))
-			if rest == "" {
-				inMetadata = true
-				metadataIndent = indent
-				metadataChildIndent = -1
-			} else if strings.HasPrefix(rest, "{") && strings.HasSuffix(rest, "}") {
-				inner := strings.TrimSpace(rest[1 : len(rest)-1])
-				for entry := range strings.SplitSeq(inner, ",") {
-					k, v, ok := strings.Cut(entry, ":")
-					if !ok {
-						continue
-					}
-					assign(true, strings.Trim(strings.TrimSpace(k), `"'`), v)
-				}
-			}
-			continue
 		}
 		if inMetadata {
 			if metadataChildIndent < 0 {
@@ -109,11 +225,33 @@ func parseSkillDeprecation(frontmatter string) (deprecated bool, canonical strin
 		} else if indent != 0 {
 			continue
 		}
-		key, val, ok := strings.Cut(trimmed, ":")
-		if !ok {
+		key, val, hasKV := splitYAMLKeyValue(trimmed)
+		if !hasKV {
 			continue
 		}
-		assign(inMetadata, strings.TrimSpace(key), val)
+		if !inMetadata && indent == 0 && key == "metadata" {
+			rest := stripYAMLInlineComment(val)
+			if rest == "" {
+				inMetadata = true
+				metadataIndent = indent
+				metadataChildIndent = -1
+			} else if strings.HasPrefix(rest, "{") && strings.HasSuffix(rest, "}") {
+				inner := strings.TrimSpace(rest[1 : len(rest)-1])
+				for _, entry := range splitYAMLFlowEntries(inner) {
+					k, v, entryOK := splitYAMLKeyValue(entry)
+					if !entryOK {
+						continue
+					}
+					trimmedV := stripYAMLInlineComment(v)
+					if strings.HasPrefix(trimmedV, "{") || strings.HasPrefix(trimmedV, "[") {
+						continue
+					}
+					assign(true, k, v)
+				}
+			}
+			continue
+		}
+		assign(inMetadata, key, val)
 	}
 	switch {
 	case hasMetaDep:

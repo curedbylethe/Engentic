@@ -101,6 +101,10 @@ func TestCheckSkillsDeprecatedAliases(t *testing.T) {
 	writeSkill(dir, "legacy-top", "---\nname: legacy-top\ndescription: Deprecated alias.\ndeprecated: true\ncanonical: engentic-review\n---\n")
 	writeSkill(dir, "nested-ignored", "---\nname: nested-ignored\ndescription: Non-deprecated with nested metadata.\nmetadata:\n  nested:\n    deprecated: true\n---\n")
 	writeSkill(dir, "nested-canonical-ignored", "---\nname: nested-canonical-ignored\ndescription: Valid deprecated alias with nested metadata.\nmetadata:\n  deprecated: \"true\"\n  canonical: engentic-review\n  nested:\n    canonical: does-not-exist\n---\n")
+	writeSkill(dir, "flow-quoted-note", "---\nname: flow-quoted-note\ndescription: Valid.\nmetadata: {note: \"a, deprecated: true\"}\n---\n")
+	writeSkill(dir, "flow-quoted-canon-note", "---\nname: flow-quoted-canon-note\ndescription: Valid.\nmetadata: {deprecated: true, canonical: \"engentic-review\", note: \"a, canonical: nope\"}\n---\n")
+	writeSkill(dir, "flow-nested-ignored", "---\nname: flow-nested-ignored\ndescription: Valid.\nmetadata: {nested: {a: 1, deprecated: \"true\", b: 2}}\n---\n")
+	writeSkill(dir, "tab-nested-ignored", "---\nname: tab-nested-ignored\ndescription: Valid.\nmetadata:\n  nested:\n\t\tdeprecated: true\n---\n")
 	checkDiagnostics(t, CheckSkills(dir))
 
 	missing := writeSkill(dir, "missing-target", "---\nname: missing-target\ndescription: Old.\nmetadata:\n  deprecated: \"true\"\n---\n")
@@ -110,15 +114,35 @@ func TestCheckSkillsDeprecatedAliases(t *testing.T) {
 	tabComment := writeSkill(dir, "tab-comment", "---\nname: tab-comment\ndescription: Old.\nmetadata:\n  deprecated: true\t# note\n---\n")
 	mixedOverride := writeSkill(dir, "mixed-override", "---\nname: mixed-override\ndescription: Old.\nmetadata:\n  deprecated: \"true\"\n  canonical: \"\"\ndeprecated: \"false\"\n---\n")
 	flowMeta := writeSkill(dir, "flow-meta", "---\nname: flow-meta\ndescription: Old.\nmetadata: {deprecated: true, canonical: \"\"}\n---\n")
+	flowNestedCanon := writeSkill(dir, "flow-nested-canon", "---\nname: flow-nested-canon\ndescription: Old.\nmetadata: {deprecated: true, nested: {a: 1, canonical: \"does-not-exist\", b: 2}}\n---\n")
+	flowCommaCanon := writeSkill(dir, "flow-comma-canon", "---\nname: flow-comma-canon\ndescription: Old.\nmetadata: {deprecated: true, canonical: \"foo,bar\"}\n---\n")
+	flowQuotedBypassCanon := writeSkill(dir, "flow-quoted-bypass-canon", "---\nname: flow-quoted-bypass-canon\ndescription: Old.\nmetadata: {deprecated: true, canonical: \"engentic-nope\", note: \"x, canonical: engentic-review\"}\n---\n")
+	flowQuotedBypassDep := writeSkill(dir, "flow-quoted-bypass-dep", "---\nname: flow-quoted-bypass-dep\ndescription: Old.\nmetadata: {deprecated: true, canonical: \"\", note: \"x, deprecated: false\"}\n---\n")
+	flowNestedBypassDep := writeSkill(dir, "flow-nested-bypass-dep", "---\nname: flow-nested-bypass-dep\ndescription: Old.\nmetadata: {deprecated: true, canonical: \"\", nested: {a: 1, deprecated: false}}\n---\n")
+	quotedBlockDouble := writeSkill(dir, "quoted-block-double", "---\nname: quoted-block-double\ndescription: Old.\nmetadata:\n  \"deprecated\": \"true\"\n---\n")
+	quotedBlockSingle := writeSkill(dir, "quoted-block-single", "---\nname: quoted-block-single\ndescription: Old.\nmetadata:\n  'deprecated': 'true'\n  'canonical': ''\n---\n")
+	quotedTopKey := writeSkill(dir, "quoted-top-key", "---\nname: quoted-top-key\ndescription: Old.\n\"deprecated\": true\n---\n")
+	doubleEscapedBackslash := writeSkill(dir, "double-escaped-backslash", "---\nname: double-escaped-backslash\ndescription: Old.\nmetadata:\n  deprecated: \"true\"\n  canonical: \"a\\\\\" # c\n---\n")
+	singleLiteralBackslash := writeSkill(dir, "single-literal-backslash", "---\nname: single-literal-backslash\ndescription: Old.\nmetadata:\n  deprecated: 'true' # comment\n  canonical: 'a\\' # comment\n---\n")
 
 	got := CheckSkills(dir)
 	want := []string{
 		absent + ": deprecated skill canonical target 'engentic-nope' does not exist",
 		chain + ": deprecated skill canonical target 'review-plan' is itself deprecated",
+		doubleEscapedBackslash + ": deprecated skill canonical target 'a\\\\' does not exist",
+		flowCommaCanon + ": deprecated skill canonical target 'foo,bar' does not exist",
 		flowMeta + ": deprecated skill missing canonical target",
+		flowNestedBypassDep + ": deprecated skill missing canonical target",
+		flowNestedCanon + ": deprecated skill missing canonical target",
+		flowQuotedBypassCanon + ": deprecated skill canonical target 'engentic-nope' does not exist",
+		flowQuotedBypassDep + ": deprecated skill missing canonical target",
 		missing + ": deprecated skill missing canonical target",
 		mixedOverride + ": deprecated skill missing canonical target",
+		quotedBlockDouble + ": deprecated skill missing canonical target",
+		quotedBlockSingle + ": deprecated skill missing canonical target",
+		quotedTopKey + ": deprecated skill missing canonical target",
 		self + ": deprecated skill cannot alias itself",
+		singleLiteralBackslash + ": deprecated skill canonical target 'a\\' does not exist",
 		tabComment + ": deprecated skill missing canonical target",
 	}
 	if !slices.Equal(got, want) {
