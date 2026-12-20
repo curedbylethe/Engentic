@@ -165,6 +165,8 @@ Tokless installs and configures RTK, ProjectMem, Context-Mode, and CodeGraph bef
 
 ### Optional integrations
 
+Installed global rules ([`rules/tools.md`](../rules/tools.md)) provide short selection cues and fallbacks for these tools so tasks can continue with ordinary commands when an integration is unavailable or redundant. Run `engentic doctor` to inspect static wiring and phase results; see [doctor checks](CLI.md#doctor-evidence).
+
 | Tool / Integration | Purpose | Required? | Detection | Fallback When Unavailable |
 | :--- | :--- | :--- | :--- | :--- |
 | **CodeGraph** (`codegraph_explore`, `codegraph`) | Call-graph queries and [offline repository maps](#export-a-repository-map) (`engentic repo-map` in the Go CLI). | No | Map export checks `.codegraph/codegraph.db`, `codegraph`, and `sqlite3` on `PATH`. | Standard file search and read tools. Map export reports missing prerequisites. |
