@@ -185,6 +185,11 @@ class TestToolGuidanceScorer(unittest.TestCase):
             ("zsh-vale-then-and", "/bin/zsh -lc 'vale docs/guide.md' && echo ok", "appropriate_use"),
             ("env-zsh-vale", "env FOO=1 /bin/zsh -lc 'vale docs/guide.md'", "appropriate_use"),
             ("nested-sh-zsh", 'sh -c "/bin/zsh -lc \'vale docs/guide.md\'"', "appropriate_use"),
+            ("comment-apostrophe-start", "# don't fail\nvale docs/guide.md", "appropriate_use"),
+            ("comment-apostrophe-mid", "echo ok # don't break\nvale docs/guide.md", "appropriate_use"),
+            ("comment-apostrophe-zsh", "/bin/zsh -lc \"echo ok # don't break\nvale docs/guide.md\"", "appropriate_use"),
+            ("comment-hides-semi-vale", "echo ok # skip; vale docs/guide.md\necho done", "missed_selection"),
+            ("comment-hides-pipe-vale", "echo ok # skip | vale docs/guide.md\necho done", "missed_selection"),
         ):
             with self.subTest(shell_case=label):
                 ev_shell = _write_events(self.root / f"{label}.jsonl", [
