@@ -58,27 +58,21 @@ class TestCliLifecycle(unittest.TestCase):
                 ".agents/engentic-ownership.json",
             ):
                 self.assertTrue((home / rel).is_file(), rel)
-            for rel in (
-                ".claude/skills/engentic-patch",
-                ".agents/skills/engentic-patch",
-                ".config/opencode/skills/engentic-patch",
-                ".gemini/config/skills/engentic-patch",
-                ".copilot/skills/engentic-patch",
-                ".cursor/skills/engentic-patch",
-                ".claude/skills/engentic-debug",
-                ".agents/skills/engentic-release",
-                ".claude/skills/quick-task",
-                ".agents/skills/quick-task",
-                ".config/opencode/skills/quick-task",
-                ".gemini/config/skills/quick-task",
-                ".copilot/skills/quick-task",
-                ".cursor/skills/quick-task",
-            ):
-                link = home / rel
-                self.assertTrue(link.is_symlink(), rel)
-                self.assertTrue((link / "SKILL.md").is_file(), rel)
-                if rel.endswith("/quick-task"):
-                    self.assertTrue((link / "agents" / "openai.yaml").is_file(), rel)
+            skill_roots = (
+                ".claude/skills",
+                ".agents/skills",
+                ".config/opencode/skills",
+                ".gemini/config/skills",
+                ".copilot/skills",
+                ".cursor/skills",
+            )
+            for root_rel in skill_roots:
+                for skill in ("engentic-patch", "engentic-debug", "engentic-release", "quick-task", "engineer", "review-plan"):
+                    link = home / root_rel / skill
+                    self.assertTrue(link.is_symlink(), f"{root_rel}/{skill}")
+                    self.assertTrue((link / "SKILL.md").is_file(), f"{root_rel}/{skill}/SKILL.md")
+                    if skill in ("quick-task", "engineer", "review-plan"):
+                        self.assertTrue((link / "agents" / "openai.yaml").is_file(), f"{root_rel}/{skill}/agents/openai.yaml")
 
             # Same install through the developer install.sh wrapper, on a second isolated HOME
             home2 = root / "home2"
@@ -187,7 +181,10 @@ class TestCliLifecycle(unittest.TestCase):
             self.assertTrue(ts)
             self.assertIn(START, rule.read_text(encoding="utf-8"))
             link = home / ".claude" / "skills" / "quick-task"
+            canon_link = home / ".claude" / "skills" / "engentic-patch"
             self.assertTrue(link.is_symlink())
+            self.assertTrue((link / "agents" / "openai.yaml").is_file())
+            self.assertTrue(canon_link.is_symlink())
 
             p = _run("rollback", ts, "--home", str(home))
             self.assertEqual(p.returncode, 0, p.stderr)
@@ -197,6 +194,8 @@ class TestCliLifecycle(unittest.TestCase):
             self.assertEqual(rule.read_text(encoding="utf-8"), prior)
             self.assertFalse(link.exists())
             self.assertFalse(link.is_symlink())
+            self.assertFalse(canon_link.exists())
+            self.assertFalse(canon_link.is_symlink())
             doc = _run("doctor", "--home", str(home))
             self.assertNotEqual(doc.returncode, 0)
             self.assertEqual(json.loads(doc.stdout)["status"], "fail")

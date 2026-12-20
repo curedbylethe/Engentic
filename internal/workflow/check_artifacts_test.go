@@ -99,19 +99,27 @@ func TestCheckSkillsDeprecatedAliases(t *testing.T) {
 	writeSkill(dir, "engentic-review", "---\nname: engentic-review\ndescription: Review changes.\n---\n")
 	writeSkill(dir, "review-plan", "---\nname: review-plan\ndescription: Deprecated alias.\nmetadata:\n  deprecated: \"true\"\n  canonical: engentic-review\n---\n")
 	writeSkill(dir, "legacy-top", "---\nname: legacy-top\ndescription: Deprecated alias.\ndeprecated: true\ncanonical: engentic-review\n---\n")
+	writeSkill(dir, "nested-ignored", "---\nname: nested-ignored\ndescription: Non-deprecated with nested metadata.\nmetadata:\n  nested:\n    deprecated: true\n---\n")
+	writeSkill(dir, "nested-canonical-ignored", "---\nname: nested-canonical-ignored\ndescription: Valid deprecated alias with nested metadata.\nmetadata:\n  deprecated: \"true\"\n  canonical: engentic-review\n  nested:\n    canonical: does-not-exist\n---\n")
 	checkDiagnostics(t, CheckSkills(dir))
 
 	missing := writeSkill(dir, "missing-target", "---\nname: missing-target\ndescription: Old.\nmetadata:\n  deprecated: \"true\"\n---\n")
 	self := writeSkill(dir, "self-alias", "---\nname: self-alias\ndescription: Old.\nmetadata:\n  deprecated: true\n  canonical: self-alias\n---\n")
 	absent := writeSkill(dir, "absent-target", "---\nname: absent-target\ndescription: Old.\nmetadata:\n  deprecated: \"true\"\n  canonical: engentic-nope\n---\n")
 	chain := writeSkill(dir, "chain-alias", "---\nname: chain-alias\ndescription: Old.\nmetadata:\n  deprecated: \"true\"\n  canonical: review-plan\n---\n")
+	tabComment := writeSkill(dir, "tab-comment", "---\nname: tab-comment\ndescription: Old.\nmetadata:\n  deprecated: true\t# note\n---\n")
+	mixedOverride := writeSkill(dir, "mixed-override", "---\nname: mixed-override\ndescription: Old.\nmetadata:\n  deprecated: \"true\"\n  canonical: \"\"\ndeprecated: \"false\"\n---\n")
+	flowMeta := writeSkill(dir, "flow-meta", "---\nname: flow-meta\ndescription: Old.\nmetadata: {deprecated: true, canonical: \"\"}\n---\n")
 
 	got := CheckSkills(dir)
 	want := []string{
 		absent + ": deprecated skill canonical target 'engentic-nope' does not exist",
 		chain + ": deprecated skill canonical target 'review-plan' is itself deprecated",
+		flowMeta + ": deprecated skill missing canonical target",
 		missing + ": deprecated skill missing canonical target",
+		mixedOverride + ": deprecated skill missing canonical target",
 		self + ": deprecated skill cannot alias itself",
+		tabComment + ": deprecated skill missing canonical target",
 	}
 	if !slices.Equal(got, want) {
 		t.Fatalf("CheckSkills() = %q, want %q", got, want)

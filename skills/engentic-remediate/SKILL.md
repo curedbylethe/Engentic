@@ -31,7 +31,7 @@ Follow `PLAN-FORMAT.md` and `WORKFLOW.md` (resolved from `engentic/contracts/` o
 
 ### Step 0 — Orientation and target resolution
 
-Run `WORKFLOW.md` section 5 orientation. Resolve PR (explicit, conversation, or adapter lookup) and review target via **Review target resolution** in `WORKFLOW.md` section 3. Verify `Repo-ID:` and `matches_remote`. With a PR and no plan/note target, report both missing lookups and skip Step 6.
+Run `WORKFLOW.md` section 5 orientation. Resolve PR (explicit, conversation, or adapter lookup) and review target via **Review target resolution** in `WORKFLOW.md` section 3. Verify `Repo-ID:` and `matches_remote`. With a PR and no plan/note target, report both missing lookups and skip Step 4.
 
 ### Step 1 — Find the review and select findings
 
