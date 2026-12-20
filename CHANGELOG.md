@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+### Added
+
+- Documented verified ProjectMem `0.3.7` persistence, clone, concurrency, and global-promotion limits in `docs/PROJECTMEM-PERSISTENCE.md` with the opt-in check `scripts/test-projectmem-persistence.py`.
+- Added optional `## Tools` (`ProjectMem: off | local`) to `contracts/OVERLAY-TEMPLATE.md` and `contracts/WORKFLOW.md`, and updated `skills/project-init/SKILL.md` to expose documented Vale `Prose feedback` choices and optional ProjectMem modes without running `pjm init` or recommending writable `shared` tracking.
+
 ### Changed
 
 - Updated `rules/tools.md` with concise selection cues, fallbacks, and evidence-reuse guidance for RTK, CodeGraph, Context Mode, Vale, and ProjectMem, and linked `engentic doctor` diagnostics from `docs/GETTING-STARTED.md`.

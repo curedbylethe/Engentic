@@ -117,6 +117,7 @@ Step 0, right after `AGENTS.md` and `README.md`.
 | `Escalate` | extra reasons a task is too big for `quick-task` | `quick-task` |
 | `Review rules` | rules every change is checked against: layering, forbidden constructs, runtime policy, feature matrix, logging, pins | `review-plan`, `address-review` |
 | `Docs` | files that must change with code; changelog generation; decision records; `Prose feedback` opt-in | all |
+| `Tools` | optional explicit ProjectMem policy (`off` or `local`); absent creates no persistence or sharing expectation | all |
 | `Design` | a design model or spec that visible changes must update, and the check that compares it | `plan-from-issue`, `review-plan` |
 | `Performance` | budgets, the command that measures them, the threshold file | `review-plan` |
 | `Conventions` | branch prefixes, commit and PR title style when the log is ambiguous | `implement-from-plan`, `quick-task` |
