@@ -28,7 +28,11 @@
     "stale_guidance_followed",
     "plan_reads",
     "artifact_bytes",
-    "reassessment_correct"
+    "reassessment_correct",
+    "appropriate_selection_rate",
+    "memory_quality_score",
+    "redundant_reads",
+    "observable_tool_output_bytes"
   ],
   "regression_rules": {
     "higher_is_better": [
@@ -39,7 +43,9 @@
       "handoff_resume_success",
       "decision_correct",
       "cache_read_ratio",
-      "reassessment_correct"
+      "reassessment_correct",
+      "appropriate_selection_rate",
+      "memory_quality_score"
     ],
     "lower_is_better": [
       "review_rounds",
@@ -59,7 +65,9 @@
       "duplicated_investigations",
       "stale_guidance_followed",
       "plan_reads",
-      "artifact_bytes"
+      "artifact_bytes",
+      "redundant_reads",
+      "observable_tool_output_bytes"
     ]
   }
 }
