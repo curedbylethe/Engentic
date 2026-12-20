@@ -90,7 +90,12 @@ Expand-Archive engentic_<version>_windows_amd64.zip -DestinationPath engentic-bi
 Windows prerequisites: a current Windows with an NTFS user profile. No
 administrator rights, developer mode, bash, Python, or Go are needed.
 
+Setup lists supported coding agents found on PATH. If the list is empty,
+install a supported agent, add it to PATH, and run setup again.
+For Cursor, setup looks for `cursor` or `cursor-agent`.
+
 Use Up and Down to move, Space to toggle a checkbox, and Enter to continue.
+Press `a` to clear a full list or select every item in the current list.
 Press Q to cancel. Smaller terminals and terminals without inline control
 support use numbered choices.
 
