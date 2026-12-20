@@ -178,6 +178,13 @@ class TestToolGuidanceScorer(unittest.TestCase):
             ("unspaced-and", "rg foo docs/guide.md&&vale docs/guide.md", "appropriate_use"),
             ("unspaced-pipe", "cat docs/guide.md|vale docs/guide.md", "appropriate_use"),
             ("quoted-pipe", "rg 'a|vale' docs/guide.md", "missed_selection"),
+            ("newline-in-zsh", "/bin/zsh -lc 'echo ok\nvale docs/guide.md'", "appropriate_use"),
+            ("newline-comment", "echo ok # comment\nvale docs/guide.md", "appropriate_use"),
+            ("pipe-and", "cat docs/guide.md|&vale docs/guide.md", "appropriate_use"),
+            ("zsh-then-and-vale", "/bin/zsh -lc 'echo ok' && vale docs/guide.md", "appropriate_use"),
+            ("zsh-vale-then-and", "/bin/zsh -lc 'vale docs/guide.md' && echo ok", "appropriate_use"),
+            ("env-zsh-vale", "env FOO=1 /bin/zsh -lc 'vale docs/guide.md'", "appropriate_use"),
+            ("nested-sh-zsh", 'sh -c "/bin/zsh -lc \'vale docs/guide.md\'"', "appropriate_use"),
         ):
             with self.subTest(shell_case=label):
                 ev_shell = _write_events(self.root / f"{label}.jsonl", [

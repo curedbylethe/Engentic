@@ -40,7 +40,7 @@ TOOL_NAMES = {
     "projectmem": {"log_issue", "record_attempt", "record_fix", "add_decision", "add_note", "pjm"},
 }
 FALLBACK_TOKENS = {"rg", "grep", "cat", "sed", "head", "tail", "awk", "python3", "read_file", "read", "view_file", "editorial"}
-SHELL_SEPARATORS = {"&&", "||", ";", "|", "&", "\n"}
+SHELL_SEP_CHARS = set(";&|\n")
 ENV_FLAG_WITH_ARG = {"-u", "-C", "-S"}
 ENV_FLAG_NO_ARG = {"-i", "-0"}
 BLIND_STRIP_KEYS = ("arm", "config_id", "run_id", "work", "home", "repo", "plan_dir", "projectmem_home")
@@ -169,21 +169,99 @@ def score_task(
     }
 
 
+def _tokenize_shell(script: str) -> list[str]:
+    try:
+        lexer = shlex.shlex(script, posix=True, punctuation_chars=";&|\n")
+        lexer.whitespace = lexer.whitespace.replace("\n", "")
+        lexer.whitespace_split = True
+        lexer.commenters = ""
+        return list(lexer)
+    except ValueError:
+        return re.split(r"\s+", script)
+
+
+def _unwrap_shell_argv(argv: list[str]) -> str | None:
+    if len(argv) >= 3 and pathlib.PurePosixPath(argv[0]).name.lower() in {"sh", "bash", "zsh"}:
+        if argv[1] in {"-c", "-lc"} and not any(tok and set(tok) <= SHELL_SEP_CHARS for tok in argv[3:]):
+            return argv[2]
+        if (
+            len(argv) >= 4
+            and argv[1] in {"-l", "-e"}
+            and argv[2] == "-c"
+            and not any(tok and set(tok) <= SHELL_SEP_CHARS for tok in argv[4:])
+        ):
+            return argv[3]
+    return None
+
+
 def _unwrap_shell_script(cmd: str | list[Any]) -> str:
-    """Unwrap `sh`/`bash`/`zsh -c`/`-lc` wrappers without flattening list argv first."""
+    """Unwrap standalone `sh`/`bash`/`zsh -c`/`-lc` wrappers without truncating chained commands."""
     if isinstance(cmd, list):
         argv = [str(part) for part in cmd]
         fallback = " ".join(argv)
     else:
         raw = str(cmd or "")
         fallback = raw
-        try:
-            argv = shlex.split(raw)
-        except ValueError:
-            return raw
-    if len(argv) >= 3 and pathlib.PurePosixPath(argv[0]).name.lower() in {"sh", "bash", "zsh"} and argv[1] in {"-c", "-lc"}:
-        return argv[2]
-    return fallback
+        argv = _tokenize_shell(raw)
+    inner = _unwrap_shell_argv(argv)
+    return inner if inner is not None else fallback
+
+
+def _extract_shell_tokens(cmd: str | list[Any], depth: int = 0) -> set[str]:
+    if depth > 2:
+        return set()
+    if isinstance(cmd, list):
+        argv = [str(part) for part in cmd]
+        inner = _unwrap_shell_argv(argv)
+        if inner is not None:
+            return _extract_shell_tokens(inner, depth + 1)
+        parts = argv
+    else:
+        parts = _tokenize_shell(str(cmd or ""))
+    tokens: set[str] = set()
+    segments: list[list[str]] = []
+    current: list[str] = []
+    for part in parts:
+        if part and set(part) <= SHELL_SEP_CHARS:
+            if current:
+                segments.append(current)
+                current = []
+        else:
+            current.append(part)
+    if current:
+        segments.append(current)
+    for seg in segments:
+        idx = 0
+        in_env = False
+        while idx < len(seg):
+            part = seg[idx]
+            if "=" in part and not part.startswith("=") and part.split("=", 1)[0].isidentifier():
+                idx += 1
+                continue
+            base = pathlib.PurePosixPath(part).name.lower()
+            if in_env:
+                if part == "--":
+                    in_env = False
+                    idx += 1
+                    continue
+                if part in ENV_FLAG_WITH_ARG:
+                    idx += 2
+                    continue
+                if part in ENV_FLAG_NO_ARG or part.startswith(("-u", "--unset=")):
+                    idx += 1
+                    continue
+                in_env = False
+            elif base == "env":
+                in_env = True
+                idx += 1
+                continue
+            inner = _unwrap_shell_argv(seg[idx:])
+            if inner is not None:
+                tokens |= _extract_shell_tokens(inner, depth + 1)
+            else:
+                tokens.add(base)
+            break
+    return tokens
 
 
 def _invoked_tokens(name: str, raw_command: str | list[Any]) -> set[str]:
@@ -196,47 +274,7 @@ def _invoked_tokens(name: str, raw_command: str | list[Any]) -> set[str]:
             tokens.add(clean_name.rsplit("__", 1)[-1])
         if "/" in clean_name:
             tokens.add(clean_name.rsplit("/", 1)[-1])
-    script = _unwrap_shell_script(raw_command)
-    if script.strip():
-        try:
-            lexer = shlex.shlex(script, posix=True, punctuation_chars=";&|\n")
-            lexer.whitespace_split = True
-            parts = list(lexer)
-        except ValueError:
-            parts = re.split(r"\s+", script)
-        at_start = True
-        in_env = False
-        skip_env_arg = False
-        for part in parts:
-            if part in SHELL_SEPARATORS or part.strip() == "\n":
-                at_start = True
-                in_env = False
-                skip_env_arg = False
-                continue
-            if not at_start:
-                continue
-            if skip_env_arg:
-                skip_env_arg = False
-                continue
-            if "=" in part and not part.startswith("=") and part.split("=", 1)[0].isidentifier():
-                continue
-            base = pathlib.PurePosixPath(part).name.lower()
-            if in_env:
-                if part == "--":
-                    in_env = False
-                    continue
-                if part in ENV_FLAG_WITH_ARG:
-                    skip_env_arg = True
-                    continue
-                if part in ENV_FLAG_NO_ARG:
-                    continue
-                in_env = False
-            elif base == "env":
-                in_env = True
-                continue
-            tokens.add(base)
-            at_start = False
-    return tokens
+    return tokens | _extract_shell_tokens(raw_command)
 
 
 def _classify_selection(
