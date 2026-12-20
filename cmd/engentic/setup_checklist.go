@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"slices"
 )
 
 func terminalSetupChoices(out io.Writer, input *bufio.Reader, question string, options []string, defaultChoice string) ([]string, bool) {
@@ -23,7 +24,8 @@ func setupChecklist(out io.Writer, input *bufio.Reader, question string, options
 		checked[i] = defaultChoice == "all"
 	}
 	cursor := 0
-	notice := "Up/Down move   Space toggle   Enter continue   Q cancel"
+	const controls = "Arrows move  Space toggle  A toggle all  Enter next  Q quit"
+	notice := controls
 	clear := fmt.Sprintf("\x1b[%dA\r\x1b[J", len(options)+2)
 	focus, reset := "", ""
 	if color {
@@ -45,6 +47,7 @@ func setupChecklist(out io.Writer, input *bufio.Reader, question string, options
 			}
 		}
 		fmt.Fprintln(out, notice)
+		notice = controls
 
 		for {
 			key, err := input.ReadByte()
@@ -74,6 +77,11 @@ func setupChecklist(out io.Writer, input *bufio.Reader, question string, options
 				switch key {
 				case ' ':
 					checked[cursor] = !checked[cursor]
+				case 'a', 'A':
+					selectAll := slices.Contains(checked, false)
+					for i := range checked {
+						checked[i] = selectAll
+					}
 				case '\t':
 					cursor = (cursor + 1) % len(options)
 				case 'q', 'Q', 3, 4:
@@ -90,7 +98,7 @@ func setupChecklist(out io.Writer, input *bufio.Reader, question string, options
 						fmt.Fprint(out, clear)
 						return selected, true
 					}
-					notice = "Select at least one coding agent. Space toggles a choice."
+					notice = "Select at least one coding agent. Use Space or A to select."
 				default:
 					continue
 				}

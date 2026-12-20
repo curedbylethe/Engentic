@@ -4,7 +4,10 @@ import (
 	"bufio"
 	"fmt"
 	"io"
+	"os"
+	"os/exec"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strconv"
 	"strings"
@@ -17,7 +20,12 @@ type setupPicker func(io.Writer, *bufio.Reader, string, []string, string) ([]str
 func runSetup(home string, input *bufio.Reader, out, stderr io.Writer, pick setupPicker) int {
 	home = filepath.Clean(home)
 	fmt.Fprintln(out, "Engentic setup")
-	harnesses, ok := pick(out, input, "Which coding agents do you use?", install.DefaultHarnesses, "all")
+	available := setupHarnesses()
+	if len(available) == 0 {
+		fmt.Fprintln(stderr, "ERROR: No supported coding agents found on PATH. Install a supported agent and run engentic again.")
+		return 1
+	}
+	harnesses, ok := pick(out, input, "Which coding agents do you use?", available, "all")
 	if !ok {
 		fmt.Fprintln(out, "Setup canceled.")
 		return 0
@@ -84,6 +92,42 @@ func runSetup(home string, input *bufio.Reader, out, stderr io.Writer, pick setu
 	return runInstaller("install", args, out, stderr, &installerSetup{
 		input: input, tools: tools, toolHarnesses: toolHarnesses, reviewToken: token, safetyHooks: hooks,
 	})
+}
+
+func setupHarnesses() []string {
+	commands := map[string][]string{
+		"claude-code": {"claude"},
+		"opencode":    {"opencode", "opencode-native"},
+		"antigravity": {"agy", "antigravity"},
+		"cursor":      {"cursor-agent", "cursor"},
+	}
+	// Check explicit PATH entries, including relative ones, without Windows' implicit current-directory search.
+	var dirs []string
+	for _, entry := range filepath.SplitList(os.Getenv("PATH")) {
+		if runtime.GOOS == "windows" && entry == "" {
+			continue
+		}
+		if dir, err := filepath.Abs(entry); err == nil {
+			dirs = append(dirs, dir)
+		}
+	}
+	var available []string
+	for _, harness := range install.DefaultHarnesses {
+		names := commands[harness]
+		if len(names) == 0 {
+			names = []string{harness}
+		}
+		for _, name := range names {
+			if slices.ContainsFunc(dirs, func(dir string) bool {
+				_, err := exec.LookPath(filepath.Join(dir, name))
+				return err == nil
+			}) {
+				available = append(available, harness)
+				break
+			}
+		}
+	}
+	return available
 }
 
 func setupMigration(out io.Writer, opts install.PlanOptions) (string, error) {

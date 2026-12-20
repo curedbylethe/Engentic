@@ -4,12 +4,14 @@
 
 ### Added
 
+- Added the `a` key to select or clear all coding agents or optional tools in the current setup checklist.
 - Documented verified ProjectMem `0.3.7` persistence, clone, concurrency, and global-promotion limits in `docs/PROJECTMEM-PERSISTENCE.md` with the opt-in check `scripts/test-projectmem-persistence.py`.
 - Added optional `## Tools` (`ProjectMem: off | local`) to `contracts/OVERLAY-TEMPLATE.md` and `contracts/WORKFLOW.md`, and updated `skills/project-init/SKILL.md` to expose documented Vale `Prose feedback` choices and optional ProjectMem modes without running `pjm init` or recommending writable `shared` tracking.
 - Added the `v0.6.0` contextual tool guidance evaluation protocol (`evals/baselines/tool-guidance-v0.6.0-protocol.md`), deterministic `F14-tool-guidance` fixture, contained scorer (`evals/score_tool_guidance.py`), and zero-spend preflight driver (`evals/live_tool_guidance_session.py`).
 
 ### Changed
 
+- Interactive setup lists only supported coding agents found on PATH.
 - Interactive setup asks whether to install optional tools for compatible harnesses when the selection includes core-only harnesses.
 - Updated `rules/tools.md` with concise selection cues, fallbacks, and evidence-reuse guidance for RTK, CodeGraph, Context Mode, Vale, and ProjectMem, and linked `engentic doctor` diagnostics from `docs/GETTING-STARTED.md`.
 

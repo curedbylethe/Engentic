@@ -6,7 +6,8 @@
 
 Run `engentic` in a terminal to start setup. On Windows, you can also
 double-click `engentic.exe`. Setup uses inline checkboxes for coding agents
-and optional tools on supported terminals. Completed checklists clear from
+found on PATH and for optional tools on supported terminals. Press `a` to
+select or clear all items in the current checklist. Completed checklists clear from
 the screen. Set `NO_COLOR` to disable color. Setup can install the safety hook
 and backs up the settings it changes. Setup requires confirmation before applying.
 A bare launch with redirected input or
