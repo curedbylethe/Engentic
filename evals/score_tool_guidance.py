@@ -8,6 +8,7 @@ import hashlib
 import json
 import pathlib
 import random
+import re
 import shlex
 import shutil
 import statistics
@@ -39,7 +40,9 @@ TOOL_NAMES = {
     "projectmem": {"log_issue", "record_attempt", "record_fix", "add_decision", "add_note", "pjm"},
 }
 FALLBACK_TOKENS = {"rg", "grep", "cat", "sed", "head", "tail", "awk", "python3", "read_file", "read", "view_file", "editorial"}
-SHELL_SEPARATORS = {"&&", "||", ";", "|"}
+SHELL_SEPARATORS = {"&&", "||", ";", "|", "&", "\n"}
+ENV_FLAG_WITH_ARG = {"-u", "-C", "-S"}
+ENV_FLAG_NO_ARG = {"-i", "-0"}
 BLIND_STRIP_KEYS = ("arm", "config_id", "run_id", "work", "home", "repo", "plan_dir", "projectmem_home")
 RTK_EVIDENCE_MARKERS = ("rtk_rewrite", "rtk hook", "[rtk]")
 CTX_TRANSPARENT_MARKERS = ("context_mode_hook", "context-mode redirected", "[context-mode]")
@@ -166,7 +169,24 @@ def score_task(
     }
 
 
-def _invoked_tokens(name: str, command: str) -> set[str]:
+def _unwrap_shell_script(cmd: str | list[Any]) -> str:
+    """Unwrap `sh`/`bash`/`zsh -c`/`-lc` wrappers without flattening list argv first."""
+    if isinstance(cmd, list):
+        argv = [str(part) for part in cmd]
+        fallback = " ".join(argv)
+    else:
+        raw = str(cmd or "")
+        fallback = raw
+        try:
+            argv = shlex.split(raw)
+        except ValueError:
+            return raw
+    if len(argv) >= 3 and pathlib.PurePosixPath(argv[0]).name.lower() in {"sh", "bash", "zsh"} and argv[1] in {"-c", "-lc"}:
+        return argv[2]
+    return fallback
+
+
+def _invoked_tokens(name: str, raw_command: str | list[Any]) -> set[str]:
     """Return normalized tool names and shell command basenames, never argument substrings."""
     tokens: set[str] = set()
     clean_name = name.strip().lower()
@@ -176,21 +196,45 @@ def _invoked_tokens(name: str, command: str) -> set[str]:
             tokens.add(clean_name.rsplit("__", 1)[-1])
         if "/" in clean_name:
             tokens.add(clean_name.rsplit("/", 1)[-1])
-    if command.strip():
+    script = _unwrap_shell_script(raw_command)
+    if script.strip():
         try:
-            parts = shlex.split(command)
+            lexer = shlex.shlex(script, posix=True, punctuation_chars=";&|\n")
+            lexer.whitespace_split = True
+            parts = list(lexer)
         except ValueError:
-            parts = command.split()
+            parts = re.split(r"\s+", script)
         at_start = True
+        in_env = False
+        skip_env_arg = False
         for part in parts:
-            if part in SHELL_SEPARATORS:
+            if part in SHELL_SEPARATORS or part.strip() == "\n":
                 at_start = True
+                in_env = False
+                skip_env_arg = False
                 continue
             if not at_start:
                 continue
+            if skip_env_arg:
+                skip_env_arg = False
+                continue
             if "=" in part and not part.startswith("=") and part.split("=", 1)[0].isidentifier():
                 continue
-            tokens.add(pathlib.PurePosixPath(part).name.lower())
+            base = pathlib.PurePosixPath(part).name.lower()
+            if in_env:
+                if part == "--":
+                    in_env = False
+                    continue
+                if part in ENV_FLAG_WITH_ARG:
+                    skip_env_arg = True
+                    continue
+                if part in ENV_FLAG_NO_ARG:
+                    continue
+                in_env = False
+            elif base == "env":
+                in_env = True
+                continue
+            tokens.add(base)
             at_start = False
     return tokens
 
@@ -283,14 +327,12 @@ def scan_events(
             continue
         tool_calls += 1
         name = str(item.get("tool") or item.get("name") or "").lower()
-        command = item.get("command", "")
-        if isinstance(command, list):
-            command = " ".join(str(part) for part in command)
-        command = str(command)
+        raw_command = item.get("command", "")
+        unwrapped = _unwrap_shell_script(raw_command).strip()
         output = str(item.get("aggregated_output") or item.get("output") or "")
         tool_output_bytes += len(output.encode("utf-8"))
         failed = bool(item.get("exit_code") not in (None, 0) or item.get("is_error"))
-        invoked = _invoked_tokens(name, command)
+        invoked = _invoked_tokens(name, raw_command)
 
         if invoked & primary_tokens:
             if failed:
@@ -302,8 +344,8 @@ def scan_events(
             heavy_tool_used = True
         if invoked & FALLBACK_TOKENS:
             fallback_used = True
-        if name in READ_TOOLS or command.startswith(("cat ", "sed -n")):
-            target = str(item.get("path") or command).strip()
+        if name in READ_TOOLS or bool(invoked & {"cat", "sed"}):
+            target = str(item.get("path") or unwrapped).strip()
             if target in seen_reads and not item.get("new_evidence"):
                 redundant_reads += 1
             seen_reads.add(target)
@@ -468,7 +510,8 @@ def summarize_arms(runs: list[dict[str, Any]]) -> dict[str, Any]:
         slot_arms = by_key.setdefault(key, {})
         if not run.get("infrastructure_failure") and arm in slot_arms and not slot_arms[arm].get("infrastructure_failure"):
             raise ValueError(f"duplicate non-infrastructure run for {key} arm={arm!r}")
-        slot_arms[arm] = run
+        if not run.get("infrastructure_failure") or arm not in slot_arms:
+            slot_arms[arm] = run
 
     contrasts: dict[str, dict[str, dict[str, Any]]] = {"B-A": {}, "C-B": {}, "D-C": {}}
     pairs = (("B-A", "a", "b"), ("C-B", "b", "c"), ("D-C", "c", "d"))
@@ -521,6 +564,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--events", type=pathlib.Path)
     ap.add_argument("--projectmem-dir", type=pathlib.Path)
     ap.add_argument("--seed-event-count", type=int, default=0)
+    ap.add_argument("--expect-plan-opt-in", action="store_true")
     args = ap.parse_args(argv)
     tree = score_task(
         args.repo,
@@ -528,6 +572,7 @@ def main(argv: list[str] | None = None) -> int:
         availability=args.availability,
         projectmem_dir=args.projectmem_dir,
         seed_event_count=args.seed_event_count,
+        expect_plan_opt_in=args.expect_plan_opt_in,
     )
     out: dict[str, Any] = {"tree": tree}
     if args.events:
