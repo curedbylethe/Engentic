@@ -489,5 +489,51 @@ class TestReviewRoutingContract(unittest.TestCase):
         )
 
 
+class TestToolGuidanceContract(unittest.TestCase):
+    def _normalized(self, rel: str) -> str:
+        return " ".join((REPO / rel).read_text(encoding="utf-8").split())
+
+    def test_rules_tools_covers_five_tools_fallbacks_and_reuse(self) -> None:
+        text = self._normalized("rules/tools.md")
+        self.assertLessEqual(len(text.split()), 260)
+        for clause in (
+            "Transparent rewrite on covered shell paths.",
+            "Use the normal shell entry point.",
+            "Narrow noisy queries or fetch a relevant raw excerpt",
+            "Prefer when `.codegraph/` covers the checkout for indexed callers, dependencies, and blast radius.",
+            "Use focused search and source reads when missing, stale, or incomplete.",
+            "for large uncertain output and multi-source analysis.",
+            "Use host tools for small reads, edits, and Git writes.",
+            "Filter locally if unavailable.",
+            "eligible edited prose under the advisory policy and trusted config",
+            "unavailable, incompatible, failing, or covering zero files.",
+            "Keep plan and scope-note opt-in.",
+            "prior lessons change the next action or verified evidence merits keeping under repo policy",
+            "Reuse adequate summaries or canonical records.",
+            "Routine work needs no write.",
+            "Never log secrets, tokens, or raw transcripts.",
+            "Reuse answers already gathered.",
+            "Follow up only for a material gap",
+            "Avoid automatic chains of graph, log, and memory lookups for one fact.",
+            "ponytail-review",
+        ):
+            with self.subTest(clause=clause):
+                self.assertIn(clause, text)
+
+    def test_installed_codex_rules_embed_updated_tools_guidance(self) -> None:
+        raw_tools = (REPO / "rules/tools.md").read_text(encoding="utf-8").strip()
+        with tempfile.TemporaryDirectory() as td:
+            home = pathlib.Path(td)
+            proc = run_cli("install", "--home", str(home), "--apply", "--only", "codex")
+            self.assertEqual(proc.returncode, 0, proc.stderr)
+            installed = (home / ".codex" / "AGENTS.md").read_text(encoding="utf-8")
+            self.assertIn(raw_tools, installed)
+
+    def test_getting_started_links_doctor_evidence(self) -> None:
+        docs = self._normalized("docs/GETTING-STARTED.md")
+        self.assertIn("rules/tools.md", docs)
+        self.assertIn("CLI.md#doctor-evidence", docs)
+
+
 if __name__ == "__main__":
     unittest.main()

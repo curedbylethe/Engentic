@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Changed
+
+- Updated `rules/tools.md` with concise selection cues, fallbacks, and evidence-reuse guidance for RTK, CodeGraph, Context Mode, Vale, and ProjectMem, and linked `engentic doctor` diagnostics from `docs/GETTING-STARTED.md`.
+
 ## [0.6.0] - 2026-12-17
 
 ### Added
