@@ -19,6 +19,31 @@ var toklessTools = []string{"rtk", "projectmem", "context-mode", "codegraph"}
 
 func ToklessTools() []string { return slices.Clone(toklessTools) }
 
+func toklessAgent(harness string) string {
+	switch harness {
+	case "claude-code":
+		return "claude"
+	case "codex":
+		return "codex"
+	case "opencode":
+		// The generic OpenCode target prefers v1.
+		return "opencode2"
+	default:
+		return ""
+	}
+}
+
+// ToklessSupportedHarnesses filters canonical harness names to those with a Tokless mapping.
+func ToklessSupportedHarnesses(harnesses []string) []string {
+	var supported []string
+	for _, harness := range harnesses {
+		if toklessAgent(harness) != "" {
+			supported = append(supported, harness)
+		}
+	}
+	return supported
+}
+
 // toklessMinVersion is the first release providing every flag in toklessFlags.
 const toklessMinVersion = "1.0.19"
 
@@ -205,13 +230,7 @@ func PrepareTokless(home string, harnesses []string, tools ...string) (*ToklessP
 	// core-only selection fails clearly; the default set (no explicit
 	// selection) narrows to the Tokless-supported harnesses so
 	// --with-tools without --only keeps its previous meaning.
-	var supported []string
-	for _, h := range selected {
-		switch h {
-		case "claude-code", "codex", "opencode":
-			supported = append(supported, h)
-		}
-	}
+	supported := ToklessSupportedHarnesses(selected)
 	if len(harnesses) > 0 && len(supported) != len(selected) {
 		var unsupported []string
 		for _, h := range selected {
@@ -309,22 +328,9 @@ func PrepareTokless(home string, harnesses []string, tools ...string) (*ToklessP
 			p.Blockers = append(p.Blockers, "tokless lacks "+strings.Join(chosen.missing, ", ")+"; approved bootstrap installs the latest Tokless (see docs/CLI.md)")
 		}
 	}
-	probeEnd := len(p.Blockers)
 	agents := make([]string, 0, len(selected))
 	for _, harness := range selected {
-		agent := harness
-		switch harness {
-		case "claude-code":
-			agent = "claude"
-		case "codex":
-			agent = "codex"
-		case "opencode":
-			// Tokless detects v2 during apply. Its generic opencode target prefers v1.
-			agent = "opencode2"
-		default:
-			p.Blockers = append(p.Blockers, fmt.Sprintf("Tokless does not support harness %q (core-only harness with no Tokless agent mapping)", harness))
-			continue
-		}
+		agent := toklessAgent(harness)
 		p.Harnesses[harness] = agent
 		agents = append(agents, agent)
 	}
@@ -335,7 +341,7 @@ func PrepareTokless(home string, harnesses []string, tools ...string) (*ToklessP
 	p.Command = append([]string{bin, "--tools", strings.Join(p.Tools, ","), "--agents", strings.Join(agents, ",")}, toklessFlags...)
 	// Bootstrap is only offered when probe blockers are the only blockers:
 	// any other preflight failure would abort the apply anyway.
-	p.ToklessBootstrapOK = p.NeedsTokless != "" && probeStart == 0 && probeEnd > probeStart && probeEnd == len(p.Blockers)
+	p.ToklessBootstrapOK = p.NeedsTokless != "" && probeStart == 0 && len(p.Blockers) > 0
 	p.Ready = len(p.Blockers) == 0
 	if !p.Ready {
 		return p, fmt.Errorf("%s", strings.Join(p.Blockers, "; "))

@@ -233,6 +233,50 @@ func TestSetupAppliesSelectedOptionalTool(t *testing.T) {
 	}
 }
 
+func TestSetupConfirmsPartialOptionalToolInstall(t *testing.T) {
+	t.Setenv("PATH", teststub.Install(t, "tokless"))
+	for _, key := range []string{"XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_STATE_HOME", "XDG_CACHE_HOME", "CLAUDE_CONFIG_DIR", "CODEX_HOME", "OPENCODE_CONFIG", "OPENCODE_CONFIG_DIR", "OPENCODE_CONFIG_DIR_V2"} {
+		t.Setenv(key, "")
+	}
+	for _, tc := range []struct {
+		name, agents, confirmation, prompt string
+		wantCore, wantCodexTools           bool
+	}{
+		{"mixed accepted", "2,5", "y", "Install optional tools for codex and Engentic skills and rules for all selected agents", true, true},
+		{"mixed declined", "2,5", "n", "Install optional tools for codex and Engentic skills and rules for all selected agents", false, false},
+		{"core only", "5", "y", "Install Engentic skills and rules for the selected agents", true, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			home := t.TempDir()
+			t.Setenv("TEST_SETUP_HOME", home)
+			var out, stderr bytes.Buffer
+			input := bufio.NewReader(strings.NewReader(tc.agents + "\n4\nn\n" + tc.confirmation + "\n"))
+			if code := runSetup(home, input, &out, &stderr, setupChoices); code != 0 || stderr.Len() != 0 {
+				t.Fatalf("exit %d: %s\n%s", code, out.String(), stderr.String())
+			}
+			if !strings.Contains(out.String(), "Optional tools unavailable for antigravity.") ||
+				!strings.Contains(out.String(), tc.prompt) {
+				t.Fatalf("missing partial setup confirmation:\n%s", out.String())
+			}
+			for path, want := range map[string]bool{
+				".gemini/AGENTS.md":  tc.wantCore,
+				".codex/AGENTS.md":   tc.wantCodexTools,
+				".codex/config.toml": tc.wantCodexTools,
+			} {
+				_, err := os.Stat(filepath.Join(home, filepath.FromSlash(path)))
+				if want && err != nil || !want && !os.IsNotExist(err) {
+					t.Errorf("%s: want file=%v, stat=%v", path, want, err)
+				}
+			}
+			if !tc.wantCore {
+				if entries, err := os.ReadDir(home); err != nil || len(entries) != 0 {
+					t.Fatalf("declining setup wrote files: %v, %v", entries, err)
+				}
+			}
+		})
+	}
+}
+
 func TestSetupOffersCoreWhenOptionalToolsAreBlocked(t *testing.T) {
 	t.Setenv("PATH", teststub.Install(t, "tokless"))
 	t.Setenv("CODEX_HOME", t.TempDir())

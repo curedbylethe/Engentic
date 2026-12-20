@@ -46,10 +46,11 @@ func runInstallerCommand(command string, args []string, stdout, stderr io.Writer
 }
 
 type installerSetup struct {
-	input       *bufio.Reader
-	tools       []string
-	reviewToken string
-	safetyHooks bool
+	input         *bufio.Reader
+	tools         []string
+	toolHarnesses []string
+	reviewToken   string
+	safetyHooks   bool
 }
 
 func runInstaller(command string, args []string, stdout, stderr io.Writer, setup *installerSetup) int {
@@ -192,8 +193,10 @@ func runInstaller(command string, args []string, stdout, stderr io.Writer, setup
 		return 0
 	}
 	var tools []string
+	toolHarnesses := []string(only)
 	if setup != nil {
 		tools = setup.tools
+		toolHarnesses = setup.toolHarnesses
 		emitJSON = func(v any) int { return printSetupResult(stdout, stderr, v, setup.safetyHooks) }
 	}
 
@@ -220,7 +223,7 @@ func runInstaller(command string, args []string, stdout, stderr io.Writer, setup
 			fmt.Fprintln(stderr, "ERROR:", err)
 			return 1
 		}
-		provider, err := install.PrepareTokless(*home, only, tools...)
+		provider, err := install.PrepareTokless(*home, toolHarnesses, tools...)
 		if setup != nil && err != nil && (provider == nil || !provider.ToklessBootstrapOK) {
 			fmt.Fprintf(stderr, "Optional tools unavailable: %v\n", err)
 			fmt.Fprint(stdout, "Install Engentic skills and rules without optional tools? [y/N]: ")
@@ -243,7 +246,7 @@ func runInstaller(command string, args []string, stdout, stderr io.Writer, setup
 				fmt.Fprintln(stderr, "ERROR: installing Tokless:", installErr)
 				return 1
 			}
-			provider, err = install.PrepareTokless(*home, only, tools...)
+			provider, err = install.PrepareTokless(*home, toolHarnesses, tools...)
 		}
 		if err != nil && (provider == nil || *apply) {
 			fmt.Fprintln(stderr, "ERROR:", err)

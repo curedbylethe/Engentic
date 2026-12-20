@@ -36,18 +36,39 @@ func runSetup(home string, input *bufio.Reader, out, stderr io.Writer, pick setu
 		return 1
 	}
 
-	toolSummary := "none"
-	if len(tools) > 0 {
-		toolSummary = strings.Join(tools, ", ")
-		if slices.Contains(harnesses, "opencode") {
+	fmt.Fprintf(out, "\nCoding agents: %s\n", strings.Join(harnesses, ", "))
+	prompt := fmt.Sprintf("Apply this setup under %s? [y/N]: ", home)
+	var toolHarnesses []string
+	if len(tools) == 0 {
+		fmt.Fprintln(out, "Optional tools: none")
+	} else {
+		toolHarnesses = install.ToklessSupportedHarnesses(harnesses)
+		var unavailable []string
+		for _, harness := range harnesses {
+			if !slices.Contains(toolHarnesses, harness) {
+				unavailable = append(unavailable, harness)
+			}
+		}
+		if len(unavailable) > 0 {
+			fmt.Fprintf(out, "Optional tools unavailable for %s.\n", strings.Join(unavailable, ", "))
+		}
+		if len(toolHarnesses) == 0 {
+			prompt = fmt.Sprintf("Install Engentic skills and rules for the selected agents under %s? [y/N]: ", home)
+		} else {
+			targets := strings.Join(toolHarnesses, ", ")
+			fmt.Fprintf(out, "Optional tools for %s: %s\n", targets, strings.Join(tools, ", "))
+			if len(unavailable) > 0 {
+				prompt = fmt.Sprintf("Install optional tools for %s and Engentic skills and rules for all selected agents under %s? [y/N]: ", targets, home)
+			}
+		}
+		if slices.Contains(toolHarnesses, "opencode") {
 			fmt.Fprintln(out, "Optional tools for OpenCode require OpenCode v2.")
 		}
 	}
-	fmt.Fprintf(out, "\nCoding agents: %s\nOptional tools: %s\n", strings.Join(harnesses, ", "), toolSummary)
 	if hooks {
 		fmt.Fprintln(out, "Safety hook: install and back up existing settings")
 	}
-	fmt.Fprintf(out, "Apply this setup under %s? [y/N]: ", home)
+	fmt.Fprint(out, prompt)
 	if !readSetupYes(input) {
 		fmt.Fprintln(out, "Setup canceled.")
 		return 0
@@ -57,10 +78,12 @@ func runSetup(home string, input *bufio.Reader, out, stderr io.Writer, pick setu
 	for _, harness := range harnesses {
 		args = append(args, "--only", harness)
 	}
-	if len(tools) > 0 {
+	if len(toolHarnesses) > 0 {
 		args = append(args, "--with-tools")
 	}
-	return runInstaller("install", args, out, stderr, &installerSetup{input: input, tools: tools, reviewToken: token, safetyHooks: hooks})
+	return runInstaller("install", args, out, stderr, &installerSetup{
+		input: input, tools: tools, toolHarnesses: toolHarnesses, reviewToken: token, safetyHooks: hooks,
+	})
 }
 
 func setupMigration(out io.Writer, opts install.PlanOptions) (string, error) {

@@ -10,6 +10,7 @@
 
 ### Changed
 
+- Interactive setup asks whether to install optional tools for compatible harnesses when the selection includes core-only harnesses.
 - Updated `rules/tools.md` with concise selection cues, fallbacks, and evidence-reuse guidance for RTK, CodeGraph, Context Mode, Vale, and ProjectMem, and linked `engentic doctor` diagnostics from `docs/GETTING-STARTED.md`.
 
 ## [0.6.0] - 2026-12-17
