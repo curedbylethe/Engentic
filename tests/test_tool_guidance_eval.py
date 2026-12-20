@@ -292,6 +292,33 @@ class TestToolGuidanceScorer(unittest.TestCase):
             ])
 
 
+    def test_wall_clock_seconds_validation_and_paired_summary(self) -> None:
+        for invalid in (-1, True, "10", float("nan"), float("inf")):
+            with self.subTest(invalid=invalid):
+                with self.assertRaises(ValueError):
+                    scorer.score_annotation(
+                        {"selection_verdict": "appropriate_use", "wall_clock_seconds": invalid},
+                        "T1-caller-search",
+                    )
+        scored = scorer.score_annotation(
+            {"selection_verdict": "appropriate_use", "wall_clock_seconds": 12.5},
+            "T1-caller-search",
+        )
+        self.assertEqual(scored["wall_clock_seconds"], 12.5)
+        runs = [
+            {"run_id": "b1", "arm": "b", "task_id": "T1-caller-search", "availability": "available", "block": 1, "task_passed": True, "total_tokens": 100, "wall_clock_seconds": 10},
+            {"run_id": "c1", "arm": "c", "task_id": "T1-caller-search", "availability": "available", "block": 1, "task_passed": True, "total_tokens": 80, "wall_clock_seconds": 7},
+        ]
+        summary = scorer.summarize_arms(runs)
+        self.assertEqual(
+            summary["paired_contrasts"]["C-B"]["T1-caller-search:available"]["wall_clock_delta"]["mean"],
+            -3.0,
+        )
+        with self.assertRaises(ValueError):
+            scorer.summarize_arms([
+                {"run_id": "bad", "arm": "a", "task_id": "T1-caller-search", "availability": "available", "block": 1, "task_passed": True, "wall_clock_seconds": -2},
+            ])
+
 class TestToolGuidanceDriverZeroSpend(unittest.TestCase):
     def setUp(self) -> None:
         self._tmp = tempfile.TemporaryDirectory()

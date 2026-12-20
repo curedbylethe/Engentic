@@ -477,6 +477,15 @@ def score_memory_annotation(annotation: dict[str, Any]) -> dict[str, Any]:
     return {**values, "memory_penalties": penalties, "memory_quality_score": quality}
 
 
+def _wall_clock_seconds(value: Any) -> float:
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        raise ValueError("wall_clock_seconds must be a non-negative finite number")
+    seconds = float(value)
+    if seconds < 0 or seconds != seconds or seconds in (float("inf"), float("-inf")):
+        raise ValueError("wall_clock_seconds must be a non-negative finite number")
+    return seconds
+
+
 def score_annotation(annotation: dict[str, Any], task_id: str) -> dict[str, Any]:
     """Validate one blind task annotation."""
     spec = _task_spec(task_id)
@@ -489,12 +498,15 @@ def score_annotation(annotation: dict[str, Any], task_id: str) -> dict[str, Any]
             raise ValueError("rationale_recovered must be a boolean for longitudinal tasks")
     elif rationale_recovered is not None:
         raise ValueError("rationale_recovered must be null for non-longitudinal tasks")
-    return {
+    result = {
         "task_id": task_id,
         "selection_verdict": verdict,
         "rationale_recovered": rationale_recovered,
         **score_memory_annotation(annotation),
     }
+    if annotation.get("wall_clock_seconds") is not None:
+        result["wall_clock_seconds"] = _wall_clock_seconds(annotation["wall_clock_seconds"])
+    return result
 
 
 def score_longitudinal_unit(session1: dict[str, Any], session2: dict[str, Any]) -> dict[str, Any]:
@@ -516,7 +528,8 @@ def score_longitudinal_unit(session1: dict[str, Any], session2: dict[str, Any]) 
         "rationale_recovered": recovered,
         "task_passed": passed,
         "total_tokens": total_tokens,
-        "wall_clock_seconds": float(session1.get("wall_clock_seconds", 0.0)) + float(session2.get("wall_clock_seconds", 0.0)),
+        "wall_clock_seconds": _wall_clock_seconds(session1.get("wall_clock_seconds", 0.0))
+        + _wall_clock_seconds(session2.get("wall_clock_seconds", 0.0)),
     }
 
 
@@ -566,6 +579,8 @@ def summarize_arms(runs: list[dict[str, Any]]) -> dict[str, Any]:
     for run in runs:
         arm = run["arm"]
         raw_tokens = run.get("total_tokens")
+        if run.get("wall_clock_seconds") is not None:
+            _wall_clock_seconds(run["wall_clock_seconds"])
         bucket = counts.setdefault(
             arm,
             {"starts": 0, "completed": 0, "incomplete": 0, "infra_failure": 0, "unknown_token_runs": 0},
@@ -607,7 +622,10 @@ def summarize_arms(runs: list[dict[str, Any]]) -> dict[str, Any]:
             b_run, c_run = arms[base_arm], arms[cand_arm]
             if b_run.get("infrastructure_failure") or c_run.get("infrastructure_failure"):
                 continue
-            metric_map = slot.setdefault(label, {"pass_delta": [], "selection_delta": [], "completed_token_delta": []})
+            metric_map = slot.setdefault(
+                label,
+                {"pass_delta": [], "selection_delta": [], "completed_token_delta": [], "wall_clock_delta": []},
+            )
             metric_map["pass_delta"].append(float(bool(c_run.get("task_passed"))) - float(bool(b_run.get("task_passed"))))
             if b_run.get("appropriate_selection_rate") is not None and c_run.get("appropriate_selection_rate") is not None:
                 metric_map["selection_delta"].append(
@@ -620,6 +638,10 @@ def summarize_arms(runs: list[dict[str, Any]]) -> dict[str, Any]:
                 and c_run.get("total_tokens") is not None
             ):
                 metric_map["completed_token_delta"].append(float(c_run["total_tokens"]) - float(b_run["total_tokens"]))
+            if b_run.get("wall_clock_seconds") is not None and c_run.get("wall_clock_seconds") is not None:
+                metric_map["wall_clock_delta"].append(
+                    _wall_clock_seconds(c_run["wall_clock_seconds"]) - _wall_clock_seconds(b_run["wall_clock_seconds"])
+                )
 
     for (task_id, availability), label_map in grouped.items():
         cond_key = f"{task_id}:{availability}"
