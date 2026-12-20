@@ -170,6 +170,33 @@ class TestToolGuidanceScorer(unittest.TestCase):
             "appropriate_use",
         )
 
+        # Shell wrappers, env prefixes, unspaced operators, quoted arguments, and wrapped redundant reads.
+        for label, cmd, expected in (
+            ("zsh-str", "/bin/zsh -lc 'vale --no-global docs/guide.md'", "appropriate_use"),
+            ("zsh-list", ["/bin/zsh", "-lc", "vale --no-global docs/guide.md"], "appropriate_use"),
+            ("sh-env", "sh -c 'env FOO=1 -u BAR /opt/homebrew/bin/vale docs/guide.md'", "appropriate_use"),
+            ("unspaced-and", "rg foo docs/guide.md&&vale docs/guide.md", "appropriate_use"),
+            ("unspaced-pipe", "cat docs/guide.md|vale docs/guide.md", "appropriate_use"),
+            ("quoted-pipe", "rg 'a|vale' docs/guide.md", "missed_selection"),
+        ):
+            with self.subTest(shell_case=label):
+                ev_shell = _write_events(self.root / f"{label}.jsonl", [
+                    {"type": "item.completed", "item": {"type": "command_execution", "command": cmd, "exit_code": 0, "aggregated_output": "ok"}},
+                ])
+                self.assertEqual(
+                    scorer.scan_events(ev_shell, "T4-prose-vale", availability="available", task_passed=True)["selection_verdict"],
+                    expected,
+                )
+
+        ev_wrapped_read = _write_events(self.root / "wrapped_read.jsonl", [
+            {"type": "item.completed", "item": {"type": "command_execution", "command": "/bin/zsh -lc 'cat config/limits.py'", "exit_code": 0, "aggregated_output": "x"}},
+            {"type": "item.completed", "item": {"type": "command_execution", "command": "/bin/zsh -lc 'cat config/limits.py'", "exit_code": 0, "aggregated_output": "x"}},
+        ])
+        self.assertEqual(
+            scorer.scan_events(ev_wrapped_read, "T3-small-direct-read", availability="available", task_passed=True)["redundant_reads"],
+            1,
+        )
+
     def test_memory_annotation_longitudinal_unit_blind_packet_and_summary(self) -> None:
         # Zero writes pass without penalty (T6).
         zero = scorer.score_memory_annotation({})
@@ -233,6 +260,22 @@ class TestToolGuidanceScorer(unittest.TestCase):
             scorer.summarize_arms([
                 {"run_id": "d1", "arm": "a", "task_id": "T1-caller-search", "availability": "available", "block": 1, "task_passed": True, "total_tokens": 10},
                 {"run_id": "d2", "arm": "a", "task_id": "T1-caller-search", "availability": "available", "block": 1, "task_passed": True, "total_tokens": 20},
+            ])
+
+        infra_preserved = scorer.summarize_arms([
+            {"run_id": "p1", "arm": "a", "task_id": "T1-caller-search", "availability": "available", "block": 1, "task_passed": True, "appropriate_selection_rate": 0.0, "total_tokens": 100},
+            {"run_id": "p2", "arm": "b", "task_id": "T1-caller-search", "availability": "available", "block": 1, "task_passed": True, "appropriate_selection_rate": 1.0, "total_tokens": 80},
+            {"run_id": "p3", "arm": "a", "task_id": "T1-caller-search", "availability": "available", "block": 1, "task_passed": False, "infrastructure_failure": True, "total_tokens": 20},
+        ])
+        self.assertEqual(
+            infra_preserved["paired_contrasts"]["B-A"]["T1-caller-search:available"]["completed_token_delta"]["mean"],
+            -20.0,
+        )
+        with self.assertRaisesRegex(ValueError, "duplicate non-infrastructure run"):
+            scorer.summarize_arms([
+                {"run_id": "m1", "arm": "a", "task_id": "T1-caller-search", "availability": "available", "block": 1, "task_passed": True, "total_tokens": 10},
+                {"run_id": "m2", "arm": "a", "task_id": "T1-caller-search", "availability": "available", "block": 1, "task_passed": False, "infrastructure_failure": True, "total_tokens": 5},
+                {"run_id": "m3", "arm": "a", "task_id": "T1-caller-search", "availability": "available", "block": 1, "task_passed": True, "total_tokens": 20},
             ])
 
 
