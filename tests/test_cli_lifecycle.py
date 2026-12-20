@@ -59,6 +59,14 @@ class TestCliLifecycle(unittest.TestCase):
             ):
                 self.assertTrue((home / rel).is_file(), rel)
             for rel in (
+                ".claude/skills/engentic-patch",
+                ".agents/skills/engentic-patch",
+                ".config/opencode/skills/engentic-patch",
+                ".gemini/config/skills/engentic-patch",
+                ".copilot/skills/engentic-patch",
+                ".cursor/skills/engentic-patch",
+                ".claude/skills/engentic-debug",
+                ".agents/skills/engentic-release",
                 ".claude/skills/quick-task",
                 ".agents/skills/quick-task",
                 ".config/opencode/skills/quick-task",
@@ -69,6 +77,8 @@ class TestCliLifecycle(unittest.TestCase):
                 link = home / rel
                 self.assertTrue(link.is_symlink(), rel)
                 self.assertTrue((link / "SKILL.md").is_file(), rel)
+                if rel.endswith("/quick-task"):
+                    self.assertTrue((link / "agents" / "openai.yaml").is_file(), rel)
 
             # Same install through the developer install.sh wrapper, on a second isolated HOME
             home2 = root / "home2"
@@ -144,13 +154,15 @@ class TestCliLifecycle(unittest.TestCase):
             data = json.loads(p.stdout)
             self.assertGreater(data["removed_files"], 0, data)
             self.assertFalse((home / ".codex" / "AGENTS.md").exists())
-            # Pi shares ~/.agents/skills with Codex and stays installed, so the
-            # shared skill link must survive a Codex-only uninstall (GAP-2).
+            # Pi shares ~/.agents/skills with Codex and stays installed, so shared
+            # canonical and alias skill links must survive a Codex-only uninstall (GAP-2).
+            self.assertTrue((home / ".agents" / "skills" / "engentic-patch").is_symlink())
             self.assertTrue((home / ".agents" / "skills" / "quick-task").is_symlink())
             self.assertIn(START, (home / ".pi" / "agent" / "AGENTS.md").read_text(encoding="utf-8"))
 
             self.assertIn(START, (home / ".claude" / "CLAUDE.md").read_text(encoding="utf-8"))
             self.assertIn(START, (home / ".config" / "opencode" / "AGENTS.md").read_text(encoding="utf-8"))
+            self.assertTrue((home / ".claude" / "skills" / "engentic-patch").is_symlink())
             self.assertTrue((home / ".claude" / "skills" / "quick-task").is_symlink())
             self.assertTrue((home / ".agents" / "engentic" / "contracts" / "WORKFLOW.md").is_file())
 

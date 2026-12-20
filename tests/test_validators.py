@@ -20,8 +20,8 @@ class TestFastlaneReview(unittest.TestCase):
         plan_format = read("contracts/PLAN-FORMAT.md")
         self.assertIn("<note-stem>.REVIEW-<head-sha>.md", plan_format)
         self.assertIn("`Status:`", plan_format)
-        review = read("skills/review-plan/SKILL.md")
-        address = read("skills/address-review/SKILL.md")
+        review = read("skills/engentic-review/SKILL.md")
+        address = read("skills/engentic-remediate/SKILL.md")
         for entry_point in (review, address):
             self.assertIn("Review target resolution", entry_point)
             self.assertIn("`PLAN-FORMAT.md`", entry_point)
@@ -116,7 +116,7 @@ class TestValidatorCLI(unittest.TestCase):
 class TestResearchContract(unittest.TestCase):
     def test_feature_research_shares_attributed_methodology(self) -> None:
         contract_path = "contracts/SOURCE-RESEARCH.md"
-        for skill in ("research-feature", "plan-from-issue"):
+        for skill in ("engentic-research", "engentic-plan"):
             with self.subTest(skill=skill):
                 skill_text = (REPO / "skills" / skill / "SKILL.md").read_text(
                     encoding="utf-8"
@@ -161,10 +161,10 @@ class TestResearchContract(unittest.TestCase):
         self.assertNotIn("Save Markdown only when requested", contract)
         self.assertIn("`RESEARCH/` reports as a separate command", contract)
 
-        file_issue = (REPO / "skills/file-issue/SKILL.md").read_text(encoding="utf-8")
+        file_issue = (REPO / "skills/engentic-issue/SKILL.md").read_text(encoding="utf-8")
         self.assertIn("append it once to that report's `Issues:` line", file_issue)
 
-        plan_from_issue = (REPO / "skills/plan-from-issue/SKILL.md").read_text(
+        plan_from_issue = (REPO / "skills/engentic-plan/SKILL.md").read_text(
             encoding="utf-8"
         )
         self.assertIn("`Research: <slug>`", plan_from_issue)
@@ -178,7 +178,7 @@ class TestResearchContract(unittest.TestCase):
 
         combined = " ".join(
             (REPO / path).read_text(encoding="utf-8")
-            for path in ("skills/research-feature/SKILL.md", "contracts/SOURCE-RESEARCH.md")
+            for path in ("skills/engentic-research/SKILL.md", "contracts/SOURCE-RESEARCH.md")
         )
         self.assertGreaterEqual(len(combined.split()), 915)
         self.assertLessEqual(len(combined.split()), 1011)
@@ -232,12 +232,12 @@ class TestValidateWorkflow(unittest.TestCase):
 
     def test_lifecycle_skills_require_checkout_repo_verification(self) -> None:
         required_skills = [
-            "engineer",
-            "plan-from-issue",
-            "quick-task",
-            "implement-from-plan",
-            "review-plan",
-            "address-review",
+            "engentic-engineer",
+            "engentic-plan",
+            "engentic-patch",
+            "engentic-implement",
+            "engentic-review",
+            "engentic-remediate",
         ]
         for skill in required_skills:
             text = (REPO / "skills" / skill / "SKILL.md").read_text(encoding="utf-8").lower()
@@ -248,13 +248,13 @@ class TestValidateWorkflow(unittest.TestCase):
 class TestDocumentationContract(unittest.TestCase):
     def test_installed_rules_route_readme_and_technical_docs(self):
         rules = (REPO / "rules/core.md").read_text(encoding="utf-8")
-        self.assertIn("project README or technical docs, load the installed `app-documentation` skill", rules)
-        skill = (REPO / "skills/app-documentation/SKILL.md").read_text(encoding="utf-8")
-        for heading in ("## README", "## Technical docs", "## Verify the edits"):
+        self.assertIn("project README or technical docs, load the installed `engentic-document` skill", rules)
+        skill = (REPO / "skills/engentic-document/SKILL.md").read_text(encoding="utf-8")
+        for heading in ("### README", "### Technical docs", "### Verify the edits"):
             self.assertIn(heading, skill)
 
     def test_documentation_skill_preserves_editorial_and_vale_contract(self):
-        skill = " ".join((REPO / "skills/app-documentation/SKILL.md").read_text(encoding="utf-8").split())
+        skill = " ".join((REPO / "skills/engentic-document/SKILL.md").read_text(encoding="utf-8").split())
         for clause in (
             "For an explanation, describe",
             "Use active voice",
@@ -274,7 +274,7 @@ class TestEngineerContract(unittest.TestCase):
         return " ".join((REPO / rel).read_text(encoding="utf-8").split())
 
     def test_engineer_skill_is_thin_and_covers_contract(self) -> None:
-        skill = REPO / "skills" / "engineer" / "SKILL.md"
+        skill = REPO / "skills" / "engentic-engineer" / "SKILL.md"
         self.assertTrue(skill.is_file())
         text = " ".join(skill.read_text(encoding="utf-8").split())
         self.assertLessEqual(len(text.split()), 500)
@@ -294,19 +294,19 @@ class TestEngineerContract(unittest.TestCase):
 
     def test_contracts_and_handoff_hooks_cover_engineer(self) -> None:
         workflow = self._normalized("contracts/WORKFLOW.md")
-        self.assertIn("`engineer`", workflow)
+        self.assertIn("`engentic-engineer`", workflow)
         self.assertIn("Consequential Trade-Off Approval Gate", workflow)
         self.assertIn("No change needed / Existing solution available", workflow)
-        quick_task = self._normalized("skills/quick-task/SKILL.md")
+        quick_task = self._normalized("skills/engentic-patch/SKILL.md")
         self.assertIn("Reason: scope-growth", quick_task)
         self.assertIn("Reason: hard-stop", quick_task)
         self.assertIn(
             "scope-growth",
-            self._normalized("skills/plan-from-issue/SKILL.md"),
+            self._normalized("skills/engentic-plan/SKILL.md"),
         )
         self.assertIn(
-            "/review-plan",
-            self._normalized("skills/implement-from-plan/SKILL.md"),
+            "/engentic-review",
+            self._normalized("skills/engentic-implement/SKILL.md"),
         )
     def test_trade_off_gate_allows_reversible_choices_without_approval(self) -> None:
         workflow = self._normalized("contracts/WORKFLOW.md")
@@ -323,15 +323,15 @@ class TestEngineerContract(unittest.TestCase):
         ):
             with self.subTest(clause=clause):
                 self.assertIn(clause, gate)
-        engineer = self._normalized("skills/engineer/SKILL.md")
-        self.assertIn("When no required confirmation blocks the work, continue automatically", engineer)
-        implement = self._normalized("skills/implement-from-plan/SKILL.md")
+        engineer = self._normalized("skills/engentic-engineer/SKILL.md")
+        self.assertIn("When no required confirmation blocks work, continue automatically", engineer)
+        implement = self._normalized("skills/engentic-implement/SKILL.md")
         self.assertIn("the affected work still requires approval", implement)
         self.assertIn("Continue authorized reversible work when no other stop applies", implement)
-        quick_task = self._normalized("skills/quick-task/SKILL.md")
+        quick_task = self._normalized("skills/engentic-patch/SKILL.md")
         self.assertIn("trade-off requiring approval under WORKFLOW.md section 8", quick_task)
         self.assertNotIn("unresolved trade-off", quick_task)
-        plan = self._normalized("skills/plan-from-issue/SKILL.md")
+        plan = self._normalized("skills/engentic-plan/SKILL.md")
         self.assertIn("Record autonomous and approved trade-offs with `engentic decide add`", plan)
 
 
@@ -344,9 +344,9 @@ class TestSubagentLaneContract(unittest.TestCase):
         for expected in (
             "**Subagent model and effort.**",
             "A subagent never runs on a higher model tier or at a higher effort than its parent.",
-            "| `plan-from-issue` and `file-issue` reconnaissance | `reduced` |",
-            "| `implement-from-plan` writer whose stage is low on all five signals | `reduced` |",
-            "fixers and every other writer; `review-plan` lanes, `engineer` review, `research-feature` streams | `inherit` |",
+            "| `engentic-plan` and `engentic-issue` reconnaissance | `reduced` |",
+            "| `engentic-implement` writer whose stage is low on all five signals | `reduced` |",
+            "fixers and every other writer; `engentic-review` lanes, `engentic-engineer` review, `engentic-research` streams | `inherit` |",
             "An `inherit` lane passes no model and no effort.",
             "An omitted value inherits only when neither the agent type nor a harness default sets it;",
             "otherwise use a type that sets neither, or pass the parent's value per call.",
@@ -370,7 +370,7 @@ class TestSubagentLaneContract(unittest.TestCase):
             self.assertIn(expected, workflow)
 
     def test_review_dispatch_carries_caller_effort(self) -> None:
-        text = self._normalized("skills/implement-from-plan/SKILL.md")
+        text = self._normalized("skills/engentic-implement/SKILL.md")
         self.assertIn("put the caller's model and effort in `--reviewer-cmd`", text)
         self.assertIn("`claude --model <model> --effort <level>`", text)
         self.assertIn("`codex -m <model> -c model_reasoning_effort=<level>`", text)
@@ -382,7 +382,7 @@ class TestSubagentLaneContract(unittest.TestCase):
         self.assertIn("An existing `--target-surface` or another vendor's harness keeps its own settings.", text)
 
     def test_reduced_lane_skills_point_at_contract(self) -> None:
-        for skill in ("plan-from-issue", "file-issue", "implement-from-plan"):
+        for skill in ("engentic-plan", "engentic-issue", "engentic-implement"):
             text = self._normalized(f"skills/{skill}/SKILL.md")
             self.assertIn("`reduced` lane", text, skill)
             self.assertIn("(`WORKFLOW.md` section 8)", text, skill)
@@ -391,7 +391,7 @@ class TestSubagentLaneContract(unittest.TestCase):
 class TestQuickTaskContract(unittest.TestCase):
     def test_forge_issue_checks_open_pull_requests(self) -> None:
         quick_task = " ".join(
-            (REPO / "skills/quick-task/SKILL.md").read_text(encoding="utf-8").split()
+            (REPO / "skills/engentic-patch/SKILL.md").read_text(encoding="utf-8").split()
         )
         workflow = " ".join(
             (REPO / "contracts/WORKFLOW.md").read_text(encoding="utf-8").split()
@@ -408,8 +408,8 @@ class TestIndependentReviewContract(unittest.TestCase):
         return " ".join((REPO / rel).read_text(encoding="utf-8").split())
 
     def test_review_plan_reconciles_two_independent_full_reviews(self) -> None:
-        skill = self._normalized("skills/review-plan/SKILL.md")
-        step3 = skill.split("## Step 3", 1)[1].split("## Step 4", 1)[0]
+        skill = self._normalized("skills/engentic-review/SKILL.md")
+        step3 = skill.split("## Responsibilities (Step 3", 1)[1].split("## Step 4", 1)[0]
         self.assertIn("#two-independent-full-reviews", step3)
         for clause in (
             "same requirements, base and reviewed revision", "fresh read-only subagents",
@@ -427,7 +427,7 @@ class TestReviewRoutingContract(unittest.TestCase):
         return " ".join((REPO / rel).read_text(encoding="utf-8").split())
 
     def test_review_plan_routes_extra_review_by_consequence(self) -> None:
-        skill = self._normalized("skills/review-plan/SKILL.md")
+        skill = self._normalized("skills/engentic-review/SKILL.md")
         for expected in (
             "Grade each change with the existing `WORKFLOW.md` section 8 signals (complexity, uncertainty, coupling, risk and reversibility), not file count.",
             "Read the overlay's `Review rules` and `Verification` sections for repository rules and current checks.",
@@ -462,7 +462,7 @@ class TestReviewRoutingContract(unittest.TestCase):
         self.assertIn("this paragraph adds no review step and removes none.", workflow)
 
     def test_review_plan_has_deterministic_routing_examples(self) -> None:
-        skill = self._normalized("skills/review-plan/SKILL.md")
+        skill = self._normalized("skills/engentic-review/SKILL.md")
         for example in (
             "- Routine multi-file rename: ten files renamed with bounded callers, easy rollback and a relevant passing check keep one independent review; file count does not add a second.",
             "- One-line destructive change: overwriting an existing user configuration without a proven restore path is critical and needs concrete recovery evidence even when both reviewers agree.",
@@ -540,7 +540,7 @@ class TestRepositoryToolPolicyContract(unittest.TestCase):
         return " ".join((REPO / rel).read_text(encoding="utf-8").split())
 
     def test_project_init_and_contracts_expose_vale_and_projectmem_policy(self) -> None:
-        skill = self._normalized("skills/project-init/SKILL.md")
+        skill = self._normalized("skills/engentic-init/SKILL.md")
         for clause in (
             "Omit `Prose feedback`",
             "Prose feedback: none",
@@ -586,7 +586,152 @@ class TestRepositoryToolPolicyContract(unittest.TestCase):
 
         getting_started = self._normalized("docs/GETTING-STARTED.md")
         self.assertIn("PROJECTMEM-PERSISTENCE.md", getting_started)
-        self.assertIn("project-init` exposes these choices", getting_started)
+        self.assertIn("engentic-init` exposes these choices", getting_started)
+
+
+class TestSkillEcosystemRefactor(unittest.TestCase):
+    CANONICAL = {
+        "engentic-engineer",
+        "engentic-plan",
+        "engentic-implement",
+        "engentic-review",
+        "engentic-remediate",
+        "engentic-patch",
+        "engentic-issue",
+        "engentic-research",
+        "engentic-debug",
+        "engentic-init",
+        "engentic-release",
+        "engentic-document",
+        "engentic-audit",
+        "engentic-curate",
+        "engentic-eval",
+    }
+    ALIASES = {
+        "engineer": "engentic-engineer",
+        "plan-from-issue": "engentic-plan",
+        "implement-from-plan": "engentic-implement",
+        "review-plan": "engentic-review",
+        "address-review": "engentic-remediate",
+        "quick-task": "engentic-patch",
+        "file-issue": "engentic-issue",
+        "research-feature": "engentic-research",
+        "project-init": "engentic-init",
+        "app-documentation": "engentic-document",
+        "state-audit": "engentic-audit",
+        "design-taste": "engentic-curate",
+        "skill-eval": "engentic-eval",
+    }
+
+    def _norm(self, rel: str) -> str:
+        return " ".join((REPO / rel).read_text(encoding="utf-8").split())
+
+    def test_canonical_and_alias_sets_and_check_skills(self) -> None:
+        skills_dir = REPO / "skills"
+        dirs = {p.name for p in skills_dir.iterdir() if p.is_dir() and (p / "SKILL.md").is_file()}
+        self.assertEqual(dirs, self.CANONICAL | set(self.ALIASES))
+        for name in self.CANONICAL:
+            self.assertRegex(name, r"^engentic-[a-z]+$")
+            raw = (skills_dir / name / "SKILL.md").read_text(encoding="utf-8")
+            self.assertIn(f"\nname: {name}\n", raw)
+            for heading in ("## Prerequisites", "## Responsibilities", "## Outputs", "## Completion criteria", "## Do not"):
+                self.assertIn(heading, raw, f"{name} missing {heading}")
+
+        res = run_cli("validate", "check-skills", str(skills_dir))
+        self.assertEqual(res.returncode, 0, res.stderr)
+        self.assertIn("check-skills: PASS", res.stdout)
+
+    def test_deprecated_aliases_have_dual_suppression_and_target_canonical(self) -> None:
+        for legacy, canonical in self.ALIASES.items():
+            skill_md = REPO / "skills" / legacy / "SKILL.md"
+            raw = skill_md.read_text(encoding="utf-8")
+            self.assertLessEqual(len(raw.split()), 120, legacy)
+            for expected in (
+                f"name: {legacy}",
+                "disable-model-invocation: true",
+                'deprecated: "true"',
+                f"canonical: {canonical}",
+                f"skills/{canonical}/SKILL.md",
+            ):
+                self.assertIn(expected, raw, f"{legacy} missing {expected}")
+            openai_yaml = REPO / "skills" / legacy / "agents" / "openai.yaml"
+            self.assertTrue(openai_yaml.is_file(), f"{legacy} missing agents/openai.yaml")
+            self.assertIn("allow_implicit_invocation: false", openai_yaml.read_text(encoding="utf-8"))
+
+    def test_no_stale_legacy_directives_in_canonical_skills_rules_or_contracts(self) -> None:
+        import re
+
+        legacy_pattern = re.compile(
+            r"(?:/|\$|`)(" + "|".join(re.escape(k) for k in self.ALIASES) + r")(?=`|\b)"
+        )
+        targets = [REPO / "rules" / "core.md", *sorted((REPO / "contracts").glob("*.md"))]
+        targets.extend(REPO / "skills" / name / "SKILL.md" for name in sorted(self.CANONICAL))
+        for path in targets:
+            text = path.read_text(encoding="utf-8")
+            # Explicit legacy read compatibility line in PLAN-FORMAT.md is permitted.
+            text = text.replace("legacy `Lane: quick-task`", "")
+            self.assertIsNone(legacy_pattern.search(text), f"stale legacy ref in {path.relative_to(REPO)}")
+
+    def test_orchestrator_review_debug_and_release_contracts(self) -> None:
+        engineer = self._norm("skills/engentic-engineer/SKILL.md")
+        self.assertLessEqual(len(engineer.split()), 500)
+        for skill in ("engentic-patch", "engentic-debug", "engentic-research", "engentic-issue", "engentic-plan", "engentic-implement", "engentic-review", "engentic-remediate"):
+            self.assertIn(skill, engineer)
+        for gate in ("check-plan", "Repo-ID", "matches_remote", "engentic decide list", "engentic decide add", 'fork_turns: "none"'):
+            self.assertIn(gate, engineer)
+
+        review = self._norm("skills/engentic-review/SKILL.md")
+        for clause in (
+            "Mode A — Planned or fast-lane target",
+            "Hard orchestration guard:",
+            "never silently downgrade to Mode B",
+            "Mode B — Standalone / plan-free target",
+            "Working-tree changes",
+            "Pull request",
+            "Git reference range",
+            "Targeted files, directories, subsystems",
+            "verified requirement",
+            "inferred intent",
+            "agent assumption",
+            "Never promote unverified `inferred intent` to `[blocking]`",
+        ):
+            self.assertIn(clause, review)
+
+        debug = self._norm("skills/engentic-debug/SKILL.md")
+        for clause in (
+            "Read-only by default",
+            "Reproduce deterministically",
+            "falsifiable hypotheses",
+            "reassessment checkpoint",
+            "sibling",
+            "engentic-patch",
+            "engentic-plan",
+            "engentic-issue",
+        ):
+            self.assertIn(clause, debug)
+
+        release = self._norm("skills/engentic-release/SKILL.md")
+        for clause in (
+            "Strictly read-only",
+            "GO",
+            "NO-GO",
+            ".github/workflows/release.yml",
+            "Bump `VERSION`",
+            "gh release create",
+            "Merge pull requests",
+            "never executes publishing",
+        ):
+            self.assertIn(clause, release)
+
+    def test_skills_doc_matches_ecosystem_and_harnesses(self) -> None:
+        doc = self._norm("docs/SKILLS.md")
+        for name in self.CANONICAL | set(self.ALIASES):
+            self.assertIn(name, doc)
+        for harness in ("Claude Code", "Codex", "OpenCode", "Pi", "Antigravity", "Muse Copilot", "Cursor"):
+            self.assertIn(harness, doc)
+        self.assertIn("no per-skill frontmatter suppression", doc)
+        self.assertIn("docs/SKILLS.md", self._norm("README.md"))
+        self.assertIn("SKILLS.md", self._norm("docs/GETTING-STARTED.md"))
 
 
 if __name__ == "__main__":
