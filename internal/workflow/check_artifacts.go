@@ -20,6 +20,54 @@ var (
 	artifactHeadSHA    = regexp.MustCompile(`^[0-9a-f]{7,40}$`)
 )
 
+func parseSkillDeprecation(frontmatter string) (deprecated bool, canonical string) {
+	inMetadata := false
+	metadataIndent := 0
+	for line := range strings.SplitSeq(frontmatter, "\n") {
+		trimmed := strings.TrimSpace(line)
+		if trimmed == "" || strings.HasPrefix(trimmed, "#") {
+			continue
+		}
+		indent := len(line) - len(strings.TrimLeft(line, " \t"))
+		if indent == 0 {
+			inMetadata = false
+			metadataIndent = 0
+		}
+		if inMetadata && indent <= metadataIndent {
+			inMetadata = false
+			metadataIndent = 0
+		}
+		if indent == 0 && strings.HasPrefix(trimmed, "metadata:") {
+			rest := strings.TrimSpace(strings.TrimPrefix(trimmed, "metadata:"))
+			if rest == "" || strings.HasPrefix(rest, "#") {
+				inMetadata = true
+				metadataIndent = indent
+			}
+			continue
+		}
+		if indent != 0 && !inMetadata {
+			continue
+		}
+		key, val, ok := strings.Cut(trimmed, ":")
+		if !ok {
+			continue
+		}
+		key = strings.TrimSpace(key)
+		val = strings.TrimSpace(val)
+		if hash := strings.Index(val, " #"); hash >= 0 {
+			val = strings.TrimSpace(val[:hash])
+		}
+		val = strings.Trim(val, `"'`)
+		switch key {
+		case "deprecated":
+			deprecated = strings.EqualFold(val, "true")
+		case "canonical":
+			canonical = val
+		}
+	}
+	return deprecated, canonical
+}
+
 func artifactWordCharacter(r rune) bool {
 	return r == '_' || unicode.IsLetter(r) || unicode.IsNumber(r)
 }
@@ -73,6 +121,13 @@ func CheckSkills(dir string) []string {
 	found := false
 	var diagnostics []string
 	seenNames := make(map[string]bool)
+	type deprecatedSkill struct {
+		path      string
+		name      string
+		canonical string
+	}
+	deprecatedByName := make(map[string]bool)
+	var deprecatedList []deprecatedSkill
 	for _, child := range children {
 		if !child.IsDir() && child.Type()&os.ModeSymlink == 0 {
 			continue
@@ -97,10 +152,11 @@ func CheckSkills(dir string) []string {
 			continue
 		}
 		frontmatter := parts[1]
+		var name string
 		if match := artifactSkillName.FindStringSubmatch(frontmatter); match == nil {
 			diagnostics = append(diagnostics, path+": missing frontmatter 'name'")
 		} else {
-			name := strings.Trim(match[1], `"'`)
+			name = strings.Trim(match[1], `"'`)
 			if name != child.Name() {
 				diagnostics = append(diagnostics, fmt.Sprintf("%s: frontmatter name %s != directory %s", path, pythonRepr(name), pythonRepr(child.Name())))
 			}
@@ -111,6 +167,29 @@ func CheckSkills(dir string) []string {
 		}
 		if !artifactSkillDesc.MatchString(frontmatter) {
 			diagnostics = append(diagnostics, path+": missing frontmatter 'description'")
+		}
+		if deprecated, canonical := parseSkillDeprecation(frontmatter); deprecated {
+			if name != "" {
+				deprecatedByName[name] = true
+			}
+			deprecatedList = append(deprecatedList, deprecatedSkill{
+				path:      path,
+				name:      name,
+				canonical: canonical,
+			})
+		}
+	}
+
+	for _, skill := range deprecatedList {
+		switch {
+		case skill.canonical == "":
+			diagnostics = append(diagnostics, skill.path+": deprecated skill missing canonical target")
+		case skill.canonical == skill.name:
+			diagnostics = append(diagnostics, skill.path+": deprecated skill cannot alias itself")
+		case !seenNames[skill.canonical]:
+			diagnostics = append(diagnostics, fmt.Sprintf("%s: deprecated skill canonical target '%s' does not exist", skill.path, skill.canonical))
+		case deprecatedByName[skill.canonical]:
+			diagnostics = append(diagnostics, fmt.Sprintf("%s: deprecated skill canonical target '%s' is itself deprecated", skill.path, skill.canonical))
 		}
 	}
 

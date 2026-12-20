@@ -47,7 +47,7 @@ func TestReviewDispatchVerification(t *testing.T) {
 	if status != 1 || !strings.Contains(stderr, "not git-ignored") {
 		t.Fatalf("unignored root = %d %s", status, stderr)
 	}
-	if p := dispatch(0, "--head-sha", head); !strings.Contains(p.Message, head) {
+	if p := dispatch(0, "--head-sha", head); !strings.Contains(p.Message, "/engentic-review") || !strings.Contains(p.Message, head) {
 		t.Fatal(p.Message)
 	}
 

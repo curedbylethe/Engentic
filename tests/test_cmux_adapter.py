@@ -100,6 +100,7 @@ class TestCmuxAdapter(unittest.TestCase):
             self.assertFalse(plan["authorizes_merge"])
             self.assertFalse(pathlib.Path(plan["review_worktree"]).exists())
             self.assertFalse((repo / ".worktrees").exists())
+            self.assertIn("/engentic-review", plan["handoff_message"])
             self.assertIn(sha_a, plan["handoff_message"])
 
             # Execute with fake cmux creates detached clean worktree at commit A
