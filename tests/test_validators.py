@@ -535,5 +535,59 @@ class TestToolGuidanceContract(unittest.TestCase):
         self.assertIn("CLI.md#doctor-evidence", docs)
 
 
+class TestRepositoryToolPolicyContract(unittest.TestCase):
+    def _normalized(self, rel: str) -> str:
+        return " ".join((REPO / rel).read_text(encoding="utf-8").split())
+
+    def test_project_init_and_contracts_expose_vale_and_projectmem_policy(self) -> None:
+        skill = self._normalized("skills/project-init/SKILL.md")
+        for clause in (
+            "Omit `Prose feedback`",
+            "Prose feedback: none",
+            "Prose feedback: Vale, Engentic baseline",
+            "Prose feedback: Vale, path/to/.vale.ini",
+            "independently of ProjectMem",
+            "Preserve advisory behavior",
+            "supplemental context outside fingerprinted discovery evidence",
+            "ProjectMem: off",
+            "ProjectMem: local",
+            "absence creates no Engentic persistence or sharing expectation",
+            "never consent to track or share memory",
+            "Do not recommend writable `shared` tracking",
+            "Never run `pjm init`",
+            "Keep RTK, CodeGraph, and Context Mode out of `.agents/workflow.md`.",
+        ):
+            with self.subTest(clause=clause):
+                self.assertIn(clause, skill)
+
+        template = self._normalized("contracts/OVERLAY-TEMPLATE.md")
+        self.assertIn("## Tools", template)
+        self.assertIn("ProjectMem: `<off | local>`", template)
+        self.assertNotIn("shared", template)
+
+        workflow = self._normalized("contracts/WORKFLOW.md")
+        self.assertIn("optional explicit ProjectMem policy (`off` or `local`)", workflow)
+
+        persistence = self._normalized("docs/PROJECTMEM-PERSISTENCE.md")
+        for fact in (
+            "0.3.7",
+            "FileNotFoundError",
+            "PROJECTMEM_HOME/global/library_gotchas.jsonl",
+            "pjm regenerate",
+            "Do not recommend writable `shared` tracking",
+            "read-only",
+        ):
+            with self.subTest(fact=fact):
+                self.assertIn(fact, persistence)
+
+        cli_docs = self._normalized("docs/CLI.md")
+        self.assertIn("ProjectMem: off | local", cli_docs)
+        self.assertNotIn("targets the 8 sections", cli_docs)
+
+        getting_started = self._normalized("docs/GETTING-STARTED.md")
+        self.assertIn("PROJECTMEM-PERSISTENCE.md", getting_started)
+        self.assertIn("project-init` exposes these choices", getting_started)
+
+
 if __name__ == "__main__":
     unittest.main()

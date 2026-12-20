@@ -171,7 +171,7 @@ Installed global rules ([`rules/tools.md`](../rules/tools.md)) provide short sel
 | :--- | :--- | :--- | :--- | :--- |
 | **CodeGraph** (`codegraph_explore`, `codegraph`) | Call-graph queries and [offline repository maps](#export-a-repository-map) (`engentic repo-map` in the Go CLI). | No | Map export checks `.codegraph/codegraph.db`, `codegraph`, and `sqlite3` on `PATH`. | Standard file search and read tools. Map export reports missing prerequisites. |
 | **Context Mode** (`ctx_*`) | Sandbox execution and indexing for large logs or multi-source analysis. | No | MCP tool presence in harness. | Standard host read/search commands. |
-| **Project Memory** (`projectmem`) | Cross-session issue, attempt, fix, and decision log. | No | MCP tool presence in harness. | The repository decision log (`engentic decide`), plan directory artifacts (`HANDOFF.md`) and git history. |
+| **Project Memory** (`projectmem`) | Cross-session issue, attempt, fix, and decision log ([persistence limits](PROJECTMEM-PERSISTENCE.md)). | No | MCP tool presence in harness. | The repository decision log (`engentic decide`), plan directory artifacts (`HANDOFF.md`) and git history. |
 | **Ponytail** (`ponytail-review`) | On-demand simplicity/bloat review discipline. | No | Skill/plugin presence in harness. | Built-in `review-plan` and `rules/core.md` simplicity principles. |
 | **RTK** (`rtk`) | Reduces shell command output. | No | Static hook or plugin check after `--with-tools`. | Ordinary shell output. |
 | **Tokless** (`tokless`) | Provider for `install --with-tools` and optional CodeGraph indexing helper (`tokless index`). | No | CLI presence on `PATH`. | Skip indexing or run `codegraph init` manually. |
@@ -260,7 +260,10 @@ The skill stops if the repository already has an overlay. It uses discovery as
 the baseline and reads relevant repository docs and referenced configuration
 for additional context. It labels supplemental sources and asks about
 consequential choices that remain unresolved, including an unclear verification
-gate. The skill shows the final overlay and digests for approval before using
+gate. It also exposes optional `Docs` (`Prose feedback` for Vale) and `Tools`
+(`ProjectMem: off | local`) policy choices from supplemental context without
+installing tools or running `pjm init`. The skill shows the final overlay and
+digests for approval before using
 the shared create-only writer. It performs no remote action or global
 configuration change.
 
@@ -391,7 +394,8 @@ claims, examples, and links against the project.
 When a compatible Vale binary is installed, project documentation gets local,
 advisory feedback from Engentic's baseline. Set `Prose feedback` under `Docs` in
 `.agents/workflow.md` to select a trusted project config or disable automatic
-checks with `none`. For plans, opt in or request feedback. See the
+checks with `none`; `project-init` exposes these choices during onboarding. For
+plans, opt in or request feedback. See the
 [Vale configuration and commands](../contracts/PROSE-LINT.md).
 
 ## First verified task
