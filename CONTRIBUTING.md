@@ -45,7 +45,7 @@ The [gate](scripts/verify.sh) builds the stripped CLI, then runs three groups co
 
 Linux and macOS CI use `sh scripts/verify.sh --ci` with a plain build, a SQLite probe and fresh race tests. Ubuntu cross-builds all six targets. A newer run cancels older runs for the same PR only. See [CI scope](docs/SECURITY-MODEL.md#ci-scope) for prose-only changes.
 
-After changing `contracts/vale.ini` or `contracts/vale/`, run `python3 scripts/test-vale.py -v` with [Vale v3.32.0](contracts/PROSE-LINT.md#install-vale). This optional check skips without the pinned binary.
+After changing `contracts/vale.ini` or `contracts/vale/`, run `python3 scripts/test-vale.py -v` with [Vale v3.32.0](contracts/PROSE-LINT.md#install-vale). Run `python3 scripts/test-projectmem-persistence.py -v` with ProjectMem `0.3.7` to reproduce the [persistence checks](docs/PROJECTMEM-PERSISTENCE.md). Both optional checks skip without their pinned binaries.
 
 ### Local iteration
 
