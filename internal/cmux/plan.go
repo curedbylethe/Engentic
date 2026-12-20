@@ -157,7 +157,7 @@ func BuildDispatchPlan(opts PlanOptions) (*DispatchPlan, error) {
 		branch = &b
 	}
 
-	cmdArgs := []string{"/review-plan"}
+	cmdArgs := []string{"/engentic-review"}
 	if issue != nil {
 		cmdArgs = append(cmdArgs, "issue "+*issue)
 	}

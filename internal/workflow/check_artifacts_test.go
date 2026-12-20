@@ -81,6 +81,43 @@ func TestRepositorySkills(t *testing.T) {
 	checkDiagnostics(t, CheckSkills(filepath.Join("..", "..", "skills")))
 }
 
+func TestCheckSkillsDeprecatedAliases(t *testing.T) {
+	writeSkill := func(root, name, content string) string {
+		t.Helper()
+		dir := filepath.Join(root, name)
+		if err := os.MkdirAll(dir, 0755); err != nil {
+			t.Fatal(err)
+		}
+		path := filepath.Join(dir, "SKILL.md")
+		if err := os.WriteFile(path, []byte(content), 0644); err != nil {
+			t.Fatal(err)
+		}
+		return path
+	}
+
+	dir := t.TempDir()
+	writeSkill(dir, "engentic-review", "---\nname: engentic-review\ndescription: Review changes.\n---\n")
+	writeSkill(dir, "review-plan", "---\nname: review-plan\ndescription: Deprecated alias.\nmetadata:\n  deprecated: \"true\"\n  canonical: engentic-review\n---\n")
+	writeSkill(dir, "legacy-top", "---\nname: legacy-top\ndescription: Deprecated alias.\ndeprecated: true\ncanonical: engentic-review\n---\n")
+	checkDiagnostics(t, CheckSkills(dir))
+
+	missing := writeSkill(dir, "missing-target", "---\nname: missing-target\ndescription: Old.\nmetadata:\n  deprecated: \"true\"\n---\n")
+	self := writeSkill(dir, "self-alias", "---\nname: self-alias\ndescription: Old.\nmetadata:\n  deprecated: true\n  canonical: self-alias\n---\n")
+	absent := writeSkill(dir, "absent-target", "---\nname: absent-target\ndescription: Old.\nmetadata:\n  deprecated: \"true\"\n  canonical: engentic-nope\n---\n")
+	chain := writeSkill(dir, "chain-alias", "---\nname: chain-alias\ndescription: Old.\nmetadata:\n  deprecated: \"true\"\n  canonical: review-plan\n---\n")
+
+	got := CheckSkills(dir)
+	want := []string{
+		absent + ": deprecated skill canonical target 'engentic-nope' does not exist",
+		chain + ": deprecated skill canonical target 'review-plan' is itself deprecated",
+		missing + ": deprecated skill missing canonical target",
+		self + ": deprecated skill cannot alias itself",
+	}
+	if !slices.Equal(got, want) {
+		t.Fatalf("CheckSkills() = %q, want %q", got, want)
+	}
+}
+
 func TestTypedArtifacts(t *testing.T) {
 	checkDiagnostics(t, ValidateArtifact("handoff", map[string]any{
 		"repo": "o/r", "branch": "feat/x", "head_sha": "abcdef1", "active_stage": "STAGE-01",
