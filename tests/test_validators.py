@@ -739,6 +739,12 @@ class TestSkillEcosystemRefactor(unittest.TestCase):
         self.assertIn("When resuming with a recorded `Branch:`, require that branch before editing.", patch)
         self.assertLess(handoff, patch.index("Push and open the PR"))
 
+    def test_patch_resolves_scope_note_from_task_source(self) -> None:
+        patch = self._norm("skills/engentic-patch/SKILL.md")
+        self.assertNotIn("`engentic validate resolve-plan --lane fastlane`", patch)
+        self.assertIn("For a forge issue or legacy Linear key, run `engentic validate resolve-plan --lane fastlane --issue <ref>`.", patch)
+        self.assertIn("For free text, derive a short kebab-case slug and run `engentic validate resolve-plan --lane fastlane --slug <slug>`.", patch)
+
     def test_inline_review_with_no_remediation_target_repeats_scope(self) -> None:
         review = self._norm("skills/engentic-review/SKILL.md")
         self.assertIn("only when it can find a matching report or PR review comment and the checkout is clean on the required branch", review)
