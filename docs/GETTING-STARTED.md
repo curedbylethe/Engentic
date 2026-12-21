@@ -34,34 +34,46 @@ under `~/.agents/backups/`. Use `--home`, `--backup-root`, and
 
 Tagged releases (`v0.4.0` and later) publish `engentic_<version>_<os>_<arch>.tar.gz` archives for
 darwin/linux on amd64/arm64 and `engentic_<version>_windows_<arch>.zip` archives for Windows on amd64/arm64, plus `SHA256SUMS` and artifact attestations.
-For releases through v0.7.0, substitute `checksums.txt` for `SHA256SUMS` below.
-Replace `<version>` with the release number.
+Replace `<version>` with the release number. Set `MANIFEST=checksums.txt` for
+releases through v0.7.0.
 
 ```sh
 VERSION="<version>"
+MANIFEST="SHA256SUMS"
 OS="darwin"   # or "linux"
 ARCH="arm64"  # or "amd64"
 gh release download "v$VERSION" --repo curedbylethe/Engentic \
   --pattern "engentic_${VERSION}_${OS}_${ARCH}.tar.gz" \
-  --pattern "SHA256SUMS"
+  --pattern "$MANIFEST"
 ```
 
 The manifest lists every archive, so check only the entry for the archive you
-downloaded (`sha256sum` on Linux, `shasum` on macOS), then verify its
-provenance:
+downloaded with `sha256sum` on Linux or `shasum` on macOS.
 
 ```sh
 ARCHIVE="engentic_${VERSION}_${OS}_${ARCH}.tar.gz"
-entry="$(grep "${ARCHIVE}$" SHA256SUMS)" || {
-  echo "SHA256SUMS has no entry for $ARCHIVE" >&2
+entry="$(grep "${ARCHIVE}$" "$MANIFEST")" || {
+  echo "$MANIFEST has no entry for $ARCHIVE" >&2
   exit 1
 }
 # Linux:
 echo "$entry" | sha256sum -c -
 # macOS:
 echo "$entry" | shasum -a 256 -c -
-gh attestation verify "$ARCHIVE" --repo curedbylethe/Engentic
 ```
+
+For releases after v0.7.0, verify the archive against the reusable workflow
+and the release tag.
+
+```sh
+gh attestation verify "$ARCHIVE" --repo curedbylethe/Engentic \
+  --signer-workflow curedbylethe/release-infra/.github/workflows/reusable-publish-goreleaser.yml \
+  --signer-digest 4cfa75c00fac9b700fabbb2a6354094e939a18bf \
+  --source-ref "refs/tags/v$VERSION"
+```
+
+For releases through v0.7.0, run
+`gh attestation verify "$ARCHIVE" --repo curedbylethe/Engentic`.
 
 Extract the archive and confirm the version:
 
@@ -79,8 +91,8 @@ your `PATH` (for example `$HOME/.local/bin/engentic`) and run it as `engentic`.
 
 On Windows, download the zip shown above, verify it with
 `Get-FileHash engentic_<version>_windows_<arch>.zip -Algorithm SHA256`
-against `SHA256SUMS`, verify the attestation with
-`gh attestation verify`, then extract the archive and double-click
+against the release checksum manifest. Use the attestation command for your
+release above with the zip filename. Then extract the archive and double-click
 `engentic.exe`. To start setup from PowerShell, run:
 
 ```powershell
