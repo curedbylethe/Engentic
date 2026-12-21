@@ -1129,16 +1129,7 @@ func TestSkillRenameUpgradeAndCrossHarnessParity(t *testing.T) {
 		"engentic-review":   "---\nname: engentic-review\ndescription: Review.\n---\n",
 		"engentic-debug":    "---\nname: engentic-debug\ndescription: Debug.\n---\n",
 		"engentic-release":  "---\nname: engentic-release\ndescription: Release.\n---\n",
-		"engineer":          "---\nname: engineer\ndescription: Deprecated alias.\ndisable-model-invocation: true\nmetadata:\n  deprecated: \"true\"\n  canonical: engentic-engineer\n---\n",
-		"quick-task":        "---\nname: quick-task\ndescription: Deprecated alias.\ndisable-model-invocation: true\nmetadata:\n  deprecated: \"true\"\n  canonical: engentic-patch\n---\n",
-		"review-plan":       "---\nname: review-plan\ndescription: Deprecated alias.\ndisable-model-invocation: true\nmetadata:\n  deprecated: \"true\"\n  canonical: engentic-review\n---\n",
 	})
-	v2fs := v2.FS.(fstest.MapFS)
-	for _, alias := range []string{"engineer", "quick-task", "review-plan"} {
-		v2fs["skills/"+alias+"/agents/openai.yaml"] = &fstest.MapFile{
-			Data: []byte("policy:\n  allow_implicit_invocation: false\n"),
-		}
-	}
 
 	upgradePlan, err := PlanInstall(PlanOptions{Home: home, Assets: &v2})
 	if err != nil {
@@ -1178,12 +1169,9 @@ func TestSkillRenameUpgradeAndCrossHarnessParity(t *testing.T) {
 				t.Errorf("canonical skill missing or broken at %s", link)
 			}
 		}
-		for _, alias := range aliases {
-			link := filepath.Join(home, filepath.FromSlash(root), alias)
-			yamlPath := filepath.Join(link, "agents", "openai.yaml")
-			data, readErr := os.ReadFile(yamlPath)
-			if !isSymlink(link) || readErr != nil || !strings.Contains(string(data), "allow_implicit_invocation: false") {
-				t.Errorf("alias or openai.yaml broken at %s (err=%v)", link, readErr)
+		for _, name := range []string{"engineer", "quick-task", "review-plan"} {
+			if pathExistsNoFollow(filepath.Join(home, filepath.FromSlash(root), name)) {
+				t.Errorf("deprecated skill remains installed at %s/%s", root, name)
 			}
 		}
 	}

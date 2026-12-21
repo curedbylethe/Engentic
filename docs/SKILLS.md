@@ -1,6 +1,6 @@
 # Engentic Skills
 
-Engentic ships 15 canonical `engentic-<verb>` skills and 13 deprecated compatibility aliases. All skills share the canonical contracts under `contracts/` (`WORKFLOW.md`, `PLAN-FORMAT.md`, `SOURCE-RESEARCH.md`, `APORIA-BRIDGE.md`, and `PROSE-LINT.md`).
+Engentic ships 15 canonical `engentic-<verb>` skills. All skills share the canonical contracts under `contracts/` (`WORKFLOW.md`, `PLAN-FORMAT.md`, `SOURCE-RESEARCH.md`, `APORIA-BRIDGE.md`, and `PROSE-LINT.md`).
 
 Every canonical skill is independently invocable with explicit **Prerequisites**, **Responsibilities**, **Outputs**, **Completion criteria**, and **Do not** authorization boundaries. `engentic-engineer` composes the canonical skills rather than duplicating their rules.
 
@@ -26,59 +26,21 @@ Every canonical skill is independently invocable with explicit **Prerequisites**
 
 Release execution stays exclusively in deterministic CI (`.github/workflows/release.yml`). `engentic-release` never bumps `VERSION`, creates tags, runs `gh release create`, or merges pull requests.
 
-## Old-to-new skill mapping
 
-All 13 legacy skill names remain installed as thin deprecated wrapper directories that forward verbatim to their canonical replacement.
-
-| Legacy name (deprecated alias) | Canonical skill | Change summary |
-| :--- | :--- | :--- |
-| `engineer` | `engentic-engineer` | Refactored thin orchestrator (`<= 500` words) composing canonical skills. |
-| `plan-from-issue` | `engentic-plan` | Expanded to cover research, decisions, and stage-by-stage planning. |
-| `implement-from-plan` | `engentic-implement` | Migrated with explicit standalone contract. |
-| `review-plan` | `engentic-review` | Expanded with Mode B plan-free review and provenance labeling. |
-| `address-review` | `engentic-remediate` | Migrated with explicit standalone contract. |
-| `quick-task` | `engentic-patch` | Migrated (kept separate from `engentic-implement` and `engentic-engineer`). |
-| `file-issue` | `engentic-issue` | Migrated (kept separate read-only symptom-to-reason intake). |
-| `research-feature` | `engentic-research` | Migrated with explicit standalone contract. |
-| `project-init` | `engentic-init` | Migrated with explicit standalone contract. |
-| `app-documentation` | `engentic-document` | Migrated; `rules/core.md` §6 routes here. |
-| `state-audit` | `engentic-audit` | Migrated (kept separate forensic transition audit, CC BY 4.0). |
-| `design-taste` | `engentic-curate` | Migrated (kept separate Aporia companion, MIT + CC BY 4.0). |
-| `skill-eval` | `engentic-eval` | Migrated (kept separate privacy-gated backtesting). |
-| *(none)* | `engentic-debug` | New read-only-by-default root-cause investigation skill. |
-| *(none)* | `engentic-release` | New strictly read-only release readiness assessment skill. |
-
-`engentic-patch`, `engentic-remediate`, `engentic-issue`, `engentic-audit`, `engentic-curate`, and `engentic-eval` stay separate because each owns a distinct authorization boundary (read-only vs writer), privacy gate, upstream provenance, or evaluation fixture.
 
 ## Context-dependent review (`engentic-review`)
 
 - **Mode A (planned or fast-lane target):** Mandatory when an issue reference is given, when invoked by `engentic-engineer` or `engentic review dispatch`, or when `WORKFLOW.md` §3 resolves a matching plan directory or `FASTLANE/` scope note. Missing targets are a hard stop when an issue or orchestrator expects one. Preserves `Repo-ID` and `matches_remote` checks, branch/detached SHA checks, conformance checks, per-head `REVIEW-<sha>.md` reports, and `<!-- plan-review head=<full sha> -->` PR comments.
 - **Mode B (standalone plan-free target):** Runs when no plan/note applies and no issue/orchestrator requires one. Supports working-tree changes, pull requests, Git reference ranges, and targeted files or subsystems. Discovers context from prompt requirements, PR/issue descriptions, repo rules/overlay, `engentic decide list`, commit messages, and tests/callers. Every claim row is labeled `verified requirement`, `inferred intent`, or `agent assumption`. Unverified inferred intent is never blocking without a concrete defect.
 
-## Cross-harness discovery and deprecated aliases
+## Invoke canonical skills
 
-The Agent Skills specification and `engentic validate check-skills` require YAML `name` to match the parent directory name. Mismatched symlinks fail strict loaders, so each legacy name ships as a thin wrapper directory containing:
-
-- `SKILL.md` with `disable-model-invocation: true`, `metadata.deprecated: "true"`, and `metadata.canonical: engentic-<verb>`.
-- `agents/openai.yaml` with `policy.allow_implicit_invocation: false`.
-
-`engentic validate check-skills` checks deprecated aliases declared in block or flow metadata. In block metadata, a plain or quoted alias value can start on its key line or on the next indented line. A flow mapping can start on the `metadata:` line or on the next indented line. Each alias must name an existing, non-deprecated `canonical` target distinct from itself.
-
-| Harness | Skills root | Explicit canonical invocation | Explicit legacy alias | Implicit alias suppression |
-| :--- | :--- | :--- | :--- | :--- |
-| **Claude Code** | `~/.claude/skills/` | `/engentic-<verb>` | `/<legacy>` | Suppressed (`disable-model-invocation: true`). |
-| **Codex** | `~/.agents/skills/` | `$engentic-<verb>` | `$<legacy>` | Suppressed (`agents/openai.yaml`: `allow_implicit_invocation: false`). |
-| **OpenCode** | `~/.config/opencode/skills/` | Ask to use `engentic-<verb>` | Ask to use `<legacy>` | **Limitation:** no per-skill frontmatter suppression; OpenCode uses global `opencode.json` permissions, which Engentic never auto-edits. Short deprecation-framed descriptions steer matching to `engentic-<verb>`. |
-| **Pi** | `~/.agents/skills/` (shared with Codex) | Ask to use `engentic-<verb>` | Ask to use `<legacy>` | **Limitation:** no per-skill frontmatter suppression verified; relies on deprecation-framed descriptions. |
-| **Antigravity** | `~/.gemini/config/skills/` | `/engentic-<verb>` or ask | `/<legacy>` or ask | **Limitation:** no per-skill frontmatter suppression verified; relies on deprecation-framed descriptions. |
-| **Muse Copilot** | `~/.copilot/skills/` | `/engentic-<verb>` or ask | `/<legacy>` or ask | Suppressed (`disable-model-invocation: true`). |
-| **Cursor** | `~/.cursor/skills/` | `/engentic-<verb>` or ask | `/<legacy>` or ask | Suppressed (`disable-model-invocation: true`). |
-
-## Migration path
-
-1. Upgrade `engentic` and preview with `engentic install --dry-run`. Apply with `engentic install --apply` if there are no collisions. For unowned skill-directory collisions, follow the [reviewed migration procedure](CLI.md#existing-skill-migration) to preview the replacements and apply them with the current review token.
-2. Run `engentic doctor` to verify all canonical and alias links resolve through `~/.agents/engentic/current/skills/`.
-3. Replace `/<legacy>` and `$<legacy>` references in scripts, prompts, and repository instructions with `engentic-<verb>`.
-4. Existing `FASTLANE/` notes carrying `Lane: quick-task` remain readable during `engentic-review` and `engentic-remediate`; new notes write `Lane: engentic-patch`.
-5. Historical evaluation records, baselines, and fixtures under `evals/` stay pinned to their measured revisions and are not rewritten.
-6. Deprecated alias directories remain installed during the transition period and will be removed in a future breaking release.
+| Harness | Skill invocation |
+| :--- | :--- |
+| Claude Code | `/engentic-<verb>` |
+| Codex | `$engentic-<verb>` |
+| OpenCode | Ask to use `engentic-<verb>` |
+| Pi | Ask to use `engentic-<verb>` |
+| Antigravity | `/engentic-<verb>` or ask |
+| Muse Copilot | `/engentic-<verb>` |
+| Cursor | `/engentic-<verb>` |

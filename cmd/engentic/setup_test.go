@@ -157,7 +157,7 @@ func TestSetupAcceptsAllHarnesses(t *testing.T) {
 		t.Errorf("picker list must number all seven harnesses:\n%s", out.String())
 	}
 	for _, dir := range []string{".claude/skills", ".agents/skills", ".config/opencode/skills", ".gemini/config/skills", ".copilot/skills", ".cursor/skills"} {
-		for _, skill := range []string{"engentic-engineer", "engineer"} {
+		for _, skill := range []string{"engentic-engineer"} {
 			link := filepath.Join(home, filepath.FromSlash(dir), skill)
 			info, err := os.Lstat(link)
 			// Windows directory links are NTFS junctions, which os.Lstat
@@ -241,7 +241,7 @@ func TestSetupSkillMigration(t *testing.T) {
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			home := t.TempDir()
-			skill := filepath.Join(home, ".agents", "skills", "engineer")
+			skill := filepath.Join(home, ".agents", "skills", "engentic-engineer")
 			original := skill
 			if !tt.file {
 				original = filepath.Join(skill, "SKILL.md")

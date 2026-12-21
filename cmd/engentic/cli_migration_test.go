@@ -13,7 +13,7 @@ func TestCLIMigrationRollbackAndNewerManifest(t *testing.T) {
 	t.Parallel()
 	home := t.TempDir()
 	rule, codex := home+"/.claude/CLAUDE.md", home+codexSkill
-	claude, opencode := home+claudeSkill, home+"/.config/opencode/skills/quick-task"
+	claude, opencode := home+claudeSkill, home+"/.config/opencode/skills/engentic-patch"
 	migrationWrite(t, rule, "# Personal rules\r\n\r\nKeep me.\r\n")
 	migrationCheck(t, os.Chmod(rule, 0640))
 	migrationWrite(t, codex+"/SKILL.md", "custom codex skill\n")

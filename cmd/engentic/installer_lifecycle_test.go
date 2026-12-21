@@ -96,7 +96,7 @@ func TestInstallerLifecycle(t *testing.T) {
 	expected := migrationRead(t, "../../skills/engentic-engineer/SKILL.md")
 	roots := []string{"/.claude/skills", "/.agents/skills", "/.config/opencode/skills", "/.gemini/config/skills", "/.copilot/skills", "/.cursor/skills"}
 	for _, root := range roots {
-		for _, name := range []string{"engentic-patch", "engentic-init", "engentic-research", "engentic-debug", "engentic-release", "quick-task", "project-init", "research-feature"} {
+		for _, name := range []string{"engentic-patch", "engentic-init", "engentic-research", "engentic-debug", "engentic-release"} {
 			lifecycleFile(t, home+root+"/"+name+"/SKILL.md")
 		}
 		link := home + root + "/engentic-engineer"
@@ -122,14 +122,12 @@ func TestInstallerLifecycle(t *testing.T) {
 	}
 	for _, root := range roots {
 		migrationAbsent(t, home+root+"/engentic-engineer")
-		migrationAbsent(t, home+root+"/engineer")
 	}
 	lifecycleCommand[install.RollbackResult](t, home, 0, "rollback", un["timestamp"].(string))
 	lifecycleFile(t, home+claudeRule)
 	migrationLink(t, home+claudeSkill)
 	for _, root := range roots {
 		lifecycleFile(t, home+root+"/engentic-engineer/SKILL.md")
-		lifecycleFile(t, home+root+"/engineer/SKILL.md")
 	}
 	rb := lifecycleCommand[map[string]any](t, home, 0, "rollback", first["timestamp"].(string))
 	if rb["restored_files"] != 5.0 || rb["removed_created_symlinks"].(float64) <= 0 {
@@ -139,7 +137,6 @@ func TestInstallerLifecycle(t *testing.T) {
 	migrationAbsent(t, home+claudeSkill)
 	for _, root := range roots {
 		migrationAbsent(t, home+root+"/engentic-engineer")
-		migrationAbsent(t, home+root+"/engineer")
 	}
 }
 
@@ -220,17 +217,17 @@ func TestInstallerDoctorSkillDrift(t *testing.T) {
 	home := t.TempDir()
 	lifecycleApply(t, home, "--only", "codex")
 	requireDiagnostic(t, lifecycleDoctor(t, home, "fail", "--only", "claude-code"), "FAIL", "harness-not-installed", "")
-	migrationCheck(t, os.MkdirAll(home+"/.codex/skills/quick-task", 0755))
+	migrationCheck(t, os.MkdirAll(home+"/.codex/skills/engentic-patch", 0755))
 	broken := home + "/.agents/skills/foreign-skill"
 	migrationCheck(t, os.Symlink("missing-target", broken))
 	report := lifecycleDoctor(t, home, "ok", "--only", "codex")
-	requireDiagnostic(t, report, "WARN", "duplicate-skill-discovery", "quick-task")
+	requireDiagnostic(t, report, "WARN", "duplicate-skill-discovery", "engentic-patch")
 	requireDiagnostic(t, report, "WARN", "foreign-broken-symlinks", broken)
 	if migrationLink(t, broken) != "missing-target" {
 		t.Fatal("foreign link changed")
 	}
 	other := home + "/other-skill"
-	migrationWrite(t, other+"/SKILL.md", "---\nname: quick-task\ndescription: x\n---\n")
+	migrationWrite(t, other+"/SKILL.md", "---\nname: engentic-patch\ndescription: x\n---\n")
 	migrationCheck(t, os.Remove(home+codexSkill))
 	migrationCheck(t, os.Symlink(other, home+codexSkill))
 	requireDiagnostic(t, lifecycleDoctor(t, home, "fail", "--only", "codex"), "FAIL", "managed-symlink-drift", "")
@@ -241,7 +238,7 @@ func TestInstallerDoctorBrokenAssets(t *testing.T) {
 	home := t.TempDir()
 	lifecycleApply(t, home, "--only", "codex")
 	release := home + "/.agents/engentic/current"
-	migrationCheck(t, os.Remove(release+"/skills/quick-task/SKILL.md"))
+	migrationCheck(t, os.Remove(release+"/skills/engentic-patch/SKILL.md"))
 	migrationCheck(t, os.Rename(release+"/contracts", release+"/moved-contracts"))
 	report := lifecycleDoctor(t, home, "fail", "--only", "codex")
 	for _, name := range []string{"skill-integrity", "shared-contracts"} {

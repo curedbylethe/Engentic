@@ -42,7 +42,7 @@ Written later, by the skills that own them:
 
 ## Fast-lane reviews
 
-The scope note is the review target (`Lane: engentic-patch`, or legacy `Lane: quick-task`). Use its `Files:` for expected files and its `Acceptance:` statements for the criteria matrix. Review the whole branch against that scope. Full-plan conformance checks require a plan directory.
+The scope note is the review target (`Lane: engentic-patch`). Use its `Files:` for expected files and its `Acceptance:` statements for the criteria matrix. Review the whole branch against that scope. Full-plan conformance checks require a plan directory.
 
 For each reviewed head, write `<note-stem>.REVIEW-<head-sha>.md` next to the note, using the note filename without `.md` as `<note-stem>` and the reviewed head's short SHA as `<head-sha>`. For example, `FASTLANE/issue-7.md` gets `FASTLANE/issue-7.REVIEW-a1b2c3d.md`. For prior reports, consider only that note's `<note-stem>.REVIEW-*.md` files with matching branch and repository metadata. Use the same report format as for a full plan.
 
