@@ -137,7 +137,7 @@ Prefer the smallest fix that works, favoring deletion.
 
 ### Step 8 — Final report
 
-Report report path (Mode A) or inline review (Mode B), verdict, blocking finding count, single next step (`/engentic-remediate` when findings exist), and PR comment URL or why none was posted.
+Report the report path (Mode A) or inline review (Mode B), verdict, blocking finding count, one next step, and PR comment URL or why none was posted. For findings, recommend `/engentic-remediate` only when it can find a matching report or PR review comment and the checkout is clean on the required branch. Otherwise, suggest fixing the findings directly and repeating the same review scope.
 
 ## Completion criteria
 

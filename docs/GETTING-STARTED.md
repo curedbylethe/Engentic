@@ -333,6 +333,8 @@ Use `/engentic-debug` for read-only-by-default root-cause investigation and sibl
 
 Run `/engentic-review` and `/engentic-remediate` on fast-lane changes using the scope note as the review target. `engentic-review` also supports standalone plan-free review of working-tree changes, pull requests, Git reference ranges, and targeted files or subsystems while keeping planned/fast-lane target resolution mandatory whenever an issue or orchestrator expects one.
 
+For inline working-tree findings, fix the findings directly and repeat the same review scope. Use `/engentic-remediate` when a matching report or PR review comment is available and the checkout is clean on the required branch.
+
 Legacy skill names remain available as deprecated compatibility aliases; see [Skills reference](SKILLS.md) for the complete mapping and cross-harness implicit-invocation limitations (OpenCode, Pi, and Antigravity do not honor per-skill frontmatter suppression).
 
 For either target, the review matrix names each claim's origin and the revision behind each check. A stale result needs a fresh check or proof that later changes leave it valid. The report also records up to eight investigated leads.
