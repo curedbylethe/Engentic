@@ -1,5 +1,6 @@
 # GoReleaser v2 OSS publisher for custom deterministic Go build adapters
 # (for example, double-build reproducible verification scripts).
+# Source and MIT license: docs/LICENSES-AND-ATTRIBUTION.md
 version: 2
 
 builds:
