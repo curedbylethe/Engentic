@@ -732,10 +732,12 @@ class TestSkillEcosystemRefactor(unittest.TestCase):
         edit = patch.index("Touch only listed files")
         commit = patch.index("Commit per meaningful change")
         handoff = patch.index("return the scope note and verified `HEAD` before pushing or opening a PR")
+        self.assertLess(branch, patch.index("For a new task, write one file"))
         self.assertLess(branch, edit)
         self.assertLess(patch.index("require a clean working tree"), branch)
         self.assertLess(edit, commit)
         self.assertLess(commit, handoff)
+        self.assertIn("allow the resolved note as the only untracked file", patch)
         self.assertIn("When resuming with a recorded `Branch:`, require that branch before editing.", patch)
         self.assertLess(handoff, patch.index("Push and open the PR"))
 
@@ -744,6 +746,7 @@ class TestSkillEcosystemRefactor(unittest.TestCase):
         self.assertNotIn("`engentic validate resolve-plan --lane fastlane`", patch)
         self.assertIn("For a forge issue or legacy Linear key, run `engentic validate resolve-plan --lane fastlane --issue <ref>`.", patch)
         self.assertIn("For free text, derive a short kebab-case slug and run `engentic validate resolve-plan --lane fastlane --slug <slug>`.", patch)
+        self.assertIn("resolve checkout identity separately if a legacy response omits it", patch)
 
     def test_inline_review_with_no_remediation_target_repeats_scope(self) -> None:
         review = self._norm("skills/engentic-review/SKILL.md")
