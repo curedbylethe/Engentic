@@ -17,9 +17,9 @@ import (
 )
 
 const (
-	claudeSkill   = "/.claude/skills/quick-task"
-	codexSkill    = "/.agents/skills/quick-task"
-	currentSkill  = "/.agents/engentic/current/skills/quick-task"
+	claudeSkill   = "/.claude/skills/engentic-patch"
+	codexSkill    = "/.agents/skills/engentic-patch"
+	currentSkill  = "/.agents/engentic/current/skills/engentic-patch"
 	ownershipFile = "/.agents/engentic-ownership.json"
 )
 
@@ -309,12 +309,12 @@ func TestInstallerMigrationRollbackRefusesSymlinkedAncestor(t *testing.T) {
 	migrationCheck(t, os.Rename(skills, home+"/moved"))
 	migrationCheck(t, os.Symlink(home+"/moved", skills))
 	migrationRefused(t, home, "symlinked ancestor", "rollback", result.Timestamp)
-	migrationLink(t, home+"/moved/quick-task")
+	migrationLink(t, home+"/moved/engentic-patch")
 }
 
 func migrationSource(t *testing.T) string {
 	t.Helper()
-	src, err := filepath.Abs("../../skills/quick-task")
+	src, err := filepath.Abs("../../skills/engentic-patch")
 	migrationCheck(t, err)
 	return src
 }
@@ -367,7 +367,7 @@ func TestInstallerMigrationEquivalenceComparesFileModes(t *testing.T) {
 func TestInstallerMigrationRefusesSymlinkedSkillParent(t *testing.T) {
 	t.Parallel()
 	home := t.TempDir()
-	outside := home + "/outside/quick-task/SKILL.md"
+	outside := home + "/outside/engentic-patch/SKILL.md"
 	migrationWrite(t, outside, "outside")
 	migrationCheck(t, os.Mkdir(home+"/.claude", 0755))
 	migrationCheck(t, os.Symlink(home+"/outside", home+"/.claude/skills"))
@@ -461,7 +461,7 @@ func TestInstallerMigrationRefusesProtectedOwnershipPath(t *testing.T) {
 		migrationWrite(t, target+"/SKILL.md", "custom")
 		own := target + "/ownership.json"
 		outside := home + "/outside-ownership.json"
-		diagnostic := "ownership manifest.*quick-task"
+		diagnostic := "ownership manifest.*engentic-patch"
 		if symlink {
 			migrationCheck(t, os.Symlink(outside, own))
 			diagnostic = "ownership manifest path is inside target"

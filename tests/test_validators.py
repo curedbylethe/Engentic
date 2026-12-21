@@ -607,21 +607,7 @@ class TestSkillEcosystemRefactor(unittest.TestCase):
         "engentic-curate",
         "engentic-eval",
     }
-    ALIASES = {
-        "engineer": "engentic-engineer",
-        "plan-from-issue": "engentic-plan",
-        "implement-from-plan": "engentic-implement",
-        "review-plan": "engentic-review",
-        "address-review": "engentic-remediate",
-        "quick-task": "engentic-patch",
-        "file-issue": "engentic-issue",
-        "research-feature": "engentic-research",
-        "project-init": "engentic-init",
-        "app-documentation": "engentic-document",
-        "state-audit": "engentic-audit",
-        "design-taste": "engentic-curate",
-        "skill-eval": "engentic-eval",
-    }
+    ALIASES = {}
 
     def _norm(self, rel: str) -> str:
         return " ".join((REPO / rel).read_text(encoding="utf-8").split())
@@ -629,7 +615,7 @@ class TestSkillEcosystemRefactor(unittest.TestCase):
     def test_canonical_and_alias_sets_and_check_skills(self) -> None:
         skills_dir = REPO / "skills"
         dirs = {p.name for p in skills_dir.iterdir() if p.is_dir() and (p / "SKILL.md").is_file()}
-        self.assertEqual(dirs, self.CANONICAL | set(self.ALIASES))
+        self.assertEqual(dirs, self.CANONICAL)
         for name in self.CANONICAL:
             self.assertRegex(name, r"^engentic-[a-z]+$")
             raw = (skills_dir / name / "SKILL.md").read_text(encoding="utf-8")
@@ -640,23 +626,6 @@ class TestSkillEcosystemRefactor(unittest.TestCase):
         res = run_cli("validate", "check-skills", str(skills_dir))
         self.assertEqual(res.returncode, 0, res.stderr)
         self.assertIn("check-skills: PASS", res.stdout)
-
-    def test_deprecated_aliases_have_dual_suppression_and_target_canonical(self) -> None:
-        for legacy, canonical in self.ALIASES.items():
-            skill_md = REPO / "skills" / legacy / "SKILL.md"
-            raw = skill_md.read_text(encoding="utf-8")
-            self.assertLessEqual(len(raw.split()), 120, legacy)
-            for expected in (
-                f"name: {legacy}",
-                "disable-model-invocation: true",
-                'deprecated: "true"',
-                f"canonical: {canonical}",
-                f"skills/{canonical}/SKILL.md",
-            ):
-                self.assertIn(expected, raw, f"{legacy} missing {expected}")
-            openai_yaml = REPO / "skills" / legacy / "agents" / "openai.yaml"
-            self.assertTrue(openai_yaml.is_file(), f"{legacy} missing agents/openai.yaml")
-            self.assertIn("allow_implicit_invocation: false", openai_yaml.read_text(encoding="utf-8"))
 
     def test_no_stale_legacy_directives_in_canonical_skills_rules_or_contracts(self) -> None:
         import re
@@ -755,11 +724,10 @@ class TestSkillEcosystemRefactor(unittest.TestCase):
 
     def test_skills_doc_matches_ecosystem_and_harnesses(self) -> None:
         doc = self._norm("docs/SKILLS.md")
-        for name in self.CANONICAL | set(self.ALIASES):
+        for name in self.CANONICAL:
             self.assertIn(name, doc)
         for harness in ("Claude Code", "Codex", "OpenCode", "Pi", "Antigravity", "Muse Copilot", "Cursor"):
             self.assertIn(harness, doc)
-        self.assertIn("no per-skill frontmatter suppression", doc)
         self.assertIn("docs/SKILLS.md", self._norm("README.md"))
         self.assertIn("SKILLS.md", self._norm("docs/GETTING-STARTED.md"))
 

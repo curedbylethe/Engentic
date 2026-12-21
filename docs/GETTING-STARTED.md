@@ -257,7 +257,7 @@ Start the harness in the target repository and invoke the installed skill.
 | Harness | Invocation | Runtime verification |
 | :------ | :--------- | :------------------- |
 | Claude Code | `/engentic-init` | No live run |
-| Codex | `$engentic-init` | Legacy `project-init` had one isolated v0.2.0 live run |
+| Codex | `$engentic-init` | No live run |
 | OpenCode | Ask the agent to use the `engentic-init` skill | No live run |
 
 Deterministic installer tests verify skill links in each installed harness location.
@@ -283,7 +283,7 @@ start without an issue, plan, workflow overlay, or target repository.
 | Harness | Invocation | Runtime verification |
 | :------ | :--------- | :------------------- |
 | Claude Code | `/engentic-research` | No live run |
-| Codex | `$engentic-research` | Legacy `research-feature` had preliminary F7 sessions on a pre-release revision, and preliminary uncued F12 sessions on the `v0.5.2` text ([report](../evals/baselines/research-uncued-v0.5.2.md)) |
+| Codex | `$engentic-research` | No live run |
 | OpenCode | Ask the agent to use the `engentic-research` skill | No live run |
 
 You can ask any harness in plain language. Example questions follow.
@@ -337,7 +337,7 @@ Run `/engentic-review` and `/engentic-remediate` on fast-lane changes using the 
 
 For inline working-tree findings, fix the findings directly and repeat the same review scope. Use `/engentic-remediate` when a matching report or PR review comment is available and the checkout is clean on the required branch.
 
-Legacy skill names remain available as deprecated compatibility aliases; see [Skills reference](SKILLS.md) for the complete mapping and cross-harness implicit-invocation limitations (OpenCode, Pi, and Antigravity do not honor per-skill frontmatter suppression).
+See the [skills reference](SKILLS.md) for canonical skills and harness invocation details.
 
 For either target, the review matrix names each claim's origin and the revision behind each check. A stale result needs a fresh check or proof that later changes leave it valid. The report also records up to eight investigated leads.
 
@@ -350,7 +350,7 @@ The [plan format](../contracts/PLAN-FORMAT.md) defines the artifacts shared
 across stages. The [concise plan example](examples/concise-plan.md) shows a
 short index, two executable stages, and a comparison across the files
 implementation reads. See the [CLI reference](CLI.md#command-map) for Git-root
-plan resolution and read-only lookup of legacy remote-keyed plans.
+plan resolution and read-only lookup of remote-keyed plans.
 
 ## Run end-to-end with `/engentic-engineer`
 
