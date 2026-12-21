@@ -4,8 +4,11 @@ required build, publish, and verification properties present.
 Stdlib only: the workflow file is scanned as text, never parsed as YAML.
 """
 
+import os
 import pathlib
 import re
+import subprocess
+import textwrap
 import unittest
 
 WORKFLOW = (
@@ -77,6 +80,32 @@ class TestReleaseWorkflow(unittest.TestCase):
         self.assertIn("github.event.pull_request.merged == true", prep)
         self.assertEqual(self.text.count(f"--signer-digest {pin}"), 3)
         self.assertNotIn("gh release create", self.text)
+
+    def test_unrelated_pr_closures_do_not_join_a_release_queue(self) -> None:
+        prep = WORKFLOW.with_name("release-prep.yml").read_text(encoding="utf-8")
+        self.assertNotRegex(prep, r"(?m)^concurrency:")
+
+    def test_preview_and_preparation_require_valid_stable_versions(self) -> None:
+        prep = WORKFLOW.with_name("release-prep.yml").read_text(encoding="utf-8")
+        self.assertRegex(prep, r"(?m)^  prepare:\n    needs: validate-version$")
+        self.assertIn("dry_run: ${{ inputs.dry_run }}", prep)
+        validator = prep.split("  validate-version:\n", 1)[1].split("\n  prepare:", 1)[0]
+        script = textwrap.dedent(validator.split("run: |\n", 1)[1])
+        for version in (
+            "patch", "minor", "major", "0.0.0", "10.20.300",
+            "", "01.2.3", "1.02.3", "1.2.03", "0.7.1-rc.1", "0.7.1+build.1",
+            "v1.2.3", "1.2", "1.2.3\n", "1.2.3; echo injected",
+        ):
+            with self.subTest(version=version):
+                result = subprocess.run(
+                    ["bash", "-c", script],
+                    env={**os.environ, "BUMP_OR_VERSION": version},
+                    capture_output=True,
+                    text=True,
+                    check=False,
+                )
+                valid = version in {"patch", "minor", "major", "0.0.0", "10.20.300"}
+                self.assertEqual(result.returncode, 0 if valid else 1, result.stderr)
 
     def test_expected_action_pins(self) -> None:
         for action, sha in EXPECTED_PINS.items():
