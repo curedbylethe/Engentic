@@ -731,6 +731,11 @@ class TestSkillEcosystemRefactor(unittest.TestCase):
         handoff = patch.index("return the scope note and verified `HEAD` before pushing or opening a PR")
         self.assertLess(handoff, patch.index("Push and open the PR"))
 
+    def test_inline_review_with_no_remediation_target_repeats_scope(self) -> None:
+        review = self._norm("skills/engentic-review/SKILL.md")
+        self.assertIn("only when it can find a matching report or PR review comment and the checkout is clean on the required branch", review)
+        self.assertIn("fixing the findings directly and repeating the same review scope", review)
+
     def test_skills_doc_matches_ecosystem_and_harnesses(self) -> None:
         doc = self._norm("docs/SKILLS.md")
         for name in self.CANONICAL | set(self.ALIASES):
