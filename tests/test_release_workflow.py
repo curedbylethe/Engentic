@@ -8,6 +8,7 @@ import os
 import pathlib
 import re
 import subprocess
+import tempfile
 import textwrap
 import unittest
 
@@ -106,6 +107,51 @@ class TestReleaseWorkflow(unittest.TestCase):
                 )
                 valid = version in {"patch", "minor", "major", "0.0.0", "10.20.300"}
                 self.assertEqual(result.returncode, 0 if valid else 1, result.stderr)
+
+    def test_tagging_and_publication_require_stable_tags(self) -> None:
+        prep = WORKFLOW.with_name("release-prep.yml").read_text(encoding="utf-8")
+        self.assertRegex(prep, r"(?m)^  tag:\n    needs: resolve-release-pr$")
+        self.assertRegex(self.text, r"(?m)^  publish:\n    needs: build$")
+        resolver = prep.split("  resolve-release-pr:\n", 1)[1].split("\n  tag:", 1)[0]
+        resolve_script = textwrap.dedent(resolver.split("run: |\n", 1)[1])
+        build = self.text.split("  build:\n", 1)[1].split("\n  publish:", 1)[0]
+        guard = build.split("      - name: Check tag matches VERSION\n", 1)[1]
+        publish_script = textwrap.dedent(guard.split("run: |\n", 1)[1].split("\n      - ", 1)[0])
+
+        with tempfile.TemporaryDirectory() as tmp:
+            directory = pathlib.Path(tmp)
+            output = directory / "output"
+            for version, valid in (
+                ("0.7.1", True),
+                ("10.0.200", True),
+                ("0.7.1-rc.1", False),
+                ("0.7.1+build.1", False),
+                ("01.2.3", False),
+                ("1.02.3", False),
+                ("1.2.03", False),
+                ("patch", False),
+            ):
+                tag = f"v{version}"
+                (directory / "VERSION").write_text(f"{version}\n")
+                output.write_text("")
+                for entry, script in (("merge", resolve_script), ("push", publish_script)):
+                    with self.subTest(entry=entry, tag=tag):
+                        result = subprocess.run(
+                            ["bash", "-e", "-c", script],
+                            cwd=directory,
+                            env={
+                                **os.environ,
+                                "HEAD_REF": f"release/{tag}",
+                                "GITHUB_REF_NAME": tag,
+                                "GITHUB_OUTPUT": str(output),
+                            },
+                            capture_output=True,
+                            text=True,
+                            check=False,
+                        )
+                        self.assertEqual(result.returncode, 0 if valid else 1, result.stderr)
+                        if entry == "merge":
+                            self.assertEqual(output.read_text(), f"tag={tag}\n" if valid else "")
 
     def test_expected_action_pins(self) -> None:
         for action, sha in EXPECTED_PINS.items():
