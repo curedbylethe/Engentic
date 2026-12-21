@@ -28,13 +28,15 @@ The shared contract is `WORKFLOW.md` (plan-root resolution, issue references, pl
 - A repository with a rules file or `README.md`.
 - One task: forge issue (`#123`, `owner/repo#123`, URL), legacy Linear key (`CUR-231`), or clear free text.
 - No existing full plan directory for the issue (if one exists, stop and use `/engentic-implement` instead).
-- Verified repository identity via `engentic validate resolve-plan --lane fastlane`; stop if `matches_remote` is `false` or if resuming with a mismatched `Repo-ID`.
+
 
 ## Responsibilities
 
 ### Step 0 — Orientation and task resolution
 
-Run `WORKFLOW.md` section 5 orientation and resolve the fast-lane path via `engentic validate resolve-plan --lane fastlane`. If the scope note already exists, read it, run the open-PR check for a forge issue, and resume instead of rewriting it.
+Run `WORKFLOW.md` section 5 orientation and identify the task source. For a forge issue or legacy Linear key, run `engentic validate resolve-plan --lane fastlane --issue <ref>`. For free text, derive a short kebab-case slug and run `engentic validate resolve-plan --lane fastlane --slug <slug>`.
+
+Stop if `matches_remote` is `false` or if an existing note's `Repo-ID` mismatches. If the note exists, read it and resume using it.
 
 For a forge issue, search the open pull requests that reference it (`WORKFLOW.md` section 2); report every match and stop to ask before planning, editing, or branching. Free-text and legacy Linear tasks skip this check.
 

@@ -17,7 +17,7 @@
 - Migrated all 13 existing skills to canonical `engentic-<verb>` names (`engentic-engineer`, `engentic-plan`, `engentic-implement`, `engentic-review`, `engentic-remediate`, `engentic-patch`, `engentic-issue`, `engentic-research`, `engentic-init`, `engentic-document`, `engentic-audit`, `engentic-curate`, `engentic-eval`) with explicit standalone contracts. All 13 legacy names stay installed as thin deprecated aliases with `disable-model-invocation: true` and Codex `agents/openai.yaml` (`allow_implicit_invocation: false`).
 - Expanded `engentic-review` to support standalone plan-free review (working-tree changes, pull requests, Git reference ranges, targeted files/subsystems) with verified-requirement versus inferred-intent provenance while keeping planned/fast-lane review mandatory when applicable.
 - Updated `engentic review dispatch` (`cmux`), `rules/core.md`, and canonical contracts to reference `engentic-<verb>` skills.
-- Start new fast-lane tasks on a clean branch before editing so verified changes can reach independent review.
+- Resolve fast-lane scope notes from an issue or free-text slug. Start new tasks on a clean branch before editing so verified changes can reach independent review.
 - Interactive setup lists only supported coding agents found on PATH.
 - Interactive setup asks whether to install optional tools for compatible harnesses when the selection includes core-only harnesses.
 - Updated `rules/tools.md` with concise selection cues, fallbacks, and evidence-reuse guidance for RTK, CodeGraph, Context Mode, Vale, and ProjectMem, and linked `engentic doctor` diagnostics from `docs/GETTING-STARTED.md`.
