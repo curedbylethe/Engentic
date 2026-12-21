@@ -33,8 +33,9 @@ under `~/.agents/backups/`. Use `--home`, `--backup-root`, and
 ## Install from a prebuilt release
 
 Tagged releases (`v0.4.0` and later) publish `engentic_<version>_<os>_<arch>.tar.gz` archives for
-darwin/linux on amd64/arm64 and `engentic_<version>_windows_<arch>.zip` archives for Windows on amd64/arm64, plus `checksums.txt` and artifact attestations.
-Replace `<version>` with the release number (for example `0.4.0`):
+darwin/linux on amd64/arm64 and `engentic_<version>_windows_<arch>.zip` archives for Windows on amd64/arm64, plus `SHA256SUMS` and artifact attestations.
+For releases through v0.7.0, substitute `checksums.txt` for `SHA256SUMS` below.
+Replace `<version>` with the release number.
 
 ```sh
 VERSION="<version>"
@@ -42,7 +43,7 @@ OS="darwin"   # or "linux"
 ARCH="arm64"  # or "amd64"
 gh release download "v$VERSION" --repo curedbylethe/Engentic \
   --pattern "engentic_${VERSION}_${OS}_${ARCH}.tar.gz" \
-  --pattern "checksums.txt"
+  --pattern "SHA256SUMS"
 ```
 
 The manifest lists every archive, so check only the entry for the archive you
@@ -51,8 +52,8 @@ provenance:
 
 ```sh
 ARCHIVE="engentic_${VERSION}_${OS}_${ARCH}.tar.gz"
-entry="$(grep "${ARCHIVE}$" checksums.txt)" || {
-  echo "checksums.txt has no entry for $ARCHIVE" >&2
+entry="$(grep "${ARCHIVE}$" SHA256SUMS)" || {
+  echo "SHA256SUMS has no entry for $ARCHIVE" >&2
   exit 1
 }
 # Linux:
@@ -78,7 +79,7 @@ your `PATH` (for example `$HOME/.local/bin/engentic`) and run it as `engentic`.
 
 On Windows, download the zip shown above, verify it with
 `Get-FileHash engentic_<version>_windows_<arch>.zip -Algorithm SHA256`
-against `checksums.txt`, verify the attestation with
+against `SHA256SUMS`, verify the attestation with
 `gh attestation verify`, then extract the archive and double-click
 `engentic.exe`. To start setup from PowerShell, run:
 

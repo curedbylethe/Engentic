@@ -37,5 +37,6 @@ The `engentic-review` skill supports both planned/fast-lane targets (with per-he
 - [CLI reference](docs/CLI.md) and [architecture](docs/ARCHITECTURE.md)
 - [Security policy](SECURITY.md) and [security model](docs/SECURITY-MODEL.md)
 - [Advisory prose checks with Vale](contracts/PROSE-LINT.md)
+- [Maintainer release procedure](.agents/workflow.md#release-methodology)
 - [Source research](contracts/SOURCE-RESEARCH.md), [evaluation guide](evals/README.md), and [release verification](docs/RELEASE-VERIFICATION.md)
 - [Full verification](CONTRIBUTING.md#verification-gate), [local test caching](CONTRIBUTING.md#local-iteration), [Apache 2.0 license](LICENSE), and [third-party attribution](docs/LICENSES-AND-ATTRIBUTION.md)

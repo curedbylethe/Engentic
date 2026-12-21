@@ -18,13 +18,13 @@ WORKFLOW = (
 EXPECTED_PINS = {
     "actions/checkout": "11d5960a326750d5838078e36cf38b85af677262",  # v4.4.0
     "actions/setup-go": "924ae3a1cded613372ab5595356fb5720e22ba16",  # v6.5.0
-    "actions/attest": "1e69f48acb82d1966a394da916b4c1698aa569d6",  # v4.2.2
+    "actions/upload-artifact": "cf430e030ddbb5b0abf93d22962f4752f3646cd9",  # v7.0.2
 }
 
 # Literal snippets the release behaviour depends on. Each must appear
 # verbatim in the workflow file.
 REQUIRED_SNIPPETS = [
-    "subject-checksums",
+    "attest: true",
     "CGO_ENABLED=0",
     "-trimpath",
     "v$(cat VERSION)",
@@ -35,8 +35,9 @@ REQUIRED_SNIPPETS = [
     "gh attestation verify",
     "signer-workflow",
     "gh release download",
-    "gh release create",
-    "--verify-tag",
+    "artifact_pattern: release-assets-go",
+    "sha256sum -c SHA256SUMS",
+    "needs: [publish, verify-linux, verify-macos, verify-windows]",
     "ubuntu:24.04",
     "alpine:3.25",
     "PATH=/usr/bin:/bin:/usr/sbin:/sbin",
@@ -60,6 +61,22 @@ class TestReleaseWorkflow(unittest.TestCase):
                 r"\A[0-9a-f]{40}\Z",
                 f"uses: reference is not a 40-char commit SHA: {ref}",
             )
+
+    def test_shared_release_pipeline(self) -> None:
+        prep = WORKFLOW.with_name("release-prep.yml").read_text(encoding="utf-8")
+        pin = "4cfa75c00fac9b700fabbb2a6354094e939a18bf"
+        for text, workflow in (
+            (prep, "prepare-release"),
+            (prep, "tag-release"),
+            (self.text, "publish-goreleaser"),
+            (self.text, "distribute-homebrew"),
+        ):
+            self.assertIn(f"reusable-{workflow}.yml@{pin}", text)
+        self.assertIn("require_release_token: true", prep)
+        self.assertIn("default: patch", prep)
+        self.assertIn("github.event.pull_request.merged == true", prep)
+        self.assertEqual(self.text.count(f"--signer-digest {pin}"), 3)
+        self.assertNotIn("gh release create", self.text)
 
     def test_expected_action_pins(self) -> None:
         for action, sha in EXPECTED_PINS.items():

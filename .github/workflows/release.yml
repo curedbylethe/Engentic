@@ -8,13 +8,15 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   build:
     runs-on: ubuntu-latest
     permissions:
-      contents: write
-      id-token: write
-      attestations: write
+      contents: read
     steps:
       - name: Checkout repository
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
@@ -62,24 +64,31 @@ jobs:
           done
           rm -rf stage
 
-      - name: Generate checksums
-        run: |
-          ( cd dist && sha256sum engentic_*.tar.gz engentic_*.zip > checksums.txt )
-
-      - name: Attest release artifacts
-        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+      - name: Stage release archives
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          subject-checksums: dist/checksums.txt
+          name: release-assets-go
+          path: dist/*
+          if-no-files-found: error
+          retention-days: 7
 
-      - name: Create GitHub release
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          gh release create "$GITHUB_REF_NAME" --verify-tag --generate-notes dist/checksums.txt dist/engentic_*.tar.gz dist/engentic_*.zip
+  publish:
+    needs: build
+    uses: curedbylethe/release-infra/.github/workflows/reusable-publish-goreleaser.yml@4cfa75c00fac9b700fabbb2a6354094e939a18bf
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    with:
+      tag: ${{ github.ref_name }}
+      release_infra_ref: 4cfa75c00fac9b700fabbb2a6354094e939a18bf
+      goreleaser_config: .goreleaser.yaml
+      artifact_pattern: release-assets-go
+      attest: true
 
   verify-linux:
     runs-on: ubuntu-latest
-    needs: build
+    needs: publish
     permissions:
       contents: read
       attestations: read
@@ -98,11 +107,12 @@ jobs:
           set -eu
           rm -rf dist
           gh release download "$GITHUB_REF_NAME" --dir dist
-          ( cd dist && sha256sum -c checksums.txt )
+          ( cd dist && sha256sum -c SHA256SUMS )
           for archive in dist/engentic_*.tar.gz; do
             gh attestation verify "$archive" \
               --repo "${{ github.repository }}" \
-              --signer-workflow "${{ github.repository }}/.github/workflows/release.yml" \
+              --signer-workflow "curedbylethe/release-infra/.github/workflows/reusable-publish-goreleaser.yml" \
+              --signer-digest 4cfa75c00fac9b700fabbb2a6354094e939a18bf \
               --source-ref "refs/tags/$GITHUB_REF_NAME"
           done
 
@@ -123,7 +133,7 @@ jobs:
 
   verify-macos:
     runs-on: macos-latest
-    needs: build
+    needs: publish
     permissions:
       contents: read
       attestations: read
@@ -142,11 +152,12 @@ jobs:
           set -eu
           rm -rf dist
           gh release download "$GITHUB_REF_NAME" --dir dist
-          ( cd dist && shasum -a 256 -c checksums.txt )
+          ( cd dist && shasum -a 256 -c SHA256SUMS )
           for archive in dist/engentic_*.tar.gz; do
             gh attestation verify "$archive" \
               --repo "${{ github.repository }}" \
-              --signer-workflow "${{ github.repository }}/.github/workflows/release.yml" \
+              --signer-workflow "curedbylethe/release-infra/.github/workflows/reusable-publish-goreleaser.yml" \
+              --signer-digest 4cfa75c00fac9b700fabbb2a6354094e939a18bf \
               --source-ref "refs/tags/$GITHUB_REF_NAME"
           done
 
@@ -160,7 +171,7 @@ jobs:
 
   verify-windows:
     runs-on: windows-latest
-    needs: build
+    needs: publish
     permissions:
       contents: read
       attestations: read
@@ -181,7 +192,7 @@ jobs:
           Remove-Item -Recurse -Force dist -ErrorAction SilentlyContinue
           gh release download "$env:GITHUB_REF_NAME" --dir dist
           if ($LASTEXITCODE -ne 0) { throw "release download failed" }
-          Get-Content dist/checksums.txt | ForEach-Object {
+          Get-Content dist/SHA256SUMS | ForEach-Object {
             if ($_ -match '^([0-9a-f]+)\s+(.+)$') {
               $expected = $Matches[1]
               $file = $Matches[2].Trim()
@@ -192,7 +203,8 @@ jobs:
           Get-ChildItem dist/engentic_*.zip | ForEach-Object {
             gh attestation verify $_.FullName `
               --repo "${{ github.repository }}" `
-              --signer-workflow "${{ github.repository }}/.github/workflows/release.yml" `
+              --signer-workflow "curedbylethe/release-infra/.github/workflows/reusable-publish-goreleaser.yml" `
+              --signer-digest 4cfa75c00fac9b700fabbb2a6354094e939a18bf `
               --source-ref "refs/tags/$env:GITHUB_REF_NAME"
             if ($LASTEXITCODE -ne 0) { throw "attestation failed: $($_.Name)" }
           }
@@ -217,55 +229,15 @@ jobs:
           & $exe uninstall --home $akHome
           if ($LASTEXITCODE -ne 0) { throw "uninstall failed" }
 
-  bump-tap:
-    runs-on: ubuntu-latest
-    needs: build
-    permissions:
-      contents: read
-    steps:
-      - name: Check tap token
-        id: tap
-        env:
-          TAP_TOKEN: ${{ secrets.TAP_TOKEN }}
-        run: |
-          if [ -n "$TAP_TOKEN" ]; then
-            echo "enabled=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "Tap bump skipped: set the TAP_TOKEN secret (fine-grained token with Contents and Pull requests write access to curedbylethe/homebrew-tap) to enable it."
-            echo "enabled=false" >> "$GITHUB_OUTPUT"
-          fi
-
-      - name: Bump formula in homebrew-tap
-        if: steps.tap.outputs.enabled == 'true'
-        env:
-          GH_TOKEN: ${{ secrets.TAP_TOKEN }}
-        run: |
-          set -eu
-          VERSION="${GITHUB_REF_NAME#v}"
-          URL="https://github.com/curedbylethe/Engentic/archive/refs/tags/v${VERSION}.tar.gz"
-          curl -fsSL "$URL" -o /tmp/engentic-src.tar.gz
-          SHA256="$(sha256sum /tmp/engentic-src.tar.gz | cut -d' ' -f1)"
-          rm -rf tap
-          gh repo clone curedbylethe/homebrew-tap tap
-          cd tap
-          gh auth setup-git --hostname github.com
-          BRANCH="bump-v${VERSION}"
-          if git ls-remote --exit-code --heads origin "$BRANCH" >/dev/null 2>&1; then
-            # Retry after a failed PR creation: reuse the branch already pushed.
-            git switch "$BRANCH"
-          else
-            FORMULA=Formula/engentic.rb
-            sed -i -E "s|^  url \".*\"|  url \"$URL\"|" "$FORMULA"
-            sed -i -E "s|^  version \".*\"|  version \"$VERSION\"|" "$FORMULA"
-            sed -i -E "s|^  sha256 \".*\"|  sha256 \"$SHA256\"|" "$FORMULA"
-            git checkout -b "$BRANCH"
-            git config user.name "github-actions[bot]"
-            git config user.email "4189824+github-actions[bot]@users.noreply.github.com"
-            git commit -am "engentic ${VERSION}"
-            git push origin "$BRANCH"
-          fi
-          if [ -z "$(gh pr list --head "$BRANCH" --state open --json number -q '.[0].number')" ]; then
-            gh pr create --title "engentic ${VERSION}" \
-              --body "Bump engentic to ${VERSION} from the release source tarball." \
-              --head "$BRANCH"
-          fi
+  homebrew:
+    needs: [publish, verify-linux, verify-macos, verify-windows]
+    uses: curedbylethe/release-infra/.github/workflows/reusable-distribute-homebrew.yml@4cfa75c00fac9b700fabbb2a6354094e939a18bf
+    with:
+      tag: ${{ needs.publish.outputs.tag }}
+      tap_repository: curedbylethe/homebrew-tap
+      kind: tarball-formula
+      package_name: engentic
+      file_path: Formula/engentic.rb
+      release_infra_ref: 4cfa75c00fac9b700fabbb2a6354094e939a18bf
+    secrets:
+      HOMEBREW_TAP_TOKEN: ${{ secrets.TAP_TOKEN }}
