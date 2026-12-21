@@ -723,6 +723,14 @@ class TestSkillEcosystemRefactor(unittest.TestCase):
         ):
             self.assertIn(clause, release)
 
+    def test_orchestrated_patch_hands_off_before_push(self) -> None:
+        engineer = self._norm("skills/engentic-engineer/SKILL.md")
+        patch = self._norm("skills/engentic-patch/SKILL.md")
+        self.assertIn("delegate to `engentic-patch`. Request a verified-commit handoff if fresh-context isolation is available.", engineer)
+        self.assertIn("complete the PR steps once blocking findings clear", engineer)
+        handoff = patch.index("return the scope note and verified `HEAD` before pushing or opening a PR")
+        self.assertLess(handoff, patch.index("Push and open the PR"))
+
     def test_skills_doc_matches_ecosystem_and_harnesses(self) -> None:
         doc = self._norm("docs/SKILLS.md")
         for name in self.CANONICAL | set(self.ALIASES):
