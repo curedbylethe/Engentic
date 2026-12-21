@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       bump_or_version:
-        description: "Explicit bump (patch, minor, major) or exact semver version"
+        description: "patch, minor, major, or a stable X.Y.Z version"
         required: true
         type: string
         default: patch
@@ -20,13 +20,23 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: release-prep-${{ github.repository }}
-  cancel-in-progress: false
-
 jobs:
-  prepare:
+  validate-version:
     if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Validate release version
+        shell: bash
+        env:
+          BUMP_OR_VERSION: ${{ inputs.bump_or_version }}
+        run: |
+          if [[ ! "$BUMP_OR_VERSION" =~ ^(patch|minor|major|(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*))$ ]]; then
+            echo "Choose patch, minor, major, or a stable X.Y.Z version without leading zeros." >&2
+            exit 1
+          fi
+
+  prepare:
+    needs: validate-version
     uses: curedbylethe/release-infra/.github/workflows/reusable-prepare-release.yml@4cfa75c00fac9b700fabbb2a6354094e939a18bf
     permissions:
       contents: write
