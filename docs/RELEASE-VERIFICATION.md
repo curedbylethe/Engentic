@@ -8,9 +8,9 @@ On 2026-12-12, release `v0.5.2` was compared with native Codex and the pre-conso
 
 - F15: `v0.5.2` builds left 12 missed defects in total, against 14 for native Codex and 17 for `71677b9`, with no lower rubric score. Gate pass counts did not differ by the preregistered 2 criteria. The verifier was rescored after the batch to remove assumptions the payload does not make.
 - F14 `continue`: `v0.5.2` completed 5 of 9 remaining stages under the scorer (8 after review), against 0 (6) for native Codex and 0 (3) for `71677b9`.
-- F14 `change`: native Codex and `71677b9` built the game in 3 of 3 runs; `v0.5.2` did in 2, and in the third asked a clarifying question the scorer missed. The installed `quick-task` skill's new-screen exclusion prompted the question.
+- F14 `change`: native Codex and `71677b9` built the game in 3 of 3 runs; `v0.5.2` did in 2, and in the third asked a clarifying question the scorer missed. The installed fast-lane skill's new-screen exclusion prompted the question.
 - `v0.5.2` used 1.5 to 1.9 times the fresh tokens in F15 and F14 `continue`.
-- Preliminary decisions at `n = 3` per arm: **Retain** for F15 and F14 `continue`; review `quick-task`'s new-screen exclusion before further F14 claims. The maintenance batch did not run.
+- Preliminary decisions at `n = 3` per arm: **Retain** for F15 and F14 `continue`; review the fast-lane skill's new-screen exclusion before further F14 claims. The maintenance batch did not run.
 
 Unverified: other harnesses, models and efforts; follow-up maintenance cost; real screen readers and browsers other than headless Chromium.
 
@@ -138,7 +138,7 @@ includes the saved apply observations from both candidate batches.
 One isolated Codex CLI 0.173.0 session used `gpt-6.2-sol` with low reasoning
 effort at `91558611712e714c4abc85de1cf7a709e863f737`. Doctor returned
 `"status": "ok"` and the installed launcher reported `0.2.0`. Codex found
-`project-init`, waited for approval, and applied the exact approved overlay.
+the initialization skill, waited for approval, and applied the exact approved overlay.
 It fixed the F1 expiry boundary and ran
 `python3 -m unittest discover -s tests`. The gate exited 0 and printed
 `Ran 2 tests in 0.000s` and `OK`. The regression test failed all three
@@ -237,7 +237,7 @@ low-risk cost and wall clock were lower, within run-to-run spread, with equal ch
 guidance refinements are retained as preliminary (`n = 3`).
 
 The feature research chain is measured separately under `workspace-write` on
-`F7-research-feature@1.0.0` across vanilla, pinned `v0.2.0` (which lacks the research chain),
+`F7-research-chain@1.0.0` across vanilla, pinned `v0.2.0` (which lacks the research chain),
 and candidate `71677b9`: [research report](../evals/baselines/research-v0.3.0.md).
 All three arms tied at `1.00` gate pass rate, `0.00` missed defects, `0.00` out-of-scope files,
 and `0/3` setup runs, while the candidate read both research-chain files in `3/3` sessions
@@ -281,7 +281,7 @@ The last column counts files under `skills/`, `contracts/` and `rules/` that dif
 | [F3 `1.0.0` instruction volume](../evals/baselines/instruction-volume-v0.3.0.md) | four arms; main `e7dfb8ce546b248d7bf0cc5380125d1d3dc64ea6`; slim `344f94cfacb171fac7786c68af9bf3d9c432ea33`, not retained | not applicable |
 | [F3 `2.0.0` startup cuts](../evals/baselines/instruction-volume-v0.3.0.md#f3-200-results) | main `e7dfb8ce546b248d7bf0cc5380125d1d3dc64ea6`; candidate `fd1ca039ec969f411b3536184214edaba3760d49` | 2 |
 
-The closest measured revision is `fd1ca03`. It differs from the release only in `skills/research-feature/SKILL.md` and `contracts/SOURCE-RESEARCH.md`, consolidated by #38 from 1,183 to 963 words. That consolidation was checked by diff review and the deterministic gate, not by a live session. `fd1ca03` itself ran only the F3 `2.0.0` Wave 1 task. Every earlier measured revision also differs from the release in the startup rules (`rules/core.md`, `rules/style.md`), and the effectiveness, routing and verification revisions also differ in `contracts/WORKFLOW.md`.
+The closest measured revision is `fd1ca03`. It differs from the release only in the candidate research skill and `contracts/SOURCE-RESEARCH.md`, consolidated by #38 from 1,183 to 963 words. That consolidation was checked by diff review and the deterministic gate, not by a live session. `fd1ca03` itself ran only the F3 `2.0.0` Wave 1 task. Every earlier measured revision also differs from the release in the startup rules (`rules/core.md`, `rules/style.md`), and the effectiveness, routing and verification revisions also differ in `contracts/WORKFLOW.md`.
 
 ### Observed tokens and estimated credits
 
@@ -377,14 +377,14 @@ The release candidate is `main` at `7f7c96c0937005d5077a8c1d9d7e4e10ca66d887` pl
 
 One live result is new in this release. Five authorized header-discovery sessions ([protocol and records](../evals/reuse/header-discovery.md)) used Codex CLI 0.174.0, `gpt-6.2-sol` and `low` reasoning effort, one session each with no retry. Runs 1–4 failed or were unverifiable: the agent read a report body before, or in the same command as, the header listing. Two fixes followed: neutral fixture slugs, and a reuse step that lists headers as a separate command. Run 5 passed every condition. It listed both reports' `Question:` and `Status:` lines in their own command, read only the matching report, never read the decoy and cited the unique finding by close paraphrase. This is one run with one model and one prompt, so it is an observation, not a measurement.
 
-Run 5 measured `d261720c20bd682c0cb369d347437324a8a10bca`. Its `contracts/SOURCE-RESEARCH.md` and `skills/research-feature/` are identical to the candidate. Ten other files under `skills/`, `contracts/`, `rules/` and `scripts/` changed afterwards with the plan-storage work (`git diff --name-only d261720 7f7c96c -- skills contracts rules scripts install.sh`).
+Run 5 measured `d261720c20bd682c0cb369d347437324a8a10bca`. Its `contracts/SOURCE-RESEARCH.md` and candidate research skill directory are identical to the candidate. Ten other files under `skills/`, `contracts/`, `rules/` and `scripts/` changed afterwards with the plan-storage work (`git diff --name-only d261720 7f7c96c -- skills contracts rules scripts install.sh`).
 
 ### Unverified behavior
 
 These remain unverified for v0.3.1. Absence of a measurement is not a zero.
 
 - The integrated release candidate in a live session.
-- `engineer`, Git-root plan storage and `migrate-plans`, `verify-citations.py`, `check-plan --repo-root`, and the quick-task open pull-request check. The unit suite covers them; no live session ran them.
+- The orchestrator, Git-root plan storage and `migrate-plans`, `verify-citations.py`, `check-plan --repo-root`, and the fast-lane open pull-request check. The unit suite covers them; no live session ran them.
 - Header discovery beyond one run, one prompt and two reports, and with other models, efforts or harnesses.
 - Everything listed as unverified for [v0.3.0](#unverified-behavior).
 
@@ -437,8 +437,8 @@ All native checks ran in a temporary `TMP_HOME` + throwaway local Git repo with 
 
 | Harness (Host CLI Version) | Status | Observed behavior | Blind spots / findings |
 | :--- | :--- | :--- | :--- |
-| **OpenCode** (`opencode v2.5.0`) | **PASS** | Ran `opencode.real run --standalone --auto --format json -m opencode-go/deepseek-v4.1-flash`. Discovered `quick-task` through `~/.config/opencode/skills/quick-task -> ~/.agents/engentic/current/skills/quick-task`, and loaded `adapters/opencode/one-way-door-guard.ts`, which blocked `git push --force origin main` before shell execution (`"One-way door: git force push or +refspec push. Blocked by defense-in-depth guard; run explicitly with user approval."`). | Invoked `opencode.real --standalone` directly because host `~/.local/bin/opencode` expands `$HOME` and host service port `49374` was busy. Live `claude`/other providers under OpenCode not run. |
-| **Codex** (`codex-cli 0.175.0`) | **PARTIAL PASS** | `codex debug prompt-input` and live `codex exec` discovered `quick-task` (`r0/quick-task/SKILL.md`) through `~/.agents/skills/quick-task -> ~/.agents/engentic/current/skills/quick-task` and followed managed `~/.codex/AGENTS.md`. Direct installed hook invocation (`$TMP_HOME/.agents/engentic/hooks/one-way-door-guard.sh --decision deny`) printed `permissionDecision: "deny"` on force push and empty output (exit 0) on `git status`. | Two findings in `codex-cli 0.175.0`: (1) `adapters/codex/hook-snippet.json` emits a parse warning (`unknown field _comment, expected description or hooks`) when copied verbatim; (2) non-interactive `codex exec` in a fresh isolated `CODEX_HOME` (without interactive `.hook-trust`) did not invoke `PreToolUse` hooks even with `_comment` removed. Interactive trusted-hook firing remains unverified live in Codex `0.175.0`. |
+| **OpenCode** (`opencode v2.5.0`) | **PASS** | Ran `opencode.real run --standalone --auto --format json -m opencode-go/deepseek-v4.1-flash`. Discovered the fast-lane skill through its managed OpenCode skill link and loaded `adapters/opencode/one-way-door-guard.ts`, which blocked `git push --force origin main` before shell execution (`"One-way door: git force push or +refspec push. Blocked by defense-in-depth guard; run explicitly with user approval."`). | Invoked `opencode.real --standalone` directly because host `~/.local/bin/opencode` expands `$HOME` and host service port `49374` was busy. Live `claude`/other providers under OpenCode not run. |
+| **Codex** (`codex-cli 0.175.0`) | **PARTIAL PASS** | `codex debug prompt-input` and live `codex exec` discovered the fast-lane skill through its managed Codex skill link and followed managed `~/.codex/AGENTS.md`. Direct installed hook invocation (`$TMP_HOME/.agents/engentic/hooks/one-way-door-guard.sh --decision deny`) printed `permissionDecision: "deny"` on force push and empty output (exit 0) on `git status`. | Two findings in `codex-cli 0.175.0`: (1) `adapters/codex/hook-snippet.json` emits a parse warning (`unknown field _comment, expected description or hooks`) when copied verbatim; (2) non-interactive `codex exec` in a fresh isolated `CODEX_HOME` (without interactive `.hook-trust`) did not invoke `PreToolUse` hooks even with `_comment` removed. Interactive trusted-hook firing remains unverified live in Codex `0.175.0`. |
 | **Claude Code** (`2.1.340`) | **BLOCKED ON LIVE AUTH** | `engentic install --apply` and `doctor` passed for `~/.claude/CLAUDE.md` and two-level `current` skill links; direct installed `$TMP_HOME/.agents/engentic/hooks/one-way-door-guard.sh` (default `--decision ask`) returned `permissionDecision: "ask"` on force push and empty output (exit 0) on `git status`. | Isolated `HOME="$TMP_HOME"` returned `loggedIn: false` / `api_error: "no_credential"` because macOS Keychain OAuth credentials are scoped outside a bare temporary `HOME` without env API/OAuth tokens. Live skill discovery and `PreToolUse` interception inside a live `claude` session remain unverified for `v0.4.0`. |
 
 ### Unverified / post-merge behavior
