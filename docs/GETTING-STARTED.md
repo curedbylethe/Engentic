@@ -256,9 +256,9 @@ Start the harness in the target repository and invoke the installed skill.
 
 | Harness | Invocation | Runtime verification |
 | :------ | :--------- | :------------------- |
-| Claude Code | `/engentic-init` | No live run |
-| Codex | `$engentic-init` | No live run |
-| OpenCode | Ask the agent to use the `engentic-init` skill | No live run |
+| Claude Code | `/engentic-init` | Live run |
+| Codex | `$engentic-init` | Live run |
+| OpenCode | `@engentic-init` | Live run |
 
 Deterministic installer tests verify skill links in each installed harness location.
 See the [release verification record](RELEASE-VERIFICATION.md) for runtime evidence.
@@ -282,9 +282,9 @@ start without an issue, plan, workflow overlay, or target repository.
 
 | Harness | Invocation | Runtime verification |
 | :------ | :--------- | :------------------- |
-| Claude Code | `/engentic-research` | No live run |
-| Codex | `$engentic-research` | No live run |
-| OpenCode | Ask the agent to use the `engentic-research` skill | No live run |
+| Claude Code | `/engentic-research` | Live run |
+| Codex | `$engentic-research` | Live run |
+| OpenCode | `@engentic-research` | Live run |
 
 You can ask any harness in plain language. Example questions follow.
 
@@ -362,9 +362,9 @@ the canonical lifecycle skills rather than replacing them.
 
 | Harness | Invocation | Runtime verification |
 | :------ | :--------- | :------------------- |
-| Claude Code | `/engentic-engineer` | No live run |
-| Codex | `$engentic-engineer` | No live run |
-| OpenCode | Ask the agent to use the `engentic-engineer` skill | No live run |
+| Claude Code | `/engentic-engineer` | Live run |
+| Codex | `$engentic-engineer` | Live run |
+| OpenCode | `@engentic-engineer` | Live run |
 
 It reports exactly one outcome: `No change needed / Existing solution
 available`, `Implementation complete (local, no PR)`, `PR opened — independent
