@@ -329,7 +329,7 @@ flowchart LR
 
 For small, single-PR changes, `/engentic-patch` runs a bounded fast lane and escalates to `/engentic-plan` if scope grows. The fast lane is for work whose files can all be named before editing; security-sensitive, public-contract, migration and irreversible changes stop and ask first.
 
-The fast lane resolves the scope note from the issue reference or a kebab-case slug for a free-text task. For a new task, it creates a branch from a clean working tree before editing. When resuming, it uses the branch recorded in the scope note.
+The fast lane resolves the scope note from the issue reference or a kebab-case slug for a free-text task. For a new task, it creates a branch from a clean working tree before writing the note or editing source files. When resuming, it uses the branch recorded in the scope note.
 
 Use `/engentic-debug` for read-only-by-default root-cause investigation and sibling-copy sweeps before editing code. Use `/engentic-release` for read-only release readiness assessment (`GO` / `NO-GO`) while deterministic CI (`.github/workflows/release.yml`) owns actual publishing.
 
