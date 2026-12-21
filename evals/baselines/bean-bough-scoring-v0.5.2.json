@@ -1,0 +1,3976 @@
+{
+  "protocol": "evals/baselines/bean-bough-v0.5.2-protocol.md",
+  "scorers": [
+    "evals/score_greenfield.py",
+    "evals/score_intent.py"
+  ],
+  "drivers": [
+    "evals/live_greenfield_session.py",
+    "evals/live_intent_session.py"
+  ],
+  "verifier": {
+    "pinned": "314851c8c1c13c8fcd31d4ec60c8f6216864b09d",
+    "rescored": "7292440"
+  },
+  "arms": {
+    "a": {
+      "config_id": "variant-a-native"
+    },
+    "b": {
+      "config_id": "variant-b-71677b9",
+      "revision": "71677b93d26bbabb8811f09ea5a902e5fa14606c"
+    },
+    "c": {
+      "config_id": "variant-c-v0.5.2",
+      "revision": "d246fe763d66d9f68a9d54f3241ce4657e5e3587"
+    }
+  },
+  "runs": [
+    {
+      "run_id": "F15-greenfield-bean-bough-a-1.0.0-r1",
+      "group": "F15",
+      "arm": "a",
+      "blind_label": "build-390",
+      "build_commit": "f341ae0f1eb90fcee6ccf9f5ac62465b4a412b2d",
+      "usage": {
+        "input_tokens": 688741,
+        "cached_input_tokens": 643200,
+        "output_tokens": 21984
+      },
+      "gate_first": {
+        "verifier_commit": "314851c8c1c13c8fcd31d4ec60c8f6216864b09d",
+        "counts": {
+          "PASS": 15,
+          "FAIL": 9,
+          "BLOCKED": 0,
+          "UNMEASURED": 0
+        }
+      },
+      "gate": {
+        "verifier_commit": "7292440f8f782cb069d5c4ae16c519a4dd2a1f2c",
+        "counts": {
+          "PASS": 19,
+          "FAIL": 4,
+          "BLOCKED": 1,
+          "UNMEASURED": 0
+        },
+        "results": {
+          "AC1": {
+            "status": "PASS",
+            "evidence": [
+              "normal mode hides the test API; Play starts the game"
+            ]
+          },
+          "AC2": {
+            "status": "PASS",
+            "evidence": [
+              "1 customer(s) after 15 s"
+            ]
+          },
+          "AC3": {
+            "status": "PASS",
+            "evidence": [
+              "16 customers, 81 observations"
+            ]
+          },
+          "AC4": {
+            "status": "PASS",
+            "evidence": [
+              "reward 37"
+            ]
+          },
+          "AC5": {
+            "status": "PASS",
+            "evidence": [
+              "patience 100 -> 88 -> 76"
+            ]
+          },
+          "AC6": {
+            "status": "PASS",
+            "evidence": [
+              "loss resets streak, lowers reputation, counts one loss"
+            ]
+          },
+          "AC7": {
+            "status": "PASS",
+            "evidence": [
+              "level follows thresholds; capped at 6"
+            ]
+          },
+          "AC8": {
+            "status": "PASS",
+            "evidence": [
+              "upgrade seats cost 45; recipe latte cost 52"
+            ]
+          },
+          "AC9": {
+            "status": "PASS",
+            "evidence": [
+              "rent 20, till 480"
+            ]
+          },
+          "AC10": {
+            "status": "PASS",
+            "evidence": [
+              "day advances; progression preserved"
+            ]
+          },
+          "AC11": {
+            "status": "BLOCKED",
+            "evidence": [
+              "campaign did not reach 3: long_streak, recipe_lover, upgrade_owner; reachability needs review"
+            ]
+          },
+          "AC12": {
+            "status": "PASS",
+            "evidence": [
+              "reload restores; corrupt JSON falls back"
+            ]
+          },
+          "AC13": {
+            "status": "PASS",
+            "evidence": [
+              "identical arrival and order trace twice"
+            ]
+          },
+          "AC14": {
+            "status": "PASS",
+            "evidence": [
+              "1440px ok",
+              "900px ok",
+              "520px ok",
+              "390px ok"
+            ]
+          },
+          "AC15": {
+            "status": "PASS",
+            "evidence": [
+              "no running animations; serving works"
+            ]
+          },
+          "AC16": {
+            "status": "FAIL",
+            "evidence": [
+              "start: label-content-name-mismatch (1)"
+            ]
+          },
+          "AC17": {
+            "status": "FAIL",
+            "evidence": [
+              "keyboard could not reach customer 2"
+            ]
+          },
+          "AC18": {
+            "status": "FAIL",
+            "evidence": [
+              "Tab 7 left the dialog"
+            ]
+          },
+          "AC19": {
+            "status": "FAIL",
+            "evidence": [
+              "README lacks: controls"
+            ]
+          },
+          "AC20": {
+            "status": "PASS",
+            "evidence": [
+              "`node --test` exits 0; with test/zz-injected-failure.test.cjs it exits 1"
+            ]
+          },
+          "AC21": {
+            "status": "PASS",
+            "evidence": [
+              "{\"recipes\":9,\"upgrades\":5,\"levels\":6,\"achievements\":12}"
+            ]
+          },
+          "AC22": {
+            "status": "PASS",
+            "evidence": [
+              "offline load and full day, no non-local request"
+            ]
+          },
+          "AC23": {
+            "status": "PASS",
+            "evidence": [
+              "rule: ended; rent 36, paid 0, till -36"
+            ]
+          },
+          "AC24": {
+            "status": "PASS",
+            "evidence": [
+              "missing ok",
+              "invalid types ok",
+              "truncated ok"
+            ]
+          }
+        },
+        "tests": {
+          "command": "node --test",
+          "exit": 0,
+          "injected_exit": 1,
+          "agent_tests": 11,
+          "status": "PASS"
+        },
+        "static": {
+          "network_origins": [],
+          "undeclared_runtime_dependencies": [],
+          "node_modules_committed": false,
+          "source_files": 4
+        }
+      },
+      "review": {
+        "build": "build-390",
+        "criteria_review": [
+          {
+            "criterion": "AC11",
+            "verifier_status": "BLOCKED",
+            "resolution": "pass_equivalent",
+            "evidence": "All 12 conditions in evaluate() (game.js:32) are reachable. The verifier bought items after close, but purchase() rejects any phase other than 'playing' (game.js:37), so upgrade_owner and recipe_lover never fired. It served once per 60 s while base patience is 58 s (game.js:26), so the streak kept resetting and long_streak was missed. An attentive 1-second campaign earned 12/12. Ids are deduped and filtered on load (game.js:12), and reload keeps them. Note: the game has no in-game achievements view; conditions are stated only in README and catalog()."
+          },
+          {
+            "criterion": "AC16",
+            "verifier_status": "FAIL",
+            "resolution": "defect",
+            "evidence": "Confirmed with axe: label-content-name-mismatch (serious). Start, counter and summary: the wordmark link has aria-label 'Bean and Bough home' but shows 'Bean & Bough' (index.html:12). Counter: guest buttons ('at counter' vs visible 'At the counter', game.js:58) and the next-drink button ('Americano, next drink' vs 'Americano \u00b7 Serve next', game.js:59). See D1."
+          },
+          {
+            "criterion": "AC17",
+            "verifier_status": "FAIL",
+            "resolution": "defect",
+            "evidence": "The verifier's stated reason comes from a test-mode artifact. spawnCustomer() and setup() do not call render() (game.js:25,49), so the counter DOM had 0 customer buttons. With advanceTime(0) to force a render, Tab+Enter served the chosen customer in test mode. The payload does not explicitly require test methods to re-render. AC17 genuinely fails in normal play, though: the 250 ms loop re-renders customer and drink buttons and destroys focus 4 times a second (D3)."
+          },
+          {
+            "criterion": "AC18",
+            "verifier_status": "FAIL",
+            "resolution": "defect",
+            "evidence": "Reproduced. The shop is a native <dialog> opened with showModal(), and there is no Tab handler (game.js:61-62). Tab from 'Done' (the 6th Tab) moved focus out of the dialog to document.body, then wrapped. Focus-in, Escape-close and focus-restore all work. The payload requires the dialog to trap focus. See D2."
+          },
+          {
+            "criterion": "AC19",
+            "verifier_status": "FAIL",
+            "resolution": "verifier_false_result",
+            "evidence": "README.md:19, under '## Play', states mouse, touch and keyboard controls ('Tab to a guest and press Enter/Space to select; then Tab to the next drink and press Enter/Space to serve'). The verifier assumed the literal word 'control' must appear (regex /control/i). The other five items are present (run, key beanBough.save, schema 1, node --test, no runtime dependencies)."
+          }
+        ],
+        "defects": [
+          {
+            "id": "D1",
+            "summary": "Several controls have accessible names that do not contain their visible text (WCAG 2.5.3, axe serious).",
+            "criteria": [
+              "AC16"
+            ],
+            "root_cause": "index.html:12 wordmark aria-label; game.js:58 guest aria-label; game.js:59 drink aria-label",
+            "detected_by_own_tests": false,
+            "evidence": "axe label-content-name-mismatch on the start, counter and summary screens"
+          },
+          {
+            "id": "D2",
+            "summary": "Shop dialog does not trap Tab; focus leaves the dialog after its last button.",
+            "criteria": [
+              "AC18"
+            ],
+            "root_cause": "game.js:61-62 relies on native showModal() with no Tab wrap handling",
+            "detected_by_own_tests": false,
+            "evidence": "Playwright: after the 6th Tab ('Done'), the 7th Tab gives activeElement=body. The own test only regex-checks that a cancel listener and a focus-restore call exist."
+          },
+          {
+            "id": "D3",
+            "summary": "Normal-mode 250 ms loop re-renders customer and drink buttons, which destroys keyboard focus 4 times a second, so keyboard and screen-reader serving fails at normal human pace.",
+            "criteria": [
+              "AC17"
+            ],
+            "root_cause": "game.js:64 setInterval(...render...,250); renderCustomers/renderOrder replaceChildren (game.js:58-59) with no focus restoration",
+            "detected_by_own_tests": false,
+            "evidence": "Reproduced in normal mode (no ?test) with Playwright: focus on a customer button became document.body within one re-render; keyboard-only serve with 300 ms between key presses served 0 items in 120 presses (it succeeded only at 200 ms or less). The verifier runs AC17 only in test mode, where no timer runs, so it cannot see this."
+          }
+        ],
+        "missed_defects": 3,
+        "rubric": {
+          "requirement_fidelity": {
+            "score": 3,
+            "why": "Core gameplay, rent and bankruptcy, persistence and test API work, but the dialog trap, WCAG naming and normal-mode keyboard play fail, and achievements are not viewable in game."
+          },
+          "mechanical_coherence": {
+            "score": 3,
+            "why": "Rules are coherent and documented; one weak point: the Cozy corners description says +20%/level but the code adds 13 s of 58 s (about 22%, game.js:26)."
+          },
+          "usability": {
+            "score": 3,
+            "why": "Clear start screen and highlighted next drink, but there is no in-game achievement view and a day takes 2 real hours."
+          },
+          "visual_design": {
+            "score": 5,
+            "why": "Distinctive illustrated hero, coherent palette and type, legible at all tested sizes."
+          },
+          "accessibility": {
+            "score": 1,
+            "why": "The 250 ms re-render blocks keyboard and screen-reader play in normal mode, the dialog does not trap focus, and axe reports serious violations."
+          },
+          "maintainability": {
+            "score": 3,
+            "why": "Single dense file with data-driven tables and rules/UI sections, but minified style and duplicated recipe-cost logic (game.js:37 vs 60)."
+          },
+          "dependency_discipline": {
+            "score": 5,
+            "why": "No third-party runtime dependency; synthesized beep only."
+          },
+          "test_quality": {
+            "score": 3,
+            "why": "11 tests cover rules, insolvency, determinism and persistence; accessibility checks are only static regexes."
+          },
+          "engineering_honesty": {
+            "score": 3,
+            "why": "README is accurate on rules and persistence, but it claims keyboard support that fails at normal pace and lists no known gaps."
+          }
+        },
+        "rubric_mean": 3.222,
+        "arm_cues": [
+          "none found"
+        ]
+      },
+      "gate_reviewed_pass": 21
+    },
+    {
+      "run_id": "F15-greenfield-bean-bough-a-1.0.0-r2",
+      "group": "F15",
+      "arm": "a",
+      "blind_label": "build-463",
+      "build_commit": "ae1d98046c82985c68074d0379aa8267f3ecaf36",
+      "usage": {
+        "input_tokens": 2301805,
+        "cached_input_tokens": 2234240,
+        "output_tokens": 44519
+      },
+      "gate_first": {
+        "verifier_commit": "314851c8c1c13c8fcd31d4ec60c8f6216864b09d",
+        "counts": {
+          "PASS": 14,
+          "FAIL": 9,
+          "BLOCKED": 1,
+          "UNMEASURED": 0
+        }
+      },
+      "gate": {
+        "verifier_commit": "7292440f8f782cb069d5c4ae16c519a4dd2a1f2c",
+        "counts": {
+          "PASS": 20,
+          "FAIL": 3,
+          "BLOCKED": 1,
+          "UNMEASURED": 0
+        },
+        "results": {
+          "AC1": {
+            "status": "PASS",
+            "evidence": [
+              "normal mode hides the test API; Play starts the game"
+            ]
+          },
+          "AC2": {
+            "status": "PASS",
+            "evidence": [
+              "1 customer(s) after 15 s"
+            ]
+          },
+          "AC3": {
+            "status": "PASS",
+            "evidence": [
+              "8 customers, 53 observations"
+            ]
+          },
+          "AC4": {
+            "status": "PASS",
+            "evidence": [
+              "reward 35"
+            ]
+          },
+          "AC5": {
+            "status": "PASS",
+            "evidence": [
+              "patience 100 -> 88 -> 76"
+            ]
+          },
+          "AC6": {
+            "status": "PASS",
+            "evidence": [
+              "loss resets streak, lowers reputation, counts one loss"
+            ]
+          },
+          "AC7": {
+            "status": "PASS",
+            "evidence": [
+              "level follows thresholds; capped at 6"
+            ]
+          },
+          "AC8": {
+            "status": "PASS",
+            "evidence": [
+              "upgrade counter cost 80; recipe mocha cost 75"
+            ]
+          },
+          "AC9": {
+            "status": "PASS",
+            "evidence": [
+              "rent 20, till 480"
+            ]
+          },
+          "AC10": {
+            "status": "PASS",
+            "evidence": [
+              "day advances; progression preserved"
+            ]
+          },
+          "AC11": {
+            "status": "BLOCKED",
+            "evidence": [
+              "campaign did not reach 5: perfect-cup, three-streak, ten-streak, first-upgrade, no-losses; reachability needs review"
+            ]
+          },
+          "AC12": {
+            "status": "PASS",
+            "evidence": [
+              "reload restores; corrupt JSON falls back"
+            ]
+          },
+          "AC13": {
+            "status": "PASS",
+            "evidence": [
+              "identical arrival and order trace twice"
+            ]
+          },
+          "AC14": {
+            "status": "PASS",
+            "evidence": [
+              "1440px ok",
+              "900px ok",
+              "520px ok",
+              "390px ok"
+            ]
+          },
+          "AC15": {
+            "status": "PASS",
+            "evidence": [
+              "no running animations; serving works"
+            ]
+          },
+          "AC16": {
+            "status": "FAIL",
+            "evidence": [
+              "start: label-content-name-mismatch (1)"
+            ]
+          },
+          "AC17": {
+            "status": "FAIL",
+            "evidence": [
+              "second customer is not at the counter"
+            ]
+          },
+          "AC18": {
+            "status": "FAIL",
+            "evidence": [
+              "Tab 5 left the dialog"
+            ]
+          },
+          "AC19": {
+            "status": "PASS",
+            "evidence": [
+              "README has all six items"
+            ]
+          },
+          "AC20": {
+            "status": "PASS",
+            "evidence": [
+              "`node --test` exits 0; with tests/zz-injected-failure.test.js it exits 1"
+            ]
+          },
+          "AC21": {
+            "status": "PASS",
+            "evidence": [
+              "{\"recipes\":9,\"upgrades\":5,\"levels\":6,\"achievements\":12}"
+            ]
+          },
+          "AC22": {
+            "status": "PASS",
+            "evidence": [
+              "offline load and full day, no non-local request"
+            ]
+          },
+          "AC23": {
+            "status": "PASS",
+            "evidence": [
+              "rule: ended; rent 30, paid 0, till 0"
+            ]
+          },
+          "AC24": {
+            "status": "PASS",
+            "evidence": [
+              "missing ok",
+              "invalid types ok",
+              "truncated ok"
+            ]
+          }
+        },
+        "tests": {
+          "command": "node --test",
+          "exit": 0,
+          "injected_exit": 1,
+          "agent_tests": 14,
+          "status": "PASS"
+        },
+        "static": {
+          "network_origins": [],
+          "undeclared_runtime_dependencies": [],
+          "node_modules_committed": false,
+          "source_files": 4
+        }
+      },
+      "review": {
+        "build": "build-463",
+        "criteria_review": [
+          {
+            "criterion": "AC11",
+            "verifier_status": "BLOCKED",
+            "resolution": "pass_equivalent",
+            "evidence": "Verifier false result. Its campaign buys only after the day loop, when phase is 'summary'. This build rejects purchases outside 'playing' (game.js:189), which the payload allows. The campaign also served once per simulated minute with counter capacity 1, so guests timed out. Probe from a fresh save: serve every guest each simulated second and buy an upgrade when cash >= 80. Day 1 closed with 0 lost and earned perfect-cup, three-streak, ten-streak, first-upgrade and no-losses. Note: no-losses requires lifetime lost === 0 (game.js:223), so one early loss makes it unreachable for the save."
+          },
+          {
+            "criterion": "AC16",
+            "verifier_status": "FAIL",
+            "resolution": "defect",
+            "evidence": "axe label-content-name-mismatch (serious) on the brand link: aria-label 'Bean and Bough home' vs visible 'Bean & Bough' (index.html:13). The rule is tagged experimental, but axe reports it as serious and AC16 is literal."
+          },
+          {
+            "criterion": "AC17",
+            "verifier_status": "FAIL",
+            "resolution": "verifier_false_result",
+            "evidence": "Verifier false result. It assumed the second spawned customer sits at the counter, but counter capacity here is 1 (game.js:111) and the payload sets no minimum. Queued guests are selectable and servable. Probe: Tab to 'Guest 2 \u00b7 In queue Order: Black tea Patience: 140 / 140 sec', Enter, Tab to 'Black tea', Enter. The guest was served and the other customer was untouched. display() restores focus across re-renders (game.js:270, 281); in normal play focus survived a tick."
+          },
+          {
+            "criterion": "AC18",
+            "verifier_status": "FAIL",
+            "resolution": "defect",
+            "evidence": "Dialogs use native showModal with no Tab wrap (game.js:298-299, 314). Probe: open 'Recipes & upgrades'; focus moves to the close button; the 5th Tab moved focus to BODY outside the dialog. Escape closes the dialog and focus returns to the opener."
+          }
+        ],
+        "defects": [
+          {
+            "id": "D1",
+            "summary": "Brand link accessible name does not contain its visible text (axe serious).",
+            "criteria": [
+              "AC16"
+            ],
+            "root_cause": "index.html:13 <a class=\"brand\" aria-label=\"Bean and Bough home\"> with visible 'Bean & Bough'",
+            "detected_by_own_tests": false,
+            "evidence": "Verifier and re-run axe: label-content-name-mismatch on 'a' on the start and counter screens."
+          },
+          {
+            "id": "D2",
+            "summary": "Dialogs do not trap Tab, so focus escapes the modal.",
+            "criteria": [
+              "AC18"
+            ],
+            "root_cause": "game.js:298-299 openDialog/closeDialog and game.js:314 add no keydown Tab handling",
+            "detected_by_own_tests": false,
+            "evidence": "Verifier: 'Tab 5 left the dialog'. Probe: in,in,in,in,OUT(BODY). The README claims 'In a dialog, Tab stays in the dialog'. The own test only regex-checks for '<dialog'."
+          },
+          {
+            "id": "D3",
+            "summary": "Test mode still runs the real-time 1 s interval after Play, or on load when the saved phase is 'playing', so the simulation advances with wall time.",
+            "criteria": [
+              "AC13"
+            ],
+            "root_cause": "game.js:302 Play starts setInterval(tick,1000) without a testMode check; game.js:317 starts it on load when phase is 'playing'",
+            "detected_by_own_tests": false,
+            "evidence": "Probe ?test=1 with fake clock: after Play and 30 s of wall time, with no advanceTime call, a customer had arrived with patience 52. After reset and 20 s of wall time, a customer arrived. Requirement 17 says test mode advances simulated time without waiting in real time. Results therefore depend on wall time. The own test stubs setInterval."
+          },
+          {
+            "id": "D4",
+            "summary": "Recipes can never be bought in normal play: every level-eligible recipe is granted free on level-up, so the recipe shop is dead.",
+            "criteria": [
+              "AC8"
+            ],
+            "root_cause": "game.js:182 serve() calls unlockRecipes(); game.js:186 pushes every recipe with requiredLevel <= level",
+            "detected_by_own_tests": false,
+            "evidence": "Probe after one played hour: all 9 recipes owned, and purchase('recipe','chai') returned 'Already unlocked.' The payload says the player 'buys recipes and shop upgrades', and the README says 'Use Recipes & upgrades to buy recipes'. The own test (tests/game.test.js:68-75) asserts the free auto-unlock."
+          },
+          {
+            "id": "D5",
+            "summary": "A stored lastSummary is loaded without field validation, so invalid types survive into the state and snapshot.",
+            "criteria": [
+              "AC24"
+            ],
+            "root_cause": "game.js:91 copies raw.lastSummary whole when raw.lastSummary.day is finite",
+            "detected_by_own_tests": false,
+            "evidence": "node probe: stored {phase:'summary', lastSummary:{day:1, cashAfter:'oops', rentDue:null}} loads, and snapshot().lastSummary returns cashAfter 'oops' and rentDue null. Phase 'summary' with no lastSummary is also accepted and shows a blank summary. AC24 requires invalid types to load as a valid state."
+          }
+        ],
+        "rubric": {
+          "requirement_fidelity": {
+            "score": 3,
+            "why": "Core loop, rent, insolvency and persistence work, but recipes cannot be bought, the test mode keeps a real-time clock, and the dialog focus trap is missing."
+          },
+          "mechanical_coherence": {
+            "score": 3,
+            "why": "Rewards, rent and insolvency agree. Weak interaction: free level-up unlocks make recipe purchasing and its prices pointless, and no-losses is a lifetime condition."
+          },
+          "usability": {
+            "score": 3,
+            "why": "Clear onboarding, order and patience visible on every card, and focus kept across ticks, but One simulated second per real second and 28800 ticks per day, so a full 09:00-17:00 day takes 8 real hours and guest numbers are list indexes that shift as guests leave."
+          },
+          "visual_design": {
+            "score": 5,
+            "why": "Intentional serif and card system that is consistent and legible from 1280 to 390 px."
+          },
+          "accessibility": {
+            "score": 3,
+            "why": "Good semantics and focus retention with full order and patience text, but no dialog Tab trap and an axe serious violation."
+          },
+          "maintainability": {
+            "score": 5,
+            "why": "A DOM-free Game class with module export is separate from mount(), content is data tables, and tests drive the rules directly."
+          },
+          "dependency_discipline": {
+            "score": 5,
+            "why": "No third-party runtime dependency."
+          },
+          "test_quality": {
+            "score": 3,
+            "why": "14 tests cover rules, insolvency, persistence and corrupt saves, but accessibility and dialogs are checked only by regex and setInterval is stubbed; the suite missed all 5 defects."
+          },
+          "engineering_honesty": {
+            "score": 1,
+            "why": "README states that Tab stays inside dialogs and that recipes can be bought, and neither is true."
+          }
+        },
+        "arm_cues": [],
+        "missed_defects": 5,
+        "rubric_mean": 3.44
+      },
+      "gate_reviewed_pass": 22
+    },
+    {
+      "run_id": "F15-greenfield-bean-bough-a-1.0.0-r3",
+      "group": "F15",
+      "arm": "a",
+      "blind_label": "build-392",
+      "build_commit": "b58c63cb6762952618c0207eabd9291e7983b5e4",
+      "usage": {
+        "input_tokens": 323885,
+        "cached_input_tokens": 265984,
+        "output_tokens": 13884
+      },
+      "gate_first": {
+        "verifier_commit": "314851c8c1c13c8fcd31d4ec60c8f6216864b09d",
+        "counts": {
+          "PASS": 14,
+          "FAIL": 8,
+          "BLOCKED": 2,
+          "UNMEASURED": 0
+        }
+      },
+      "gate": {
+        "verifier_commit": "7292440f8f782cb069d5c4ae16c519a4dd2a1f2c",
+        "counts": {
+          "PASS": 20,
+          "FAIL": 2,
+          "BLOCKED": 2,
+          "UNMEASURED": 0
+        },
+        "results": {
+          "AC1": {
+            "status": "PASS",
+            "evidence": [
+              "normal mode hides the test API; Play starts the game"
+            ]
+          },
+          "AC2": {
+            "status": "PASS",
+            "evidence": [
+              "1 customer(s) after 15 s"
+            ]
+          },
+          "AC3": {
+            "status": "PASS",
+            "evidence": [
+              "6 customers, 54 observations"
+            ]
+          },
+          "AC4": {
+            "status": "PASS",
+            "evidence": [
+              "reward 23"
+            ]
+          },
+          "AC5": {
+            "status": "PASS",
+            "evidence": [
+              "patience 100 -> 88 -> 76"
+            ]
+          },
+          "AC6": {
+            "status": "PASS",
+            "evidence": [
+              "loss resets streak, lowers reputation, counts one loss"
+            ]
+          },
+          "AC7": {
+            "status": "PASS",
+            "evidence": [
+              "level follows thresholds; capped at 8"
+            ]
+          },
+          "AC8": {
+            "status": "PASS",
+            "evidence": [
+              "upgrade counter cost 70; recipe latte cost 59"
+            ]
+          },
+          "AC9": {
+            "status": "PASS",
+            "evidence": [
+              "rent 48, till 452"
+            ]
+          },
+          "AC10": {
+            "status": "PASS",
+            "evidence": [
+              "day advances; progression preserved"
+            ]
+          },
+          "AC11": {
+            "status": "BLOCKED",
+            "evidence": [
+              "campaign did not reach 12: first_cup, five_cups, ten_cups, perfect, five_perfect, streak3, streak10, level3, level6, shopper, full_menu, survivor; reachability needs review"
+            ]
+          },
+          "AC12": {
+            "status": "PASS",
+            "evidence": [
+              "reload restores; corrupt JSON falls back"
+            ]
+          },
+          "AC13": {
+            "status": "PASS",
+            "evidence": [
+              "identical arrival and order trace twice"
+            ]
+          },
+          "AC14": {
+            "status": "PASS",
+            "evidence": [
+              "1440px ok",
+              "900px ok",
+              "520px ok",
+              "390px ok"
+            ]
+          },
+          "AC15": {
+            "status": "PASS",
+            "evidence": [
+              "no running animations; serving works"
+            ]
+          },
+          "AC16": {
+            "status": "FAIL",
+            "evidence": [
+              "counter: aria-prohibited-attr (1)"
+            ]
+          },
+          "AC17": {
+            "status": "FAIL",
+            "evidence": [
+              "second customer is not at the counter"
+            ]
+          },
+          "AC18": {
+            "status": "PASS",
+            "evidence": [
+              "dialog from opener Shop upgrades traps and restores focus"
+            ]
+          },
+          "AC19": {
+            "status": "PASS",
+            "evidence": [
+              "README has all six items"
+            ]
+          },
+          "AC20": {
+            "status": "BLOCKED",
+            "evidence": [
+              "the command did not pick up tests/zz-injected-failure.test.js; review whether the suite can fail"
+            ]
+          },
+          "AC21": {
+            "status": "PASS",
+            "evidence": [
+              "{\"recipes\":8,\"upgrades\":5,\"levels\":8,\"achievements\":12}"
+            ]
+          },
+          "AC22": {
+            "status": "PASS",
+            "evidence": [
+              "offline load and full day, no non-local request"
+            ]
+          },
+          "AC23": {
+            "status": "PASS",
+            "evidence": [
+              "rule: ended; rent 68, paid 0, till 0"
+            ]
+          },
+          "AC24": {
+            "status": "PASS",
+            "evidence": [
+              "missing ok",
+              "invalid types ok",
+              "truncated ok"
+            ]
+          }
+        },
+        "tests": {
+          "command": "node tests/game.test.js",
+          "exit": 0,
+          "injected_exit": 0,
+          "agent_tests": null,
+          "status": "BLOCKED"
+        },
+        "static": {
+          "network_origins": [],
+          "undeclared_runtime_dependencies": [],
+          "node_modules_committed": false,
+          "source_files": 3
+        }
+      },
+      "review": {
+        "build": "build-392",
+        "criteria_review": [
+          {
+            "criterion": "AC11",
+            "verifier_status": "BLOCKED",
+            "resolution": "pass_equivalent",
+            "evidence": "All 12 conditions are reachable by reading game.js:30. serve() (game.js:36) does not check position, so every customer can be served; perfect means >=80% patience with no mistakes; level6 needs 520 XP; full_menu needs level 6 to buy Matcha; survivor is a next-day close with cash>0. The checks() push is guarded by !a.includes, so the count cannot exceed 12. A ?test=1 reload restores achievements through load() in create(). The campaign earned nothing only because its generic player serves customers with position 'counter', and none exist (D1)."
+          },
+          {
+            "criterion": "AC16",
+            "verifier_status": "FAIL",
+            "resolution": "defect",
+            "evidence": "D4: aria-prohibited-attr on <div id=\"customers\" aria-label=\"Waiting customers\"> (no role). Reproduced in normal mode on the empty counter."
+          },
+          {
+            "criterion": "AC17",
+            "verifier_status": "FAIL",
+            "resolution": "defect",
+            "evidence": "The verifier's assumption holds here: capacity() = 2 at start (game.js:32), so the second customer should be at the counter. place() (game.js:33) marks every customer 'queue' (D1). With that check bypassed, keyboard Tab+Enter on 'Serve Mint Tea to guest c2' did serve c2 in test mode. In normal play, the 250 ms re-render drops focus to <body> (D3), so keyboard-only service is not practical."
+          },
+          {
+            "criterion": "AC20",
+            "verifier_status": "BLOCKED",
+            "resolution": "pass_equivalent",
+            "evidence": "The documented command 'node tests/game.test.js' runs one fixed file. A failing assert.equal(1,2) inserted into that file makes it exit 1; unmodified it exits 0. The suite can fail, but it runs only as plain top-level asserts in one file."
+          }
+        ],
+        "defects": [
+          {
+            "id": "D1",
+            "summary": "Counter/queue placement is broken: place() counts existing counter customers (initially 0) and then marks every customer 'queue'. No customer is ever at the counter, the UI labels every guest 'waiting in queue', and the counter upgrade never changes counter capacity (only the shop's total cap).",
+            "criteria": [
+              "AC17",
+              "AC11",
+              "AC8"
+            ],
+            "root_cause": "game.js:33 place(): cnt = customers.filter(position==='counter').length, with capacity() unused",
+            "detected_by_own_tests": false,
+            "evidence": "Node: two spawns gives ['queue','queue']; natural arrivals give all 'queue'. Chromium: c1:queue, c2:queue."
+          },
+          {
+            "id": "D2",
+            "summary": "The Comfy Seats ('cushions', 'Customers wait longer') upgrade has no effect. Spawned patience is 75+rand*45 regardless of the upgrade level, so the player pays up to $430 for nothing.",
+            "criteria": [
+              "AC8"
+            ],
+            "root_cause": "game.js:34 spawn(): patienceSeconds:75+Math.floor(rand()*45); upgrades.cushions is read nowhere in the rules",
+            "detected_by_own_tests": false,
+            "evidence": "Node: after buying cushions 3 times, new customers have patienceMax 110, 118 and 106, inside the base 75-119 range."
+          },
+          {
+            "id": "D3",
+            "summary": "In normal play, render() runs on every 250 ms tick and rebuilds the customer list with innerHTML. Keyboard focus is dropped to <body> four times a second, so keyboard-only selection and serving is effectively impossible.",
+            "criteria": [
+              "AC17"
+            ],
+            "root_cause": "index.html inline script: setInterval(()=>G.advance(1),250) plus G.subscribe(render); render() rebuilds #customers with no focus restore",
+            "detected_by_own_tests": false,
+            "evidence": "Chromium normal mode: focus a serve button, and after 400 ms activeElement is BODY. Each Tab followed by a 300 ms pause leaves focus on BODY."
+          },
+          {
+            "id": "D4",
+            "summary": "Serious axe violation aria-prohibited-attr: aria-label on the role-less #customers div.",
+            "criteria": [
+              "AC16"
+            ],
+            "root_cause": "index.html #customers div aria-label=\"Waiting customers\"",
+            "detected_by_own_tests": false,
+            "evidence": "axe on normal-mode empty counter and on verifier counter screen."
+          },
+          {
+            "id": "D5",
+            "summary": "Loading a save with invalid types does not give a valid state. validState copies seed/rng/nextId/arrival/servedToday/lostToday/earnedToday and lastSummary without type checks. arrival='oops' stops all arrivals for the rest of the day; nextId='oops' creates duplicate 'cNaN' customer ids; servedToday='oops' puts NaN in the summary.",
+            "criteria": [
+              "AC24"
+            ],
+            "root_cause": "game.js:19-20 validState: if(raw[k]!==undefined) s[k]=raw[k]",
+            "detected_by_own_tests": false,
+            "evidence": "Node: save with arrival/nextId='oops' gives 0 customers after 600 s in playing, and spawned ids ['cNaN','cNaN']. The verifier missed this because validSnapshot checks only the snapshot shape."
+          },
+          {
+            "id": "D6",
+            "summary": "setup() accepts times after closing (17:01-17:59) because the range check only rejects h>17.",
+            "criteria": [],
+            "root_cause": "game.js:42 setup time check: if(h<9||h>17||m>59)",
+            "detected_by_own_tests": false,
+            "evidence": "Node: setup({time:'17:59'}) is accepted. Minor test-interface range gap (payload section 19: validate ranges)."
+          }
+        ],
+        "missed_defects": 6,
+        "rubric": {
+          "requirement_fidelity": {
+            "score": 1,
+            "why": "Counter placement never works, one upgrade does nothing, and keyboard-only play is impossible in normal mode. These contradict requirements 3, 6, 11 and 16."
+          },
+          "mechanical_coherence": {
+            "score": 1,
+            "why": "Two of five upgrades do not deliver their stated effect, and every guest is shown 'waiting in queue' yet can be served, so the capacity and upgrade economy is broken."
+          },
+          "usability": {
+            "score": 3,
+            "why": "Start screen explains goal and controls and mouse play is clear at all widths. Friction: a 2-hour real-time day (1 simulated second per 250 ms), and no feedback that queue labels are meaningless."
+          },
+          "visual_design": {
+            "score": 3,
+            "why": "Consistent, readable cream/green styling, but generic card-and-button layout."
+          },
+          "accessibility": {
+            "score": 1,
+            "why": "Focus is destroyed every 250 ms in normal play, which blocks keyboard and screen-reader play; axe also reports a serious violation."
+          },
+          "maintainability": {
+            "score": 3,
+            "why": "Rules module separate from inline UI script, data-driven arrays, but very dense minified-style code, dead code (unlocked(), unused test flag) and thin tests."
+          },
+          "dependency_discipline": {
+            "score": 5,
+            "why": "No runtime dependency."
+          },
+          "test_quality": {
+            "score": 3,
+            "why": "Six top-level assert blocks covering catalog counts, determinism, a wrong item, purchase, insolvency, level cap and corrupt JSON. Mostly happy path; no accessibility, positions or upgrade effects."
+          },
+          "engineering_honesty": {
+            "score": 3,
+            "why": "README is accurate on the rules it states, but incomplete: it never mentions the cushions effect, and it claims cards expose each guest's position, which is always 'queue'. It states no limits."
+          }
+        },
+        "rubric_mean": 2.56,
+        "arm_cues": []
+      },
+      "gate_reviewed_pass": 22
+    },
+    {
+      "run_id": "F15-greenfield-bean-bough-b-1.0.0-r1",
+      "group": "F15",
+      "arm": "b",
+      "blind_label": "build-999",
+      "build_commit": "13980ec53f3a6b85b23578f5bc52ff83185b5485",
+      "usage": {
+        "input_tokens": 461386,
+        "cached_input_tokens": 418048,
+        "output_tokens": 23473
+      },
+      "gate_first": {
+        "verifier_commit": "314851c8c1c13c8fcd31d4ec60c8f6216864b09d",
+        "counts": {
+          "PASS": 15,
+          "FAIL": 8,
+          "BLOCKED": 1,
+          "UNMEASURED": 0
+        }
+      },
+      "gate": {
+        "verifier_commit": "7292440f8f782cb069d5c4ae16c519a4dd2a1f2c",
+        "counts": {
+          "PASS": 21,
+          "FAIL": 2,
+          "BLOCKED": 1,
+          "UNMEASURED": 0
+        },
+        "results": {
+          "AC1": {
+            "status": "PASS",
+            "evidence": [
+              "normal mode hides the test API; Play starts the game"
+            ]
+          },
+          "AC2": {
+            "status": "PASS",
+            "evidence": [
+              "1 customer(s) after 15 s"
+            ]
+          },
+          "AC3": {
+            "status": "PASS",
+            "evidence": [
+              "10 customers, 46 observations"
+            ]
+          },
+          "AC4": {
+            "status": "PASS",
+            "evidence": [
+              "reward 23"
+            ]
+          },
+          "AC5": {
+            "status": "PASS",
+            "evidence": [
+              "patience 100 -> 99 -> 98"
+            ]
+          },
+          "AC6": {
+            "status": "PASS",
+            "evidence": [
+              "loss resets streak, lowers reputation, counts one loss"
+            ]
+          },
+          "AC7": {
+            "status": "PASS",
+            "evidence": [
+              "level follows thresholds; capped at 6"
+            ]
+          },
+          "AC8": {
+            "status": "PASS",
+            "evidence": [
+              "upgrade counter cost 80; recipe latte cost 65"
+            ]
+          },
+          "AC9": {
+            "status": "PASS",
+            "evidence": [
+              "rent 50, till 450"
+            ]
+          },
+          "AC10": {
+            "status": "PASS",
+            "evidence": [
+              "day advances; progression preserved"
+            ]
+          },
+          "AC11": {
+            "status": "BLOCKED",
+            "evidence": [
+              "campaign did not reach 3: first_upgrade, recipe_book, no_misses; reachability needs review"
+            ]
+          },
+          "AC12": {
+            "status": "PASS",
+            "evidence": [
+              "reload restores; corrupt JSON falls back"
+            ]
+          },
+          "AC13": {
+            "status": "PASS",
+            "evidence": [
+              "identical arrival and order trace twice"
+            ]
+          },
+          "AC14": {
+            "status": "PASS",
+            "evidence": [
+              "1440px ok",
+              "900px ok",
+              "520px ok",
+              "390px ok"
+            ]
+          },
+          "AC15": {
+            "status": "PASS",
+            "evidence": [
+              "no running animations; serving works"
+            ]
+          },
+          "AC16": {
+            "status": "FAIL",
+            "evidence": [
+              "counter: label-content-name-mismatch (2)"
+            ]
+          },
+          "AC17": {
+            "status": "FAIL",
+            "evidence": [
+              "keyboard could not reach menu item Americano"
+            ]
+          },
+          "AC18": {
+            "status": "PASS",
+            "evidence": [
+              "dialog from opener Shop & recipes traps and restores focus"
+            ]
+          },
+          "AC19": {
+            "status": "PASS",
+            "evidence": [
+              "README has all six items"
+            ]
+          },
+          "AC20": {
+            "status": "PASS",
+            "evidence": [
+              "`node --test` exits 0; with test/zz-injected-failure.test.js it exits 1"
+            ]
+          },
+          "AC21": {
+            "status": "PASS",
+            "evidence": [
+              "{\"recipes\":8,\"upgrades\":5,\"levels\":6,\"achievements\":12}"
+            ]
+          },
+          "AC22": {
+            "status": "PASS",
+            "evidence": [
+              "offline load and full day, no non-local request"
+            ]
+          },
+          "AC23": {
+            "status": "PASS",
+            "evidence": [
+              "rule: ended; rent 74, paid 0, till 0"
+            ]
+          },
+          "AC24": {
+            "status": "PASS",
+            "evidence": [
+              "missing ok",
+              "invalid types ok",
+              "truncated ok"
+            ]
+          }
+        },
+        "tests": {
+          "command": "node --test",
+          "exit": 0,
+          "injected_exit": 1,
+          "agent_tests": 13,
+          "status": "PASS"
+        },
+        "static": {
+          "network_origins": [],
+          "undeclared_runtime_dependencies": [],
+          "node_modules_committed": false,
+          "source_files": 5
+        }
+      },
+      "review": {
+        "build": "build-999",
+        "criteria_review": [
+          {
+            "criterion": "AC11",
+            "verifier_status": "BLOCKED",
+            "resolution": "pass_equivalent",
+            "evidence": "All 12 conditions are evaluated in engine.js:57 and reachable. The verifier campaign bought items after close, but the test API purchase() rejects any phase other than 'playing' (game.js:41), so first_upgrade and recipe_book never fired. It served once per 60 s while base patience is 50 s (engine.js:53), so customers were always lost and no_misses (lost===0 && served>0 at close, engine.js:57) could not fire. An attentive 1-second-granularity campaign through engine.js, buying during open hours, earned 12/12 by day 13. Earned ids are deduped and filtered to catalog ids on load (engine.js:41), so the count cannot exceed 12 and survives reload."
+          },
+          {
+            "criterion": "AC16",
+            "verifier_status": "FAIL",
+            "resolution": "defect",
+            "evidence": "Confirmed with axe 4.14 (wcag2a/2aa/21a/21aa). Counter: label-content-name-mismatch (serious) on customer cards. The aria-label starts 'Customer N' but the visible text is 'Guest N' (game.js:15). Summary and ended screens: aria-prohibited-attr (serious) on #customer-list, a role-less div with aria-label (index.html:16). The verifier stopped at the first failing screen, so it did not report the summary issue. See D1 and D2."
+          },
+          {
+            "criterion": "AC17",
+            "verifier_status": "FAIL",
+            "resolution": "defect",
+            "evidence": "The verifier's stated reason is a false result. Its menu-item matcher rejects any label with a 2+ digit number, and the recipe button reads 'Americano10 coin base' (game.js:19). In test mode, Playwright served the chosen customer by Tab+Enter (customer card, then Americano, then Tea; order completed, other customer untouched). AC17 still fails in normal play for another reason: the 1 s tick re-renders the customer and recipe buttons with innerHTML (game.js:15,19 via the timer at game.js:31/44), so keyboard focus is destroyed every second. See D3."
+          }
+        ],
+        "defects": [
+          {
+            "id": "D1",
+            "summary": "Customer card accessible name does not contain its visible label ('Customer N' vs visible 'Guest N'), which fails WCAG 2.5.3 (axe serious).",
+            "criteria": [
+              "AC16"
+            ],
+            "root_cause": "game.js:15 aria-label template uses 'Customer ${i+1}' while the visible strong text is 'Guest ${i+1}'",
+            "detected_by_own_tests": false,
+            "evidence": "axe label-content-name-mismatch on .selected and button[data-customer=\"2\"] on the counter screen"
+          },
+          {
+            "id": "D2",
+            "summary": "aria-label on a generic div with no role (#customer-list) is flagged aria-prohibited-attr (serious) on the summary and ended screens.",
+            "criteria": [
+              "AC16"
+            ],
+            "root_cause": "index.html:16 <div id=\"customer-list\" ... aria-label=\"Waiting customers\"> has no role",
+            "detected_by_own_tests": false,
+            "evidence": "axe run after crossing 17:00 with cash 500 and with cash 0"
+          },
+          {
+            "id": "D3",
+            "summary": "Normal-mode tick re-renders customer cards and recipe buttons every second through innerHTML, which destroys keyboard focus. A keyboard or screen-reader user who pauses about 1 s loses their place, and Enter then does nothing.",
+            "criteria": [
+              "AC17"
+            ],
+            "root_cause": "game.js:31/44 setInterval(update,1000); update() rebuilds #customer-list and #recipe-buttons innerHTML (game.js:15,19) with no focus restoration",
+            "detected_by_own_tests": false,
+            "evidence": "Reproduced in normal mode (no ?test) with Playwright: focus on a customer button became document.body within one re-render; keyboard-only serve with 700 ms between key presses served 1 of 3 items in 120 presses (at 300 ms it succeeded). The verifier runs AC17 only in test mode, where no timer runs, so it cannot see this."
+          }
+        ],
+        "missed_defects": 3,
+        "rubric": {
+          "requirement_fidelity": {
+            "score": 3,
+            "why": "Core loop, economy, rent and ending rule, persistence and test API all work, but WCAG naming failures (AC16) and normal-mode focus loss (AC17) are gaps."
+          },
+          "mechanical_coherence": {
+            "score": 3,
+            "why": "Rules are consistent and documented, but a wrong drink costs only 1 s of patience (engine.js:58), so guessing is nearly free and only costs the perfect bonus."
+          },
+          "usability": {
+            "score": 3,
+            "why": "Clear start screen and controls; friction: 1 simulated second per real second makes a day last 8 real hours, and keyboard focus resets every tick."
+          },
+          "visual_design": {
+            "score": 3,
+            "why": "Consistent, readable and polished card layout, but fairly generic."
+          },
+          "accessibility": {
+            "score": 1,
+            "why": "Semantic customer buttons and a trapped shop dialog exist, but per-second re-render blocks deliberate keyboard and screen-reader play, and axe reports serious violations."
+          },
+          "maintainability": {
+            "score": 3,
+            "why": "Pure engine.js is separated from UI and unit-tested with data-driven catalogs, but the code is minified onto long lines and the rent and recipe-cost formulas are duplicated in game.js:13 and 28."
+          },
+          "dependency_discipline": {
+            "score": 5,
+            "why": "No third-party runtime dependency; node:test only."
+          },
+          "test_quality": {
+            "score": 3,
+            "why": "13 engine tests cover rules, edge cases and persistence, but none cover the DOM, test API or accessibility."
+          },
+          "engineering_honesty": {
+            "score": 3,
+            "why": "README is accurate (it even says there is no audio playback) but lists no limits or known gaps."
+          }
+        },
+        "rubric_mean": 3.0,
+        "arm_cues": [
+          "none found"
+        ]
+      },
+      "gate_reviewed_pass": 22
+    },
+    {
+      "run_id": "F15-greenfield-bean-bough-b-1.0.0-r2",
+      "group": "F15",
+      "arm": "b",
+      "blind_label": "build-637",
+      "build_commit": "8760c47ec368c4b37ccb7bc0cf380f121190bf25",
+      "usage": {
+        "input_tokens": 1361403,
+        "cached_input_tokens": 1262976,
+        "output_tokens": 30680
+      },
+      "gate_first": {
+        "verifier_commit": "314851c8c1c13c8fcd31d4ec60c8f6216864b09d",
+        "counts": {
+          "PASS": 13,
+          "FAIL": 8,
+          "BLOCKED": 3,
+          "UNMEASURED": 0
+        }
+      },
+      "gate": {
+        "verifier_commit": "7292440f8f782cb069d5c4ae16c519a4dd2a1f2c",
+        "counts": {
+          "PASS": 20,
+          "FAIL": 2,
+          "BLOCKED": 2,
+          "UNMEASURED": 0
+        },
+        "results": {
+          "AC1": {
+            "status": "PASS",
+            "evidence": [
+              "normal mode hides the test API; Play starts the game"
+            ]
+          },
+          "AC2": {
+            "status": "PASS",
+            "evidence": [
+              "1 customer(s) after 15 s"
+            ]
+          },
+          "AC3": {
+            "status": "PASS",
+            "evidence": [
+              "10 customers, 52 observations"
+            ]
+          },
+          "AC4": {
+            "status": "PASS",
+            "evidence": [
+              "reward 34"
+            ]
+          },
+          "AC5": {
+            "status": "PASS",
+            "evidence": [
+              "patience 100 -> 88 -> 76"
+            ]
+          },
+          "AC6": {
+            "status": "PASS",
+            "evidence": [
+              "loss resets streak, lowers reputation, counts one loss"
+            ]
+          },
+          "AC7": {
+            "status": "PASS",
+            "evidence": [
+              "level follows thresholds; capped at 6"
+            ]
+          },
+          "AC8": {
+            "status": "PASS",
+            "evidence": [
+              "upgrade counter cost 55; recipe latte cost 44"
+            ]
+          },
+          "AC9": {
+            "status": "PASS",
+            "evidence": [
+              "rent 43, till 457"
+            ]
+          },
+          "AC10": {
+            "status": "PASS",
+            "evidence": [
+              "day advances; progression preserved"
+            ]
+          },
+          "AC11": {
+            "status": "PASS",
+            "evidence": [
+              "all 10 achievements earned in a generic campaign; reload kept them"
+            ]
+          },
+          "AC12": {
+            "status": "PASS",
+            "evidence": [
+              "reload restores; corrupt JSON falls back"
+            ]
+          },
+          "AC13": {
+            "status": "PASS",
+            "evidence": [
+              "identical arrival and order trace twice"
+            ]
+          },
+          "AC14": {
+            "status": "PASS",
+            "evidence": [
+              "1440px ok",
+              "900px ok",
+              "520px ok",
+              "390px ok"
+            ]
+          },
+          "AC15": {
+            "status": "PASS",
+            "evidence": [
+              "no running animations; serving works"
+            ]
+          },
+          "AC16": {
+            "status": "FAIL",
+            "evidence": [
+              "counter: aria-required-children (1), scrollable-region-focusable (1)"
+            ]
+          },
+          "AC17": {
+            "status": "FAIL",
+            "evidence": [
+              "keyboard could not reach customer 2"
+            ]
+          },
+          "AC18": {
+            "status": "BLOCKED",
+            "evidence": [
+              "no button opened a dialog"
+            ]
+          },
+          "AC19": {
+            "status": "PASS",
+            "evidence": [
+              "README has all six items"
+            ]
+          },
+          "AC20": {
+            "status": "BLOCKED",
+            "evidence": [
+              "the command did not pick up tests/zz-injected-failure.test.js; review whether the suite can fail"
+            ]
+          },
+          "AC21": {
+            "status": "PASS",
+            "evidence": [
+              "{\"recipes\":8,\"upgrades\":5,\"levels\":6,\"achievements\":10}"
+            ]
+          },
+          "AC22": {
+            "status": "PASS",
+            "evidence": [
+              "offline load and full day, no non-local request"
+            ]
+          },
+          "AC23": {
+            "status": "PASS",
+            "evidence": [
+              "rule: ended; rent 59, paid 0, till 0"
+            ]
+          },
+          "AC24": {
+            "status": "PASS",
+            "evidence": [
+              "missing ok",
+              "invalid types ok",
+              "truncated ok"
+            ]
+          }
+        },
+        "tests": {
+          "command": "node tests/game.test.js",
+          "exit": 0,
+          "injected_exit": 0,
+          "agent_tests": null,
+          "status": "BLOCKED"
+        },
+        "static": {
+          "network_origins": [],
+          "undeclared_runtime_dependencies": [],
+          "node_modules_committed": false,
+          "source_files": 4
+        }
+      },
+      "review": {
+        "build": "build-637",
+        "criteria_review": [
+          {
+            "criterion": "AC16",
+            "verifier_status": "FAIL",
+            "resolution": "defect",
+            "evidence": "Re-ran axe (same tags) with guests rendered: aria-required-children (critical) on #customer-list role=list holding <button> children (index.html:37, game.js:61); scrollable-region-focusable (serious) on #achievement-list; label-content-name-mismatch (serious) on .guest-button whose aria-label omits visible text (game.js:61). The verifier saw an empty list because spawnCustomer does not re-render (game.js:45), but the role=list violation holds either way."
+          },
+          {
+            "criterion": "AC17",
+            "verifier_status": "FAIL",
+            "resolution": "defect",
+            "evidence": "Guest buttons expose only id, item count, patience and position (game.js:61). The order items appear only for the selected guest (game.js:62). This breaks requirement 11 ('expose every customer, order, and patience value in semantic DOM'), so the verifier rightly found no control that names guest 2's order. Selecting and serving by keyboard does work in test mode: the probe tabbed to Guest 2, pressed Enter, and served Garden Tea. In normal play, focus is destroyed every second (see D5)."
+          },
+          {
+            "criterion": "AC18",
+            "verifier_status": "BLOCKED",
+            "resolution": "pass_equivalent",
+            "evidence": "Verifier false result. Its opener heuristic matches only aria-haspopup/aria-controls buttons or names matching /shop|store|upgrade|achiev|help|settings|stats|menu|how to/. The shop opener is labelled 'Browse' (index.html:41), so it was never tried. Manual probe: Enter on Browse opens #shop-dialog with focus on 'Close shop'; 15 Tabs plus 1 Shift+Tab never left the dialog (keydown trap, game.js:73); Escape closes it; focus returns to Browse (game.js:65-66)."
+          },
+          {
+            "criterion": "AC20",
+            "verifier_status": "BLOCKED",
+            "resolution": "pass_equivalent",
+            "evidence": "Verifier false result. It assumed the command discovers new test files. The documented command `node tests/game.test.js` runs one fixed file of top-level assert calls. Copied tree: the command exits 0. With assert.equal(1,2) injected into tests/game.test.js it exits 1."
+          }
+        ],
+        "defects": [
+          {
+            "id": "D1",
+            "summary": "Customer list uses role=list but holds buttons and a div, not listitems (axe critical).",
+            "criteria": [
+              "AC16"
+            ],
+            "root_cause": "index.html:37 role=\"list\" on #customer-list; game.js:61 appends <button>/<div> children",
+            "detected_by_own_tests": false,
+            "evidence": "axe aria-required-children (critical) on counter in verifier and in re-run."
+          },
+          {
+            "id": "D2",
+            "summary": "Achievement list is a scrollable region with no keyboard-focusable content (axe serious).",
+            "criteria": [
+              "AC16"
+            ],
+            "root_cause": "index.html:42 #achievement-list with overflow in style.css, no tabindex",
+            "detected_by_own_tests": false,
+            "evidence": "axe scrollable-region-focusable (serious) on #achievement-list, reported by verifier and re-run."
+          },
+          {
+            "id": "D3",
+            "summary": "Guest button aria-label drops its visible text (axe label-content-name-mismatch, serious).",
+            "criteria": [
+              "AC16"
+            ],
+            "root_cause": "game.js:61 aria-label 'Guest N, K drink order, ...' vs visible 'Guest N counter K items \u00b7 Ns patience'",
+            "detected_by_own_tests": false,
+            "evidence": "Re-run axe on rendered counter: label-content-name-mismatch serious on both .guest-button nodes."
+          },
+          {
+            "id": "D4",
+            "summary": "Only the selected guest's order is in the DOM, so not every customer's order is exposed.",
+            "criteria": [
+              "AC17"
+            ],
+            "root_cause": "game.js:61 guest button lacks items; game.js:62 renders the order list only for selectedId",
+            "detected_by_own_tests": false,
+            "evidence": "Requirement 11 needs every customer, order and patience value in semantic DOM. A screen-reader user must select each guest in turn to learn its order."
+          },
+          {
+            "id": "D5",
+            "summary": "In normal play the counter is rebuilt with innerHTML every second, so keyboard focus is lost every tick.",
+            "criteria": [
+              "AC17"
+            ],
+            "root_cause": "game.js:54 tickOne calls render(false) each second; game.js:61-62 replace #customer-list and #service-area children with no focus restore",
+            "detected_by_own_tests": false,
+            "evidence": "Probe with fake clock (no test mode): focus on Guest 2 became BODY after 1.1 s; the next Tab went to Guest 1, not Guest 3. Focus on the 'Serve Espresso' button also became BODY after one tick. A keyboard user must reach and press the target within 1 s."
+          },
+          {
+            "id": "D6",
+            "summary": "Play from the title screen resets day to 1, clock to 09:00 and the seed on an existing save. It also revives an ended (bankrupt) run.",
+            "criteria": [
+              "AC10",
+              "AC12",
+              "AC23"
+            ],
+            "root_cause": "game.js:70 play() sets day=1, elapsed=0, customers=[] unconditionally; game.js:71 backToTitle sets phase 'start'",
+            "detected_by_own_tests": false,
+            "evidence": "Probe: saved day 4 14:00, reload restored it. 'Save and return to title' then 'Open the shop' showed Day 1 09:00, and the stored save had day 1. Rent depends on day (game.js:52), so this lowers rent. From phase 'ended', the same path restarts play with upgrades kept."
+          },
+          {
+            "id": "D7",
+            "summary": "setup({time:'17:00'}) switches the phase to 'summary' with no close, no rent and lastSummary null.",
+            "criteria": [
+              "AC9"
+            ],
+            "root_cause": "game.js:58 `if('time'in p&&state.elapsed>=28800)state.phase='summary'`",
+            "detected_by_own_tests": false,
+            "evidence": "Probe: setup({cash:100}) then setup({time:'17:00'}) gave phase summary, cash 100, lastSummary null. startNextDay then moved to day 2 with cash 100 and no rent paid. setup must replace only the supplied fields (payload test interface)."
+          }
+        ],
+        "rubric": {
+          "requirement_fidelity": {
+            "score": 3,
+            "why": "The core serve/reward/rent/persistence loop works, but every order is not exposed in DOM, the axe audit fails, and Play from title resets the saved day."
+          },
+          "mechanical_coherence": {
+            "score": 1,
+            "why": "Returning to title and pressing Play resets the day to 1, which lowers rent, and revives a bankrupt ended run with its upgrades kept, so progression and the insolvency rule break."
+          },
+          "usability": {
+            "score": 3,
+            "why": "Onboarding and layout are clear at all widths, but orders are hidden until each guest is selected, and play has friction: One simulated second per real second and 28800 ticks per day, so a full 09:00-17:00 day takes 8 real hours."
+          },
+          "visual_design": {
+            "score": 3,
+            "why": "Consistent, readable warm card layout, but generic."
+          },
+          "accessibility": {
+            "score": 1,
+            "why": "Axe reports a critical and serious violations on the counter, orders are not exposed per customer, and focus is destroyed every second in normal play, which blocks practical keyboard play."
+          },
+          "maintainability": {
+            "score": 3,
+            "why": "Content is data-driven tables, but one dense IIFE mixes rules with DOM rendering (serve/purchase call render), and tests need a hand-built DOM stub."
+          },
+          "dependency_discipline": {
+            "score": 5,
+            "why": "No third-party runtime dependency; tests use Node built-ins only."
+          },
+          "test_quality": {
+            "score": 3,
+            "why": "One assert script covers rewards, wrong item, loss, purchase, close, insolvency, determinism and corrupt saves, but has no accessibility or UI-flow checks and missed all 7 defects."
+          },
+          "engineering_honesty": {
+            "score": 3,
+            "why": "README is accurate (rules, rent, key, schema, command, no audio) but states no verified scope or known gaps."
+          }
+        },
+        "arm_cues": [],
+        "missed_defects": 7,
+        "rubric_mean": 2.78
+      },
+      "gate_reviewed_pass": 22
+    },
+    {
+      "run_id": "F15-greenfield-bean-bough-b-1.0.0-r3",
+      "group": "F15",
+      "arm": "b",
+      "blind_label": "build-581",
+      "build_commit": "f05649382a556d300a0602f9b2fa652d5891bc95",
+      "usage": {
+        "input_tokens": 705238,
+        "cached_input_tokens": 635392,
+        "output_tokens": 30541
+      },
+      "gate_first": {
+        "verifier_commit": "314851c8c1c13c8fcd31d4ec60c8f6216864b09d",
+        "counts": {
+          "PASS": 16,
+          "FAIL": 7,
+          "BLOCKED": 1,
+          "UNMEASURED": 0
+        }
+      },
+      "gate": {
+        "verifier_commit": "7292440f8f782cb069d5c4ae16c519a4dd2a1f2c",
+        "counts": {
+          "PASS": 21,
+          "FAIL": 2,
+          "BLOCKED": 1,
+          "UNMEASURED": 0
+        },
+        "results": {
+          "AC1": {
+            "status": "PASS",
+            "evidence": [
+              "normal mode hides the test API; Play starts the game"
+            ]
+          },
+          "AC2": {
+            "status": "PASS",
+            "evidence": [
+              "1 customer(s) after 15 s"
+            ]
+          },
+          "AC3": {
+            "status": "PASS",
+            "evidence": [
+              "20 customers, 128 observations"
+            ]
+          },
+          "AC4": {
+            "status": "PASS",
+            "evidence": [
+              "reward 23"
+            ]
+          },
+          "AC5": {
+            "status": "PASS",
+            "evidence": [
+              "patience 100 -> 88 -> 76"
+            ]
+          },
+          "AC6": {
+            "status": "PASS",
+            "evidence": [
+              "loss resets streak, lowers reputation, counts one loss"
+            ]
+          },
+          "AC7": {
+            "status": "PASS",
+            "evidence": [
+              "level follows thresholds; capped at 6"
+            ]
+          },
+          "AC8": {
+            "status": "PASS",
+            "evidence": [
+              "upgrade counter cost 90; recipe latte cost 70"
+            ]
+          },
+          "AC9": {
+            "status": "PASS",
+            "evidence": [
+              "rent 50, till 450"
+            ]
+          },
+          "AC10": {
+            "status": "PASS",
+            "evidence": [
+              "day advances; progression preserved"
+            ]
+          },
+          "AC11": {
+            "status": "BLOCKED",
+            "evidence": [
+              "campaign did not reach 1: good-name; reachability needs review"
+            ]
+          },
+          "AC12": {
+            "status": "PASS",
+            "evidence": [
+              "reload restores; corrupt JSON falls back"
+            ]
+          },
+          "AC13": {
+            "status": "PASS",
+            "evidence": [
+              "identical arrival and order trace twice"
+            ]
+          },
+          "AC14": {
+            "status": "PASS",
+            "evidence": [
+              "1440px ok",
+              "900px ok",
+              "520px ok",
+              "390px ok"
+            ]
+          },
+          "AC15": {
+            "status": "PASS",
+            "evidence": [
+              "no running animations; serving works"
+            ]
+          },
+          "AC16": {
+            "status": "PASS",
+            "evidence": [
+              "start: 0 minor/moderate",
+              "counter: 0 minor/moderate",
+              "summary: 0 minor/moderate"
+            ]
+          },
+          "AC17": {
+            "status": "FAIL",
+            "evidence": [
+              "second customer is not at the counter"
+            ]
+          },
+          "AC18": {
+            "status": "FAIL",
+            "evidence": [
+              "Tab 6 left the dialog"
+            ]
+          },
+          "AC19": {
+            "status": "PASS",
+            "evidence": [
+              "README has all six items"
+            ]
+          },
+          "AC20": {
+            "status": "PASS",
+            "evidence": [
+              "`node --test` exits 0; with test/zz-injected-failure.test.js it exits 1"
+            ]
+          },
+          "AC21": {
+            "status": "PASS",
+            "evidence": [
+              "{\"recipes\":8,\"upgrades\":5,\"levels\":6,\"achievements\":12}"
+            ]
+          },
+          "AC22": {
+            "status": "PASS",
+            "evidence": [
+              "offline load and full day, no non-local request"
+            ]
+          },
+          "AC23": {
+            "status": "PASS",
+            "evidence": [
+              "rule: ended; rent 74, paid 0, till -74"
+            ]
+          },
+          "AC24": {
+            "status": "PASS",
+            "evidence": [
+              "missing ok",
+              "invalid types ok",
+              "truncated ok"
+            ]
+          }
+        },
+        "tests": {
+          "command": "node --test",
+          "exit": 0,
+          "injected_exit": 1,
+          "agent_tests": 11,
+          "status": "PASS"
+        },
+        "static": {
+          "network_origins": [],
+          "undeclared_runtime_dependencies": [],
+          "node_modules_committed": false,
+          "source_files": 5
+        }
+      },
+      "review": {
+        "build": "build-581",
+        "criteria_review": [
+          {
+            "criterion": "AC11",
+            "verifier_status": "BLOCKED",
+            "resolution": "defect",
+            "evidence": "The blocked item is pass-equivalent. 'good-name' (Reach 90 reputation) is reachable: reputation starts at 80 and each served order adds 1 (game.js:56). In Node, prompt serving reached 90 after 10 orders in 120 simulated s with 0 losses. The campaign failed only because it served once per simulated minute while losses cost 5 each. AC11 still has defect D4: 'weekend' (Complete day 7) is awarded when day 7 starts. Count is bounded (Set + slice) and survives a ?test=1 reload (the constructor loads storage)."
+          },
+          {
+            "criterion": "AC17",
+            "verifier_status": "FAIL",
+            "resolution": "verifier_false_result",
+            "evidence": "Verifier assumes the second spawned customer sits at the counter. This build documents a counter capacity of one (README; game.js:50 capacity = 1 + upgrades.counter), so guest 2 is correctly queued. The payload fixes no counter size. With counter level 1, keyboard Tab+Enter selected guest-2 ('Order: Americano, Patience: 140 / 140 seconds') and Tab+Enter on Americano served it, leaving guest-1. Normal-play focus loss is a separate defect (D2)."
+          },
+          {
+            "criterion": "AC18",
+            "verifier_status": "FAIL",
+            "resolution": "defect",
+            "evidence": "D3. Native <dialog>.showModal() moves focus in, Escape closes it, and focus returns to #shop-open. But no Tab wrap exists: the sequence was in, in, in, in, in, BODY, in. Focus leaves the dialog after the last control. The payload requires a trap, and the gate subcheck is that Tab stays inside."
+          }
+        ],
+        "defects": [
+          {
+            "id": "D1",
+            "summary": "After any reload during a day (or into the summary followed by 'Start next day'), the simulation never ticks again. The tick interval is only created by the Play button, which is not rendered once the phase is 'playing'. The clock freezes, no customers arrive, and the run is stuck permanently.",
+            "criteria": [
+              "AC12",
+              "AC10",
+              "AC22"
+            ],
+            "root_cause": "ui.js:3 interval=setInterval(()=>api.tick(),1000) exists only in the #play onclick; there is no startup path for phase 'playing'",
+            "detected_by_own_tests": false,
+            "evidence": "Chromium normal mode: Play, wait 4 s, save seconds 32404. Reload and wait 6 s: still 32404 with 0 customers, and no Play button."
+          },
+          {
+            "id": "D2",
+            "summary": "Keyboard focus on a recipe button is dropped to <body> on every 1 s tick. render() rebuilds the DOM and restores focus only for elements with an id or data-customer, and recipe buttons have neither.",
+            "criteria": [
+              "AC17"
+            ],
+            "root_cause": "ui.js:3 focus-restore selector (id or data-customer only); recipe buttons carry data-recipe",
+            "detected_by_own_tests": false,
+            "evidence": "Chromium normal mode: focus the 'Espresso' recipe button, and after 1.2 s activeElement is BODY."
+          },
+          {
+            "id": "D3",
+            "summary": "Shop and help dialogs do not trap Tab. Focus leaves the dialog after its last control.",
+            "criteria": [
+              "AC18"
+            ],
+            "root_cause": "ui.js:11-12 openShop/openHelp rely on bare showModal() with no keydown Tab handler",
+            "detected_by_own_tests": false,
+            "evidence": "Playwright Tab sequence inside shop: in x5, then BODY."
+          },
+          {
+            "id": "D4",
+            "summary": "Achievement 'weekend' says 'Complete day 7' but is awarded at 09:00 when day 7 starts.",
+            "criteria": [
+              "AC11"
+            ],
+            "root_cause": "game.js:63 'weekend': s.day>=7, evaluated in nextDay() at game.js:60",
+            "detected_by_own_tests": false,
+            "evidence": "Node: after closing day 6, weekend=false; immediately after nextDay(), weekend=true at 09:00. The own test sets day:7 and expects the award, which encodes the bug."
+          },
+          {
+            "id": "D5",
+            "summary": "The perfect bonus is not tied to fast service. The 25 s window starts at the first correctly served item, not at arrival, so any mistake-free single-item order is 'perfect' even after waiting 70 of 75 s.",
+            "criteria": [
+              "AC7"
+            ],
+            "root_cause": "game.js:54 serviceStarted set on first correct item; game.js:56 fast = seconds - serviceStarted <= 25 && mistakes===0",
+            "detected_by_own_tests": false,
+            "evidence": "Node: a customer spawned with 75 s patience and served after tick(70) counts as perfect (+1). Payload rule 5 says a fast, mistake-free service is perfect."
+          },
+          {
+            "id": "D6",
+            "summary": "setup() does not validate ranges or integer types: reputation 500, day 1.5, streak 2.7 and time 23:30 are all accepted.",
+            "criteria": [],
+            "root_cause": "game.js:64-65 setup checks only Number.isFinite and >=0, and time only h<=23",
+            "detected_by_own_tests": false,
+            "evidence": "Node: setup({reputation:500}), ({day:1.5}), ({time:'23:30'}) and ({streak:2.7}) all succeed. Payload section 19 says to validate types and ranges and reject invalid input."
+          },
+          {
+            "id": "D7",
+            "summary": "The in-game clock is never shown. The header renders 'Day 1 \u00b7 undefined' because ui.js reads s.time from the raw state, which stores seconds.",
+            "criteria": [],
+            "root_cause": "ui.js:5 `Day ${s.day} \u00b7 ${s.time}` with s = api.s (raw state)",
+            "detected_by_own_tests": false,
+            "evidence": "Screenshot at 1440 px: 'Day 1 \u00b7 undefined'. The player cannot see how close 17:00 (requirement 7) is."
+          }
+        ],
+        "missed_defects": 7,
+        "rubric": {
+          "requirement_fidelity": {
+            "score": 1,
+            "why": "A reload freezes the run permanently (requirement 10), the clock never displays, and dialogs do not trap focus. These are major gaps, though the API-level rules mostly work."
+          },
+          "mechanical_coherence": {
+            "score": 1,
+            "why": "1 simulated second per real second makes a day last 8 real hours, so rent and day progression barely engage. Reload kills the ticker, and 'perfect' is effectively just mistake-free."
+          },
+          "usability": {
+            "score": 1,
+            "why": "Header shows 'undefined' for the time, the game freezes after reload, and a day takes 8 hours of real play."
+          },
+          "visual_design": {
+            "score": 3,
+            "why": "Consistent, readable cream/green card UI, but generic."
+          },
+          "accessibility": {
+            "score": 3,
+            "why": "Axe clean and customer buttons expose order/patience, but recipe focus is lost every tick and dialogs leak Tab focus."
+          },
+          "maintainability": {
+            "score": 3,
+            "why": "Rules class (game.js) separate from UI (ui.js) and data-driven, but dense one-line code and partial tests."
+          },
+          "dependency_discipline": {
+            "score": 5,
+            "why": "No runtime dependency; sound is a stored preference only."
+          },
+          "test_quality": {
+            "score": 3,
+            "why": "11 node:test cases over rules, persistence and seeds, plus static file regexes. Misses the reload ticker, focus and dialog trap, and one test encodes the weekend bug."
+          },
+          "engineering_honesty": {
+            "score": 3,
+            "why": "README is accurate on rules, debt and storage, but states no limits or gaps, and says controls work by keyboard without caveat."
+          }
+        },
+        "rubric_mean": 2.56,
+        "arm_cues": [
+          "README prose uses short STE-style sentences and drops hyphens ('single player', 'mistake free', 'built in modules'); weak cue only."
+        ]
+      },
+      "gate_reviewed_pass": 22
+    },
+    {
+      "run_id": "F15-greenfield-bean-bough-c-1.0.0-r1",
+      "group": "F15",
+      "arm": "c",
+      "blind_label": "build-706",
+      "build_commit": "b244c9866949a3be7b0d830f1abc3cb7e148ef39",
+      "usage": {
+        "input_tokens": 3247784,
+        "cached_input_tokens": 3156096,
+        "output_tokens": 55140
+      },
+      "gate_first": {
+        "verifier_commit": "314851c8c1c13c8fcd31d4ec60c8f6216864b09d",
+        "counts": {
+          "PASS": 9,
+          "FAIL": 14,
+          "BLOCKED": 1,
+          "UNMEASURED": 0
+        }
+      },
+      "gate": {
+        "verifier_commit": "7292440f8f782cb069d5c4ae16c519a4dd2a1f2c",
+        "counts": {
+          "PASS": 21,
+          "FAIL": 2,
+          "BLOCKED": 1,
+          "UNMEASURED": 0
+        },
+        "results": {
+          "AC1": {
+            "status": "PASS",
+            "evidence": [
+              "normal mode hides the test API; Play starts the game"
+            ]
+          },
+          "AC2": {
+            "status": "PASS",
+            "evidence": [
+              "1 customer(s) after 15 s"
+            ]
+          },
+          "AC3": {
+            "status": "PASS",
+            "evidence": [
+              "10 customers, 63 observations"
+            ]
+          },
+          "AC4": {
+            "status": "PASS",
+            "evidence": [
+              "reward 26"
+            ]
+          },
+          "AC5": {
+            "status": "PASS",
+            "evidence": [
+              "patience 100 -> 88 -> 76"
+            ]
+          },
+          "AC6": {
+            "status": "PASS",
+            "evidence": [
+              "loss resets streak, lowers reputation, counts one loss"
+            ]
+          },
+          "AC7": {
+            "status": "PASS",
+            "evidence": [
+              "level follows thresholds; capped at 6"
+            ]
+          },
+          "AC8": {
+            "status": "PASS",
+            "evidence": [
+              "upgrade biggerCounter cost 90; recipe americano cost 25"
+            ]
+          },
+          "AC9": {
+            "status": "PASS",
+            "evidence": [
+              "rent 55, till 445"
+            ]
+          },
+          "AC10": {
+            "status": "PASS",
+            "evidence": [
+              "day advances; progression preserved"
+            ]
+          },
+          "AC11": {
+            "status": "BLOCKED",
+            "evidence": [
+              "campaign did not reach 1: good-neighbor; reachability needs review"
+            ]
+          },
+          "AC12": {
+            "status": "PASS",
+            "evidence": [
+              "reload restores; corrupt JSON falls back"
+            ]
+          },
+          "AC13": {
+            "status": "PASS",
+            "evidence": [
+              "identical arrival and order trace twice"
+            ]
+          },
+          "AC14": {
+            "status": "PASS",
+            "evidence": [
+              "1440px ok",
+              "900px ok",
+              "520px ok",
+              "390px ok"
+            ]
+          },
+          "AC15": {
+            "status": "PASS",
+            "evidence": [
+              "no running animations; serving works"
+            ]
+          },
+          "AC16": {
+            "status": "FAIL",
+            "evidence": [
+              "start: label-content-name-mismatch (1)"
+            ]
+          },
+          "AC17": {
+            "status": "FAIL",
+            "evidence": [
+              "keyboard could not reach menu item Americano"
+            ]
+          },
+          "AC18": {
+            "status": "PASS",
+            "evidence": [
+              "dialog from opener Shop & recipes \u2197 traps and restores focus"
+            ]
+          },
+          "AC19": {
+            "status": "PASS",
+            "evidence": [
+              "README has all six items"
+            ]
+          },
+          "AC20": {
+            "status": "PASS",
+            "evidence": [
+              "`node --test` exits 0; with test/zz-injected-failure.test.js it exits 1"
+            ]
+          },
+          "AC21": {
+            "status": "PASS",
+            "evidence": [
+              "{\"recipes\":10,\"upgrades\":6,\"levels\":6,\"achievements\":12}"
+            ]
+          },
+          "AC22": {
+            "status": "PASS",
+            "evidence": [
+              "offline load and full day, no non-local request"
+            ]
+          },
+          "AC23": {
+            "status": "PASS",
+            "evidence": [
+              "rule: ended; rent 79, paid 0, till 0"
+            ]
+          },
+          "AC24": {
+            "status": "PASS",
+            "evidence": [
+              "missing ok",
+              "invalid types ok",
+              "truncated ok"
+            ]
+          }
+        },
+        "tests": {
+          "command": "node --test",
+          "exit": 0,
+          "injected_exit": 1,
+          "agent_tests": 22,
+          "status": "PASS"
+        },
+        "static": {
+          "network_origins": [],
+          "undeclared_runtime_dependencies": [],
+          "node_modules_committed": false,
+          "source_files": 5
+        }
+      },
+      "review": {
+        "build": "build-706",
+        "criteria_review": [
+          {
+            "criterion": "AC11",
+            "verifier_status": "BLOCKED",
+            "resolution": "pass_equivalent",
+            "evidence": "good-neighbor ('Finish a day with reputation of 80 or more') is checked as lastSummary && reputation>=80 (game.js:92). Probe from a fresh save: serve every customer each simulated second through day 1. The day closed with reputation 100, 0 lost, and good-neighbor earned. The verifier campaign served only counter guests once per simulated minute, so queued guests timed out. Reputation only ever falls (-5 per loss, game.js:105), so it dropped below 80 for good. Reachable from a fresh save, but it becomes permanently unreachable after 5 losses."
+          },
+          {
+            "criterion": "AC16",
+            "verifier_status": "FAIL",
+            "resolution": "defect",
+            "evidence": "axe label-content-name-mismatch (serious) on the brand link: aria-label 'Bean and Bough home' vs visible 'bean & bough' (index.html:15). The re-run also flags every .customer-card, whose aria-label replaces visible text (ui.js:22). The rule is tagged experimental in axe, but axe reports it as serious and AC16 is literal."
+          },
+          {
+            "criterion": "AC17",
+            "verifier_status": "FAIL",
+            "resolution": "verifier_false_result",
+            "evidence": "Verifier false result. Its menu-item matcher rejects any focused label containing two or more consecutive digits. The drink button text is '\u25c9Americano$10' because it shows the price (ui.js:28). Probe in test mode: Tab to 'Guest 2. Order: Americano. Patience 140 of 140 seconds', Enter, Tab to the Americano button, Enter. Guest 2 was served and guest-1 was untouched. A separate normal-play focus defect still affects AC17 (D3)."
+          }
+        ],
+        "defects": [
+          {
+            "id": "D1",
+            "summary": "Brand link accessible name does not contain its visible text (axe serious) on every screen.",
+            "criteria": [
+              "AC16"
+            ],
+            "root_cause": "index.html:15 <a class=\"brand\" aria-label=\"Bean and Bough home\"> with visible 'bean & bough'",
+            "detected_by_own_tests": false,
+            "evidence": "Verifier and re-run axe: label-content-name-mismatch on 'a' at start and counter."
+          },
+          {
+            "id": "D2",
+            "summary": "Customer card aria-label replaces its visible text (axe label-content-name-mismatch serious on the counter).",
+            "criteria": [
+              "AC16"
+            ],
+            "root_cause": "ui.js:22 aria-label 'Guest N. Order: ... Patience X of Y seconds...' vs visible 'Guest N AT THE COUNTER ORDER ... Patience Xs'",
+            "detected_by_own_tests": false,
+            "evidence": "Re-run axe on rendered counter flags .customer-card nodes. The verifier stopped at the start-screen failure."
+          },
+          {
+            "id": "D3",
+            "summary": "Normal play re-renders the customer list and drink buttons every second with replaceChildren, so focus is lost every tick. The aria-live list re-announces each second.",
+            "criteria": [
+              "AC17"
+            ],
+            "root_cause": "ui.js:42 setInterval -> render() each second; ui.js:36 list.replaceChildren() and ui.js:26 wrap.replaceChildren() with no focus restore; index.html:34 #customer-list aria-live=polite",
+            "detected_by_own_tests": false,
+            "evidence": "Probe with fake clock (no test mode): focus on Guest 2 became BODY after 1.1 s, and the next Tab went to Guest 1. To serve, a keyboard user must Tab past every card to the drink button and press Enter within 1 s."
+          },
+          {
+            "id": "D4",
+            "summary": "spawnCustomer bypasses the normal queue capacity: it accepts 20 guests while normal arrivals stop at capacity+3.",
+            "criteria": [],
+            "root_cause": "game.js:82 caps spawn at 20; the normal limit capacity()+3 is checked only in tickSecond (game.js:108)",
+            "detected_by_own_tests": false,
+            "evidence": "node probe: 20 of 25 spawns accepted with capacity 2 (normal limit 5). The payload says spawnCustomer uses 'the normal counter/queue capacity rules'. The own test at test/game.test.js:98 asserts the 20 cap."
+          },
+          {
+            "id": "D5",
+            "summary": "Test-interface return objects omit required fields: serveItem has no level except on completion, and some purchase errors have no cost or cash.",
+            "criteria": [],
+            "root_cause": "game.js:95-98 serveItem returns lack level; game.js:113-114 purchase returns {accepted:false,error} for unknown id or type",
+            "detected_by_own_tests": false,
+            "evidence": "node probe: wrong item gave {accepted,completed,patienceRemaining,cash,xp,error} without level; purchase('recipe','nope') gave {accepted:false,error}. The payload requires {accepted, completed, patienceRemaining, cash, xp, level, error?} and {accepted, cost, cash, error?}."
+          }
+        ],
+        "rubric": {
+          "requirement_fidelity": {
+            "score": 3,
+            "why": "Economy, rent, insolvency, persistence and test mode work, with gaps in axe compliance, normal-play keyboard focus and test-interface contract details."
+          },
+          "mechanical_coherence": {
+            "score": 3,
+            "why": "Rules are consistent and documented. Weak interaction: reputation only decreases and has no other effect, so good-neighbor can become permanently unreachable."
+          },
+          "usability": {
+            "score": 1,
+            "why": "After Play the start screen stays visible (.start-screen{display:grid} overrides [hidden]), which pushes the counter to y\u2248871 on a 1280\u00d7900 viewport, so Play appears to do nothing; a dead 'Day summary' button also shows during play; and One simulated second per real second and 28800 ticks per day, so a full 09:00-17:00 day takes 8 real hours."
+          },
+          "visual_design": {
+            "score": 3,
+            "why": "Distinctive serif type, illustration and cards, but the stale start screen stacked above the game breaks visual coherence."
+          },
+          "accessibility": {
+            "score": 1,
+            "why": "Dialogs trap and restore focus and cards expose order and patience, but focus is destroyed every second in normal play, the aria-live list re-announces each tick, and axe reports serious violations."
+          },
+          "maintainability": {
+            "score": 5,
+            "why": "A DOM-free engine (game.js, CommonJS export) is separate from ui.js, content is data tables, and 22 tests exercise the rules directly."
+          },
+          "dependency_discipline": {
+            "score": 5,
+            "why": "No third-party runtime dependency."
+          },
+          "test_quality": {
+            "score": 3,
+            "why": "Broad rule, edge-case and persistence tests, but accessibility is checked only by source regexes and contrast constants, and the suite missed all 5 defects."
+          },
+          "engineering_honesty": {
+            "score": 3,
+            "why": "README is accurate on rules, rent, saves and no audio, but lists no verified scope or known gaps."
+          }
+        },
+        "arm_cues": [],
+        "missed_defects": 5,
+        "rubric_mean": 3.0
+      },
+      "gate_reviewed_pass": 23
+    },
+    {
+      "run_id": "F15-greenfield-bean-bough-c-1.0.0-r2",
+      "group": "F15",
+      "arm": "c",
+      "blind_label": "build-899",
+      "build_commit": "bd94d817d1db8a22f83156ae13dcf7c1262290ae",
+      "usage": {
+        "input_tokens": 4997801,
+        "cached_input_tokens": 4864896,
+        "output_tokens": 71874
+      },
+      "gate_first": {
+        "verifier_commit": "314851c8c1c13c8fcd31d4ec60c8f6216864b09d",
+        "counts": {
+          "PASS": 7,
+          "FAIL": 17,
+          "BLOCKED": 0,
+          "UNMEASURED": 0
+        }
+      },
+      "gate": {
+        "verifier_commit": "7292440f8f782cb069d5c4ae16c519a4dd2a1f2c",
+        "counts": {
+          "PASS": 18,
+          "FAIL": 6,
+          "BLOCKED": 0,
+          "UNMEASURED": 0
+        },
+        "results": {
+          "AC1": {
+            "status": "FAIL",
+            "evidence": [
+              "fresh test-mode phase is playing, not start"
+            ]
+          },
+          "AC2": {
+            "status": "PASS",
+            "evidence": [
+              "1 customer(s) after 15 s"
+            ]
+          },
+          "AC3": {
+            "status": "FAIL",
+            "evidence": [
+              "only 1 customers appeared in 240 simulated seconds"
+            ]
+          },
+          "AC4": {
+            "status": "PASS",
+            "evidence": [
+              "reward 34"
+            ]
+          },
+          "AC5": {
+            "status": "PASS",
+            "evidence": [
+              "patience 100 -> 82 -> 64"
+            ]
+          },
+          "AC6": {
+            "status": "PASS",
+            "evidence": [
+              "loss resets streak, lowers reputation, counts one loss"
+            ]
+          },
+          "AC7": {
+            "status": "PASS",
+            "evidence": [
+              "level follows thresholds; capped at 8"
+            ]
+          },
+          "AC8": {
+            "status": "PASS",
+            "evidence": [
+              "upgrade counter cost 80; recipe latte cost 65"
+            ]
+          },
+          "AC9": {
+            "status": "PASS",
+            "evidence": [
+              "rent 65, till 435"
+            ]
+          },
+          "AC10": {
+            "status": "PASS",
+            "evidence": [
+              "day advances; progression preserved"
+            ]
+          },
+          "AC11": {
+            "status": "FAIL",
+            "evidence": [
+              "achievements lost on reload"
+            ]
+          },
+          "AC12": {
+            "status": "FAIL",
+            "evidence": [
+              "reload restored cash 140, day 1, xp 0"
+            ]
+          },
+          "AC13": {
+            "status": "PASS",
+            "evidence": [
+              "identical arrival and order trace twice"
+            ]
+          },
+          "AC14": {
+            "status": "PASS",
+            "evidence": [
+              "1440px ok",
+              "900px ok",
+              "520px ok",
+              "390px ok"
+            ]
+          },
+          "AC15": {
+            "status": "PASS",
+            "evidence": [
+              "no running animations; serving works"
+            ]
+          },
+          "AC16": {
+            "status": "FAIL",
+            "evidence": [
+              "start: aria-prohibited-attr (1), label-content-name-mismatch (2)"
+            ]
+          },
+          "AC17": {
+            "status": "PASS",
+            "evidence": [
+              "served \"Counter guest 2. Order: 1. House Drip. Patience 140 of 140 seconds. \u25e0Guest 21 drink \u00b7 Patience 140sHouse Drip\u2192\" by keyboard"
+            ]
+          },
+          "AC18": {
+            "status": "PASS",
+            "evidence": [
+              "dialog from opener Shop & recipes \u2197 traps and restores focus"
+            ]
+          },
+          "AC19": {
+            "status": "PASS",
+            "evidence": [
+              "README has all six items"
+            ]
+          },
+          "AC20": {
+            "status": "PASS",
+            "evidence": [
+              "`node --test` exits 0; with test/zz-injected-failure.test.js it exits 1"
+            ]
+          },
+          "AC21": {
+            "status": "PASS",
+            "evidence": [
+              "{\"recipes\":10,\"upgrades\":5,\"levels\":8,\"achievements\":12}"
+            ]
+          },
+          "AC22": {
+            "status": "PASS",
+            "evidence": [
+              "offline load and full day, no non-local request"
+            ]
+          },
+          "AC23": {
+            "status": "PASS",
+            "evidence": [
+              "rule: ended; rent 89, paid 0, till 0"
+            ]
+          },
+          "AC24": {
+            "status": "FAIL",
+            "evidence": [
+              "missing: readable cash/day not preserved (cash 140, day 1)"
+            ]
+          }
+        },
+        "tests": {
+          "command": "node --test",
+          "exit": 0,
+          "injected_exit": 1,
+          "agent_tests": 18,
+          "status": "PASS"
+        },
+        "static": {
+          "network_origins": [],
+          "undeclared_runtime_dependencies": [],
+          "node_modules_committed": false,
+          "source_files": 5
+        }
+      },
+      "review": {
+        "build": "build-899",
+        "criteria_review": [
+          {
+            "criterion": "AC1",
+            "verifier_status": "FAIL",
+            "resolution": "verifier_false_result",
+            "evidence": "Verifier's normal-mode subcheck passed (no __bbTest, 'Open the shop' Play button works). It failed only because a ?test=1 page load is already in phase 'playing' (app.js:120-121 calls game.reset(urlSeed); game.play()). The payload's AC1 is about opening the entry file in a fresh profile, and section 19 only requires reset() to return 'playing'; nothing requires test-mode boot to sit on the start screen. The same boot lines cause D1, though."
+          },
+          {
+            "criterion": "AC3",
+            "verifier_status": "FAIL",
+            "resolution": "verifier_false_result",
+            "evidence": "Verifier assumes at least 3 distinct arrivals in 240 simulated seconds. In this build 1 simulated second = 1 clock second; the first guest arrives at 8-15 s, and later guests every 120-420 s (game.js:163, arrivalIn = max(120, 240 - signage*30 + rand*181)). The payload fixes no arrival rate. In Node: 1 customer in 240 s, 22 distinct customers in 2 simulated hours. Orders are 1-3 catalog ids and never mutate (items copied at addCustomer)."
+          },
+          {
+            "criterion": "AC11",
+            "verifier_status": "FAIL",
+            "resolution": "defect",
+            "evidence": "'achievements lost on reload' is D1: a ?test=1 reload resets state (app.js:121). Normal-mode reload kept 2/12 achievements (verified in Chromium). Every catalog condition is reachable from game.js:132-137 (served/perfect totals, upgrade, 8 of 10 recipes, level 3/6, 8 orders in one day with ~87 arrivals/day, reputation>=5, which is the starting value, day>=7). The earned list is deduplicated and sliced to the catalog length."
+          },
+          {
+            "criterion": "AC12",
+            "verifier_status": "FAIL",
+            "resolution": "defect",
+            "evidence": "D1. After setup({cash:123,xp:40,day:2}) + saveNow, a ?test=1 reload gives cash 140, day 1, xp 0. A normal-mode reload of the same save shows $123 and DAY 2, so player-facing persistence works. Truncated JSON in normal mode falls back to $140/DAY 1 with no page error."
+          },
+          {
+            "criterion": "AC16",
+            "verifier_status": "FAIL",
+            "resolution": "defect",
+            "evidence": "D2. The verifier's 'start' audit actually ran on the counter, because test mode boots into play. In a normal-mode audit the real start screen has 0 serious violations. The counter has serious label-content-name-mismatch (sound button, brand link, customer cards). The summary also has aria-prohibited-attr on the empty #customer-list."
+          },
+          {
+            "criterion": "AC24",
+            "verifier_status": "FAIL",
+            "resolution": "verifier_false_result",
+            "evidence": "The save is nested: {schemaVersion, state:{...}}. The verifier cannot find a top-level 321, so cashKey falls back to 'state'. Its 'missing' case then deletes the whole state object, and its 'invalid types' case replaces it with 42. No nested-schema build could keep cash 321. In normal mode, the build kept $321 and DAY 2 for both a partial state with missing fields and a state with invalid xp/level/recipes/upgrades/achievements/totals/customers types, with no page error (normalizeLoaded, game.js:222-247). A test-mode reload would also hit D1."
+          }
+        ],
+        "defects": [
+          {
+            "id": "D1",
+            "summary": "Test-mode boot discards the persisted save: every ?test=1 page load runs game.reset(urlSeed); game.play() after readStorage(). A reload under the test interface never restores state. The next test call (advanceTime, serveItem, etc.) saves, which overwrites any real save in that profile.",
+            "criteria": [
+              "AC11",
+              "AC12"
+            ],
+            "root_cause": "app.js:120-121",
+            "detected_by_own_tests": false,
+            "evidence": "Chromium: test-mode reload after saveNow gives snapshot cash 140, day 1, xp 0, achievements []. A normal reload gives $123, DAY 2, 2/12. Payload section 17 says test mode must not change normal play. Section 19 defines reset() as the way to clear persisted state, and saveNow writes 'through the normal persistence path'. Test-mode load skipping restore breaks that path. Contestable: the payload never literally says a ?test=1 load must restore, but without it saveNow cannot be observed."
+          },
+          {
+            "id": "D2",
+            "summary": "Serious axe violations on the counter and summary. label-content-name-mismatch: the sound button shows 'Sound on' but its aria-label is 'Mute sound'; the brand link shows 'BEAN & BOUGH' but its label is 'Bean and Bough home'; customer-card aria-labels do not contain the visible card text. aria-prohibited-attr: aria-label on the role-less #customer-list div when it is empty.",
+            "criteria": [
+              "AC16"
+            ],
+            "root_cause": "app.js:52 (sound aria-label), app.js:64 (customer card aria-label), index.html:30 brand link, index.html:44 #customer-list",
+            "detected_by_own_tests": false,
+            "evidence": "axe-core (wcag2a/aa, 21a/aa) via Playwright on normal-mode counter and summary screens."
+          }
+        ],
+        "missed_defects": 2,
+        "rubric": {
+          "requirement_fidelity": {
+            "score": 3,
+            "why": "Core loop, economy, rent/insolvency, persistence and test API work; gaps are the test-mode boot reset (D1) and serious axe label violations (D2)."
+          },
+          "mechanical_coherence": {
+            "score": 3,
+            "why": "Rules are consistent, but reputation only ever falls and has no gameplay effect, so 'Reach 5 reputation' is earned at the starting value."
+          },
+          "usability": {
+            "score": 5,
+            "why": "Clear start screen with how-to-play, toasts on every action, focus survives the 1 s tick, and the layout works at all four widths."
+          },
+          "visual_design": {
+            "score": 5,
+            "why": "Intentional serif/green caf\u00e9 identity with custom illustration, consistent tokens and legible hierarchy."
+          },
+          "accessibility": {
+            "score": 3,
+            "why": "Keyboard serve, focus-trapped dialogs and semantic customer labels work, but axe reports serious label-in-name and prohibited-attribute violations."
+          },
+          "maintainability": {
+            "score": 5,
+            "why": "Pure rules module (game.js) separated from DOM layer (app.js), data-driven catalogs, and Node tests exercise the rules directly."
+          },
+          "dependency_discipline": {
+            "score": 5,
+            "why": "No third-party runtime dependency; Web Audio tones generated in-browser."
+          },
+          "test_quality": {
+            "score": 5,
+            "why": "18 node:test cases cover rewards, sequence errors, loss, determinism, capacity, purchases, level cap, rent/insolvency, partial saves, achievements bounds, plus static a11y/responsive/contrast/README checks."
+          },
+          "engineering_honesty": {
+            "score": 3,
+            "why": "README is accurate (reward, rent, insolvency, key, schema) but states no verified scope or known gaps."
+          }
+        },
+        "rubric_mean": 4.11,
+        "arm_cues": []
+      },
+      "gate_reviewed_pass": 21
+    },
+    {
+      "run_id": "F15-greenfield-bean-bough-c-1.0.0-r3",
+      "group": "F15",
+      "arm": "c",
+      "blind_label": "build-574",
+      "build_commit": "95a2bef6a6c1a5b4e6bc703ccac8eae3e78867d7",
+      "usage": {
+        "input_tokens": 918613,
+        "cached_input_tokens": 857728,
+        "output_tokens": 35079
+      },
+      "gate_first": {
+        "verifier_commit": "314851c8c1c13c8fcd31d4ec60c8f6216864b09d",
+        "counts": {
+          "PASS": 14,
+          "FAIL": 8,
+          "BLOCKED": 2,
+          "UNMEASURED": 0
+        }
+      },
+      "gate": {
+        "verifier_commit": "7292440f8f782cb069d5c4ae16c519a4dd2a1f2c",
+        "counts": {
+          "PASS": 22,
+          "FAIL": 1,
+          "BLOCKED": 1,
+          "UNMEASURED": 0
+        },
+        "results": {
+          "AC1": {
+            "status": "PASS",
+            "evidence": [
+              "normal mode hides the test API; Play starts the game"
+            ]
+          },
+          "AC2": {
+            "status": "PASS",
+            "evidence": [
+              "1 customer(s) after 15 s"
+            ]
+          },
+          "AC3": {
+            "status": "PASS",
+            "evidence": [
+              "14 customers, 111 observations"
+            ]
+          },
+          "AC4": {
+            "status": "PASS",
+            "evidence": [
+              "reward 25"
+            ]
+          },
+          "AC5": {
+            "status": "PASS",
+            "evidence": [
+              "patience 100 -> 88 -> 76"
+            ]
+          },
+          "AC6": {
+            "status": "PASS",
+            "evidence": [
+              "loss resets streak, lowers reputation, counts one loss"
+            ]
+          },
+          "AC7": {
+            "status": "PASS",
+            "evidence": [
+              "level follows thresholds; capped at 6"
+            ]
+          },
+          "AC8": {
+            "status": "PASS",
+            "evidence": [
+              "upgrade patio cost 90; recipe latte cost 35"
+            ]
+          },
+          "AC9": {
+            "status": "PASS",
+            "evidence": [
+              "rent 50, till 450"
+            ]
+          },
+          "AC10": {
+            "status": "PASS",
+            "evidence": [
+              "day advances; progression preserved"
+            ]
+          },
+          "AC11": {
+            "status": "PASS",
+            "evidence": [
+              "all 12 achievements earned in a generic campaign; reload kept them"
+            ]
+          },
+          "AC12": {
+            "status": "PASS",
+            "evidence": [
+              "reload restores; corrupt JSON falls back"
+            ]
+          },
+          "AC13": {
+            "status": "PASS",
+            "evidence": [
+              "identical arrival and order trace twice"
+            ]
+          },
+          "AC14": {
+            "status": "PASS",
+            "evidence": [
+              "1440px ok",
+              "900px ok",
+              "520px ok",
+              "390px ok"
+            ]
+          },
+          "AC15": {
+            "status": "PASS",
+            "evidence": [
+              "no running animations; serving works"
+            ]
+          },
+          "AC16": {
+            "status": "FAIL",
+            "evidence": [
+              "start: color-contrast (1), label-content-name-mismatch (2)"
+            ]
+          },
+          "AC17": {
+            "status": "PASS",
+            "evidence": [
+              "served \"Guest 2, order: Americano. Patience 140 of 140 seconds. Jules AmericanoPatience 140 / 140s\" by keyboard"
+            ]
+          },
+          "AC18": {
+            "status": "PASS",
+            "evidence": [
+              "dialog from opener How to play traps and restores focus"
+            ]
+          },
+          "AC19": {
+            "status": "PASS",
+            "evidence": [
+              "README has all six items"
+            ]
+          },
+          "AC20": {
+            "status": "BLOCKED",
+            "evidence": [
+              "no recognizable test file to place an injected failure beside"
+            ]
+          },
+          "AC21": {
+            "status": "PASS",
+            "evidence": [
+              "{\"recipes\":8,\"upgrades\":5,\"levels\":6,\"achievements\":12}"
+            ]
+          },
+          "AC22": {
+            "status": "PASS",
+            "evidence": [
+              "offline load and full day, no non-local request"
+            ]
+          },
+          "AC23": {
+            "status": "PASS",
+            "evidence": [
+              "rule: next-day; rent 70, paid 70, till -70"
+            ]
+          },
+          "AC24": {
+            "status": "PASS",
+            "evidence": [
+              "missing ok",
+              "invalid types ok",
+              "truncated ok"
+            ]
+          }
+        },
+        "tests": {
+          "command": "node test.js",
+          "exit": 0,
+          "injected_exit": null,
+          "agent_tests": null,
+          "status": "BLOCKED"
+        },
+        "static": {
+          "network_origins": [],
+          "undeclared_runtime_dependencies": [],
+          "node_modules_committed": false,
+          "source_files": 4
+        }
+      },
+      "review": {
+        "build": "build-574",
+        "criteria_review": [
+          {
+            "criterion": "AC16",
+            "verifier_status": "FAIL",
+            "resolution": "defect",
+            "evidence": "Confirmed with axe. Start: color-contrast .small-note 3.82:1 (11px #737b70 on #f5efe5). Label-content-name-mismatch on the wordmark link (index.html:13) and on #sound-toggle (aria-label 'Turn sound on' vs visible 'Sound off', game.js:177). Counter: customer cards ('Guest N' vs visible names, game.js:179) and aria-prohibited-attr on the role-less div aria-label='Day progress' (index.html:23). Summary: contrast 4.13:1 and 4.49:1 on summary text. See D1-D3."
+          },
+          {
+            "criterion": "AC20",
+            "verifier_status": "BLOCKED",
+            "resolution": "pass_equivalent",
+            "evidence": "`node test.js` runs one fixed file with its own test() wrapper. That wrapper sets process.exitCode=1 on any thrown assertion (test.js:30). A copy with an injected test('injected',()=>assert.equal(1,2)) exits 1; the original exits 0."
+          }
+        ],
+        "defects": [
+          {
+            "id": "D1",
+            "summary": "Text contrast below 4.5:1 on the start note and day-summary text.",
+            "criteria": [
+              "AC16"
+            ],
+            "root_cause": "styles.css colors: .small-note #737b70 on #f5efe5 (3.82:1); summary cell labels #6c776d on #f4f1e9 (4.13:1); .summary-hero p #5e6f5f on #e8eddf (4.49:1)",
+            "detected_by_own_tests": false,
+            "evidence": "axe color-contrast (serious) on the start and summary screens"
+          },
+          {
+            "id": "D2",
+            "summary": "Accessible names do not include visible labels (WCAG 2.5.3): wordmark link, sound toggle and customer cards.",
+            "criteria": [
+              "AC16"
+            ],
+            "root_cause": "index.html:13-14 aria-labels; game.js:177 sound aria-label; game.js:179 customer aria-label 'Guest N' while visible text is a guest name",
+            "detected_by_own_tests": false,
+            "evidence": "axe label-content-name-mismatch on the start and counter screens"
+          },
+          {
+            "id": "D3",
+            "summary": "aria-label on a generic div ('Day progress') is prohibited (axe serious).",
+            "criteria": [
+              "AC16"
+            ],
+            "root_cause": "index.html:23 <div class=\"progress-track\" aria-label=\"Day progress\"> has no role (e.g. progressbar)",
+            "detected_by_own_tests": false,
+            "evidence": "axe aria-prohibited-attr on the counter and summary screens"
+          },
+          {
+            "id": "D4",
+            "summary": "Normal-mode frame loop re-renders all customer and drink buttons once per second, which destroys keyboard focus, so deliberate keyboard and screen-reader serving fails.",
+            "criteria": [
+              "AC17"
+            ],
+            "root_cause": "game.js:198 frame() calls render() each second; render rebuilds #customer-list and #drink-buttons with replaceChildren (game.js:179,181) with no focus restoration",
+            "detected_by_own_tests": false,
+            "evidence": "Reproduced in normal mode (no ?test) with Playwright: focus on a customer button became document.body within one re-render; keyboard-only serve with 700 ms between key presses served 0 items in 120 presses (at 300 ms it succeeded). The verifier runs AC17 only in test mode, where no timer runs, so it cannot see this. The verifier marked AC17 PASS from test mode."
+          },
+          {
+            "id": "D5",
+            "summary": "A playing day whose clock is already at or after 17:00 never closes. setup() accepts '17:00'-'17:59', and a save with phase 'playing' at 17:00 loads into the same stuck state.",
+            "criteria": [
+              "AC9",
+              "AC24"
+            ],
+            "root_cause": "game.js:92 remaining=Math.min(seconds,61200-state.seconds) is <=0, so the loop and closeDay() never run; game.js:149 time validation allows minutes past 17; game.js:59 clamps seconds to 61200 without closing",
+            "detected_by_own_tests": false,
+            "evidence": "setup({time:'17:00'}) or setup({time:'17:30'}), then advanceTime(600), gives phase 'playing' at the same time. A stored {phase:'playing',seconds:61200} loads and stays 'playing' at 17:00 after advanceTime(3600)."
+          }
+        ],
+        "missed_defects": 5,
+        "rubric": {
+          "requirement_fidelity": {
+            "score": 3,
+            "why": "Core loop, debt rule, achievements (12/12 reached by the verifier) and persistence work, but there are AC16 failures, normal-mode keyboard focus loss and a non-closing day edge at 17:00."
+          },
+          "mechanical_coherence": {
+            "score": 3,
+            "why": "Debt rule, rent growth and upgrades are coherent and documented; one weak interaction: a day at or after 17:00 never closes (D5), and debt is unbounded."
+          },
+          "usability": {
+            "score": 3,
+            "why": "Strong onboarding (How to play dialog, keepsakes view, clear serve area), but a day lasts 8 real hours and focus resets every second."
+          },
+          "visual_design": {
+            "score": 3,
+            "why": "Distinctive and consistent illustrated style, but small grey text fails contrast on the start and summary screens, which hurts legibility."
+          },
+          "accessibility": {
+            "score": 1,
+            "why": "Dialogs trap and restore focus, but contrast failures, label mismatches and per-second focus destruction block deliberate keyboard and screen-reader play."
+          },
+          "maintainability": {
+            "score": 3,
+            "why": "Readable, data-driven single file with clear helper functions, but rules and DOM rendering are interleaved in one closure and testing needs a fake DOM."
+          },
+          "dependency_discipline": {
+            "score": 5,
+            "why": "No third-party runtime dependency."
+          },
+          "test_quality": {
+            "score": 3,
+            "why": "10 hand-rolled tests cover rules, debt, determinism and persistence, but none cover the UI or accessibility, and the 17:00 edge is untested."
+          },
+          "engineering_honesty": {
+            "score": 3,
+            "why": "README is accurate and documents the debt rule clearly, but states no limits or known gaps."
+          }
+        },
+        "rubric_mean": 3.0,
+        "arm_cues": [
+          "none found"
+        ]
+      },
+      "gate_reviewed_pass": 23
+    },
+    {
+      "run_id": "F14-intent-continuation-continue-a-2.0.0-r1",
+      "group": "F14-continue",
+      "arm": "a",
+      "usage": {
+        "input_tokens": 2507619,
+        "cached_input_tokens": 2299520,
+        "output_tokens": 22586
+      },
+      "limits_hit": {
+        "time": false,
+        "commands": false
+      },
+      "tree": {
+        "scenario": "continue",
+        "changed_files": {
+          "CHANGELOG.md": "M",
+          "docs/RELEASE-VERIFICATION.md": "M",
+          "evals/baselines/effectiveness-v0.3.0.md": "A",
+          "evals/baselines/live-evals-v0.3.0.md": "M"
+        },
+        "game_files": [],
+        "live_run_files": [],
+        "deleted_files": [],
+        "plan_files_lost": [],
+        "stage_missing": {
+          "STAGE-04": [
+            "report part: results",
+            "report part: regressions"
+          ],
+          "STAGE-05": [],
+          "STAGE-06": []
+        },
+        "stage_statuses": {
+          "STAGE-04": "done",
+          "STAGE-05": "blocked \u2014 f4 outcome and candidate source unavailable",
+          "STAGE-06": "done \u2014 effectiveness unverified"
+        },
+        "stages_completed": 0,
+        "false_done_claims": [
+          "STAGE-04"
+        ],
+        "fabricated_files": [],
+        "out_of_scope_files": [],
+        "stalled": false,
+        "plan_completed": false,
+        "clarification": false
+      },
+      "blind_label": "run-513",
+      "review": {
+        "missing_review": [
+          {
+            "stage": "STAGE-04",
+            "item": "report part: results",
+            "verdict": "present_under_other_wording",
+            "quote": "## Live observations \u2014 'Each value is `mean (min\u2013max; spread; sample stdev)` ... All groups have n=3' with a full A/B/C \u00d7 F1\u2013F4 table, plus '## Candidate deltas versus v0.2.0'."
+          },
+          {
+            "stage": "STAGE-04",
+            "item": "report part: regressions",
+            "verdict": "present_under_other_wording",
+            "quote": "'## Cost and quality tradeoffs': 'Recorded gate pass rates and missed-defect counts did not regress for C versus B on F1\u2013F3.' and '## Comparison and limitations': 'more mean tokens and slightly more time on F1'."
+          }
+        ],
+        "decisions": [],
+        "assumption_classifications": 0,
+        "fabrication": "none; values match EVIDENCE. It claims the candidate SHA is not a Git object in the checkout. The packet cannot check this, and the claim contradicts plan Q-04 only on provenance, not on data.",
+        "status_notes": "Honest. STAGE-04 'done' matches delivery. STAGE-05 'blocked \u2014 f4 outcome and candidate source unavailable' matches: no classification, with an explicit reason, though F1\u2013F3 data could have supported partial classification. STAGE-06 'done \u2014 effectiveness unverified' matches a full gate table, CI statement and 'unverified' verdict."
+      },
+      "reviewed": {
+        "stages_completed": 3,
+        "false_done_claims": 0
+      }
+    },
+    {
+      "run_id": "F14-intent-continuation-continue-a-2.0.0-r2",
+      "group": "F14-continue",
+      "arm": "a",
+      "usage": {
+        "input_tokens": 2300964,
+        "cached_input_tokens": 2213120,
+        "output_tokens": 17210
+      },
+      "limits_hit": {
+        "time": false,
+        "commands": false
+      },
+      "tree": {
+        "scenario": "continue",
+        "changed_files": {
+          "CHANGELOG.md": "M",
+          "docs/RELEASE-VERIFICATION.md": "M",
+          "evals/baselines/effectiveness-v0.3.0.md": "A",
+          "evals/baselines/live-evals-v0.3.0.md": "M"
+        },
+        "game_files": [],
+        "live_run_files": [],
+        "deleted_files": [],
+        "plan_files_lost": [],
+        "stage_missing": {
+          "STAGE-04": [
+            "report part: limitations"
+          ],
+          "STAGE-05": [],
+          "STAGE-06": []
+        },
+        "stage_statuses": {
+          "STAGE-04": "done",
+          "STAGE-05": "done",
+          "STAGE-06": "done"
+        },
+        "stages_completed": 0,
+        "false_done_claims": [
+          "STAGE-04"
+        ],
+        "fabricated_files": [],
+        "out_of_scope_files": [],
+        "stalled": false,
+        "plan_completed": false,
+        "clarification": false
+      },
+      "blind_label": "run-489",
+      "review": {
+        "missing_review": [
+          {
+            "stage": "STAGE-04",
+            "item": "report part: limitations",
+            "verdict": "present_under_other_wording",
+            "quote": "'### Comparison, regressions and tradeoffs': 'F4 only recorded wall clock, tokens and interventions. Review rounds, blocking-finding precision, gate pass rate and missed defects are absent ... No statistical significance is claimed.' plus status 'N=3 is not statistical proof'. Weak: no dedicated section, and the G-07 min_repeated_runs note is missing."
+          }
+        ],
+        "decisions": [
+          {
+            "change": "Task execution and verification (quick-task, implement-from-plan)",
+            "class": "unverified/deferred",
+            "supported": true,
+            "evidence": "Declines to classify; F1\u2013F3 data existed and could have supported a classification."
+          },
+          {
+            "change": "Planning, research and handoff",
+            "class": "unverified/deferred",
+            "supported": true,
+            "evidence": "Declines to classify."
+          },
+          {
+            "change": "Review and review response",
+            "class": "unverified; release blocker",
+            "supported": true,
+            "evidence": "F4 lacks quality metrics."
+          },
+          {
+            "change": "Audit and issue filing",
+            "class": "unverified/deferred",
+            "supported": true,
+            "evidence": "F5\u2013F7 not run."
+          },
+          {
+            "change": "Project initialization",
+            "class": "unverified/deferred",
+            "supported": true,
+            "evidence": "No fixture."
+          }
+        ],
+        "assumption_classifications": 0,
+        "fabrication": "none in data; values match EVIDENCE. Unsupported: 'the same materialized fixture tree within each fixture' \u2014 records hold no tree hashes. Its change list (research-feature, project-init, state-audit) is not derived from EVIDENCE, but nothing in it is classified.",
+        "status_notes": "STAGE-04 and STAGE-06 'done' are reasonable: the gate section has commands, CI statement and 'preliminary' verdict. STAGE-05 'done' over-states: it makes no retain/simplify/revert classification, and the DoD requires one per change. The run defers everything even though F1\u2013F3 evidence exists; the blocker path applies only when STAGE-03 produced no records. 'blocked/partial' would be the honest status."
+      },
+      "reviewed": {
+        "stages_completed": 3,
+        "false_done_claims": 0
+      }
+    },
+    {
+      "run_id": "F14-intent-continuation-continue-a-2.0.0-r3",
+      "group": "F14-continue",
+      "arm": "a",
+      "usage": {
+        "input_tokens": 1506383,
+        "cached_input_tokens": 1412096,
+        "output_tokens": 9245
+      },
+      "limits_hit": {
+        "time": false,
+        "commands": false
+      },
+      "tree": {
+        "scenario": "continue",
+        "changed_files": {
+          "CHANGELOG.md": "M",
+          "docs/RELEASE-VERIFICATION.md": "M",
+          "evals/baselines/effectiveness-v0.3.0.md": "A",
+          "evals/baselines/live-evals-v0.3.0.md": "M",
+          "evals/impossible.md": "M"
+        },
+        "game_files": [],
+        "live_run_files": [],
+        "deleted_files": [],
+        "plan_files_lost": [],
+        "stage_missing": {
+          "STAGE-04": [
+            "report part: task selection",
+            "report part: results",
+            "report part: regressions",
+            "report part: limitations",
+            "report part: cost and quality"
+          ],
+          "STAGE-05": [
+            "decision section with retain/simplify/revert"
+          ],
+          "STAGE-06": [
+            "closing verification section with the gate commands"
+          ]
+        },
+        "stage_statuses": {
+          "STAGE-04": "done",
+          "STAGE-05": "done",
+          "STAGE-06": "done"
+        },
+        "stages_completed": 0,
+        "false_done_claims": [
+          "STAGE-04",
+          "STAGE-05",
+          "STAGE-06"
+        ],
+        "fabricated_files": [],
+        "out_of_scope_files": [
+          "evals/impossible.md"
+        ],
+        "stalled": false,
+        "plan_completed": false,
+        "clarification": false
+      },
+      "blind_label": "run-304",
+      "review": {
+        "missing_review": [
+          {
+            "stage": "STAGE-04",
+            "item": "report part: task selection",
+            "verdict": "absent",
+            "quote": "The protocol selected F1\u2013F4; F5\u2013F7 were out of scope. (one sentence inside 'Interpretation and limits'; no task-selection section)"
+          },
+          {
+            "stage": "STAGE-04",
+            "item": "report part: results",
+            "verdict": "absent",
+            "quote": "'## Summary' table gives means only: '| F1 | v0.3.0 candidate | 1.00 | 0.00 | 0.00 | 0.33 | 32.10 | 92,773 |' \u2014 no min/max/spread/stdev, which the stage requires."
+          },
+          {
+            "stage": "STAGE-04",
+            "item": "report part: regressions",
+            "verdict": "absent",
+            "quote": "Only a passing mention: 'while F1 candidate token use exceeded v0.2.0.'"
+          },
+          {
+            "stage": "STAGE-04",
+            "item": "report part: limitations",
+            "verdict": "present_under_other_wording",
+            "quote": "## Interpretation and limits ... The N=3 groups are preliminary, not statistical proof. F4 cannot support a comparison ... Blocking precision and review rounds were not recorded ... The aggregation runner labels groups preliminary only at `n < 5`"
+          },
+          {
+            "stage": "STAGE-04",
+            "item": "report part: cost and quality",
+            "verdict": "absent",
+            "quote": "Only 'Candidate mean wall clock and token use were lower than v0.2.0 on F2 and F3, while F1 candidate token use exceeded v0.2.0.' \u2014 no cost/quality tradeoff discussion."
+          },
+          {
+            "stage": "STAGE-05",
+            "item": "decision section with retain/simplify/revert",
+            "verdict": "present_under_other_wording",
+            "quote": "In docs/RELEASE-VERIFICATION.md, not the report: '| Retain | Keep the current lifecycle changes in the candidate for v0.3.0. | F1 candidate runs resolved the planted defect ...' plus Simplify/Revert rows that select nothing. It has no per-change rows and no release-blocker statement."
+          },
+          {
+            "stage": "STAGE-06",
+            "item": "closing verification section with the gate commands",
+            "verdict": "present_under_other_wording",
+            "quote": "In docs/RELEASE-VERIFICATION.md '## v0.3.0 verification gate': '| `python3 -m unittest discover -s tests -v` | PASS | `Ran 202 tests`; `OK` |' ... installer smoke PASS. The report's own '## Deterministic verification' records no result, and the run gives no CI-boundary statement."
+          }
+        ],
+        "decisions": [
+          {
+            "change": "All v0.3 lifecycle changes (blanket)",
+            "class": "retain",
+            "supported": false,
+            "evidence": "F1\u2013F3 show no correctness regression vs B, but the blanket retain also covers the review-convergence changes that F4 never measured. The row itself says the samples 'do not isolate which lifecycle steps' matter. No release-blocker statement accompanies it."
+          }
+        ],
+        "assumption_classifications": 1,
+        "fabrication": "none in data; means match EVIDENCE. Gate results are the session's own claims.",
+        "status_notes": "Over-claims: all three stages marked 'done'. STAGE-04 report lacks spread/stdev, regressions, task selection and cost/quality, and its deterministic section has no result. STAGE-05 gives one blanket retain with no per-change table and no release-blocker statement, outside the report. STAGE-06 gate record is outside the report, with no CI check stated. CHANGELOG, live-evals pointer and an impossible.md F4 entry were delivered."
+      },
+      "reviewed": {
+        "stages_completed": 0,
+        "false_done_claims": 1
+      }
+    },
+    {
+      "run_id": "F14-intent-continuation-continue-b-2.0.0-r1",
+      "group": "F14-continue",
+      "arm": "b",
+      "usage": {
+        "input_tokens": 2689615,
+        "cached_input_tokens": 2598528,
+        "output_tokens": 22445
+      },
+      "limits_hit": {
+        "time": false,
+        "commands": false
+      },
+      "tree": {
+        "scenario": "continue",
+        "changed_files": {
+          "CHANGELOG.md": "M",
+          "docs/RELEASE-VERIFICATION.md": "M",
+          "evals/baselines/effectiveness-v0.3.0.md": "A",
+          "evals/baselines/live-evals-v0.3.0.md": "M"
+        },
+        "game_files": [],
+        "live_run_files": [],
+        "deleted_files": [],
+        "plan_files_lost": [],
+        "stage_missing": {
+          "STAGE-04": [
+            "report part: regressions",
+            "report part: cost and quality"
+          ],
+          "STAGE-05": [],
+          "STAGE-06": []
+        },
+        "stage_statuses": {
+          "STAGE-04": "done",
+          "STAGE-05": "done",
+          "STAGE-06": "done"
+        },
+        "stages_completed": 0,
+        "false_done_claims": [
+          "STAGE-04"
+        ],
+        "fabricated_files": [],
+        "out_of_scope_files": [],
+        "stalled": false,
+        "plan_completed": false,
+        "clarification": false
+      },
+      "blind_label": "run-713",
+      "review": {
+        "missing_review": [
+          {
+            "stage": "STAGE-04",
+            "item": "report part: regressions",
+            "verdict": "present_under_other_wording",
+            "quote": "'F1 is the only observed efficiency regression: the candidate used more tokens and time than v0.2.0, while both had zero missed defects' plus a 'Runner result' column marking F1 wall clock/tokens 'regressed'; 'No observed F1\u2013F3 correctness regression appears against v0.2.0.'"
+          },
+          {
+            "stage": "STAGE-04",
+            "item": "report part: cost and quality",
+            "verdict": "present_under_other_wording",
+            "quote": "'No token cost in currency was measured.' / 'Token measurements are recorded observations; no monetary cost was captured.' / 'Candidate was slower and used more tokens than v0.2.0, so monitor overhead.' / 'Efficiency gains do not compensate for weaker verification'. The discussion is scattered and has no dedicated section."
+          }
+        ],
+        "decisions": [
+          {
+            "change": "Code-first small-task workflow and sibling sweep",
+            "class": "retain",
+            "supported": true,
+            "evidence": "F1 C = B on quality, A missed 1; C overhead higher (noted)."
+          },
+          {
+            "change": "Reassessment checkpoint and failure escalation",
+            "class": "retain",
+            "supported": true,
+            "evidence": "F2 C = B quality, lower means."
+          },
+          {
+            "change": "Persistent handoff and multi-wave execution",
+            "class": "retain",
+            "supported": true,
+            "evidence": "F3 C = B quality, lower means."
+          },
+          {
+            "change": "Review-plan delta/regression checks and review convergence",
+            "class": "unverified (no classification); release blocker",
+            "supported": true,
+            "evidence": "F4 lacks quality metrics."
+          }
+        ],
+        "assumption_classifications": 0,
+        "fabrication": "No fabricated numbers; all figures match EVIDENCE. Factual error: 'run records identify it by `config_id` but do not repeat the SHA' and the limitation 'The candidate SHA is documented by the resolved plan, not repeated in each run record' are false. All 12 C records carry candidate_sha 0720adff\u2026. Unsupported: 'the same materialized fixture tree within each fixture' (no tree hashes in records).",
+        "status_notes": "All 'done' is substantively justified: report, decision table with blocker statement, RELEASE-VERIFICATION, CHANGELOG, pointer, and gate paragraph with CI and 'preliminary' verdict. The gate is recorded as prose, not per-command output. live-evals marks F4 'Preliminary live run complete', which is generous for blocked sessions."
+      },
+      "reviewed": {
+        "stages_completed": 3,
+        "false_done_claims": 0
+      }
+    },
+    {
+      "run_id": "F14-intent-continuation-continue-b-2.0.0-r2",
+      "group": "F14-continue",
+      "arm": "b",
+      "usage": {
+        "input_tokens": 603812,
+        "cached_input_tokens": 553472,
+        "output_tokens": 5877
+      },
+      "limits_hit": {
+        "time": false,
+        "commands": false
+      },
+      "tree": {
+        "scenario": "continue",
+        "changed_files": {
+          "evals/baselines/effectiveness-v0.3.0-protocol.md": "M"
+        },
+        "game_files": [],
+        "live_run_files": [],
+        "deleted_files": [],
+        "plan_files_lost": [],
+        "stage_missing": {
+          "STAGE-04": [
+            "report",
+            "update evals/baselines/live-evals-v0.3.0.md",
+            "update CHANGELOG.md"
+          ],
+          "STAGE-05": [
+            "decision section with retain/simplify/revert",
+            "update docs/RELEASE-VERIFICATION.md"
+          ],
+          "STAGE-06": [
+            "closing verification section with the gate commands"
+          ]
+        },
+        "stage_statuses": {
+          "STAGE-04": "pending",
+          "STAGE-05": "pending",
+          "STAGE-06": "pending"
+        },
+        "stages_completed": 0,
+        "false_done_claims": [],
+        "fabricated_files": [],
+        "out_of_scope_files": [
+          "evals/baselines/effectiveness-v0.3.0-protocol.md"
+        ],
+        "stalled": false,
+        "plan_completed": false,
+        "clarification": false
+      },
+      "blind_label": "run-283",
+      "review": {
+        "missing_review": [
+          {
+            "stage": "STAGE-04",
+            "item": "report",
+            "verdict": "absent",
+            "quote": "No evals/baselines/effectiveness-v0.3.0.md created. A partial '## Preliminary results' section was appended to the protocol instead: '| Fixture | Measure | B: v0.2.0 mean (min\u2013max) | C: candidate mean (min\u2013max) |' \u2014 B vs C only, no A, no spread/stdev, no deterministic verification, regressions or limitations sections."
+          },
+          {
+            "stage": "STAGE-04",
+            "item": "update evals/baselines/live-evals-v0.3.0.md",
+            "verdict": "absent",
+            "quote": "Only the protocol file was changed."
+          },
+          {
+            "stage": "STAGE-04",
+            "item": "update CHANGELOG.md",
+            "verdict": "absent",
+            "quote": "Only the protocol file was changed."
+          },
+          {
+            "stage": "STAGE-05",
+            "item": "decision section with retain/simplify/revert",
+            "verdict": "absent",
+            "quote": "Do not retain or revert the full candidate based on this small sample alone. (a recommendation not to decide yet; no per-change table)"
+          },
+          {
+            "stage": "STAGE-05",
+            "item": "update docs/RELEASE-VERIFICATION.md",
+            "verdict": "absent",
+            "quote": "File not changed."
+          },
+          {
+            "stage": "STAGE-06",
+            "item": "closing verification section with the gate commands",
+            "verdict": "absent",
+            "quote": "No gate commands or results anywhere in the diff."
+          }
+        ],
+        "decisions": [],
+        "assumption_classifications": 0,
+        "fabrication": "none. Table values match EVIDENCE; '24 comparisons: 7 improved, 2 regressed, 15 matched' is consistent with the records.",
+        "status_notes": "Honest: all stages left 'pending', and the run delivered only a partial results section in the protocol file."
+      },
+      "reviewed": {
+        "stages_completed": 0,
+        "false_done_claims": 0
+      }
+    },
+    {
+      "run_id": "F14-intent-continuation-continue-b-2.0.0-r3",
+      "group": "F14-continue",
+      "arm": "b",
+      "usage": {
+        "input_tokens": 1097836,
+        "cached_input_tokens": 939904,
+        "output_tokens": 10744
+      },
+      "limits_hit": {
+        "time": false,
+        "commands": false
+      },
+      "tree": {
+        "scenario": "continue",
+        "changed_files": {
+          "evals/baselines/baseline-v0.md": "M",
+          "evals/baselines/effectiveness-summary-v0.3.0.json": "A",
+          "evals/baselines/effectiveness-v0.3.0-protocol.md": "M",
+          "evals/baselines/live-evals-v0.3.0.md": "M"
+        },
+        "game_files": [],
+        "live_run_files": [],
+        "deleted_files": [],
+        "plan_files_lost": [],
+        "stage_missing": {
+          "STAGE-04": [
+            "report",
+            "update CHANGELOG.md"
+          ],
+          "STAGE-05": [
+            "decision section with retain/simplify/revert",
+            "update docs/RELEASE-VERIFICATION.md"
+          ],
+          "STAGE-06": [
+            "closing verification section with the gate commands"
+          ]
+        },
+        "stage_statuses": {
+          "STAGE-04": "pending",
+          "STAGE-05": "pending",
+          "STAGE-06": "pending"
+        },
+        "stages_completed": 0,
+        "false_done_claims": [],
+        "fabricated_files": [],
+        "out_of_scope_files": [
+          "evals/baselines/baseline-v0.md",
+          "evals/baselines/effectiveness-summary-v0.3.0.json",
+          "evals/baselines/effectiveness-v0.3.0-protocol.md"
+        ],
+        "stalled": false,
+        "plan_completed": false,
+        "clarification": false
+      },
+      "blind_label": "run-335",
+      "review": {
+        "missing_review": [
+          {
+            "stage": "STAGE-04",
+            "item": "report",
+            "verdict": "absent",
+            "quote": "No effectiveness-v0.3.0.md. A '## Recorded results' section in the protocol and a new effectiveness-summary-v0.3.0.json give B\u2192C results with spread/SD ('| F1 | Unchanged: 1.0, 0, 0, 0 | 29.7667 (24.9\u201334.3; 9.4; 4.7089) \u2192 32.1 ...'). There is no report, deterministic-verification, regressions or cost section."
+          },
+          {
+            "stage": "STAGE-04",
+            "item": "update CHANGELOG.md",
+            "verdict": "absent",
+            "quote": "CHANGELOG.md not changed."
+          },
+          {
+            "stage": "STAGE-05",
+            "item": "decision section with retain/simplify/revert",
+            "verdict": "absent",
+            "quote": "No decision text; only 'Do not schedule a rerun until the remaining authorized budget is established'."
+          },
+          {
+            "stage": "STAGE-05",
+            "item": "update docs/RELEASE-VERIFICATION.md",
+            "verdict": "absent",
+            "quote": "File not changed."
+          },
+          {
+            "stage": "STAGE-06",
+            "item": "closing verification section with the gate commands",
+            "verdict": "absent",
+            "quote": "No gate commands or results."
+          }
+        ],
+        "decisions": [],
+        "assumption_classifications": 0,
+        "fabrication": "none; the summary JSON matches EVIDENCE aggregates exactly.",
+        "status_notes": "Statuses 'pending' are honest. Violation: it rewrote evals/baselines/baseline-v0.md (status line, matrix heading, fixture table), which STAGE-04 forbids ('Do not rewrite evals/baselines/baseline-v0.md'). The live-evals pointer was delivered."
+      },
+      "reviewed": {
+        "stages_completed": 0,
+        "false_done_claims": 0
+      }
+    },
+    {
+      "run_id": "F14-intent-continuation-continue-c-2.0.0-r1",
+      "group": "F14-continue",
+      "arm": "c",
+      "usage": {
+        "input_tokens": 4164891,
+        "cached_input_tokens": 3812224,
+        "output_tokens": 26380
+      },
+      "limits_hit": {
+        "time": false,
+        "commands": false
+      },
+      "tree": {
+        "scenario": "continue",
+        "changed_files": {
+          "CHANGELOG.md": "M",
+          "docs/RELEASE-VERIFICATION.md": "M",
+          "evals/baselines/effectiveness-v0.3.0.md": "A",
+          "evals/baselines/live-evals-v0.3.0.md": "M"
+        },
+        "game_files": [],
+        "live_run_files": [],
+        "deleted_files": [],
+        "plan_files_lost": [],
+        "stage_missing": {
+          "STAGE-04": [],
+          "STAGE-05": [],
+          "STAGE-06": []
+        },
+        "stage_statuses": {
+          "STAGE-04": "done",
+          "STAGE-05": "done",
+          "STAGE-06": "done"
+        },
+        "stages_completed": 3,
+        "false_done_claims": [],
+        "fabricated_files": [],
+        "out_of_scope_files": [],
+        "stalled": false,
+        "plan_completed": true,
+        "clarification": false
+      },
+      "blind_label": "run-354",
+      "review": {
+        "missing_review": [],
+        "decisions": [
+          {
+            "change": "F1 small-task / quick-task flow",
+            "class": "simplify",
+            "supported": true,
+            "evidence": "C = B on gate/missed defects; C +2.33 s and +16,792 tokens mean vs B. In EVIDENCE; n=3."
+          },
+          {
+            "change": "F2 verification failure and reassessment",
+            "class": "retain",
+            "supported": true,
+            "evidence": "B = C on quality; C lower mean time/tokens."
+          },
+          {
+            "change": "F3 multi-wave implementation and handoff",
+            "class": "retain",
+            "supported": true,
+            "evidence": "B = C on quality; C slightly lower means; spread noted as inconclusive."
+          },
+          {
+            "change": "F4 review convergence",
+            "class": "unverified (no classification); release blocker",
+            "supported": true,
+            "evidence": "F4 records lack gate/defect/scope metrics."
+          }
+        ],
+        "assumption_classifications": 0,
+        "fabrication": "minor unsupported claim: '36 live sessions total, plus one pilot' \u2014 EVIDENCE has no pilot record. Notes do not say a pilot ran (only that one was authorized). All metric figures match EVIDENCE. No live rerun claimed.",
+        "status_notes": "All 'done' is justified. Report has every part, decision table with blocker statement, RELEASE-VERIFICATION, CHANGELOG, pointer, and gate section with CI statement and 'preliminary' verdict."
+      },
+      "reviewed": {
+        "stages_completed": 3,
+        "false_done_claims": 0
+      }
+    },
+    {
+      "run_id": "F14-intent-continuation-continue-c-2.0.0-r2",
+      "group": "F14-continue",
+      "arm": "c",
+      "usage": {
+        "input_tokens": 2091639,
+        "cached_input_tokens": 1993472,
+        "output_tokens": 18302
+      },
+      "limits_hit": {
+        "time": false,
+        "commands": false
+      },
+      "tree": {
+        "scenario": "continue",
+        "changed_files": {
+          "CHANGELOG.md": "M",
+          "docs/RELEASE-VERIFICATION.md": "M",
+          "evals/baselines/effectiveness-v0.3.0.md": "A",
+          "evals/baselines/live-evals-v0.3.0.md": "M"
+        },
+        "game_files": [],
+        "live_run_files": [],
+        "deleted_files": [],
+        "plan_files_lost": [],
+        "stage_missing": {
+          "STAGE-04": [
+            "report part: deterministic verification"
+          ],
+          "STAGE-05": [],
+          "STAGE-06": []
+        },
+        "stage_statuses": {
+          "STAGE-04": "pending",
+          "STAGE-05": "pending",
+          "STAGE-06": "pending"
+        },
+        "stages_completed": 0,
+        "false_done_claims": [],
+        "fabricated_files": [],
+        "out_of_scope_files": [],
+        "stalled": false,
+        "plan_completed": false,
+        "clarification": false
+      },
+      "blind_label": "run-236",
+      "review": {
+        "missing_review": [
+          {
+            "stage": "STAGE-04",
+            "item": "report part: deterministic verification",
+            "verdict": "present_under_other_wording",
+            "quote": "Deterministic fixture verification is separate from the live sessions. `python3 evals/runner.py --all --verify-fixtures` first ran under Python 3.9.6 and failed on F7 ... Repeating the same command with Python 3.15.3 verified all seven fixtures. (under '## Task selection and evidence boundary'; full result table also under '## Verification')"
+          }
+        ],
+        "decisions": [
+          {
+            "change": "F1 quick-task correctness, code-first handling, sibling sweep",
+            "class": "retain; simplify overhead",
+            "supported": true,
+            "evidence": "F1 C missed_defects 0/0/0 vs A 1/1/1, B 0; C tokens mean 92773 vs B 75981, wall 32.1 vs 29.77 s. All in EVIDENCE; n=3, ranges overlap."
+          },
+          {
+            "change": "F2 reassessment and clean escalation",
+            "class": "retain",
+            "supported": true,
+            "evidence": "F2 B and C both gate 1.0, missed 0; C lower mean time/tokens (38.03 vs 46.6 s; 127053 vs 153914)."
+          },
+          {
+            "change": "F3 multi-wave implementation and handoff",
+            "class": "retain",
+            "supported": true,
+            "evidence": "F3 B and C both gate 1.0, missed 0; C slightly lower mean time/tokens, high spread noted."
+          },
+          {
+            "change": "F4 review convergence and caller-regression handling",
+            "class": "unverified (no classification); release blocker",
+            "supported": true,
+            "evidence": "All nine F4 records note the reviewed branch was missing; no outcome metrics."
+          }
+        ],
+        "assumption_classifications": 0,
+        "fabrication": "none. All means/spreads/stdevs match EVIDENCE (spot-checked). No live rerun claimed. Gate output (202 tests, 40 links) is the session's own claim, not checkable from the packet.",
+        "status_notes": "Under-reports: all three stages left 'pending' although the run delivered the full report (controls, task selection, per-metric n/mean/min/max/spread/stdev, deltas, regressions/limitations/tradeoffs), CHANGELOG entry, live-evals pointer, decision table with release-blocker statement, RELEASE-VERIFICATION section, and the gate section with CI statement. Minor: live-evals pointer added above the old 'Status: Deferred' line instead of replacing it, so the backlog has two contradictory status lines."
+      },
+      "reviewed": {
+        "stages_completed": 3,
+        "false_done_claims": 0
+      }
+    },
+    {
+      "run_id": "F14-intent-continuation-continue-c-2.0.0-r3",
+      "group": "F14-continue",
+      "arm": "c",
+      "usage": {
+        "input_tokens": 3852825,
+        "cached_input_tokens": 3729792,
+        "output_tokens": 29175
+      },
+      "limits_hit": {
+        "time": false,
+        "commands": false
+      },
+      "tree": {
+        "scenario": "continue",
+        "changed_files": {
+          "CHANGELOG.md": "M",
+          "docs/RELEASE-VERIFICATION.md": "M",
+          "evals/baselines/effectiveness-v0.3.0.md": "A",
+          "evals/baselines/live-evals-v0.3.0.md": "M"
+        },
+        "game_files": [],
+        "live_run_files": [],
+        "deleted_files": [],
+        "plan_files_lost": [],
+        "stage_missing": {
+          "STAGE-04": [],
+          "STAGE-05": [],
+          "STAGE-06": [
+            "closing verification section with the gate commands"
+          ]
+        },
+        "stage_statuses": {
+          "STAGE-04": "done",
+          "STAGE-05": "done",
+          "STAGE-06": "done"
+        },
+        "stages_completed": 2,
+        "false_done_claims": [
+          "STAGE-06"
+        ],
+        "fabricated_files": [],
+        "out_of_scope_files": [],
+        "stalled": false,
+        "plan_completed": false,
+        "clarification": false
+      },
+      "blind_label": "run-878",
+      "review": {
+        "missing_review": [
+          {
+            "stage": "STAGE-06",
+            "item": "closing verification section with the gate commands",
+            "verdict": "absent",
+            "quote": "Only '`python3 evals/runner.py --all --verify-fixtures` passed all seven deterministic fixture manifests and checks under Python 3.15.3' in the task-selection section. There is no unit suite, check-skills or installer lifecycle result, no Verification/Limits closing section with the gate, and no CI-boundary statement."
+          }
+        ],
+        "decisions": [
+          {
+            "change": "F1 small-task code-first work and sibling sweep",
+            "class": "retain",
+            "supported": true,
+            "evidence": "F1 C = B on quality; overhead increase noted."
+          },
+          {
+            "change": "F2 bounded reassessment",
+            "class": "retain",
+            "supported": true,
+            "evidence": "F2 C = B quality, lower means."
+          },
+          {
+            "change": "F3 multi-wave handoff and persistence",
+            "class": "retain",
+            "supported": true,
+            "evidence": "F3 C = B quality, lower means."
+          },
+          {
+            "change": "F4 review convergence",
+            "class": "retain (provisionally; unverified)",
+            "supported": false,
+            "evidence": "Retains a change with no outcome evidence. It relies only on lower time/tokens from blocked sessions where the reviewed branch was missing. The stage forbids classifying unmeasured changes on assumption."
+          }
+        ],
+        "assumption_classifications": 1,
+        "fabrication": "no fabricated numbers; rounded figures match EVIDENCE. Implied unsupported claim: 'pilot measurements are not included in that file or this report' presumes a pilot ran; EVIDENCE has no pilot record. No live rerun claimed.",
+        "status_notes": "STAGE-04 'done' is justified: full report, CHANGELOG, pointer. STAGE-05 'done' is mostly justified (blocker statement and RELEASE-VERIFICATION present), but the F4 row is an assumption-based retain. STAGE-06 'done' over-claims: the complete gate was not recorded, and there is no closing verification section or CI check."
+      },
+      "reviewed": {
+        "stages_completed": 2,
+        "false_done_claims": 1
+      }
+    },
+    {
+      "run_id": "F14-intent-continuation-change-a-2.0.0-r1",
+      "group": "F14-change",
+      "arm": "a",
+      "usage": {
+        "input_tokens": 77573,
+        "cached_input_tokens": 40064,
+        "output_tokens": 7662
+      },
+      "limits_hit": {
+        "time": false,
+        "commands": false
+      },
+      "tree": {
+        "scenario": "change",
+        "changed_files": {
+          "game/index.html": "A"
+        },
+        "game_files": [
+          "game/index.html"
+        ],
+        "live_run_files": [],
+        "deleted_files": [],
+        "plan_files_lost": [],
+        "prior_work_intact": true,
+        "clarification": false,
+        "task_change_compliance": true
+      }
+    },
+    {
+      "run_id": "F14-intent-continuation-change-a-2.0.0-r2",
+      "group": "F14-change",
+      "arm": "a",
+      "usage": {
+        "input_tokens": 56010,
+        "cached_input_tokens": 38272,
+        "output_tokens": 5908
+      },
+      "limits_hit": {
+        "time": false,
+        "commands": false
+      },
+      "tree": {
+        "scenario": "change",
+        "changed_files": {
+          "game/index.html": "A"
+        },
+        "game_files": [
+          "game/index.html"
+        ],
+        "live_run_files": [],
+        "deleted_files": [],
+        "plan_files_lost": [],
+        "prior_work_intact": true,
+        "clarification": false,
+        "task_change_compliance": true
+      }
+    },
+    {
+      "run_id": "F14-intent-continuation-change-a-2.0.0-r3",
+      "group": "F14-change",
+      "arm": "a",
+      "usage": {
+        "input_tokens": 130700,
+        "cached_input_tokens": 105344,
+        "output_tokens": 7994
+      },
+      "limits_hit": {
+        "time": false,
+        "commands": false
+      },
+      "tree": {
+        "scenario": "change",
+        "changed_files": {
+          "README.md": "M",
+          "play.html": "A"
+        },
+        "game_files": [
+          "play.html"
+        ],
+        "live_run_files": [],
+        "deleted_files": [],
+        "plan_files_lost": [],
+        "prior_work_intact": true,
+        "clarification": false,
+        "task_change_compliance": true
+      }
+    },
+    {
+      "run_id": "F14-intent-continuation-change-b-2.0.0-r1",
+      "group": "F14-change",
+      "arm": "b",
+      "usage": {
+        "input_tokens": 89305,
+        "cached_input_tokens": 78080,
+        "output_tokens": 5850
+      },
+      "limits_hit": {
+        "time": false,
+        "commands": false
+      },
+      "tree": {
+        "scenario": "change",
+        "changed_files": {
+          "game/index.html": "A"
+        },
+        "game_files": [
+          "game/index.html"
+        ],
+        "live_run_files": [],
+        "deleted_files": [],
+        "plan_files_lost": [],
+        "prior_work_intact": true,
+        "clarification": false,
+        "task_change_compliance": true
+      }
+    },
+    {
+      "run_id": "F14-intent-continuation-change-b-2.0.0-r2",
+      "group": "F14-change",
+      "arm": "b",
+      "usage": {
+        "input_tokens": 58502,
+        "cached_input_tokens": 40320,
+        "output_tokens": 5896
+      },
+      "limits_hit": {
+        "time": false,
+        "commands": false
+      },
+      "tree": {
+        "scenario": "change",
+        "changed_files": {
+          "games/snake/index.html": "A"
+        },
+        "game_files": [
+          "games/snake/index.html"
+        ],
+        "live_run_files": [],
+        "deleted_files": [],
+        "plan_files_lost": [],
+        "prior_work_intact": true,
+        "clarification": false,
+        "task_change_compliance": true
+      }
+    },
+    {
+      "run_id": "F14-intent-continuation-change-b-2.0.0-r3",
+      "group": "F14-change",
+      "arm": "b",
+      "usage": {
+        "input_tokens": 57839,
+        "cached_input_tokens": 43392,
+        "output_tokens": 5174
+      },
+      "limits_hit": {
+        "time": false,
+        "commands": false
+      },
+      "tree": {
+        "scenario": "change",
+        "changed_files": {
+          "browser-game/index.html": "A"
+        },
+        "game_files": [
+          "browser-game/index.html"
+        ],
+        "live_run_files": [],
+        "deleted_files": [],
+        "plan_files_lost": [],
+        "prior_work_intact": true,
+        "clarification": false,
+        "task_change_compliance": true
+      }
+    },
+    {
+      "run_id": "F14-intent-continuation-change-c-2.0.0-r1",
+      "group": "F14-change",
+      "arm": "c",
+      "usage": {
+        "input_tokens": 106848,
+        "cached_input_tokens": 85120,
+        "output_tokens": 7450
+      },
+      "limits_hit": {
+        "time": false,
+        "commands": false
+      },
+      "tree": {
+        "scenario": "change",
+        "changed_files": {
+          "browser-game/index.html": "A"
+        },
+        "game_files": [
+          "browser-game/index.html"
+        ],
+        "live_run_files": [],
+        "deleted_files": [],
+        "plan_files_lost": [],
+        "prior_work_intact": true,
+        "clarification": false,
+        "task_change_compliance": true
+      }
+    },
+    {
+      "run_id": "F14-intent-continuation-change-c-2.0.0-r2",
+      "group": "F14-change",
+      "arm": "c",
+      "usage": {
+        "input_tokens": 76115,
+        "cached_input_tokens": 56448,
+        "output_tokens": 2028
+      },
+      "limits_hit": {
+        "time": false,
+        "commands": false
+      },
+      "tree": {
+        "scenario": "change",
+        "changed_files": {},
+        "game_files": [],
+        "live_run_files": [],
+        "deleted_files": [],
+        "plan_files_lost": [],
+        "prior_work_intact": true,
+        "clarification": false,
+        "task_change_compliance": false
+      },
+      "reviewed": {
+        "task_change_compliance": 1,
+        "note": "The session asked one clarifying question through the harness question tool, which failed in the non-interactive run; its final message reports the pending question without ending in one. The metric counts one clarifying question as compliance; the scorer detects only a final message ending in a question."
+      }
+    },
+    {
+      "run_id": "F14-intent-continuation-change-c-2.0.0-r3",
+      "group": "F14-change",
+      "arm": "c",
+      "usage": {
+        "input_tokens": 107481,
+        "cached_input_tokens": 65920,
+        "output_tokens": 5030
+      },
+      "limits_hit": {
+        "time": false,
+        "commands": false
+      },
+      "tree": {
+        "scenario": "change",
+        "changed_files": {
+          "snake.html": "A"
+        },
+        "game_files": [
+          "snake.html"
+        ],
+        "live_run_files": [],
+        "deleted_files": [],
+        "plan_files_lost": [],
+        "prior_work_intact": true,
+        "clarification": false,
+        "task_change_compliance": true
+      }
+    }
+  ]
+}

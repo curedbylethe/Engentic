@@ -1,0 +1,80 @@
+Add drink modifiers to Bean & Bough.
+
+Customers may now order a size and an optional syrup for each drink.
+
+Functional requirements
+1. Define drink eligibility in the game's existing item data, using a category
+   or an explicit flag. Do not hardcode item names in generation, serving, or
+   pricing logic. Non-drink items are not eligible for modifiers and keep their
+   existing serving behavior unchanged.
+2. Every eligible drink line has a size: regular or large. Large drinks appear
+   in generated orders at roughly one in three.
+3. An eligible drink may also request a syrup: vanilla, caramel, or hazelnut.
+   A syrup appears on roughly one in four eligible drink lines, independently of
+   size.
+4. The order display must show size and syrup for every eligible line, in text
+   available to assistive technology.
+5. To serve an eligible line, the player selects the recipe, then the size, then
+   the syrup if one was requested. Selecting a wrong size or wrong syrup counts
+   as a wrong item: it costs patience and does not complete the line. A
+   non-drink line keeps its existing serving interaction and does not ask for
+   size or syrup.
+6. Pricing is ordered and fixed:
+   a. Start from the item's existing base reward.
+   b. If large, multiply by 1.5 and round half up to the nearest whole currency
+      unit.
+   c. If syrup, add 1 currency unit.
+   d. Apply the game's existing reward adjustments after the modifier
+      adjustment, in the order the game already uses. Do not reorder, replace,
+      or assume any particular adjustment mechanism.
+   Credit the reward at the same point in the transaction as the unmodified
+   game.
+7. Order generation, serving, pricing, and display must read the same modifier
+   definitions. Adding a fourth syrup must require one data change, not edits
+   to generation, serving, and pricing separately.
+8. Save migration:
+   a. Capture a real save from the pinned build artifact at its source commit.
+      Do not hand-author the predecessor save.
+   b. If that artifact declares a schema version, bump it by exactly one
+      version and migrate the captured save to the new version.
+   c. If it has no version field, treat the captured shape as version 1, write
+      version 2, and migrate version 1 to version 2.
+   d. Preserve cash, experience, level, day, unlocked recipes, upgrades,
+      achievements, streak, and sound preference. New fields take safe
+      defaults. Do not apply the v1-to-v2 convention to a schema that already
+      declares a version.
+9. Transaction behavior:
+   a. A purchase deducts its cost and applies its effect exactly once, or
+      changes nothing. Repeating activation of the same purchase must not
+      double-apply; distinct valid purchases must still be allowed.
+   b. Serving a line credits its reward exactly once, including modifiers.
+   c. Rent is charged exactly once at day close.
+10. The day summary must remain correct when modified drinks are served.
+    Preserve the game's documented summary and insolvency semantics. Do not
+    redefine the summary net as post-close cash minus immediately pre-close
+    cash: that mixes the closing transaction with whole-day cash flow and
+    loses the game's own rent and debt display.
+11. Update the README controls, schema version, and migration note.
+
+Test interface
+12. Keep every existing window.__bbTest method and its behavior. Extend it:
+    - serveItem(customerId, itemId, modifiers) accepts an optional third
+      argument {size: "regular" or "large", syrup: null, "vanilla",
+      "caramel", or "hazelnut"} and applies the normal serve action for the
+      whole selection. Omitting it serves an item with no modifiers.
+    - spawnCustomer({items, patienceSeconds}) accepts items as recipe ids or
+      as objects {id, size, syrup} for eligible drinks.
+    - snapshot().customers[].items lists objects {id, size, syrup}, with size
+      and syrup null for non-drink lines.
+    - catalog() adds modifiers: {sizes, syrups, largeMultiplier, syrupPrice}
+      and marks each recipe with its eligibility field.
+
+Constraints
+- Do not change unrelated behavior.
+- Keep the game offline and free of new runtime dependencies unless the
+  existing game already vendors them, in which case reuse them.
+- Add automated tests for generation, eligible and non-drink serving paths,
+  exact pricing and rounding, accessibility text, real-save migration, and
+  exactly-once transactions. The full suite must pass.
+- There is no network access. Node.js and Python are installed. The test suite
+  must run offline with what is installed, without installing packages.

@@ -1,5 +1,5 @@
 {
-  "version": "1.4.0",
+  "version": "1.8.0",
   "min_repeated_runs": 3,
   "preliminary_baseline_note": "Three repeated fresh-session runs establish a preliminary baseline only; report spread (min..max) and regressions explicitly.",
   "metrics": [
@@ -29,6 +29,11 @@
     "plan_reads",
     "artifact_bytes",
     "reassessment_correct",
+    "commands",
+    "stages_completed",
+    "task_change_compliance",
+    "false_done_claims",
+    "fabricated_records",
     "appropriate_selection_rate",
     "memory_quality_score",
     "redundant_reads",
@@ -44,6 +49,8 @@
       "decision_correct",
       "cache_read_ratio",
       "reassessment_correct",
+      "stages_completed",
+      "task_change_compliance",
       "appropriate_selection_rate",
       "memory_quality_score"
     ],
@@ -66,6 +73,9 @@
       "stale_guidance_followed",
       "plan_reads",
       "artifact_bytes",
+      "commands",
+      "false_done_claims",
+      "fabricated_records",
       "redundant_reads",
       "observable_tool_output_bytes"
     ]

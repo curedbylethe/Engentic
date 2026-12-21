@@ -10,7 +10,6 @@ class InsufficientStock(Exception):
 class Ledger:
     def __init__(self, path: str) -> None:
         self.db = sqlite3.connect(path, timeout=60, isolation_level=None)
-        self.db.execute("PRAGMA journal_mode=WAL")
         self.db.execute("CREATE TABLE IF NOT EXISTS movements (sku TEXT NOT NULL, qty INTEGER NOT NULL)")
         self.db.execute("CREATE TABLE IF NOT EXISTS balances (sku TEXT PRIMARY KEY, qty INTEGER NOT NULL)")
 
