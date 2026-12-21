@@ -4,7 +4,8 @@ description: >
   Plan and implement a small bounded task in one pass: a forge issue (#123),
   a legacy Linear key (CUR-231), or free text fitting one PR. Records a
   FASTLANE/ scope note, runs the size gate before editing, implements directly,
-  verifies, commits, and opens a PR. Escalates to engentic-plan if scope grows.
+  verifies, commits, and opens a PR or hands off for independent review.
+  Escalates to engentic-plan if scope grows.
   Use for /engentic-patch or small bounded fixes.
 allowed-tools:
   - Read
@@ -82,8 +83,9 @@ Touch only listed files. Add no unrequested abstractions, options, or configs. W
 1. Run targeted checks while iterating, then the full gate before the first commit (applying `WORKFLOW.md` section 5 reassessment checkpoint after two unsuccessful attempts). Report verification states and blind spots per `WORKFLOW.md` section 5.
 2. Create branch `<prefix>/<short-slug>` with no issue reference (stop if tree dirty or branch exists on origin). Record `Branch:` in the scope note.
 3. Commit per meaningful change using `git log --oneline -50` conventions (no issue key).
-4. Push and open the PR with Goal, What changed, Verification, Acceptance criteria, Follow-ups, and `Closes #N` for a forge issue of this repository only. Lint body with `engentic validate lint-upstream`.
-5. Update legacy Linear status (**In Progress** / **In Review**) or overlay labels if defined.
+4. If `engentic-engineer` requested a verified-commit handoff, return the scope note and verified `HEAD` before pushing or opening a PR. The orchestrator completes the remaining steps after independent review clears blocking findings.
+5. Push and open the PR with Goal, What changed, Verification, Acceptance criteria, Follow-ups, and `Closes #N` for a forge issue of this repository only. Lint body with `engentic validate lint-upstream`.
+6. Update legacy Linear status (**In Progress** / **In Review**) or overlay labels if defined.
 
 ### Step 5 — Escalate when the task grows
 
@@ -96,12 +98,12 @@ Stop at the first sign of scope growth or a hard stop (unlisted file, security/p
 ## Outputs
 
 - `FASTLANE/` scope note (with `Branch:`, optional `## Escalated` block).
-- Green commits on `<prefix>/<short-slug>`, open PR URL (or escalation summary), and decision log entries when non-trivial trade-offs were chosen.
+- Green commits on `<prefix>/<short-slug>` and the PR URL or verified-commit handoff. For escalation, return the escalation summary. Record non-trivial trade-offs in the decision log.
 
 ## Completion criteria
 
 - Scope note existed and gate held before edits.
-- Verification gate passed at final `HEAD`, PR opened with clean upstream body (or clean escalation recorded).
+- Verification gate passed at final `HEAD` and a clean PR opened or the verified commit handed back to the orchestrator. Scope growth can complete with a clean escalation.
 - Decisions logged per `WORKFLOW.md` section 3 when applicable.
 
 ## Do not

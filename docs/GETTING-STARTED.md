@@ -379,7 +379,8 @@ Run these by hand in one harness on a scratch repository. Each checks a routing
 or handoff rule; none needs a multi-model benchmark.
 
 - **Fast lane.** Ask for a bounded, non-security change in one or two files. The
-  agent routes to `/engentic-patch` with no issue, research, or review.
+  agent routes to `/engentic-patch`. With an isolated reviewer, the orchestrator
+  takes over at the verified commit and opens the PR after review clears blocking findings.
 - **No-code exit.** Ask for behavior the repository already provides. The agent
   reports `No change needed / Existing solution available` and edits nothing.
 - **Continuous plan.** Ask for a change with real coupling. The agent plans,
