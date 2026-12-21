@@ -120,6 +120,23 @@ func TestCheckSkillsDeprecatedAliases(t *testing.T) {
 	mixedOverride := writeSkill(dir, "mixed-override", "---\nname: mixed-override\ndescription: Old.\nmetadata:\n  deprecated: \"true\"\n  canonical: \"\"\ndeprecated: \"false\"\n---\n")
 	flowMeta := writeSkill(dir, "flow-meta", "---\nname: flow-meta\ndescription: Old.\nmetadata: {deprecated: true, canonical: \"\"}\n---\n")
 	flowSelf := writeSkill(dir, "flow-self", "---\nname: flow-self\ndescription: Old.\nmetadata: {deprecated: true, canonical: flow-self}\n---\n")
+	flowContinuedSelf := writeSkill(dir, "flow-continued-self", `---
+name: flow-continued-self
+description: Old.
+metadata: {
+  deprecated: "tr\
+    ue",
+  canonical: flow-continued-self
+  }
+---
+`)
+	flowNextLineSelf := writeSkill(dir, "flow-next-line-self", `---
+name: flow-next-line-self
+description: Old.
+metadata:
+  { deprecated: true, canonical: flow-next-line-self }
+---
+`)
 	flowMultilineSelf := writeSkill(dir, "flow-multiline-self", `---
 name: flow-multiline-self
 description: Old.
@@ -164,10 +181,12 @@ metadata: { # opening
 		flowBypassDoublequote + ": deprecated skill missing canonical target",
 		flowBypassSpaceQuote + ": deprecated skill missing canonical target",
 		flowCommaCanon + ": deprecated skill canonical target 'foo,bar' does not exist",
+		flowContinuedSelf + ": deprecated skill cannot alias itself",
 		flowMeta + ": deprecated skill missing canonical target",
 		flowMultilineSelf + ": deprecated skill cannot alias itself",
 		flowNestedBypassDep + ": deprecated skill missing canonical target",
 		flowNestedCanon + ": deprecated skill missing canonical target",
+		flowNextLineSelf + ": deprecated skill cannot alias itself",
 		flowQuotedBypassCanon + ": deprecated skill canonical target 'engentic-nope' does not exist",
 		flowQuotedBypassDep + ": deprecated skill missing canonical target",
 		flowSelf + ": deprecated skill cannot alias itself",

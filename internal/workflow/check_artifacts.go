@@ -128,6 +128,12 @@ func readYAMLFlowMapping(line string, continuation []string) (string, int) {
 	var mapping strings.Builder
 	for consumed := 0; ; consumed++ {
 		part := strings.TrimSpace(line[:sc.lineEnd(line)])
+		separator := " "
+		// A final unescaped backslash suppresses the newline in a double-quoted scalar.
+		if sc.quote == '"' && (len(line)-len(strings.TrimRight(line, `\`)))%2 != 0 {
+			part = part[:len(part)-1]
+			separator = ""
+		}
 		mapping.WriteString(part)
 		if sc.depth == 0 {
 			if strings.HasSuffix(part, "}") {
@@ -138,7 +144,7 @@ func readYAMLFlowMapping(line string, continuation []string) (string, int) {
 		if consumed == len(continuation) {
 			break
 		}
-		mapping.WriteByte(' ')
+		mapping.WriteString(separator)
 		line = continuation[consumed]
 	}
 	return "", 0
@@ -256,6 +262,23 @@ func parseSkillDeprecation(frontmatter string) (deprecated bool, canonical strin
 			}
 		}
 	}
+	assignFlow := func(line string, continuation []string) int {
+		mapping, consumed := readYAMLFlowMapping(line, continuation)
+		if mapping == "" {
+			return 0
+		}
+		for _, entry := range splitYAMLFlowEntries(mapping[1 : len(mapping)-1]) {
+			key, value, ok := splitYAMLKeyValue(entry, true)
+			if !ok {
+				continue
+			}
+			trimmed := stripYAMLInlineComment(value)
+			if !strings.HasPrefix(trimmed, "{") && !strings.HasPrefix(trimmed, "[") {
+				assign(true, key, value)
+			}
+		}
+		return consumed
+	}
 	lines := strings.Split(frontmatter, "\n")
 	for i := 0; i < len(lines); i++ {
 		line := lines[i]
@@ -274,6 +297,11 @@ func parseSkillDeprecation(frontmatter string) (deprecated bool, canonical strin
 		}
 		if inMetadata {
 			if metadataChildIndent < 0 {
+				if strings.HasPrefix(trimmed, "{") {
+					i += assignFlow(trimmed, lines[i+1:])
+					inMetadata = false
+					continue
+				}
 				metadataChildIndent = indent
 			} else if indent > metadataChildIndent {
 				continue
@@ -292,23 +320,7 @@ func parseSkillDeprecation(frontmatter string) (deprecated bool, canonical strin
 				metadataIndent = indent
 				metadataChildIndent = -1
 			} else if strings.HasPrefix(rest, "{") {
-				mapping, consumed := readYAMLFlowMapping(val, lines[i+1:])
-				if mapping == "" {
-					continue
-				}
-				i += consumed
-				inner := mapping[1 : len(mapping)-1]
-				for _, entry := range splitYAMLFlowEntries(inner) {
-					k, v, entryOK := splitYAMLKeyValue(entry, true)
-					if !entryOK {
-						continue
-					}
-					trimmedV := stripYAMLInlineComment(v)
-					if strings.HasPrefix(trimmedV, "{") || strings.HasPrefix(trimmedV, "[") {
-						continue
-					}
-					assign(true, k, v)
-				}
+				i += assignFlow(val, lines[i+1:])
 			}
 			continue
 		}
