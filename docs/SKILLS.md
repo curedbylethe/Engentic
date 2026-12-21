@@ -76,7 +76,7 @@ The Agent Skills specification and `engentic validate check-skills` require YAML
 
 ## Migration path
 
-1. Upgrade `engentic` and run `engentic install --dry-run` followed by `engentic install --apply` (or `engentic install --migrate` if unowned skill directories collide).
+1. Upgrade `engentic` and preview with `engentic install --dry-run`. Apply with `engentic install --apply` if there are no collisions. For unowned skill-directory collisions, follow the [reviewed migration procedure](CLI.md#existing-skill-migration) to preview the replacements and apply them with the current review token.
 2. Run `engentic doctor` to verify all canonical and alias links resolve through `~/.agents/engentic/current/skills/`.
 3. Replace `/<legacy>` and `$<legacy>` references in scripts, prompts, and repository instructions with `engentic-<verb>`.
 4. Existing `FASTLANE/` notes carrying `Lane: quick-task` remain readable during `engentic-review` and `engentic-remediate`; new notes write `Lane: engentic-patch`.
