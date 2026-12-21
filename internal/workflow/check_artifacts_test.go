@@ -119,6 +119,17 @@ func TestCheckSkillsDeprecatedAliases(t *testing.T) {
 	tabComment := writeSkill(dir, "tab-comment", "---\nname: tab-comment\ndescription: Old.\nmetadata:\n  deprecated: true\t# note\n---\n")
 	mixedOverride := writeSkill(dir, "mixed-override", "---\nname: mixed-override\ndescription: Old.\nmetadata:\n  deprecated: \"true\"\n  canonical: \"\"\ndeprecated: \"false\"\n---\n")
 	flowMeta := writeSkill(dir, "flow-meta", "---\nname: flow-meta\ndescription: Old.\nmetadata: {deprecated: true, canonical: \"\"}\n---\n")
+	flowSelf := writeSkill(dir, "flow-self", "---\nname: flow-self\ndescription: Old.\nmetadata: {deprecated: true, canonical: flow-self}\n---\n")
+	flowMultilineSelf := writeSkill(dir, "flow-multiline-self", `---
+name: flow-multiline-self
+description: Old.
+metadata: { # opening
+  deprecated: "true",
+  nested: {note: "} # still quoted", canonical: engentic-review}, # trailing
+  canonical: flow-multiline-self
+  }
+---
+`)
 	flowNestedCanon := writeSkill(dir, "flow-nested-canon", "---\nname: flow-nested-canon\ndescription: Old.\nmetadata: {deprecated: true, nested: {a: 1, canonical: \"does-not-exist\", b: 2}}\n---\n")
 	flowCommaCanon := writeSkill(dir, "flow-comma-canon", "---\nname: flow-comma-canon\ndescription: Old.\nmetadata: {deprecated: true, canonical: \"foo,bar\"}\n---\n")
 	flowQuotedBypassCanon := writeSkill(dir, "flow-quoted-bypass-canon", "---\nname: flow-quoted-bypass-canon\ndescription: Old.\nmetadata: {deprecated: true, canonical: \"engentic-nope\", note: \"x, canonical: engentic-review\"}\n---\n")
@@ -154,10 +165,12 @@ func TestCheckSkillsDeprecatedAliases(t *testing.T) {
 		flowBypassSpaceQuote + ": deprecated skill missing canonical target",
 		flowCommaCanon + ": deprecated skill canonical target 'foo,bar' does not exist",
 		flowMeta + ": deprecated skill missing canonical target",
+		flowMultilineSelf + ": deprecated skill cannot alias itself",
 		flowNestedBypassDep + ": deprecated skill missing canonical target",
 		flowNestedCanon + ": deprecated skill missing canonical target",
 		flowQuotedBypassCanon + ": deprecated skill canonical target 'engentic-nope' does not exist",
 		flowQuotedBypassDep + ": deprecated skill missing canonical target",
+		flowSelf + ": deprecated skill cannot alias itself",
 		missing + ": deprecated skill missing canonical target",
 		mixedOverride + ": deprecated skill missing canonical target",
 		quotedBlockDouble + ": deprecated skill missing canonical target",

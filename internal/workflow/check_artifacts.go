@@ -108,15 +108,40 @@ func (sc *yamlScanner) step(s string, i int) int {
 	return i
 }
 
-func stripYAMLInlineComment(val string) string {
-	sc := newYAMLScanner(false)
+func (sc *yamlScanner) lineEnd(val string) int {
 	for i := 0; i < len(val); i++ {
 		if sc.quote == 0 && val[i] == '#' && (i == 0 || val[i-1] == ' ' || val[i-1] == '\t') {
-			return strings.TrimSpace(val[:i])
+			return i
 		}
 		i = sc.step(val, i)
 	}
-	return strings.TrimSpace(val)
+	return len(val)
+}
+
+func stripYAMLInlineComment(val string) string {
+	sc := newYAMLScanner(false)
+	return strings.TrimSpace(val[:sc.lineEnd(val)])
+}
+
+func readYAMLFlowMapping(line string, continuation []string) (string, int) {
+	sc := newYAMLScanner(true)
+	var mapping strings.Builder
+	for consumed := 0; ; consumed++ {
+		part := strings.TrimSpace(line[:sc.lineEnd(line)])
+		mapping.WriteString(part)
+		if sc.depth == 0 {
+			if strings.HasSuffix(part, "}") {
+				return mapping.String(), consumed
+			}
+			break
+		}
+		if consumed == len(continuation) {
+			break
+		}
+		mapping.WriteByte(' ')
+		line = continuation[consumed]
+	}
+	return "", 0
 }
 
 func unquoteYAMLScalar(raw string) string {
@@ -231,7 +256,9 @@ func parseSkillDeprecation(frontmatter string) (deprecated bool, canonical strin
 			}
 		}
 	}
-	for line := range strings.SplitSeq(frontmatter, "\n") {
+	lines := strings.Split(frontmatter, "\n")
+	for i := 0; i < len(lines); i++ {
+		line := lines[i]
 		trimmed := strings.TrimSpace(line)
 		if trimmed == "" || strings.HasPrefix(trimmed, "#") {
 			continue
@@ -264,8 +291,13 @@ func parseSkillDeprecation(frontmatter string) (deprecated bool, canonical strin
 				inMetadata = true
 				metadataIndent = indent
 				metadataChildIndent = -1
-			} else if strings.HasPrefix(rest, "{") && strings.HasSuffix(rest, "}") {
-				inner := strings.TrimSpace(rest[1 : len(rest)-1])
+			} else if strings.HasPrefix(rest, "{") {
+				mapping, consumed := readYAMLFlowMapping(val, lines[i+1:])
+				if mapping == "" {
+					continue
+				}
+				i += consumed
+				inner := mapping[1 : len(mapping)-1]
 				for _, entry := range splitYAMLFlowEntries(inner) {
 					k, v, entryOK := splitYAMLKeyValue(entry, true)
 					if !entryOK {
