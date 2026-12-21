@@ -6,7 +6,8 @@
 
 Run `engentic` in a terminal to start setup. On Windows, you can also
 double-click `engentic.exe`. Setup uses inline checkboxes for coding agents
-and optional tools on supported terminals. Completed checklists clear from
+found on PATH and for optional tools on supported terminals. Press `a` to
+select or clear all items in the current checklist. Completed checklists clear from
 the screen. Set `NO_COLOR` to disable color. Setup can install the safety hook
 and backs up the settings it changes. Setup requires confirmation before applying.
 A bare launch with redirected input or
@@ -126,6 +127,7 @@ prints that version string unchanged.
 | `engentic audit env [repos...] [--json]` | Audits git worktrees, CodeGraph indexes, locks, and optional `wok` status |
 | `engentic repo-map [REPO] [-o PATH] [--theme auto\|aporia\|neutral] [--force]` | Exports a self-contained HTML repository map from `.codegraph/codegraph.db` |
 | `engentic validate <sub> [...]` | Runs `lint-upstream`, `check-plan`, `check-skills`, `validate-artifact`, `resolve-plan`, `migrate-plans`, or `verify-citations` |
+| `engentic decide <add\|list\|check> [...]` | Appends to, prints the current entries of, or checks the repository's append-only decision log |
 | `engentic init [--root PATH] [--apply FILE \| --prepare FILE --overlay-file FILE] [--verbose]` | Read-only project discovery, proposal preparation, and atomic `.agents/workflow.md` apply |
 | `engentic session <extract\|approve\|check-approval\|revoke> [...]` | Offline session sanitizer and SHA-256-bound approval manifests |
 | `engentic hook one-way-door [--decision ask\|deny]` | `PreToolUse` guardrail evaluator invoked by `hooks/one-way-door-guard.sh` |
@@ -147,6 +149,15 @@ prints that version string unchanged.
 identity. Opt in to checking paths cited in stage files with
 `engentic validate check-plan <plan-dir> --repo-root .`. An unresolved path
 exits nonzero. See the [plan format](../contracts/PLAN-FORMAT.md#repository-path-check).
+
+`engentic decide` keeps the repository decision log, `DECISIONS.md` in the
+plan namespace (`<plan-root>/<name>-<root12>/`). `decide add --title T
+--decision D [--rejected R] [--evidence E] [--supersedes D-<n>]` appends the
+next entry and never rewrites earlier ones; `--supersedes` must name a current
+entry. `decide list` prints the current entries (`--all` adds superseded ones),
+and `decide check [file]` exits nonzero for a malformed log: ids out of order,
+a supersede link to a missing or later entry, or an entry superseded twice.
+`check-plan` runs the same check on the log beside a canonical plan.
 
 `engentic validate verify-citations <report> --checkout OWNER/REPO=PATH`
 exits nonzero for a missing file, an out-of-range line, or a reversed range. It
@@ -180,7 +191,7 @@ engentic validate check-plan <plan-dir> --repo-root .
 
 ## Optional toolchain
 
-Use `engentic install --with-tools` to preview adding RTK, ProjectMem, Context-Mode, and CodeGraph through Tokless. Tokless v1.0.19 or newer is required. Use `--only codex`, `--only claude-code`, or `--only opencode` to select a harness for the optional toolchain. Pi, Antigravity, Copilot (`github-copilot` alias), and Cursor are core-only in wave 1 and cannot be selected with `--with-tools` (no Tokless agent mapping); selecting one via CLI flags fails with an unsupported-harness error (interactive setup reports the tools as unavailable and offers a core-only install instead). Plain install works without Tokless for every harness. On apply, a missing or outdated Tokless triggers an approval prompt to install the latest Tokless (see step 2 below).
+Use `engentic install --with-tools` to preview adding RTK, ProjectMem, Context-Mode, and CodeGraph through Tokless. Tokless v1.0.19 or newer is required. Use `--only codex`, `--only claude-code`, or `--only opencode` to select a harness for the optional toolchain. Pi, Antigravity, Copilot (`github-copilot` alias), and Cursor have core support only. Selecting one with the scripted `--with-tools` flag returns an unsupported-harness error. Interactive setup can install optional tools for the supported subset and skills and rules for every selected harness after you confirm. Plain install works without Tokless for every harness. On apply, a missing or outdated Tokless triggers an approval prompt to install the latest Tokless (see step 2 below).
 
 ```sh
 engentic install --with-tools --only codex
@@ -314,7 +325,7 @@ on stdout. It refuses with exit code `1` and one of nine `reason` values:
 ### Known limitations
 
 - On POSIX, directories whose names contain a backslash are skipped during evidence scanning.
-- The overlay renderer emits only authoritative offline facts (`## Tracker` when the forge is known) and leaves candidate verification commands and prose convention matches in `candidates` for review. It targets the 8 sections defined in `contracts/OVERLAY-TEMPLATE.md` and never invents the `Performance` section listed in `contracts/WORKFLOW.md`.
+- The overlay renderer emits only authoritative offline facts (`## Tracker` when the forge is known) and leaves candidate verification commands and prose convention matches in `candidates` for review. `--prepare` accepts any sections defined in `contracts/OVERLAY-TEMPLATE.md` (including `Docs` `Prose feedback` and optional `Tools` `ProjectMem: off | local`), and the renderer never invents the `Performance` section listed in `contracts/WORKFLOW.md`.
 - Canonical remote identity lowercases `owner` and `repo` segments.
 - A first-time Gitea checkout on a custom hostname with no existing `.agents/workflow.md` reports `identity.forge: "unknown"` (preserving sanitized `host`, `owner`, `repo`, and `canonical_id`); confirm the forge interactively or declare `Forge: Gitea` in the overlay.
 
@@ -337,7 +348,7 @@ Manually review the digest before approval. Approval binds to the SHA-256 of the
 
 ## Independent review dispatch (`review dispatch`)
 
-`engentic review dispatch` dispatches read-only `/review-plan` passes to an
+`engentic review dispatch` dispatches read-only `/engentic-review` passes to an
 independent model pane in `cmux`.
 
 Flags: `--repo PATH` (default `.`), `--head-sha REF` (required unless cleaning

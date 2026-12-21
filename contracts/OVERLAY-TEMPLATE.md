@@ -16,7 +16,7 @@ Copy to `.agents/workflow.md` at the root of a repository and delete unused sect
 
 ## Escalate
 
-- `<extra conditions that disqualify quick-task>`
+- `<extra conditions that disqualify engentic-patch>`
 
 ## Review rules
 
@@ -25,6 +25,11 @@ Copy to `.agents/workflow.md` at the root of a repository and delete unused sect
 ## Docs
 
 - `<files that must update in the same commit as code>`
+- Prose feedback: `<none | Vale, Engentic baseline | Vale, path/to/.vale.ini>`
+
+## Tools
+
+- ProjectMem: `<off | local>`
 
 ## Design
 

@@ -58,17 +58,21 @@ class TestCliLifecycle(unittest.TestCase):
                 ".agents/engentic-ownership.json",
             ):
                 self.assertTrue((home / rel).is_file(), rel)
-            for rel in (
-                ".claude/skills/quick-task",
-                ".agents/skills/quick-task",
-                ".config/opencode/skills/quick-task",
-                ".gemini/config/skills/quick-task",
-                ".copilot/skills/quick-task",
-                ".cursor/skills/quick-task",
-            ):
-                link = home / rel
-                self.assertTrue(link.is_symlink(), rel)
-                self.assertTrue((link / "SKILL.md").is_file(), rel)
+            skill_roots = (
+                ".claude/skills",
+                ".agents/skills",
+                ".config/opencode/skills",
+                ".gemini/config/skills",
+                ".copilot/skills",
+                ".cursor/skills",
+            )
+            for root_rel in skill_roots:
+                for skill in ("engentic-patch", "engentic-debug", "engentic-release", "quick-task", "engineer", "review-plan"):
+                    link = home / root_rel / skill
+                    self.assertTrue(link.is_symlink(), f"{root_rel}/{skill}")
+                    self.assertTrue((link / "SKILL.md").is_file(), f"{root_rel}/{skill}/SKILL.md")
+                    if skill in ("quick-task", "engineer", "review-plan"):
+                        self.assertTrue((link / "agents" / "openai.yaml").is_file(), f"{root_rel}/{skill}/agents/openai.yaml")
 
             # Same install through the developer install.sh wrapper, on a second isolated HOME
             home2 = root / "home2"
@@ -144,13 +148,15 @@ class TestCliLifecycle(unittest.TestCase):
             data = json.loads(p.stdout)
             self.assertGreater(data["removed_files"], 0, data)
             self.assertFalse((home / ".codex" / "AGENTS.md").exists())
-            # Pi shares ~/.agents/skills with Codex and stays installed, so the
-            # shared skill link must survive a Codex-only uninstall (GAP-2).
+            # Pi shares ~/.agents/skills with Codex and stays installed, so shared
+            # canonical and alias skill links must survive a Codex-only uninstall (GAP-2).
+            self.assertTrue((home / ".agents" / "skills" / "engentic-patch").is_symlink())
             self.assertTrue((home / ".agents" / "skills" / "quick-task").is_symlink())
             self.assertIn(START, (home / ".pi" / "agent" / "AGENTS.md").read_text(encoding="utf-8"))
 
             self.assertIn(START, (home / ".claude" / "CLAUDE.md").read_text(encoding="utf-8"))
             self.assertIn(START, (home / ".config" / "opencode" / "AGENTS.md").read_text(encoding="utf-8"))
+            self.assertTrue((home / ".claude" / "skills" / "engentic-patch").is_symlink())
             self.assertTrue((home / ".claude" / "skills" / "quick-task").is_symlink())
             self.assertTrue((home / ".agents" / "engentic" / "contracts" / "WORKFLOW.md").is_file())
 
@@ -175,7 +181,10 @@ class TestCliLifecycle(unittest.TestCase):
             self.assertTrue(ts)
             self.assertIn(START, rule.read_text(encoding="utf-8"))
             link = home / ".claude" / "skills" / "quick-task"
+            canon_link = home / ".claude" / "skills" / "engentic-patch"
             self.assertTrue(link.is_symlink())
+            self.assertTrue((link / "agents" / "openai.yaml").is_file())
+            self.assertTrue(canon_link.is_symlink())
 
             p = _run("rollback", ts, "--home", str(home))
             self.assertEqual(p.returncode, 0, p.stderr)
@@ -185,6 +194,8 @@ class TestCliLifecycle(unittest.TestCase):
             self.assertEqual(rule.read_text(encoding="utf-8"), prior)
             self.assertFalse(link.exists())
             self.assertFalse(link.is_symlink())
+            self.assertFalse(canon_link.exists())
+            self.assertFalse(canon_link.is_symlink())
             doc = _run("doctor", "--home", str(home))
             self.assertNotEqual(doc.returncode, 0)
             self.assertEqual(json.loads(doc.stdout)["status"], "fail")

@@ -2,6 +2,46 @@
 
 ## [Unreleased]
 
+### Added
+
+- Added canonical `engentic-debug` (read-only-by-default systematic defect investigation) and `engentic-release` (strictly read-only release readiness assessment; publishing remains in deterministic CI).
+- Added `docs/SKILLS.md` documenting all 15 canonical `engentic-<verb>` skills, legacy alias mappings, cross-harness discovery, and implicit-invocation limitations.
+- Added deprecated-alias validation to `engentic validate check-skills` for block and flow metadata, including multiline plain and quoted values. Targets must exist, differ from the alias, and be canonical skills.
+- Added the `a` key to select or clear all coding agents or optional tools in the current setup checklist.
+- Documented verified ProjectMem `0.3.7` persistence, clone, concurrency, and global-promotion limits in `docs/PROJECTMEM-PERSISTENCE.md` with the opt-in check `scripts/test-projectmem-persistence.py`.
+- Added optional `## Tools` (`ProjectMem: off | local`) to `contracts/OVERLAY-TEMPLATE.md` and `contracts/WORKFLOW.md`, and updated `skills/engentic-init/SKILL.md` (formerly `skills/project-init/SKILL.md`) to expose documented Vale `Prose feedback` choices and optional ProjectMem modes without running `pjm init` or recommending writable `shared` tracking.
+- Added the `v0.6.0` contextual tool guidance evaluation protocol (`evals/baselines/tool-guidance-v0.6.0-protocol.md`), deterministic `F14-tool-guidance` fixture, contained scorer (`evals/score_tool_guidance.py`), and zero-spend preflight driver (`evals/live_tool_guidance_session.py`).
+
+### Changed
+
+- Migrated all 13 existing skills to canonical `engentic-<verb>` names (`engentic-engineer`, `engentic-plan`, `engentic-implement`, `engentic-review`, `engentic-remediate`, `engentic-patch`, `engentic-issue`, `engentic-research`, `engentic-init`, `engentic-document`, `engentic-audit`, `engentic-curate`, `engentic-eval`) with explicit standalone contracts. All 13 legacy names stay installed as thin deprecated aliases with `disable-model-invocation: true` and Codex `agents/openai.yaml` (`allow_implicit_invocation: false`).
+- Expanded `engentic-review` to support standalone plan-free review (working-tree changes, pull requests, Git reference ranges, targeted files/subsystems) with verified-requirement versus inferred-intent provenance while keeping planned/fast-lane review mandatory when applicable.
+- Updated `engentic review dispatch` (`cmux`), `rules/core.md`, and canonical contracts to reference `engentic-<verb>` skills.
+- Resolve fast-lane scope notes from an issue or free-text slug. Prepare a clean branch before writing the note or editing so verified changes can reach independent review.
+- Interactive setup lists only supported coding agents found on PATH.
+- Interactive setup asks whether to install optional tools for compatible harnesses when the selection includes core-only harnesses.
+- Updated `rules/tools.md` with concise selection cues, fallbacks, and evidence-reuse guidance for RTK, CodeGraph, Context Mode, Vale, and ProjectMem, and linked `engentic doctor` diagnostics from `docs/GETTING-STARTED.md`.
+
+## [0.6.0] - 2026-12-17
+
+### Added
+
+- `engentic decide` keeps one append-only decision log per repository, `DECISIONS.md` in the plan namespace. `decide add` appends the next `D-<n>` entry and can supersede a current one; `decide list` prints the current decisions; `decide check` and `check-plan` validate ids and supersede links. Earlier entries are never rewritten.
+- Advisory feedback for edited project Markdown when compatible Vale 3.x (3.30.0 or later) is installed. Engentic's baseline checks language and Markdown presentation. Projects can select a trusted config or disable automatic feedback through their workflow overlay. Plan feedback remains opt-in.
+- Independent full reviews can be reconciled into one verified, revision-specific report. Duplicate causes merge with witnesses retained, same-line distinct defects stay separate, and supported one-sided findings keep their consequence-based severity.
+- Review effort follows potential harm, blast radius and verification gaps. Routine changes keep one review, important gaps get one bounded focused pass, and critical paths get independent full searches or concrete recovery evidence.
+
+### Changed
+
+- Installed Engentic rules route project documentation requests to `app-documentation`. The skill separates README first use from technical reference and checks claims, examples, and links against the project.
+
+- Engineer proceeds with reversible choices the task leaves open, even when nobody can answer. It records the choice and rejected alternatives for review. New obligations and unauthorized one-way actions still require approval.
+
+- Per-head review reports trace claims to their origins and checks to their revisions. Reviews use recorded failed attempts to test nearby cases and record up to eight investigated leads.
+
+- The workflow skills read the current decisions during orientation and append their decisions and discovered constraints before the final report, superseding entries their work replaced. Plan directories no longer hold `DECISIONS.md`; confirmation items go to `OPEN-QUESTIONS.md`. Sessions that invoke no workflow skill are unchanged.
+- Planning guidance keeps the index brief, gives shared rationale one place, and keeps execution and verification details in each stage. The getting-started guide links to a validated two-stage example.
+
 ## [0.5.2] - 2026-12-12
 
 ### Added

@@ -1,6 +1,6 @@
 # Plan Format
 
-The contract between the planning skill (`plan-from-issue`), the implementation skill (`implement-from-plan`), and the review skills (`review-plan`, `address-review`). They follow this file. They do not restate it. `WORKFLOW.md`, beside this file, defines plan-root resolution, issue references, plan keys, the forge adapter, and upstream hygiene.
+The contract between the planning skill (`engentic-plan`), the implementation skill (`engentic-implement`), and the review skills (`engentic-review`, `engentic-remediate`). They follow this file. They do not restate it. `WORKFLOW.md`, beside this file, defines plan-root resolution, issue references, plan keys, the forge adapter, and upstream hygiene.
 
 ## Directory
 
@@ -10,9 +10,15 @@ One directory per issue under the Git-root namespace (`WORKFLOW.md`, sections 0 
 
 Issue-free plans use a slug. Linear plans retain `PR-<KEY>/`. Previous remote-keyed and flat layouts are discovered read-only; `migrate-plans` moves them only on explicit apply.
 
+## Writing a concise plan
+
+Keep the index to the required metadata, a short goal, and the stage map. Keep issue-to-tree gaps in `GAPS.md`, decisions in the repository decision log, and research in its report. Refer to the relevant entry from each affected stage and include the constraint it imposes on that stage.
+
+Write each stage so an independently dispatched implementer has the paths, interfaces, file ownership, exact acceptance criteria, constraints, and observable pass conditions for its work. Name a verification command or observation once and refer to it where it proves a criterion. Cut issue restatements, repeated rationale, and generic testing prose. Read the index, supporting records used by implementation, and all stages together to spot repetition across files.
+
 ## Required files
 
-- `README.md` — index. Header lines first: `Repo-ID: <40-hex identity>`, `Repo: <origin URL | none>`, `Issue: <reference>`, then goals, stage list with statuses and dependencies, design artifact identifier if one was commissioned, and one `Research: <slug>` line per report whose `Issues:` line names this issue, in stable order. Reports are referenced, never copied. `implement-from-plan` adds `PR: #N` when it opens the pull request. A plan with no gaps writes a line that is exactly `Gaps: none`; a plan with no open questions writes a line that is exactly `Open questions: none` (case-insensitive; an optional trailing period is allowed). A paragraph or any other text on the line does not count. The artifact wins: when `GAPS.md` or `OPEN-QUESTIONS.md` exists, its README `none` line is deleted in the same change that creates the file, and `check-plan` fails while both exist. A `none` line never suppresses an entry, including a `blocking` question.
+- `README.md` — index. Header lines first: `Repo-ID: <40-hex identity>`, `Repo: <origin URL | none>`, `Issue: <reference>`, then goals, stage list with statuses and dependencies, design artifact identifier if one was commissioned, and one `Research: <slug>` line per report whose `Issues:` line names this issue, in stable order. Reports are referenced, never copied. `engentic-implement` adds `PR: #N` when it opens the pull request. A plan with no gaps writes a line that is exactly `Gaps: none`; a plan with no open questions writes a line that is exactly `Open questions: none` (case-insensitive; an optional trailing period is allowed). A paragraph or any other text on the line does not count. The artifact wins: when `GAPS.md` or `OPEN-QUESTIONS.md` exists, its README `none` line is deleted in the same change that creates the file, and `check-plan` fails while both exist. A `none` line never suppresses an entry, including a `blocking` question.
 - `GAPS.md` *(required unless the README says `Gaps: none`)* — gaps between the issue as written and the tree as it exists, with the resolution each stage applies.
 - `OPEN-QUESTIONS.md` *(required unless the README says `Open questions: none`)* — questions the plan could not resolve from the tree alone, each with a recommended answer, marked `blocking` or `non-blocking`.
 
@@ -27,20 +33,20 @@ The same files remain required for each issue plan.
 
 Written later, by the skills that own them:
 
-- `BRANCH` — one line, the branch name. Written by `implement-from-plan` (or `quick-task`) when the branch is created. Other skills match it against the current branch.
-- `DEPENDENCIES.md` — the stage graph and wave plan. Written by `implement-from-plan`.
-- `REVIEW-<head-sha>.md` — one per review pass, written by `review-plan`. `address-review` appends status to it.
+- `BRANCH` — one line, the branch name. Written by `engentic-implement` (or `engentic-patch`) when the branch is created. Other skills match it against the current branch.
+- `DEPENDENCIES.md` — the stage graph and wave plan. Written by `engentic-implement`.
+- `REVIEW-<head-sha>.md` — one per review pass, written by `engentic-review`. `engentic-remediate` appends status to it.
 - `HANDOFF.md` *(conditional — omit for single-pass or trivial tasks)* — current-only execution state (`repo`, `branch`, `head_sha`, `active_stage`, `completed_commits`, `verification_status`, `failed_attempts`, `open_blockers`, `next_exact_step`). Written or updated in place only when persistence provides real value: multi-wave plans, mid-task pause/interruption, approaching context compaction, or cross-agent/cross-harness handoff.
-- `DECISIONS.md` *(conditional — omit when no consequential autonomous defaults or approved choices occurred)* — non-trivial defaults, tie-breakers, or scope trade-offs chosen without asking, with items needing human confirmation listed first and tagged `[confirm]`. Record approved architectural, dependency, and build-versus-reuse choices with rejected alternatives and rationale. Do not reopen approved choices without material new evidence. Also summarize decisions (stripped of local paths) in the PR body.
-- `RESEARCH.md` *(optional)* — issue-specific research done during targeted investigation in `plan-from-issue`. Record evidence, applicability, and open questions using [Source Research](SOURCE-RESEARCH.md).
+- Decisions do not live in the plan directory. Non-trivial defaults, tie-breakers, scope trade-offs, and approved architectural, dependency, and build-versus-reuse choices go to the repository decision log (`WORKFLOW.md` section 3), with rejected alternatives and rationale. Items that need human confirmation go to `OPEN-QUESTIONS.md`. Do not reopen approved choices without material new evidence. Summarize the plan's decisions (stripped of local paths) in the PR body. A `DECISIONS.md` in an older plan directory is read-only history.
+- `RESEARCH.md` *(optional)* — issue-specific research done during targeted investigation in `engentic-plan`. Record evidence, applicability, and open questions using [Source Research](SOURCE-RESEARCH.md).
 
 ## Fast-lane reviews
 
-The scope note is the review target. Use its `Files:` for expected files and its `Acceptance:` statements for the criteria matrix. Review the whole branch against that scope. Full-plan conformance checks require a plan directory.
+The scope note is the review target (`Lane: engentic-patch`, or legacy `Lane: quick-task`). Use its `Files:` for expected files and its `Acceptance:` statements for the criteria matrix. Review the whole branch against that scope. Full-plan conformance checks require a plan directory.
 
 For each reviewed head, write `<note-stem>.REVIEW-<head-sha>.md` next to the note, using the note filename without `.md` as `<note-stem>` and the reviewed head's short SHA as `<head-sha>`. For example, `FASTLANE/issue-7.md` gets `FASTLANE/issue-7.REVIEW-a1b2c3d.md`. For prior reports, consider only that note's `<note-stem>.REVIEW-*.md` files with matching branch and repository metadata. Use the same report format as for a full plan.
 
-For both targets, `address-review` appends `Status:` under each addressed finding and records the pass in `## Addressed`. For a fast-lane target, the report holds the entire local remediation record. The note stays as written, and there are no plan files to create or update.
+For both targets, `engentic-remediate` appends `Status:` under each addressed finding and records the pass in `## Addressed`. For a fast-lane target, the report holds the entire local remediation record. The note stays as written, and there are no plan files to create or update.
 
 ## Required sections per stage file
 
@@ -50,14 +56,14 @@ In this order:
 2. Scope — what this stage delivers, and what it does not. Cross-reference the stage that delivers anything adjacent. Name the meaningful changes this stage expects (see Commits).
 3. Acceptance criteria covered — the exact criteria from the issue, with the stage's verification method for each. If a criterion is only partly closed, say which parts and which stage closes the rest. (Plans written before this scheme call this section "Linear acceptance criteria covered"; it is the same section.)
 4. Dependencies — for each, the interface consumed: a type, a function, a fixture, a design artifact, a measurement.
-5. Gaps resolved here — the `GAPS.md` entries this stage closes, resolution restated. `OPEN-QUESTIONS.md` entries this stage depends on, with the decision or an escalation marker.
+5. Gaps resolved here — the `GAPS.md` entries this stage closes and the resolution it must apply in brief. `OPEN-QUESTIONS.md` entries this stage depends on, with the decision or an escalation marker.
 6. Context the implementing agent needs — module paths, types, conventions, harnesses, docs, with file paths and line numbers. Enough to implement without re-exploring the tree.
 7. Verification — test layer, file, command, or CI job from the project's own harness.
 8. What the agent must not do — issue out-of-scope, and invariants from `AGENTS.md`, the overlay or docs this stage must preserve.
 9. Definition of done — checkable tree state the project's own test and CI layers can verify.
 10. Open questions carried — ones this stage leaves, with a pointer to `OPEN-QUESTIONS.md`.
 
-A stage file is a brief, not a patch. Name modules and types by path. Do not write function bodies. Quote acceptance criteria verbatim. If a taste call has two implementations, state the choice, the alternative, and why.
+A stage file is a brief, not a patch. Name modules and types by path. Do not write function bodies. Quote acceptance criteria verbatim. For a choice between implementations, give the stage the selected approach and point to the rationale when it is recorded elsewhere.
 
 ## Repository path check
 

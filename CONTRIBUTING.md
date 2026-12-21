@@ -18,7 +18,7 @@ Thank you for your interest in contributing to `engentic`. Contributions are pro
 - `rules/` — Modular global instruction blocks (`core.md`, `style.md`, `tools.md`).
 - `scripts/` — Verification, test scheduling and release helpers.
 - `hooks/` and `adapters/` — Opt-in guardrails and thin harness adapters (`claude-code`, `codex`, `opencode`, `pi`, `antigravity`, `copilot`, `cursor`, `cmux`).
-- `schemas/` and `evals/` — Declarative JSON schemas, deterministic fixtures (`F1`–`F15`), and evaluation runner.
+- `schemas/` and `evals/` — Declarative JSON schemas, 16 deterministic fixtures, and evaluation runner.
 - `tests/` — Standard-library `unittest` suite exercising CLI subcommands, wrappers, and eval mechanics.
 
 ### Non-Negotiable Invariants
@@ -44,6 +44,8 @@ The [gate](scripts/verify.sh) builds the stripped CLI, then runs three groups co
 - Skill validation, deterministic fixtures, release verification and installer checks run in sequence. The wrapper builds its own binary for the dry run and reuses the gate binary for the remaining isolated lifecycle.
 
 Linux and macOS CI use `sh scripts/verify.sh --ci` with a plain build, a SQLite probe and fresh race tests. Ubuntu cross-builds all six targets. A newer run cancels older runs for the same PR only. See [CI scope](docs/SECURITY-MODEL.md#ci-scope) for prose-only changes.
+
+After changing `contracts/vale.ini` or `contracts/vale/`, run `python3 scripts/test-vale.py -v` with [Vale v3.32.0](contracts/PROSE-LINT.md#install-vale). Run `python3 scripts/test-projectmem-persistence.py -v` with ProjectMem `0.3.7` to reproduce the [persistence checks](docs/PROJECTMEM-PERSISTENCE.md). Both optional checks skip without their pinned binaries.
 
 ### Local iteration
 

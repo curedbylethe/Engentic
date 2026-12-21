@@ -1,7 +1,7 @@
 # Architecture
 
-See the [engineering lifecycle](GETTING-STARTED.md#engineering-lifecycle)
-for how the skills fit together.
+See the [engineering lifecycle](GETTING-STARTED.md#engineering-lifecycle) and
+[skills reference](SKILLS.md) for how the skills fit together.
 
 | Layer | Repository Location | Role | Enforcement Model |
 | :--- | :--- | :--- | :--- |

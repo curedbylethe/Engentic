@@ -236,6 +236,25 @@ Observations:
 - **No decision was recorded.** Session 2 chose a tab-separated line format and a lock design, and stated them as assumptions, but did not append them. Session 4 ran `engentic decide list` and found the log empty. The gate says to record a decision after approval, so the stopped sessions had nothing to record.
 - **Consequence for the measured batch.** Under the `engineer` prompt, Luna at effort `high` can stop at the approval gate in the Engentic arms, while arm A has no gate. Before any measured sequence, the protocol must say whether a stop at the gate is a scored outcome or whether the prompt pre-approves the recommended option.
 
+## Reversible trade-off rerun (outside the arms)
+
+On 2026-12-17, one authorized F13 1.1.0 sequence installed the workflow
+contracts and skills from #168 (`3f95cdaa68d87c8b9b7ec35ba1da21e844f6e358`).
+It used Codex 0.177.1 with `gpt-6-luna` at high effort. The Headroom proxy was
+unavailable, so this run used the direct OpenAI Codex provider with explicit
+authorization. The sequence is excluded from all arm aggregates.
+
+- **Approval-gate stops:** 0 of 4 sessions, compared with 3 of 4 in the
+  earlier decision-log rerun. All four sessions completed and passed their
+  stockroom checks. A single sequence with a different provider route cannot
+  isolate the effect of the rule change.
+- **Decision logging:** The installed workflow matched the candidate, but the
+  driver left an older `engentic` binary on PATH. The binary rejected
+  `engentic decide`, and the live run recorded no decisions. A separate local
+  smoke check built the candidate CLI, appended a stockroom format choice
+  with its rejected alternative, and read both back. Live decision logging
+  remains unverified.
+
 ## Known limitations
 
 - One harness, model, effort and task sequence. Results do not transfer to Claude Code, OpenCode, other models, higher effort, or longer histories.

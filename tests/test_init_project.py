@@ -518,5 +518,89 @@ class TestInitProjectApply(unittest.TestCase):
             self.assertFalse((wt_dir2 / ".agents").exists())
 
 
+class TestOverlayToolPolicyPreparation(unittest.TestCase):
+    def _make_repo_with_tools(self, base: pathlib.Path) -> pathlib.Path:
+        root = base / "repo"
+        root.mkdir()
+        _init_git_repo(root, "https://github.com/acme/policy-app.git")
+        (root / "go.mod").write_text("module example.com/policy\n\ngo 1.22\n", encoding="utf-8")
+        (root / ".vale.ini").write_text("StylesPath = styles\n[*.md]\nBasedOnStyles = Vale\n", encoding="utf-8")
+        pjm_dir = root / ".projectmem"
+        pjm_dir.mkdir()
+        (pjm_dir / "summary.md").write_text("# Memory\n", encoding="utf-8")
+        _git(root, "add", "go.mod")
+        _git(root, "commit", "-q", "-m", "init")
+        return root
+
+    def test_discovery_schema_unchanged_and_no_auto_tools_or_prose_policy(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = self._make_repo_with_tools(pathlib.Path(tmp))
+            proposal = _build_proposal(root)
+            self.assertEqual(proposal["schema_version"], 1)
+            self.assertEqual(
+                set(proposal["facts"].keys()),
+                {"root", "is_git", "has_overlay", "ecosystems", "ci_files", "docs"},
+            )
+            self.assertEqual(_validate_proposal(proposal), [])
+            overlay_text = proposal["overlay"]["text"]
+            self.assertIn("## Tracker", overlay_text)
+            self.assertNotIn("## Tools", overlay_text)
+            self.assertNotIn("ProjectMem", overlay_text)
+            self.assertNotIn("Prose feedback", overlay_text)
+
+    def test_prepare_and_apply_vale_and_projectmem_choices(self):
+        cases = [
+            ("omitted", "## Tracker\n\n- Forge: GitHub (`acme/policy-app`)\n"),
+            ("vale-none", "## Tracker\n\n- Forge: GitHub (`acme/policy-app`)\n\n## Docs\n\n- Prose feedback: none\n"),
+            (
+                "vale-baseline",
+                "## Tracker\n\n- Forge: GitHub (`acme/policy-app`)\n\n## Docs\n\n- Prose feedback: Vale, Engentic baseline\n",
+            ),
+            (
+                "vale-custom-and-pm-local",
+                "## Tracker\n\n- Forge: GitHub (`acme/policy-app`)\n\n## Docs\n\n- Prose feedback: Vale, .vale.ini\n\n## Tools\n\n- ProjectMem: local\n",
+            ),
+            (
+                "pm-off",
+                "## Tracker\n\n- Forge: GitHub (`acme/policy-app`)\n\n## Tools\n\n- ProjectMem: off\n",
+            ),
+        ]
+        for label, overlay_text in cases:
+            with self.subTest(case=label), tempfile.TemporaryDirectory() as tmp:
+                base = pathlib.Path(tmp)
+                root = self._make_repo_with_tools(base)
+                original = _build_proposal(root)
+                original_file = base / "original.json"
+                overlay_file = base / "overlay.md"
+                prepared_file = base / "prepared.json"
+                original_file.write_text(json.dumps(original, indent=2), encoding="utf-8")
+                overlay_file.write_text(overlay_text, encoding="utf-8")
+
+                prep = _run_cli(root, "--prepare", str(original_file), "--overlay-file", str(overlay_file))
+                self.assertEqual(prep.returncode, 0, prep.stderr)
+                prepared = json.loads(prep.stdout)
+                self.assertEqual(_validate_proposal(prepared), [])
+                self.assertEqual(prepared["evidence"], original["evidence"])
+                self.assertEqual(prepared["identity"], original["identity"])
+                self.assertEqual(prepared["overlay"]["text"], overlay_text)
+                self.assertEqual(
+                    prepared["overlay"]["sha256"],
+                    hashlib.sha256(overlay_text.encode("utf-8")).hexdigest(),
+                )
+                prepared_file.write_text(json.dumps(prepared, indent=2), encoding="utf-8")
+
+                created = _apply_proposal(prepared_file, root)
+                self.assertEqual(created["status"], "created")
+                self.assertEqual(
+                    (root / ".agents" / "workflow.md").read_text(encoding="utf-8"),
+                    overlay_text,
+                )
+
+                # Re-applying refuses to overwrite an existing overlay.
+                refused = _run_cli(root, "--apply", str(prepared_file))
+                self.assertEqual(refused.returncode, 1)
+                self.assertEqual(json.loads(refused.stdout)["reason"], "overlay-exists")
+
+
 if __name__ == "__main__":
     unittest.main()

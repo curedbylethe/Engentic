@@ -224,7 +224,7 @@ func TestBuildDispatchPlanDetached(t *testing.T) {
 	if plan.ResolvedSHA != sha || plan.DispatchKind != "detached-worktree" {
 		t.Fatalf("plan kind/sha = %+v", plan)
 	}
-	wantMsg := "/review-plan issue 42 PR 7 branch " + current + " at commit " + sha +
+	wantMsg := "/engentic-review issue 42 PR 7 branch " + current + " at commit " + sha +
 		" (detached worktree). Read-only audit only; do not edit code or merge." +
 		" Any review comment must cite exact reviewed commit " + sha + "." +
 		" Current handoff context: HANDOFF.md"

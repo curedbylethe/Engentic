@@ -20,17 +20,20 @@ class TestInstaller(unittest.TestCase):
         import termios
 
         with tempfile.TemporaryDirectory() as home:
+            bin_dir = pathlib.Path(home) / "bin"
+            bin_dir.mkdir()
+            (bin_dir / "codex").touch(mode=0o700)
             master, slave = pty.openpty()
             try:
                 fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", 24, 80, 0, 0))
                 saved = termios.tcgetattr(slave)
-                env = dict(os.environ, HOME=home, TERM="xterm")
+                env = dict(os.environ, HOME=home, PATH=str(bin_dir), TERM="xterm")
                 with subprocess.Popen(
                     [resolve_binary()], stdin=slave, stdout=slave, stderr=slave, env=env
                 ) as setup:
                     try:
                         output = b""
-                        while b"Q cancel" not in output:
+                        while b"[x] codex" not in output:
                             self.assertTrue(select.select([master], [], [], 5)[0], output)
                             output += os.read(master, 8192)
                         self.assertFalse(termios.tcgetattr(slave)[3] & termios.ICANON)

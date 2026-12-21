@@ -13,7 +13,7 @@ import (
 	engentic "github.com/curedbylethe/Engentic"
 )
 
-var commands = []string{"install", "uninstall", "rollback", "doctor", "audit", "validate", "init", "hook", "session", "review", "repo-map"}
+var commands = []string{"install", "uninstall", "rollback", "doctor", "audit", "validate", "init", "hook", "session", "review", "repo-map", "decide"}
 
 func main() {
 	if len(os.Args) == 1 && setupTerminal(os.Stdin) && setupTerminal(os.Stdout) {
@@ -80,6 +80,8 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return runReview(flags.Args()[1:], stdout, stderr)
 	case "repo-map":
 		return runRepoMap(flags.Args()[1:], stdout, stderr)
+	case "decide":
+		return runDecide(flags.Args()[1:], stdout, stderr)
 	}
 	return 1
 }

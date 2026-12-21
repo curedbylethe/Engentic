@@ -1,0 +1,6 @@
+extends: existence
+message: "Replace '%s' with an observable result."
+level: suggestion
+ignorecase: true
+tokens:
+  - works as expected

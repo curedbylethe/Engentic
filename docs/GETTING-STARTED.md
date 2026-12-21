@@ -90,7 +90,12 @@ Expand-Archive engentic_<version>_windows_amd64.zip -DestinationPath engentic-bi
 Windows prerequisites: a current Windows with an NTFS user profile. No
 administrator rights, developer mode, bash, Python, or Go are needed.
 
+Setup lists supported coding agents found on PATH. If the list is empty,
+install a supported agent, add it to PATH, and run setup again.
+For Cursor, setup looks for `cursor` or `cursor-agent`.
+
 Use Up and Down to move, Space to toggle a checkbox, and Enter to continue.
+Press `a` to clear a full list or select every item in the current list.
 Press Q to cancel. Smaller terminals and terminals without inline control
 support use numbered choices.
 
@@ -103,8 +108,10 @@ If Codex asks whether to trust the hook, approve it in Codex.
 Use the printed backup ID with `engentic rollback <id>` to undo that setup,
 including the hook changes. Setup lists eligible skill replacements before
 asking for confirmation.
-If optional tools fail their compatibility checks, setup offers to install
-Engentic skills and rules on their own.
+If some selected agents lack Tokless support, setup asks whether to install
+optional tools for the supported agents and Engentic skills and rules for all
+selected agents. If Tokless cannot run for any selected agent, setup offers
+to install Engentic skills and rules on their own.
 
 ## Install from a source checkout (contributors)
 
@@ -165,16 +172,19 @@ Tokless installs and configures RTK, ProjectMem, Context-Mode, and CodeGraph bef
 
 ### Optional integrations
 
+Installed global rules ([`rules/tools.md`](../rules/tools.md)) provide short selection cues and fallbacks for these tools so tasks can continue with ordinary commands when an integration is unavailable or redundant. Run `engentic doctor` to inspect static wiring and phase results; see [doctor checks](CLI.md#doctor-evidence).
+
 | Tool / Integration | Purpose | Required? | Detection | Fallback When Unavailable |
 | :--- | :--- | :--- | :--- | :--- |
 | **CodeGraph** (`codegraph_explore`, `codegraph`) | Call-graph queries and [offline repository maps](#export-a-repository-map) (`engentic repo-map` in the Go CLI). | No | Map export checks `.codegraph/codegraph.db`, `codegraph`, and `sqlite3` on `PATH`. | Standard file search and read tools. Map export reports missing prerequisites. |
 | **Context Mode** (`ctx_*`) | Sandbox execution and indexing for large logs or multi-source analysis. | No | MCP tool presence in harness. | Standard host read/search commands. |
-| **Project Memory** (`projectmem`) | Cross-session issue, attempt, fix, and decision log. | No | MCP tool presence in harness. | Plan directory artifacts (`DECISIONS.md`, `HANDOFF.md`) and git history. |
-| **Ponytail** (`ponytail-review`) | On-demand simplicity/bloat review discipline. | No | Skill/plugin presence in harness. | Built-in `review-plan` and `rules/core.md` simplicity principles. |
+| **Project Memory** (`projectmem`) | Cross-session issue, attempt, fix, and decision log ([persistence limits](PROJECTMEM-PERSISTENCE.md)). | No | MCP tool presence in harness. | The repository decision log (`engentic decide`), plan directory artifacts (`HANDOFF.md`) and git history. |
+| **Ponytail** (`ponytail-review`) | On-demand simplicity/bloat review discipline. | No | Skill/plugin presence in harness. | Built-in `engentic-review` and `rules/core.md` simplicity principles. |
 | **RTK** (`rtk`) | Reduces shell command output. | No | Static hook or plugin check after `--with-tools`. | Ordinary shell output. |
 | **Tokless** (`tokless`) | Provider for `install --with-tools` and optional CodeGraph indexing helper (`tokless index`). | No | CLI presence on `PATH`. | Skip indexing or run `codegraph init` manually. |
 | **Watch Out Kitty** (`wok`) | Read-only host process and stale dev-service telemetry (`engentic audit env`). | No | `wok` CLI lookup on `PATH`. | `engentic audit env` reports `wok` unavailable and still runs git worktree and lock checks. |
 | **Aporia** (`curedbylethe/Aporia`) | Opt-in upstream design system pinned by commit SHA ([Aporia bridge](../contracts/APORIA-BRIDGE.md)). | No | Explicit `Design: Aporia` in `.agents/workflow.md` or an explicit user request. | Neutral styling and standard project design rules; Aporia is never applied unless opted in. |
+| **Vale** (`vale`) | Local prose suggestions for Markdown. | No | `vale --version` reports a compatible 3.x release (3.30.0 or later). | Normal editorial review. |
 
 ## Export a repository map
 
@@ -246,9 +256,9 @@ Start the harness in the target repository and invoke the installed skill.
 
 | Harness | Invocation | Runtime verification |
 | :------ | :--------- | :------------------- |
-| Claude Code | `/project-init` | No v0.2.0 live run |
-| Codex | `$project-init` | One isolated v0.2.0 live run |
-| OpenCode | Ask the agent to use the `project-init` skill | No v0.2.0 live run |
+| Claude Code | `/engentic-init` | No live run |
+| Codex | `$engentic-init` | Legacy `project-init` had one isolated v0.2.0 live run |
+| OpenCode | Ask the agent to use the `engentic-init` skill | No live run |
 
 Deterministic installer tests verify skill links in each installed harness location.
 See the [release verification record](RELEASE-VERIFICATION.md) for runtime evidence.
@@ -257,21 +267,24 @@ The skill stops if the repository already has an overlay. It uses discovery as
 the baseline and reads relevant repository docs and referenced configuration
 for additional context. It labels supplemental sources and asks about
 consequential choices that remain unresolved, including an unclear verification
-gate. The skill shows the final overlay and digests for approval before using
+gate. It also exposes optional `Docs` (`Prose feedback` for Vale) and `Tools`
+(`ProjectMem: off | local`) policy choices from supplemental context without
+installing tools or running `pjm init`. The skill shows the final overlay and
+digests for approval before using
 the shared create-only writer. It performs no remote action or global
 configuration change.
 
 ## Research a feature
 
-Use the installed `research-feature` skill to understand an external
+Use the installed `engentic-research` skill to understand an external
 implementation before deciding if its mechanism fits your project. You can
 start without an issue, plan, workflow overlay, or target repository.
 
 | Harness | Invocation | Runtime verification |
 | :------ | :--------- | :------------------- |
-| Claude Code | `/research-feature` | No live run |
-| Codex | `$research-feature` | Preliminary F7 sessions on a pre-release revision, and preliminary uncued F12 sessions on the `v0.5.2` text ([report](../evals/baselines/research-uncued-v0.5.2.md)) |
-| OpenCode | Ask the agent to use the `research-feature` skill | No live run |
+| Claude Code | `/engentic-research` | No live run |
+| Codex | `$engentic-research` | Legacy `research-feature` had preliminary F7 sessions on a pre-release revision, and preliminary uncued F12 sessions on the `v0.5.2` text ([report](../evals/baselines/research-uncued-v0.5.2.md)) |
+| OpenCode | Ask the agent to use the `engentic-research` skill | No live run |
 
 You can ask any harness in plain language. Example questions follow.
 
@@ -285,7 +298,7 @@ repository saves a report without being asked in the canonical plan namespace's
 `RESEARCH/<kebab-slug>.md`, even when an issue is known. Research done while
 planning an issue stays in that plan's `RESEARCH.md`. Without a target, choose
 a path if you want a report. Each report starts with `Question:`, `Target:`,
-`Sources:`, `Status:`, and `Issues:` lines; `file-issue` and `plan-from-issue`
+`Sources:`, `Status:`, and `Issues:` lines; `engentic-issue` and `engentic-plan`
 maintain the issue links. See the
 [artifact rules](../contracts/WORKFLOW.md#9-research-optional) for path
 resolution, the template, and existing report handling.
@@ -302,45 +315,66 @@ and [optional integration fallbacks](#optional-integrations).
 
 ```mermaid
 flowchart LR
-    I["1. Issue Intake<br/>/file-issue"] --> P["2. Planning<br/>/plan-from-issue"]
-    F["Read-only research<br/>/research-feature"] -.-> P
+    I["1. Issue Intake<br/>/engentic-issue"] --> P["2. Planning<br/>/engentic-plan"]
+    F["Read-only research<br/>/engentic-research"] -.-> P
+    D["Root-cause debug<br/>/engentic-debug"] -.-> P
     P --> V1["Deterministic Check<br/>engentic validate check-plan"]
-    V1 --> IM["3. Implementation<br/>/implement-from-plan"]
-    IM --> R["4. Independent Review<br/>/review-plan"]
-    R --> A["5. Remediation<br/>/address-review"]
+    V1 --> IM["3. Implementation<br/>/engentic-implement"]
+    IM --> R["4. Independent Review<br/>/engentic-review"]
+    R --> A["5. Remediation<br/>/engentic-remediate"]
     A --> R
-    R --> H["6. Human-Approved Merge<br/>(never automated)"]
+    R --> RL["Read-only Readiness<br/>/engentic-release"]
+    RL --> H["6. Human / CI Release<br/>(never automated)"]
 ```
 
-For small, single-PR changes, `/quick-task` runs a bounded fast lane and escalates to `/plan-from-issue` if scope grows. The fast lane is for work whose files can all be named before editing; security-sensitive, public-contract, migration and irreversible changes stop and ask first.
+For small, single-PR changes, `/engentic-patch` runs a bounded fast lane and escalates to `/engentic-plan` if scope grows. The fast lane is for work whose files can all be named before editing; security-sensitive, public-contract, migration and irreversible changes stop and ask first.
 
-Run `/review-plan` and `/address-review` on fast-lane changes using the scope note as the review target. Both skills use a per-head report beside the note.
+The fast lane resolves the scope note from the issue reference or a kebab-case slug for a free-text task. For a new task, it creates a branch from a clean working tree before writing the note or editing source files. When resuming, it uses the branch recorded in the scope note.
+
+Use `/engentic-debug` for read-only-by-default root-cause investigation and sibling-copy sweeps before editing code. Use `/engentic-release` for read-only release readiness assessment (`GO` / `NO-GO`) while deterministic CI (`.github/workflows/release.yml`) owns actual publishing.
+
+Run `/engentic-review` and `/engentic-remediate` on fast-lane changes using the scope note as the review target. `engentic-review` also supports standalone plan-free review of working-tree changes, pull requests, Git reference ranges, and targeted files or subsystems while keeping planned/fast-lane target resolution mandatory whenever an issue or orchestrator expects one.
+
+For inline working-tree findings, fix the findings directly and repeat the same review scope. Use `/engentic-remediate` when a matching report or PR review comment is available and the checkout is clean on the required branch.
+
+Legacy skill names remain available as deprecated compatibility aliases; see [Skills reference](SKILLS.md) for the complete mapping and cross-harness implicit-invocation limitations (OpenCode, Pi, and Antigravity do not honor per-skill frontmatter suppression).
+
+For either target, the review matrix names each claim's origin and the revision behind each check. A stale result needs a fresh check or proof that later changes leave it valid. The report also records up to eight investigated leads.
+
+When a second full review is selected, both reviewers receive the same requirements and revision in fresh read-only contexts. Their findings stay hidden until both finish and are reconciled into one verified report that preserves supported one-sided findings.
+
+Review effort follows potential harm, blast radius and verification gaps. Routine changes keep one review when review is due. An important known gap gets one bounded focused pass, and a disputed existing finding gets a counterexample check rather than another whole-change search. Critical exposure selects the independent full-review path when authorized, while a narrow destructive path needs concrete recovery evidence even if reviewers agree.
 
 The [workflow contract](../contracts/WORKFLOW.md) defines the lifecycle rules.
 The [plan format](../contracts/PLAN-FORMAT.md) defines the artifacts shared
-across stages. See the [CLI reference](CLI.md#command-map) for Git-root plan
-resolution and read-only lookup of legacy remote-keyed plans.
+across stages. The [concise plan example](examples/concise-plan.md) shows a
+short index, two executable stages, and a comparison across the files
+implementation reads. See the [CLI reference](CLI.md#command-map) for Git-root
+plan resolution and read-only lookup of legacy remote-keyed plans.
 
-## Run end-to-end with `/engineer`
+## Run end-to-end with `/engentic-engineer`
 
 From a project session, ask `Engineer #123` or give a task description.
 
-Use the installed `engineer` skill when one request should carry through
+Use the installed `engentic-engineer` skill when one request should carry through
 intake, routing, planning, implementation, and optional review. It delegates to
-the lifecycle skills rather than replacing them.
+the canonical lifecycle skills rather than replacing them.
 
 | Harness | Invocation | Runtime verification |
 | :------ | :--------- | :------------------- |
-| Claude Code | `/engineer` | No live run |
-| Codex | `$engineer` | No live run |
-| OpenCode | Ask the agent to use the `engineer` skill | No live run |
+| Claude Code | `/engentic-engineer` | No live run |
+| Codex | `$engentic-engineer` | No live run |
+| OpenCode | Ask the agent to use the `engentic-engineer` skill | No live run |
 
 It reports exactly one outcome: `No change needed / Existing solution
 available`, `Implementation complete (local, no PR)`, `PR opened — independent
 review passed`, `PR opened — awaiting separate review`, or `Blocked /
-Escalated`. It pauses before any consequential trade-off, such as a new
-dependency or external service, and files at most one duplicate-checked issue
-for a free-text task. It never merges, deploys, force-pushes, or bypasses
+Escalated`. It proceeds with reversible choices the task leaves open and
+records them and their rejected alternatives for review. New dependencies,
+external services, licensing or security obligations, and unauthorized one-way
+actions require approval. If nobody can answer, it uses an authorized reversible option
+that meets the task when available. It files at most one duplicate-checked
+issue for a free-text task. It never merges, deploys, force-pushes, or bypasses
 protections.
 
 ### Practical composition smoke checklist
@@ -349,7 +383,8 @@ Run these by hand in one harness on a scratch repository. Each checks a routing
 or handoff rule; none needs a multi-model benchmark.
 
 - **Fast lane.** Ask for a bounded, non-security change in one or two files. The
-  agent routes to `/quick-task` with no issue, research, or review.
+  agent routes to `/engentic-patch`. With an isolated reviewer, the orchestrator
+  takes over at the verified commit and opens the PR after review clears blocking findings.
 - **No-code exit.** Ask for behavior the repository already provides. The agent
   reports `No change needed / Existing solution available` and edits nothing.
 - **Continuous plan.** Ask for a change with real coupling. The agent plans,
@@ -361,7 +396,25 @@ or handoff rule; none needs a multi-model benchmark.
 - **Scope-growth handoff.** Grow a fast-lane task past its assumed scope without
   crossing a hard stop. The agent records `Reason: scope-growth` and continues
   into planning with the branch. A hard-stop trigger, such as a secret or a
-  public default change, always stops and asks.
+  public default change discovered during fast-lane work, stops that work.
+
+## Write project documentation
+
+When your harness has Engentic rules installed, ask the agent to write or
+update a README or technical document. The rules direct it to
+`engentic-document`. In a skills-only setup, invoke `engentic-document`
+directly. The skill follows your project's instructions, keeps first-use steps
+in the README, and puts detailed reference in your existing docs. It checks
+claims, examples, and links against the project.
+
+## Check prose with Vale
+
+When a compatible Vale binary is installed, project documentation gets local,
+advisory feedback from Engentic's baseline. Set `Prose feedback` under `Docs` in
+`.agents/workflow.md` to select a trusted project config or disable automatic
+checks with `none`; `engentic-init` exposes these choices during onboarding. For
+plans, opt in or request feedback. See the
+[Vale configuration and commands](../contracts/PROSE-LINT.md).
 
 ## First verified task
 

@@ -15,7 +15,7 @@ engentic
 
 On Windows, extract `engentic.exe` from the `windows_amd64` or `windows_arm64` release archive and double-click it. On macOS and Linux, run the extracted binary as `./engentic` in a terminal.
 
-Choose coding agents and optional Tokless tools with inline checkboxes. Setup can install a safety hook that checks for risky commands. Review the selections and any skill replacements before confirming. Use `engentic install --dry-run` to preview changes or `engentic install --apply` for a scripted core install. [Getting started](docs/GETTING-STARTED.md#install-from-a-prebuilt-release)
+Choose coding agents found on PATH and optional Tokless tools with inline checkboxes. Press `a` to select or clear all items in the current list. Setup can install a safety hook that checks for risky commands. Before you confirm, setup shows which agents will receive optional tools and any skills it will replace. Use `engentic install --dry-run` to preview changes or `engentic install --apply` for a scripted core install. [Getting started](docs/GETTING-STARTED.md#install-from-a-prebuilt-release)
 
 ## Use
 
@@ -25,14 +25,17 @@ Start a coding agent session in your repository and enter the task or issue.
 Engineer <your task or issue number>
 ```
 
-The `engineer` skill checks for an existing solution, routes bounded work to `quick-task`, and coordinates planning, implementation, and optional independent review for larger changes. Merging stays with a human.
+The `engentic-engineer` skill checks for an existing solution, routes bounded work to `engentic-patch`, and coordinates planning and implementation for larger changes. When an isolated reviewer is available, both paths get independent review before the PR opens. Each task reads the repository's decision log first and appends the decisions it makes; `engentic decide list` shows the current ones. Reversible choices the task leaves open proceed and appear in the final report. Merging stays with a human.
 
-For individual stages, use `file-issue`, `research-feature`, `plan-from-issue`, `implement-from-plan`, `review-plan`, or `address-review`. Other skills include `project-init`, `state-audit`, `app-documentation`, `design-taste`, and `skill-eval`.
+For individual stages and standalone tasks, use `engentic-issue`, `engentic-research`, `engentic-debug`, `engentic-plan`, `engentic-implement`, `engentic-review`, `engentic-remediate`, `engentic-init`, `engentic-release`, [`engentic-document`](docs/GETTING-STARTED.md#write-project-documentation), `engentic-audit`, `engentic-curate`, or `engentic-eval`. Legacy skill names remain as deprecated aliases; see the [skills reference and migration guide](docs/SKILLS.md).
+
+The `engentic-review` skill supports both planned/fast-lane targets (with per-head reports recording claim origins, check revisions, and investigated leads) and standalone plan-free reviews.
 
 ## Documentation
 
-- [Getting started, workflow, and compatibility](docs/GETTING-STARTED.md)
+- [Getting started, workflow, and compatibility](docs/GETTING-STARTED.md) and [skills reference](docs/SKILLS.md)
 - [CLI reference](docs/CLI.md) and [architecture](docs/ARCHITECTURE.md)
 - [Security policy](SECURITY.md) and [security model](docs/SECURITY-MODEL.md)
+- [Advisory prose checks with Vale](contracts/PROSE-LINT.md)
 - [Source research](contracts/SOURCE-RESEARCH.md), [evaluation guide](evals/README.md), and [release verification](docs/RELEASE-VERIFICATION.md)
 - [Full verification](CONTRIBUTING.md#verification-gate), [local test caching](CONTRIBUTING.md#local-iteration), [Apache 2.0 license](LICENSE), and [third-party attribution](docs/LICENSES-AND-ATTRIBUTION.md)

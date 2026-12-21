@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
 	"testing/fstest"
@@ -1104,5 +1105,133 @@ func TestWithHooksReportsNoHookForCoreOnly(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+func TestSkillRenameUpgradeAndCrossHarnessParity(t *testing.T) {
+	home := t.TempDir()
+	backups := filepath.Join(home, ".agents", "backups")
+	v1 := makeBundle("0.6.0", "# Core v1\n", map[string]string{
+		"engineer":    "---\nname: engineer\ndescription: Old engineer.\n---\n",
+		"quick-task":  "---\nname: quick-task\ndescription: Old patch.\n---\n",
+		"review-plan": "---\nname: review-plan\ndescription: Old review.\n---\n",
+	})
+	if _, err := ApplyInstall(ApplyOptions{
+		PlanOptions: PlanOptions{Home: home, Assets: &v1},
+		BackupRoot:  backups,
+	}); err != nil {
+		t.Fatalf("v1 install failed: %v", err)
+	}
+
+	v2 := makeBundle("0.6.1", "# Core v2\n", map[string]string{
+		"engentic-engineer": "---\nname: engentic-engineer\ndescription: Orchestrate.\n---\n",
+		"engentic-patch":    "---\nname: engentic-patch\ndescription: Patch.\n---\n",
+		"engentic-review":   "---\nname: engentic-review\ndescription: Review.\n---\n",
+		"engentic-debug":    "---\nname: engentic-debug\ndescription: Debug.\n---\n",
+		"engentic-release":  "---\nname: engentic-release\ndescription: Release.\n---\n",
+		"engineer":          "---\nname: engineer\ndescription: Deprecated alias.\ndisable-model-invocation: true\nmetadata:\n  deprecated: \"true\"\n  canonical: engentic-engineer\n---\n",
+		"quick-task":        "---\nname: quick-task\ndescription: Deprecated alias.\ndisable-model-invocation: true\nmetadata:\n  deprecated: \"true\"\n  canonical: engentic-patch\n---\n",
+		"review-plan":       "---\nname: review-plan\ndescription: Deprecated alias.\ndisable-model-invocation: true\nmetadata:\n  deprecated: \"true\"\n  canonical: engentic-review\n---\n",
+	})
+	v2fs := v2.FS.(fstest.MapFS)
+	for _, alias := range []string{"engineer", "quick-task", "review-plan"} {
+		v2fs["skills/"+alias+"/agents/openai.yaml"] = &fstest.MapFile{
+			Data: []byte("policy:\n  allow_implicit_invocation: false\n"),
+		}
+	}
+
+	upgradePlan, err := PlanInstall(PlanOptions{Home: home, Assets: &v2})
+	if err != nil {
+		t.Fatalf("v2 plan failed: %v", err)
+	}
+	canonicals := []string{"engentic-engineer", "engentic-patch", "engentic-review", "engentic-debug", "engentic-release"}
+	aliases := []string{"engineer", "quick-task", "review-plan"}
+	sharedSkillsDir := filepath.Join(home, ".agents", "skills")
+	seenShared := map[string]bool{}
+	for _, link := range skillLinkPaths(upgradePlan.CreateSymlinks) {
+		if filepath.Dir(link) == sharedSkillsDir {
+			if seenShared[link] {
+				t.Fatalf("duplicate Codex/Pi shared skill link planned: %s", link)
+			}
+			seenShared[link] = true
+		}
+	}
+	if len(seenShared) != len(canonicals) {
+		t.Fatalf("want %d deduped canonical shared links in %s, got %d (%v)", len(canonicals), sharedSkillsDir, len(seenShared), seenShared)
+	}
+	upgrade, err := ApplyInstall(ApplyOptions{
+		PlanOptions: PlanOptions{Home: home, Assets: &v2},
+		BackupRoot:  backups,
+	})
+	if err != nil {
+		t.Fatalf("v2 upgrade failed: %v", err)
+	}
+	if upgrade.Timestamp == nil {
+		t.Fatal("upgrade must record backup timestamp")
+	}
+
+	roots := []string{".claude/skills", ".agents/skills", ".config/opencode/skills", ".gemini/config/skills", ".copilot/skills", ".cursor/skills"}
+	for _, root := range roots {
+		for _, skill := range canonicals {
+			link := filepath.Join(home, filepath.FromSlash(root), skill)
+			if !isSymlink(link) || !isRegularFileFollow(filepath.Join(link, "SKILL.md")) {
+				t.Errorf("canonical skill missing or broken at %s", link)
+			}
+		}
+		for _, alias := range aliases {
+			link := filepath.Join(home, filepath.FromSlash(root), alias)
+			yamlPath := filepath.Join(link, "agents", "openai.yaml")
+			data, readErr := os.ReadFile(yamlPath)
+			if !isSymlink(link) || readErr != nil || !strings.Contains(string(data), "allow_implicit_invocation: false") {
+				t.Errorf("alias or openai.yaml broken at %s (err=%v)", link, readErr)
+			}
+		}
+	}
+
+	doc, err := RunDoctorWithOptions(DoctorOptions{Home: home, Assets: &v2})
+	if err != nil || doc.Status != "ok" {
+		t.Fatalf("doctor after upgrade = %+v (err=%v), want ok", doc, err)
+	}
+
+	if _, err := Rollback(backups, *upgrade.Timestamp, false, false); err != nil {
+		t.Fatalf("rollback failed: %v", err)
+	}
+	for _, root := range roots {
+		for _, skill := range canonicals {
+			if pathExistsNoFollow(filepath.Join(home, filepath.FromSlash(root), skill)) {
+				t.Errorf("rollback left canonical skill %s/%s", root, skill)
+			}
+		}
+		for _, alias := range aliases {
+			legacyDir := filepath.Join(home, filepath.FromSlash(root), alias)
+			if _, err := os.Stat(filepath.Join(legacyDir, "SKILL.md")); err != nil {
+				t.Errorf("rollback did not restore legacy skill %s: %v", legacyDir, err)
+			}
+			if pathExistsNoFollow(filepath.Join(legacyDir, "agents", "openai.yaml")) {
+				t.Errorf("rollback left v2 agents/openai.yaml under %s", legacyDir)
+			}
+		}
+		legacy := filepath.Join(home, filepath.FromSlash(root), "engineer", "SKILL.md")
+		data, err := os.ReadFile(legacy)
+		if err != nil || !strings.Contains(string(data), "Old engineer.") {
+			t.Errorf("rollback did not restore legacy skill at %s: %q (%v)", legacy, data, err)
+		}
+	}
+
+	if _, err := ApplyInstall(ApplyOptions{
+		PlanOptions: PlanOptions{Home: home, Assets: &v2},
+		BackupRoot:  backups,
+	}); err != nil {
+		t.Fatalf("re-apply failed: %v", err)
+	}
+	if _, err := ApplyUninstall(home, backups, nil, ""); err != nil {
+		t.Fatalf("uninstall failed: %v", err)
+	}
+	for _, root := range roots {
+		for _, name := range append(slices.Clone(canonicals), aliases...) {
+			if pathExistsNoFollow(filepath.Join(home, filepath.FromSlash(root), name)) {
+				t.Errorf("uninstall left %s/%s", root, name)
+			}
+		}
 	}
 }

@@ -93,16 +93,16 @@ func TestInstallerLifecycle(t *testing.T) {
 	for _, rel := range []string{contracts + "/WORKFLOW.md", "/.agents/engentic/hooks/one-way-door-guard.sh", "/.agents/engentic/current/RELEASE.json"} {
 		lifecycleFile(t, home+rel)
 	}
-	expected := migrationRead(t, "../../skills/engineer/SKILL.md")
+	expected := migrationRead(t, "../../skills/engentic-engineer/SKILL.md")
 	roots := []string{"/.claude/skills", "/.agents/skills", "/.config/opencode/skills", "/.gemini/config/skills", "/.copilot/skills", "/.cursor/skills"}
 	for _, root := range roots {
-		for _, name := range []string{"quick-task", "project-init", "research-feature"} {
+		for _, name := range []string{"engentic-patch", "engentic-init", "engentic-research", "engentic-debug", "engentic-release", "quick-task", "project-init", "research-feature"} {
 			lifecycleFile(t, home+root+"/"+name+"/SKILL.md")
 		}
-		link := home + root + "/engineer"
+		link := home + root + "/engentic-engineer"
 		migrationLink(t, link)
 		if migrationRead(t, link+"/SKILL.md") != expected {
-			t.Errorf("engineer content differs at %s", link)
+			t.Errorf("engentic-engineer content differs at %s", link)
 		}
 	}
 	lifecycleDoctor(t, home, "ok")
@@ -121,12 +121,14 @@ func TestInstallerLifecycle(t *testing.T) {
 		migrationAbsent(t, home+rel)
 	}
 	for _, root := range roots {
+		migrationAbsent(t, home+root+"/engentic-engineer")
 		migrationAbsent(t, home+root+"/engineer")
 	}
 	lifecycleCommand[install.RollbackResult](t, home, 0, "rollback", un["timestamp"].(string))
 	lifecycleFile(t, home+claudeRule)
 	migrationLink(t, home+claudeSkill)
 	for _, root := range roots {
+		lifecycleFile(t, home+root+"/engentic-engineer/SKILL.md")
 		lifecycleFile(t, home+root+"/engineer/SKILL.md")
 	}
 	rb := lifecycleCommand[map[string]any](t, home, 0, "rollback", first["timestamp"].(string))
@@ -136,6 +138,7 @@ func TestInstallerLifecycle(t *testing.T) {
 	migrationAbsent(t, home+claudeRule)
 	migrationAbsent(t, home+claudeSkill)
 	for _, root := range roots {
+		migrationAbsent(t, home+root+"/engentic-engineer")
 		migrationAbsent(t, home+root+"/engineer")
 	}
 }

@@ -1,0 +1,6 @@
+extends: substitution
+message: "Use '%s' instead of '%s' for the tool name."
+level: suggestion
+swap:
+  Open Code|Opencode|opencode: OpenCode
+  Code Graph|Codegraph|codegraph: CodeGraph

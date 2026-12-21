@@ -35,7 +35,7 @@ The installed skills use [`engentic session`](CLI.md#offline-session-sanitizer-s
 
 1. **Mandatory offline pre-processing (structural stats by default):** The sanitizer runs locally and emits bounded structural counts (sanitized tool labels, integer exit codes, anonymous session counts) into git-ignored `evals/staging/` with `0600` permissions. The Go binary uses `git check-ignore` before writing either staged file. It refuses to write if Git cannot confirm that both files are ignored. Natural-language excerpts and redacted error summaries are omitted unless `--include-excerpts` is explicitly passed.
 2. **Redaction tests are NOT a disclosure guarantee:** Automated pattern matching cannot guarantee zero leakage of subtle proprietary or personal details.
-3. **Separate SHA-256-bound approval manifest:** Approval metadata lives in a minimal sidecar manifest (`<digest>.approval.json`), never inside the excerpt digest itself. Before any hosted model reads a staged digest (`skill-eval` or historical `design-taste` mode), the workflow must run the sanitizer's `check-approval <digest>` command and stop on any missing, unapproved, revoked, or SHA-mismatched (`stale`) status without printing or reading digest contents.
+3. **Separate SHA-256-bound approval manifest:** Approval metadata lives in a minimal sidecar manifest (`<digest>.approval.json`), never inside the excerpt digest itself. Before any hosted model reads a staged digest (`engentic-eval` or historical `engentic-curate` mode), the workflow must run the sanitizer's `check-approval <digest>` command and stop on any missing, unapproved, revoked, or SHA-mismatched (`stale`) status without printing or reading digest contents.
 
 ## 3. Project Discovery and Overlay Initialization
 
@@ -79,6 +79,19 @@ RTK hooks rewrite commands, and ProjectMem and CodeGraph hooks can add repositor
    `evals/live_intent_session.py` runs F14 sessions with the same session home, write-denial probe and launcher, limited to 1,800 seconds and 90 shell commands. It extracts the fixture's source commit with `git archive`, commits it once with fixed metadata and a placeholder origin, and copies the sanitized plan overlay into the plan root; no review report, transcript or local path enters the session. Spend limits are one pilot session, eighteen measured sessions and one rerun after an infrastructure failure. `evals/score_intent.py` reads Git, the working tree and the final message, and never runs agent-written code.
 
 7. **Planned F3 fixture:** the planned F3 fixture uses the same contained routing scorer for behavioral tests. The F3 2.0.0 comparison driver prepares a private six-slot experiment, verifies its pins and sandbox before measurement, and claims the artifact root once. It records a slot before invoking the model process, including failed launches. Each isolated auth copy is removed on exit. Its synthetic origin identifies the supplied plan locally. Agents have no reason to contact it or change Git metadata. The historical F3 replay reads private experiment artifacts locally and emits the same sanitized fields as the original report.
+
+8. **Contextual tool guidance evaluation (`F14`):** `evals/score_tool_guidance.py` runs task checks and hidden tests only through `score_f4.contained_run`. `evals/live_tool_guidance_session.py` isolates `HOME`, `ENGENTIC_PLAN_DIR`, and `PROJECTMEM_HOME` per workspace, keeps identical sandbox and approval permissions across arms `a`–`d`, and refuses live execution without explicit `--authorized` confirmation and a positive `--max-starts` budget cap.
+
+## 7. Release Readiness Boundary
+
+`engentic-release` is strictly read-only: it assesses readiness and writes a human checklist. It never bumps `VERSION`, creates tags, runs `gh release create`, merges pull requests, or publishes artifacts. Release execution remains in deterministic CI (`.github/workflows/release.yml`).
+
+## Optional Vale feedback
+
+Select a trusted configuration explicitly and disable global configuration.
+Engentic's baseline uses local rules without package downloads. Pass only
+the Markdown files you intend to check. Keep output from plan and scope notes
+local because findings can quote their contents.
 
 ## CI scope
 
