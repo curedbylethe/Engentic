@@ -728,7 +728,15 @@ class TestSkillEcosystemRefactor(unittest.TestCase):
         patch = self._norm("skills/engentic-patch/SKILL.md")
         self.assertIn("delegate to `engentic-patch`. Request a verified-commit handoff if fresh-context isolation is available.", engineer)
         self.assertIn("complete the PR steps once blocking findings clear", engineer)
+        branch = patch.index("Create branch `<prefix>/<short-slug>`")
+        edit = patch.index("Touch only listed files")
+        commit = patch.index("Commit per meaningful change")
         handoff = patch.index("return the scope note and verified `HEAD` before pushing or opening a PR")
+        self.assertLess(branch, edit)
+        self.assertLess(patch.index("require a clean working tree"), branch)
+        self.assertLess(edit, commit)
+        self.assertLess(commit, handoff)
+        self.assertIn("When resuming with a recorded `Branch:`, require that branch before editing.", patch)
         self.assertLess(handoff, patch.index("Push and open the PR"))
 
     def test_inline_review_with_no_remediation_target_repeats_scope(self) -> None:
