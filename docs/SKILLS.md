@@ -62,7 +62,7 @@ The Agent Skills specification and `engentic validate check-skills` require YAML
 - `SKILL.md` with `disable-model-invocation: true`, `metadata.deprecated: "true"`, and `metadata.canonical: engentic-<verb>`.
 - `agents/openai.yaml` with `policy.allow_implicit_invocation: false`.
 
-`engentic validate check-skills` checks deprecated aliases declared in block or flow metadata. A flow mapping can start on the `metadata:` line or on the next indented line. Each alias must name an existing, non-deprecated `canonical` target distinct from itself.
+`engentic validate check-skills` checks deprecated aliases declared in block or flow metadata. In block metadata, a plain or quoted alias value can start on its key line or on the next indented line. A flow mapping can start on the `metadata:` line or on the next indented line. Each alias must name an existing, non-deprecated `canonical` target distinct from itself.
 
 | Harness | Skills root | Explicit canonical invocation | Explicit legacy alias | Implicit alias suppression |
 | :--- | :--- | :--- | :--- | :--- |

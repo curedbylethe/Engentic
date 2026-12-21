@@ -123,17 +123,20 @@ func stripYAMLInlineComment(val string) string {
 	return strings.TrimSpace(val[:sc.lineEnd(val)])
 }
 
+func (sc *yamlScanner) foldLine(line string) (part, separator string) {
+	part = strings.TrimSpace(line[:sc.lineEnd(line)])
+	// A final unescaped backslash suppresses the newline in a double-quoted scalar.
+	if sc.quote == '"' && (len(line)-len(strings.TrimRight(line, `\`)))%2 != 0 {
+		return part[:len(part)-1], ""
+	}
+	return part, " "
+}
+
 func readYAMLFlowMapping(line string, continuation []string) (string, int) {
 	sc := newYAMLScanner(true)
 	var mapping strings.Builder
 	for consumed := 0; ; consumed++ {
-		part := strings.TrimSpace(line[:sc.lineEnd(line)])
-		separator := " "
-		// A final unescaped backslash suppresses the newline in a double-quoted scalar.
-		if sc.quote == '"' && (len(line)-len(strings.TrimRight(line, `\`)))%2 != 0 {
-			part = part[:len(part)-1]
-			separator = ""
-		}
+		part, separator := sc.foldLine(line)
 		mapping.WriteString(part)
 		if sc.depth == 0 {
 			if strings.HasSuffix(part, "}") {
@@ -148,6 +151,45 @@ func readYAMLFlowMapping(line string, continuation []string) (string, int) {
 		line = continuation[consumed]
 	}
 	return "", 0
+}
+
+// shortcut: read plain and quoted alias scalars, extend only if alias metadata needs other YAML node types.
+func readYAMLBlockScalar(value string, continuation []string, indent int) (string, int) {
+	sc := newYAMLScanner(false)
+	part, separator := sc.foldLine(value)
+	var scalar strings.Builder
+	scalar.WriteString(part)
+	consumed := 0
+	for i, line := range continuation {
+		if sc.quote == 0 {
+			if sc.afterClosed {
+				break
+			}
+			trimmed := strings.TrimSpace(line)
+			if trimmed == "" || strings.HasPrefix(trimmed, "#") {
+				continue
+			}
+			nextIndent, ok := yamlBlockIndent(line)
+			if !ok || nextIndent <= indent {
+				break
+			}
+			_, _, mapping := splitYAMLKeyValue(trimmed, false)
+			if mapping || strings.HasPrefix(trimmed, "{") || strings.HasPrefix(trimmed, "[") ||
+				trimmed == "-" || strings.HasPrefix(trimmed, "- ") || strings.HasPrefix(trimmed, "-\t") {
+				break
+			}
+		}
+		if scalar.Len() != 0 {
+			scalar.WriteString(separator)
+		}
+		part, separator = sc.foldLine(line)
+		scalar.WriteString(part)
+		consumed = i + 1
+	}
+	if sc.quote != 0 {
+		return value, 0
+	}
+	return scalar.String(), consumed
 }
 
 func unquoteYAMLScalar(raw string) string {
@@ -309,7 +351,7 @@ func parseSkillDeprecation(frontmatter string) (deprecated bool, canonical strin
 		} else if indent != 0 {
 			continue
 		}
-		key, val, hasKV := splitYAMLKeyValue(trimmed, false)
+		key, val, hasKV := splitYAMLKeyValue(line[indent:], false)
 		if !hasKV {
 			continue
 		}
@@ -324,7 +366,11 @@ func parseSkillDeprecation(frontmatter string) (deprecated bool, canonical strin
 			}
 			continue
 		}
-		assign(inMetadata, key, val)
+		if key == "deprecated" || key == "canonical" {
+			value, consumed := readYAMLBlockScalar(val, lines[i+1:], indent)
+			i += consumed
+			assign(inMetadata, key, value)
+		}
 	}
 	switch {
 	case hasMetaDep:
