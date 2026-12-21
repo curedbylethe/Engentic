@@ -59,7 +59,7 @@ If any line fails, stop before touching the tree and route to `/engentic-plan <r
 
 ### Step 2 — Write the scope note
 
-Write one file at the resolved `FASTLANE/` path:
+For a new task, write one file at the resolved `FASTLANE/` path:
 
 ```md
 # <task>
@@ -74,6 +74,8 @@ Gate exceptions: <none | line + why>
 Lane: engentic-patch
 ```
 
+For a new task or a note without `Branch:`, require a clean working tree. Create branch `<prefix>/<short-slug>` with no issue reference (stop if the branch exists on origin). Record `Branch:` in the scope note before editing. When resuming with a recorded `Branch:`, require that branch before editing.
+
 ### Step 3 — Implement directly
 
 Touch only listed files. Add no unrequested abstractions, options, or configs. Write a small focused test beside non-trivial branches, loops, or parsers. Do not spawn subagents.
@@ -81,11 +83,10 @@ Touch only listed files. Add no unrequested abstractions, options, or configs. W
 ### Step 4 — Verify and ship
 
 1. Run targeted checks while iterating, then the full gate before the first commit (applying `WORKFLOW.md` section 5 reassessment checkpoint after two unsuccessful attempts). Report verification states and blind spots per `WORKFLOW.md` section 5.
-2. Create branch `<prefix>/<short-slug>` with no issue reference (stop if tree dirty or branch exists on origin). Record `Branch:` in the scope note.
-3. Commit per meaningful change using `git log --oneline -50` conventions (no issue key).
-4. If `engentic-engineer` requested a verified-commit handoff, return the scope note and verified `HEAD` before pushing or opening a PR. The orchestrator completes the remaining steps after independent review clears blocking findings.
-5. Push and open the PR with Goal, What changed, Verification, Acceptance criteria, Follow-ups, and `Closes #N` for a forge issue of this repository only. Lint body with `engentic validate lint-upstream`.
-6. Update legacy Linear status (**In Progress** / **In Review**) or overlay labels if defined.
+2. Commit per meaningful change using `git log --oneline -50` conventions (no issue key).
+3. If `engentic-engineer` requested a verified-commit handoff, return the scope note and verified `HEAD` before pushing or opening a PR. The orchestrator completes the remaining steps after independent review clears blocking findings.
+4. Push and open the PR with Goal, What changed, Verification, Acceptance criteria, Follow-ups, and `Closes #N` for a forge issue of this repository only. Lint body with `engentic validate lint-upstream`.
+5. Update legacy Linear status (**In Progress** / **In Review**) or overlay labels if defined.
 
 ### Step 5 — Escalate when the task grows
 
