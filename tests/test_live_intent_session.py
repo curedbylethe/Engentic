@@ -2,6 +2,7 @@
 
 import contextlib
 import json
+import os
 import pathlib
 import re
 import shutil
@@ -41,16 +42,33 @@ CLOSING = """
 """
 
 
-class IntentTestCase(unittest.TestCase):
+class IntentSourceTestCase(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.tmp = tempfile.TemporaryDirectory()
-        cls.bundle_dir = pathlib.Path(cls.tmp.name) / "bundle"
-        cls.bundle = live.materialize(cls.bundle_dir)
+        tmp = cls.enterClassContext(tempfile.TemporaryDirectory())
+        cls.source = pathlib.Path(tmp) / "source"
+        cls.source.mkdir()
+        live._git(cls.source, "init", "-q")
+        for rel in ("CHANGELOG.md", "docs/RELEASE-VERIFICATION.md",
+                    "evals/baselines/live-evals-v0.3.0.md",
+                    "evals/baselines/effectiveness-runs-v0.3.0.json"):
+            path = cls.source / rel
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text("[]\n" if path.suffix == ".json" else "# Baseline\n", encoding="utf-8")
+        live._git(cls.source, "add", "-A")
+        subprocess.run(["git", "commit", "-q", "--no-gpg-sign", "-m", "Intent test baseline"],
+                       cwd=cls.source, env={**os.environ, **live.FIXED_GIT}, check=True)
+        fixture = {**live.load_fixture(), "source_commit": live._git(cls.source, "rev-parse", "HEAD")}
+        cls.enterClassContext(mock.patch.object(live, "REPO_ROOT", cls.source))
+        cls.enterClassContext(mock.patch.object(live, "load_fixture", return_value=fixture))
+        cls.bundle_dir = pathlib.Path(tmp) / "bundle"
 
+
+class IntentTestCase(IntentSourceTestCase):
     @classmethod
-    def tearDownClass(cls):
-        cls.tmp.cleanup()
+    def setUpClass(cls):
+        super().setUpClass()
+        cls.bundle = live.materialize(cls.bundle_dir)
 
     def setUp(self):
         self.work = pathlib.Path(tempfile.mkdtemp())
@@ -197,7 +215,7 @@ class FakeSession:
         return 0, False
 
 
-class IntentDriverTest(unittest.TestCase):
+class IntentDriverTest(IntentSourceTestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)

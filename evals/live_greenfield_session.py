@@ -175,7 +175,8 @@ def prepare_maintenance(build: pathlib.Path, work: pathlib.Path) -> dict:
     record = json.loads((build / "result.json").read_text(encoding="utf-8"))
     arm = record["arm"]
     repo = work / "repo"
-    subprocess.run(["git", "clone", "-q", str(build / "repo"), str(repo)], check=True, capture_output=True)
+    subprocess.run(["git", "clone", "-q", "-c", "user.name=Eval Harness", "-c", "user.email=eval@example.invalid",
+                    str(build / "repo"), str(repo)], check=True, capture_output=True)
     _git(repo, "checkout", "-q", record["build_commit"])
     _git(repo, "remote", "set-url", "origin", ORIGIN)
     _exclude(repo)
