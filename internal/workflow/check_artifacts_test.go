@@ -112,6 +112,31 @@ func TestCheckSkillsDeprecatedAliases(t *testing.T) {
 	writeSkill(dir, "flow-hash-in-quote", "---\nname: flow-hash-in-quote\ndescription: Valid.\nmetadata: {note: \"a # b\", deprecated: true, canonical: engentic-review} # trailing\n---\n")
 	checkDiagnostics(t, CheckSkills(dir))
 
+	for _, tt := range []struct {
+		name, metadata, want string
+	}{
+		{"block-indented-deprecated", "metadata:\n  deprecated: # alias\n    \"true\"\n  canonical: old", "deprecated skill cannot alias itself"},
+		{"block-indented-canonical", "metadata:\n  deprecated: true\n  canonical:\n    old", "deprecated skill cannot alias itself"},
+		{"block-continued-deprecated", "metadata:\n  deprecated: \"tr\\\n    ue\"\n  canonical: old", "deprecated skill cannot alias itself"},
+		{"block-unindented-quoted-continuation", "metadata:\n  deprecated: \"tr\\\nue\"\n  canonical: old", "deprecated skill cannot alias itself"},
+		{"block-continued-canonical", "metadata:\n  deprecated: true\n  canonical: \"o\\\n    ld\"", "deprecated skill cannot alias itself"},
+		{"flow-indented-deprecated", "metadata: {\n  deprecated:\n    \"true\",\n  canonical: old\n}", "deprecated skill cannot alias itself"},
+		{"flow-continued-canonical", "metadata: {deprecated: true, canonical: \"o\\\n  ld\"}", "deprecated skill cannot alias itself"},
+		{"block-deprecated-collection", "metadata:\n  deprecated:\n    nested: true\n  canonical: old", ""},
+		{"block-continued-plain", "metadata:\n  deprecated:\n    true\n    next\n  canonical: old", ""},
+		{"block-canonical-collection", "metadata:\n  deprecated: true\n  canonical:\n    nested: old", "deprecated skill missing canonical target"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			root := t.TempDir()
+			path := writeSkill(root, "old", "---\nname: old\ndescription: Old.\n"+tt.metadata+"\n---\n")
+			if tt.want == "" {
+				checkDiagnostics(t, CheckSkills(root))
+			} else {
+				checkDiagnostics(t, CheckSkills(root), path+": "+tt.want)
+			}
+		})
+	}
+
 	missing := writeSkill(dir, "missing-target", "---\nname: missing-target\ndescription: Old.\nmetadata:\n  deprecated: \"true\"\n---\n")
 	self := writeSkill(dir, "self-alias", "---\nname: self-alias\ndescription: Old.\nmetadata:\n  deprecated: true\n  canonical: self-alias\n---\n")
 	absent := writeSkill(dir, "absent-target", "---\nname: absent-target\ndescription: Old.\nmetadata:\n  deprecated: \"true\"\n  canonical: engentic-nope\n---\n")

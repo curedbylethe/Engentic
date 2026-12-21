@@ -6,7 +6,7 @@
 
 - Added canonical `engentic-debug` (read-only-by-default systematic defect investigation) and `engentic-release` (strictly read-only release readiness assessment; publishing remains in deterministic CI).
 - Added `docs/SKILLS.md` documenting all 15 canonical `engentic-<verb>` skills, legacy alias mappings, cross-harness discovery, and implicit-invocation limitations.
-- Added deprecated-alias validation to `engentic validate check-skills` (requiring non-empty, non-self, existing, non-deprecated `canonical` targets).
+- Added deprecated-alias validation to `engentic validate check-skills` for block and flow metadata, including multiline plain and quoted values. Targets must exist, differ from the alias, and be canonical skills.
 - Added the `a` key to select or clear all coding agents or optional tools in the current setup checklist.
 - Documented verified ProjectMem `0.3.7` persistence, clone, concurrency, and global-promotion limits in `docs/PROJECTMEM-PERSISTENCE.md` with the opt-in check `scripts/test-projectmem-persistence.py`.
 - Added optional `## Tools` (`ProjectMem: off | local`) to `contracts/OVERLAY-TEMPLATE.md` and `contracts/WORKFLOW.md`, and updated `skills/engentic-init/SKILL.md` (formerly `skills/project-init/SKILL.md`) to expose documented Vale `Prose feedback` choices and optional ProjectMem modes without running `pjm init` or recommending writable `shared` tracking.
