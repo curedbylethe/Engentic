@@ -2,6 +2,23 @@
 
 ## [Unreleased]
 
+## [0.7.1] - 2026-12-22
+
+### Added
+
+- Maintainers can preview a release and prepare a versioned pull request from GitHub Actions. ([#200](https://github.com/curedbylethe/Engentic/pull/200)) by @curedbylethe
+
+### Fixed
+
+- - Repin release preparation, tagging, publishing, and Homebrew distribution to `release-infra` commit `3706a3f4c7e9c432612aa397995cc427269566e7`. The previous commit came from a deleted branch and GitHub Actions rejected the workflow before starting any jobs. The replacement commit has the same Git tree and is reachable from upstream `main`. - Keep the checkout references, attestation signer digests, and documentation aligned. Check both pairs of checkout references in the release workflow test. ([#202](https://github.com/curedbylethe/Engentic/pull/202)) by @curedbylethe
+- absorb manual changelog notes by default ([#203](https://github.com/curedbylethe/Engentic/pull/203)) by @curedbylethe
+
+### Other Changes
+
+- - Remove 13 deprecated skill directories from the embedded release payload. - Update setup, lifecycle, migration, and ecosystem tests to require canonical skills only. - Remove deprecated alias mappings and compatibility instructions from maintained docs. ([#201](https://github.com/curedbylethe/Engentic/pull/201)) by @curedbylethe
+
+### Notes
+
 ### Removed
 
 - Removed the 13 deprecated skill aliases. Use the canonical `engentic-<verb>` skills instead: `engineer` -> `engentic-engineer`, `plan-from-issue` -> `engentic-plan`, `implement-from-plan` -> `engentic-implement`, `review-plan` -> `engentic-review`, `address-review` -> `engentic-remediate`, `quick-task` -> `engentic-patch`, `file-issue` -> `engentic-issue`, `research-feature` -> `engentic-research`, `project-init` -> `engentic-init`, `app-documentation` -> `engentic-document`, `state-audit` -> `engentic-audit`, `design-taste` -> `engentic-curate`, `skill-eval` -> `engentic-eval`. The deprecated-alias validation in `engentic validate check-skills` is removed with them.
