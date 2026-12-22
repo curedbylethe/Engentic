@@ -68,7 +68,7 @@ class TestReleaseWorkflow(unittest.TestCase):
 
     def test_shared_release_pipeline(self) -> None:
         prep = WORKFLOW.with_name("release-prep.yml").read_text(encoding="utf-8")
-        pin = "4cfa75c00fac9b700fabbb2a6354094e939a18bf"
+        pin = "3706a3f4c7e9c432612aa397995cc427269566e7"
         for text, workflow in (
             (prep, "prepare-release"),
             (prep, "tag-release"),
@@ -76,6 +76,8 @@ class TestReleaseWorkflow(unittest.TestCase):
             (self.text, "distribute-homebrew"),
         ):
             self.assertIn(f"reusable-{workflow}.yml@{pin}", text)
+        for text in (prep, self.text):
+            self.assertEqual(re.findall(r"release_infra_ref: (\S+)", text), [pin, pin])
         self.assertIn("require_release_token: true", prep)
         self.assertIn("default: patch", prep)
         self.assertIn("github.event.pull_request.merged == true", prep)
