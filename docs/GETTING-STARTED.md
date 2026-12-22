@@ -68,7 +68,7 @@ and the release tag.
 ```sh
 gh attestation verify "$ARCHIVE" --repo curedbylethe/Engentic \
   --signer-workflow curedbylethe/release-infra/.github/workflows/reusable-publish-goreleaser.yml \
-  --signer-digest 4cfa75c00fac9b700fabbb2a6354094e939a18bf \
+  --signer-digest 3706a3f4c7e9c432612aa397995cc427269566e7 \
   --source-ref "refs/tags/v$VERSION"
 ```
 
