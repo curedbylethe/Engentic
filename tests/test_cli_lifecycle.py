@@ -24,7 +24,7 @@ class TestCliLifecycle(unittest.TestCase):
     def test_migration_lifecycle_via_cli(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             home = pathlib.Path(td) / "home"
-            target = home / ".claude/skills/quick-task"
+            target = home / ".claude/skills/engentic-patch"
             target.mkdir(parents=True)
             (target / "SKILL.md").write_text("custom")
             args = ("--home", str(home), "--only", "claude-code")
@@ -67,12 +67,10 @@ class TestCliLifecycle(unittest.TestCase):
                 ".cursor/skills",
             )
             for root_rel in skill_roots:
-                for skill in ("engentic-patch", "engentic-debug", "engentic-release", "quick-task", "engineer", "review-plan"):
+                for skill in ("engentic-patch", "engentic-engineer", "engentic-review", "engentic-debug", "engentic-release"):
                     link = home / root_rel / skill
                     self.assertTrue(link.is_symlink(), f"{root_rel}/{skill}")
                     self.assertTrue((link / "SKILL.md").is_file(), f"{root_rel}/{skill}/SKILL.md")
-                    if skill in ("quick-task", "engineer", "review-plan"):
-                        self.assertTrue((link / "agents" / "openai.yaml").is_file(), f"{root_rel}/{skill}/agents/openai.yaml")
 
             # Same install through the developer install.sh wrapper, on a second isolated HOME
             home2 = root / "home2"
@@ -88,7 +86,7 @@ class TestCliLifecycle(unittest.TestCase):
             root = pathlib.Path(td)
 
             home = root / "managed"
-            colliding = home / ".claude" / "skills" / "quick-task"
+            colliding = home / ".claude" / "skills" / "engentic-patch"
             colliding.mkdir(parents=True)
             (colliding / "SKILL.md").write_text("# foreign skill\n", encoding="utf-8")
             p = _run("install", "--apply", "--home", str(home))
@@ -122,7 +120,7 @@ class TestCliLifecycle(unittest.TestCase):
             self.assertEqual(json.loads(good.stdout)["status"], "ok")
             self.assertEqual(good.stderr, "")
 
-            link = home / ".claude" / "skills" / "quick-task"
+            link = home / ".claude" / "skills" / "engentic-patch"
             self.assertTrue(link.is_symlink())
             link.unlink()
             broken = _run("doctor", "--home", str(home))
@@ -149,15 +147,15 @@ class TestCliLifecycle(unittest.TestCase):
             self.assertGreater(data["removed_files"], 0, data)
             self.assertFalse((home / ".codex" / "AGENTS.md").exists())
             # Pi shares ~/.agents/skills with Codex and stays installed, so shared
-            # canonical and alias skill links must survive a Codex-only uninstall (GAP-2).
+            # canonical skill links must survive a Codex-only uninstall (GAP-2).
             self.assertTrue((home / ".agents" / "skills" / "engentic-patch").is_symlink())
-            self.assertTrue((home / ".agents" / "skills" / "quick-task").is_symlink())
+            self.assertTrue((home / ".agents" / "skills" / "engentic-patch").is_symlink())
             self.assertIn(START, (home / ".pi" / "agent" / "AGENTS.md").read_text(encoding="utf-8"))
 
             self.assertIn(START, (home / ".claude" / "CLAUDE.md").read_text(encoding="utf-8"))
             self.assertIn(START, (home / ".config" / "opencode" / "AGENTS.md").read_text(encoding="utf-8"))
             self.assertTrue((home / ".claude" / "skills" / "engentic-patch").is_symlink())
-            self.assertTrue((home / ".claude" / "skills" / "quick-task").is_symlink())
+            self.assertTrue((home / ".claude" / "skills" / "engentic-patch").is_symlink())
             self.assertTrue((home / ".agents" / "engentic" / "contracts" / "WORKFLOW.md").is_file())
 
             other = _run("doctor", "--home", str(home), "--only", "claude-code")
@@ -180,10 +178,9 @@ class TestCliLifecycle(unittest.TestCase):
             ts = applied["timestamp"]
             self.assertTrue(ts)
             self.assertIn(START, rule.read_text(encoding="utf-8"))
-            link = home / ".claude" / "skills" / "quick-task"
+            link = home / ".claude" / "skills" / "engentic-patch"
             canon_link = home / ".claude" / "skills" / "engentic-patch"
             self.assertTrue(link.is_symlink())
-            self.assertTrue((link / "agents" / "openai.yaml").is_file())
             self.assertTrue(canon_link.is_symlink())
 
             p = _run("rollback", ts, "--home", str(home))

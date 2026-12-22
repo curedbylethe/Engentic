@@ -246,7 +246,7 @@ class TestToolchainCLI(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("cursor", result.stderr)
         self.assertEqual(self.calls(), [])
-        skill = self.home / ".agents/skills/quick-task"
+        skill = self.home / ".agents/skills/engentic-patch"
         skill.mkdir(parents=True)
         self.assertEqual(self.cli("install", "--with-tools", "--apply", "--only", "codex").returncode, 1)
         self.assertEqual(self.installs(), [])
@@ -267,7 +267,7 @@ class TestToolchainCLI(unittest.TestCase):
         self.assertEqual(self.report("doctor", "--only", "codex")["status"], "ok")
 
     def test_core_failure_keeps_provider_evidence_and_retry_completes(self):
-        collision = self.home / ".agents/skills/quick-task/SKILL.md"
+        collision = self.home / ".agents/skills/engentic-patch/SKILL.md"
         result = self.cli("install", "--with-tools", "--apply", "--only", "codex", FAKE_COLLIDE=str(collision))
         self.assertEqual(result.returncode, 1)
         self.assertTrue((self.home / ".codex/config.toml").exists())

@@ -607,7 +607,21 @@ class TestSkillEcosystemRefactor(unittest.TestCase):
         "engentic-curate",
         "engentic-eval",
     }
-    ALIASES = {}
+    REMOVED_ALIASES = {
+        "engineer",
+        "plan-from-issue",
+        "implement-from-plan",
+        "review-plan",
+        "address-review",
+        "quick-task",
+        "file-issue",
+        "research-feature",
+        "project-init",
+        "app-documentation",
+        "state-audit",
+        "design-taste",
+        "skill-eval",
+    }
 
     def _norm(self, rel: str) -> str:
         return " ".join((REPO / rel).read_text(encoding="utf-8").split())
@@ -631,7 +645,7 @@ class TestSkillEcosystemRefactor(unittest.TestCase):
         import re
 
         legacy_pattern = re.compile(
-            r"(?:/|\$|`)(" + "|".join(re.escape(k) for k in self.ALIASES) + r")(?=`|\b)"
+            r"(?:/|\$|`)(" + "|".join(re.escape(k) for k in sorted(self.REMOVED_ALIASES)) + r")(?=`|\b)"
         )
         targets = [REPO / "rules" / "core.md", *sorted((REPO / "contracts").glob("*.md"))]
         targets.extend(REPO / "skills" / name / "SKILL.md" for name in sorted(self.CANONICAL))
