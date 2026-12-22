@@ -38,7 +38,7 @@ from evals.live_f4_session import (  # noqa: E402
     require_harness,
     session_auth,
 )
-from evals.score_routing import F3_HISTORICAL_VERSION, load_routing_fixture  # noqa: E402
+from evals.score_routing import F10_HISTORICAL_VERSION, F3_HISTORICAL_VERSION, load_routing_fixture  # noqa: E402
 
 ARMS = {
     "before": ("routing-before-21", "4d8c9238e2216312f2fe179c4dfcc5122cbb8a2b"),
@@ -93,7 +93,8 @@ def check_cap(root: pathlib.Path, pilot: bool) -> None:
 
 
 def load_fixture(case: str) -> dict:
-    return load_routing_fixture(CASES[case], F3_HISTORICAL_VERSION if case == "f3" else None)
+    pinned = {"f3": F3_HISTORICAL_VERSION, "f10": F10_HISTORICAL_VERSION}.get(case)
+    return load_routing_fixture(CASES[case], pinned)
 
 
 def prepare(case: str, arm: str, label: str, root: pathlib.Path) -> dict:
