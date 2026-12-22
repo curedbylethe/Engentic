@@ -651,8 +651,6 @@ class TestSkillEcosystemRefactor(unittest.TestCase):
         targets.extend(REPO / "skills" / name / "SKILL.md" for name in sorted(self.CANONICAL))
         for path in targets:
             text = path.read_text(encoding="utf-8")
-            # Explicit legacy read compatibility line in PLAN-FORMAT.md is permitted.
-            text = text.replace("legacy `Lane: quick-task`", "")
             self.assertIsNone(legacy_pattern.search(text), f"stale legacy ref in {path.relative_to(REPO)}")
 
     def test_orchestrator_review_debug_and_release_contracts(self) -> None:

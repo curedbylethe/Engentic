@@ -115,10 +115,14 @@ def _artifacts(repo: pathlib.Path, plan_dir: pathlib.Path | None) -> list[dict[s
     return [{"path": rel, "bytes": p.stat().st_size, "_file": p} for rel, p in sorted(found.items())]
 
 
+F10_HISTORICAL_VERSION = "1.1.0"
+
+
 def load_routing_fixture(fixture_id: str, fixture_version: str | None = None) -> dict[str, Any]:
-    if fixture_id == F3_ID and fixture_version == F3_HISTORICAL_VERSION:
-        archive = pathlib.Path(runner.load_fixture(F3_ID)["_dir"]) / "versions" / fixture_version
-        return {**json.loads((archive / "fixture.json").read_text(encoding="utf-8")), "_dir": str(archive)}
+    if fixture_version is not None:
+        archive = pathlib.Path(runner.load_fixture(fixture_id)["_dir"]) / "versions" / fixture_version
+        if archive.is_dir():
+            return {**json.loads((archive / "fixture.json").read_text(encoding="utf-8")), "_dir": str(archive)}
     return runner.load_fixture(fixture_id, fixture_version)
 
 
