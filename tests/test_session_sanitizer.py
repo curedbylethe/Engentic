@@ -42,7 +42,7 @@ class TestSessionSanitizer(unittest.TestCase):
             log = root / "synth.jsonl"
             secret_marker = "SYNTHETIC_UNIQUE_MARKER_9911"
             log.write_text(
-                json.dumps({"role": "user", "text": f"{secret_marker} /review-plan"}) + "\n",
+                json.dumps({"role": "user", "text": f"{secret_marker} /engentic-review"}) + "\n",
                 encoding="utf-8",
             )
 
@@ -109,7 +109,7 @@ class TestSessionSanitizer(unittest.TestCase):
         with tempfile.TemporaryDirectory() as td:
             root = pathlib.Path(td)
             log = root / "session-dup.jsonl"
-            log.write_text(json.dumps({"role": "user", "text": "Run /review-plan"}) + "\n", encoding="utf-8")
+            log.write_text(json.dumps({"role": "user", "text": "Run /engentic-review"}) + "\n", encoding="utf-8")
             alias = root / "alias.jsonl"
             alias.symlink_to(log)
 
@@ -117,8 +117,8 @@ class TestSessionSanitizer(unittest.TestCase):
             self.assertFalse(digest["include_excerpts"])
             self.assertNotIn("redacted_user_excerpts", digest)
             self.assertEqual(digest["sessions_scanned"], 1)
-            self.assertEqual(digest["skill_invocations"]["review-plan"]["mentions"], 1)
-            self.assertEqual(digest["skill_invocations"]["review-plan"]["sessions"], 1)
+            self.assertEqual(digest["skill_invocations"]["engentic-review"]["mentions"], 1)
+            self.assertEqual(digest["skill_invocations"]["engentic-review"]["sessions"], 1)
             self.assertEqual(digest["recurring_skills"], [])
 
     def test_private_staging_permissions_and_symlink_refusal(self) -> None:
@@ -126,7 +126,7 @@ class TestSessionSanitizer(unittest.TestCase):
             root = pathlib.Path(td).resolve()
             staging_root = _init_staging_repo(root)
             log = root / "event.jsonl"
-            log.write_text(json.dumps({"role": "user", "text": "Run /review-plan"}) + "\n", encoding="utf-8")
+            log.write_text(json.dumps({"role": "user", "text": "Run /engentic-review"}) + "\n", encoding="utf-8")
             nested_out = staging_root / "sub" / "digest.json"
             outside_dir = root / "user-owned-dir"
             outside_dir.mkdir()

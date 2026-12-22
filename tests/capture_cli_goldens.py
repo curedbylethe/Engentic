@@ -97,7 +97,7 @@ def capture_case(name, root):
             write(root, "proposal.json", proposed.stdout)
             return ("init", "--root", ".", "--apply", "proposal.json"), {}
         if name.startswith("session-"):
-            write(root, "session.jsonl", '{"type":"user","text":"Run /plan-from-issue"}\n')
+            write(root, "session.jsonl", '{"type":"user","text":"Run /engentic-plan"}\n')
             args = ("extract", "session.jsonl", "--output", "digest.json")
             if name == "session-extract":
                 args += ("--allow-outside-staging",)

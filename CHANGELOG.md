@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Removed
+
+- Removed the 13 deprecated skill aliases. Use the canonical `engentic-<verb>` skills instead: `engineer` -> `engentic-engineer`, `plan-from-issue` -> `engentic-plan`, `implement-from-plan` -> `engentic-implement`, `review-plan` -> `engentic-review`, `address-review` -> `engentic-remediate`, `quick-task` -> `engentic-patch`, `file-issue` -> `engentic-issue`, `research-feature` -> `engentic-research`, `project-init` -> `engentic-init`, `app-documentation` -> `engentic-document`, `state-audit` -> `engentic-audit`, `design-taste` -> `engentic-curate`, `skill-eval` -> `engentic-eval`. The deprecated-alias validation in `engentic validate check-skills` is removed with them.
+
 ## [0.7.0] - 2026-12-21
 
 ### Added
