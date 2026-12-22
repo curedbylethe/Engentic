@@ -3,7 +3,7 @@
   "mode": "pr",
   "changelog": "CHANGELOG.md",
   "tag_prefix": "v",
-  "unreleased_policy": "fail",
+  "unreleased_policy": "absorb",
   "version_files": [
     {
       "path": "VERSION",
