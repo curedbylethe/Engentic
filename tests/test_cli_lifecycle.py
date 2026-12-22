@@ -149,12 +149,10 @@ class TestCliLifecycle(unittest.TestCase):
             # Pi shares ~/.agents/skills with Codex and stays installed, so shared
             # canonical skill links must survive a Codex-only uninstall (GAP-2).
             self.assertTrue((home / ".agents" / "skills" / "engentic-patch").is_symlink())
-            self.assertTrue((home / ".agents" / "skills" / "engentic-patch").is_symlink())
             self.assertIn(START, (home / ".pi" / "agent" / "AGENTS.md").read_text(encoding="utf-8"))
 
             self.assertIn(START, (home / ".claude" / "CLAUDE.md").read_text(encoding="utf-8"))
             self.assertIn(START, (home / ".config" / "opencode" / "AGENTS.md").read_text(encoding="utf-8"))
-            self.assertTrue((home / ".claude" / "skills" / "engentic-patch").is_symlink())
             self.assertTrue((home / ".claude" / "skills" / "engentic-patch").is_symlink())
             self.assertTrue((home / ".agents" / "engentic" / "contracts" / "WORKFLOW.md").is_file())
 

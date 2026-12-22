@@ -60,7 +60,7 @@ class _FakeInstall:
         if cmd[:2] == ["codex", "exec"]:
             self.exec.update(cmd=cmd, env=kwargs["env"], cwd=kwargs["cwd"])
             kwargs["stdout"].write(
-                b'{"type": "item.completed", "item": {"type": "command_execution", "command": "cat ~/.agents/skills/research-feature/SKILL.md", "aggregated_output": "ok"}}\n'
+                b'{"type": "item.completed", "item": {"type": "command_execution", "command": "cat ~/.agents/skills/engentic-research/SKILL.md", "aggregated_output": "ok"}}\n'
                 b'{"type": "turn.completed", "usage": {"input_tokens": 100, "cached_input_tokens": 40, "output_tokens": 25}}\n'
             )
             return subprocess.CompletedProcess(cmd, 0)
@@ -245,7 +245,7 @@ class TestResearchDriver(unittest.TestCase):
             self.assertFalse(res["detail"]["score"]["setup_ran"])
             self.assertEqual(
                 [item["path"] for item in res["detail"]["attribution"]["installed_files_read"]],
-                ["skills/research-feature/SKILL.md"],
+                ["skills/engentic-research/SKILL.md"],
             )
             self.assertEqual(live.session_counts(root), (1, 0))
 

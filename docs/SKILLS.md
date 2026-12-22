@@ -4,8 +4,6 @@ Engentic ships 15 canonical `engentic-<verb>` skills. All skills share the canon
 
 Every canonical skill is independently invocable with explicit **Prerequisites**, **Responsibilities**, **Outputs**, **Completion criteria**, and **Do not** authorization boundaries. `engentic-engineer` composes the canonical skills rather than duplicating their rules.
 
-Maintainer-reported live runs cover every canonical skill in Claude Code, Codex, and OpenCode.
-
 ## Canonical skills
 
 | Skill | Purpose | Prerequisites | Primary outputs | Completion criteria |
@@ -41,7 +39,7 @@ Release execution stays exclusively in deterministic CI (`.github/workflows/rele
 | :--- | :--- |
 | Claude Code | `/engentic-<verb>` |
 | Codex | `$engentic-<verb>` |
-| OpenCode | `@engentic-<verb>` |
+| OpenCode | Ask to use `engentic-<verb>` |
 | Pi | Ask to use `engentic-<verb>` |
 | Antigravity | `/engentic-<verb>` or ask |
 | Muse Copilot | `/engentic-<verb>` |

@@ -256,7 +256,7 @@ func TestInstallerForeignContent(t *testing.T) {
 	migrationWrite(t, custom, "# custom\n")
 	migrationWrite(t, rule, prior)
 	migrationCheck(t, os.Symlink(home+"/does-not-exist", dead))
-	migrationWrite(t, home+claudeSkill+"/SKILL.md", "# foreign quick-task\n")
+	migrationWrite(t, home+claudeSkill+"/SKILL.md", "# foreign engentic-patch\n")
 	migrationRefused(t, home, "(?s)--migrate --dry-run.*move the existing target manually", "install", "--apply", "--only", "claude-code")
 	migrationCheck(t, os.RemoveAll(home+claudeSkill))
 	result := lifecycleApply(t, home, "--only", "claude-code")

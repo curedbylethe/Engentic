@@ -199,10 +199,10 @@ class TestAttribution(unittest.TestCase):
         events = [
             {"type": "thread.started", "thread_id": "t"},
             {"type": "item.completed", "item": {"type": "command_execution",
-                                                "command": "bash -lc \"sed -n '1,200p' /h/.agents/skills/quick-task/SKILL.md\"",
+                                                "command": "bash -lc \"sed -n '1,200p' /h/.agents/skills/engentic-patch/SKILL.md\"",
                                                 "aggregated_output": "abcd", "exit_code": 0}},
             {"type": "item.completed", "item": {"type": "command_execution",
-                                                "command": "bash -lc 'cat /h/.agents/skills/quick-task/SKILL.md'",
+                                                "command": "bash -lc 'cat /h/.agents/skills/engentic-patch/SKILL.md'",
                                                 "aggregated_output": "xy"}},
             {"type": "item.completed", "item": {"type": "command_execution",
                                                 "command": ["bash", "-lc", "rg -n gate /h/.agents/engentic/contracts/WORKFLOW.md /h/.codex/AGENTS.md"],
@@ -228,7 +228,7 @@ class TestAttribution(unittest.TestCase):
         self.assertEqual(result["installed_files_read"], [
             {"path": ".codex/AGENTS.md", "bytes": None},
             {"path": "contracts/WORKFLOW.md", "bytes": None},
-            {"path": "skills/quick-task/SKILL.md", "bytes": 6},
+            {"path": "skills/engentic-patch/SKILL.md", "bytes": 6},
         ])
         self.assertEqual(result["artifacts_written"], [{"path": "FASTLANE/task.md", "bytes": 5}])
         self.assertEqual((result["turns"], result["agent_messages"]), (2, 1))
