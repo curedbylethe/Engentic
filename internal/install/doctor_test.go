@@ -336,6 +336,13 @@ func TestDoctorReportsPathShadowingAndHookCommandsOutsideStableDir(t *testing.T)
 	if len(hookWarns) != 2 {
 		t.Fatalf("expected exactly 2 hook-command-path warnings (checkout + ENGENTIC_ROOT), got %+v", hookWarns)
 	}
+	var out strings.Builder
+	if err := doc.WriteText(&out, DoctorTextOptions{Unwrapped: true}); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(out.String(), "Current      /old/checkout/hooks/one-way-door-guard.sh\n") {
+		t.Fatalf("expected the configured hook command under Current:\n%s", &out)
+	}
 	joined := hookWarns[0].Detail + "\n" + hookWarns[1].Detail
 	if !strings.Contains(joined, "/old/checkout/hooks/one-way-door-guard.sh") || !strings.Contains(joined, "<ENGENTIC_ROOT>/hooks/one-way-door-guard.sh") {
 		t.Fatalf("unexpected hook warnings: %+v", hookWarns)

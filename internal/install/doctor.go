@@ -748,7 +748,7 @@ func inspectHookCommandPaths(home string, harnesses []string) []DoctorCheck {
 				out = append(out, DoctorCheck{
 					Severity: "WARN",
 					Check:    "hook-command-path",
-					text:     doctorPresentation{title: "Safety hook points outside the managed directory", harness: cfg.harness, fields: []doctorField{{"Config", cfg.path}, {"Command", cmd}, {"Expected", stableGuard}}, action: "Update the hook command to use the managed guard."},
+					text:     doctorPresentation{title: "Safety hook points outside the managed directory", harness: cfg.harness, fields: []doctorField{{"Config", cfg.path}, {"Current", cmd}, {"Expected", stableGuard}}, action: "Update the hook command to use the managed guard."},
 					Detail: fmt.Sprintf(
 						"%s (%s) hook command %q points outside %s; update it to use %s.",
 						cfg.path, cfg.harness, cmd, stableHooksDir, stableGuard,
