@@ -3,6 +3,7 @@ package install
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -477,6 +478,38 @@ func TestDoctorCoreOnlyHarnessesReportNoSafetyHook(t *testing.T) {
 		}
 		if len(hookChecks) != 1 || !strings.HasPrefix(hookChecks[0].Detail, "pi has no safety hook") {
 			t.Fatalf("mixed doctor must flag pi only, got %+v", hookChecks)
+		}
+	})
+	t.Run("text coverage follows Engentic ownership", func(t *testing.T) {
+		home := t.TempDir()
+		if _, err := ApplyInstall(ApplyOptions{PlanOptions: PlanOptions{
+			Home: home, Assets: &bundle, Only: []string{"codex", "antigravity"},
+		}}); err != nil {
+			t.Fatal(err)
+		}
+		report, err := RunDoctorWithOptions(DoctorOptions{
+			Home: home, Assets: &bundle,
+			LookPath: func(string) (string, error) { return "", os.ErrNotExist },
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, verbose := range []bool{false, true} {
+			var out strings.Builder
+			if err := report.WriteText(&out, DoctorTextOptions{Verbose: verbose}); err != nil {
+				t.Fatal(err)
+			}
+			if !strings.Contains(out.String(), "No safety hook: antigravity\n") ||
+				strings.Contains(out.String(), "4 info") || strings.Contains(out.String(), "safety-hook / pi") {
+				t.Fatalf("unexpected coverage (verbose=%t):\n%s", verbose, &out)
+			}
+		}
+		for _, h := range []string{"pi", "antigravity", "copilot", "cursor"} {
+			if !slices.ContainsFunc(report.Checks, func(check DoctorCheck) bool {
+				return check.Check == "safety-hook" && strings.HasPrefix(check.Detail, h+" has no safety hook")
+			}) {
+				t.Errorf("missing legacy safety-hook diagnostic for %s", h)
+			}
 		}
 	})
 }

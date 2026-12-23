@@ -148,7 +148,7 @@ prints that version string unchanged.
 `engentic doctor` prints a formatted report when stdout is a terminal. When
 stdout is piped or redirected, it prints the existing JSON report. Use
 `--json` to force JSON or `--text` to force text. The flags are mutually
-exclusive. Use `--verbose` for the text report with every check, full release
+exclusive. Use `--verbose` for full check details, full release
 identifiers, and complete skill lists. Both `--text` and `--verbose` work
 with redirected output. `--verbose` cannot be combined with `--json`. The
 legacy `engentic install --doctor` form always prints JSON.
@@ -156,7 +156,9 @@ legacy `engentic install --doctor` form always prints JSON.
 The report starts with the health verdict and counts. It lists failures,
 warnings, and unverified checks in separate sections. Identical stale-skill
 findings share one entry with the affected harnesses and skill counts.
-The summary still counts each underlying check. Follow the recovery steps
+The summary counts each underlying displayed check. Text coverage lists
+harnesses with an Engentic-managed installation when those harnesses have no
+safety hook. Follow the recovery steps
 and keep any explicit target flags when running installer commands. A static
 configuration pass only confirms the evidence on disk. Runtime availability
 remains unverified.

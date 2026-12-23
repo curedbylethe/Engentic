@@ -302,9 +302,11 @@ func RunDoctorWithOptions(opts DoctorOptions) (*DoctorReport, error) {
 	checkedHarnessLinks := 0
 	brokenManaged := 0
 	installedHarnesses := map[string]bool{}
+	managedHarnesses := map[string]bool{}
 	for _, meta := range ownership.ManagedFiles {
 		if _, ok := HarnessRuleRelpaths[meta.Harness]; ok && slices.Contains(harnesses, meta.Harness) {
 			installedHarnesses[meta.Harness] = true
+			managedHarnesses[meta.Harness] = true
 		}
 	}
 	ownedSkillsByHarness := map[string]map[string]bool{}
@@ -333,6 +335,7 @@ func RunDoctorWithOptions(opts DoctorOptions) (*DoctorReport, error) {
 		if slices.Contains(harnesses, meta.Harness) {
 			checkedHarnessLinks++
 			installedHarnesses[meta.Harness] = true
+			managedHarnesses[meta.Harness] = true
 			if meta.Kind == "skill" && !slices.Contains(credit, meta.Harness) {
 				credit = append(credit, meta.Harness)
 			}
@@ -518,14 +521,13 @@ func RunDoctorWithOptions(opts DoctorOptions) (*DoctorReport, error) {
 	// 7. Hook commands pointing outside $HOME/.agents/engentic/hooks/.
 	checks = append(checks, inspectHookCommandPaths(home, harnesses)...)
 
-	// 7a. Core-only harnesses have no safety hook; say so explicitly instead
-	// of implying coverage by silence.
+	// Shared skill discovery alone does not establish a managed installation.
 	for _, h := range harnesses {
 		if _, ok := HookSnippetRelpaths[h]; !ok {
 			checks = append(checks, DoctorCheck{
 				Severity: "INFO",
 				Check:    "safety-hook",
-				text:     doctorPresentation{harness: h},
+				text:     doctorPresentation{harness: h, omitFromText: !managedHarnesses[h]},
 				Detail:   fmt.Sprintf("%s has no safety hook (core-only harness); no hook coverage is installed or claimed.", h),
 			})
 		}
