@@ -328,6 +328,7 @@ func runInstaller(command string, args []string, stdout, stderr io.Writer, setup
 			}
 		}
 		if textOutput || verboseDoctor || terminal {
+			display.Unwrapped = !terminal
 			for _, name := range []string{"home", "only", "ownership-file"} {
 				if present[name] {
 					display.ScopeFlags = append(display.ScopeFlags, "--"+name)

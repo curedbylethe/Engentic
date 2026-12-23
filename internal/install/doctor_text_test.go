@@ -74,7 +74,13 @@ func TestDoctorTextMixedEvidence(t *testing.T) {
 				strings.Index(plain, "\nWARNINGS\n") > strings.Index(plain, "\nUNVERIFIED\n") {
 				t.Errorf("incorrect severity order:\n%s", plain)
 			}
+			if !strings.Contains(plain, "\n    "+path+"\n") {
+				t.Error("long evidence path must occupy one logical line")
+			}
 			for _, line := range strings.Split(plain, "\n") {
+				if line == "    "+path {
+					continue
+				}
 				if widthOfLine := uniseg.StringWidth(line); widthOfLine > width {
 					t.Errorf("%d-column report produced a %d-column line: %s", width, widthOfLine, line)
 				}

@@ -165,8 +165,8 @@ remains unverified.
 
 Color is available on capable terminals. Set `NO_COLOR=1` to disable ANSI
 styling. Basic terminals use ASCII markers, and redirected text stays plain.
-Long paths and messages wrap with hanging indentation. The report measures
-display cells and keeps Unicode grapheme clusters together.
+Paths and recovery commands stay on one logical line. In a terminal, long
+messages wrap with hanging indentation at Unicode grapheme boundaries.
 
 Both formats write reports to stdout and command errors to stderr. Doctor
 returns `0` for an `ok` report, including warnings. It returns `1` for a

@@ -57,6 +57,9 @@ func TestDoctorOutputContract(t *testing.T) {
 
 	checkFormats(1, "fail", "Installation requires attention", "Ownership manifest is missing", "engentic install --apply", "Not checked",
 		"Keep --home, --only, --ownership-file when running installer recovery commands.")
+	if out, _ := invoke(1, "doctor", "--text"); !strings.Contains(out, "Keep --home, --only, --ownership-file when running installer recovery commands.\n") {
+		t.Fatalf("redirected text wraps recovery guidance:\n%s", out)
+	}
 	invoke(0, "install", "--apply")
 	checkFormats(0, "ok", "Installation is healthy", "Managed rules & skills", "passed", "No integration expected")
 	codexDir := filepath.Join(home, ".codex")
@@ -85,5 +88,13 @@ func TestDoctorOutputContract(t *testing.T) {
 	if errOut != "" || !strings.Contains(out, "[--json | --text] [--verbose]") ||
 		!strings.Contains(out, "default when stdout is a terminal") {
 		t.Fatalf("incomplete help\n%s\n%s", out, errOut)
+	}
+	if err := os.WriteFile(ownership, []byte(`{"version":`), 0600); err != nil {
+		t.Fatal(err)
+	}
+	checkFormats(1, "fail", "Cannot read ownership manifest", "unexpected EOF")
+	out, _ = invoke(1, "doctor", "--text")
+	if !strings.Contains(out, ownership+"\n") || strings.Contains(out, "installer recovery commands") {
+		t.Fatalf("missing manifest path or unexpected recovery prompt:\n%s", out)
 	}
 }
