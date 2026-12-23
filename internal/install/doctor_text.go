@@ -19,6 +19,7 @@ type doctorPresentation struct {
 	title, harness, action, command string
 	fields                          []doctorField
 	missing, obsolete               []string
+	omitFromText                    bool
 }
 
 func doctorFields(label string, values []string) []doctorField {
@@ -84,6 +85,9 @@ type doctorFinding struct {
 func (r DoctorReport) findings() []doctorFinding {
 	findings := make([]doctorFinding, 0, len(r.Checks))
 	for _, check := range r.Checks {
+		if check.text.omitFromText {
+			continue
+		}
 		finding := doctorFinding{DoctorCheck: check}
 		if check.text.harness != "" {
 			finding.harnesses = []string{check.text.harness}
