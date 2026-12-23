@@ -318,11 +318,15 @@ func RunDoctorWithOptions(opts DoctorOptions) (*DoctorReport, error) {
 		// single-sharer doctor run. Credit every selected harness whose skill
 		// dir holds this link before applying the attribution skip.
 		var sharers []string
+		sharedSkillDir := false
 		if meta.Kind == "skill" {
 			dir := filepath.Dir(filepath.Clean(rawPath))
 			for h, rel := range HarnessSkillDirs {
-				if slices.Contains(harnesses, h) &&
-					samePath(filepath.Join(append([]string{home}, rel...)...), dir) {
+				if !samePath(filepath.Join(append([]string{home}, rel...)...), dir) {
+					continue
+				}
+				sharedSkillDir = sharedSkillDir || h != meta.Harness
+				if slices.Contains(harnesses, h) {
 					sharers = append(sharers, h)
 				}
 			}
@@ -335,7 +339,10 @@ func RunDoctorWithOptions(opts DoctorOptions) (*DoctorReport, error) {
 		if slices.Contains(harnesses, meta.Harness) {
 			checkedHarnessLinks++
 			installedHarnesses[meta.Harness] = true
-			managedHarnesses[meta.Harness] = true
+			// A shared link can retain its original owner after that harness is uninstalled.
+			if !sharedSkillDir {
+				managedHarnesses[meta.Harness] = true
+			}
 			if meta.Kind == "skill" && !slices.Contains(credit, meta.Harness) {
 				credit = append(credit, meta.Harness)
 			}

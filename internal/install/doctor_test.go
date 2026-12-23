@@ -450,6 +450,13 @@ func TestDoctorCoreOnlyHarnessesReportNoSafetyHook(t *testing.T) {
 			if !ok || c.Severity != "INFO" || c.Detail != want {
 				t.Fatalf("want INFO safety-hook %q, got %+v", want, c)
 			}
+			var out strings.Builder
+			if err := doc.WriteText(&out, DoctorTextOptions{}); err != nil {
+				t.Fatal(err)
+			}
+			if !strings.Contains(out.String(), "No safety hook: "+h+"\n") {
+				t.Fatalf("missing text coverage for installed %s:\n%s", h, &out)
+			}
 		})
 	}
 	t.Run("mixed selection reports core-only only", func(t *testing.T) {
@@ -480,11 +487,24 @@ func TestDoctorCoreOnlyHarnessesReportNoSafetyHook(t *testing.T) {
 			t.Fatalf("mixed doctor must flag pi only, got %+v", hookChecks)
 		}
 	})
-	t.Run("text coverage follows Engentic ownership", func(t *testing.T) {
+	t.Run("text coverage includes legacy Antigravity skill ownership", func(t *testing.T) {
 		home := t.TempDir()
 		if _, err := ApplyInstall(ApplyOptions{PlanOptions: PlanOptions{
 			Home: home, Assets: &bundle, Only: []string{"codex", "antigravity"},
 		}}); err != nil {
+			t.Fatal(err)
+		}
+		ownershipPath := DefaultOwnershipPath(home)
+		ownership, err := LoadOwnershipManifest(ownershipPath, "", false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for path, entry := range ownership.ManagedFiles {
+			if entry.Harness == "antigravity" {
+				delete(ownership.ManagedFiles, path)
+			}
+		}
+		if err := SaveOwnershipManifest(ownershipPath, ownership); err != nil {
 			t.Fatal(err)
 		}
 		report, err := RunDoctorWithOptions(DoctorOptions{
@@ -592,6 +612,23 @@ func TestDoctorSingleSharerCreditsSharedSkillLinks(t *testing.T) {
 		apply(t, home, []string{"codex", "pi"})
 		uninstall(t, home, []string{"pi"})
 		assertClean(t, home, "codex")
+	})
+	t.Run("after uninstall pi, retained skills do not imply pi coverage", func(t *testing.T) {
+		home := t.TempDir()
+		apply(t, home, []string{"pi", "codex"})
+		uninstall(t, home, []string{"pi"})
+		assertClean(t, home, "codex")
+		report, err := RunDoctorWithOptions(DoctorOptions{Home: home, Assets: &bundle})
+		if err != nil {
+			t.Fatal(err)
+		}
+		var out strings.Builder
+		if err := report.WriteText(&out, DoctorTextOptions{}); err != nil {
+			t.Fatal(err)
+		}
+		if strings.Contains(out.String(), "No safety hook:") {
+			t.Fatalf("unexpected coverage after uninstalling pi:\n%s", &out)
+		}
 	})
 	t.Run("incremental pi after codex-only, pi doctor clean", func(t *testing.T) {
 		home := t.TempDir()
