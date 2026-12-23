@@ -34,6 +34,7 @@ func doctorFields(label string, values []string) []doctorField {
 type DoctorTextOptions struct {
 	Width                   int
 	Color, Unicode, Verbose bool
+	Unwrapped               bool
 	ScopeFlags              []string
 }
 
@@ -164,13 +165,13 @@ func (w *doctorTextWriter) field(label, value, color string) {
 	w.wrap("    "+w.style("2", fmt.Sprintf("%-*s", doctorLabelWidth, label)), doctorLabelWidth+4, value, color)
 }
 
-func (w *doctorTextWriter) command(label, value, color string) {
+func (w *doctorTextWriter) literal(label, value, color string) {
 	value = doctorText(value)
-	if 4+doctorLabelWidth+uniseg.StringWidth(value) <= w.Width {
+	if w.Unwrapped || 4+doctorLabelWidth+uniseg.StringWidth(value) <= w.Width {
 		w.field(label, value, color)
 		return
 	}
-	// A terminal may soft-wrap a command, but a hard line break changes pasted shell input.
+	// Let the terminal soft-wrap long paths and commands so they stay copyable.
 	fmt.Fprintln(w, "    "+w.style("2", label))
 	fmt.Fprintln(w, "    "+w.style(color, value))
 }
@@ -194,7 +195,7 @@ func (w *doctorTextWriter) counts(counts [len(doctorSeverities)]int, prefix stri
 			continue
 		}
 		value := doctorCount(counts[i], severity)
-		if columns > start && columns+3+len(value) > w.Width {
+		if !w.Unwrapped && columns > start && columns+3+len(value) > w.Width {
 			fmt.Fprintln(w)
 			prefix, columns = strings.Repeat(" ", start), start
 		}
@@ -258,7 +259,6 @@ func (w *doctorTextWriter) finding(severity doctorSeverity, finding doctorFindin
 	text := finding.text
 	if text.title == "" {
 		text.title = strings.ReplaceAll(finding.Check, "-", " ")
-		text.fields = append(text.fields, doctorField{"Detail", finding.Detail})
 	}
 	w.findingTitle(severity, text.title)
 	if len(finding.harnesses) > 0 {
@@ -272,13 +272,16 @@ func (w *doctorTextWriter) finding(severity doctorSeverity, finding doctorFindin
 		w.field("Tool", finding.tool, "")
 	}
 	if finding.evidence != "" {
-		w.field("Evidence", finding.evidence, "")
+		w.literal("Evidence", finding.evidence, "")
+	}
+	if finding.text.title == "" {
+		w.field("Detail", finding.Detail, "")
 	}
 	for _, field := range text.fields {
 		if field.label == "Alternative" {
-			w.command(field.label, field.value, "1;36")
+			w.literal(field.label, field.value, "1;36")
 		} else {
-			w.field(field.label, field.value, "")
+			w.literal(field.label, field.value, "")
 		}
 	}
 	for _, skills := range []struct {
@@ -303,7 +306,7 @@ func (w *doctorTextWriter) finding(severity doctorSeverity, finding doctorFindin
 		if text.command == doctorReinstall && sharedReinstall {
 			w.field("Command", "Reinstall (see Recovery)", "36")
 		} else {
-			w.command("Command", text.command, "1;36")
+			w.literal("Command", text.command, "1;36")
 		}
 	}
 }
@@ -311,13 +314,13 @@ func (w *doctorTextWriter) finding(severity doctorSeverity, finding doctorFindin
 func (w *doctorTextWriter) details(r DoctorReport, findings []doctorFinding) {
 	w.section("FULL DETAILS")
 	if r.OwnershipPath != "" {
-		w.field("Ownership", r.OwnershipPath, "")
+		w.literal("Ownership", r.OwnershipPath, "")
 	}
 	if r.ReleaseID != "" {
 		w.field("Release ID", r.ReleaseID, "")
 	}
 	if r.RepoRoot != nil {
-		w.field("Checkout", *r.RepoRoot, "")
+		w.literal("Checkout", *r.RepoRoot, "")
 	}
 	if r.Toolchain != nil {
 		w.field("Provider", strings.TrimSpace(r.Toolchain.Provider+" "+r.Toolchain.ProviderVersion), "")
@@ -333,9 +336,9 @@ func (w *doctorTextWriter) details(r DoctorReport, findings []doctorFinding) {
 				title += " / " + finding.tool
 			}
 			w.findingTitle(severity, title)
-			w.field("Detail", finding.Detail, "")
+			w.literal("Detail", finding.Detail, "")
 			if finding.evidence != "" {
-				w.field("Evidence", finding.evidence, "")
+				w.literal("Evidence", finding.evidence, "")
 			}
 			if finding.lane != "" {
 				w.field("Lane", finding.lane, "")
@@ -414,7 +417,7 @@ func (r DoctorReport) WriteText(out io.Writer, options DoctorTextOptions) error 
 	}
 	if reinstalls > 1 {
 		w.section("RECOVERY")
-		w.command("Reinstall", doctorReinstall, "1;36")
+		w.literal("Reinstall", doctorReinstall, "1;36")
 	}
 
 	w.section("COVERAGE")
@@ -440,9 +443,9 @@ func (r DoctorReport) WriteText(out io.Writer, options DoctorTextOptions) error 
 		w.field("JSON", "Use --json with the same scope.", "")
 	} else {
 		if !options.Verbose {
-			w.command("Details", "engentic doctor --verbose", "36")
+			w.literal("Details", "engentic doctor --verbose", "36")
 		}
-		w.command("JSON", "engentic doctor --json", "36")
+		w.literal("JSON", "engentic doctor --json", "36")
 	}
 	_, err := io.WriteString(out, w.String())
 	return err
@@ -461,7 +464,7 @@ func (w *doctorTextWriter) wrap(prefix string, indent int, value, color string) 
 	value = doctorText(value)
 	limit := w.Width - indent
 	fmt.Fprint(w, prefix)
-	for limit > 0 {
+	for !w.Unwrapped && limit > 0 {
 		cut := doctorWrapCut(value, limit)
 		if cut == 0 || cut == len(value) {
 			break
@@ -473,7 +476,7 @@ func (w *doctorTextWriter) wrap(prefix string, indent int, value, color string) 
 	fmt.Fprintln(w, w.style(color, value))
 }
 
-// doctorWrapCut counts cells before styling and never splits a grapheme or drops path bytes.
+// doctorWrapCut counts cells before styling and never splits a grapheme.
 func doctorWrapCut(value string, limit int) int {
 	graphemes := uniseg.NewGraphemes(value)
 	cells, space, slash := 0, 0, 0

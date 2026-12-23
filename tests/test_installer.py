@@ -39,6 +39,7 @@ class TestInstaller(unittest.TestCase):
             self.assertIn(b"ENGENTIC / DOCTOR", forced.stdout)
             self.assertIn(b"x Installation requires attention", forced.stdout)
             self.assertNotIn(b"\x1b", forced.stdout)
+            self.assertIn(os.fsencode(ownership) + b"\n", forced.stdout)
 
             master, slave = pty.openpty()
             try:
@@ -70,12 +71,11 @@ class TestInstaller(unittest.TestCase):
                         self.assertIn("✕ Installation requires attention".encode(), output)
                         self.assertIn(b"FAILURES", output)
                         self.assertNotIn(b"\x1b", output)
-                        _, _, path_block = output.partition(b"\n    Path")
-                        first, *continuations = path_block.split(b"\n    Command", 1)[0].splitlines()
-                        indent = len(b"    Path") + len(first) - len(first.lstrip(b" "))
-                        path = first.lstrip(b" ") + b"".join(line[indent:] for line in continuations)
-                        self.assertEqual(path, os.fsencode(ownership))
+                        path_line = b"    " + os.fsencode(ownership)
+                        self.assertIn(os.fsencode(ownership) + b"\n", output)
                         for line in output.decode().splitlines():
+                            if os.fsencode(line) == path_line:
+                                continue
                             cells = sum(2 if unicodedata.east_asian_width(c) in "WF" else 1 for c in line)
                             self.assertLessEqual(cells, width, line)
                         styled = capture(args, width, dict(env, NO_COLOR=""))
