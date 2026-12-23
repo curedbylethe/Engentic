@@ -4,7 +4,7 @@
 
 ### Added
 
-- `engentic doctor` shows a color-capable terminal report with a health verdict, grouped findings, and recovery guidance. Safety-hook coverage lists Engentic-managed installations. Use `--verbose` for full check details and `--json` for the machine-readable report. Pipes and redirected output default to JSON.
+- `engentic doctor` shows a color-capable terminal report with a health verdict, grouped findings, and recovery guidance. Safety-hook coverage lists Engentic-managed installations. Use `--verbose` for more detail or `--json` for the complete check list. Pipes and redirected output default to JSON.
 
 ## [0.7.1] - 2026-12-22
 

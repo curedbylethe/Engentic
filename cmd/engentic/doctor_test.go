@@ -86,7 +86,7 @@ func TestDoctorOutputContract(t *testing.T) {
 	}
 	out, errOut = invoke(0, "doctor", "--help")
 	if errOut != "" || !strings.Contains(out, "[--json | --text] [--verbose]") ||
-		!strings.Contains(out, "default when stdout is a terminal") {
+		!strings.Contains(out, "default when stdout is a terminal") || !strings.Contains(out, "Hook notes cover managed harnesses.") {
 		t.Fatalf("incomplete help\n%s\n%s", out, errOut)
 	}
 	if err := os.WriteFile(ownership, []byte(`{"version":`), 0600); err != nil {
