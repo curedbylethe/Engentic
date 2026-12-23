@@ -23,6 +23,22 @@ func terminalSize(file *os.File) (int, bool) {
 	return int(info.Window.Right) - int(info.Window.Left) + 1, true
 }
 
+func beginDoctorANSI(file *os.File) func() {
+	out := windows.Handle(file.Fd())
+	var mode uint32
+	if windows.GetConsoleMode(out, &mode) != nil {
+		return nil
+	}
+	withANSI := mode | windows.ENABLE_PROCESSED_OUTPUT | windows.ENABLE_VIRTUAL_TERMINAL_PROCESSING
+	if mode == withANSI {
+		return func() {}
+	}
+	if windows.SetConsoleMode(out, withANSI) != nil {
+		return nil
+	}
+	return func() { _ = windows.SetConsoleMode(out, mode) }
+}
+
 func beginSetupChecklist(input, output *os.File, rows int) func() {
 	in, out := windows.Handle(input.Fd()), windows.Handle(output.Fd())
 	var info windows.ConsoleScreenBufferInfo

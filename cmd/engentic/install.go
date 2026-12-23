@@ -45,6 +45,20 @@ func runInstallerCommand(command string, args []string, stdout, stderr io.Writer
 	return runInstaller(command, args, stdout, stderr, nil)
 }
 
+func doctorTerminalCapable() bool {
+	term := os.Getenv("TERM")
+	return term != "dumb" && (term != "" || runtime.GOOS == "windows")
+}
+
+func doctorUnicode() bool {
+	for _, name := range []string{"LC_ALL", "LC_CTYPE", "LANG"} {
+		if locale := strings.ToLower(os.Getenv(name)); locale != "" {
+			return strings.Contains(locale, "utf-8") || strings.Contains(locale, "utf8")
+		}
+	}
+	return true
+}
+
 type installerSetup struct {
 	input         *bufio.Reader
 	tools         []string
@@ -84,14 +98,15 @@ func runInstaller(command string, args []string, stdout, stderr io.Writer, setup
 
 	requiredPos := 0
 	usage := "Usage: engentic install [options]"
-	var jsonOutput, textOutput bool
+	var jsonOutput, textOutput, verboseDoctor bool
 	switch command {
 	case "uninstall":
 		usage = "Usage: engentic uninstall [options]"
 	case "doctor":
-		usage = "Usage: engentic doctor [--json | --text] [options]"
+		usage = "Usage: engentic doctor [--json | --text] [--verbose] [options]"
 		flags.BoolVar(&jsonOutput, "json", false, "Write JSON (default when stdout is not a terminal)")
 		flags.BoolVar(&textOutput, "text", false, "Write a text report (default when stdout is a terminal)")
+		flags.BoolVar(&verboseDoctor, "verbose", false, "Write all text details (incompatible with --json)")
 	case "rollback":
 		usage = "Usage: engentic rollback <timestamp> [options]"
 		requiredPos = 1
@@ -128,6 +143,8 @@ func runInstaller(command string, args []string, stdout, stderr io.Writer, setup
 				parseErr = errors.New("mode flags are mutually exclusive with doctor")
 			} else if jsonOutput && textOutput {
 				parseErr = errors.New("--json and --text are mutually exclusive")
+			} else if jsonOutput && verboseDoctor {
+				parseErr = errors.New("--json and --verbose are mutually exclusive")
 			}
 			*doctor = true
 			present["doctor"] = true
@@ -294,20 +311,29 @@ func runInstaller(command string, args []string, stdout, stderr io.Writer, setup
 			fmt.Fprintln(stderr, "ERROR:", err)
 			return 1
 		}
-		width, terminal := 0, false
+		display := install.DoctorTextOptions{Verbose: verboseDoctor}
+		terminal := false
 		if command == "doctor" && !jsonOutput {
 			if file, ok := stdout.(*os.File); ok {
-				width, terminal = terminalSize(file)
-			}
-		}
-		if textOutput || terminal {
-			var scopeFlags []string
-			for _, name := range []string{"home", "only", "ownership-file"} {
-				if present[name] {
-					scopeFlags = append(scopeFlags, "--"+name)
+				display.Width, terminal = terminalSize(file)
+				if terminal && doctorTerminalCapable() {
+					display.Unicode = doctorUnicode()
+					if terminalColorEnabled() {
+						if restore := beginDoctorANSI(file); restore != nil {
+							defer restore()
+							display.Color = true
+						}
+					}
 				}
 			}
-			if err := res.WriteText(stdout, width, scopeFlags); err != nil {
+		}
+		if textOutput || verboseDoctor || terminal {
+			for _, name := range []string{"home", "only", "ownership-file"} {
+				if present[name] {
+					display.ScopeFlags = append(display.ScopeFlags, "--"+name)
+				}
+			}
+			if err := res.WriteText(stdout, display); err != nil {
 				fmt.Fprintln(stderr, "ERROR:", err)
 				return 1
 			}

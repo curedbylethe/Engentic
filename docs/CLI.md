@@ -122,7 +122,7 @@ prints that version string unchanged.
 | `engentic install [...]` | Dry-run-by-default harness rule/skill/store installer (or `--apply`, `--migrate`) |
 | `engentic uninstall [...]` | Removes managed rule blocks, skill links, and owned release stores |
 | `engentic rollback <ts> [--force]` | Restores a private SHA-256 backup by timestamp |
-| `engentic doctor [--json \| --text] [--home H] [--only HARNESS] [--ownership-file PATH]` | Verifies materialized release, managed blocks, links, `PATH`, and hooks. See [doctor output](#doctor-output). |
+| `engentic doctor [--json \| --text] [--verbose] [--home H] [--only HARNESS] [--ownership-file PATH]` | Verifies materialized release, managed blocks, links, `PATH`, and hooks. See [doctor output](#doctor-output). |
 | `engentic audit [--home H] [--json]` | Audits Claude Code, Codex, OpenCode, Pi, Antigravity, Muse Copilot, and Cursor static configuration |
 | `engentic audit env [repos...] [--json]` | Audits git worktrees, CodeGraph indexes, locks, and optional `wok` status |
 | `engentic repo-map [REPO] [-o PATH] [--theme auto\|aporia\|neutral] [--force]` | Exports a self-contained HTML repository map from `.codegraph/codegraph.db` |
@@ -145,17 +145,26 @@ prints that version string unchanged.
 
 ### Doctor output
 
-`engentic doctor` prints a plain text report when stdout is a terminal. When
+`engentic doctor` prints a formatted report when stdout is a terminal. When
 stdout is piped or redirected, it prints the existing JSON report. Use
 `--json` to force JSON or `--text` to force text. The flags are mutually
-exclusive. The legacy `engentic install --doctor` form always prints JSON.
+exclusive. Use `--verbose` for the text report with every check, full release
+identifiers, and complete skill lists. Both `--text` and `--verbose` work
+with redirected output. `--verbose` cannot be combined with `--json`. The
+legacy `engentic install --doctor` form always prints JSON.
 
-The text report summarizes the check results and lists warnings, failures,
-and unverified checks under **Attention**. Follow the recovery instructions
-shown for affected components. The report reminds you to keep any explicit
-target flags when running installer recovery commands. A static
+The report starts with the health verdict and counts. It lists failures,
+warnings, and unverified checks in separate sections. Identical stale-skill
+findings share one entry with the affected harnesses and skill counts.
+The summary still counts each underlying check. Follow the recovery steps
+and keep any explicit target flags when running installer commands. A static
 configuration pass only confirms the evidence on disk. Runtime availability
 remains unverified.
+
+Color is available on capable terminals. Set `NO_COLOR=1` to disable ANSI
+styling. Basic terminals use ASCII markers, and redirected text stays plain.
+Long paths and messages wrap with hanging indentation. The report measures
+display cells and keeps Unicode grapheme clusters together.
 
 Both formats write reports to stdout and command errors to stderr. Doctor
 returns `0` for an `ok` report, including warnings. It returns `1` for a
@@ -415,7 +424,7 @@ message to a table never changes any JSON field or stream. Human text goes
 to stdout for help and text reports, and diagnostics go to stderr as
 `ERROR: <message>` lines with the exit codes above.
 
-Human tables are plain aligned text with no color or ANSI codes, rendered
+General-purpose tables use plain aligned text, rendered
 with the standard library `text/tabwriter` through the shared
 `internal/tabtext` helper. Cell values have tabwriter structure bytes
 replaced with spaces byte-wise, so values from filenames (including invalid
@@ -436,9 +445,9 @@ The table-versus-lines decision is per message:
   row would cost more than it saves), rollback refusals (fail-fast on a
   single target, not a list) and skipped targets (paths only, no reason),
   and the one-line top-level `--help` command list.
-- [Doctor](#doctor-output) uses aligned text summaries on a terminal and
-  defaults to JSON for redirected output. Install and migration previews
-  are JSON-only.
+- [Doctor](#doctor-output) uses a terminal-aware report with an optional
+  ANSI palette. It defaults to JSON for redirected output. Install and
+  migration previews are JSON-only.
 
 Asserted tokens are part of the contract and survive restyling: tests and
 scripts match strings such as `<check>: PASS`, the citations summary line,

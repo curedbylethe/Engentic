@@ -4,7 +4,7 @@
 
 ### Added
 
-- `engentic doctor` shows a readable report with recovery guidance in terminals. Pipes and redirected output retain JSON. Use `--text` or `--json` to override the default.
+- `engentic doctor` shows a color-capable terminal report with a health verdict, grouped findings, and recovery guidance. Use `--verbose` to see every check and `--json` to get the machine-readable report. Pipes and redirected output default to JSON.
 
 ## [0.7.1] - 2026-12-22
 

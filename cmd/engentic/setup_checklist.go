@@ -12,11 +12,13 @@ func terminalSetupChoices(out io.Writer, input *bufio.Reader, question string, o
 	if os.Getenv("TERM") != "dumb" {
 		if restore := beginSetupChecklist(os.Stdin, os.Stdout, len(options)+3); restore != nil {
 			defer restore()
-			return setupChecklist(out, input, question, options, defaultChoice, os.Getenv("NO_COLOR") == "")
+			return setupChecklist(out, input, question, options, defaultChoice, terminalColorEnabled())
 		}
 	}
 	return setupChoices(out, input, question, options, defaultChoice)
 }
+
+func terminalColorEnabled() bool { return os.Getenv("NO_COLOR") == "" }
 
 func setupChecklist(out io.Writer, input *bufio.Reader, question string, options []string, defaultChoice string, color bool) ([]string, bool) {
 	checked := make([]bool, len(options))
