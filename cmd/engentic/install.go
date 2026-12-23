@@ -106,7 +106,7 @@ func runInstaller(command string, args []string, stdout, stderr io.Writer, setup
 		usage = "Usage: engentic doctor [--json | --text] [--verbose] [options]"
 		flags.BoolVar(&jsonOutput, "json", false, "Write JSON (default when stdout is not a terminal)")
 		flags.BoolVar(&textOutput, "text", false, "Write a text report (default when stdout is a terminal)")
-		flags.BoolVar(&verboseDoctor, "verbose", false, "Write all text details (incompatible with --json)")
+		flags.BoolVar(&verboseDoctor, "verbose", false, "Show check details (incompatible with --json). Hook notes cover managed harnesses.")
 	case "rollback":
 		usage = "Usage: engentic rollback <timestamp> [options]"
 		requiredPos = 1
