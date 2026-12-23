@@ -301,7 +301,13 @@ func runInstaller(command string, args []string, stdout, stderr io.Writer, setup
 			}
 		}
 		if textOutput || terminal {
-			if err := res.WriteText(stdout, width); err != nil {
+			var scopeFlags []string
+			for _, name := range []string{"home", "only", "ownership-file"} {
+				if present[name] {
+					scopeFlags = append(scopeFlags, "--"+name)
+				}
+			}
+			if err := res.WriteText(stdout, width, scopeFlags); err != nil {
 				fmt.Fprintln(stderr, "ERROR:", err)
 				return 1
 			}
