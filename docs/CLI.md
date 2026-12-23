@@ -122,7 +122,7 @@ prints that version string unchanged.
 | `engentic install [...]` | Dry-run-by-default harness rule/skill/store installer (or `--apply`, `--migrate`) |
 | `engentic uninstall [...]` | Removes managed rule blocks, skill links, and owned release stores |
 | `engentic rollback <ts> [--force]` | Restores a private SHA-256 backup by timestamp |
-| `engentic doctor [--home H] [--only HARNESS] [--ownership-file PATH]` | Verifies materialized release, managed blocks, links, `PATH`, and hooks |
+| `engentic doctor [--json \| --text] [--home H] [--only HARNESS] [--ownership-file PATH]` | Verifies materialized release, managed blocks, links, `PATH`, and hooks. See [doctor output](#doctor-output). |
 | `engentic audit [--home H] [--json]` | Audits Claude Code, Codex, OpenCode, Pi, Antigravity, Muse Copilot, and Cursor static configuration |
 | `engentic audit env [repos...] [--json]` | Audits git worktrees, CodeGraph indexes, locks, and optional `wok` status |
 | `engentic repo-map [REPO] [-o PATH] [--theme auto\|aporia\|neutral] [--force]` | Exports a self-contained HTML repository map from `.codegraph/codegraph.db` |
@@ -142,6 +142,24 @@ prints that version string unchanged.
 - `doctor` reports a materialized release older than or different from the binary, a managed rule block that is stale (out of date with the binary) vs edited after apply (distinct warnings, both naming `engentic install --apply`), an up-to-date block as `PASS`, a stale skill set, `PATH` resolving `engentic` to a different executable, and engentic hook commands outside `$HOME/.agents/engentic/hooks/`. On Windows, `doctor` also warns (`hooks-posix-only`) only when an installed Claude or Codex config still invokes the POSIX `one-way-door-guard.sh` shell hook; configs that invoke `engentic.exe hook one-way-door` directly are not warned about.
 - `uninstall` removes owned release directories and `current` along with the other owned entries (preserving unrelated files, with rollback support).
 - Mutating commands refuse ownership manifests newer than schema version 2 while read-only inspection (`--dry-run` and `doctor`) still works.
+
+### Doctor output
+
+`engentic doctor` prints a plain text report when stdout is a terminal. When
+stdout is piped or redirected, it prints the existing JSON report. Use
+`--json` to force JSON or `--text` to force text. The flags are mutually
+exclusive. The legacy `engentic install --doctor` form always prints JSON.
+
+The text report summarizes the check results and lists warnings, failures,
+and unverified checks under **Attention**. Follow the recovery instructions
+shown for affected components. If you inspect a custom home or ownership
+file, use the same target when applying a recovery command. A static
+configuration pass only confirms the evidence on disk. Runtime availability
+remains unverified.
+
+Both formats write reports to stdout and command errors to stderr. Doctor
+returns `0` for an `ok` report, including warnings. It returns `1` for a
+failed or incomplete report or an execution error, and `2` for a usage error.
 
 `validate` supports seven operations: `lint-upstream`, `check-plan`,
 `check-skills`, `validate-artifact`, `resolve-plan`, `migrate-plans`, and
@@ -418,8 +436,9 @@ The table-versus-lines decision is per message:
   row would cost more than it saves), rollback refusals (fail-fast on a
   single target, not a list) and skipped targets (paths only, no reason),
   and the one-line top-level `--help` command list.
-- `doctor`, `install` preview, and `migrate` preview are JSON-only; no
-  human table mode is planned for them.
+- [Doctor](#doctor-output) uses aligned text summaries on a terminal and
+  defaults to JSON for redirected output. Install and migration previews
+  are JSON-only.
 
 Asserted tokens are part of the contract and survive restyling: tests and
 scripts match strings such as `<check>: PASS`, the citations summary line,

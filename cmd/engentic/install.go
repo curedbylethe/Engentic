@@ -84,11 +84,14 @@ func runInstaller(command string, args []string, stdout, stderr io.Writer, setup
 
 	requiredPos := 0
 	usage := "Usage: engentic install [options]"
+	var jsonOutput, textOutput bool
 	switch command {
 	case "uninstall":
 		usage = "Usage: engentic uninstall [options]"
 	case "doctor":
-		usage = "Usage: engentic doctor [options]"
+		usage = "Usage: engentic doctor [--json | --text] [options]"
+		flags.BoolVar(&jsonOutput, "json", false, "Write JSON (default when stdout is not a terminal)")
+		flags.BoolVar(&textOutput, "text", false, "Write a text report (default when stdout is a terminal)")
 	case "rollback":
 		usage = "Usage: engentic rollback <timestamp> [options]"
 		requiredPos = 1
@@ -123,6 +126,8 @@ func runInstaller(command string, args []string, stdout, stderr io.Writer, setup
 		case "doctor":
 			if present["dry-run"] || present["apply"] || present["uninstall"] || present["rollback"] {
 				parseErr = errors.New("mode flags are mutually exclusive with doctor")
+			} else if jsonOutput && textOutput {
+				parseErr = errors.New("--json and --text are mutually exclusive")
 			}
 			*doctor = true
 			present["doctor"] = true
@@ -289,7 +294,18 @@ func runInstaller(command string, args []string, stdout, stderr io.Writer, setup
 			fmt.Fprintln(stderr, "ERROR:", err)
 			return 1
 		}
-		if code := emitJSON(res); code != 0 {
+		width, terminal := 0, false
+		if command == "doctor" && !jsonOutput {
+			if file, ok := stdout.(*os.File); ok {
+				width, terminal = terminalSize(file)
+			}
+		}
+		if textOutput || terminal {
+			if err := res.WriteText(stdout, width); err != nil {
+				fmt.Fprintln(stderr, "ERROR:", err)
+				return 1
+			}
+		} else if code := emitJSON(res); code != 0 {
 			return code
 		}
 		if res.Status == "ok" {

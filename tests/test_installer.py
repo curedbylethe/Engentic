@@ -10,6 +10,57 @@ from cli_test_support import resolve_binary, run_installer as _run_installer
 
 
 class TestInstaller(unittest.TestCase):
+    @unittest.skipUnless(sys.platform in {"darwin", "linux"}, "requires a Unix PTY")
+    def test_doctor_selects_format_from_stdout(self):
+        import fcntl
+        import pty
+        import select
+        import struct
+        import termios
+
+        with tempfile.TemporaryDirectory() as home:
+            env = dict(os.environ, NO_COLOR="1")
+            args = ["doctor", "--home", home, "--only", "codex"]
+            command = [resolve_binary(), *args]
+            piped = subprocess.run(command, capture_output=True, env=env, timeout=5)
+            self.assertEqual(piped.returncode, 1)
+            self.assertEqual(piped.stderr, b"")
+            self.assertEqual(json.loads(piped.stdout)["status"], "fail")
+            with tempfile.TemporaryFile() as redirected:
+                result = subprocess.run(command, stdout=redirected, stderr=subprocess.PIPE, env=env, timeout=5)
+                self.assertEqual((result.returncode, result.stderr), (1, b""))
+                redirected.seek(0)
+                self.assertEqual(redirected.read(), piped.stdout)
+            forced = subprocess.run([*command, "--text"], capture_output=True, env=env, timeout=5)
+            self.assertEqual((forced.returncode, forced.stderr), (1, b""))
+            self.assertIn(b"Engentic doctor", forced.stdout)
+            self.assertNotIn(b"\x1b", forced.stdout)
+
+            master, slave = pty.openpty()
+            try:
+                fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", 24, 42, 0, 0))
+                for cli_args in (args, [*args, "--json"], ["install", "--doctor", *args[1:]]):
+                    with self.subTest(args=cli_args):
+                        result = subprocess.run(
+                            [command[0], *cli_args], stdin=subprocess.DEVNULL,
+                            stdout=slave, stderr=subprocess.PIPE, env=env, timeout=5,
+                        )
+                        self.assertEqual((result.returncode, result.stderr), (1, b""))
+                        output = b""
+                        while select.select([master], [], [], 0)[0]:
+                            output += os.read(master, 8192)
+                        output = output.replace(b"\r\n", b"\n")
+                        if cli_args == args:
+                            self.assertIn(b"Engentic doctor", output)
+                            self.assertIn(b"Attention", output)
+                            self.assertNotIn(b"\x1b", output)
+                            self.assertLessEqual(max(map(len, output.splitlines())), 42)
+                        else:
+                            self.assertEqual(output, piped.stdout)
+            finally:
+                os.close(master)
+                os.close(slave)
+
     @unittest.skipUnless(sys.platform in {"darwin", "linux"}, "requires Unix inline setup")
     def test_setup_restores_terminal_on_sigterm(self):
         import fcntl

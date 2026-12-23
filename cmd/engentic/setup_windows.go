@@ -12,6 +12,17 @@ func setupTerminal(file *os.File) bool {
 	return windows.GetConsoleMode(windows.Handle(file.Fd()), &mode) == nil
 }
 
+func terminalSize(file *os.File) (int, bool) {
+	if !setupTerminal(file) {
+		return 0, false
+	}
+	var info windows.ConsoleScreenBufferInfo
+	if windows.GetConsoleScreenBufferInfo(windows.Handle(file.Fd()), &info) != nil {
+		return 0, true
+	}
+	return int(info.Window.Right) - int(info.Window.Left) + 1, true
+}
+
 func beginSetupChecklist(input, output *os.File, rows int) func() {
 	in, out := windows.Handle(input.Fd()), windows.Handle(output.Fd())
 	var info windows.ConsoleScreenBufferInfo

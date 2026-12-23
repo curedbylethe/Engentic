@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Added
+
+- `engentic doctor` shows a readable report with recovery guidance in terminals. Pipes and redirected output retain JSON. Use `--text` or `--json` to override the default.
+
 ## [0.7.1] - 2026-12-22
 
 ### Added

@@ -17,6 +17,8 @@ On Windows, extract `engentic.exe` from the `windows_amd64` or `windows_arm64` r
 
 Choose coding agents found on PATH and optional Tokless tools with inline checkboxes. Press `a` to select or clear all items in the current list. Setup can install a safety hook that checks for risky commands. Before you confirm, setup shows which agents will receive optional tools and any skills it will replace. Use `engentic install --dry-run` to preview changes or `engentic install --apply` for a scripted core install. [Getting started](docs/GETTING-STARTED.md#install-from-a-prebuilt-release)
 
+Run `engentic doctor` in a terminal to check installation health. Use `engentic doctor --json` in scripts. [Doctor output and exit codes](docs/CLI.md#doctor-output)
+
 ## Use
 
 Start a coding agent session in your repository and enter the task or issue.
