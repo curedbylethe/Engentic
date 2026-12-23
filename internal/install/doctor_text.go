@@ -3,6 +3,7 @@ package install
 import (
 	"fmt"
 	"io"
+	"slices"
 	"strconv"
 	"strings"
 	"unicode"
@@ -34,20 +35,17 @@ func doctorCheckSection(check string) int {
 }
 
 // WriteText renders existing static evidence. A zero width uses the plain-text default.
-func (r DoctorReport) WriteText(w io.Writer, width int) error {
+func (r DoctorReport) WriteText(w io.Writer, width int, scopeFlags []string) error {
 	if width <= 0 {
 		width = 80
 	}
 	var out strings.Builder
-	line := func(indent, value string) {
-		writeDoctorLine(&out, width, indent, value)
-	}
 	title := "Engentic doctor"
 	if r.BinaryVersion != "" {
 		title += " " + r.BinaryVersion
 	}
-	line("", title+" | "+strings.ToUpper(r.Status))
-	line("", "Static checks only. Runtime availability is unverified.")
+	fmt.Fprintln(&out, doctorText(title)+" | "+doctorText(strings.ToUpper(r.Status)))
+	fmt.Fprintln(&out, "Static checks only. Runtime availability is unverified.")
 	out.WriteByte('\n')
 
 	sections := [...]string{
@@ -92,6 +90,7 @@ func (r DoctorReport) WriteText(w io.Writer, width int) error {
 
 	var table strings.Builder
 	tw := tabtext.NewWriter(&table)
+	summaries := [len(sections)]string{}
 	for i, section := range sections {
 		var summary []string
 		for _, severity := range []string{"FAIL", "WARN", "UNVERIFIED", "PASS", "INFO"} {
@@ -110,32 +109,37 @@ func (r DoctorReport) WriteText(w io.Writer, width int) error {
 				status = "No findings reported"
 			}
 		}
+		summaries[i] = status
 		fmt.Fprintf(tw, "%s\t%s\n", section, status)
 	}
 	_ = tw.Flush() // strings.Builder writes cannot fail.
-	for _, row := range strings.Split(strings.TrimSuffix(table.String(), "\n"), "\n") {
-		// Keep the table's column padding when the row fits.
-		if len(row) <= width {
-			fmt.Fprintln(&out, row)
-		} else {
-			line("", row)
+	rows := strings.Split(table.String(), "\n")
+	if slices.ContainsFunc(rows, func(row string) bool { return len(row) > width }) {
+		for i, section := range sections {
+			fmt.Fprintln(&out, section)
+			fmt.Fprintln(&out, "  "+summaries[i])
 		}
+	} else {
+		out.WriteString(table.String())
 	}
 
 	if len(notes) > 0 {
 		out.WriteByte('\n')
 		for _, note := range notes {
-			line("", note.severity+" "+note.detail)
+			fmt.Fprintln(&out, note.severity+" "+doctorText(note.detail))
 		}
 	}
 	if len(attention) > 0 {
 		out.WriteByte('\n')
-		line("", "Attention")
+		fmt.Fprintln(&out, "Attention")
+		if len(scopeFlags) > 0 {
+			fmt.Fprintf(&out, "Keep %s when running installer recovery commands.\n\n", strings.Join(scopeFlags, ", "))
+		}
 		for _, problem := range attention {
-			line("", problem.severity+" "+problem.component)
-			line("  ", problem.detail)
+			fmt.Fprintln(&out, doctorText(problem.severity+" "+problem.component))
+			fmt.Fprintln(&out, "  "+doctorText(problem.detail))
 			if problem.evidence != "" {
-				line("  ", "Config: "+problem.evidence)
+				fmt.Fprintln(&out, "  Evidence: "+doctorText(problem.evidence))
 			}
 		}
 	}
@@ -144,40 +148,12 @@ func (r DoctorReport) WriteText(w io.Writer, width int) error {
 	return err
 }
 
-func writeDoctorLine(out *strings.Builder, width int, indent, value string) {
-	// Strip terminal control characters from paths and diagnostic details.
-	value = strings.Map(func(r rune) rune {
+func doctorText(value string) string {
+	// Let the terminal soft-wrap evidence to preserve literal paths and recovery commands.
+	return strings.Map(func(r rune) rune {
 		if unicode.IsControl(r) {
 			return ' '
 		}
 		return r
 	}, value)
-	if width <= len(indent) {
-		indent = ""
-	}
-	limit := width - len(indent)
-	column := 0
-	for _, word := range strings.Fields(value) {
-		chars := []rune(word)
-		if column > 0 && column+1+len(chars) > limit {
-			out.WriteByte('\n')
-			column = 0
-		}
-		if column > 0 {
-			out.WriteByte(' ')
-			column++
-		} else {
-			out.WriteString(indent)
-		}
-		for len(chars) > limit-column {
-			out.WriteString(string(chars[:limit-column]))
-			out.WriteByte('\n')
-			out.WriteString(indent)
-			chars = chars[limit-column:]
-			column = 0
-		}
-		out.WriteString(string(chars))
-		column += len(chars)
-	}
-	out.WriteByte('\n')
 }

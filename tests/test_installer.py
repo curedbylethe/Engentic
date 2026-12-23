@@ -20,7 +20,8 @@ class TestInstaller(unittest.TestCase):
 
         with tempfile.TemporaryDirectory() as home:
             env = dict(os.environ, NO_COLOR="1")
-            args = ["doctor", "--home", home, "--only", "codex"]
+            ownership = str(pathlib.Path(home) / ("界" * 24 + "  ownership.json"))
+            args = ["doctor", "--home", home, "--only", "codex", "--ownership-file", ownership]
             command = [resolve_binary(), *args]
             piped = subprocess.run(command, capture_output=True, env=env, timeout=5)
             self.assertEqual(piped.returncode, 1)
@@ -38,7 +39,7 @@ class TestInstaller(unittest.TestCase):
 
             master, slave = pty.openpty()
             try:
-                fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", 24, 42, 0, 0))
+                fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", 24, 32, 0, 0))
                 for cli_args in (args, [*args, "--json"], ["install", "--doctor", *args[1:]]):
                     with self.subTest(args=cli_args):
                         result = subprocess.run(
@@ -54,7 +55,8 @@ class TestInstaller(unittest.TestCase):
                             self.assertIn(b"Engentic doctor", output)
                             self.assertIn(b"Attention", output)
                             self.assertNotIn(b"\x1b", output)
-                            self.assertLessEqual(max(map(len, output.splitlines())), 42)
+                            self.assertIn(b"Installation and release\n  1 FAIL\n", output)
+                            self.assertIn(os.fsencode(ownership), output)
                         else:
                             self.assertEqual(output, piped.stdout)
             finally:

@@ -152,8 +152,8 @@ exclusive. The legacy `engentic install --doctor` form always prints JSON.
 
 The text report summarizes the check results and lists warnings, failures,
 and unverified checks under **Attention**. Follow the recovery instructions
-shown for affected components. If you inspect a custom home or ownership
-file, use the same target when applying a recovery command. A static
+shown for affected components. The report reminds you to keep any explicit
+target flags when running installer recovery commands. A static
 configuration pass only confirms the evidence on disk. Runtime availability
 remains unverified.
 

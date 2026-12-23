@@ -54,7 +54,8 @@ func TestDoctorOutputContract(t *testing.T) {
 		}
 	}
 
-	checkFormats(1, "fail", "FAIL ownership manifest", "engentic install --apply", "Not checked")
+	checkFormats(1, "fail", "FAIL ownership manifest", "engentic install --apply", "Not checked",
+		"Keep --home, --only, --ownership-file when running installer recovery commands.")
 	invoke(0, "install", "--apply")
 	checkFormats(0, "ok", "Managed rules and skills", "PASS", "OPTIONAL")
 	codexDir := filepath.Join(home, ".codex")
