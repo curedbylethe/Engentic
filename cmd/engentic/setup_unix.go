@@ -22,3 +22,5 @@ func terminalSize(file *os.File) (int, bool) {
 }
 
 func setupStandaloneConsole() bool { return false }
+
+func beginDoctorANSI(_ *os.File) func() { return func() {} }

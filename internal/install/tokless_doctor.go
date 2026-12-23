@@ -303,13 +303,23 @@ func inspectTokless(home string, rec *ToklessExpectation, harnesses []string) *T
 		provider, core := rec.Phases(h)
 		v.HarnessPhases[h] = ToklessPhases{provider, core}
 		if provider != "applied" || core != "applied" {
-			v.Checks = append(v.Checks, ToklessCheck{Harness: h, DoctorCheck: DoctorCheck{"FAIL", "toolchain-phase", fmt.Sprintf("Last tool setup for %s: provider %s, engentic %s. Resolve the failure, then run Engentic setup and repeat the selection.", h, provider, core)}})
+			v.Checks = append(v.Checks, ToklessCheck{Harness: h, DoctorCheck: DoctorCheck{
+				Severity: "FAIL", Check: "toolchain-phase",
+				Detail: fmt.Sprintf("Last tool setup for %s: provider %s, engentic %s. Resolve the failure, then run Engentic setup and repeat the selection.", h, provider, core),
+				text: doctorPresentation{title: "Toolchain setup is incomplete", fields: []doctorField{
+					{"Provider", provider}, {"Engentic", core},
+				}, action: "Resolve the failure, then run Engentic setup and repeat the selection."},
+			}})
 		}
 		var evidence map[string]toklessEvidence
 		var lane string
 		if h == "opencode" {
 			if agent != "opencode2" {
-				v.Checks = append(v.Checks, ToklessCheck{Harness: h, DoctorCheck: DoctorCheck{"UNVERIFIED", "toolchain", "Tokless integration requires OpenCode v2. Upgrade OpenCode and re-run 'engentic install --with-tools --apply --only opencode'."}})
+				v.Checks = append(v.Checks, ToklessCheck{Harness: h, DoctorCheck: DoctorCheck{
+					Severity: "UNVERIFIED", Check: "toolchain",
+					Detail: "Tokless integration requires OpenCode v2. Upgrade OpenCode and re-run 'engentic install --with-tools --apply --only opencode'.",
+					text:   doctorPresentation{title: "Tokless integration requires OpenCode v2", action: "Upgrade OpenCode.", command: "engentic install --with-tools --apply --only opencode"},
+				}})
 				continue
 			}
 			evidence, lane = openCodeEvidence(home)
@@ -322,12 +332,14 @@ func inspectTokless(home string, rec *ToklessExpectation, harnesses []string) *T
 				continue
 			}
 			e := evidence[tool]
-			c := ToklessCheck{Harness: h, Tool: tool, Evidence: e.path, Lane: lane, DoctorCheck: DoctorCheck{"PASS", "toolchain", "Configured (static check)."}}
+			c := ToklessCheck{Harness: h, Tool: tool, Evidence: e.path, Lane: lane, DoctorCheck: DoctorCheck{Severity: "PASS", Check: "toolchain", Detail: "Configured (static check)."}}
 			switch {
 			case e.err != nil:
 				c.Severity, c.Detail = "UNVERIFIED", "Cannot read or parse configuration."
+				c.text = doctorPresentation{title: "Cannot read or parse configuration"}
 			case !e.found:
 				c.Severity, c.Detail = "FAIL", "Expected wiring missing. Run Engentic setup and select this harness and tool."
+				c.text = doctorPresentation{title: "Expected tool wiring is missing", action: "Run Engentic setup and select this harness and tool."}
 			}
 			v.Checks = append(v.Checks, c)
 		}
