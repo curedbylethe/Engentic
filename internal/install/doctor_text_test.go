@@ -112,3 +112,30 @@ func TestDoctorWrapKeepsGraphemeClusters(t *testing.T) {
 		}
 	}
 }
+
+func TestDoctorRecoveryKeepsCommandsAndScope(t *testing.T) {
+	const command = "engentic install --with-tools --apply --only opencode"
+	report := DoctorReport{
+		Status: "incomplete",
+		Toolchain: &ToklessVerification{Checks: []ToklessCheck{{
+			Harness: "opencode",
+			DoctorCheck: DoctorCheck{
+				Severity: "UNVERIFIED", Check: "toolchain",
+				text: doctorPresentation{title: "Tokless integration requires OpenCode v2", command: command},
+			},
+		}}},
+	}
+	var out bytes.Buffer
+	if err := report.WriteText(&out, DoctorTextOptions{Width: 60, ScopeFlags: []string{"--home", "--only"}}); err != nil {
+		t.Fatal(err)
+	}
+	for _, line := range []string{
+		"    " + command + "\n",
+		"Add --verbose to this invocation.",
+		"Use --json with the same scope.",
+	} {
+		if !strings.Contains(out.String(), line) {
+			t.Errorf("missing %q in\n%s", line, &out)
+		}
+	}
+}

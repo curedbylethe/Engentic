@@ -154,9 +154,21 @@ func (w *doctorTextWriter) section(title string) {
 	w.rule()
 }
 
+const doctorLabelWidth = 13
+
 func (w *doctorTextWriter) field(label, value, color string) {
-	const labelWidth = 13
-	w.wrap("    "+w.style("2", fmt.Sprintf("%-*s", labelWidth, label)), labelWidth+4, value, color)
+	w.wrap("    "+w.style("2", fmt.Sprintf("%-*s", doctorLabelWidth, label)), doctorLabelWidth+4, value, color)
+}
+
+func (w *doctorTextWriter) command(label, value, color string) {
+	value = doctorText(value)
+	if 4+doctorLabelWidth+uniseg.StringWidth(value) <= w.Width {
+		w.field(label, value, color)
+		return
+	}
+	// A terminal may soft-wrap a command, but a hard line break changes pasted shell input.
+	fmt.Fprintln(w, "    "+w.style("2", label))
+	fmt.Fprintln(w, "    "+w.style(color, value))
 }
 
 func (w *doctorTextWriter) findingTitle(severity doctorSeverity, title string) {
@@ -259,11 +271,11 @@ func (w *doctorTextWriter) finding(severity doctorSeverity, finding doctorFindin
 		w.field("Evidence", finding.evidence, "")
 	}
 	for _, field := range text.fields {
-		color := ""
 		if field.label == "Alternative" {
-			color = "1;36"
+			w.command(field.label, field.value, "1;36")
+		} else {
+			w.field(field.label, field.value, "")
 		}
-		w.field(field.label, field.value, color)
 	}
 	for _, skills := range []struct {
 		label string
@@ -287,7 +299,7 @@ func (w *doctorTextWriter) finding(severity doctorSeverity, finding doctorFindin
 		if text.command == doctorReinstall && sharedReinstall {
 			w.field("Command", "Reinstall (see Recovery)", "36")
 		} else {
-			w.field("Command", text.command, "1;36")
+			w.command("Command", text.command, "1;36")
 		}
 	}
 }
@@ -398,7 +410,7 @@ func (r DoctorReport) WriteText(out io.Writer, options DoctorTextOptions) error 
 	}
 	if reinstalls > 1 {
 		w.section("RECOVERY")
-		w.field("Reinstall", doctorReinstall, "1;36")
+		w.command("Reinstall", doctorReinstall, "1;36")
 	}
 
 	w.section("COVERAGE")
@@ -417,10 +429,17 @@ func (r DoctorReport) WriteText(out io.Writer, options DoctorTextOptions) error 
 	}
 	fmt.Fprintln(&w)
 	w.rule()
-	if !options.Verbose {
-		w.field("Details", "engentic doctor --verbose", "36")
+	if len(options.ScopeFlags) > 0 {
+		if !options.Verbose {
+			w.field("Details", "Add --verbose to this invocation.", "")
+		}
+		w.field("JSON", "Use --json with the same scope.", "")
+	} else {
+		if !options.Verbose {
+			w.command("Details", "engentic doctor --verbose", "36")
+		}
+		w.command("JSON", "engentic doctor --json", "36")
 	}
-	w.field("JSON", "engentic doctor --json", "36")
 	_, err := io.WriteString(out, w.String())
 	return err
 }
