@@ -61,7 +61,7 @@ Add the exact line `Stage status: tracked` after the required headers in the pla
 
 After planning, `engentic-implement` owns status updates for plans with the tracking marker. As an exception, `engentic-remediate` returns a completed stage to `in progress` as soon as a confirmed finding shows that its verification no longer holds. Restore `complete` only after that stage's own verification passes on the integrated commit.
 
-A missing or unknown status means "not recorded". `check-plan` accepts both. Keep older plans as written. Leave plans without the tracking marker out of status updates.
+A missing or unknown status means "not recorded". `check-plan` accepts both. Treat every status in a plan without the tracking marker as "not recorded". Keep older plans as written. Leave plans without the tracking marker out of status updates.
 
 ## Fast-lane reviews
 

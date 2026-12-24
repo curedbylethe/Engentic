@@ -95,7 +95,7 @@ Push the branch to origin and open the PR against the default branch with title 
 
 ## Completion criteria
 
-- Every acceptance criterion and stage definition of done is verified with evidence.
+- Every acceptance criterion and stage definition of done is verified with evidence, except stage verification that runs only after the PR opens. The PR names those checks as pending.
 - Full verification gate passed at final `HEAD`.
 - Branch pushed, PR opened with clean upstream body, `PR: #N` recorded, and decisions logged.
 - Interrupted runs leave `git status` legible with recovery state in `BRANCH` and `DEPENDENCIES.md`.

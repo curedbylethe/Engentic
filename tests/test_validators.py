@@ -317,7 +317,12 @@ class TestEngineerContract(unittest.TestCase):
         ):
             with self.subTest(rule=rule):
                 self.assertIn(rule, statuses)
-        self.assertIn('A missing or unknown status means "not recorded".', statuses)
+        for rule in (
+            'A missing or unknown status means "not recorded".',
+            'Treat every status in a plan without the tracking marker as "not recorded".',
+        ):
+            with self.subTest(rule=rule):
+                self.assertIn(rule, statuses)
         self.assertIn("`engentic-implement` owns status updates", statuses)
         plan = self._normalized("skills/engentic-plan/SKILL.md")
         implement = self._normalized("skills/engentic-implement/SKILL.md")
@@ -345,6 +350,13 @@ class TestEngineerContract(unittest.TestCase):
         ):
             with self.subTest(rule=rule):
                 self.assertIn(rule, implement)
+
+        completion = implement.split("## Completion criteria", 1)[1].split("## ", 1)[0]
+        self.assertIn(
+            "Every acceptance criterion and stage definition of done is verified with evidence, "
+            "except stage verification that runs only after the PR opens. The PR names those checks as pending.",
+            completion,
+        )
 
     def _normalized(self, rel: str) -> str:
         return " ".join((REPO / rel).read_text(encoding="utf-8").split())
