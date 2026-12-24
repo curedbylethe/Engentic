@@ -119,7 +119,10 @@ restore the settings from that backup and reports any paths it could not restore
 Rollback refuses to restore hook settings through symlinked parent directories.
 If Codex asks whether to trust the hook, approve it in Codex.
 Use the printed backup ID with `engentic rollback <id>` to undo that setup,
-including the hook changes. Setup lists eligible skill replacements before
+including the hook changes. The hook is a speedbump, not a security boundary.
+Before you skip or remove it, configure native harness permissions, a sandbox,
+and branch protection. See [migrating from the legacy safety hook](SECURITY-MODEL.md#migrating-from-the-legacy-safety-hook).
+Setup lists eligible skill replacements before
 asking for confirmation.
 If some selected agents lack Tokless support, setup asks whether to install
 optional tools for the supported agents and Engentic skills and rules for all
@@ -157,7 +160,7 @@ downloading with `gh` or `curl`, which do not attach the quarantine attribute.
 | **OpenCode** | Implemented (`~/.config/opencode/AGENTS.md`, `~/.config/opencode/skills/`, TypeScript guard plugin) | Verified (installer, rollback, JSONC audit tests) | `v0.4.0` isolated-HOME (`--standalone`) `current` symlink skill discovery and `one-way-door-guard.ts` block verified | Does not load Claude/Codex `hooks.json`; uses TS plugin hook. |
 | **`cmux` orchestration** | Implemented (opt-in detached worktree review dispatch via `engentic review dispatch`) | Verified (mocked `cmux` CLI + real temp git worktree tests) | No live `cmux` session run | Requires `cmux` CLI when invoked; not required for core workflows. |
 | **Pi** | Implemented, core-only (`~/.pi/agent/AGENTS.md`, `~/.agents/skills/`; no safety hook and no Tokless mapping in wave 1) | Verified (installer dry-run/apply/rollback, shared-root selective uninstall, static audit) | Not verified in a live Pi session | Shares `~/.agents/skills/` with Codex; planning emits one link per skill and selective uninstall leaves shared skills while the other harness remains. `doctor` reports "no safety hook". |
-| **Antigravity** | Implemented, core-only (`~/.gemini/AGENTS.md`, `~/.gemini/config/skills/`; no safety hook and no Tokless mapping in wave 1) | Verified (installer dry-run/apply/rollback, static audit) | Not verified in a live Antigravity session | No documented tool-call hook surface; hook support deferred. `doctor` reports "no safety hook". |
+| **Antigravity** | Implemented, core-only (`~/.gemini/AGENTS.md`, `~/.gemini/config/skills/`; no safety hook, and no Tokless mapping in wave 1) | Verified (installer dry-run/apply/rollback, static audit) | Not verified in a live Antigravity session | Antigravity documents tool-call hooks (`PreToolUse`/`PostToolUse` in `hooks.json`); Engentic does not install an Antigravity safety-hook adapter. `doctor` reports "no safety hook". |
 | **Muse** | Implemented, core-only, skills-only (`~/.copilot/skills/`; no rules file, no safety hook, no Tokless mapping in wave 1) | Verified (installer dry-run/apply/rollback, static audit) | Not verified in a live Copilot session | No settled global rules file verified from official docs, so no rules target is written. `--only github-copilot` aliases to `copilot`. `doctor` reports "no safety hook". |
 | **Cursor** | Implemented, core-only, skills-only (`~/.cursor/skills/`; no rules file, no safety hook, no Tokless mapping in wave 1) | Verified (installer dry-run/apply/rollback, static audit) | Not verified in a live Cursor session | No settled global rules file verified from official docs, so no rules target is written. `doctor` reports "no safety hook". |
 | **T3 Code** | Not an install target | Not applicable | Not applicable | T3 Code is a control plane over provider harnesses, not a harness itself; installs into Pi, Antigravity, Claude Code, Codex, and OpenCode surface automatically. |

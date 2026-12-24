@@ -2006,6 +2006,7 @@ type UninstallPlan struct {
 	RemoveReleases     []string              `json:"remove_releases,omitempty"`
 	PruneStaleReleases []string              `json:"prune_stale_releases,omitempty"`
 	SkippedReleases    []SkippedSymlink      `json:"skipped_releases,omitempty"`
+	HookSkipped        []SafetyHookSkip      `json:"hook_skipped,omitempty"`
 }
 
 func planUninstallInternal(home string, only []string, ownershipPath string, fullDiff, allowNewer bool) (*UninstallPlan, error) {
@@ -2279,6 +2280,32 @@ func planUninstallInternal(home string, only []string, ownershipPath string, ful
 		}
 	}
 
+	// Legacy safety-hook cleanup runs before shared-asset deletion: plan it
+	// first so its actions lead FileActions and share the uninstall backup.
+	// Refusal-collecting mode: a symlinked or outside-home config dir must
+	// not fail the whole uninstall (base behavior); it becomes a reported
+	// skip while shared-asset removal carries on.
+	hookPlan, err := planSafetyHookRemovalMode(home, harnesses, nil, true)
+	if err != nil {
+		return nil, err
+	}
+	hookActions := []UninstallFileAction{}
+	for _, e := range hookPlan.Entries {
+		// No Diff: hook files are user configs and must never be echoed.
+		hookActions = append(hookActions, UninstallFileAction{
+			Harness:      e.Harness,
+			Target:       e.Target,
+			Action:       e.Action,
+			BeforeSHA256: e.BeforeSHA256,
+			AfterSHA256:  e.AfterSHA256,
+			BeforeBytes:  len(e.BeforeBytes),
+			AfterBytes:   len(e.AfterBytes),
+		})
+	}
+	if len(hookActions) > 0 {
+		fileActions = append(hookActions, fileActions...)
+	}
+
 	return &UninstallPlan{
 		Harnesses:          harnesses,
 		IncludeShared:      includeShared,
@@ -2290,18 +2317,21 @@ func planUninstallInternal(home string, only []string, ownershipPath string, ful
 		RemoveReleases:     removeReleases,
 		PruneStaleReleases: pruneStaleReleases,
 		SkippedReleases:    skippedReleases,
+		HookSkipped:        hookPlan.Skipped,
 	}, nil
 }
 
 type UninstallResult struct {
-	Timestamp       *string          `json:"timestamp"`
-	ManifestPath    *string          `json:"manifest_path"`
-	UpdatedFiles    int              `json:"updated_files"`
-	RemovedFiles    int              `json:"removed_files"`
-	RemovedSymlinks int              `json:"removed_symlinks"`
-	RemovedReleases int              `json:"removed_releases,omitempty"`
-	SkippedSymlinks []SkippedSymlink `json:"skipped_symlinks"`
-	SkippedReleases []SkippedSymlink `json:"skipped_releases,omitempty"`
+	Timestamp        *string          `json:"timestamp"`
+	ManifestPath     *string          `json:"manifest_path"`
+	UpdatedFiles     int              `json:"updated_files"`
+	RemovedFiles     int              `json:"removed_files"`
+	RemovedSymlinks  int              `json:"removed_symlinks"`
+	RemovedReleases  int              `json:"removed_releases,omitempty"`
+	SkippedSymlinks  []SkippedSymlink `json:"skipped_symlinks"`
+	SkippedReleases  []SkippedSymlink `json:"skipped_releases,omitempty"`
+	HookRemovedFiles []string         `json:"hook_removed_files,omitempty"`
+	HookSkipped      []SafetyHookSkip `json:"hook_skipped,omitempty"`
 }
 
 func ApplyUninstall(home, backupRoot string, only []string, ownershipPath string) (*UninstallResult, error) {
@@ -2360,6 +2390,7 @@ func ApplyUninstall(home, backupRoot string, only []string, ownershipPath string
 			RemovedReleases: 0,
 			SkippedSymlinks: plan.SkippedSymlinks,
 			SkippedReleases: plan.SkippedReleases,
+			HookSkipped:     plan.HookSkipped,
 		}, nil
 	}
 
@@ -2368,10 +2399,18 @@ func ApplyUninstall(home, backupRoot string, only []string, ownershipPath string
 		return nil, err
 	}
 
+	hasHookActions := false
+	for _, act := range plan.FileActions {
+		if act.Action == hookRemoveAction || act.Action == hookDeletePluginAction {
+			hasHookActions = true
+			break
+		}
+	}
 	manifest := &BackupManifest{
 		Timestamp:   ts,
 		Home:        home,
 		Operation:   "uninstall",
+		SafetyHooks: hasHookActions,
 		Status:      "in_progress",
 		Files:       []BackupFileRecord{},
 		Symlinks:    []BackupSymlinkRecord{},
@@ -2419,6 +2458,7 @@ func ApplyUninstall(home, backupRoot string, only []string, ownershipPath string
 		uMode := unixModeFromFS(origMode)
 		manifest.Files = append(manifest.Files, BackupFileRecord{
 			Target:       act.Target,
+			Harness:      act.Harness,
 			Existed:      true,
 			Action:       act.Action,
 			Applied:      false,
@@ -2453,14 +2493,68 @@ func ApplyUninstall(home, backupRoot string, only []string, ownershipPath string
 
 	updatedFiles := 0
 	removedFiles := 0
+	var hookRemovedFiles []string
+	// A failed hook write auto-restores every file applied so far, like
+	// install recovery, and names the backup in the error.
+	hookFail := func(err error) error {
+		rolledBack, rbErr := Rollback(backupRoot, ts, false, true)
+		if rbErr != nil {
+			return fmt.Errorf("%v; automatic rollback failed: %v; backup: %s", err, rbErr, bdir)
+		}
+		msg := err.Error() + "; automatic rollback restored the earlier files; backup: " + bdir
+		if rolledBack != nil && len(rolledBack.Skipped) > 0 {
+			msg = err.Error() + "; left concurrently modified targets: " + strings.Join(rolledBack.Skipped, ", ") + "; backup: " + bdir
+		}
+		return fmt.Errorf("%s", msg)
+	}
 	for i := range manifest.Files {
 		rec := &manifest.Files[i]
+		isHook := rec.Action == hookRemoveAction || rec.Action == hookDeletePluginAction
 		if err := verifyUnchangedBeforeWrite(rec.Target, true, rec.SHA256Before); err != nil {
+			if isHook {
+				return nil, hookFail(err)
+			}
 			return nil, err
 		}
 		data, err := os.ReadFile(rec.Target)
 		if err != nil {
+			if isHook {
+				return nil, hookFail(err)
+			}
 			return nil, err
+		}
+		if isHook {
+			if rec.Action == hookDeletePluginAction {
+				if err := os.Remove(rec.Target); err != nil {
+					return nil, hookFail(err)
+				}
+				removedFiles++
+			} else {
+				after, changed, _, _ := removeVerifiedSafetyHooks(data, rec.Harness)
+				if !changed {
+					return nil, hookFail(fmt.Errorf("Hook entry changed between planning and mutation: %s", rec.Target))
+				}
+				mode := fs.FileMode(0o600)
+				if info, err := os.Lstat(rec.Target); err == nil && info.Mode().IsRegular() {
+					mode = info.Mode() & (fs.ModePerm | fs.ModeSetuid | fs.ModeSetgid | fs.ModeSticky)
+				}
+				if err := atomicWriteBytes(rec.Target, after, mode, false); err != nil {
+					return nil, hookFail(err)
+				}
+				afterSHA, err := sha256File(rec.Target)
+				if err != nil {
+					return nil, hookFail(err)
+				}
+				rec.SHA256After = &afterSHA
+				updatedFiles++
+			}
+			hookRemovedFiles = append(hookRemovedFiles, rec.Target)
+			rec.Applied = true
+			delete(ownership.ManagedFiles, canonicalOwnershipKey(rec.Target))
+			if err := writeBackupManifest(manifestPath, manifest); err != nil {
+				return nil, hookFail(err)
+			}
+			continue
 		}
 		remaining, _, err := StripManagedBlock(string(data))
 		if err != nil {
@@ -2567,14 +2661,16 @@ func ApplyUninstall(home, backupRoot string, only []string, ownershipPath string
 	}
 
 	return &UninstallResult{
-		Timestamp:       &ts,
-		ManifestPath:    &manifestPath,
-		UpdatedFiles:    updatedFiles,
-		RemovedFiles:    removedFiles,
-		RemovedSymlinks: removedSymlinks,
-		RemovedReleases: removedReleases,
-		SkippedSymlinks: plan.SkippedSymlinks,
-		SkippedReleases: skippedReleases,
+		Timestamp:        &ts,
+		ManifestPath:     &manifestPath,
+		UpdatedFiles:     updatedFiles,
+		RemovedFiles:     removedFiles,
+		RemovedSymlinks:  removedSymlinks,
+		RemovedReleases:  removedReleases,
+		SkippedSymlinks:  plan.SkippedSymlinks,
+		SkippedReleases:  skippedReleases,
+		HookRemovedFiles: hookRemovedFiles,
+		HookSkipped:      plan.HookSkipped,
 	}, nil
 }
 

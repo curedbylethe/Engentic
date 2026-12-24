@@ -15,7 +15,7 @@ engentic
 
 On Windows, extract `engentic.exe` from the `windows_amd64` or `windows_arm64` release archive and double-click it. On macOS and Linux, run the extracted binary as `./engentic` in a terminal.
 
-Choose coding agents found on PATH and optional Tokless tools with inline checkboxes. Press `a` to select or clear all items in the current list. Setup can install a safety hook that checks for risky commands. Before you confirm, setup shows which agents will receive optional tools and any skills it will replace. Use `engentic install --dry-run` to preview changes or `engentic install --apply` for a scripted core install. [Getting started](docs/GETTING-STARTED.md#install-from-a-prebuilt-release)
+Choose coding agents found on PATH and optional Tokless tools with inline checkboxes. Press `a` to select or clear all items in the current list. Setup can install a safety hook that checks for risky commands. The hook is defense in depth, not a security boundary. Configure native harness permissions, a sandbox, and branch protection as your enforcement layers. See the [execution safety contract](docs/SECURITY-MODEL.md#execution-safety-contract). Before you confirm, setup shows which agents will receive optional tools and any skills it will replace. Use `engentic install --dry-run` to preview changes or `engentic install --apply` for a scripted core install. [Getting started](docs/GETTING-STARTED.md#install-from-a-prebuilt-release)
 
 Run `engentic doctor` in a terminal to check installation health. Use `--verbose` for more detail or `--json` for all checks in scripts. [Doctor output and exit codes](docs/CLI.md#doctor-output)
 
@@ -43,7 +43,7 @@ The `engentic-review` skill supports standalone plan-free reviews. For planned a
 
 - [Getting started, workflow, and compatibility](docs/GETTING-STARTED.md) and [skills reference](docs/SKILLS.md)
 - [CLI reference](docs/CLI.md) and [architecture](docs/ARCHITECTURE.md)
-- [Security policy](SECURITY.md) and [security model](docs/SECURITY-MODEL.md)
+- [Security policy](SECURITY.md), [security model](docs/SECURITY-MODEL.md), and [migrating from the legacy safety hook](docs/SECURITY-MODEL.md#migrating-from-the-legacy-safety-hook)
 - [Advisory prose checks with Vale](contracts/PROSE-LINT.md)
 - [Maintainer release procedure](.agents/workflow.md#release-methodology)
 - [Source research](contracts/SOURCE-RESEARCH.md), [evaluation guide](evals/README.md), and [release verification](docs/RELEASE-VERIFICATION.md)
