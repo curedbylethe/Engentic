@@ -12,22 +12,31 @@ import (
 	"unicode/utf8"
 )
 
+// safetyHookTargetPath resolves the harness config file the installer
+// writes the safety hook into and removal reads it from. One helper so
+// install and removal cannot drift apart.
+func safetyHookTargetPath(home, harness string) (string, bool) {
+	switch harness {
+	case "claude-code":
+		return filepath.Join(toklessConfigPath(home, "CLAUDE_CONFIG_DIR", filepath.Join(home, ".claude")), "settings.json"), true
+	case "codex":
+		return filepath.Join(toklessConfigPath(home, "CODEX_HOME", filepath.Join(home, ".codex")), "hooks.json"), true
+	case "opencode":
+		dir, _ := openCodeConfigPaths(home)
+		return filepath.Join(dir, "plugins", "engentic-one-way-door-guard.ts"), true
+	default:
+		return "", false
+	}
+}
+
 func planSafetyHooks(home string, harnesses []string, assets fs.FS) ([]WritePlan, error) {
 	var writes []WritePlan
 	for _, harness := range harnesses {
 		if _, ok := HookSnippetRelpath(harness, runtime.GOOS); !ok {
 			continue // core-only harness: no safety hook planned, never an error
 		}
-		var target string
-		switch harness {
-		case "claude-code":
-			target = filepath.Join(toklessConfigPath(home, "CLAUDE_CONFIG_DIR", filepath.Join(home, ".claude")), "settings.json")
-		case "codex":
-			target = filepath.Join(toklessConfigPath(home, "CODEX_HOME", filepath.Join(home, ".codex")), "hooks.json")
-		case "opencode":
-			dir, _ := openCodeConfigPaths(home)
-			target = filepath.Join(dir, "plugins", "engentic-one-way-door-guard.ts")
-		default:
+		target, ok := safetyHookTargetPath(home, harness)
+		if !ok {
 			continue
 		}
 		rel, err := filepath.Rel(home, target)
