@@ -122,7 +122,7 @@ prints that version string unchanged.
 | `engentic install [...]` | Dry-run-by-default harness rule/skill/store installer (or `--apply`, `--migrate`) |
 | `engentic uninstall [...]` | Removes managed rule blocks, skill links, and owned release stores |
 | `engentic rollback <ts> [--force]` | Restores a private SHA-256 backup by timestamp |
-| `engentic doctor [--home H] [--only HARNESS] [--ownership-file PATH]` | Verifies materialized release, managed blocks, links, `PATH`, and hooks |
+| `engentic doctor [--json \| --text] [--verbose] [--home H] [--only HARNESS] [--ownership-file PATH]` | Verifies materialized release, managed blocks, links, `PATH`, and hooks. See [doctor output](#doctor-output). |
 | `engentic audit [--home H] [--json]` | Audits Claude Code, Codex, OpenCode, Pi, Antigravity, Muse Copilot, and Cursor static configuration |
 | `engentic audit env [repos...] [--json]` | Audits git worktrees, CodeGraph indexes, locks, and optional `wok` status |
 | `engentic repo-map [REPO] [-o PATH] [--theme auto\|aporia\|neutral] [--force]` | Exports a self-contained HTML repository map from `.codegraph/codegraph.db` |
@@ -142,6 +142,36 @@ prints that version string unchanged.
 - `doctor` reports a materialized release older than or different from the binary, a managed rule block that is stale (out of date with the binary) vs edited after apply (distinct warnings, both naming `engentic install --apply`), an up-to-date block as `PASS`, a stale skill set, `PATH` resolving `engentic` to a different executable, and engentic hook commands outside `$HOME/.agents/engentic/hooks/`. On Windows, `doctor` also warns (`hooks-posix-only`) only when an installed Claude or Codex config still invokes the POSIX `one-way-door-guard.sh` shell hook; configs that invoke `engentic.exe hook one-way-door` directly are not warned about.
 - `uninstall` removes owned release directories and `current` along with the other owned entries (preserving unrelated files, with rollback support).
 - Mutating commands refuse ownership manifests newer than schema version 2 while read-only inspection (`--dry-run` and `doctor`) still works.
+
+### Doctor output
+
+`engentic doctor` prints a formatted report when stdout is a terminal. When
+stdout is piped or redirected, it prints the existing JSON report. Use
+`--json` to force JSON or `--text` to force text. The flags are mutually
+exclusive. Use `--verbose` for detailed checks, full release
+identifiers, and complete skill lists. Both `--text` and `--verbose` work
+with redirected output. `--verbose` cannot be combined with `--json`. The
+legacy `engentic install --doctor` form always prints JSON.
+
+The report starts with the health verdict and counts. It lists failures,
+warnings, and unverified checks in separate sections. Identical stale-skill
+findings share one entry with the affected harnesses and skill counts.
+The summary counts each underlying displayed check. Text reports, including
+verbose output, show no-hook notes only for Engentic-managed harnesses. JSON
+includes all checks and retains legacy no-hook notes for unmanaged harnesses.
+Follow the recovery steps
+and keep any explicit target flags when running installer commands. A static
+configuration pass only confirms the evidence on disk. Runtime availability
+remains unverified.
+
+Color is available on capable terminals. Set `NO_COLOR=1` to disable ANSI
+styling. Basic terminals use ASCII markers, and redirected text stays plain.
+Paths and recovery commands stay on one logical line. In a terminal, long
+messages wrap with hanging indentation at Unicode grapheme boundaries.
+
+Both formats write reports to stdout and command errors to stderr. Doctor
+returns `0` for an `ok` report, including warnings. It returns `1` for a
+failed or incomplete report or an execution error, and `2` for a usage error.
 
 `validate` supports seven operations: `lint-upstream`, `check-plan`,
 `check-skills`, `validate-artifact`, `resolve-plan`, `migrate-plans`, and
@@ -409,7 +439,7 @@ message to a table never changes any JSON field or stream. Human text goes
 to stdout for help and text reports. Diagnostics go to stderr. An
 `ERROR:` line reports a failure. A command can succeed with `WARNING:` lines.
 
-Human tables are plain aligned text with no color or ANSI codes, rendered
+General-purpose tables use plain aligned text, rendered
 with the standard library `text/tabwriter` through the shared
 `internal/tabtext` helper. Cell values have tabwriter structure bytes
 replaced with spaces byte-wise, so values from filenames (including invalid
@@ -427,8 +457,9 @@ The table-versus-lines decision is per message:
   row would cost more than it saves), rollback refusals (fail-fast on a
   single target, not a list) and skipped targets (paths only, no reason),
   and the one-line top-level `--help` command list.
-- `doctor`, `install` preview, and `migrate` preview are JSON-only; no
-  human table mode is planned for them.
+- [Doctor](#doctor-output) uses a terminal-aware report with an optional
+  ANSI palette. It defaults to JSON for redirected output. Install and
+  migration previews are JSON-only.
 
 Asserted tokens are part of the contract and survive restyling: tests and
 scripts match strings such as `<check>: PASS`, the citations summary line,
