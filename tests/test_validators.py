@@ -860,6 +860,21 @@ class TestSkillEcosystemRefactor(unittest.TestCase):
         self.assertIn("only when it can find a matching report or PR review comment and the checkout is clean on the required branch", review)
         self.assertIn("fixing the findings directly and repeating the same review scope", review)
 
+    def test_antigravity_hook_note_matches_vendor_docs(self) -> None:
+        import json
+
+        manifest = json.loads(self._norm("adapters/antigravity/manifest.json"))
+        self.assertEqual(manifest["safety_hook"], "none (core-only)")
+        self.assertIn("Antigravity documents tool-call hooks", manifest["notes"])
+        self.assertIn("Engentic does not install an Antigravity safety-hook adapter", manifest["notes"])
+        self.assertNotIn("No tool-call hook surface documented", manifest["notes"])
+        getting_started = self._norm("docs/GETTING-STARTED.md")
+        antigravity = next(line for line in getting_started.splitlines() if "**Antigravity**" in line)
+        self.assertIn("Antigravity documents tool-call hooks", antigravity)
+        self.assertIn("Engentic does not install an Antigravity safety-hook adapter", antigravity)
+        self.assertIn("no safety hook, and no Tokless mapping in wave 1", antigravity)
+        self.assertNotIn("No documented tool-call hook surface", antigravity)
+
     def test_skills_doc_matches_ecosystem_and_harnesses(self) -> None:
         doc = self._norm("docs/SKILLS.md")
         for name in self.CANONICAL:
