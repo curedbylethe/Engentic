@@ -175,7 +175,18 @@ absent from `PATH` or fails to execute, `hooks/one-way-door-guard.sh` interrupts
 the call with the configured `--decision` instead of running a Python fallback. On Windows, harness configs invoke `engentic.exe hook one-way-door` directly (Codex `commandWindows`, Claude exec-form snippet); the shell wrapper itself remains POSIX-only.
 The guard is defense in depth, not a security boundary ([security model](SECURITY-MODEL.md)).
 
+### Plan lookup and maintenance
+
 `resolve-plan` keys paths by the Git root commit and names issue plans `issue-<N>`. Use `--repo-root` to select a checkout, `--slug` for a plan without an issue, and `--new-identity` to start a new namespace after a history change. The CLI treats automatically detected local origins as repositories without a forge remote. Pass a valid forge URL with `--remote` to override origin. Pin a 40-character `Repo-ID` under `## Identity` in `.agents/workflow.md` for empty, shallow, or rewritten histories. Previous remote-keyed plans are discovered read-only. On Windows, returned plan paths use native separators and retain drive or UNC roots.
+
+When you look up a plan with `resolve-plan --branch`, the command reports each
+unreadable or invalid UTF-8 `BRANCH` file on stderr. A unique valid match returns
+JSON on stdout. If no valid plan matches, or more than one matches, the command
+exits 1.
+
+After a forge rename, lookup can refuse a plan because its recorded repository
+differs from origin. When the plan's `Repo-ID` matches, retry with `--remote`
+and the previous forge URL. Use the same branch name or a bare issue number.
 
 Find a fast-lane note with `engentic validate resolve-plan --issue '#7' --lane fastlane` or `engentic validate resolve-plan --branch fix/example --lane fastlane`. Branch lookup uses the note's `Branch:` header and requires a unique match. Add `--no-legacy` to restrict fast-lane lookup to the current namespace.
 

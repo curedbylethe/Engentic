@@ -167,7 +167,9 @@ func runValidate(args []string, stdout, stderr io.Writer) int {
 		if lane == "research" && present["issue"] {
 			return validateError(stderr, errors.New("Standalone research uses --lane research --slug <slug> without --issue; planning-local research belongs in issue-<N>/RESEARCH.md"))
 		}
-		result, err := workflow.ResolvePlan(planRoot, repoRoot, remoteArg, issue, branch, lane, slug, newIdentity, noLegacy)
+		result, err := workflow.ResolvePlanWithWarnings(planRoot, repoRoot, remoteArg, issue, branch, lane, slug, newIdentity, noLegacy, func(err error) {
+			fmt.Fprintf(stderr, "WARNING: skipped unreadable BRANCH file: %v\n", err)
+		})
 		if err != nil {
 			return validateError(stderr, err)
 		}

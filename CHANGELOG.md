@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- Plan lookup by branch skips unreadable `BRANCH` files and reports them on stderr. After a forge rename, a refusal for a plan with a matching `Repo-ID` explains how to retry with `--remote`.
+
 ## [0.7.1] - 2026-12-22
 
 ### Added

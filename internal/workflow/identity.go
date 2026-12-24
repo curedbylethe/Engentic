@@ -632,9 +632,25 @@ const (
 	wrongPlanIssue = "Plan issue belongs to another repository; use --slug for a separate plan"
 )
 
+func planIssueMismatch(headers map[string]string, recordedIssue, number, repoID string, forge *forgeIdentity) error {
+	recorded := parseOptionalRemote(headers["repo"])
+	if headers["repo-id"] == repoID && forge != nil && recorded != nil &&
+		recorded.canonical() != forge.canonical() &&
+		legacyIssueMatches(recordedIssue, number, recorded, headers["repo"]) {
+		return errors.New(wrongPlanIssue + ". The recorded repository differs despite a matching Repo-ID. If the repository was renamed, pass its previous forge URL with --remote and use a bare issue number or the branch name")
+	}
+	return errors.New(wrongPlanIssue)
+}
+
 // ResolvePlan selects a canonical or existing legacy plan across the supported lanes.
 func ResolvePlan(planRoot, repoRoot string, remote *string, issue, branch, lane, slug string,
 	newIdentity, noLegacy bool) (map[string]any, error) {
+	return ResolvePlanWithWarnings(planRoot, repoRoot, remote, issue, branch, lane, slug, newIdentity, noLegacy, nil)
+}
+
+// ResolvePlanWithWarnings also reports unreadable BRANCH files skipped during plan lookup.
+func ResolvePlanWithWarnings(planRoot, repoRoot string, remote *string, issue, branch, lane, slug string,
+	newIdentity, noLegacy bool, warn func(error)) (map[string]any, error) {
 	root := joinPlanPath(planRoot)
 	if lane != "plan" && lane != "fastlane" && lane != "research" {
 		return nil, fmt.Errorf("Unsupported lane %s", pythonRepr(lane))
@@ -682,7 +698,7 @@ func ResolvePlan(planRoot, repoRoot string, remote *string, issue, branch, lane,
 		if lane == "fastlane" {
 			return resolveFastlaneBranch(root, namespace, pythonTrim(branch), id, origin, noLegacy)
 		}
-		return resolveIdentityBranch(root, namespace, branch, id, origin)
+		return resolveIdentityBranch(root, namespace, branch, id, origin, warn)
 	}
 
 	var parsed forgeIssue
@@ -736,7 +752,7 @@ func ResolvePlan(planRoot, repoRoot string, remote *string, issue, branch, lane,
 			return nil, errors.New(wrongPlanID)
 		}
 		if parsed.number != "" && !legacyIssueMatches(issueInHeaders(headers), parsed.number, forge, headers["repo"]) {
-			return nil, errors.New(wrongPlanIssue)
+			return nil, planIssueMismatch(headers, issueInHeaders(headers), parsed.number, id.id, forge)
 		}
 	} else if forge != nil && !noLegacy {
 		path, legacySource, err := resolveLegacyPath(root, lane, slug, parsed.number, *forge)
@@ -800,7 +816,31 @@ func resolveLegacyPath(root, lane, slug, number string, forge forgeIdentity) (st
 	return "", "", nil
 }
 
-func resolveIdentityBranch(root, namespace, branch string, id gitIdentity, forge *forgeIdentity) (map[string]any, error) {
+func readPlanBranch(path string) ([]byte, error) {
+	info, err := os.Stat(path)
+	if errors.Is(err, os.ErrNotExist) {
+		// An unassigned plan has no BRANCH file. A dangling link is damaged metadata.
+		if _, linkErr := os.Lstat(path); errors.Is(linkErr, os.ErrNotExist) {
+			return nil, nil
+		}
+	}
+	if err != nil {
+		return nil, err
+	}
+	if !info.Mode().IsRegular() {
+		return nil, fmt.Errorf("%s: not a regular file", path)
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return nil, err
+	}
+	if !utf8.Valid(data) {
+		return nil, fmt.Errorf("%s: invalid UTF-8", path)
+	}
+	return data, nil
+}
+
+func resolveIdentityBranch(root, namespace, branch string, id gitIdentity, forge *forgeIdentity, warn func(error)) (map[string]any, error) {
 	var candidates []string
 	var directories []string
 	for _, entry := range identityEntries(namespace, false) {
@@ -826,18 +866,17 @@ func resolveIdentityBranch(root, namespace, branch string, id gitIdentity, forge
 		}
 	}
 	for _, directory := range directories {
-		branchFile := joinPlanPath(directory, "BRANCH")
-		if !identityDir(directory) || !identityFile(branchFile) {
+		if !identityDir(directory) {
 			continue
 		}
-		data, err := os.ReadFile(branchFile)
+		data, err := readPlanBranch(joinPlanPath(directory, "BRANCH"))
 		if err != nil {
-			return nil, err
+			if warn != nil {
+				warn(err)
+			}
+			continue
 		}
-		if !utf8.Valid(data) {
-			return nil, fmt.Errorf("%s: invalid UTF-8", branchFile)
-		}
-		if pythonTrim(string(data)) != pythonTrim(branch) {
+		if data == nil || pythonTrim(string(data)) != pythonTrim(branch) {
 			continue
 		}
 		headers, err := readPlanHeaders(joinPlanPath(directory, "README.md"))
@@ -856,7 +895,7 @@ func resolveIdentityBranch(root, namespace, branch string, id gitIdentity, forge
 			}
 			issue := canonicalIssueDir.FindStringSubmatch(filepath.Base(directory))
 			if forge != nil && issue != nil && !legacyIssueMatches(headers["issue"], issue[1], forge, headers["repo"]) {
-				return nil, errors.New(wrongPlanIssue)
+				return nil, planIssueMismatch(headers, headers["issue"], issue[1], id.id, forge)
 			}
 		}
 		if !slices.Contains(candidates, directory) {

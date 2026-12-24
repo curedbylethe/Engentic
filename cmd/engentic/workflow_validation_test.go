@@ -302,3 +302,78 @@ func TestWorkflowBranchClassifiesFullPath(t *testing.T) {
 		}
 	}
 }
+
+func TestWorkflowBranchSkipsUnreadableFiles(t *testing.T) {
+	t.Parallel()
+	repo, _ := reviewTestRepo(t)
+	plans := t.TempDir()
+	seed := resolveWorkflow(t, plans, repo, "--issue", "#1")
+	healthy := seed["path"].(string)
+	namespace := filepath.Dir(healthy)
+	workflowFile(t, filepath.Join(healthy, "BRANCH"), "fix/healthy\n")
+	args := []string{"resolve-plan", "--plan-root", plans, "--repo-root", repo, "--branch"}
+	baseline := validateWorkflow(t, 0, append(args, "fix/healthy")...)
+
+	invalid := filepath.Join(namespace, "issue-2", "BRANCH")
+	workflowFile(t, invalid, "\xff")
+	unreadable := filepath.Join(namespace, "issue-3", "BRANCH")
+	if err := os.MkdirAll(unreadable, 0755); err != nil {
+		t.Fatal(err)
+	}
+	workflowFile(t, filepath.Join(namespace, "issue-4", "BRANCH"), "fix/duplicate\n")
+	workflowFile(t, filepath.Join(namespace, "issue-5", "BRANCH"), "fix/duplicate\n")
+	for _, tc := range []struct {
+		name, branch, wantOut, wantError string
+		wantCode                         int
+	}{
+		{name: "healthy match", branch: "fix/healthy", wantOut: baseline},
+		{name: "no match", branch: "fix/missing", wantError: "No plan directory matches branch", wantCode: 1},
+		{name: "ambiguous", branch: "fix/duplicate", wantError: "Ambiguous plan directories match branch", wantCode: 1},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var stdout, stderr bytes.Buffer
+			if code := runValidate(append(args, tc.branch), &stdout, &stderr); code != tc.wantCode || stdout.String() != tc.wantOut {
+				t.Fatalf("exit %d, stdout %q, stderr %q", code, stdout.String(), stderr.String())
+			}
+			for _, want := range []string{invalid, unreadable, "invalid UTF-8", tc.wantError} {
+				if !strings.Contains(stderr.String(), want) {
+					t.Errorf("stderr %q does not contain %q", stderr.String(), want)
+				}
+			}
+		})
+	}
+}
+
+func TestWorkflowPlanRenameGuidance(t *testing.T) {
+	t.Parallel()
+	repo, _ := reviewTestRepo(t)
+	plans := t.TempDir()
+	const oldRemote = "https://github.com/example/original.git"
+	const newRemote = "https://github.com/example/renamed.git"
+	reviewTestGit(t, repo, "remote", "add", "origin", oldRemote)
+	seed := resolveWorkflow(t, plans, repo, "--issue", "#7")
+	path := seed["path"].(string)
+	repoID := seed["identity"].(map[string]any)["repo_id"].(string)
+	workflowFile(t, filepath.Join(path, "README.md"), "Repo-ID: "+repoID+"\nRepo: "+oldRemote+"\nIssue: example/original#7\n")
+	workflowFile(t, filepath.Join(path, "BRANCH"), "fix/demo\n")
+	reviewTestGit(t, repo, "remote", "set-url", "origin", newRemote)
+
+	for _, selector := range [][]string{{"--issue", "#7"}, {"--branch", "fix/demo"}} {
+		args := append([]string{"resolve-plan", "--plan-root", plans, "--repo-root", repo}, selector...)
+		err := validateWorkflow(t, 1, args...)
+		for _, want := range []string{"recorded repository differs", "--remote"} {
+			if !strings.Contains(err, want) {
+				t.Errorf("%v: expected %q in %q", selector, want, err)
+			}
+		}
+		if got := resolveWorkflow(t, plans, repo, append(selector, "--remote", oldRemote)...); got["path"] != path {
+			t.Fatalf("%v: resolved to %v, want %s", selector, got, path)
+		}
+	}
+
+	workflowFile(t, filepath.Join(path, "README.md"), "Repo-ID: "+strings.Repeat("0", 40)+"\nRepo: "+oldRemote+"\nIssue: #7\n")
+	args := []string{"resolve-plan", "--plan-root", plans, "--repo-root", repo, "--issue", "#7"}
+	if err := validateWorkflow(t, 1, append(args, "--remote", oldRemote)...); !strings.Contains(err, "Repo-ID does not match") {
+		t.Fatalf("expected Repo-ID refusal with override, got %q", err)
+	}
+}

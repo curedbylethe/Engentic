@@ -27,6 +27,8 @@ Engineer <your task or issue number>
 
 The `engentic-engineer` skill checks for an existing solution, routes bounded work to `engentic-patch`, and coordinates planning and implementation for larger changes. When an isolated reviewer is available, both paths get independent review before the PR opens. Each task reads the repository's decision log first and appends the decisions it makes; `engentic decide list` shows the current ones. Reversible choices the task leaves open proceed and appear in the final report. Merging stays with a human.
 
+See [plan lookup and recovery](docs/CLI.md#plan-lookup-and-maintenance) to find a task plan by branch or issue.
+
 For individual stages and standalone tasks, use `engentic-issue`, `engentic-research`, `engentic-debug`, `engentic-plan`, `engentic-implement`, `engentic-review`, `engentic-remediate`, `engentic-init`, `engentic-release`, [`engentic-document`](docs/GETTING-STARTED.md#write-project-documentation), `engentic-audit`, `engentic-curate`, or `engentic-eval`. See the [skills reference](docs/SKILLS.md).
 
 The `engentic-review` skill supports both planned/fast-lane targets (with per-head reports recording claim origins, check revisions, and investigated leads) and standalone plan-free reviews.
