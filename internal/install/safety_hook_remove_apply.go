@@ -28,8 +28,8 @@ type HookRemoveResult struct {
 	Timestamp    *string          `json:"timestamp,omitempty"`
 }
 
-// PlanSafetyHookRemovalExport plans removal without writing anything.
-func PlanSafetyHookRemovalExport(home string, only []string, assets *AssetBundle) (*SafetyHookRemovalPlan, error) {
+// PlanSafetyHookRemoval plans removal without writing anything.
+func PlanSafetyHookRemoval(home string, only []string, assets *AssetBundle) (*SafetyHookRemovalPlan, error) {
 	harnesses, err := NormalizeHarnesses(only)
 	if err != nil {
 		return nil, err
@@ -43,10 +43,6 @@ func PlanSafetyHookRemovalExport(home string, only []string, assets *AssetBundle
 
 // HookRemovePlanToResult converts a plan to the public result shape.
 func HookRemovePlanToResult(plan *SafetyHookRemovalPlan, dryRun bool) *HookRemoveResult {
-	return hookRemovePlanToResult(plan, dryRun)
-}
-
-func hookRemovePlanToResult(plan *SafetyHookRemovalPlan, dryRun bool) *HookRemoveResult {
 	res := &HookRemoveResult{DryRun: dryRun, Skipped: plan.Skipped}
 	if res.Skipped == nil {
 		res.Skipped = []SafetyHookSkip{}
@@ -69,11 +65,11 @@ func hookRemovePlanToResult(plan *SafetyHookRemovalPlan, dryRun bool) *HookRemov
 // recovery) and returns the result plus an error naming the backup.
 func ApplySafetyHookRemoval(opts HookRemoveOptions) (*HookRemoveResult, error) {
 	home := filepath.Clean(opts.Home)
-	plan, err := PlanSafetyHookRemovalExport(home, opts.Only, opts.Assets)
+	plan, err := PlanSafetyHookRemoval(home, opts.Only, opts.Assets)
 	if err != nil {
 		return nil, err
 	}
-	result := hookRemovePlanToResult(plan, false)
+	result := HookRemovePlanToResult(plan, false)
 	result.ChangedFiles = []string{}
 	result.DeletedFiles = []string{}
 	if len(plan.Entries) == 0 {

@@ -233,13 +233,13 @@ func (o *rawObject) delete(key string) {
 	}
 }
 
-func (o *rawObject) clone() *rawObject {
-	n := newRawObject()
-	n.keys = append(n.keys, o.keys...)
-	for k, v := range o.values {
-		n.values[k] = v
-	}
-	return n
+// marshalKey renders a key verbatim (no HTML escaping of &, <, >).
+func marshalKey(k string) []byte {
+	var buf bytes.Buffer
+	enc := json.NewEncoder(&buf)
+	enc.SetEscapeHTML(false)
+	_ = enc.Encode(k)
+	return bytes.TrimSpace(buf.Bytes())
 }
 
 // marshal renders the object with closing brace at indent. Raw values are
@@ -254,7 +254,7 @@ func (o *rawObject) marshal(indent string) []byte {
 		if i > 0 {
 			buf.WriteString(",\n")
 		}
-		kb, _ := json.Marshal(k)
+		kb := marshalKey(k)
 		buf.WriteString(indent + "  ")
 		buf.Write(kb)
 		buf.WriteString(": ")
@@ -496,7 +496,7 @@ func entryMatchesTemplate(entry map[string]any, matcher string, templates []hook
 // the new bytes, whether anything changed, whether an ambiguous
 // Engentic-looking entry was kept, and whether the document was malformed.
 func removeVerifiedSafetyHooks(data []byte, harness string) (after []byte, changed, ambiguous, malformed bool) {
-	if !utf8.Valid(data) || hasUnpairedSurrogateEscape(data) {
+	if !json.Valid(data) || !utf8.Valid(data) || hasUnpairedSurrogateEscape(data) {
 		return nil, false, false, true
 	}
 	root, err := parseRawObject(data)
@@ -566,24 +566,21 @@ func removeVerifiedSafetyHooks(data []byte, harness string) (after []byte, chang
 		if len(kept) == 0 {
 			continue // group emptied by removal: drop it entirely
 		}
-		ng := group.clone()
-		ng.set("hooks", marshalRawArray(kept, "        "))
-		newGroups = append(newGroups, ng.marshal("      "))
+		group.set("hooks", marshalRawArray(kept, "        "))
+		newGroups = append(newGroups, group.marshal("      "))
 	}
 	if !changed {
 		return data, false, ambiguous, false
 	}
-	newHooks := hooksObj.clone()
 	if len(newGroups) == 0 {
-		newHooks.delete("PreToolUse")
+		hooksObj.delete("PreToolUse")
 	} else {
-		newHooks.set("PreToolUse", marshalRawArray(newGroups, "    "))
+		hooksObj.set("PreToolUse", marshalRawArray(newGroups, "    "))
 	}
-	newRoot := root.clone()
-	if len(newHooks.keys) == 0 {
-		newRoot.delete("hooks")
+	if len(hooksObj.keys) == 0 {
+		root.delete("hooks")
 	} else {
-		newRoot.set("hooks", newHooks.marshal("  "))
+		root.set("hooks", hooksObj.marshal("  "))
 	}
-	return append(newRoot.marshal(""), '\n'), true, ambiguous, false
+	return append(root.marshal(""), '\n'), true, ambiguous, false
 }

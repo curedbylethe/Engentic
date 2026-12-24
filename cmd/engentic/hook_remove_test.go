@@ -71,6 +71,9 @@ func TestHookRemoveApplyAndIdempotency(t *testing.T) {
 	if strings.Contains(string(got), "one-way-door-guard.sh") || !strings.Contains(string(got), "user-hook") {
 		t.Fatalf("after apply:\n%s", got)
 	}
+	if !strings.Contains(out, "Restore with: engentic rollback ") {
+		t.Errorf("apply output missing rollback command: %s", out)
+	}
 	if _, err := os.Stat(filepath.Join(home, ".agents", "backups")); err != nil {
 		t.Fatalf("apply created no backup: %v", err)
 	}

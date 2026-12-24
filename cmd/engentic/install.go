@@ -353,7 +353,7 @@ func runInstaller(command string, args []string, stdout, stderr io.Writer, setup
 			return 1
 		}
 		for _, s := range res.HookSkipped {
-			fmt.Fprintf(stderr, "WARNING: legacy safety hook kept at %s (%s): %s %s\n", s.Target, s.Harness, s.Reason, s.Manual)
+			fmt.Fprintf(stderr, "WARNING: legacy safety hook not removed at %s (%s): %s %s\n", s.Target, s.Harness, s.Reason, s.Manual)
 		}
 		return emitJSON(res)
 
