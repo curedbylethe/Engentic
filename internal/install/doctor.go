@@ -16,6 +16,7 @@ type DoctorCheck struct {
 	Severity string `json:"severity"`
 	Check    string `json:"check"`
 	Detail   string `json:"detail"`
+	text     doctorPresentation
 }
 
 type DoctorReport struct {
@@ -98,6 +99,7 @@ func RunDoctorWithOptions(opts DoctorOptions) (*DoctorReport, error) {
 			Checks: []DoctorCheck{{
 				Severity: "FAIL",
 				Check:    "ownership-manifest",
+				text:     doctorPresentation{title: "Ownership manifest is missing", fields: []doctorField{{"Path", ownPath}}, command: doctorReinstall},
 				Detail:   fmt.Sprintf("Ownership manifest not found at %s; run 'engentic install --apply' first.", ownPath),
 			}},
 			ForeignBrokenSymlinks: []BrokenSymlink{},
@@ -113,6 +115,7 @@ func RunDoctorWithOptions(opts DoctorOptions) (*DoctorReport, error) {
 			Checks: []DoctorCheck{{
 				Severity: "FAIL",
 				Check:    "ownership-manifest",
+				text:     doctorPresentation{title: "Cannot read ownership manifest", fields: []doctorField{{"Path", ownPath}, {"Reason", err.Error()}}},
 				Detail:   err.Error(),
 			}},
 			ForeignBrokenSymlinks: []BrokenSymlink{},
@@ -124,6 +127,7 @@ func RunDoctorWithOptions(opts DoctorOptions) (*DoctorReport, error) {
 		checks = append(checks, DoctorCheck{
 			Severity: "WARN",
 			Check:    "newer-ownership-manifest",
+			text:     doctorPresentation{title: "Ownership manifest uses a newer schema", fields: []doctorField{{"Path", ownPath}, {"Installed", fmt.Sprint(ownership.Version)}, {"Supported", fmt.Sprint(OwnershipSchemaVersion)}}, action: "Use a compatible Engentic binary. Only read-only inspection is available."},
 			Detail: fmt.Sprintf(
 				"Ownership manifest %s uses version %v, newer than supported version %d; read-only inspection only.",
 				ownPath, ownership.Version, OwnershipSchemaVersion,
@@ -140,6 +144,7 @@ func RunDoctorWithOptions(opts DoctorOptions) (*DoctorReport, error) {
 		checks = append(checks, DoctorCheck{
 			Severity: "WARN",
 			Check:    "materialized-release",
+			text:     doctorPresentation{title: "Embedded release is not materialized", action: "Materialize the embedded assets over the checkout-bound installation.", command: doctorReinstall},
 			Detail: fmt.Sprintf(
 				"Installed state uses checkout-bound manifest without a materialized release (binary %s); run 'engentic install --apply' to materialize embedded assets.",
 				expectedVer,
@@ -149,6 +154,7 @@ func RunDoctorWithOptions(opts DoctorOptions) (*DoctorReport, error) {
 		checks = append(checks, DoctorCheck{
 			Severity: "FAIL",
 			Check:    "materialized-release",
+			text:     doctorPresentation{title: "Materialized release link is missing", fields: []doctorField{{"Path", currentLink}}, command: doctorReinstall},
 			Detail:   fmt.Sprintf("Materialized release link missing: %s. Re-run 'engentic install --apply'.", currentLink),
 		})
 	} else {
@@ -157,6 +163,7 @@ func RunDoctorWithOptions(opts DoctorOptions) (*DoctorReport, error) {
 			checks = append(checks, DoctorCheck{
 				Severity: "FAIL",
 				Check:    "materialized-release",
+				text:     doctorPresentation{title: "Materialized release link does not resolve", fields: []doctorField{{"Path", currentLink}}, command: doctorReinstall},
 				Detail:   fmt.Sprintf("Materialized release link %s does not resolve to a release directory. Re-run 'engentic install --apply'.", currentLink),
 			})
 		} else {
@@ -165,14 +172,20 @@ func RunDoctorWithOptions(opts DoctorOptions) (*DoctorReport, error) {
 				checks = append(checks, DoctorCheck{
 					Severity: "FAIL",
 					Check:    "materialized-release",
+					text:     doctorPresentation{title: "Materialized release failed integrity check", fields: []doctorField{{"Path", resolvedDir}, {"Reason", verifyErr.Error()}}, command: doctorReinstall},
 					Detail:   fmt.Sprintf("Materialized release at %s failed integrity check: %v. Re-run 'engentic install --apply'.", resolvedDir, verifyErr),
 				})
 			} else {
 				actualID := filepath.Base(resolvedDir)
 				if meta.Version != expectedVer || meta.TreeSHA256 != expectedDigest || actualID != expectedID {
+					fields := []doctorField{{"Binary", expectedVer}, {"Installed", meta.Version}}
+					if meta.Version == expectedVer {
+						fields = append(fields, doctorField{"Expected ID", expectedID}, doctorField{"Installed ID", actualID})
+					}
 					checks = append(checks, DoctorCheck{
 						Severity: "WARN",
 						Check:    "materialized-release",
+						text:     doctorPresentation{title: "Materialized release differs from binary", fields: fields, command: doctorReinstall},
 						Detail: fmt.Sprintf(
 							"Materialized release differs from binary: binary %s (%s), materialized %s (%s); run 'engentic install --apply' to update.",
 							expectedVer, expectedID, meta.Version, actualID,
@@ -212,6 +225,7 @@ func RunDoctorWithOptions(opts DoctorOptions) (*DoctorReport, error) {
 			checks = append(checks, DoctorCheck{
 				Severity: "FAIL",
 				Check:    "managed-rule-file",
+				text:     doctorPresentation{title: "Managed rule file is missing or symlinked", harness: meta.Harness, fields: []doctorField{{"Path", rawPath}}, command: doctorReinstall},
 				Detail:   fmt.Sprintf("Managed rule file missing or symlinked: %s. Re-run 'engentic install --apply'.", rawPath),
 			})
 			continue
@@ -221,6 +235,7 @@ func RunDoctorWithOptions(opts DoctorOptions) (*DoctorReport, error) {
 			checks = append(checks, DoctorCheck{
 				Severity: "FAIL",
 				Check:    "managed-rule-file",
+				text:     doctorPresentation{title: "Cannot read managed rule file", harness: meta.Harness, fields: []doctorField{{"Path", rawPath}, {"Reason", err.Error()}}},
 				Detail:   fmt.Sprintf("%s: %v", rawPath, err),
 			})
 			continue
@@ -231,6 +246,7 @@ func RunDoctorWithOptions(opts DoctorOptions) (*DoctorReport, error) {
 			checks = append(checks, DoctorCheck{
 				Severity: "FAIL",
 				Check:    "managed-rule-delimiters",
+				text:     doctorPresentation{title: "Managed rule delimiters are invalid", harness: meta.Harness, fields: []doctorField{{"Path", rawPath}, {"Reason", err.Error()}}},
 				Detail:   fmt.Sprintf("%s: %v", rawPath, err),
 			})
 			continue
@@ -239,6 +255,7 @@ func RunDoctorWithOptions(opts DoctorOptions) (*DoctorReport, error) {
 			checks = append(checks, DoctorCheck{
 				Severity: "FAIL",
 				Check:    "managed-rule-block",
+				text:     doctorPresentation{title: "Managed rule block is missing", harness: meta.Harness, fields: []doctorField{{"Path", rawPath}}, command: doctorReinstall},
 				Detail:   fmt.Sprintf("Managed engentic block missing from %s. Re-run 'engentic install --apply'.", rawPath),
 			})
 			continue
@@ -256,6 +273,7 @@ func RunDoctorWithOptions(opts DoctorOptions) (*DoctorReport, error) {
 			checks = append(checks, DoctorCheck{
 				Severity: "WARN",
 				Check:    "managed-rule-block-stale",
+				text:     doctorPresentation{title: "Managed rule block is outdated", harness: meta.Harness, fields: []doctorField{{"Path", rawPath}}, command: doctorReinstall},
 				Detail: fmt.Sprintf(
 					"%s (%s) managed block is stale (out of date with binary %s); run 'engentic install --apply' to update.",
 					rawPath, meta.Harness, expectedVer,
@@ -265,6 +283,7 @@ func RunDoctorWithOptions(opts DoctorOptions) (*DoctorReport, error) {
 			checks = append(checks, DoctorCheck{
 				Severity: "WARN",
 				Check:    "managed-rule-block-modified",
+				text:     doctorPresentation{title: "Managed rule block was edited", harness: meta.Harness, fields: []doctorField{{"Path", rawPath}}, action: "Restore the managed rule block from this binary.", command: doctorReinstall},
 				Detail: fmt.Sprintf(
 					"%s (%s) managed block was edited after apply and differs from binary %s; run 'engentic install --apply' to restore.",
 					rawPath, meta.Harness, expectedVer,
@@ -283,9 +302,11 @@ func RunDoctorWithOptions(opts DoctorOptions) (*DoctorReport, error) {
 	checkedHarnessLinks := 0
 	brokenManaged := 0
 	installedHarnesses := map[string]bool{}
+	managedHarnesses := map[string]bool{}
 	for _, meta := range ownership.ManagedFiles {
 		if _, ok := HarnessRuleRelpaths[meta.Harness]; ok && slices.Contains(harnesses, meta.Harness) {
 			installedHarnesses[meta.Harness] = true
+			managedHarnesses[meta.Harness] = true
 		}
 	}
 	ownedSkillsByHarness := map[string]map[string]bool{}
@@ -297,11 +318,15 @@ func RunDoctorWithOptions(opts DoctorOptions) (*DoctorReport, error) {
 		// single-sharer doctor run. Credit every selected harness whose skill
 		// dir holds this link before applying the attribution skip.
 		var sharers []string
+		sharedSkillDir := false
 		if meta.Kind == "skill" {
 			dir := filepath.Dir(filepath.Clean(rawPath))
 			for h, rel := range HarnessSkillDirs {
-				if slices.Contains(harnesses, h) &&
-					samePath(filepath.Join(append([]string{home}, rel...)...), dir) {
+				if !samePath(filepath.Join(append([]string{home}, rel...)...), dir) {
+					continue
+				}
+				sharedSkillDir = sharedSkillDir || h != meta.Harness
+				if slices.Contains(harnesses, h) {
 					sharers = append(sharers, h)
 				}
 			}
@@ -314,6 +339,10 @@ func RunDoctorWithOptions(opts DoctorOptions) (*DoctorReport, error) {
 		if slices.Contains(harnesses, meta.Harness) {
 			checkedHarnessLinks++
 			installedHarnesses[meta.Harness] = true
+			// A shared link can retain its original owner after that harness is uninstalled.
+			if !sharedSkillDir {
+				managedHarnesses[meta.Harness] = true
+			}
 			if meta.Kind == "skill" && !slices.Contains(credit, meta.Harness) {
 				credit = append(credit, meta.Harness)
 			}
@@ -333,6 +362,7 @@ func RunDoctorWithOptions(opts DoctorOptions) (*DoctorReport, error) {
 			checks = append(checks, DoctorCheck{
 				Severity: "FAIL",
 				Check:    "managed-symlink",
+				text:     doctorPresentation{title: "Managed symlink is missing or replaced", fields: []doctorField{{"Path", rawPath}}, command: doctorReinstall},
 				Detail:   fmt.Sprintf("Managed symlink missing or replaced: %s. Re-run 'engentic install --apply'.", rawPath),
 			})
 			brokenManaged++
@@ -343,6 +373,7 @@ func RunDoctorWithOptions(opts DoctorOptions) (*DoctorReport, error) {
 			checks = append(checks, DoctorCheck{
 				Severity: "FAIL",
 				Check:    "broken-managed-symlink",
+				text:     doctorPresentation{title: "Managed symlink is broken", fields: []doctorField{{"Path", rawPath}, {"Target", actualTarget}, {"Alternative", "engentic uninstall"}}, command: doctorReinstall},
 				Detail: fmt.Sprintf(
 					"Managed symlink %s -> %s is broken. Re-run 'engentic install --apply' or 'engentic uninstall'.",
 					rawPath, actualTarget,
@@ -355,6 +386,7 @@ func RunDoctorWithOptions(opts DoctorOptions) (*DoctorReport, error) {
 			checks = append(checks, DoctorCheck{
 				Severity: "FAIL",
 				Check:    "managed-symlink-drift",
+				text:     doctorPresentation{title: "Managed symlink drift", fields: []doctorField{{"Path", rawPath}, {"Current", actualTarget}, {"Expected", *meta.LinkTarget}}, action: "Restore the recorded target or reconcile ownership before reinstalling.", command: doctorReinstall},
 				Detail: fmt.Sprintf(
 					"Managed symlink %s points to '%s', expected '%s'. Restore the recorded target, or reconcile ownership, then re-run 'engentic install --apply'.",
 					rawPath, actualTarget, *meta.LinkTarget,
@@ -367,6 +399,7 @@ func RunDoctorWithOptions(opts DoctorOptions) (*DoctorReport, error) {
 			checks = append(checks, DoctorCheck{
 				Severity: "FAIL",
 				Check:    "skill-integrity",
+				text:     doctorPresentation{title: "Managed skill is missing SKILL.md", fields: []doctorField{{"Path", rawPath}}},
 				Detail:   fmt.Sprintf("Managed skill link %s does not contain SKILL.md.", rawPath),
 			})
 			brokenManaged++
@@ -377,6 +410,7 @@ func RunDoctorWithOptions(opts DoctorOptions) (*DoctorReport, error) {
 		checks = append(checks, DoctorCheck{
 			Severity: "FAIL",
 			Check:    "harness-not-installed",
+			text:     doctorPresentation{title: "Harness installation is missing", fields: []doctorField{{"Harnesses", strings.Join(harnesses, ", ")}}, command: doctorReinstall},
 			Detail:   fmt.Sprintf("No managed files or skill links tracked for %s. Run 'engentic install --apply'.", strings.Join(harnesses, ", ")),
 		})
 	}
@@ -424,6 +458,7 @@ func RunDoctorWithOptions(opts DoctorOptions) (*DoctorReport, error) {
 			checks = append(checks, DoctorCheck{
 				Severity: "WARN",
 				Check:    "stale-skill-set",
+				text:     doctorPresentation{title: "Outdated skill sets", harness: h, missing: missing, obsolete: obsolete, command: doctorReinstall},
 				Detail: fmt.Sprintf(
 					"Installed skill set for %s differs from binary %s (%s); run 'engentic install --apply' to update.",
 					h, expectedVer, strings.Join(parts, "; "),
@@ -452,6 +487,7 @@ func RunDoctorWithOptions(opts DoctorOptions) (*DoctorReport, error) {
 		checks = append(checks, DoctorCheck{
 			Severity: "FAIL",
 			Check:    "shared-contracts",
+			text:     doctorPresentation{title: "Shared contracts or hooks are missing", fields: doctorFields("Path", missingAssets), command: doctorReinstall},
 			Detail:   fmt.Sprintf("Shared contracts/hooks not resolvable: %s. Re-run 'engentic install --apply'.", strings.Join(missingAssets, ", ")),
 		})
 	} else {
@@ -479,6 +515,7 @@ func RunDoctorWithOptions(opts DoctorOptions) (*DoctorReport, error) {
 				checks = append(checks, DoctorCheck{
 					Severity: "WARN",
 					Check:    "path-shadowing",
+					text:     doctorPresentation{title: "PATH shadowing", fields: []doctorField{{"Resolved", foundPath}, {"Running", selfPath}}, action: "Check PATH ordering and stale launcher links."},
 					Detail: fmt.Sprintf(
 						"PATH resolves 'engentic' to %s, which differs from the running binary; remove any stale launcher link or check PATH ordering.",
 						foundPath,
@@ -491,13 +528,13 @@ func RunDoctorWithOptions(opts DoctorOptions) (*DoctorReport, error) {
 	// 7. Hook commands pointing outside $HOME/.agents/engentic/hooks/.
 	checks = append(checks, inspectHookCommandPaths(home, harnesses)...)
 
-	// 7a. Core-only harnesses have no safety hook; say so explicitly instead
-	// of implying coverage by silence.
+	// Shared skill discovery alone does not establish a managed installation.
 	for _, h := range harnesses {
 		if _, ok := HookSnippetRelpaths[h]; !ok {
 			checks = append(checks, DoctorCheck{
 				Severity: "INFO",
 				Check:    "safety-hook",
+				text:     doctorPresentation{harness: h, omitFromText: !managedHarnesses[h]},
 				Detail:   fmt.Sprintf("%s has no safety hook (core-only harness); no hook coverage is installed or claimed.", h),
 			})
 		}
@@ -514,6 +551,7 @@ func RunDoctorWithOptions(opts DoctorOptions) (*DoctorReport, error) {
 			checks = append(checks, DoctorCheck{
 				Severity: "WARN",
 				Check:    "hooks-posix-only",
+				text:     doctorPresentation{title: "POSIX safety hook configured on Windows", fields: []doctorField{{"Path", stalePath}}, action: "Merge the Windows hook snippet so the config invokes engentic.exe hook one-way-door directly."},
 				Detail:   fmt.Sprintf("%s still invokes the POSIX one-way-door-guard.sh shell hook, which requires bash and does not run on Windows; merge the Windows hook snippet variant so the config invokes engentic.exe hook one-way-door directly.", stalePath),
 			})
 		}
@@ -541,6 +579,7 @@ func RunDoctorWithOptions(opts DoctorOptions) (*DoctorReport, error) {
 				checks = append(checks, DoctorCheck{
 					Severity: "WARN",
 					Check:    "duplicate-skill-discovery",
+					text:     doctorPresentation{title: "Duplicate skill discovery", fields: []doctorField{{"Skills", strings.Join(dups, ", ")}, {"Locations", agentsSkills}, {"", codexLegacy}}},
 					Detail:   fmt.Sprintf("Skills present in both ~/.agents/skills and ~/.codex/skills: %s", strings.Join(dups, ", ")),
 				})
 			}
@@ -557,6 +596,7 @@ func RunDoctorWithOptions(opts DoctorOptions) (*DoctorReport, error) {
 		checks = append(checks, DoctorCheck{
 			Severity: "WARN",
 			Check:    "foreign-broken-symlinks",
+			text:     doctorPresentation{title: "Foreign broken symlinks", fields: doctorFields("Path", paths), action: "Engentic left these links untouched."},
 			Detail:   fmt.Sprintf("Foreign broken symlinks detected (left untouched): %s", strings.Join(paths, ", ")),
 		})
 	}
@@ -708,6 +748,7 @@ func inspectHookCommandPaths(home string, harnesses []string) []DoctorCheck {
 				out = append(out, DoctorCheck{
 					Severity: "WARN",
 					Check:    "hook-command-path",
+					text:     doctorPresentation{title: "Safety hook points outside the managed directory", harness: cfg.harness, fields: []doctorField{{"Config", cfg.path}, {"Current", cmd}, {"Expected", stableGuard}}, action: "Update the hook command to use the managed guard."},
 					Detail: fmt.Sprintf(
 						"%s (%s) hook command %q points outside %s; update it to use %s.",
 						cfg.path, cfg.harness, cmd, stableHooksDir, stableGuard,
