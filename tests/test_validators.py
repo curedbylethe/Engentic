@@ -31,6 +31,35 @@ class TestFastlaneReview(unittest.TestCase):
         self.assertIn("add a `Status:` line", address)
         self.assertIn("With a fast-lane note, stop after updating the report", address)
 
+    def test_saved_review_records_blocking_findings_at_reviewed_commit(self):
+        def read(path):
+            return " ".join((REPO / path).read_text(encoding="utf-8").split())
+
+        plan_format = read("contracts/PLAN-FORMAT.md")
+        self.assertEqual(plan_format.count("`blocking: <count>`"), 1)
+        for clause in (
+            "In each new planned or fast-lane review report, write `blocking: <count>`.",
+            "one unquoted non-negative integer in decimal digits",
+            "number of blocking findings at the reviewed commit",
+            "An uncommitted change cannot add or clear a blocking finding at that commit.",
+            "`0` means the review found no blocking findings",
+            'Treat a missing or invalid value as "not recorded".',
+            "Existing reports remain valid without the field. Leave their front matter unchanged during remediation.",
+        ):
+            self.assertIn(clause, plan_format)
+
+        review = read("skills/engentic-review/SKILL.md")
+        report_step = review.split("### Step 6", 1)[1].split("### Step 7", 1)[0]
+        saved_report = report_step.split("**Mode A:**", 1)[1].split("**Mode B:**", 1)[0]
+        self.assertIn("`REVIEW-<head-sha>.md` or `<note-stem>.REVIEW-<head-sha>.md`", saved_report)
+        self.assertIn("`base`, `date`, `blocking`", saved_report)
+        self.assertIn("Use the committed tree at `head` for the verdict and its blocking count.", saved_report)
+        self.assertIn("Match `blocking` to that count.", saved_report)
+        self.assertIn("Label working-tree findings and fixes as uncommitted.", saved_report)
+
+        remediate = read("skills/engentic-remediate/SKILL.md")
+        self.assertIn("Leave the review front matter unchanged", remediate)
+
 
 def _stage_text(scope_line: str, context_heading: str, context_lines: str) -> str:
     return (

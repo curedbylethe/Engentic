@@ -54,7 +54,7 @@ For each confirmed finding in order:
 
 ### Step 4 — Update local review record
 
-Skip when no review target was resolved. Update the selected target's report according to `PLAN-FORMAT.md`: add a `Status:` line under each addressed finding (`fixed in <short sha>`, `verified in working tree (uncommitted)`, `already fixed in <short sha>`, `not reproducible`, `disagreed — <reason>`, or `deferred`) and append `## Addressed` (date, head before/after, finding numbers, verification commands).
+Skip when no review target was resolved. Update the selected target's report according to `PLAN-FORMAT.md`: add a `Status:` line under each addressed finding (`fixed in <short sha>`, `verified in working tree (uncommitted)`, `already fixed in <short sha>`, `not reproducible`, `disagreed — <reason>`, or `deferred`) and append `## Addressed` (date, head before/after, finding numbers, verification commands). Leave the review front matter unchanged.
 
 With a fast-lane note, stop after updating the report and proceed to PR reply. With a full plan, update `GAPS.md`, `OPEN-QUESTIONS.md` (delete matching README `none` line when creating either), stage file, or `README.md` status only where fixes changed what is true. Keep plan updates out of fix commits.
 
