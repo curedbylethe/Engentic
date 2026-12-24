@@ -3,6 +3,7 @@ package install
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -335,6 +336,13 @@ func TestDoctorReportsPathShadowingAndHookCommandsOutsideStableDir(t *testing.T)
 	if len(hookWarns) != 2 {
 		t.Fatalf("expected exactly 2 hook-command-path warnings (checkout + ENGENTIC_ROOT), got %+v", hookWarns)
 	}
+	var out strings.Builder
+	if err := doc.WriteText(&out, DoctorTextOptions{Unwrapped: true}); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(out.String(), "Current      /old/checkout/hooks/one-way-door-guard.sh\n") {
+		t.Fatalf("expected the configured hook command under Current:\n%s", &out)
+	}
 	joined := hookWarns[0].Detail + "\n" + hookWarns[1].Detail
 	if !strings.Contains(joined, "/old/checkout/hooks/one-way-door-guard.sh") || !strings.Contains(joined, "<ENGENTIC_ROOT>/hooks/one-way-door-guard.sh") {
 		t.Fatalf("unexpected hook warnings: %+v", hookWarns)
@@ -449,6 +457,13 @@ func TestDoctorCoreOnlyHarnessesReportNoSafetyHook(t *testing.T) {
 			if !ok || c.Severity != "INFO" || c.Detail != want {
 				t.Fatalf("want INFO safety-hook %q, got %+v", want, c)
 			}
+			var out strings.Builder
+			if err := doc.WriteText(&out, DoctorTextOptions{}); err != nil {
+				t.Fatal(err)
+			}
+			if !strings.Contains(out.String(), "No safety hook: "+h+"\n") {
+				t.Fatalf("missing text coverage for installed %s:\n%s", h, &out)
+			}
 		})
 	}
 	t.Run("mixed selection reports core-only only", func(t *testing.T) {
@@ -477,6 +492,51 @@ func TestDoctorCoreOnlyHarnessesReportNoSafetyHook(t *testing.T) {
 		}
 		if len(hookChecks) != 1 || !strings.HasPrefix(hookChecks[0].Detail, "pi has no safety hook") {
 			t.Fatalf("mixed doctor must flag pi only, got %+v", hookChecks)
+		}
+	})
+	t.Run("text coverage includes legacy Antigravity skill ownership", func(t *testing.T) {
+		home := t.TempDir()
+		if _, err := ApplyInstall(ApplyOptions{PlanOptions: PlanOptions{
+			Home: home, Assets: &bundle, Only: []string{"codex", "antigravity"},
+		}}); err != nil {
+			t.Fatal(err)
+		}
+		ownershipPath := DefaultOwnershipPath(home)
+		ownership, err := LoadOwnershipManifest(ownershipPath, "", false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for path, entry := range ownership.ManagedFiles {
+			if entry.Harness == "antigravity" {
+				delete(ownership.ManagedFiles, path)
+			}
+		}
+		if err := SaveOwnershipManifest(ownershipPath, ownership); err != nil {
+			t.Fatal(err)
+		}
+		report, err := RunDoctorWithOptions(DoctorOptions{
+			Home: home, Assets: &bundle,
+			LookPath: func(string) (string, error) { return "", os.ErrNotExist },
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, verbose := range []bool{false, true} {
+			var out strings.Builder
+			if err := report.WriteText(&out, DoctorTextOptions{Verbose: verbose}); err != nil {
+				t.Fatal(err)
+			}
+			if !strings.Contains(out.String(), "No safety hook: antigravity\n") ||
+				strings.Contains(out.String(), "4 info") || strings.Contains(out.String(), "safety-hook / pi") {
+				t.Fatalf("unexpected coverage (verbose=%t):\n%s", verbose, &out)
+			}
+		}
+		for _, h := range []string{"pi", "antigravity", "copilot", "cursor"} {
+			if !slices.ContainsFunc(report.Checks, func(check DoctorCheck) bool {
+				return check.Check == "safety-hook" && strings.HasPrefix(check.Detail, h+" has no safety hook")
+			}) {
+				t.Errorf("missing legacy safety-hook diagnostic for %s", h)
+			}
 		}
 	})
 }
@@ -559,6 +619,23 @@ func TestDoctorSingleSharerCreditsSharedSkillLinks(t *testing.T) {
 		apply(t, home, []string{"codex", "pi"})
 		uninstall(t, home, []string{"pi"})
 		assertClean(t, home, "codex")
+	})
+	t.Run("after uninstall pi, retained skills do not imply pi coverage", func(t *testing.T) {
+		home := t.TempDir()
+		apply(t, home, []string{"pi", "codex"})
+		uninstall(t, home, []string{"pi"})
+		assertClean(t, home, "codex")
+		report, err := RunDoctorWithOptions(DoctorOptions{Home: home, Assets: &bundle})
+		if err != nil {
+			t.Fatal(err)
+		}
+		var out strings.Builder
+		if err := report.WriteText(&out, DoctorTextOptions{}); err != nil {
+			t.Fatal(err)
+		}
+		if strings.Contains(out.String(), "No safety hook:") {
+			t.Fatalf("unexpected coverage after uninstalling pi:\n%s", &out)
+		}
 	})
 	t.Run("incremental pi after codex-only, pi doctor clean", func(t *testing.T) {
 		home := t.TempDir()
