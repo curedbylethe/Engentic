@@ -1,6 +1,7 @@
 import json
 import os
 import pathlib
+import re
 import tempfile
 import unittest
 
@@ -299,6 +300,64 @@ class TestDocumentationContract(unittest.TestCase):
 
 
 class TestEngineerContract(unittest.TestCase):
+    def test_stage_status_contract_and_owner(self) -> None:
+        plan_format = self._normalized("contracts/PLAN-FORMAT.md")
+        statuses = plan_format.split("## Stage statuses", 1)[1].split("## ", 1)[0]
+        self.assertEqual(
+            re.findall(r"\| `([a-z ]+)` \|", statuses),
+            ["pending", "in progress", "complete", "blocked"],
+        )
+        self.assertIn("Start every stage in a new plan at `pending`.", statuses)
+        for rule in (
+            "Stage status: tracked",
+            "| `complete` | The stage's own verification passed on the integrated commit and still applies. |",
+            "Keep older plans as written",
+            "`engentic-remediate` returns a completed stage to `in progress`",
+            "Restore `complete` only after that stage's own verification passes on the integrated commit.",
+        ):
+            with self.subTest(rule=rule):
+                self.assertIn(rule, statuses)
+        for rule in (
+            'A missing or unknown status means "not recorded".',
+            'Treat every status in a plan without the tracking marker as "not recorded".',
+        ):
+            with self.subTest(rule=rule):
+                self.assertIn(rule, statuses)
+        self.assertIn("`engentic-implement` owns status updates", statuses)
+        plan = self._normalized("skills/engentic-plan/SKILL.md")
+        implement = self._normalized("skills/engentic-implement/SKILL.md")
+        remediate = self._normalized("skills/engentic-remediate/SKILL.md")
+        for name, skill in (("plan", plan), ("implement", implement), ("remediate", remediate)):
+            with self.subTest(skill=name):
+                self.assertIn('the "Stage statuses" section of `PLAN-FORMAT.md`', skill)
+                self.assertNotIn("../../contracts/PLAN-FORMAT.md#stage-statuses", skill)
+        self.assertIn("Initialize stage statuses and add the tracking marker", plan)
+        self.assertIn("for plans with the tracking marker", implement)
+        self.assertIn("Leave plans without the tracking marker out of status updates.", statuses)
+        self.assertIn("reopen the stage immediately", remediate)
+        self.assertIn("Restore a reopened stage's completion only when", remediate)
+        self.assertNotIn("or `README.md` status", remediate)
+        for rule in (
+            "the orchestrator alone updates the stage list",
+            "Set a stage to `in progress` when work starts or resumes",
+            "to `blocked` when an unresolved blocker prevents it from proceeding",
+            "Mark a stage `complete` as soon as its own verification passes on the integrated commit",
+            "Reconcile statuses at each wave boundary before starting the next wave",
+            "A worker's worktree result alone is insufficient",
+            "immediately return that stage to `in progress`",
+            "If a stage still needs CI verification, leave it `in progress` and name the pending check in the final report.",
+            "Stage verification that runs only after the PR opens may be pending. Name the pending check in the PR.",
+        ):
+            with self.subTest(rule=rule):
+                self.assertIn(rule, implement)
+
+        completion = implement.split("## Completion criteria", 1)[1].split("## ", 1)[0]
+        self.assertIn(
+            "Every acceptance criterion and stage definition of done is verified with evidence, "
+            "except stage verification that runs only after the PR opens. The PR names those checks as pending.",
+            completion,
+        )
+
     def _normalized(self, rel: str) -> str:
         return " ".join((REPO / rel).read_text(encoding="utf-8").split())
 

@@ -48,6 +48,21 @@ An uncommitted change cannot add or clear a blocking finding at that commit.
 `0` means the review found no blocking findings. Treat a missing or invalid value as "not recorded".
 Existing reports remain valid without the field. Leave their front matter unchanged during remediation.
 
+## Stage statuses
+
+Add the exact line `Stage status: tracked` after the required headers in the plan index for every new plan. Record each status next to its stage. Start every stage in a new plan at `pending`.
+
+| Status | Meaning |
+| --- | --- |
+| `pending` | Work has yet to start. |
+| `in progress` | Work or verification is underway, or the stage has reopened. |
+| `complete` | The stage's own verification passed on the integrated commit and still applies. |
+| `blocked` | An unresolved blocker prevents work or verification from proceeding. |
+
+After planning, `engentic-implement` owns status updates for plans with the tracking marker. As an exception, `engentic-remediate` returns a completed stage to `in progress` as soon as a confirmed finding shows that its verification no longer holds. Restore `complete` only after that stage's own verification passes on the integrated commit.
+
+A missing or unknown status means "not recorded". `check-plan` accepts both. Treat every status in a plan without the tracking marker as "not recorded". Keep older plans as written. Leave plans without the tracking marker out of status updates.
+
 ## Fast-lane reviews
 
 The scope note is the review target (`Lane: engentic-patch`). Use its `Files:` for expected files and its `Acceptance:` statements for the criteria matrix. Review the whole branch against that scope. Full-plan conformance checks require a plan directory.

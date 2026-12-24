@@ -41,7 +41,7 @@ Run `WORKFLOW.md` section 5 orientation. Resolve PR (explicit, conversation, or 
 
 ### Step 2 — Verify before touching code
 
-At current `HEAD`, re-read cited lines and run each finding's concrete case. Classify each as `confirmed`, `already fixed`, `not reproducible`, or `disagreed` (with reason and alternative). Never implement an unverified fix.
+At current `HEAD`, re-read cited lines and run each finding's concrete case. Classify each as `confirmed`, `already fixed`, `not reproducible`, or `disagreed` (with reason and alternative). Never implement an unverified fix. If a confirmed finding shows that a completed stage's verification no longer holds, reopen the stage immediately as directed by the "Stage statuses" section of `PLAN-FORMAT.md`.
 
 ### Step 3 — Fix
 
@@ -56,7 +56,7 @@ For each confirmed finding in order:
 
 Skip when no review target was resolved. Update the selected target's report according to `PLAN-FORMAT.md`: add a `Status:` line under each addressed finding (`fixed in <short sha>`, `verified in working tree (uncommitted)`, `already fixed in <short sha>`, `not reproducible`, `disagreed — <reason>`, or `deferred`) and append `## Addressed` (date, head before/after, finding numbers, verification commands). Leave the review front matter unchanged.
 
-With a fast-lane note, stop after updating the report and proceed to PR reply. With a full plan, update `GAPS.md`, `OPEN-QUESTIONS.md` (delete matching README `none` line when creating either), stage file, or `README.md` status only where fixes changed what is true. Keep plan updates out of fix commits.
+With a fast-lane note, stop after updating the report and proceed to PR reply. With a full plan, update `GAPS.md`, `OPEN-QUESTIONS.md` (delete matching README `none` line when creating either), or the stage file only where fixes changed what is true. Restore a reopened stage's completion only when the stage passes the verification required by the plan format. Keep plan updates out of fix commits.
 
 ### Step 5 — Reply on the pull request
 
