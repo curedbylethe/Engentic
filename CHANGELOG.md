@@ -16,6 +16,7 @@
 ### Fixed
 
 - Plan lookup by branch warns about inaccessible directories and unreadable `BRANCH` files or fast-lane notes. Plan lookup and migration reject a `README.md` that exists but is not a regular file. After a forge rename, plan and fast-lane lookup explain how to retry with `--remote` when the recorded metadata supports the override.
+- Antigravity compatibility notes now state that Antigravity documents `PreToolUse`/`PostToolUse` tool-call hooks in `hooks.json` and that Engentic does not install an Antigravity safety-hook adapter. Installer and `doctor` behavior is unchanged.
 
 ## [0.7.1] - 2026-12-22
 
