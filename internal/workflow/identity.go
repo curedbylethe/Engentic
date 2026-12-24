@@ -10,6 +10,7 @@ import (
 	"os/user"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"slices"
 	"strconv"
 	"strings"
@@ -127,7 +128,8 @@ func (id gitIdentity) result(forge *forgeIdentity) map[string]any {
 
 // GitIdentityCommand runs a local Git identity query without a shell.
 func GitIdentityCommand(repoRoot string, args ...string) (string, bool, error) {
-	return gitIdentityCommand(repoRoot, nil, args...)
+	out, ok, err := gitIdentityCommand(repoRoot, nil, args...)
+	return pythonTrim(out), ok, err
 }
 
 func gitIdentityCommand(repoRoot string, env []string, args ...string) (string, bool, error) {
@@ -137,8 +139,10 @@ func gitIdentityCommand(repoRoot string, env []string, args ...string) (string, 
 		repoRoot = "."
 	}
 	cmd := exec.CommandContext(ctx, "git", append([]string{"--no-optional-locks", "-C", repoRoot}, args...)...)
-	cmd.Env = append(os.Environ(), env...)
-	cmd.Env = append(cmd.Env, "GIT_NO_LAZY_FETCH=1", "GIT_ALLOW_PROTOCOL=")
+	if env == nil {
+		env = os.Environ()
+	}
+	cmd.Env = append(env, "GIT_NO_LAZY_FETCH=1", "GIT_ALLOW_PROTOCOL=")
 	output, err := cmd.Output()
 	if ctx.Err() != nil {
 		return "", false, ctx.Err()
@@ -147,8 +151,24 @@ func gitIdentityCommand(repoRoot string, env []string, args ...string) (string, 
 	if err != nil && !errors.As(err, &exit) {
 		return "", false, err
 	}
-	return pythonTrim(string(output)), err == nil, nil
+	return string(output), err == nil, nil
 }
+
+func gitWorktreeRoot(repoRoot string) (string, bool, error) {
+	out, ok, err := gitIdentityCommand(repoRoot, nil, "rev-parse", "--show-toplevel")
+	out = strings.TrimSuffix(out, "\n")
+	if runtime.GOOS == "windows" {
+		out = strings.TrimSuffix(out, "\r")
+	}
+	return out, ok, err
+}
+
+type identityLookupError struct {
+	message  string
+	guidance string
+}
+
+func (e identityLookupError) Error() string { return e.message + e.guidance }
 
 func readGitIdentity(repoRoot string) (gitIdentity, error) {
 	return readGitIdentityAt(repoRoot, "HEAD")
@@ -156,13 +176,13 @@ func readGitIdentity(repoRoot string) (gitIdentity, error) {
 
 func readGitIdentityAt(repoRoot, revision string) (gitIdentity, error) {
 	const hint = "Pin Repo-ID under ## Identity in .agents/workflow.md"
-	unavailable := fmt.Errorf("Git is missing or unavailable. %s.", hint)
-	top, ok, err := GitIdentityCommand(repoRoot, "rev-parse", "--show-toplevel")
+	unavailable := identityLookupError{"Git is missing or unavailable", ". " + hint + "."}
+	top, ok, err := gitWorktreeRoot(repoRoot)
 	if err != nil {
 		return gitIdentity{}, unavailable
 	}
 	if !ok {
-		return gitIdentity{}, fmt.Errorf("Not a git repository. %s.", hint)
+		return gitIdentity{}, identityLookupError{"Not a git repository", ". " + hint + "."}
 	}
 	pin, err := readIdentityPin(filepath.Join(top, ".agents", "workflow.md"))
 	if err != nil {
@@ -200,7 +220,7 @@ func readGitIdentityAt(repoRoot, revision string) (gitIdentity, error) {
 		return gitIdentity{}, unavailable
 	}
 	if shallow == "true" {
-		return gitIdentity{}, fmt.Errorf("Shallow repository; run git fetch --unshallow. %s.", hint)
+		return gitIdentity{}, identityLookupError{"Shallow repository", "; run git fetch --unshallow. " + hint + "."}
 	}
 	roots, ok, err := GitIdentityCommand(repoRoot, "rev-list", "--first-parent", "--max-parents=0", revision)
 	if err != nil {
@@ -208,7 +228,7 @@ func readGitIdentityAt(repoRoot, revision string) (gitIdentity, error) {
 	}
 	root := roots[strings.LastIndexByte(roots, '\n')+1:]
 	if !ok || !repoIDPattern.MatchString(root) {
-		return gitIdentity{}, fmt.Errorf("Repository has no usable root commit. %s.", hint)
+		return gitIdentity{}, identityLookupError{"Repository has no usable root commit", ". " + hint + "."}
 	}
 	return gitIdentity{root, name, "git"}, nil
 }
@@ -587,7 +607,8 @@ func planNamespace(root string, id gitIdentity, newIdentity bool) (string, error
 		for _, entry := range entries {
 			if oldRoot, found := strings.CutPrefix(entry.Name(), prefix); found &&
 				identitySuffix.MatchString(oldRoot) && identityDir(joinPlanPath(root, entry.Name())) {
-				return "", fmt.Errorf("History root changed from %s to %s; pin Repo-ID under ## Identity in .agents/workflow.md or pass --new-identity.", oldRoot, id.root12())
+				return "", identityLookupError{fmt.Sprintf("History root changed from %s to %s", oldRoot, id.root12()),
+					"; pin Repo-ID under ## Identity in .agents/workflow.md or pass --new-identity."}
 			}
 		}
 	}
@@ -764,7 +785,7 @@ func resolvePlanAt(planRoot, repoRoot string, remote *string, issue, branch, lan
 	}
 	kind, base := "forge", "issue-"+parsed.number
 	if parsed.number == "" {
-		if !planSlug.MatchString(slug) || (strings.HasPrefix(slug, "issue-") && issueDigits.MatchString(slug[6:])) {
+		if !validPlanSlug(slug) {
 			quoted := pythonRepr(slug)
 			if slug == "" {
 				quoted = "None"
@@ -815,6 +836,11 @@ func resolvePlanAt(planRoot, repoRoot string, remote *string, issue, branch, lan
 		result["issue"], result["issue_header"] = issue, header
 	}
 	return result, nil
+}
+
+func validPlanSlug(slug string) bool {
+	suffix, issuePrefix := strings.CutPrefix(slug, "issue-")
+	return planSlug.MatchString(slug) && !(issuePrefix && issueDigits.MatchString(suffix))
 }
 
 func resolveLegacyPath(root, lane, slug, number string, forge forgeIdentity) (string, string, error) {

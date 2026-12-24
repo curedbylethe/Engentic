@@ -214,8 +214,9 @@ takes precedence over a fast-lane note. Use `--issue`, `--slug`, or
 these selectors. Use `--repo-root` to inspect another checkout.
 
 Status uses one Git snapshot for HEAD and compares reviews with that commit.
-It makes no network requests and takes no optional Git locks. To avoid
-running checkout commands, status disables filesystem monitors and Git
+It makes no network requests and takes no optional Git locks.
+Git may refresh the shared-index timestamp when reading a split index.
+To avoid running checkout commands, status disables filesystem monitors and Git
 filters. A file that needs its filter to compare cleanly can appear dirty.
 A submodule contributes its recorded commit change to the parent status.
 Inspect the submodule itself for its uncommitted changes.

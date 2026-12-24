@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -199,7 +200,8 @@ func TestStatusFailuresAndLegacyLayout(t *testing.T) {
 func TestStatusUsageAndSafeText(t *testing.T) {
 	repo, _, root, plans := statusTestRepo(t)
 	for _, args := range [][]string{{"--text", "--json"}, {"--issue", "#1", "--slug", "task"}, {"--issue"},
-		{"--branch="}, {"--repo-root="}, {"extra"}, {"--unknown"}} {
+		{"--branch="}, {"--repo-root="}, {"extra"}, {"--unknown"},
+		{"--slug", "../unsafe"}, {"--issue", "not-an-issue"}} {
 		statusCLI(t, 2, repo, args...)
 	}
 	statusCLI(t, 1, t.TempDir())
@@ -220,10 +222,83 @@ func TestStatusDoesNotRunCleanFilters(t *testing.T) {
 	reviewTestGit(t, repo, "config", "filter.probe=driver.clean", "touch ./filter-ran && cat")
 	reviewTestGit(t, repo, "config", "filter.probe=driver.required", "true")
 	workflowFile(t, filepath.Join(repo, "file.txt"), "changed contents\n")
+	emptyConfig := filepath.Join(t.TempDir(), "empty.config")
+	workflowFile(t, emptyConfig, "")
+	t.Setenv("GIT_CONFIG", emptyConfig)
 	if got := statusJSON(t, 0, repo); !got.Checkout.Dirty {
 		t.Fatal(got)
 	}
 	if _, err := os.Stat(filepath.Join(repo, "filter-ran")); !os.IsNotExist(err) {
 		t.Fatalf("status ran the filter: %v", err)
+	}
+}
+
+func TestStatusRejectsForeignFastLaneNoteBySelector(t *testing.T) {
+	repo, _, root, plans := statusTestRepo(t)
+	dir := filepath.Join(plans, "repo-"+root[:12], "FASTLANE")
+	for _, fixture := range []struct{ file, issue, option, selector string }{
+		{"other-task.md", "none", "--slug", "other-task"},
+		{"issue-1.md", "example/repo#1", "--issue", "#1"},
+	} {
+		workflowFile(t, filepath.Join(dir, fixture.file), fmt.Sprintf(
+			"Repo-ID: %s\nRepo: git@github.com:example/foreign.git\nIssue: %s\nBranch: main\n", root, fixture.issue))
+		out, diagnostics := statusCLI(t, 1, repo, fixture.option, fixture.selector)
+		if out != "" || !strings.Contains(diagnostics, "another repository") {
+			t.Fatalf("out=%s stderr=%s", out, diagnostics)
+		}
+	}
+}
+
+func TestStatusIdentityFailureHasNoRecoveryInstructions(t *testing.T) {
+	repo, _, _, _ := statusTestRepo(t)
+	shallow := filepath.Join(t.TempDir(), "shallow")
+	reviewTestGit(t, repo, "clone", "-q", "--depth", "1", workflowFileURL(repo), shallow)
+	out, diagnostics := statusCLI(t, 1, shallow)
+	if out != "" || diagnostics != "ERROR: Shallow repository\n" {
+		t.Fatalf("out=%s stderr=%s", out, diagnostics)
+	}
+}
+
+func TestStatusWorktreePathEndingInSpace(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("Windows does not support paths ending in spaces")
+	}
+	repo, head, _, _ := statusTestRepo(t)
+	spaced := repo + " "
+	if err := os.Rename(repo, spaced); err != nil {
+		t.Fatal(err)
+	}
+	if got := statusJSON(t, 0, spaced); got.Checkout.Head != head {
+		t.Fatal(got)
+	}
+}
+
+func TestStatusPreservesSplitIndexContents(t *testing.T) {
+	repo, _, _, _ := statusTestRepo(t)
+	reviewTestGit(t, repo, "update-index", "--split-index")
+	gitDir := filepath.Join(repo, ".git")
+	shared, err := filepath.Glob(filepath.Join(gitDir, "sharedindex.*"))
+	if err != nil || len(shared) == 0 {
+		t.Fatalf("shared index missing: %v", err)
+	}
+	before := make(map[string][]byte)
+	for _, path := range append(shared, filepath.Join(gitDir, "index")) {
+		before[path], err = os.ReadFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	if got := statusJSON(t, 0, repo); got.Checkout.Dirty {
+		t.Fatal("clean split-index worktree reported dirty")
+	}
+	workflowFile(t, filepath.Join(repo, "file.txt"), "changed contents\n")
+	if got := statusJSON(t, 0, repo); !got.Checkout.Dirty {
+		t.Fatal("dirty split-index worktree reported clean")
+	}
+	for path, want := range before {
+		got, err := os.ReadFile(path)
+		if err != nil || !bytes.Equal(got, want) {
+			t.Fatalf("index contents changed at %s: %v", path, err)
+		}
 	}
 }

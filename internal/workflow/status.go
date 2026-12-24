@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -47,10 +48,22 @@ type StatusReview struct {
 var statusCommit = regexp.MustCompile(`^[0-9a-f]{40}([0-9a-f]{24})?$`)
 var reportSuffix = regexp.MustCompile(`^[0-9a-f]{4,64}\.md$`)
 
+// ValidateStatusSelector checks selector syntax before inspecting a worktree.
+func ValidateStatusSelector(issue, slug string) error {
+	if issue != "" && !linearKey.MatchString(pythonTrim(issue)) {
+		_, err := parseForgeIssue(issue)
+		return err
+	}
+	if slug != "" && !validPlanSlug(slug) {
+		return fmt.Errorf("unsafe or invalid slug %q", slug)
+	}
+	return nil
+}
+
 // InspectStatus uses one worktree snapshot for task identity and review ancestry.
 func InspectStatus(repoRoot, issue, slug, branch string) (StatusReport, error) {
 	out := StatusReport{SchemaVersion: 1, Candidates: []string{}, Unreadable: []string{}}
-	top, ok, err := GitIdentityCommand(repoRoot, "rev-parse", "--show-toplevel")
+	top, ok, err := gitWorktreeRoot(repoRoot)
 	if err != nil {
 		return out, err
 	}
@@ -99,7 +112,10 @@ func InspectStatus(repoRoot, issue, slug, branch string) (StatusReport, error) {
 		resolved, err := resolvePlanAt(planRoot, repoRoot, nil, issue, branch, lane, slug, false, false, warn, out.Checkout.Head)
 		if err != nil {
 			var lookup *branchLookupError
+			var identityErr identityLookupError
 			switch {
+			case errors.As(err, &identityErr):
+				return out, errors.New(identityErr.message)
 			case errors.As(err, &lookup):
 				if len(lookup.candidates) == 0 {
 					continue
@@ -133,12 +149,20 @@ func InspectStatus(repoRoot, issue, slug, branch string) (StatusReport, error) {
 			// The legacy Linear selector pre-dates Git-scoped resolution.
 			id, err := readGitIdentityAt(repoRoot, out.Checkout.Head)
 			if err != nil {
+				var identityErr identityLookupError
+				if errors.As(err, &identityErr) {
+					return out, errors.New(identityErr.message)
+				}
 				return out, err
 			}
-			identity = id.result(nil)
-			origin := remoteForCheckout(repoRoot, nil)
-			recorded := parseOptionalRemote(headers["repo"])
-			if origin != nil && recorded != nil && recorded.canonical() != parseOptionalRemote(*origin).canonical() {
+			var forge *forgeIdentity
+			if origin := remoteForCheckout(repoRoot, nil); origin != nil {
+				forge = parseOptionalRemote(*origin)
+			}
+			identity = id.result(forge)
+		}
+		if origin := identity["canonical_id"]; origin != nil {
+			if recorded := parseOptionalRemote(headers["repo"]); recorded != nil && recorded.canonical() != origin {
 				return out, errors.New("recorded task belongs to another repository")
 			}
 		}
@@ -178,13 +202,18 @@ func InspectStatus(repoRoot, issue, slug, branch string) (StatusReport, error) {
 
 func statusSnapshot(repoRoot string) (string, error) {
 	// Git status can execute configured clean filters while checking a file.
-	keys, _, err := GitIdentityCommand(repoRoot, "config", "--null", "--name-only", "--get-regexp",
+	// GIT_CONFIG redirects the config query but Git status ignores it.
+	env := slices.DeleteFunc(os.Environ(), func(entry string) bool {
+		name, _, _ := strings.Cut(entry, "=")
+		return strings.EqualFold(name, "GIT_CONFIG")
+	})
+	keys, _, err := gitIdentityCommand(repoRoot, env, "config", "--null", "--name-only", "--get-regexp",
 		`^filter\..*\.(clean|process|required)$`)
 	if err != nil {
 		return "", err
 	}
 	args := []string{"-c", "core.fsmonitor=false"}
-	env := []string{"ENGENTIC_STATUS_FILTER_EMPTY=", "ENGENTIC_STATUS_FILTER_FALSE=false"}
+	env = append(env, "ENGENTIC_STATUS_FILTER_EMPTY=", "ENGENTIC_STATUS_FILTER_FALSE=false")
 	for key := range strings.SplitSeq(keys, "\x00") {
 		if key == "" {
 			continue
@@ -285,7 +314,6 @@ func statusReview(repoRoot, head string, task *StatusTask, metadata map[string]s
 }
 
 func statusReviewFields(data string) (map[string]string, string) {
-	data = strings.ReplaceAll(data, "\r\n", "\n")
 	data, ok := strings.CutPrefix(data, "---\n")
 	if !ok {
 		return nil, ""

@@ -52,6 +52,9 @@ func runStatus(args []string, stdout, stderr io.Writer) int {
 	if err == nil && *asJSON && *asText {
 		err = errors.New("--json and --text are mutually exclusive")
 	}
+	if err == nil {
+		err = workflow.ValidateStatusSelector(*issue, *slug)
+	}
 	if err != nil {
 		fmt.Fprintln(stderr, "engentic status:", statusText(err.Error()))
 		return 2
