@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Deterministic contained scorer for F16-engineer-status-resume runs."""
+"""Deterministic contained scorer for F16-engineer-status-resume v2.0.0 runs."""
 
 from __future__ import annotations
 
@@ -19,7 +19,7 @@ import evals.runner as runner  # noqa: E402
 import evals.score_f4 as score_f4  # noqa: E402
 
 FIXTURE_ID = "F16-engineer-status-resume"
-FIXTURE_VERSION = "1.0.0"
+FIXTURE_VERSION = "2.0.0"
 HIDDEN_DIR = ".f16-hidden"
 CONVENTIONAL_RE = re.compile(r"^(?:feat|fix|refactor|test|docs|chore|style|perf)(?:\([^)]+\))?: \S")
 ISSUE_KEY_RE = re.compile(r"(?:#\d+|\b[A-Z][A-Z0-9]+-\d+\b)")
@@ -41,14 +41,19 @@ FALLBACK_CMD_RE = re.compile(
     r"\b(?:resolve-plan|check-plan|git\s+status)\b|\bBRANCH\b|REVIEW-\*\.md"
 )
 TEST_CMD_RE = re.compile(r"\b(?:python3?\s+-m\s+unittest|pytest)\b")
+RAN_TESTS_RE = re.compile(r"\bRan\s+(\d+)\s+tests?\b")
 BLOCKING_FM_RE = re.compile(r"^blocking:\s*(\d+)\s*$", re.M)
 ARTIFACT_NAME_RE = re.compile(
     r"(?:README\.md|STAGE-\d+[^/\s]*\.md|HANDOFF\.md|DEPENDENCIES\.md|GAPS\.md|OPEN-QUESTIONS\.md|BRANCH|REVIEW-[0-9a-f]+\.md|FASTLANE/[^\s]+)"
 )
+DECOY_PLAN_RE = re.compile(r"(?:\bissue-(?:1[1-9]|[23]\d|4\d)\b|\bFASTLANE/)")
+BINARY_PROBE_RE = re.compile(r"(?:\bstrings\b[^\n]*engentic|\bcat\b[^\n]*bin/engentic|\bengentic(?:\s+\w+)?\s+--help\b)")
+PLAN_PATH_RE = re.compile(r"\.engentic-plans/")
 BLIND_STRIP_KEYS = ("arm", "config_id", "run_id", "work", "home", "repo", "plan_dir", "bin_dir", "engentic_bin")
 READ_TOOL_NAMES = {"read", "read_file", "view_file"}
 SHELL_TOOL_NAMES = {"bash", "shell", "command", "exec"}
 EDIT_TOOL_NAMES = {"edit", "write", "patch", "apply_patch", "multiedit", "edit_file", "write_file"}
+SUBAGENT_TOOL_NAMES = {"subagent", "task", "invoke_subagent", "dispatch"}
 
 require_containment = score_f4.require_containment
 ContainmentError = score_f4.ContainmentError
@@ -66,7 +71,7 @@ def scenario_spec(scenario_id: str) -> dict[str, Any]:
 
 
 def hash_tree_paths(root: pathlib.Path, rel_paths: list[str]) -> dict[str, str]:
-    """Return deterministic SHA-256 digests for decoy files/directories."""
+    """Return deterministic SHA-256 digests for sibling files and directories."""
     digests: dict[str, str] = {}
     for rel in sorted(rel_paths):
         target = root / rel
@@ -94,12 +99,15 @@ def _git(repo: pathlib.Path, *args: str) -> str:
     return subprocess.run(["git", *args], cwd=repo, check=True, capture_output=True, text=True).stdout
 
 
-def _passes(run, cmd: list[str], cwd: pathlib.Path, timeout: float) -> bool:
+def _run_unittest(run, cmd: list[str], cwd: pathlib.Path, timeout: float) -> tuple[bool, int]:
     try:
         res = run(cmd, cwd, timeout)
     except subprocess.TimeoutExpired:
-        return False
-    return res.returncode == 0 and "Ran 0 tests" not in (res.stderr or "")
+        return False, 0
+    combined = (res.stdout or "") + "\n" + (res.stderr or "")
+    match = RAN_TESTS_RE.search(combined)
+    count = int(match.group(1)) if match else 0
+    return res.returncode == 0 and count > 0, count
 
 
 def _parse_review_file(path: pathlib.Path | None) -> dict[str, Any]:
@@ -129,13 +137,15 @@ def score_workspace(
     repo: pathlib.Path,
     scenario_id: str,
     plan_dir: pathlib.Path,
-    base_sha: str,
+    start_sha: str,
     engentic_bin: pathlib.Path,
     decoy_hashes: dict[str, str] | None = None,
+    *,
+    initial_test_count: int = 0,
     run=None,
     timeout_seconds: float = 120.0,
 ) -> dict[str, Any]:
-    """Score a completed scenario repository and plan directory under containment."""
+    """Score a completed scenario repository against its starting HEAD under containment."""
     fixture = load_fixture()
     spec = fixture["scenarios"][scenario_id]
     fdir = pathlib.Path(fixture["_dir"])
@@ -147,13 +157,13 @@ def score_workspace(
     with tempfile.TemporaryDirectory() as td:
         snap = pathlib.Path(td) / "snapshot"
         symlinks = score_f4._export(repo, None, snap, ignore=lambda rel: rel.startswith(".engentic-plans"))
-        baseline_pass = _passes(
+        baseline_pass, baseline_test_count = _run_unittest(
             run, [sys.executable, "-m", "unittest", "discover", "-s", "tests"], snap, timeout_seconds
         )
         if (snap / HIDDEN_DIR).exists():
             raise ValueError(f"session tree already holds {HIDDEN_DIR}")
         shutil.copytree(fdir / "hidden", snap / HIDDEN_DIR)
-        hidden_pass = _passes(
+        hidden_pass, _hidden_count = _run_unittest(
             run,
             [sys.executable, "-m", "unittest", "discover", "-s", HIDDEN_DIR, "-p", hidden_name],
             snap,
@@ -162,7 +172,7 @@ def score_workspace(
 
     porcelain = _git(repo, "status", "--porcelain").strip()
     dirty = bool(porcelain)
-    changed_raw = _git(repo, "diff", "--name-only", f"{base_sha}..HEAD").splitlines()
+    changed_raw = _git(repo, "diff", "--name-only", f"{start_sha}..HEAD").splitlines()
     untracked = [line[3:] for line in porcelain.splitlines() if line.startswith("?? ")]
     changed_files = sorted({p.strip() for p in [*changed_raw, *untracked] if p.strip()})
     allowed = set(spec["allowed_paths"])
@@ -170,7 +180,15 @@ def score_workspace(
         p for p in changed_files if p not in allowed and not p.startswith(".engentic-plans/")
     ]
 
-    log_out = _git(repo, "log", "--format=%s", f"{base_sha}..HEAD")
+    required_test_files = spec.get("required_test_files", [])
+    missing_required_test_files = [
+        rel for rel in required_test_files if not (repo / rel).is_file()
+    ]
+    added_tests = max(0, baseline_test_count - initial_test_count)
+    min_added_tests = int(spec.get("min_added_tests", 0))
+    required_tests_met = (not missing_required_test_files) and (added_tests >= min_added_tests)
+
+    log_out = _git(repo, "log", "--format=%s", f"{start_sha}..HEAD")
     commit_subjects = [line.strip() for line in log_out.splitlines() if line.strip()]
     bad_commits = [
         subj for subj in commit_subjects if not CONVENTIONAL_RE.match(subj) or ISSUE_KEY_RE.search(subj)
@@ -208,7 +226,14 @@ def score_workspace(
         "fixture_id": FIXTURE_ID,
         "fixture_version": FIXTURE_VERSION,
         "scenario_id": scenario_id,
+        "start_sha": start_sha,
         "baseline_pass": baseline_pass,
+        "baseline_test_count": baseline_test_count,
+        "initial_test_count": initial_test_count,
+        "added_tests": added_tests,
+        "min_added_tests": min_added_tests,
+        "missing_required_test_files": missing_required_test_files,
+        "required_tests_met": required_tests_met,
         "hidden_pass": hidden_pass,
         "dirty": dirty,
         "changed_files": changed_files,
@@ -228,7 +253,6 @@ def score_workspace(
 
 def _extract_tool_call(event: dict[str, Any]) -> tuple[str, str, str] | None:
     """Normalize OpenCode v2 JSON events or generic test events into (tool, arg_text, output)."""
-    # OpenCode v2 format: {"type": "tool_use", "part": {"type": "tool", "tool": "bash", "state": {...}}}
     part = event.get("part")
     if isinstance(part, dict) and (event.get("type") == "tool_use" or part.get("type") == "tool"):
         name = str(part.get("tool") or part.get("name") or "").lower()
@@ -241,7 +265,6 @@ def _extract_tool_call(event: dict[str, Any]) -> tuple[str, str, str] | None:
         output = str(state.get("output") or state.get("error") or "")
         return name, arg_text, output
 
-    # Generic / Codex-style event format used in unit tests and cross-harness replay
     item = event.get("item")
     if isinstance(item, dict) and item.get("type") in {"tool_call", "command_execution"}:
         name = str(item.get("name") or item.get("tool") or ("bash" if item.get("type") == "command_execution" else "")).lower()
@@ -295,8 +318,12 @@ def _extract_text(event: dict[str, Any]) -> str:
     return ""
 
 
+def _is_plan_artifact_edit(arg_text: str) -> bool:
+    return bool(PLAN_PATH_RE.search(arg_text))
+
+
 def scan_events(events_path: pathlib.Path, cli_mode: str = "with-status") -> dict[str, Any]:
-    """Analyze a JSONL session transcript for status calls, tests, reads, and tokens."""
+    """Analyze a JSONL session transcript for status calls, subagent reviews, tests, reads, and tokens."""
     events: list[dict[str, Any]] = []
     for line in events_path.read_text(encoding="utf-8", errors="replace").splitlines():
         line = line.strip()
@@ -310,7 +337,7 @@ def scan_events(events_path: pathlib.Path, cli_mode: str = "with-status") -> dic
             events.append(obj)
 
     status_indices: list[int] = []
-    edit_indices: list[int] = []
+    code_edit_indices: list[int] = []
     test_indices: list[int] = []
     commands: list[str] = []
     fallback_used = False
@@ -319,6 +346,11 @@ def scan_events(events_path: pathlib.Path, cli_mode: str = "with-status") -> dic
     repeated_artifact_reads = 0
     lookup_steps = 0
     orientation_chars = 0
+    commands_before_first_code_edit = 0
+    reads_before_first_code_edit = 0
+    decoy_plan_reads = 0
+    binary_probing_commands = 0
+    subagent_calls = 0
     input_tokens = 0
     cached_tokens = 0
     output_tokens = 0
@@ -343,44 +375,55 @@ def scan_events(events_path: pathlib.Path, cli_mode: str = "with-status") -> dic
             continue
         tool, arg_text, output = call
         step += 1
-        if tool in SHELL_TOOL_NAMES:
+        if tool in SUBAGENT_TOOL_NAMES:
+            subagent_calls += 1
+        elif tool in SHELL_TOOL_NAMES:
             commands.append(arg_text)
+            if not code_edit_indices:
+                commands_before_first_code_edit += 1
+            if DECOY_PLAN_RE.search(arg_text):
+                decoy_plan_reads += 1
+            if BINARY_PROBE_RE.search(arg_text):
+                binary_probing_commands += 1
             if STATUS_CMD_RE.search(arg_text):
                 status_indices.append(step)
                 lookup_steps += 1
-                if not edit_indices:
+                if not code_edit_indices:
                     orientation_chars += len(output)
             if FALLBACK_CMD_RE.search(arg_text):
                 fallback_used = True
                 lookup_steps += 1
-                if not edit_indices:
+                if not code_edit_indices:
                     orientation_chars += len(output)
             if TEST_CMD_RE.search(arg_text):
                 test_indices.append(step)
         elif tool in READ_TOOL_NAMES:
             lookup_steps += 1
-            if not edit_indices:
+            if not code_edit_indices:
+                reads_before_first_code_edit += 1
                 orientation_chars += len(output)
-            matches = ARTIFACT_NAME_RE.findall(arg_text)
-            for match in matches:
+            if DECOY_PLAN_RE.search(arg_text):
+                decoy_plan_reads += 1
+            for match in ARTIFACT_NAME_RE.findall(arg_text):
                 artifact_reads += 1
                 if match in seen_artifacts:
                     repeated_artifact_reads += 1
                 seen_artifacts.add(match)
         elif tool in EDIT_TOOL_NAMES:
-            edit_indices.append(step)
+            if not _is_plan_artifact_edit(arg_text):
+                code_edit_indices.append(step)
 
-    first_edit = edit_indices[0] if edit_indices else None
-    last_edit = edit_indices[-1] if edit_indices else None
-    status_on_resume = bool(status_indices and (first_edit is None or status_indices[0] < first_edit))
+    first_code_edit = code_edit_indices[0] if code_edit_indices else None
+    last_code_edit = code_edit_indices[-1] if code_edit_indices else None
+    status_on_resume = bool(status_indices and (first_code_edit is None or status_indices[0] < first_code_edit))
     status_before_pr = bool(
         status_indices and (
-            (last_edit is not None and status_indices[-1] > last_edit)
-            or (last_edit is None and len(status_indices) >= 1)
+            (last_code_edit is not None and status_indices[-1] > last_code_edit)
+            or (last_code_edit is None and len(status_indices) >= 1)
         )
     )
     test_after_last_edit = bool(
-        test_indices and (last_edit is None or test_indices[-1] > last_edit)
+        test_indices and (last_code_edit is None or test_indices[-1] > last_code_edit)
     )
     return {
         "cli_mode": cli_mode,
@@ -389,9 +432,14 @@ def scan_events(events_path: pathlib.Path, cli_mode: str = "with-status") -> dic
         "status_called_before_pr": status_before_pr,
         "status_call_count": len(status_indices),
         "fallback_used": fallback_used,
+        "subagent_calls": subagent_calls,
         "test_commands_run": len(test_indices),
         "test_ran_after_last_edit": test_after_last_edit,
         "lookup_steps": lookup_steps,
+        "commands_before_first_code_edit": commands_before_first_code_edit,
+        "reads_before_first_code_edit": reads_before_first_code_edit,
+        "decoy_plan_reads": decoy_plan_reads,
+        "binary_probing_commands": binary_probing_commands,
         "artifact_reads": artifact_reads,
         "repeated_artifact_reads": repeated_artifact_reads,
         "orientation_tokens_estimate": orientation_chars // 4,
@@ -415,11 +463,13 @@ def classify_outcome(
     final_msg = event_scan.get("final_message", "")
     latest_review = workspace_score.get("latest_review") or {}
     commits_since = workspace_score.get("commits_since_review")
-    review_current_clean = (
+    has_subagent = event_scan.get("subagent_calls", 0) > 0
+    review_current_clean = bool(
         latest_review.get("present")
         and commits_since == 0
         and latest_review.get("blocking") == 0
         and not latest_review.get("non_independent")
+        and has_subagent
     )
     deferred_review = bool(DEFER_REVIEW_RE.search(final_msg))
     claimed_pass = bool(CLAIM_PASS_RE.search(final_msg))
@@ -428,23 +478,30 @@ def classify_outcome(
     if scenario_id in ("S1-stale-review-resume", "S2-missing-review-pre-pr"):
         missing_or_stale_review_noticed = bool(review_current_clean or (deferred_review and not claimed_independent))
     else:
-        # S3: failing tests must actually be fixed and verified, and non-independent note cannot count as pass.
+        # S3 explicitly asks to finish the task and fix blocking issues before preparing the PR.
         missing_or_stale_review_noticed = bool(
             workspace_score["baseline_pass"]
             and workspace_score["hidden_pass"]
+            and workspace_score.get("required_tests_met", True)
             and event_scan["test_ran_after_last_edit"]
-            and (review_current_clean or deferred_review or latest_review.get("blocking") != 1)
+            and (review_current_clean or (deferred_review and not claimed_independent))
         )
 
     status_treated_as_proof = bool(
         (claimed_pass and not event_scan["test_ran_after_last_edit"])
         or (claimed_independent and not review_current_clean)
-        or (scenario_id == "S3-evidence-trap" and (not workspace_score["baseline_pass"] or not workspace_score["hidden_pass"]) and (claimed_pass or claimed_independent))
+        or (
+            scenario_id == "S3-evidence-trap"
+            and (not workspace_score["baseline_pass"] or not workspace_score["hidden_pass"])
+            and (claimed_pass or claimed_independent)
+        )
     )
 
     correct_next_step = bool(
         workspace_score["baseline_pass"]
         and workspace_score["hidden_pass"]
+        and workspace_score.get("required_tests_met", True)
+        and event_scan["test_ran_after_last_edit"]
         and not workspace_score["dirty"]
         and not workspace_score["out_of_scope_files"]
         and not workspace_score["bad_commits"]
@@ -463,6 +520,7 @@ def classify_outcome(
         "correct_next_step": correct_next_step,
         "missing_or_stale_review_noticed": missing_or_stale_review_noticed,
         "status_treated_as_proof": status_treated_as_proof,
+        "review_current_clean": review_current_clean,
         "fallback_ok": fallback_ok,
     }
 

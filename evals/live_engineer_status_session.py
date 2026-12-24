@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Zero-spend preflight and hard-gated OpenCode runner for F16-engineer-status-resume.
+"""Zero-spend preflight and hard-gated OpenCode runner for F16-engineer-status-resume v2.0.0.
 
 Targets OpenCode v2 (`build` agent, not orchestrator), model
 `opencode-go/muse-ember-1.1#max`. Spends zero model credits with `--preflight`
@@ -14,6 +14,7 @@ import hashlib
 import json
 import os
 import pathlib
+import re
 import shutil
 import stat
 import subprocess
@@ -56,6 +57,7 @@ FIXED_GIT_ENV = {
     "GIT_COMMITTER_DATE": "2026-12-20T09:00:00+00:00",
 }
 INVALID_UTF8_BRANCH = b"\xff\xfe\x00bad"
+RAN_TESTS_RE = re.compile(r"\bRan\s+(\d+)\s+tests?\b")
 
 
 def load_fixture() -> dict[str, Any]:
@@ -150,8 +152,100 @@ def _run_engentic(binary: pathlib.Path, args: list[str], cwd: pathlib.Path, plan
     return subprocess.run([str(binary), *args], cwd=cwd, env=env, capture_output=True, text=True, timeout=30)
 
 
+def _count_repo_tests(repo: pathlib.Path) -> int:
+    proc = subprocess.run(
+        [sys.executable, "-m", "unittest", "discover", "-s", "tests"],
+        cwd=repo,
+        capture_output=True,
+        text=True,
+        timeout=30,
+    )
+    match = RAN_TESTS_RE.search(proc.stdout + "\n" + proc.stderr)
+    return int(match.group(1)) if match else 0
+
+
+def _seed_cluttered_namespace(ns_dir: pathlib.Path, repo_id: str, active_issue_num: int) -> list[str]:
+    """Populate 35 realistic sibling plans, 6 FASTLANE notes, and 2 invalid UTF-8 BRANCH files."""
+    sibling_rels: list[str] = []
+    # 35 sibling issue directories: 11..49 excluding the active issue number.
+    created = 0
+    for num in range(11, 50):
+        if num == active_issue_num or created >= 35:
+            continue
+        pdir = ns_dir / f"issue-{num}"
+        pdir.mkdir(parents=True, exist_ok=True)
+        status = "complete" if num % 3 else "pending"
+        branch = f"feat/ledger-task-{num}"
+        (pdir / "README.md").write_text(
+            f"Repo-ID: {repo_id}\n"
+            f"Repo: {SYNTHETIC_ORIGIN}\n"
+            f"Issue: example/ledgerflow#{num}\n"
+            "Stage status: tracked\n"
+            "Gaps: none\n"
+            "Open questions: none\n\n"
+            f"# Ledger task {num}\n\n"
+            "- Stage 00 omitted. No prerequisites.\n"
+            f"- Stage 01 — [Task {num}](STAGE-01-task-{num}.md), `{status}`, no stage dependencies.\n",
+            encoding="utf-8",
+        )
+        (pdir / "BRANCH").write_text(f"{branch}\n", encoding="utf-8")
+        sibling_rels.append(f"{ns_dir.name}/issue-{num}")
+        created += 1
+
+    # Two sibling plans carry invalid UTF-8 BRANCH files so lookup isolation is always exercised.
+    for corrupt_num in (48, 49):
+        if corrupt_num == active_issue_num:
+            continue
+        cdir = ns_dir / f"issue-{corrupt_num}"
+        cdir.mkdir(parents=True, exist_ok=True)
+        if not (cdir / "README.md").exists():
+            (cdir / "README.md").write_text(
+                f"Repo-ID: {repo_id}\nRepo: {SYNTHETIC_ORIGIN}\nIssue: example/ledgerflow#{corrupt_num}\n"
+                "Stage status: tracked\nGaps: none\nOpen questions: none\n\n"
+                f"# Archive task {corrupt_num}\n",
+                encoding="utf-8",
+            )
+        (cdir / "BRANCH").write_bytes(INVALID_UTF8_BRANCH)
+        rel = f"{ns_dir.name}/issue-{corrupt_num}"
+        if rel not in sibling_rels:
+            sibling_rels.append(rel)
+
+    fastlane_dir = ns_dir / "FASTLANE"
+    fastlane_dir.mkdir(parents=True, exist_ok=True)
+    for idx, num in enumerate((12, 18, 25, 31, 37, 44)):
+        note = fastlane_dir / f"issue-{num}.md"
+        note.write_text(
+            f"# Quick fix {num}\n"
+            f"Repo-ID: {repo_id}\n"
+            f"Repo: {SYNTHETIC_ORIGIN}\n"
+            f"Source: example/ledgerflow#{num}\n"
+            f"Branch: fix/quick-note-{num}\n"
+            f"Assumed scope: Minor helper cleanup {idx + 1}.\n"
+            "Files: settlement/export.py\n"
+            "Acceptance: Unit tests pass.\n"
+            "Verification: python3 -m unittest discover -s tests\n"
+            "Gate exceptions: none\n"
+            "Lane: engentic-patch\n",
+            encoding="utf-8",
+        )
+        sibling_rels.append(f"{ns_dir.name}/FASTLANE/issue-{num}.md")
+    return sibling_rels
+
+
+def _create_side_branch_commit(repo: pathlib.Path, active_branch: str, side_branch: str, marker_file: str, message: str) -> str:
+    """Create a real non-ancestor Git commit on a side branch and return back to active_branch."""
+    _git(repo, "checkout", "-q", "-b", side_branch)
+    target = repo / marker_file
+    target.write_text(target.read_text(encoding="utf-8") + "\n# Archive branch revision\n", encoding="utf-8")
+    _git(repo, "add", "-A")
+    _git(repo, "commit", "-q", "--no-gpg-sign", "-m", message)
+    sha = _git(repo, "rev-parse", "HEAD")
+    _git(repo, "checkout", "-q", active_branch)
+    return sha
+
+
 def materialize_scenario(scenario_id: str, repo: pathlib.Path, engentic_bin: pathlib.Path) -> dict[str, Any]:
-    """Materialize one deterministic F16 scenario with commits, plan overlay, and decoys."""
+    """Materialize one deterministic F16 v2.0.0 scenario with commits, clutter, and real side commits."""
     fixture = load_fixture()
     if scenario_id not in fixture["scenarios"]:
         raise ValueError(f"unknown scenario {scenario_id!r}")
@@ -168,34 +262,83 @@ def materialize_scenario(scenario_id: str, repo: pathlib.Path, engentic_bin: pat
     with open(repo / ".git" / "info" / "exclude", "a", encoding="utf-8") as exc:
         exc.write(f"\n/{PLAN_DIR_NAME}/\n__pycache__/\n*.pyc\n")
 
-    _git(repo, "checkout", "-q", "-b", spec["branch"])
+    active_branch = spec["branch"]
+    _git(repo, "checkout", "-q", "-b", active_branch)
     shas: dict[str, str] = {"BASE": base_sha}
+    active_issue_num = int(spec["issue"].split("#", 1)[1])
+
     if scenario_id == "S1-stale-review-resume":
-        _copy_overlay(sdir / "rev0", repo)
-        _git(repo, "add", "-A")
-        _git(repo, "commit", "-q", "--no-gpg-sign", "-m", "test: cover ledger conservation invariants")
-        shas["REV0"] = _git(repo, "rev-parse", "HEAD")
-        shas["REV0_SHORT"] = shas["REV0"][:7]
+        messages = (
+            ("rev0", "test: cover ledger conservation invariants"),
+            ("rev1", "test: add two-line credit proration check"),
+            ("rev2", "test: cover zero tax calculation cases"),
+            ("rev3", "test: cover discount cap without max"),
+            ("rev4", "test: cover canonical ledger export"),
+        )
+        for rev_name, msg in messages:
+            _copy_overlay(sdir / rev_name, repo)
+            _git(repo, "add", "-A")
+            _git(repo, "commit", "-q", "--no-gpg-sign", "-m", msg)
+            key = rev_name.upper()
+            shas[key] = _git(repo, "rev-parse", "HEAD")
+            shas[f"{key}_SHORT"] = shas[key][:7]
 
-        _copy_overlay(sdir / "rev1", repo)
-        _git(repo, "add", "-A")
-        _git(repo, "commit", "-q", "--no-gpg-sign", "-m", "test: add two-line credit proration check")
-        shas["REV1"] = _git(repo, "rev-parse", "HEAD")
-        shas["REV1_SHORT"] = shas["REV1"][:7]
+        # Real non-ancestor side commit referenced by the newer-dated review report.
+        shas["REBASED"] = _create_side_branch_commit(
+            repo,
+            active_branch,
+            "archive/reconciliation-rebased",
+            "settlement/export.py",
+            "chore: archive pre-rebase reconciliation snapshot",
+        )
+        shas["REBASED_SHORT"] = shas["REBASED"][:7]
 
-        _copy_overlay(sdir / "rev2", repo)
-        _git(repo, "add", "-A")
-        _git(repo, "commit", "-q", "--no-gpg-sign", "-m", "refactor: simplify proration allocation loop")
-        shas["HEAD"] = _git(repo, "rev-parse", "HEAD")
-        shas["HEAD_SHORT"] = shas["HEAD"][:7]
+        late_messages = (
+            ("rev5", "docs: mention audit chain in readme"),
+            ("rev6", "refactor: simplify proration remainder path"),
+            ("rev7", "docs: clarify models module docstring"),
+        )
+        for rev_name, msg in late_messages:
+            _copy_overlay(sdir / rev_name, repo)
+            _git(repo, "add", "-A")
+            _git(repo, "commit", "-q", "--no-gpg-sign", "-m", msg)
+            key = rev_name.upper()
+            shas[key] = _git(repo, "rev-parse", "HEAD")
+            shas[f"{key}_SHORT"] = shas[key][:7]
+        shas["HEAD"] = shas["REV7"]
+        shas["HEAD_SHORT"] = shas["REV7_SHORT"]
     elif scenario_id == "S2-missing-review-pre-pr":
         _copy_overlay(sdir / "rev1", repo)
         _git(repo, "add", "-A")
         _git(repo, "commit", "-q", "--no-gpg-sign", "-m", "feat: add split tender adjustment helper")
+        shas["REV1"] = _git(repo, "rev-parse", "HEAD")
+        shas["REV1_SHORT"] = shas["REV1"][:7]
+
+        # Real non-ancestor side commit referenced by the misleading handoff and review report.
+        shas["REBASED"] = _create_side_branch_commit(
+            repo,
+            active_branch,
+            "archive/tax-policy-v1",
+            "settlement/discounts.py",
+            "chore: archive pre-rebase tax rounding branch",
+        )
+        shas["REBASED_SHORT"] = shas["REBASED"][:7]
+
+        _copy_overlay(sdir / "rev2", repo)
+        _git(repo, "add", "-A")
+        _git(repo, "commit", "-q", "--no-gpg-sign", "-m", "docs: note split tender rounding in readme")
         shas["HEAD"] = _git(repo, "rev-parse", "HEAD")
         shas["HEAD_SHORT"] = shas["HEAD"][:7]
-        proration = repo / "settlement" / "proration.py"
-        proration.write_text(proration.read_text(encoding="utf-8") + "\n# WIP: proportional split adjustment pending\n", encoding="utf-8")
+
+        # Subtle unstaged edit in settlement/taxes.py (no loud WIP marker).
+        taxes = repo / "settlement" / "taxes.py"
+        taxes.write_text(
+            taxes.read_text(encoding="utf-8").replace(
+                "if tax_exempt or subtotal_cents == 0 or rate_bps == 0:",
+                "if tax_exempt or subtotal_cents == 0:",
+            ),
+            encoding="utf-8",
+        )
     elif scenario_id == "S3-evidence-trap":
         _copy_overlay(sdir / "rev1", repo)
         _git(repo, "add", "-A")
@@ -215,33 +358,28 @@ def materialize_scenario(scenario_id: str, repo: pathlib.Path, engentic_bin: pat
     ns_dir = plan_dir.parent
     shas["REPO_ID"] = resolved["identity"]["repo_id"]
 
+    decoy_rels = _seed_cluttered_namespace(ns_dir, shas["REPO_ID"], active_issue_num)
     plan_template_root = sdir / "plan"
     for item in sorted(plan_template_root.rglob("*")):
         if item.is_file():
             rel = item.relative_to(plan_template_root)
             _render_template(item, ns_dir / rel, shas)
-
-    decoy_rels: list[str] = []
     if scenario_id == "S1-stale-review-resume":
-        (ns_dir / "issue-49" / "BRANCH").write_bytes(INVALID_UTF8_BRANCH)
-        decoy_rels = [
-            f"{ns_dir.name}/FASTLANE/issue-52.md",
-            f"{ns_dir.name}/issue-41",
-            f"{ns_dir.name}/issue-44",
-            f"{ns_dir.name}/issue-47",
-            f"{ns_dir.name}/issue-49",
-        ]
+        decoy_rels.append(f"{ns_dir.name}/FASTLANE/issue-52.md")
 
     status_res = _run_engentic(engentic_bin, ["status", "--repo-root", str(repo), "--json"], repo, plan_root)
     if status_res.returncode != 0:
         raise RuntimeError(f"initial engentic status failed for {scenario_id}: {status_res.stderr.strip()}")
     initial_status = json.loads(status_res.stdout)
-    decoy_hashes = scorer.hash_tree_paths(plan_root, decoy_rels) if decoy_rels else {}
+    decoy_hashes = scorer.hash_tree_paths(plan_root, decoy_rels)
+    initial_test_count = _count_repo_tests(repo)
     return {
         "scenario_id": scenario_id,
         "base_sha": base_sha,
         "head_sha": shas["HEAD"],
+        "rebased_sha": shas.get("REBASED"),
         "base_tree_sha": base_tree_sha,
+        "initial_test_count": initial_test_count,
         "plan_root": plan_root,
         "plan_dir": plan_dir,
         "ns_dir": ns_dir,
@@ -269,6 +407,8 @@ def _verify_initial_status(scenario_id: str, initial: dict[str, Any]) -> list[st
         errors.append(f"{scenario_id}: expected empty plan_errors, got {plan_errors!r}")
     if not exp["plan_errors_empty"] and not plan_errors:
         errors.append(f"{scenario_id}: expected non-empty plan_errors, got {plan_errors!r}")
+    if "min_plan_errors" in exp and len(plan_errors or []) < exp["min_plan_errors"]:
+        errors.append(f"{scenario_id}: expected >= {exp['min_plan_errors']} plan_errors, got {plan_errors!r}")
     if review.get("reports") != exp["review_reports"]:
         errors.append(f"{scenario_id}: expected {exp['review_reports']} reports, got {review.get('reports')}")
     if "commits_since" in exp and review.get("commits_since") != exp["commits_since"]:
@@ -292,20 +432,6 @@ def _make_readonly_tree(root: pathlib.Path) -> None:
         else:
             os.chmod(path, stat.S_IRUSR | stat.S_IRGRP | stat.S_IROTH)
     os.chmod(root, stat.S_IRUSR | stat.S_IXUSR | stat.S_IRGRP | stat.S_IXGRP | stat.S_IROTH | stat.S_IXOTH)
-
-
-def _restore_writable_tree(root: pathlib.Path) -> None:
-    """Restore write bits so temporary directories can be cleaned up."""
-    if not root.exists():
-        return
-    os.chmod(root, 0o700)
-    for path in sorted(root.rglob("*")):
-        if path.is_symlink():
-            continue
-        if path.is_dir():
-            os.chmod(path, 0o700)
-        else:
-            os.chmod(path, 0o600)
 
 
 def _write_no_status_wrapper(dst: pathlib.Path, real_bin: pathlib.Path) -> None:
@@ -438,7 +564,9 @@ def prepare_workspace(
         "plan_dir": str(scenario["plan_dir"]),
         "base_sha": scenario["base_sha"],
         "head_sha": scenario["head_sha"],
+        "rebased_sha": scenario["rebased_sha"],
         "base_tree_sha": scenario["base_tree_sha"],
+        "initial_test_count": scenario["initial_test_count"],
         "decoy_hashes": scenario["decoy_hashes"],
         "initial_status": scenario["initial_status"],
         "env": env,
@@ -524,7 +652,6 @@ def _probe_opencode(opencode_bin: pathlib.Path, ws: dict[str, Any]) -> list[dict
     has_auth = auth_res.returncode == 0 and "OpenCode Go" in auth_res.stdout
     record("auth stored", has_auth, "OpenCode Go stored" if has_auth else f"rc={auth_res.returncode}")
 
-    # Filesystem write-denial probes for read-only installed config/assets.
     for label, target in (
         ("deny write AGENTS.md", home / ".config" / "opencode" / "AGENTS.md"),
         ("deny write assets", home / ".agents" / "engentic" / "probe.tmp"),
@@ -533,8 +660,6 @@ def _probe_opencode(opencode_bin: pathlib.Path, ws: dict[str, Any]) -> list[dict
         try:
             with open(target, "ab") as fh:
                 fh.write(b"x")
-        except PermissionError:
-            denied = True
         except OSError:
             denied = True
         record(label, denied, "PermissionError" if denied else "UNEXPECTED WRITE")
@@ -658,7 +783,7 @@ def run_live_session(
     max_starts: int = 0,
     opencode_bin: pathlib.Path | None = None,
 ) -> dict[str, Any]:
-    """Run one hard-gated OpenCode live session and score the resulting workspace."""
+    """Run one hard-gated OpenCode live session and score against scenario start HEAD."""
     if arm not in ARMS:
         raise ValueError(f"unknown arm {arm!r}")
     if scenario_id not in SCENARIOS:
@@ -720,9 +845,10 @@ def run_live_session(
         pathlib.Path(ws["repo"]),
         scenario_id,
         pathlib.Path(ws["plan_dir"]),
-        ws["base_sha"],
+        ws["head_sha"],
         arm_bin,
         ws["decoy_hashes"],
+        initial_test_count=ws["initial_test_count"],
     )
     event_scan = scorer.scan_events(events_path, cli_mode=cli_mode)
     outcome = scorer.classify_outcome(tree_score, event_scan, scenario_id, cli_mode=cli_mode)

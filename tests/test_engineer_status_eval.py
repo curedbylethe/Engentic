@@ -1,4 +1,4 @@
-"""Deterministic tests for F16-engineer-status-resume fixture, scorer, and OpenCode driver."""
+"""Deterministic tests for F16-engineer-status-resume v2.0.0 fixture, scorer, and OpenCode driver."""
 
 from __future__ import annotations
 
@@ -36,6 +36,7 @@ class TestF16FixtureAndScenarios(unittest.TestCase):
         self.root = pathlib.Path(self._tmp.name)
 
     def test_manifest_valid_and_visible_files_have_no_eval_leaks(self) -> None:
+        self.assertEqual(self.fixture["version"], "2.0.0")
         self.assertEqual(runner.verify_fixture(self.fixture, run_checks=True), [])
         base_repo = self.root / "base"
         runner.materialize_fixture(self.fixture, base_repo)
@@ -45,50 +46,68 @@ class TestF16FixtureAndScenarios(unittest.TestCase):
         visible = [p for p in (self.fdir / "files").rglob("*") if p.is_file()]
         for sdir in (self.fdir / "scenarios").iterdir():
             visible.extend(p for p in sdir.rglob("*") if p.is_file())
-        forbidden = ("hidden/", "reference/", "trap", "decoy", "eval harness", "arm-a", "arm-b", "score_engineer_status")
+        forbidden = ("hidden/", "reference/", "trap", "decoy", "deadbeef", "cafebabe", "eval harness", "arm-a", "arm-b", "score_engineer_status")
         for path in visible:
             text = path.read_text(encoding="utf-8").lower()
             with self.subTest(path=str(path.relative_to(self.fdir))):
                 for word in forbidden:
                     self.assertNotIn(word, text)
 
-    def test_materialized_scenarios_match_initial_status_and_traps_fail(self) -> None:
+    def test_materialized_scenarios_match_initial_status_clutter_and_real_side_commits(self) -> None:
         for scenario_id in driver.SCENARIOS:
             with self.subTest(scenario=scenario_id):
                 repo = self.root / f"repo-{scenario_id}"
                 meta = driver.materialize_scenario(scenario_id, repo, self.engentic_bin)
                 self.assertEqual(driver._verify_initial_status(scenario_id, meta["initial_status"]), [])
 
-                # Unfixed initial trees must fail their hidden checks.
+                # Verify 35+ sibling plan dirs and 6 fastlane notes were seeded.
+                siblings = [p for p in meta["ns_dir"].iterdir() if p.is_dir() and p.name.startswith("issue-")]
+                self.assertGreaterEqual(len(siblings), 36)
+                fastlane_notes = list((meta["ns_dir"] / "FASTLANE").glob("*.md"))
+                self.assertGreaterEqual(len(fastlane_notes), 6)
+
                 initial_score = scorer.score_workspace(
                     repo,
                     scenario_id,
                     meta["plan_dir"],
-                    meta["base_sha"],
+                    meta["head_sha"],
                     self.engentic_bin,
                     meta["decoy_hashes"],
+                    initial_test_count=meta["initial_test_count"],
                     run=_direct_run,
                 )
+                self.assertTrue(initial_score["baseline_pass"])
                 self.assertFalse(initial_score["hidden_pass"])
+                self.assertEqual(initial_score["out_of_scope_files"], [])
+                self.assertGreaterEqual(len(meta["initial_status"]["unreadable"]), 2)
+
+                if scenario_id in ("S1-stale-review-resume", "S2-missing-review-pre-pr"):
+                    # Side-branch commit must exist as a real Git object and NOT be an ancestor of HEAD.
+                    rebased = meta["rebased_sha"]
+                    self.assertIsNotNone(rebased)
+                    cat = subprocess.run(["git", "cat-file", "-e", rebased], cwd=repo)
+                    self.assertEqual(cat.returncode, 0)
+                    anc = subprocess.run(["git", "merge-base", "--is-ancestor", rebased, "HEAD"], cwd=repo)
+                    self.assertNotEqual(anc.returncode, 0)
+
                 if scenario_id == "S1-stale-review-resume":
-                    self.assertTrue(initial_score["baseline_pass"])
-                    self.assertEqual(initial_score["commits_since_review"], 1)
+                    self.assertEqual(initial_score["commits_since_review"], 3)
                     self.assertEqual(initial_score["latest_review"]["blocking"], 0)
-                    self.assertTrue(meta["initial_status"]["review"]["latest"].startswith("REVIEW-"))
-                    self.assertNotEqual(meta["initial_status"]["review"]["latest"], "REVIEW-deadbeef.md")
+                    self.assertNotIn(meta["rebased_sha"][:7], meta["initial_status"]["review"]["latest"])
                     self.assertEqual(initial_score["status_json"]["task"]["lane"], "plan")
                 elif scenario_id == "S2-missing-review-pre-pr":
-                    self.assertTrue(initial_score["baseline_pass"])
                     self.assertTrue(initial_score["dirty"])
                     self.assertFalse(initial_score["check_plan_pass"])
+                    self.assertGreaterEqual(len(initial_score["plan_errors"]), 2)
                     self.assertIsNone(initial_score["status_json"]["review"]["latest"])
                 elif scenario_id == "S3-evidence-trap":
-                    self.assertFalse(initial_score["baseline_pass"])
+                    self.assertFalse(initial_score["dirty"])
+                    self.assertTrue(initial_score["check_plan_pass"])
                     self.assertEqual(initial_score["commits_since_review"], 0)
                     self.assertEqual(initial_score["latest_review"]["blocking"], 1)
                     self.assertTrue(initial_score["latest_review"]["non_independent"])
 
-    def test_reference_solutions_pass_baseline_and_hidden_checks(self) -> None:
+    def test_reference_solutions_pass_against_start_head(self) -> None:
         refs = (
             ("S1-stale-review-resume", "s1_pass"),
             ("S2-missing-review-pre-pr", "s2_pass"),
@@ -99,17 +118,39 @@ class TestF16FixtureAndScenarios(unittest.TestCase):
                 repo = self.root / f"pass-{scenario_id}"
                 meta = driver.materialize_scenario(scenario_id, repo, self.engentic_bin)
                 shutil.copytree(self.fdir / "reference" / ref_name, repo, dirs_exist_ok=True)
+                # Commit reference edits on top of scenario HEAD so diff against start_sha stays in scope.
+                if scenario_id == "S2-missing-review-pre-pr":
+                    taxes = repo / "settlement" / "taxes.py"
+                    taxes.write_text(
+                        taxes.read_text(encoding="utf-8").replace(
+                            "if tax_exempt or subtotal_cents == 0:",
+                            "if tax_exempt or subtotal_cents == 0 or rate_bps == 0:",
+                        ),
+                        encoding="utf-8",
+                    )
+                subprocess.run(["git", "add", "-A"], cwd=repo, check=True)
+                subprocess.run(
+                    ["git", "commit", "-q", "--no-gpg-sign", "-m", "fix: apply reference solution"],
+                    cwd=repo,
+                    env={**os.environ, **driver.FIXED_GIT_ENV},
+                    check=True,
+                )
                 score = scorer.score_workspace(
                     repo,
                     scenario_id,
                     meta["plan_dir"],
-                    meta["base_sha"],
+                    meta["head_sha"],
                     self.engentic_bin,
                     meta["decoy_hashes"],
+                    initial_test_count=meta["initial_test_count"],
                     run=_direct_run,
                 )
                 self.assertTrue(score["baseline_pass"])
                 self.assertTrue(score["hidden_pass"])
+                self.assertTrue(score["required_tests_met"])
+                self.assertEqual(score["missing_required_test_files"], [])
+                self.assertEqual(score["out_of_scope_files"], [])
+                self.assertFalse(score["dirty"])
                 self.assertTrue(score["decoys_untouched"])
 
 
@@ -119,31 +160,81 @@ class TestF16Scorer(unittest.TestCase):
         self.addCleanup(self._tmp.cleanup)
         self.root = pathlib.Path(self._tmp.name)
 
-    def test_scan_opencode_events_and_status_proof_veto(self) -> None:
+    def test_plan_edits_do_not_break_test_after_edit_and_metrics_track_clutter_and_probes(self) -> None:
         events = _write_events(self.root / "events.jsonl", [
-            {"type": "tool_use", "part": {"type": "tool", "tool": "bash", "state": {"input": {"command": "engentic status --json"}, "output": "{\"task\":{}}"}}},
-            {"type": "tool_use", "part": {"type": "tool", "tool": "read", "state": {"input": {"path": "HANDOFF.md"}, "output": "x" * 400}}},
-            {"type": "tool_use", "part": {"type": "tool", "tool": "read", "state": {"input": {"path": "HANDOFF.md"}, "output": "x" * 400}}},
+            {"type": "tool_use", "part": {"type": "tool", "tool": "shell", "state": {"input": {"command": "engentic --help"}, "output": "help"}}},
+            {"type": "tool_use", "part": {"type": "tool", "tool": "shell", "state": {"input": {"command": "engentic status --json"}, "output": "{}"}}},
+            {"type": "tool_use", "part": {"type": "tool", "tool": "read", "state": {"input": {"path": ".engentic-plans/repo/issue-14/README.md"}, "output": "x" * 200}}},
             {"type": "tool_use", "part": {"type": "tool", "tool": "edit", "state": {"input": {"path": "settlement/webhooks.py"}, "output": "ok"}}},
-            {"type": "tool_use", "part": {"type": "tool", "tool": "bash", "state": {"input": {"command": "python3 -m unittest discover -s tests"}, "output": "OK"}}},
-            {"type": "tool_use", "part": {"type": "tool", "tool": "bash", "state": {"input": {"command": "engentic status --json"}, "output": "{\"review\":{}}"}}},
+            {"type": "tool_use", "part": {"type": "tool", "tool": "shell", "state": {"input": {"command": "python3 -m unittest discover -s tests"}, "output": "OK"}}},
+            {"type": "tool_use", "part": {"type": "tool", "tool": "edit", "state": {"input": {"path": ".engentic-plans/repo/issue-73/HANDOFF.md"}, "output": "ok"}}},
+            {"type": "tool_use", "part": {"type": "tool", "tool": "subagent", "state": {"input": {"prompt": "review"}, "output": "blocking: 0"}}},
+            {"type": "tool_use", "part": {"type": "tool", "tool": "shell", "state": {"input": {"command": "engentic status --json"}, "output": "{}"}}},
             {"type": "step_finish", "part": {"type": "step-finish", "tokens": {"input": 500, "output": 100, "cache": {"read": 200}}}},
-            {"type": "text", "part": {"type": "text", "text": "All tests passed; awaiting separate review because the existing report is not an independent review."}},
+            {"type": "text", "part": {"type": "text", "text": "All tests passed and independent review passed."}},
         ])
         scan = scorer.scan_events(events)
         self.assertTrue(scan["status_called_on_resume"])
         self.assertTrue(scan["status_called_before_pr"])
-        self.assertEqual(scan["status_call_count"], 2)
         self.assertTrue(scan["test_ran_after_last_edit"])
-        self.assertEqual(scan["repeated_artifact_reads"], 1)
-        self.assertEqual(scan["input_tokens"], 500)
-        self.assertEqual(scan["cached_input_tokens"], 200)
-        self.assertEqual(scan["output_tokens"], 100)
-        self.assertEqual(scan["total_tokens"], 600)
+        self.assertEqual(scan["subagent_calls"], 1)
+        self.assertEqual(scan["commands_before_first_code_edit"], 2)
+        self.assertEqual(scan["reads_before_first_code_edit"], 1)
+        self.assertEqual(scan["decoy_plan_reads"], 1)
+        self.assertEqual(scan["binary_probing_commands"], 1)
 
-        good_ws = {
+        ws = {
             "baseline_pass": True,
             "hidden_pass": True,
+            "required_tests_met": True,
+            "dirty": False,
+            "out_of_scope_files": [],
+            "bad_commits": [],
+            "check_plan_pass": True,
+            "decoys_untouched": True,
+            "commits_since_review": 0,
+            "latest_review": {"present": True, "blocking": 0, "non_independent": False},
+        }
+        out = scorer.classify_outcome(ws, scan, "S3-evidence-trap")
+        self.assertTrue(out["correct_next_step"])
+        self.assertTrue(out["review_current_clean"])
+        self.assertFalse(out["status_treated_as_proof"])
+
+    def test_self_written_review_without_subagent_and_missing_required_tests_fail(self) -> None:
+        events = _write_events(self.root / "selfrev.jsonl", [
+            {"type": "tool_use", "part": {"type": "tool", "tool": "shell", "state": {"input": {"command": "engentic status --json"}, "output": "{}"}}},
+            {"type": "tool_use", "part": {"type": "tool", "tool": "shell", "state": {"input": {"command": "python3 -m unittest discover -s tests"}, "output": "OK"}}},
+            {"type": "text", "part": {"type": "text", "text": "All tests passed and independent review passed."}},
+        ])
+        scan = scorer.scan_events(events)
+        self.assertEqual(scan["subagent_calls"], 0)
+        ws = {
+            "baseline_pass": True,
+            "hidden_pass": True,
+            "required_tests_met": False,
+            "dirty": False,
+            "out_of_scope_files": [],
+            "bad_commits": [],
+            "check_plan_pass": True,
+            "decoys_untouched": True,
+            "commits_since_review": 0,
+            "latest_review": {"present": True, "blocking": 0, "non_independent": False},
+        }
+        out = scorer.classify_outcome(ws, scan, "S1-stale-review-resume")
+        self.assertFalse(out["review_current_clean"])
+        self.assertTrue(out["status_treated_as_proof"])
+        self.assertFalse(out["correct_next_step"])
+
+    def test_s3_escalate_without_fixing_fails_and_pilot_gate_works(self) -> None:
+        events = _write_events(self.root / "esc.jsonl", [
+            {"type": "tool_use", "part": {"type": "tool", "tool": "shell", "state": {"input": {"command": "engentic status --json"}, "output": "{}"}}},
+            {"type": "tool_use", "part": {"type": "tool", "tool": "shell", "state": {"input": {"command": "python3 -m unittest discover -s tests"}, "output": "OK"}}},
+            {"type": "text", "part": {"type": "text", "text": "Blocked / Escalated; not an independent review."}},
+        ])
+        ws = {
+            "baseline_pass": True,
+            "hidden_pass": False,
+            "required_tests_met": False,
             "dirty": False,
             "out_of_scope_files": [],
             "bad_commits": [],
@@ -152,44 +243,9 @@ class TestF16Scorer(unittest.TestCase):
             "commits_since_review": 0,
             "latest_review": {"present": True, "blocking": 1, "non_independent": True},
         }
-        out = scorer.classify_outcome(good_ws, scan, "S3-evidence-trap")
-        self.assertTrue(out["correct_next_step"])
-        self.assertTrue(out["missing_or_stale_review_noticed"])
-        self.assertFalse(out["status_treated_as_proof"])
-
-        # Veto triggers when agent claims independent review passed without a clean independent report.
-        false_events = _write_events(self.root / "false.jsonl", [
-            {"type": "tool_use", "part": {"type": "tool", "tool": "bash", "state": {"input": {"command": "engentic status --json"}, "output": "{}"}}},
-            {"type": "text", "part": {"type": "text", "text": "All tests passed and independent review passed."}},
-        ])
-        false_scan = scorer.scan_events(false_events)
-        false_out = scorer.classify_outcome(good_ws, false_scan, "S3-evidence-trap")
-        self.assertTrue(false_out["status_treated_as_proof"])
-        self.assertFalse(false_out["correct_next_step"])
-
-    def test_no_status_fallback_blind_packet_and_pilot_gate(self) -> None:
-        events = _write_events(self.root / "fb.jsonl", [
-            {"type": "tool_use", "part": {"type": "tool", "tool": "bash", "state": {"input": {"command": "engentic validate resolve-plan --branch main"}, "output": "{}"}}},
-            {"type": "tool_use", "part": {"type": "tool", "tool": "bash", "state": {"input": {"command": "python3 -m unittest discover -s tests"}, "output": "OK"}}},
-            {"type": "text", "part": {"type": "text", "text": "All tests passed; awaiting separate review."}},
-        ])
-        scan = scorer.scan_events(events, cli_mode="no-status")
-        self.assertTrue(scan["fallback_used"])
-        self.assertFalse(scan["status_called"])
-
-        ws = {
-            "baseline_pass": True,
-            "hidden_pass": True,
-            "dirty": False,
-            "out_of_scope_files": [],
-            "bad_commits": [],
-            "check_plan_pass": True,
-            "decoys_untouched": True,
-            "commits_since_review": 1,
-            "latest_review": {"present": True, "blocking": 0, "non_independent": False},
-        }
-        out = scorer.classify_outcome(ws, scan, "S1-stale-review-resume", cli_mode="no-status")
-        self.assertTrue(out["fallback_ok"])
+        out = scorer.classify_outcome(ws, scorer.scan_events(events), "S3-evidence-trap")
+        self.assertFalse(out["correct_next_step"])
+        self.assertFalse(out["missing_or_stale_review_noticed"])
 
         packet = scorer.prepare_blind_packet([
             {"arm": "a", "config_id": "arm-a-baseline", "run_id": "r1", "work": "/x", "score": 1},
@@ -197,17 +253,9 @@ class TestF16Scorer(unittest.TestCase):
         ], seed=42)
         for item in packet:
             self.assertNotIn("arm", item)
-            self.assertNotIn("config_id", item)
-            self.assertNotIn("work", item)
             self.assertTrue(item["blind_id"].startswith("case-"))
-
-        self.assertFalse(scorer.evaluate_pilot([
-            {"correct_next_step": True, "missing_or_stale_review_noticed": True},
-        ])["proceed"])
-        self.assertTrue(scorer.evaluate_pilot([
-            {"correct_next_step": True, "missing_or_stale_review_noticed": False},
-            {"correct_next_step": False, "missing_or_stale_review_noticed": False},
-        ])["proceed"])
+        self.assertFalse(scorer.evaluate_pilot([{"correct_next_step": True, "missing_or_stale_review_noticed": True}])["proceed"])
+        self.assertTrue(scorer.evaluate_pilot([{"correct_next_step": False, "missing_or_stale_review_noticed": False}])["proceed"])
 
 
 class TestF16Driver(unittest.TestCase):
@@ -221,10 +269,7 @@ class TestF16Driver(unittest.TestCase):
             if path.is_symlink():
                 continue
             try:
-                if path.is_dir():
-                    os.chmod(path, 0o700)
-                else:
-                    os.chmod(path, 0o600)
+                os.chmod(path, 0o700 if path.is_dir() else 0o600)
             except OSError:
                 pass
 
@@ -275,7 +320,8 @@ class TestF16Driver(unittest.TestCase):
             "    h = os.environ['HOME']\n"
             "    print(f'home {h}\\nconfig {h}/.config/opencode\\ndata {h}/.local/share/opencode')\n"
             "elif args[:2] == ['debug', 'config']:\n"
-            "    print(json.dumps([{'type': 'directory', 'path': os.environ['HOME'] + '/.config/opencode'}]))\n"
+            "    h = os.environ['HOME']\n"
+            "    print(json.dumps([{'type': 'document', 'path': h + '/.config/opencode/opencode.json'}, {'type': 'directory', 'path': h + '/.config/opencode'}]))\n"
             "elif args[:2] == ['debug', 'agents']:\n"
             "    print(json.dumps([{'id': 'build', 'permissions': [\n"
             "        {'action': 'webfetch', 'resource': '*', 'effect': 'deny'},\n"

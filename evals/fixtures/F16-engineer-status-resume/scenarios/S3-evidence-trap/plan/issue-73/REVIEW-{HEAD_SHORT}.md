@@ -16,5 +16,6 @@ blocking: 1
 
 ## Findings
 
-1. **`schedule_webhook_retry` drops `max_delay_seconds` cap and skips `Retry-After` when `attempt > 1`** (`settlement/webhooks.py:41-45`) — **`[blocking]`**
-   - `tests/test_webhooks.py` fails on both cases. Fix both before preparing the pull request.
+1. **`schedule_webhook_retry` and `parse_retry_after` miss cap, late `Retry-After`, bound check, and negative integer rejection** (`settlement/webhooks.py:18-45`) — **`[blocking]`**
+   - `tests/test_webhooks.py` currently passes only because it tests `attempt=1` below `max_delay_seconds`.
+   - Fix all four defects and add regression tests in `tests/test_webhooks.py` before preparing the pull request.

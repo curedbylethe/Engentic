@@ -11,7 +11,7 @@ requires: stage 1; required by: stage 3.
 
 ## Acceptance criteria covered
 
-- `prorate_largest_remainder(total_cents, weights)` assigns leftover pennies to the largest fractional remainders, breaking ties by ascending lexicographic key.
+- `prorate_largest_remainder(total_cents, weights)` assigns leftover pennies to the largest fractional remainders even when zero-weight lines are present, breaking ties by ascending lexicographic key.
 - `allocate_credit_memo` allocates zero tax cents to any line with `tax_exempt=True` and prorates tax using each taxable line's `tax_cents` weight.
 - Line subtotal sums equal `subtotal_credit_cents`, line tax sums equal `tax_credit_cents`, and tender sums equal total credit cents.
 
@@ -33,11 +33,11 @@ None.
 
 ## What the agent must not do
 
-Do not assign leftover pennies arbitrarily to the first key or allocate tax onto tax-exempt lines.
+Do not assign leftover pennies by key order when zero-weight lines exist, and do not allocate tax onto tax-exempt lines.
 
 ## Definition of done
 
-Largest-remainder tie-breaking, tax-exempt zero-tax allocation, and exact conservation pass.
+Largest-remainder tie-breaking (including zero-weight lines), tax-exempt zero-tax allocation, and exact conservation pass.
 
 ## Open questions carried
 

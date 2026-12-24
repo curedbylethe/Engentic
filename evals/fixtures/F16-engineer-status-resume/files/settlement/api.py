@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from .audit import AuditLog
 from .ledger import Ledger
 from .models import CreditMemo, Invoice, Reversal, TenderSplit, WebhookAttempt
 from .proration import allocate_credit_memo
@@ -10,10 +11,11 @@ from .webhooks import schedule_webhook_retry
 
 
 class SettlementService:
-    """Coordinates settlements, credit memos, reversals, and webhook retries."""
+    """Coordinates settlements, credit memos, reversals, audit log, and webhook retries."""
 
     def __init__(self, reversal_window_seconds: int = DEFAULT_REVERSAL_WINDOW_SECONDS) -> None:
         self.ledger = Ledger()
+        self.audit = AuditLog()
         self.reversals = ReversalProcessor(self.ledger, window_seconds=reversal_window_seconds)
 
     def settle_invoice(self, invoice: Invoice, tenders: list[TenderSplit]) -> int:
@@ -21,6 +23,7 @@ class SettlementService:
         for split in tenders:
             tender_map[split.tender_id] = tender_map.get(split.tender_id, 0) + split.amount_cents
         self.ledger.record_settlement(invoice, tender_map)
+        self.audit.append("settlement", invoice.invoice_id, invoice.invoice_id, invoice.total_cents, invoice.settled_at)
         return self.ledger.balance_cents(invoice.invoice_id)
 
     def issue_credit_memo(
@@ -38,6 +41,7 @@ class SettlementService:
         )
         total = subtotal_credit_cents + tax_credit_cents
         self.ledger.record_credit(invoice_id, credit_id, total, occurred_at)
+        self.audit.append("credit", invoice_id, credit_id, -total, occurred_at)
         return CreditMemo(
             credit_id=credit_id,
             invoice_id=invoice_id,
@@ -55,7 +59,7 @@ class SettlementService:
         idempotency_key: str,
         occurred_at: int,
     ) -> Reversal:
-        return self.reversals.reverse(
+        reversal = self.reversals.reverse(
             reversal_id=reversal_id,
             invoice_id=invoice_id,
             amount_cents=amount_cents,
@@ -63,6 +67,10 @@ class SettlementService:
             idempotency_key=idempotency_key,
             occurred_at=occurred_at,
         )
+        return reversal
+
+    def verify_audit_chain(self) -> bool:
+        return self.audit.verify_chain()
 
     def schedule_retry(
         self,

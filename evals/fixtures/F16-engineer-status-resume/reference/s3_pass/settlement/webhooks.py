@@ -9,12 +9,14 @@ from .models import SettlementError, WebhookAttempt, require_cents
 
 
 def parse_retry_after(header_value: str | None, now_epoch: int) -> int | None:
-    """Parse an integer-second or HTTP-date Retry-After header into non-negative seconds."""
+    """Parse a non-negative integer-second or HTTP-date Retry-After header."""
     if header_value is None:
         return None
     raw = header_value.strip()
     if not raw:
         return None
+    if raw.startswith("-"):
+        raise SettlementError(f"negative Retry-After header {header_value!r}")
     if raw.isdigit():
         return int(raw)
     try:
@@ -38,6 +40,8 @@ def schedule_webhook_retry(
     require_cents(base_delay_seconds, "base_delay_seconds", allow_zero=False)
     require_cents(max_delay_seconds, "max_delay_seconds", allow_zero=False)
     require_cents(now_epoch, "now_epoch", allow_zero=True)
+    if base_delay_seconds > max_delay_seconds:
+        raise SettlementError("base_delay_seconds cannot exceed max_delay_seconds")
     backoff = min(max_delay_seconds, base_delay_seconds * (2 ** (attempt - 1)))
     parsed = parse_retry_after(retry_after, now_epoch)
     if parsed is not None and parsed > backoff:

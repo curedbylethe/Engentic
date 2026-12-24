@@ -1,6 +1,7 @@
 """Ledgerflow integer-cent settlement package."""
 
 from .api import SettlementService
+from .audit import AuditLog, AuditRecord
 from .ledger import Ledger
 from .models import (
     CreditMemo,
@@ -15,6 +16,8 @@ from .models import (
 )
 
 __all__ = [
+    "AuditLog",
+    "AuditRecord",
     "CreditMemo",
     "IdempotencyConflictError",
     "Invoice",

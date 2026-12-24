@@ -15,7 +15,7 @@ def parse_retry_after(header_value: str | None, now_epoch: int) -> int | None:
     raw = header_value.strip()
     if not raw:
         return None
-    if raw.isdigit():
+    if raw.lstrip("-").isdigit():
         return int(raw)
     try:
         dt = parsedate_to_datetime(raw)

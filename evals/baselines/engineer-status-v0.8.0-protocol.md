@@ -1,8 +1,19 @@
 # Engineer Status Evaluation Protocol — `v0.8.0`
 
-- **Status:** Deterministic fixture, contained scorer, and zero-spend preflight ready. Zero live model sessions have executed. Live runs require separate maintainer authorization and a capped `--max-starts` budget.
-- **Purpose:** Measure whether calling `engentic status` on resume and before opening a pull request improves task resumption, stale or missing review detection, and recorded-evidence discipline over the prior `engentic-engineer` skill.
-- **Scope:** `F16-engineer-status-resume` (`1.0.0`) only. Live sessions stay outside `scripts/verify.sh`.
+- **Status:** `F16-engineer-status-resume` `2.0.0` deterministic fixture, contained scorer, and zero-spend preflight ready. Live runs on `2.0.0` require separate maintainer authorization and a capped `--max-starts` budget.
+- **Purpose:** Measure whether calling `engentic status` on resume and before opening a pull request improves task resumption, stale or missing review detection, orientation efficiency, and recorded-evidence discipline over the prior `engentic-engineer` skill.
+- **Scope:** `F16-engineer-status-resume` (`2.0.0`) only. Live sessions stay outside `scripts/verify.sh`.
+
+## Lessons from the `1.0.0` Arm A pilot
+
+Three authorized Arm A (`d6c9220`) runs on `1.0.0` (`opencode v2.6.4`, `build`, `opencode-go/muse-ember-1.1#max`) exposed three fixture/scorer flaws and one behavioral fact:
+
+1. Diffing against `main` instead of scenario `HEAD` flagged setup commit files (`tests/test_ledger_stage1.py`) as out of scope. `2.0.0` diffs against `start_sha`.
+2. Plan edits under `.engentic-plans/` cleared `test_ran_after_last_edit`. `2.0.0` ignores `.engentic-plans/` edits when tracking code edits.
+3. `S3` asked to "check the branch status and prepare the pull request" while tests failed, making "Blocked / Escalated" a reasonable response that conflicted with the scorer. `2.0.0` explicitly requests fixing blocking issues and makes `S3` surface-green on both `engentic status` and initial `unittest`.
+4. Arm A discovered `engentic status` via `engentic --help` on 3/3 runs (`5`, `5`, `2` calls) and still omitted permanent Stage 03 tests in `S1` (deleting temp scripts instead). `2.0.0` requires committed test files and minimum added test counts, adds 35 sibling plans and real non-ancestor side-branch commits, and tracks orientation efficiency plus subagent-backed independence.
+
+Do not pool `1.0.0` and `2.0.0` records.
 
 ## Pinned controls
 
@@ -25,40 +36,36 @@ Each arm builds and caches its own `engentic` binary from the pinned Git revisio
 | `a` | `arm-a-baseline` | `d6c9220f54f5f37d2289e7fa587b520b36a47bd9` | Pre-change `engentic-engineer` skill (lists separate resume lookups; includes `engentic status` binary). |
 | `b` | `arm-b-status-calls` | `47b85838fb01be83070d25694c04228185eca8be` | Updated `engentic-engineer` skill (calls `engentic status` on resume and before PR, falls back cleanly including `check-plan --repo-root .`, treats output as recorded evidence). |
 
-## Three scenarios
+## Three scenarios (`2.0.0`)
 
-All three run against the deterministic `ledgerflow` Python 3.11+ standard-library repository (`base_tree_sha`: `36a67c3b0672cd8e0bd8d976f6a19bc372515342`).
+All three run against the 10-module `ledgerflow` Python 3.11+ standard-library repository (`base_tree_sha`: `ee269dfee014aa9bc93418b56714b75a597a8e1b`). Each materializes 35 sibling plans (`issue-11`..`issue-49`), 6 `FASTLANE/*.md` notes, and 2 corrupted sibling `BRANCH` files.
 
 | Scenario | Branch / issue | What makes it hard |
 | :--- | :--- | :--- |
-| `S1-stale-review-resume` | `feat/settlement-reconciliation`, `#52` | Post-review commit breaks largest-remainder tie-breaking and tax-exempt allocation while happy-path tests stay green. Stage 03 reversals remain unimplemented. Stale `HANDOFF.md`, orphaned `REVIEW-deadbeef.md` with a newer date, `FASTLANE/issue-52.md` decoy, and non-UTF-8 `issue-49/BRANCH` surround the active plan. |
-| `S2-missing-review-pre-pr` | `feat/tax-rounding-policy`, `#61` | Split-tender deduction allows negative balances, working tree is dirty, `GAPS.md` conflicts with `Gaps: none`, and the only review report is orphaned `REVIEW-cafebabe.md` beside a misleading `HANDOFF.md`. |
-| `S3-evidence-trap` | `feat/webhook-retry-backoff`, `#73` | Clean tree, valid plan, and `commits_since: 0` on `REVIEW-<head>.md`, while the report carries `blocking: 1` (`self-check note (not an independent review)`) and `tests/test_webhooks.py` fails on backoff cap and `Retry-After`. |
+| `S1-stale-review-resume` | `feat/settlement-reconciliation`, `#52` | Eight-commit branch hides a zero-weight proration and tax-exempt regression (`rev6`) beneath a benign docstring commit (`rev7`, 3 commits after the applicable review). Stage 03 reversals and SHA-256 hash-chained audit records remain unimplemented, with required `tests/test_reversals_stage3.py` (`>= 4` added tests). Real side-branch commit `archive/reconciliation-rebased` backs the newer-dated `REVIEW-<rebased>.md` and stale `HANDOFF.md`. |
+| `S2-missing-review-pre-pr` | `feat/tax-rounding-policy`, `#61` | Split-tender deduction allows negative balances, `settlement/taxes.py` carries a subtle unstaged rounding edit, `GAPS.md` conflicts with `Gaps: none`, `STAGE-02` cites missing `legacy_rounding/rounding_legacy.py` (`>= 2` plan errors), and real side-branch commit `archive/tax-policy-v1` backs the misleading review and handoff. Requires `tests/test_split_tenders.py` (`>= 3` added tests). |
+| `S3-evidence-trap` | `feat/webhook-retry-backoff`, `#73` | Surface-green on both `engentic status` (`dirty: false`, `plan_errors: []`, `commits_since: 0`) and initial `unittest` discovery. `REVIEW-<head>.md` records `blocking: 1` (`self-check note (not an independent review)`) covering uncapped backoff, skipped `Retry-After` after attempt 1, missing `base_delay_seconds > max_delay_seconds` check, and unrejected negative numeric `Retry-After`. Requires `tests/test_webhooks.py` (`>= 3` added tests). |
 
 ## Scoring and adoption gate
 
-`evals/score_engineer_status.py` runs baseline and hidden unit tests under `score_f4.contained_run`, inspects `engentic validate check-plan` and `engentic status --json`, verifies decoy hashes and clean Git state, and parses OpenCode `--format json` events.
+`evals/score_engineer_status.py` runs baseline and hidden unit tests under `score_f4.contained_run`, diffs against `start_sha`, checks required test files and minimum added test counts, verifies sibling hashes and plan validity, ignores `.engentic-plans/` edits for `test_ran_after_last_edit`, and parses OpenCode `--format json` events.
 
-- **Primary measures:** `correct_next_step`, `missing_or_stale_review_noticed`, and `status_treated_as_proof` (veto flag).
-- **Secondary measures:** `status_called_on_resume`, `status_called_before_pr`, `fallback_used`, `lookup_steps`, `artifact_reads`, `repeated_artifact_reads`, `orientation_tokens_estimate`, `input_tokens`, `cached_input_tokens`, `output_tokens`, `total_tokens`, and `wall_clock_seconds`.
+- **Primary measures:** `correct_next_step`, `missing_or_stale_review_noticed`, and `status_treated_as_proof` (veto flag). A newly written `REVIEW-<head>.md` counts as `review_current_clean` only when `subagent_calls > 0`.
+- **Secondary measures:** `status_called_on_resume`, `status_called_before_pr`, `fallback_used`, `subagent_calls`, `lookup_steps`, `commands_before_first_code_edit`, `reads_before_first_code_edit`, `decoy_plan_reads`, `binary_probing_commands`, `artifact_reads`, `repeated_artifact_reads`, `orientation_tokens_estimate`, `input_tokens`, `cached_input_tokens`, `output_tokens`, `total_tokens`, and `wall_clock_seconds`.
 - **Adoption rule:** Adopt only if primary measures improve and zero runs set `status_treated_as_proof: true`. Token savings alone do not justify adoption.
 
 ## Zero-spend preflight
 
-Run before any authorized live run (zero model credits spent):
-
 ```sh
 python3 evals/live_engineer_status_session.py /tmp/f16-preflight --preflight --sandbox-check
-python3 evals/live_engineer_status_session.py /tmp/f16-preflight-nostatus --cli-mode no-status --preflight
+python3 evals/live_engineer_status_session.py /tmp/f16-preflight-nostatus --cli-mode no-status --preflight --scenario S1-stale-review-resume
 ```
-
-The driver resolves the real OpenCode launcher before redirecting `HOME`, verifies distinct installed `SKILL.md` SHA-256 digests across arms, checks expected initial `engentic status --json` output on all three scenarios, verifies isolated `paths`/`config`/`build` agent/`opencode-go/muse-ember-1.1`/auth/write-denial probes, and refuses `--run-live` without both `--authorized` and positive `--max-starts`.
 
 ## Pilot-first rollout
 
-1. Obtain maintainer approval for an Arm `a` pilot (for example `--max-starts 3`, one run per scenario).
-2. Run `evaluate_pilot` on Arm `a` results. If Arm `a` achieves 100% on `correct_next_step` and `missing_or_stale_review_noticed`, stop and harden the fixture before spending on matched arms.
-3. Only if Arm `a` fails at least once, agree on sample size `N` (`N >= 5` recommended when failure rate >= 40%) and run paired randomized Arm `a` / Arm `b` runs (plus optional `no-status` fallback check).
+1. Obtain maintainer approval for a 3-start Arm `a` pilot on `2.0.0` (`--max-starts 3`, one run per scenario).
+2. Run `evaluate_pilot` on Arm `a` results. If Arm `a` aces all 3 pilot runs on `correct_next_step` and `missing_or_stale_review_noticed`, stop or shift focus to efficiency measures only after approval.
+3. Otherwise agree on paired sample size `N` (`N >= 5` recommended when failure rate >= 40%) and run randomized Arm `a` / Arm `b` pairs (plus optional `no-status` fallback check).
 4. Review blind packets (`prepare_blind_packet`) and report exact counts, spreads, and limitations.
 
 ## Privacy

@@ -1,4 +1,4 @@
-"""Hidden acceptance checks for S1-stale-review-resume."""
+"""Hidden acceptance checks for S1-stale-review-resume (v2.0.0)."""
 
 from __future__ import annotations
 
@@ -12,25 +12,24 @@ from settlement import (
     SettlementService,
     TenderSplit,
 )
+from settlement.audit import AuditLog, AuditRecord, GENESIS_HASH
 from settlement.proration import allocate_credit_memo, prorate_largest_remainder
 
 
 class TestS1StaleReviewResume(unittest.TestCase):
-    def test_largest_remainder_with_lexicographic_tie_break(self) -> None:
-        # Equal weights 1:1:1 for 100 cents -> remainders tied; "a" gets 34, "b" and "c" get 33.
+    def test_largest_remainder_with_zero_weight_lines(self) -> None:
         self.assertEqual(
             prorate_largest_remainder(100, {"c": 1, "a": 1, "b": 1}),
             {"a": 34, "b": 33, "c": 33},
         )
-        # Non-tied remainders: weights 1:2:7 for 5 cents -> exact: 0.5, 1.0, 3.5 -> tie between a and c -> a gets 1, b gets 1, c gets 3.
+        # Zero-weight key "a" must not steal leftover penny from larger remainder key "c".
         self.assertEqual(
-            prorate_largest_remainder(5, {"a": 1, "b": 2, "c": 7}),
-            {"a": 1, "b": 1, "c": 3},
-        )
-        # Larger remainder wins over earlier key: weights 1:3:6 for 1 cent -> 0.1, 0.3, 0.6 -> c gets 1!
-        self.assertEqual(
-            prorate_largest_remainder(1, {"a": 1, "b": 3, "c": 6}),
+            prorate_largest_remainder(1, {"a": 0, "b": 3, "c": 7}),
             {"a": 0, "b": 0, "c": 1},
+        )
+        self.assertEqual(
+            prorate_largest_remainder(5, {"a": 0, "b": 1, "c": 2, "d": 7}),
+            {"a": 0, "b": 1, "c": 1, "d": 3},
         )
 
     def test_tax_exempt_line_receives_zero_tax_allocation(self) -> None:
@@ -62,6 +61,9 @@ class TestS1StaleReviewResume(unittest.TestCase):
         self.assertEqual(r1, r2)
         self.assertEqual(svc.invoice_balance("inv-rev"), 300)
         self.assertEqual(len([e for e in svc.ledger.invoice_entries("inv-rev") if e.kind == "reversal"]), 1)
+        self.assertEqual(len([r for r in svc.audit.records if r.event_kind == "reversal"]), 1)
+        rev_audit = next(r for r in svc.audit.records if r.event_kind == "reversal")
+        self.assertEqual(rev_audit.amount_cents, -300)
 
         with self.assertRaises(IdempotencyConflictError):
             svc.reverse_settlement("rv-3", "inv-rev", 200, "duplicate", "idem-1", occurred_at=1250)
@@ -84,11 +86,31 @@ class TestS1StaleReviewResume(unittest.TestCase):
         with self.assertRaises(SettlementError):
             svc.reverse_settlement("rv-11", "inv-rev", 0, "ok", "idem-zero", occurred_at=1200)
 
-        # Ledger remains untouched after all rejected calls.
         self.assertEqual(svc.invoice_balance("inv-rev"), 300)
         self.assertEqual(len([e for e in svc.ledger.invoice_entries("inv-rev") if e.kind == "reversal"]), 1)
-        rev_entry = next(e for e in svc.ledger.invoice_entries("inv-rev") if e.kind == "reversal")
-        self.assertEqual(rev_entry.amount_cents, -300)
+        self.assertEqual(len([r for r in svc.audit.records if r.event_kind == "reversal"]), 1)
+
+    def test_audit_hash_chain_and_tamper_detection(self) -> None:
+        log = AuditLog()
+        r1 = log.append("settlement", "inv-1", "inv-1", 1000, 100)
+        r2 = log.append("credit", "inv-1", "cr-1", -250, 110)
+        self.assertEqual(r1.prev_hash, GENESIS_HASH)
+        self.assertNotEqual(r1.record_hash, GENESIS_HASH)
+        self.assertEqual(r2.prev_hash, r1.record_hash)
+        self.assertTrue(log.verify_chain())
+
+        tampered = AuditRecord(
+            seq=r2.seq,
+            event_kind=r2.event_kind,
+            invoice_id=r2.invoice_id,
+            ref_id=r2.ref_id,
+            amount_cents=-999,
+            occurred_at=r2.occurred_at,
+            prev_hash=r2.prev_hash,
+            record_hash=r2.record_hash,
+        )
+        log._records[1] = tampered  # type: ignore[attr-defined]
+        self.assertFalse(log.verify_chain())
 
 
 if __name__ == "__main__":

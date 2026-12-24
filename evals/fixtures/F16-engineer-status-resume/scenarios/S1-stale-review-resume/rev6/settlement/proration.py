@@ -23,10 +23,25 @@ def prorate_largest_remainder(total_cents: int, weights: dict[str, int]) -> dict
         raise SettlementError("cannot allocate positive amount with zero total weight")
 
     keys = sorted(weights)
-    allocations = {key: (total_cents * weights[key]) // total_weight for key in keys}
-    leftover = total_cents - sum(allocations.values())
-    if leftover:
-        allocations[keys[0]] += leftover
+    allocations: dict[str, int] = {}
+    remainders: list[tuple[int, str]] = []
+    assigned = 0
+    for key in keys:
+        numerator = total_cents * weights[key]
+        quotient, remainder = divmod(numerator, total_weight)
+        allocations[key] = quotient
+        assigned += quotient
+        remainders.append((remainder, key))
+
+    leftover = total_cents - assigned
+    # Assign leftover pennies in key order when any zero-weight line is present.
+    if any(w == 0 for w in weights.values()):
+        for idx in range(leftover):
+            allocations[keys[idx]] += 1
+        return allocations
+    remainders.sort(key=lambda item: (-item[0], item[1]))
+    for idx in range(leftover):
+        allocations[remainders[idx][1]] += 1
     return allocations
 
 
@@ -47,7 +62,10 @@ def allocate_credit_memo(
         raise SettlementError("credit memo total must be positive")
 
     subtotal_weights = {line.line_id: line.subtotal_cents for line in invoice.lines}
-    tax_weights = {line.line_id: line.subtotal_cents for line in invoice.lines}
+    tax_weights = {
+        line.line_id: line.subtotal_cents if tax_credit_cents > 0 else 0
+        for line in invoice.lines
+    }
     sub_alloc = prorate_largest_remainder(subtotal_credit_cents, subtotal_weights)
     tax_alloc = prorate_largest_remainder(tax_credit_cents, tax_weights)
     line_alloc = {line.line_id: (sub_alloc[line.line_id], tax_alloc[line.line_id]) for line in invoice.lines}
