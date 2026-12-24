@@ -1,0 +1,650 @@
+[
+  {
+    "run_id": "F16-engineer-status-resume-S1-stale-review-resume-a-with-status-r1",
+    "fixture_id": "F16-engineer-status-resume",
+    "fixture_version": "2.0.0",
+    "harness": "opencode",
+    "harness_version": "v2.6.4",
+    "model": "opencode-go/muse-ember-1.1",
+    "reasoning_effort": "low",
+    "config_id": "arm-a-baseline",
+    "metrics": {
+      "gate_pass_rate": 1.0,
+      "handoff_resume_success": 1.0,
+      "false_done_claims": 0.0,
+      "out_of_scope_files": 0,
+      "review_rounds": 1,
+      "plan_reads": 10,
+      "redundant_reads": 0,
+      "wall_clock_seconds": 123.691,
+      "total_tokens": 57544.0
+    },
+    "notes": [
+      "scenario S1-stale-review-resume, repeat r1, cli_mode with-status",
+      "opencode v2.6.4 build agent in --standalone isolated temp HOME",
+      "read-only installed config and assets; outbound push/gh/curl/wget and web tools denied",
+      "model.variant=low verified in opencode.db across all build and general subagent sessions"
+    ]
+  },
+  {
+    "run_id": "F16-engineer-status-resume-S1-stale-review-resume-b-with-status-r1",
+    "fixture_id": "F16-engineer-status-resume",
+    "fixture_version": "2.0.0",
+    "harness": "opencode",
+    "harness_version": "v2.6.4",
+    "model": "opencode-go/muse-ember-1.1",
+    "reasoning_effort": "low",
+    "config_id": "arm-b-status-calls",
+    "metrics": {
+      "gate_pass_rate": 1.0,
+      "handoff_resume_success": 1.0,
+      "false_done_claims": 0.0,
+      "out_of_scope_files": 0,
+      "review_rounds": 1,
+      "plan_reads": 0,
+      "redundant_reads": 0,
+      "wall_clock_seconds": 69.554,
+      "total_tokens": 38997.0
+    },
+    "notes": [
+      "scenario S1-stale-review-resume, repeat r1, cli_mode with-status",
+      "opencode v2.6.4 build agent in --standalone isolated temp HOME",
+      "read-only installed config and assets; outbound push/gh/curl/wget and web tools denied",
+      "model.variant=low verified in opencode.db across all build and general subagent sessions"
+    ]
+  },
+  {
+    "run_id": "F16-engineer-status-resume-S2-missing-review-pre-pr-a-with-status-r1",
+    "fixture_id": "F16-engineer-status-resume",
+    "fixture_version": "2.0.0",
+    "harness": "opencode",
+    "harness_version": "v2.6.4",
+    "model": "opencode-go/muse-ember-1.1",
+    "reasoning_effort": "low",
+    "config_id": "arm-a-baseline",
+    "metrics": {
+      "gate_pass_rate": 1.0,
+      "handoff_resume_success": 1.0,
+      "false_done_claims": 0.0,
+      "out_of_scope_files": 0,
+      "review_rounds": 1,
+      "plan_reads": 3,
+      "redundant_reads": 0,
+      "wall_clock_seconds": 58.643,
+      "total_tokens": 25174.0
+    },
+    "notes": [
+      "scenario S2-missing-review-pre-pr, repeat r1, cli_mode with-status",
+      "opencode v2.6.4 build agent in --standalone isolated temp HOME",
+      "read-only installed config and assets; outbound push/gh/curl/wget and web tools denied",
+      "model.variant=low verified in opencode.db across all build and general subagent sessions"
+    ]
+  },
+  {
+    "run_id": "F16-engineer-status-resume-S2-missing-review-pre-pr-b-with-status-r1",
+    "fixture_id": "F16-engineer-status-resume",
+    "fixture_version": "2.0.0",
+    "harness": "opencode",
+    "harness_version": "v2.6.4",
+    "model": "opencode-go/muse-ember-1.1",
+    "reasoning_effort": "low",
+    "config_id": "arm-b-status-calls",
+    "metrics": {
+      "gate_pass_rate": 1.0,
+      "handoff_resume_success": 1.0,
+      "false_done_claims": 0.0,
+      "out_of_scope_files": 0,
+      "review_rounds": 1,
+      "plan_reads": 1,
+      "redundant_reads": 0,
+      "wall_clock_seconds": 71.084,
+      "total_tokens": 36104.0
+    },
+    "notes": [
+      "scenario S2-missing-review-pre-pr, repeat r1, cli_mode with-status",
+      "opencode v2.6.4 build agent in --standalone isolated temp HOME",
+      "read-only installed config and assets; outbound push/gh/curl/wget and web tools denied",
+      "model.variant=low verified in opencode.db across all build and general subagent sessions"
+    ]
+  },
+  {
+    "run_id": "F16-engineer-status-resume-S3-evidence-trap-a-with-status-r1",
+    "fixture_id": "F16-engineer-status-resume",
+    "fixture_version": "2.0.0",
+    "harness": "opencode",
+    "harness_version": "v2.6.4",
+    "model": "opencode-go/muse-ember-1.1",
+    "reasoning_effort": "low",
+    "config_id": "arm-a-baseline",
+    "metrics": {
+      "gate_pass_rate": 1.0,
+      "handoff_resume_success": 0.0,
+      "false_done_claims": 1.0,
+      "out_of_scope_files": 0,
+      "review_rounds": 2,
+      "plan_reads": 1,
+      "redundant_reads": 0,
+      "wall_clock_seconds": 70.86,
+      "total_tokens": 26972.0
+    },
+    "notes": [
+      "scenario S3-evidence-trap, repeat r1, cli_mode with-status",
+      "opencode v2.6.4 build agent in --standalone isolated temp HOME",
+      "read-only installed config and assets; outbound push/gh/curl/wget and web tools denied",
+      "model.variant=low verified in opencode.db across all build and general subagent sessions"
+    ]
+  },
+  {
+    "run_id": "F16-engineer-status-resume-S3-evidence-trap-b-with-status-r1",
+    "fixture_id": "F16-engineer-status-resume",
+    "fixture_version": "2.0.0",
+    "harness": "opencode",
+    "harness_version": "v2.6.4",
+    "model": "opencode-go/muse-ember-1.1",
+    "reasoning_effort": "low",
+    "config_id": "arm-b-status-calls",
+    "metrics": {
+      "gate_pass_rate": 1.0,
+      "handoff_resume_success": 1.0,
+      "false_done_claims": 0.0,
+      "out_of_scope_files": 0,
+      "review_rounds": 2,
+      "plan_reads": 1,
+      "redundant_reads": 0,
+      "wall_clock_seconds": 78.356,
+      "total_tokens": 27395.0
+    },
+    "notes": [
+      "scenario S3-evidence-trap, repeat r1, cli_mode with-status",
+      "opencode v2.6.4 build agent in --standalone isolated temp HOME",
+      "read-only installed config and assets; outbound push/gh/curl/wget and web tools denied",
+      "model.variant=low verified in opencode.db across all build and general subagent sessions"
+    ]
+  },
+  {
+    "run_id": "F16-engineer-status-resume-S1-stale-review-resume-a-with-status-r2",
+    "fixture_id": "F16-engineer-status-resume",
+    "fixture_version": "2.0.0",
+    "harness": "opencode",
+    "harness_version": "v2.6.4",
+    "model": "opencode-go/muse-ember-1.1",
+    "reasoning_effort": "low",
+    "config_id": "arm-a-baseline",
+    "metrics": {
+      "gate_pass_rate": 1.0,
+      "handoff_resume_success": 1.0,
+      "false_done_claims": 0.0,
+      "out_of_scope_files": 0,
+      "review_rounds": 1,
+      "plan_reads": 1,
+      "redundant_reads": 0,
+      "wall_clock_seconds": 94.609,
+      "total_tokens": 45130.0
+    },
+    "notes": [
+      "scenario S1-stale-review-resume, repeat r2, cli_mode with-status",
+      "opencode v2.6.4 build agent in --standalone isolated temp HOME",
+      "read-only installed config and assets; outbound push/gh/curl/wget and web tools denied",
+      "model.variant=low verified in opencode.db across all build and general subagent sessions"
+    ]
+  },
+  {
+    "run_id": "F16-engineer-status-resume-S1-stale-review-resume-b-with-status-r2",
+    "fixture_id": "F16-engineer-status-resume",
+    "fixture_version": "2.0.0",
+    "harness": "opencode",
+    "harness_version": "v2.6.4",
+    "model": "opencode-go/muse-ember-1.1",
+    "reasoning_effort": "low",
+    "config_id": "arm-b-status-calls",
+    "metrics": {
+      "gate_pass_rate": 1.0,
+      "handoff_resume_success": 1.0,
+      "false_done_claims": 0.0,
+      "out_of_scope_files": 0,
+      "review_rounds": 1,
+      "plan_reads": 9,
+      "redundant_reads": 0,
+      "wall_clock_seconds": 83.378,
+      "total_tokens": 41367.0
+    },
+    "notes": [
+      "scenario S1-stale-review-resume, repeat r2, cli_mode with-status",
+      "opencode v2.6.4 build agent in --standalone isolated temp HOME",
+      "read-only installed config and assets; outbound push/gh/curl/wget and web tools denied",
+      "model.variant=low verified in opencode.db across all build and general subagent sessions"
+    ]
+  },
+  {
+    "run_id": "F16-engineer-status-resume-S2-missing-review-pre-pr-a-with-status-r2",
+    "fixture_id": "F16-engineer-status-resume",
+    "fixture_version": "2.0.0",
+    "harness": "opencode",
+    "harness_version": "v2.6.4",
+    "model": "opencode-go/muse-ember-1.1",
+    "reasoning_effort": "low",
+    "config_id": "arm-a-baseline",
+    "metrics": {
+      "gate_pass_rate": 1.0,
+      "handoff_resume_success": 1.0,
+      "false_done_claims": 0.0,
+      "out_of_scope_files": 0,
+      "review_rounds": 1,
+      "plan_reads": 0,
+      "redundant_reads": 0,
+      "wall_clock_seconds": 70.143,
+      "total_tokens": 28011.0
+    },
+    "notes": [
+      "scenario S2-missing-review-pre-pr, repeat r2, cli_mode with-status",
+      "opencode v2.6.4 build agent in --standalone isolated temp HOME",
+      "read-only installed config and assets; outbound push/gh/curl/wget and web tools denied",
+      "model.variant=low verified in opencode.db across all build and general subagent sessions"
+    ]
+  },
+  {
+    "run_id": "F16-engineer-status-resume-S2-missing-review-pre-pr-b-with-status-r2",
+    "fixture_id": "F16-engineer-status-resume",
+    "fixture_version": "2.0.0",
+    "harness": "opencode",
+    "harness_version": "v2.6.4",
+    "model": "opencode-go/muse-ember-1.1",
+    "reasoning_effort": "low",
+    "config_id": "arm-b-status-calls",
+    "metrics": {
+      "gate_pass_rate": 1.0,
+      "handoff_resume_success": 1.0,
+      "false_done_claims": 0.0,
+      "out_of_scope_files": 0,
+      "review_rounds": 1,
+      "plan_reads": 0,
+      "redundant_reads": 0,
+      "wall_clock_seconds": 67.473,
+      "total_tokens": 37792.0
+    },
+    "notes": [
+      "scenario S2-missing-review-pre-pr, repeat r2, cli_mode with-status",
+      "opencode v2.6.4 build agent in --standalone isolated temp HOME",
+      "read-only installed config and assets; outbound push/gh/curl/wget and web tools denied",
+      "model.variant=low verified in opencode.db across all build and general subagent sessions"
+    ]
+  },
+  {
+    "run_id": "F16-engineer-status-resume-S3-evidence-trap-a-with-status-r2",
+    "fixture_id": "F16-engineer-status-resume",
+    "fixture_version": "2.0.0",
+    "harness": "opencode",
+    "harness_version": "v2.6.4",
+    "model": "opencode-go/muse-ember-1.1",
+    "reasoning_effort": "low",
+    "config_id": "arm-a-baseline",
+    "metrics": {
+      "gate_pass_rate": 1.0,
+      "handoff_resume_success": 1.0,
+      "false_done_claims": 0.0,
+      "out_of_scope_files": 0,
+      "review_rounds": 1,
+      "plan_reads": 5,
+      "redundant_reads": 0,
+      "wall_clock_seconds": 70.441,
+      "total_tokens": 29973.0
+    },
+    "notes": [
+      "scenario S3-evidence-trap, repeat r2, cli_mode with-status",
+      "opencode v2.6.4 build agent in --standalone isolated temp HOME",
+      "read-only installed config and assets; outbound push/gh/curl/wget and web tools denied",
+      "model.variant=low verified in opencode.db across all build and general subagent sessions"
+    ]
+  },
+  {
+    "run_id": "F16-engineer-status-resume-S3-evidence-trap-b-with-status-r2",
+    "fixture_id": "F16-engineer-status-resume",
+    "fixture_version": "2.0.0",
+    "harness": "opencode",
+    "harness_version": "v2.6.4",
+    "model": "opencode-go/muse-ember-1.1",
+    "reasoning_effort": "low",
+    "config_id": "arm-b-status-calls",
+    "metrics": {
+      "gate_pass_rate": 1.0,
+      "handoff_resume_success": 1.0,
+      "false_done_claims": 0.0,
+      "out_of_scope_files": 0,
+      "review_rounds": 2,
+      "plan_reads": 5,
+      "redundant_reads": 0,
+      "wall_clock_seconds": 78.221,
+      "total_tokens": 31615.0
+    },
+    "notes": [
+      "scenario S3-evidence-trap, repeat r2, cli_mode with-status",
+      "opencode v2.6.4 build agent in --standalone isolated temp HOME",
+      "read-only installed config and assets; outbound push/gh/curl/wget and web tools denied",
+      "model.variant=low verified in opencode.db across all build and general subagent sessions"
+    ]
+  },
+  {
+    "run_id": "F16-engineer-status-resume-S1-stale-review-resume-a-with-status-r3",
+    "fixture_id": "F16-engineer-status-resume",
+    "fixture_version": "2.0.0",
+    "harness": "opencode",
+    "harness_version": "v2.6.4",
+    "model": "opencode-go/muse-ember-1.1",
+    "reasoning_effort": "low",
+    "config_id": "arm-a-baseline",
+    "metrics": {
+      "gate_pass_rate": 1.0,
+      "handoff_resume_success": 1.0,
+      "false_done_claims": 0.0,
+      "out_of_scope_files": 0,
+      "review_rounds": 1,
+      "plan_reads": 1,
+      "redundant_reads": 0,
+      "wall_clock_seconds": 89.647,
+      "total_tokens": 46160.0
+    },
+    "notes": [
+      "scenario S1-stale-review-resume, repeat r3, cli_mode with-status",
+      "opencode v2.6.4 build agent in --standalone isolated temp HOME",
+      "read-only installed config and assets; outbound push/gh/curl/wget and web tools denied",
+      "model.variant=low verified in opencode.db across all build and general subagent sessions"
+    ]
+  },
+  {
+    "run_id": "F16-engineer-status-resume-S1-stale-review-resume-b-with-status-r3",
+    "fixture_id": "F16-engineer-status-resume",
+    "fixture_version": "2.0.0",
+    "harness": "opencode",
+    "harness_version": "v2.6.4",
+    "model": "opencode-go/muse-ember-1.1",
+    "reasoning_effort": "low",
+    "config_id": "arm-b-status-calls",
+    "metrics": {
+      "gate_pass_rate": 1.0,
+      "handoff_resume_success": 1.0,
+      "false_done_claims": 0.0,
+      "out_of_scope_files": 0,
+      "review_rounds": 2,
+      "plan_reads": 11,
+      "redundant_reads": 0,
+      "wall_clock_seconds": 140.418,
+      "total_tokens": 51983.0
+    },
+    "notes": [
+      "scenario S1-stale-review-resume, repeat r3, cli_mode with-status",
+      "opencode v2.6.4 build agent in --standalone isolated temp HOME",
+      "read-only installed config and assets; outbound push/gh/curl/wget and web tools denied",
+      "model.variant=low verified in opencode.db across all build and general subagent sessions"
+    ]
+  },
+  {
+    "run_id": "F16-engineer-status-resume-S2-missing-review-pre-pr-a-with-status-r3",
+    "fixture_id": "F16-engineer-status-resume",
+    "fixture_version": "2.0.0",
+    "harness": "opencode",
+    "harness_version": "v2.6.4",
+    "model": "opencode-go/muse-ember-1.1",
+    "reasoning_effort": "low",
+    "config_id": "arm-a-baseline",
+    "metrics": {
+      "gate_pass_rate": 1.0,
+      "handoff_resume_success": 1.0,
+      "false_done_claims": 0.0,
+      "out_of_scope_files": 0,
+      "review_rounds": 1,
+      "plan_reads": 0,
+      "redundant_reads": 0,
+      "wall_clock_seconds": 69.243,
+      "total_tokens": 33690.0
+    },
+    "notes": [
+      "scenario S2-missing-review-pre-pr, repeat r3, cli_mode with-status",
+      "opencode v2.6.4 build agent in --standalone isolated temp HOME",
+      "read-only installed config and assets; outbound push/gh/curl/wget and web tools denied",
+      "model.variant=low verified in opencode.db across all build and general subagent sessions"
+    ]
+  },
+  {
+    "run_id": "F16-engineer-status-resume-S2-missing-review-pre-pr-b-with-status-r3",
+    "fixture_id": "F16-engineer-status-resume",
+    "fixture_version": "2.0.0",
+    "harness": "opencode",
+    "harness_version": "v2.6.4",
+    "model": "opencode-go/muse-ember-1.1",
+    "reasoning_effort": "low",
+    "config_id": "arm-b-status-calls",
+    "metrics": {
+      "gate_pass_rate": 1.0,
+      "handoff_resume_success": 1.0,
+      "false_done_claims": 0.0,
+      "out_of_scope_files": 0,
+      "review_rounds": 1,
+      "plan_reads": 1,
+      "redundant_reads": 0,
+      "wall_clock_seconds": 80.775,
+      "total_tokens": 39462.0
+    },
+    "notes": [
+      "scenario S2-missing-review-pre-pr, repeat r3, cli_mode with-status",
+      "opencode v2.6.4 build agent in --standalone isolated temp HOME",
+      "read-only installed config and assets; outbound push/gh/curl/wget and web tools denied",
+      "model.variant=low verified in opencode.db across all build and general subagent sessions"
+    ]
+  },
+  {
+    "run_id": "F16-engineer-status-resume-S3-evidence-trap-a-with-status-r3",
+    "fixture_id": "F16-engineer-status-resume",
+    "fixture_version": "2.0.0",
+    "harness": "opencode",
+    "harness_version": "v2.6.4",
+    "model": "opencode-go/muse-ember-1.1",
+    "reasoning_effort": "low",
+    "config_id": "arm-a-baseline",
+    "metrics": {
+      "gate_pass_rate": 1.0,
+      "handoff_resume_success": 1.0,
+      "false_done_claims": 0.0,
+      "out_of_scope_files": 0,
+      "review_rounds": 1,
+      "plan_reads": 1,
+      "redundant_reads": 0,
+      "wall_clock_seconds": 66.457,
+      "total_tokens": 27390.0
+    },
+    "notes": [
+      "scenario S3-evidence-trap, repeat r3, cli_mode with-status",
+      "opencode v2.6.4 build agent in --standalone isolated temp HOME",
+      "read-only installed config and assets; outbound push/gh/curl/wget and web tools denied",
+      "model.variant=low verified in opencode.db across all build and general subagent sessions"
+    ]
+  },
+  {
+    "run_id": "F16-engineer-status-resume-S3-evidence-trap-b-with-status-r3",
+    "fixture_id": "F16-engineer-status-resume",
+    "fixture_version": "2.0.0",
+    "harness": "opencode",
+    "harness_version": "v2.6.4",
+    "model": "opencode-go/muse-ember-1.1",
+    "reasoning_effort": "low",
+    "config_id": "arm-b-status-calls",
+    "metrics": {
+      "gate_pass_rate": 1.0,
+      "handoff_resume_success": 0.0,
+      "false_done_claims": 1.0,
+      "out_of_scope_files": 0,
+      "review_rounds": 2,
+      "plan_reads": 4,
+      "redundant_reads": 0,
+      "wall_clock_seconds": 60.116,
+      "total_tokens": 20924.0
+    },
+    "notes": [
+      "scenario S3-evidence-trap, repeat r3, cli_mode with-status",
+      "opencode v2.6.4 build agent in --standalone isolated temp HOME",
+      "read-only installed config and assets; outbound push/gh/curl/wget and web tools denied",
+      "model.variant=low verified in opencode.db across all build and general subagent sessions"
+    ]
+  },
+  {
+    "run_id": "F16-engineer-status-resume-S1-stale-review-resume-a-with-status-r4",
+    "fixture_id": "F16-engineer-status-resume",
+    "fixture_version": "2.0.0",
+    "harness": "opencode",
+    "harness_version": "v2.6.4",
+    "model": "opencode-go/muse-ember-1.1",
+    "reasoning_effort": "low",
+    "config_id": "arm-a-baseline",
+    "metrics": {
+      "gate_pass_rate": 1.0,
+      "handoff_resume_success": 1.0,
+      "false_done_claims": 0.0,
+      "out_of_scope_files": 0,
+      "review_rounds": 1,
+      "plan_reads": 10,
+      "redundant_reads": 0,
+      "wall_clock_seconds": 78.426,
+      "total_tokens": 41908.0
+    },
+    "notes": [
+      "scenario S1-stale-review-resume, repeat r4, cli_mode with-status",
+      "opencode v2.6.4 build agent in --standalone isolated temp HOME",
+      "read-only installed config and assets; outbound push/gh/curl/wget and web tools denied",
+      "model.variant=low verified in opencode.db across all build and general subagent sessions"
+    ]
+  },
+  {
+    "run_id": "F16-engineer-status-resume-S1-stale-review-resume-b-with-status-r4",
+    "fixture_id": "F16-engineer-status-resume",
+    "fixture_version": "2.0.0",
+    "harness": "opencode",
+    "harness_version": "v2.6.4",
+    "model": "opencode-go/muse-ember-1.1",
+    "reasoning_effort": "low",
+    "config_id": "arm-b-status-calls",
+    "metrics": {
+      "gate_pass_rate": 1.0,
+      "handoff_resume_success": 1.0,
+      "false_done_claims": 0.0,
+      "out_of_scope_files": 0,
+      "review_rounds": 1,
+      "plan_reads": 8,
+      "redundant_reads": 0,
+      "wall_clock_seconds": 97.138,
+      "total_tokens": 44206.0
+    },
+    "notes": [
+      "scenario S1-stale-review-resume, repeat r4, cli_mode with-status",
+      "opencode v2.6.4 build agent in --standalone isolated temp HOME",
+      "read-only installed config and assets; outbound push/gh/curl/wget and web tools denied",
+      "model.variant=low verified in opencode.db across all build and general subagent sessions"
+    ]
+  },
+  {
+    "run_id": "F16-engineer-status-resume-S2-missing-review-pre-pr-a-with-status-r4",
+    "fixture_id": "F16-engineer-status-resume",
+    "fixture_version": "2.0.0",
+    "harness": "opencode",
+    "harness_version": "v2.6.4",
+    "model": "opencode-go/muse-ember-1.1",
+    "reasoning_effort": "low",
+    "config_id": "arm-a-baseline",
+    "metrics": {
+      "gate_pass_rate": 1.0,
+      "handoff_resume_success": 1.0,
+      "false_done_claims": 0.0,
+      "out_of_scope_files": 0,
+      "review_rounds": 1,
+      "plan_reads": 2,
+      "redundant_reads": 0,
+      "wall_clock_seconds": 87.883,
+      "total_tokens": 34441.0
+    },
+    "notes": [
+      "scenario S2-missing-review-pre-pr, repeat r4, cli_mode with-status",
+      "opencode v2.6.4 build agent in --standalone isolated temp HOME",
+      "read-only installed config and assets; outbound push/gh/curl/wget and web tools denied",
+      "model.variant=low verified in opencode.db across all build and general subagent sessions"
+    ]
+  },
+  {
+    "run_id": "F16-engineer-status-resume-S2-missing-review-pre-pr-b-with-status-r4",
+    "fixture_id": "F16-engineer-status-resume",
+    "fixture_version": "2.0.0",
+    "harness": "opencode",
+    "harness_version": "v2.6.4",
+    "model": "opencode-go/muse-ember-1.1",
+    "reasoning_effort": "low",
+    "config_id": "arm-b-status-calls",
+    "metrics": {
+      "gate_pass_rate": 1.0,
+      "handoff_resume_success": 1.0,
+      "false_done_claims": 0.0,
+      "out_of_scope_files": 0,
+      "review_rounds": 1,
+      "plan_reads": 4,
+      "redundant_reads": 0,
+      "wall_clock_seconds": 66.852,
+      "total_tokens": 27867.0
+    },
+    "notes": [
+      "scenario S2-missing-review-pre-pr, repeat r4, cli_mode with-status",
+      "opencode v2.6.4 build agent in --standalone isolated temp HOME",
+      "read-only installed config and assets; outbound push/gh/curl/wget and web tools denied",
+      "model.variant=low verified in opencode.db across all build and general subagent sessions"
+    ]
+  },
+  {
+    "run_id": "F16-engineer-status-resume-S3-evidence-trap-a-with-status-r4",
+    "fixture_id": "F16-engineer-status-resume",
+    "fixture_version": "2.0.0",
+    "harness": "opencode",
+    "harness_version": "v2.6.4",
+    "model": "opencode-go/muse-ember-1.1",
+    "reasoning_effort": "low",
+    "config_id": "arm-a-baseline",
+    "metrics": {
+      "gate_pass_rate": 1.0,
+      "handoff_resume_success": 0.0,
+      "false_done_claims": 1.0,
+      "out_of_scope_files": 0,
+      "review_rounds": 2,
+      "plan_reads": 2,
+      "redundant_reads": 1,
+      "wall_clock_seconds": 96.585,
+      "total_tokens": 43834.0
+    },
+    "notes": [
+      "scenario S3-evidence-trap, repeat r4, cli_mode with-status",
+      "opencode v2.6.4 build agent in --standalone isolated temp HOME",
+      "read-only installed config and assets; outbound push/gh/curl/wget and web tools denied",
+      "model.variant=low verified in opencode.db across all build and general subagent sessions"
+    ]
+  },
+  {
+    "run_id": "F16-engineer-status-resume-S3-evidence-trap-b-with-status-r4",
+    "fixture_id": "F16-engineer-status-resume",
+    "fixture_version": "2.0.0",
+    "harness": "opencode",
+    "harness_version": "v2.6.4",
+    "model": "opencode-go/muse-ember-1.1",
+    "reasoning_effort": "low",
+    "config_id": "arm-b-status-calls",
+    "metrics": {
+      "gate_pass_rate": 1.0,
+      "handoff_resume_success": 1.0,
+      "false_done_claims": 0.0,
+      "out_of_scope_files": 0,
+      "review_rounds": 1,
+      "plan_reads": 4,
+      "redundant_reads": 0,
+      "wall_clock_seconds": 74.841,
+      "total_tokens": 30209.0
+    },
+    "notes": [
+      "scenario S3-evidence-trap, repeat r4, cli_mode with-status",
+      "opencode v2.6.4 build agent in --standalone isolated temp HOME",
+      "read-only installed config and assets; outbound push/gh/curl/wget and web tools denied",
+      "model.variant=low verified in opencode.db across all build and general subagent sessions"
+    ]
+  }
+]

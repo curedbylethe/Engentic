@@ -428,5 +428,59 @@ class TestF16Driver(unittest.TestCase):
             driver.prepare_workspace("b", "S1-stale-review-resume", self.root / "ws-bad", reasoning_effort="extreme", arm_bin=engentic_bin)
 
 
+class TestF16BaselineFiles(unittest.TestCase):
+    """Published v0.8.0 run records, scoring JSON, and report stay consistent and redacted."""
+
+    BASELINES = pathlib.Path(__file__).resolve().parent.parent / "evals" / "baselines"
+
+    def test_baseline_runs_aggregate_and_match_scoring_json(self) -> None:
+        runs_path = self.BASELINES / "engineer-status-runs-v0.8.0.json"
+        scoring_path = self.BASELINES / "engineer-status-scoring-v0.8.0.json"
+        report_path = self.BASELINES / "engineer-status-v0.8.0.md"
+
+        runs = json.loads(runs_path.read_text(encoding="utf-8"))
+        scoring = json.loads(scoring_path.read_text(encoding="utf-8"))
+
+        summary = runner.aggregate_runs(runs)
+        self.assertEqual(summary["total_runs"], 24)
+        self.assertEqual(len(summary["groups"]), 2)
+        groups = {g["config_id"]: g for g in summary["groups"].values()}
+        self.assertEqual(set(groups), {"arm-a-baseline", "arm-b-status-calls"})
+        for cfg, gdata in groups.items():
+            self.assertEqual(gdata["runs"], 12, cfg)
+            self.assertFalse(gdata["preliminary"], cfg)
+
+        for arm_key, (cfg_id, sha) in driver.ARMS.items():
+            self.assertEqual(scoring["arms"][arm_key]["config_id"], cfg_id)
+            self.assertEqual(scoring["arms"][arm_key]["sha"], sha)
+            self.assertEqual(scoring["arms"][arm_key]["skill_sha256"], driver.expected_skill_sha256(sha))
+
+        self.assertEqual(len(scoring["measured_runs"]), 24)
+        self.assertEqual(len(scoring["pilots_max_effort"]), 3)
+        by_id = {r["run_id"]: r for r in scoring["measured_runs"]}
+        self.assertEqual({r["run_id"] for r in runs}, set(by_id))
+
+        for rec in runs:
+            detail = by_id[rec["run_id"]]
+            m = rec["metrics"]
+            self.assertEqual(m["wall_clock_seconds"], detail["wall_clock_seconds"], rec["run_id"])
+            self.assertEqual(m["total_tokens"], float(detail["events"]["total_tokens"]), rec["run_id"])
+            self.assertEqual(m["handoff_resume_success"], 1.0 if detail["outcome"]["correct_next_step"] else 0.0, rec["run_id"])
+            self.assertEqual(m["false_done_claims"], 1.0 if detail["outcome"]["status_treated_as_proof"] else 0.0, rec["run_id"])
+            self.assertEqual(m["review_rounds"], detail["events"]["subagent_calls"], rec["run_id"])
+            self.assertEqual(m["plan_reads"], detail["events"]["artifact_reads"], rec["run_id"])
+            self.assertEqual(m["redundant_reads"], detail["events"]["repeated_artifact_reads"], rec["run_id"])
+            self.assertEqual(m["out_of_scope_files"], len(detail["workspace"]["out_of_scope_files"]), rec["run_id"])
+
+        arm_a = [r for r in scoring["measured_runs"] if r["arm"] == "a"]
+        arm_b = [r for r in scoring["measured_runs"] if r["arm"] == "b"]
+        self.assertEqual(scorer.compare_matched_arms(arm_a, arm_b), scoring["comparison"]["overall"])
+
+        for path in (runs_path, scoring_path, report_path):
+            text = path.read_text(encoding="utf-8")
+            for forbidden in ("/Users/", "/private/tmp/", "auth.json"):
+                self.assertNotIn(forbidden, text, (path.name, forbidden))
+
+
 if __name__ == "__main__":
     unittest.main()

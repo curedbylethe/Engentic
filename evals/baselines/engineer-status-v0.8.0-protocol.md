@@ -1,6 +1,6 @@
 # Engineer Status Evaluation Protocol — `v0.8.0`
 
-- **Status:** `F16-engineer-status-resume` `2.0.0` deterministic fixture, contained scorer, and zero-spend preflight ready. Live runs on `2.0.0` require separate maintainer authorization and a capped `--max-starts` budget.
+- **Status:** Complete for `F16-engineer-status-resume` `2.0.0` (`N = 12` matched pairs at `low` effort plus separate `max`-effort Arm A pilots). Results: [`engineer-status-v0.8.0.md`](engineer-status-v0.8.0.md) · [`engineer-status-runs-v0.8.0.json`](engineer-status-runs-v0.8.0.json) · [`engineer-status-scoring-v0.8.0.json`](engineer-status-scoring-v0.8.0.json).
 - **Purpose:** Measure whether calling `engentic status` on resume and before opening a pull request improves task resumption, stale or missing review detection, orientation efficiency, and recorded-evidence discipline over the prior `engentic-engineer` skill.
 - **Scope:** `F16-engineer-status-resume` (`2.0.0`) only. Live sessions stay outside `scripts/verify.sh`.
 
@@ -72,4 +72,4 @@ python3 evals/live_engineer_status_session.py /tmp/f16-preflight-nostatus --cli-
 
 ## Privacy
 
-Never commit raw transcripts, event logs, `auth.json` copies, credentials, tokens, or local absolute home paths.
+Never commit raw transcripts, event logs, auth file copies, credentials, tokens, or local absolute home paths.
