@@ -166,7 +166,7 @@ class TestOneWayDoorGuard(unittest.TestCase):
             "  ['shell', { command: 'echo hi > $HOME/.claude/tokens.json' }, true],\n"
             "  ['shell', { command: 'echo hi > /tmp/fixture/.claude/tokens.json' }, false],\n"
             "  ['shell', { command: 'echo x 2>/dev/null' }, false],\n"
-            "  ['shell', { command: 'echo x -> ~/.claude/settings.json' }, false],\n"
+            "  ['shell', { command: 'echo \"a -> ~/.claude/settings.json\"' }, false],\n"
             "  ['shell', { command: 'cp ~/.claude/settings.json /tmp/backup.json' }, false],\n"
             "  ['shell', { command: 'echo ok && rm ~/.claude/settings.json' }, true],\n"
             "  ['apply_patch', { patch: '*** Update File: $HOME/.claude/settings.json' }, true],\n"

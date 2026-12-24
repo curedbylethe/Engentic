@@ -56,6 +56,15 @@ const gitPrefix = `(?:^|[<sc>;&|(\x60/])git(?:<s>+(?:-[cC]<s>+<S>+|--?[A-Za-z][<
 // only needs a boolean search, so consuming the character changes no result.
 const tail = `(?:$|[<sc>;&|)["'])`
 
+const homePrefix = `["']?(?:~|\$HOME|\$\{HOME\}|%USERPROFILE%|\$env:USERPROFILE|(?:[A-Za-z]:|/[A-Za-z])?[/\\](?:Users|home)[/\\][^/\\<sc>"']+|/root)["']?[/\\]+`
+const protectedSeg = `(?:\.claude|\.codex|\.config[/\\]opencode|\.agents[/\\]skills)`
+const segBoundary = `(?:$|[/\\<sc>"'\x60;&|)\n])`
+const segAny = `[^\n;&|]*?[<sc>"'=]`
+const verbPrefix = `(?:^|[^<w>.-])`
+
+// Accepted limit: an unquoted -> before a home path is not matched (the '-'
+// before '>' fails the redirect alternative).
+
 var patterns = []struct {
 	rx     *regexp.Regexp
 	reason string
@@ -79,6 +88,13 @@ var patterns = []struct {
 	{
 		compile(`(?:^|[<sc>;&|(\x60/])rm<s>+(?:-[A-Za-z]*(?:r[A-Za-z]*f|f[A-Za-z]*r)[A-Za-z]*|(?:-[rR]|--recursive)<s>+(?:-f|--force)|(?:-f|--force)<s>+(?:-[rR]|--recursive))<s>+(?:/|~|\$HOME|\.\.)`),
 		"One-way door: recursive forced deletion targeting root, home, or parent path.",
+	},
+	{
+		compile(`(?i)(?:(?:^|[^-\n])>[|&]?[<sc>]*` + homePrefix + protectedSeg + segBoundary +
+			`|` + verbPrefix + `(?:tee|mv|rm|sed<s>+(?:-[<w>]+<s>+)*-[<w>]*i<S>*|ln<s>+(?:-[<w>]+<s>+)*-[<w>]*f[<w>]*)` + segAny + homePrefix + protectedSeg + segBoundary +
+			`|` + verbPrefix + `cp<s>(?:` + segAny + `)?` + homePrefix + protectedSeg + segBoundary + `[^\s;&|)"'\x60]*["']?[<sc>]*(?:$|[;&|)\n#"'\x60]|\d*>)` +
+			`|` + verbPrefix + `cp<s>+-t<s>*` + homePrefix + protectedSeg + segBoundary + `)`),
+		ReasonShell,
 	},
 }
 
@@ -138,298 +154,6 @@ func isProtectedPatch(text string) bool {
 	for _, match := range patchHeader.FindAllStringSubmatch(text, -1) {
 		if isProtectedPath(match[1]) {
 			return true
-		}
-	}
-	return false
-}
-
-// --- shell command matching (quote-aware tokeniser, not a parser) ---
-
-type tokenKind int
-
-const (
-	tokWord tokenKind = iota
-	tokSep
-	tokRedir
-	tokDup
-)
-
-type token struct {
-	kind tokenKind
-	val  string
-}
-
-func tokenizeShell(command string) []token {
-	r := []rune(command)
-	var tokens []token
-	i := 0
-	appendWord := func(s string) { tokens = append(tokens, token{tokWord, s}) }
-	for i < len(r) {
-		c := r[i]
-		if isSpace(c) {
-			i++
-			continue
-		}
-		if c == '\'' || c == '"' || c == '`' {
-			text, next := scanQuoted(r, i)
-			appendWord(text)
-			i = next
-			continue
-		}
-		if c == ';' || c == '\n' {
-			tokens = append(tokens, token{tokSep, ";"})
-			i++
-			continue
-		}
-		if c == '|' || c == '&' {
-			if c == '&' && i+1 < len(r) && r[i+1] == '>' {
-				// &> or &>> redirect; target is the next word.
-				tokens = append(tokens, token{tokRedir, "&>"})
-				i += 2
-				if i < len(r) && r[i] == '>' {
-					i++
-				}
-				continue
-			}
-			tokens = append(tokens, token{tokSep, ";"})
-			if i+1 < len(r) && r[i+1] == c {
-				i += 2
-			} else {
-				i++
-			}
-			continue
-		}
-		if c >= '0' && c <= '9' {
-			j := i
-			for j < len(r) && r[j] >= '0' && r[j] <= '9' {
-				j++
-			}
-			if j < len(r) && r[j] == '>' {
-				j++
-				if j < len(r) && r[j] == '>' {
-					j++
-				}
-				if j+1 < len(r) && r[j] == '&' {
-					// fd duplication (2>&1) is not a file write target.
-					j++
-					for j < len(r) && (isWordRune(r[j])) {
-						j++
-					}
-					tokens = append(tokens, token{tokDup, ""})
-				} else {
-					tokens = append(tokens, token{tokRedir, ">"})
-				}
-				i = j
-				continue
-			}
-		}
-		if c == '>' {
-			if i+1 < len(r) && r[i+1] == '&' {
-				j := i + 2
-				for j < len(r) && isWordRune(r[j]) {
-					j++
-				}
-				tokens = append(tokens, token{tokDup, ""})
-				i = j
-				continue
-			}
-			// An arrow (->) is literal text, not a redirect.
-			if i > 0 && r[i-1] == '-' && (i < 2 || isSpace(r[i-2]) || strings.ContainsRune(";|&(", r[i-2])) {
-				appendWord("->")
-				i++
-				continue
-			}
-			tokens = append(tokens, token{tokRedir, ">"})
-			i++
-			if i < len(r) && r[i] == '>' {
-				i++
-			}
-			continue
-		}
-		if c == '<' {
-			i++
-			continue
-		}
-		// Regular word, possibly with embedded quoted sections.
-		var sb strings.Builder
-		for i < len(r) {
-			c = r[i]
-			if isSpace(c) || strings.ContainsRune(";|&<>\n", c) {
-				break
-			}
-			if c == '\'' || c == '"' || c == '`' {
-				text, next := scanQuoted(r, i)
-				sb.WriteString(text)
-				i = next
-				continue
-			}
-			if c == '\\' && i+1 < len(r) && (isSpace(r[i+1]) || strings.ContainsRune("\"'`;|&<>", r[i+1])) {
-				sb.WriteRune(r[i+1])
-				i += 2
-				continue
-			}
-			sb.WriteRune(c)
-			i++
-		}
-		appendWord(sb.String())
-	}
-	return tokens
-}
-
-func scanQuoted(r []rune, i int) (string, int) {
-	quote := r[i]
-	j := i + 1
-	var sb strings.Builder
-	for j < len(r) && r[j] != quote {
-		if r[j] == '\\' && quote != '\'' && j+1 < len(r) && (r[j+1] == quote || r[j+1] == '\\') {
-			sb.WriteRune(r[j+1])
-			j += 2
-			continue
-		}
-		sb.WriteRune(r[j])
-		j++
-	}
-	if j < len(r) {
-		j++
-	}
-	return sb.String(), j
-}
-
-func isWordRune(r rune) bool {
-	return r == '-' || r == '_' || unicode.IsLetter(r) || unicode.IsDigit(r)
-}
-
-func isAssignment(word string) bool {
-	eq := strings.IndexByte(word, '=')
-	if eq <= 0 {
-		return false
-	}
-	for _, c := range word[:eq] {
-		if c != '_' && !unicode.IsLetter(c) && !unicode.IsDigit(c) {
-			return false
-		}
-	}
-	return true
-}
-
-func baseCommand(word string) string {
-	word = strings.TrimLeft(word, "(")
-	word = strings.ReplaceAll(word, "\\", "/")
-	if idx := strings.LastIndexByte(word, '/'); idx >= 0 {
-		word = word[idx+1:]
-	}
-	return strings.ToLower(word)
-}
-
-func shellWritesProtected(command string) bool {
-	tokens := tokenizeShell(command)
-	// Redirect targets anywhere in the command.
-	for idx, tok := range tokens {
-		if tok.kind != tokRedir {
-			continue
-		}
-		for _, next := range tokens[idx+1:] {
-			if next.kind == tokSep {
-				break
-			}
-			if next.kind == tokWord {
-				if isProtectedPath(next.val) {
-					return true
-				}
-				break
-			}
-		}
-	}
-	// Verb segments split on separators (chains, pipes).
-	var words []string
-	flush := func() bool {
-		if segmentWritesProtected(words) {
-			return true
-		}
-		words = nil
-		return false
-	}
-	for _, tok := range tokens {
-		switch tok.kind {
-		case tokSep:
-			if flush() {
-				return true
-			}
-		case tokWord:
-			words = append(words, tok.val)
-		}
-	}
-	return flush()
-}
-
-func segmentWritesProtected(words []string) bool {
-	idx := 0
-	for idx < len(words) {
-		base := baseCommand(words[idx])
-		if isAssignment(words[idx]) {
-			idx++
-			continue
-		}
-		if base == "sudo" || base == "env" || base == "command" || base == "time" {
-			idx++
-			if base == "env" {
-				for idx < len(words) && isAssignment(words[idx]) {
-					idx++
-				}
-			}
-			continue
-		}
-		break
-	}
-	if idx >= len(words) {
-		return false
-	}
-	verb := baseCommand(words[idx])
-	args := words[idx+1:]
-	var positional []string
-	afterDashDash := false
-	for _, arg := range args {
-		switch {
-		case afterDashDash:
-			positional = append(positional, arg)
-		case arg == "--":
-			afterDashDash = true
-		case strings.HasPrefix(arg, "-") && arg != "-":
-			// option; its value (if a separate word) stays positional and
-			// cannot create a false destination for cp/mv/ln last-word checks
-			// beyond what the old regexes risked.
-		default:
-			positional = append(positional, arg)
-		}
-	}
-	anyProtected := func() bool {
-		for _, pos := range positional {
-			if isProtectedPath(pos) {
-				return true
-			}
-		}
-		return false
-	}
-	switch verb {
-	case "cp", "mv":
-		return len(positional) >= 2 && isProtectedPath(positional[len(positional)-1])
-	case "ln":
-		// Only forced link creation overwrites a destination (legacy regex
-		// required -sf/-f); plain `ln -s` to a fresh link name stays allowed.
-		forced := false
-		for _, arg := range args {
-			if arg == "-f" || arg == "-sf" {
-				forced = true
-			}
-		}
-		return forced && len(positional) >= 2 && isProtectedPath(positional[len(positional)-1])
-	case "rm", "tee":
-		return anyProtected()
-	case "sed":
-		for _, arg := range args {
-			if arg == "-i" || strings.HasPrefix(arg, "-i.") || arg == "--in-place" || strings.HasPrefix(arg, "--in-place=") {
-				return anyProtected()
-			}
 		}
 	}
 	return false
@@ -498,9 +222,6 @@ func Check(payload []byte) string {
 		if pattern.rx.MatchString(command) {
 			return pattern.reason
 		}
-	}
-	if shellWritesProtected(command) {
-		return ReasonShell
 	}
 	return ""
 }
