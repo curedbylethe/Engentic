@@ -5,6 +5,7 @@ import (
 	"encoding/hex"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -22,6 +23,7 @@ func writeRemovalFixture(t *testing.T, home, rel, body string) string {
 }
 
 func TestPlanSafetyHookRemovalClaudePOSIXMixedGroup(t *testing.T) {
+	cleanToklessEnv(t)
 	home := t.TempDir()
 	body := `{
   "other": 1.50,
@@ -66,6 +68,7 @@ func TestPlanSafetyHookRemovalClaudePOSIXMixedGroup(t *testing.T) {
 }
 
 func TestPlanSafetyHookRemovalClaudeWindowsFormOnPOSIX(t *testing.T) {
+	cleanToklessEnv(t)
 	home := t.TempDir()
 	body := `{"hooks":{"PreToolUse":[{"matcher":"Bash|PowerShell|Write|Edit|MultiEdit","hooks":[{"type":"command","command":"engentic.exe","args":["hook","one-way-door"],"timeout":5}]}]}}`
 	writeRemovalFixture(t, home, ".claude/settings.json", body)
@@ -86,6 +89,7 @@ func TestPlanSafetyHookRemovalClaudeWindowsFormOnPOSIX(t *testing.T) {
 }
 
 func TestPlanSafetyHookRemovalCodexCombinedAndAmbiguousMatcher(t *testing.T) {
+	cleanToklessEnv(t)
 	home := t.TempDir()
 	body := `{"hooks":{"PreToolUse":[
 	 {"matcher":"Bash|apply_patch","hooks":[{"type":"command","command":"$HOME/.agents/engentic/hooks/one-way-door-guard.sh --decision deny","commandWindows":"engentic.exe hook one-way-door --decision deny","timeout":5}]},
@@ -112,6 +116,7 @@ func TestPlanSafetyHookRemovalCodexCombinedAndAmbiguousMatcher(t *testing.T) {
 }
 
 func TestPlanSafetyHookRemovalModifiedTimeoutAmbiguous(t *testing.T) {
+	cleanToklessEnv(t)
 	home := t.TempDir()
 	body := `{"hooks":{"PreToolUse":[{"matcher":"Bash|Write|Edit|MultiEdit","hooks":[{"type":"command","command":"$HOME/.agents/engentic/hooks/one-way-door-guard.sh","timeout":30}]}]}}`
 	path := writeRemovalFixture(t, home, ".claude/settings.json", body)
@@ -129,6 +134,7 @@ func TestPlanSafetyHookRemovalModifiedTimeoutAmbiguous(t *testing.T) {
 }
 
 func TestPlanSafetyHookRemovalMalformedSkipped(t *testing.T) {
+	cleanToklessEnv(t)
 	home := t.TempDir()
 	body := `{"hooks": [broken`
 	writeRemovalFixture(t, home, ".claude/settings.json", body)
@@ -142,6 +148,7 @@ func TestPlanSafetyHookRemovalMalformedSkipped(t *testing.T) {
 }
 
 func TestPlanSafetyHookRemovalUserOnlyNoChange(t *testing.T) {
+	cleanToklessEnv(t)
 	home := t.TempDir()
 	body := `{"hooks":{"PreToolUse":[{"matcher":"Bash","hooks":[{"type":"command","command":"mine","timeout":3}]}]}}`
 	writeRemovalFixture(t, home, ".claude/settings.json", body)
@@ -175,6 +182,7 @@ func TestVerifiedPluginSHA256ContainsHistoricalReleases(t *testing.T) {
 }
 
 func TestPlanSafetyHookRemovalEmbeddedPluginRemovedModifiedKept(t *testing.T) {
+	cleanToklessEnv(t)
 	home := t.TempDir()
 	embedded, err := os.ReadFile(filepath.Join("..", "..", "adapters", "opencode", "one-way-door-guard.ts"))
 	if err != nil {
@@ -201,15 +209,20 @@ func TestPlanSafetyHookRemovalEmbeddedPluginRemovedModifiedKept(t *testing.T) {
 }
 
 func TestPlanSafetyHookRemovalRefusals(t *testing.T) {
+	cleanToklessEnv(t)
 	t.Run("out of home env override", func(t *testing.T) {
 		home := t.TempDir()
 		outside := t.TempDir()
 		t.Setenv("CLAUDE_CONFIG_DIR", outside)
+		writeRemovalFixture(t, outside, "settings.json", removalClaudeFixture)
 		if _, err := planSafetyHookRemoval(home, []string{"claude-code"}, nil); err == nil {
 			t.Fatal("expected refusal")
 		}
 	})
 	t.Run("leaf symlink", func(t *testing.T) {
+		if runtime.GOOS == "windows" {
+			t.Skip("file symlink fixture needs POSIX")
+		}
 		home := t.TempDir()
 		real := writeRemovalFixture(t, home, "real.json", "{}")
 		target := filepath.Join(home, ".claude", "settings.json")
@@ -229,7 +242,8 @@ func TestPlanSafetyHookRemovalRefusals(t *testing.T) {
 		if err := os.MkdirAll(realDir, 0o755); err != nil {
 			t.Fatal(err)
 		}
-		if err := os.Symlink(realDir, filepath.Join(home, ".claude")); err != nil {
+		writeRemovalFixture(t, home, "elsewhere/settings.json", removalClaudeFixture)
+		if err := makeDirLink(realDir, filepath.Join(home, ".claude")); err != nil {
 			t.Fatal(err)
 		}
 		if _, err := planSafetyHookRemoval(home, []string{"claude-code"}, nil); err == nil {
@@ -248,13 +262,14 @@ func TestPlanSafetyHookRemovalRefusals(t *testing.T) {
 		if len(plan.Entries) != 1 || !strings.HasSuffix(plan.Entries[0].Target, filepath.Join("custom-claude", "settings.json")) {
 			t.Fatalf("plan = %+v", plan.Entries)
 		}
-		if plan.Entries[0].Mode != 0o640 {
+		if runtime.GOOS != "windows" && plan.Entries[0].Mode != 0o640 {
 			t.Errorf("mode = %o want 640", plan.Entries[0].Mode)
 		}
 	})
 }
 
 func TestPlanRemovalWindowsEntryBesideUserHook(t *testing.T) {
+	cleanToklessEnv(t)
 	home := t.TempDir()
 	body := `{"hooks":{"PreToolUse":[{"matcher":"Bash|PowerShell|Write|Edit|MultiEdit","hooks":[{"type":"command","command":"engentic.exe","args":["hook","one-way-door"],"timeout":5},{"type":"command","command":"user-hook"}]}]}}`
 	writeRemovalFixture(t, home, ".claude/settings.json", body)
@@ -272,6 +287,7 @@ func TestPlanRemovalWindowsEntryBesideUserHook(t *testing.T) {
 }
 
 func TestPlanRemovalWindowsModifiedReportedAmbiguous(t *testing.T) {
+	cleanToklessEnv(t)
 	cases := map[string]string{
 		"timeout30":      `{"hooks":{"PreToolUse":[{"matcher":"Bash|PowerShell|Write|Edit|MultiEdit","hooks":[{"type":"command","command":"engentic.exe","args":["hook","one-way-door"],"timeout":30}]}]}}`,
 		"absolute path":  `{"hooks":{"PreToolUse":[{"matcher":"Bash|PowerShell|Write|Edit|MultiEdit","hooks":[{"type":"command","command":"C:\\bin\\engentic.exe","args":["hook","one-way-door"],"timeout":5}]}]}}`,
@@ -293,6 +309,7 @@ func TestPlanRemovalWindowsModifiedReportedAmbiguous(t *testing.T) {
 }
 
 func TestPlanRemovalReorderedKeysEntry(t *testing.T) {
+	cleanToklessEnv(t)
 	home := t.TempDir()
 	body := `{"hooks":{"PreToolUse":[{"matcher":"Bash|Write|Edit|MultiEdit","hooks":[{"timeout":5,"command":"$HOME/.agents/engentic/hooks/one-way-door-guard.sh","type":"command"}]}]}}`
 	writeRemovalFixture(t, home, ".claude/settings.json", body)

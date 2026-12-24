@@ -6,6 +6,7 @@ import (
 )
 
 func TestPlanSafetyHookRemovalTrailingTextIsMalformed(t *testing.T) {
+	cleanToklessEnv(t)
 	hookObj := `{"hooks":{"PreToolUse":[{"matcher":"Bash|Write|Edit|MultiEdit","hooks":[{"type":"command","command":"$HOME/.agents/engentic/hooks/one-way-door-guard.sh","timeout":5}]}]}}`
 	cases := map[string]string{
 		"second object":    hookObj + `{"permissions":{"deny":["Bash(rm *)"]}}`,
@@ -31,6 +32,7 @@ func TestPlanSafetyHookRemovalTrailingTextIsMalformed(t *testing.T) {
 }
 
 func TestPlanSafetyHookRemovalRootKeyNotHTMLEscaped(t *testing.T) {
+	cleanToklessEnv(t)
 	home := t.TempDir()
 	body := `{"a&b": 1, "c<d>": 2, "hooks":{"PreToolUse":[{"matcher":"Bash|Write|Edit|MultiEdit","hooks":[{"type":"command","command":"$HOME/.agents/engentic/hooks/one-way-door-guard.sh","timeout":5}]}]}}`
 	writeRemovalFixture(t, home, ".claude/settings.json", body)

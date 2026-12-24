@@ -110,6 +110,17 @@ func planSafetyHookRemovalMode(home string, harnesses []string, assets fs.FS, co
 		if harness != "claude-code" && harness != "codex" && harness != "opencode" {
 			continue
 		}
+		rawTarget, ok := safetyHookTargetPath(home, harness)
+		if !ok {
+			continue
+		}
+		// A config dir redirected outside home whose file does not exist
+		// holds no hook: move on before any path refusal so one harness
+		// cannot block the others (and uninstall does not warn about a
+		// file that was never there). Existing files keep the refusal.
+		if _, err := os.Lstat(rawTarget); os.IsNotExist(err) {
+			continue
+		}
 		target, err := safetyHookRemovalTarget(home, harness)
 		if err != nil {
 			if collectRefusals {
