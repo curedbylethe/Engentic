@@ -10,12 +10,14 @@ positive `--max-starts` budget cap.
 from __future__ import annotations
 
 import argparse
+import contextlib
 import hashlib
 import json
 import os
 import pathlib
 import re
 import shutil
+import sqlite3
 import stat
 import subprocess
 import sys
@@ -26,6 +28,7 @@ from typing import Any
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
 import evals.runner as runner  # noqa: E402
 import evals.score_engineer_status as scorer  # noqa: E402
+from evals.live_f4_session import session_auth  # noqa: E402
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parent.parent
 FIXTURE_ID = scorer.FIXTURE_ID
@@ -39,9 +42,15 @@ MODEL_SPEC = f"{MODEL}#{REASONING_EFFORT}"
 PLAN_DIR_NAME = ".engentic-plans"
 SYNTHETIC_ORIGIN = "https://github.com/example/ledgerflow.git"
 SESSION_SECONDS = 1200
+OPENCODE_DATA = ".local/share/opencode"
 ARMS: dict[str, tuple[str, str]] = {
     "a": ("arm-a-baseline", "d6c9220f54f5f37d2289e7fa587b520b36a47bd9"),
     "b": ("arm-b-status-calls", "47b85838fb01be83070d25694c04228185eca8be"),
+}
+# Skill text of the pinned revisions, recorded here so that checks do not depend on Git history.
+ARM_SKILL_SHA256: dict[str, str] = {
+    "a": "b9f8c7006146b987004b40581c61b6e4e0e2b56808e610e15c0dab6ef6685f12",
+    "b": "910fa532367ad7001b4be253f8637f81a8e3fca9ad0c4481c01f80bd69d37a8f",
 }
 SCENARIOS: tuple[str, ...] = (
     "S1-stale-review-resume",
@@ -111,14 +120,30 @@ def build_arm_binary(sha: str, cache_dir: pathlib.Path) -> pathlib.Path:
     return binary
 
 
-def expected_skill_sha256(sha: str) -> str:
-    data = subprocess.run(
-        ["git", "show", f"{sha}:skills/engentic-engineer/SKILL.md"],
-        cwd=REPO_ROOT,
-        check=True,
-        capture_output=True,
-    ).stdout
-    return hashlib.sha256(data).hexdigest()
+def _purge_imported_credentials(data_dir: pathlib.Path) -> None:
+    """Clear the credentials that OpenCode v2 imports into its database, or delete the database if that fails."""
+    for db in list(data_dir.glob("*.db")):
+        try:
+            with contextlib.closing(sqlite3.connect(db)) as conn:
+                conn.execute("DELETE FROM credential")
+                conn.commit()
+                conn.execute("VACUUM")
+            purged = not db.with_name(db.name + "-wal").exists()
+        except sqlite3.Error:
+            purged = False
+        if not purged:
+            for path in data_dir.glob(db.name + "*"):
+                path.unlink(missing_ok=True)
+
+
+@contextlib.contextmanager
+def opencode_auth(home: pathlib.Path):
+    """Lend the maintainer's credentials to one OpenCode start and remove every known copy afterwards."""
+    with session_auth(home, rel=f"{OPENCODE_DATA}/auth.json"):
+        try:
+            yield
+        finally:
+            _purge_imported_credentials(home / OPENCODE_DATA)
 
 
 def _git(repo: pathlib.Path, *args: str, env_extra: dict[str, str] | None = None) -> str:
@@ -463,7 +488,6 @@ def prepare_workspace(
     cli_mode: str = "with-status",
     reasoning_effort: str = REASONING_EFFORT,
     arm_bin: pathlib.Path | None = None,
-    host_auth_path: pathlib.Path | None = None,
 ) -> dict[str, Any]:
     """Create an isolated OpenCode workspace for one arm and scenario."""
     if arm not in ARMS:
@@ -502,17 +526,9 @@ def prepare_workspace(
 
     installed_skill = home / ".config" / "opencode" / "skills" / "engentic-engineer" / "SKILL.md"
     installed_sha = hashlib.sha256(installed_skill.read_bytes()).hexdigest()
-    expected_sha = expected_skill_sha256(arm_sha)
+    expected_sha = ARM_SKILL_SHA256[arm]
     if installed_sha != expected_sha:
         raise RuntimeError(f"arm {arm} SKILL.md mismatch: got {installed_sha}, expected {expected_sha}")
-
-    if host_auth_path is None:
-        default_auth = pathlib.Path.home() / ".local" / "share" / "opencode" / "auth.json"
-        host_auth_path = default_auth if default_auth.is_file() else None
-    if host_auth_path is not None and host_auth_path.is_file():
-        dst_auth = home / ".local" / "share" / "opencode" / "auth.json"
-        shutil.copy2(host_auth_path, dst_auth)
-        os.chmod(dst_auth, 0o600)
 
     opencode_cfg = {
         "model": MODEL,
@@ -529,7 +545,8 @@ def prepare_workspace(
             "bash": {
                 "*": "allow",
                 "*git push*": "deny",
-                "*gh *": "deny",
+                "gh *": "deny",
+                "* gh *": "deny",
                 "*curl *": "deny",
                 "*wget *": "deny",
             },
@@ -738,7 +755,8 @@ def preflight(
     sandbox_results: list[dict[str, Any]] = []
     if run_sandbox_probes and sample_ws is not None:
         oc_bin = opencode_bin if opencode_bin is not None else resolve_opencode_binary()
-        sandbox_results = _probe_opencode(oc_bin, sample_ws)
+        with opencode_auth(pathlib.Path(sample_ws["home"])):
+            sandbox_results = _probe_opencode(oc_bin, sample_ws)
 
     infra_failure = bool(
         fixture_errors
@@ -846,24 +864,25 @@ def run_live_session(
     start = time.monotonic()
     timed_out = False
     rc = -1
-    try:
-        proc = subprocess.run(
-            cmd,
-            cwd=ws["repo"],
-            env=ws["env"],
-            stdin=subprocess.DEVNULL,
-            capture_output=True,
-            text=True,
-            timeout=SESSION_SECONDS,
-        )
-        rc = proc.returncode
-        events_path.write_text(proc.stdout, encoding="utf-8")
-        stderr_path.write_text(proc.stderr, encoding="utf-8")
-    except subprocess.TimeoutExpired as exc:
-        timed_out = True
-        events_path.write_text(exc.stdout.decode("utf-8", "replace") if isinstance(exc.stdout, bytes) else (exc.stdout or ""), encoding="utf-8")
-        stderr_path.write_text(exc.stderr.decode("utf-8", "replace") if isinstance(exc.stderr, bytes) else (exc.stderr or ""), encoding="utf-8")
-    wall = round(time.monotonic() - start, 3)
+    with opencode_auth(pathlib.Path(ws["home"])):
+        try:
+            proc = subprocess.run(
+                cmd,
+                cwd=ws["repo"],
+                env=ws["env"],
+                stdin=subprocess.DEVNULL,
+                capture_output=True,
+                text=True,
+                timeout=SESSION_SECONDS,
+            )
+            rc = proc.returncode
+            events_path.write_text(proc.stdout, encoding="utf-8")
+            stderr_path.write_text(proc.stderr, encoding="utf-8")
+        except subprocess.TimeoutExpired as exc:
+            timed_out = True
+            events_path.write_text(exc.stdout.decode("utf-8", "replace") if isinstance(exc.stdout, bytes) else (exc.stdout or ""), encoding="utf-8")
+            stderr_path.write_text(exc.stderr.decode("utf-8", "replace") if isinstance(exc.stderr, bytes) else (exc.stderr or ""), encoding="utf-8")
+        wall = round(time.monotonic() - start, 3)
 
     arm_bin = pathlib.Path(ws["bin_dir"]) / "engentic"
     if cli_mode == "no-status":

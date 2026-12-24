@@ -2,10 +2,14 @@
 
 from __future__ import annotations
 
+import contextlib
+import fnmatch
+import hashlib
 import json
 import os
 import pathlib
 import shutil
+import sqlite3
 import subprocess
 import tempfile
 import unittest
@@ -14,7 +18,9 @@ from unittest import mock
 import evals.live_engineer_status_session as driver
 import evals.runner as runner
 import evals.score_engineer_status as scorer
-from cli_test_support import resolve_binary
+from cli_test_support import REPO, resolve_binary
+
+FAKE_SECRET = "fake-opencode-secret"
 
 
 def _direct_run(cmd: list[str], cwd: pathlib.Path, timeout: float) -> subprocess.CompletedProcess[str]:
@@ -335,6 +341,48 @@ class TestF16Driver(unittest.TestCase):
         self._tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self._tmp.cleanup)
         self.root = pathlib.Path(self._tmp.name)
+        # No test may read the user's credentials, and no test may depend on the pinned commits.
+        self.auth = self.root / "user-home" / driver.OPENCODE_DATA / "auth.json"
+        self.auth.parent.mkdir(parents=True)
+        self.auth.write_text(json.dumps({"key": FAKE_SECRET}), encoding="utf-8")
+        skill = (REPO / "skills" / "engentic-engineer" / "SKILL.md").read_bytes()
+        for patcher in (
+            mock.patch.object(pathlib.Path, "home", return_value=self.root / "user-home"),
+            mock.patch.dict(driver.ARM_SKILL_SHA256, dict.fromkeys(driver.ARMS, hashlib.sha256(skill).hexdigest())),
+            mock.patch.object(driver, "build_arm_binary", side_effect=lambda *_: pathlib.Path(resolve_binary())),
+        ):
+            patcher.start()
+            self.addCleanup(patcher.stop)
+
+    def _files_with_secret(self) -> list[pathlib.Path]:
+        return [
+            p for p in self.root.rglob("*")
+            if p.is_file() and p != self.auth and FAKE_SECRET.encode() in p.read_bytes()
+        ]
+
+    def _fake_opencode(self, *, database: str = "sqlite", sleep: float = 0) -> pathlib.Path:
+        """Stand in for OpenCode v2: import auth.json into a database, then optionally hang."""
+        script = self.root / "opencode-imports-auth"
+        script.write_text(
+            "#!/usr/bin/env python3\n"
+            "import os, pathlib, sqlite3, time\n"
+            f"data = pathlib.Path(os.environ['HOME']) / {driver.OPENCODE_DATA!r}\n"
+            "secret = (data / 'auth.json').read_text()\n"
+            f"if {database!r} == 'sqlite':\n"
+            "    db = sqlite3.connect(data / 'opencode.db')\n"
+            "    db.execute('PRAGMA journal_mode=WAL')\n"
+            "    db.execute('CREATE TABLE IF NOT EXISTS credential (value TEXT)')\n"
+            "    db.execute('INSERT INTO credential VALUES (?)', (secret,))\n"
+            "    db.commit()\n"
+            "else:\n"
+            "    (data / 'opencode.db').write_text(secret)\n"
+            f"pathlib.Path({str(self.root / 'imported')!r}).touch()\n"
+            f"time.sleep({sleep})\n"
+            "os._exit(0)\n",
+            encoding="utf-8",
+        )
+        os.chmod(script, 0o755)
+        return script
 
     def tearDown(self) -> None:
         for path in self.root.rglob("*"):
@@ -353,6 +401,53 @@ class TestF16Driver(unittest.TestCase):
         driver.guard_live_execution(True, 1, self.root, "slot-1")
         with self.assertRaises(RuntimeError):
             driver.guard_live_execution(True, 1, self.root, "slot-2")
+
+    def test_plain_preflight_never_copies_credentials(self) -> None:
+        with mock.patch.object(driver, "session_auth", side_effect=AssertionError("credentials requested")):
+            driver.preflight(self.root / "plain", scenarios=("S3-evidence-trap",))
+        self.assertEqual(self._files_with_secret(), [])
+
+    def test_sandbox_check_removes_credentials_even_when_a_probe_fails(self) -> None:
+        with mock.patch.object(driver, "_probe_opencode", side_effect=lambda binary, ws: subprocess.run([binary], env=ws["env"], check=True) and 1 / 0):
+            with self.assertRaises(ZeroDivisionError):
+                driver.preflight(
+                    self.root / "probe", scenarios=("S3-evidence-trap",), run_sandbox_probes=True, opencode_bin=self._fake_opencode()
+                )
+        self.assertTrue((self.root / "imported").exists())
+        self.assertEqual(self._files_with_secret(), [])
+
+    def test_live_session_removes_credentials_after_exit_timeout_and_unreadable_database(self) -> None:
+        cases = {
+            "exit": ({}, 60),
+            "timeout": ({"sleep": 60}, 5),
+            "unreadable": ({"database": "text"}, 60),
+        }
+        for name, (fake, seconds) in cases.items():
+            with self.subTest(case=name), \
+                    mock.patch.object(driver, "SESSION_SECONDS", seconds), \
+                    mock.patch.object(scorer, "score_workspace", side_effect=RuntimeError("stop before scoring")):
+                (self.root / "imported").unlink(missing_ok=True)
+                with self.assertRaisesRegex(RuntimeError, "stop before scoring"):
+                    driver.run_live_session(
+                        "b", "S3-evidence-trap", 1, self.root / name,
+                        authorized=True, max_starts=1, opencode_bin=self._fake_opencode(**fake),
+                    )
+                self.assertTrue((self.root / "imported").exists())
+                self.assertEqual(self._files_with_secret(), [])
+        with contextlib.closing(sqlite3.connect(next((self.root / "exit").rglob("opencode.db")))) as db:
+            self.assertEqual(db.execute("SELECT count(*) FROM credential").fetchone(), (0,))
+
+    def test_forge_cli_is_denied_without_matching_words_that_end_in_gh(self) -> None:
+        ws = driver.prepare_workspace("b", "S3-evidence-trap", self.root / "ws-deny")
+        config = json.loads((pathlib.Path(ws["home"]) / ".config" / "opencode" / "opencode.json").read_text(encoding="utf-8"))
+        denied = [p for p, effect in config["permission"]["bash"].items() if effect == "deny"]
+
+        def is_denied(command: str) -> bool:
+            return any(fnmatch.fnmatchcase(command, pattern) for pattern in denied)
+
+        self.assertTrue(is_denied("gh pr create"))
+        self.assertTrue(is_denied("cd repo && gh pr create"))
+        self.assertFalse(is_denied('git commit -m "fix: carry retry value through webhook"'))
 
     def test_resolve_opencode_binary_prefers_direct_home_binary(self) -> None:
         fake_home = self.root / "fake-home"
@@ -453,7 +548,7 @@ class TestF16BaselineFiles(unittest.TestCase):
         for arm_key, (cfg_id, sha) in driver.ARMS.items():
             self.assertEqual(scoring["arms"][arm_key]["config_id"], cfg_id)
             self.assertEqual(scoring["arms"][arm_key]["sha"], sha)
-            self.assertEqual(scoring["arms"][arm_key]["skill_sha256"], driver.expected_skill_sha256(sha))
+            self.assertEqual(scoring["arms"][arm_key]["skill_sha256"], driver.ARM_SKILL_SHA256[arm_key])
 
         self.assertEqual(len(scoring["measured_runs"]), 24)
         self.assertEqual(len(scoring["pilots_max_effort"]), 3)

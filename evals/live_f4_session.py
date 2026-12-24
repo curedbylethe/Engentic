@@ -70,10 +70,10 @@ def require_harness() -> str:
 
 
 @contextlib.contextmanager
-def session_auth(home: pathlib.Path, source: pathlib.Path | None = None):
+def session_auth(home: pathlib.Path, source: pathlib.Path | None = None, rel: str = ".codex/auth.json"):
     """Copy the maintainer's auth file into the session home, mode 0600 from creation, and always remove it."""
-    source = source or pathlib.Path.home() / ".codex" / "auth.json"
-    dest = home / ".codex" / "auth.json"
+    source = source or pathlib.Path.home() / rel
+    dest = home / rel
     fd = os.open(dest, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
     try:
         try:
