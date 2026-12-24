@@ -40,6 +40,11 @@ func PlanSafetyHookRemovalExport(home string, only []string, assets *AssetBundle
 	return planSafetyHookRemoval(filepath.Clean(home), harnesses, assetFS)
 }
 
+// HookRemovePlanToResult converts a plan to the public result shape.
+func HookRemovePlanToResult(plan *SafetyHookRemovalPlan, dryRun bool) *HookRemoveResult {
+	return hookRemovePlanToResult(plan, dryRun)
+}
+
 func hookRemovePlanToResult(plan *SafetyHookRemovalPlan, dryRun bool) *HookRemoveResult {
 	res := &HookRemoveResult{DryRun: dryRun, Skipped: plan.Skipped}
 	if res.Skipped == nil {
