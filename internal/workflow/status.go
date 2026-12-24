@@ -1,0 +1,321 @@
+package workflow
+
+import (
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"regexp"
+	"strconv"
+	"strings"
+	"time"
+)
+
+type StatusReport struct {
+	SchemaVersion int            `json:"schema_version"`
+	Checkout      StatusCheckout `json:"checkout"`
+	Task          *StatusTask    `json:"task"`
+	Review        *StatusReview  `json:"review"`
+	Candidates    []string       `json:"candidates"`
+	Unreadable    []string       `json:"unreadable"`
+}
+
+type StatusCheckout struct {
+	Branch *string `json:"branch"`
+	Head   string  `json:"head"`
+	Dirty  bool    `json:"dirty"`
+}
+
+type StatusTask struct {
+	Lane          string   `json:"lane"`
+	Issue         *string  `json:"issue"`
+	Path          string   `json:"path"`
+	Branch        *string  `json:"branch"`
+	BranchMatches *bool    `json:"branch_matches"`
+	PR            *string  `json:"pr"`
+	PlanErrors    []string `json:"plan_errors"`
+}
+
+type StatusReview struct {
+	Reports             int     `json:"reports"`
+	Latest              *string `json:"latest"`
+	Head                *string `json:"head"`
+	CommitsSince        *int    `json:"commits_since"`
+	RemediationRecorded *bool   `json:"remediation_recorded"`
+}
+
+var statusCommit = regexp.MustCompile(`^[0-9a-f]{40}([0-9a-f]{24})?$`)
+var reportSuffix = regexp.MustCompile(`^[0-9a-f]{4,64}\.md$`)
+
+// InspectStatus uses one worktree snapshot for task identity and review ancestry.
+func InspectStatus(repoRoot, issue, slug, branch string) (StatusReport, error) {
+	out := StatusReport{SchemaVersion: 1, Candidates: []string{}, Unreadable: []string{}}
+	top, ok, err := GitIdentityCommand(repoRoot, "rev-parse", "--show-toplevel")
+	if err != nil {
+		return out, err
+	}
+	if !ok {
+		return out, errors.New("could not locate Git worktree")
+	}
+	repoRoot = top
+	snapshot, err := statusSnapshot(repoRoot)
+	if err != nil {
+		return out, err
+	}
+	for line := range strings.SplitSeq(snapshot, "\x00") {
+		switch {
+		case strings.HasPrefix(line, "# branch.oid "):
+			out.Checkout.Head = strings.TrimPrefix(line, "# branch.oid ")
+		case strings.HasPrefix(line, "# branch.head "):
+			if name := strings.TrimPrefix(line, "# branch.head "); name != "(detached)" {
+				out.Checkout.Branch = &name
+			}
+		case line != "" && !strings.HasPrefix(line, "# "):
+			out.Checkout.Dirty = true
+		}
+		if out.Checkout.Dirty {
+			break
+		}
+	}
+	if !statusCommit.MatchString(out.Checkout.Head) {
+		return out, errors.New("worktree has no usable HEAD commit")
+	}
+
+	explicit := issue != "" || slug != "" || branch != ""
+	if !explicit && out.Checkout.Branch != nil {
+		branch = *out.Checkout.Branch
+	}
+	if issue == "" && slug == "" && branch == "" {
+		return out, nil
+	}
+	planRoot, err := DefaultPlanRoot()
+	if err != nil {
+		return out, err
+	}
+	warn := func(err error) {
+		out.Unreadable = append(out.Unreadable, err.Error())
+	}
+	for _, lane := range []string{"plan", "fastlane"} {
+		resolved, err := resolvePlanAt(planRoot, repoRoot, nil, issue, branch, lane, slug, false, false, warn, out.Checkout.Head)
+		if err != nil {
+			var lookup *branchLookupError
+			switch {
+			case errors.As(err, &lookup):
+				if len(lookup.candidates) == 0 {
+					continue
+				}
+				out.Candidates = lookup.candidates
+			case errors.Is(err, errWrongPlanIssue):
+				return out, errors.New("recorded task belongs to another repository")
+			}
+			return out, err
+		}
+		if resolved["matches_remote"] == false {
+			return out, errors.New("requested task belongs to another repository")
+		}
+		path := resolved["path"].(string)
+		info, err := os.Stat(path)
+		if errors.Is(err, os.ErrNotExist) {
+			continue
+		}
+		if err != nil {
+			return out, err
+		}
+		if lane == "plan" && !info.IsDir() || lane == "fastlane" && !info.Mode().IsRegular() {
+			return out, fmt.Errorf("invalid %s path %s", lane, path)
+		}
+		headers, err := readPlanMetadata(metadataPath(path, lane), lane == "fastlane")
+		if err != nil {
+			return out, err
+		}
+		identity, _ := resolved["identity"].(map[string]any)
+		if identity == nil {
+			// The legacy Linear selector pre-dates Git-scoped resolution.
+			id, err := readGitIdentityAt(repoRoot, out.Checkout.Head)
+			if err != nil {
+				return out, err
+			}
+			identity = id.result(nil)
+			origin := remoteForCheckout(repoRoot, nil)
+			recorded := parseOptionalRemote(headers["repo"])
+			if origin != nil && recorded != nil && recorded.canonical() != parseOptionalRemote(*origin).canonical() {
+				return out, errors.New("recorded task belongs to another repository")
+			}
+		}
+		if recorded := headers["repo-id"]; recorded != "" && recorded != identity["repo_id"] {
+			return out, errors.New(wrongPlanID)
+		}
+		task := &StatusTask{Lane: lane, Path: path, PR: statusString(headers["pr"])}
+		if recorded := issueInHeaders(headers); !strings.EqualFold(recorded, "none") {
+			task.Issue = statusString(recorded)
+		}
+		recordedBranch := headers["branch"]
+		if lane == "plan" {
+			raw, err := readPlanBranch(joinPlanPath(path, "BRANCH"))
+			if err != nil {
+				warn(err)
+			}
+			recordedBranch = pythonTrim(string(raw))
+			task.PlanErrors = CheckPlan(path, repoRoot)
+			if task.PlanErrors == nil {
+				task.PlanErrors = []string{}
+			}
+		}
+		task.Branch = statusString(recordedBranch)
+		if task.Branch != nil {
+			matches := out.Checkout.Branch != nil && *task.Branch == *out.Checkout.Branch
+			task.BranchMatches = &matches
+		}
+		out.Task = task
+		out.Review, err = statusReview(repoRoot, out.Checkout.Head, task, headers, warn)
+		return out, err
+	}
+	if explicit {
+		return out, errors.New("no recorded task matches the selector")
+	}
+	return out, nil
+}
+
+func statusSnapshot(repoRoot string) (string, error) {
+	// Git status can execute configured clean filters while checking a file.
+	keys, _, err := GitIdentityCommand(repoRoot, "config", "--null", "--name-only", "--get-regexp",
+		`^filter\..*\.(clean|process|required)$`)
+	if err != nil {
+		return "", err
+	}
+	args := []string{"-c", "core.fsmonitor=false"}
+	env := []string{"ENGENTIC_STATUS_FILTER_EMPTY=", "ENGENTIC_STATUS_FILTER_FALSE=false"}
+	for key := range strings.SplitSeq(keys, "\x00") {
+		if key == "" {
+			continue
+		}
+		value, envKey := "", "ENGENTIC_STATUS_FILTER_EMPTY"
+		if strings.HasSuffix(key, ".required") {
+			value, envKey = "false", "ENGENTIC_STATUS_FILTER_FALSE"
+		}
+		if strings.Contains(key, "=") {
+			args = append(args, "--config-env="+key+"="+envKey)
+		} else {
+			args = append(args, "-c", key+"="+value)
+		}
+	}
+	snapshot, ok, err := gitIdentityCommand(repoRoot, env, append(args, "status", "--porcelain=v2", "-z", "--branch",
+		"--no-ahead-behind", "--untracked-files=normal", "--ignore-submodules=dirty")...)
+	if err == nil && !ok {
+		err = errors.New("could not inspect Git worktree")
+	}
+	return snapshot, err
+}
+
+func statusString(value string) *string {
+	if value == "" {
+		return nil
+	}
+	return &value
+}
+
+func statusReview(repoRoot, head string, task *StatusTask, metadata map[string]string, warn func(error)) (*StatusReview, error) {
+	dir, prefix := task.Path, "REVIEW-"
+	if task.Lane == "fastlane" {
+		dir, prefix = filepath.Dir(task.Path), strings.TrimSuffix(filepath.Base(task.Path), ".md")+".REVIEW-"
+	}
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return nil, err
+	}
+	review := &StatusReview{}
+	var latestDate time.Time
+	for _, entry := range entries {
+		suffix, found := strings.CutPrefix(entry.Name(), prefix)
+		if !found || !reportSuffix.MatchString(suffix) || entry.IsDir() {
+			continue
+		}
+		review.Reports++
+		path := filepath.Join(dir, entry.Name())
+		if !identityFile(path) {
+			warn(fmt.Errorf("skipped unreadable review %s", path))
+			continue
+		}
+		data, err := readWorkflowText(path)
+		if err != nil {
+			warn(err)
+			continue
+		}
+		fields, body := statusReviewFields(data)
+		reviewed := fields["head"]
+		if !statusCommit.MatchString(reviewed) || !strings.HasPrefix(reviewed, strings.TrimSuffix(suffix, ".md")) {
+			continue
+		}
+		if task.Lane == "fastlane" && !statusNoteReviewMatches(fields, metadata) {
+			continue
+		}
+
+		distance := 0
+		if reviewed != head {
+			_, ancestor, err := GitIdentityCommand(repoRoot, "merge-base", "--is-ancestor", reviewed, head)
+			if err != nil {
+				return nil, err
+			}
+			if !ancestor {
+				continue
+			}
+			count, ok, err := GitIdentityCommand(repoRoot, "rev-list", "--count", reviewed+".."+head)
+			distance, _ = strconv.Atoi(count)
+			if err != nil || !ok || distance < 1 {
+				return nil, fmt.Errorf("could not count commits since review %s", entry.Name())
+			}
+		}
+		date, _ := time.Parse(time.DateOnly, fields["date"])
+		if review.CommitsSince != nil && (distance > *review.CommitsSince ||
+			distance == *review.CommitsSince && !date.After(latestDate)) {
+			continue
+		}
+		latestDate = date
+		addressed := false
+		for line := range strings.SplitSeq(body, "\n") {
+			if strings.TrimSpace(line) == "## Addressed" {
+				addressed = true
+				break
+			}
+		}
+		name := entry.Name()
+		review.Latest, review.Head, review.CommitsSince, review.RemediationRecorded = &name, &reviewed, &distance, &addressed
+	}
+	return review, nil
+}
+
+func statusReviewFields(data string) (map[string]string, string) {
+	data = strings.ReplaceAll(data, "\r\n", "\n")
+	data, ok := strings.CutPrefix(data, "---\n")
+	if !ok {
+		return nil, ""
+	}
+	fields := make(map[string]string)
+	for line := range strings.SplitSeq(data, "\n") {
+		data = strings.TrimPrefix(data, line+"\n")
+		if line == "---" {
+			return fields, data
+		}
+		if key, value, ok := strings.Cut(line, ":"); ok {
+			fields[key] = strings.Trim(strings.TrimSpace(value), "\"'")
+		}
+	}
+	return nil, ""
+}
+
+func statusNoteReviewMatches(fields, note map[string]string) bool {
+	if fields["branch"] != note["branch"] {
+		return false
+	}
+	if strings.EqualFold(fields["repo"], note["repo"]) {
+		return true
+	}
+	forge := parseOptionalRemote(note["repo"])
+	if forge == nil {
+		return false
+	}
+	if recorded := parseOptionalRemote(fields["repo"]); recorded != nil {
+		return recorded.canonical() == forge.canonical()
+	}
+	return strings.EqualFold(fields["repo"], strings.Join(forge.parts, "/"))
+}

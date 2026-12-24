@@ -1,0 +1,229 @@
+package main
+
+import (
+	"bytes"
+	"encoding/json"
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/curedbylethe/Engentic/internal/workflow"
+)
+
+const statusOrigin = "git@github.com:example/repo.git"
+
+func statusTestRepo(t *testing.T) (repo, head, root, plans string) {
+	t.Helper()
+	repo, head = reviewTestRepo(t)
+	reviewTestGit(t, repo, "branch", "-M", "main")
+	reviewTestGit(t, repo, "remote", "add", "origin", statusOrigin)
+	root = reviewTestGit(t, repo, "rev-list", "--max-parents=0", head)
+	plans = t.TempDir()
+	t.Setenv("ENGENTIC_PLAN_DIR", plans)
+	return
+}
+
+func statusCLI(t *testing.T, code int, repo string, args ...string) (string, string) {
+	t.Helper()
+	var out, errOut bytes.Buffer
+	got := run(append([]string{"status", "--repo-root", repo}, args...), &out, &errOut)
+	if got != code {
+		t.Fatalf("status %v exited %d, want %d\n%s\n%s", args, got, code, out.String(), errOut.String())
+	}
+	return out.String(), errOut.String()
+}
+
+func statusJSON(t *testing.T, code int, repo string, args ...string) workflow.StatusReport {
+	t.Helper()
+	out, _ := statusCLI(t, code, repo, args...)
+	var report workflow.StatusReport
+	if err := json.Unmarshal([]byte(out), &report); err != nil {
+		t.Fatalf("%v: %s", err, out)
+	}
+	return report
+}
+
+func statusPlan(t *testing.T, plans, root, name, branch, issue string) string {
+	t.Helper()
+	dir := filepath.Join(plans, "repo-"+root[:12], name)
+	workflowFile(t, filepath.Join(dir, "README.md"), fmt.Sprintf("Repo-ID: %s\nRepo: %s\nIssue: %s\nPR: #42\n\nGaps: none\nOpen questions: none\n\n- Stage 01\n", root, statusOrigin, issue))
+	workflowFile(t, filepath.Join(dir, "STAGE-01-inspect.md"), `# Stage 01 — Inspect
+
+requires: none; required by: none.
+
+## Scope
+Inspect status.
+## Acceptance criteria covered
+The reported branch describes the checkout.
+## Dependencies
+None.
+## Gaps resolved here
+None.
+## Context
+Use the checkout.
+## Verification
+Inspect status.
+## What the agent must not do
+Write files.
+## Definition of done
+The report names the checkout.
+## Open questions carried
+None.
+`)
+	if branch != "" {
+		workflowFile(t, filepath.Join(dir, "BRANCH"), branch+"\n")
+	}
+	return dir
+}
+
+func TestStatusResolvesWorktreesAndLanes(t *testing.T) {
+	repo, head, root, plans := statusTestRepo(t)
+	plan := statusPlan(t, plans, root, "issue-1", "main", "example/repo#1")
+	worker := filepath.Join(t.TempDir(), "worker")
+	reviewTestGit(t, repo, "worktree", "add", "-qb", "worker", worker)
+	if got := statusJSON(t, 0, worker); got.Task != nil || got.Review != nil || got.Checkout.Head != head {
+		t.Fatal(got)
+	}
+	if got := statusJSON(t, 0, worker, "--issue", "#1"); got.Task == nil || *got.Task.BranchMatches || *got.Task.PR != "#42" ||
+		filepath.Base(got.Task.Path) != "issue-1" || got.Task.PlanErrors == nil || len(got.Task.PlanErrors) != 0 {
+		t.Fatalf("worker could not inspect the main task: %+v", got.Task)
+	}
+	note := filepath.Join(filepath.Dir(plan), "FASTLANE", "issue-2.md")
+	workflowFile(t, note, fmt.Sprintf("Repo-ID: %s\nRepo: %s\nIssue: example/repo#2\nBranch: worker\n", root, statusOrigin))
+	workflowFile(t, filepath.Join(filepath.Dir(note), "issue-9.md", "unexpected"), "")
+	workflowFile(t, filepath.Join(filepath.Dir(note), "issue-2.REVIEW-"+head[:7]+".md"), fmt.Sprintf("---\nrepo: example/repo\nbranch: worker\nhead: %s\n---\n", head))
+	workflowFile(t, filepath.Join(filepath.Dir(note), "issue-3.REVIEW-"+head[:7]+".md"), fmt.Sprintf("---\nrepo: example/repo\nbranch: worker\nhead: %s\n---\n", head))
+	if got := statusJSON(t, 0, worker); got.Task == nil || got.Task.Lane != "fastlane" || !*got.Task.BranchMatches ||
+		got.Task.PlanErrors != nil || got.Review.Reports != 1 || got.Review.Head == nil || *got.Review.Head != head ||
+		len(got.Unreadable) != 1 || !strings.Contains(got.Unreadable[0], "issue-9.md") {
+		t.Fatal(got)
+	}
+	if got := statusJSON(t, 0, repo); got.Task == nil || got.Task.Lane != "plan" || got.Review.Reports != 0 ||
+		got.Review.Latest != nil || got.Review.RemediationRecorded != nil {
+		t.Fatal(got)
+	}
+	nested := filepath.Join(repo, "nested")
+	if err := os.Mkdir(nested, 0755); err != nil {
+		t.Fatal(err)
+	}
+	stage := filepath.Join(plan, "STAGE-01-inspect.md")
+	stageText, err := os.ReadFile(stage)
+	if err != nil {
+		t.Fatal(err)
+	}
+	workflowFile(t, stage, strings.Replace(string(stageText), "Use the checkout.", "See `./nested/file.txt`.", 1))
+	if got := statusJSON(t, 0, nested); got.Task == nil || len(got.Task.PlanErrors) != 0 {
+		t.Fatal(got)
+	}
+	reviewTestGit(t, worker, "checkout", "--detach", head)
+	if got := statusJSON(t, 0, worker); got.Checkout.Branch != nil || got.Task != nil {
+		t.Fatal(got)
+	}
+	if got := statusJSON(t, 0, worker, "--branch", "worker"); got.Task == nil || *got.Task.BranchMatches || got.Review.Head == nil {
+		t.Fatal(got)
+	}
+	statusPlan(t, plans, root, "without-issue", "", "none")
+	if got := statusJSON(t, 0, worker, "--slug", "without-issue"); got.Task == nil || got.Task.Issue != nil || got.Task.Branch != nil || got.Task.BranchMatches != nil {
+		t.Fatal(got)
+	}
+}
+
+func TestStatusSelectsOnlyApplicableReviews(t *testing.T) {
+	repo, initial, root, plans := statusTestRepo(t)
+	plan := statusPlan(t, plans, root, "issue-1", "main", "example/repo#1")
+	writeReview := func(sha, text string) {
+		workflowFile(t, filepath.Join(plan, "REVIEW-"+sha[:7]+".md"), text)
+	}
+	writeReview(root, "Legacy report with no commit metadata.\n")
+	writeReview(initial, fmt.Sprintf("---\r\nhead: %s\r\n---\r\n\r\n## Addressed\r\n", initial))
+	if got := statusJSON(t, 0, repo); got.Review.Reports != 2 || got.Review.CommitsSince == nil ||
+		*got.Review.CommitsSince != 0 || !*got.Review.RemediationRecorded {
+		t.Fatalf("HEAD review: %+v", got.Review)
+	}
+	reviewTestGit(t, repo, "checkout", "-qb", "rewritten", initial)
+	reviewTestGit(t, repo, "commit", "--allow-empty", "-qm", "rewrite")
+	rewritten := reviewTestGit(t, repo, "rev-parse", "HEAD")
+	writeReview(rewritten, fmt.Sprintf("---\nhead: %s\ndate: 2030-01-01\n---\n", rewritten))
+	reviewTestGit(t, repo, "checkout", "main")
+	reviewTestGit(t, repo, "commit", "--allow-empty", "-qm", "advance")
+	head := reviewTestGit(t, repo, "rev-parse", "HEAD")
+	workflowFile(t, filepath.Join(repo, "untracked"), "")
+	if got := statusJSON(t, 0, repo); !got.Checkout.Dirty || got.Checkout.Head != head ||
+		got.Review.Reports != 3 || got.Review.Head == nil || *got.Review.Head != initial || *got.Review.CommitsSince != 1 {
+		t.Fatalf("ancestor review: %+v %+v", got.Checkout, got.Review)
+	}
+	writeReview(initial, fmt.Sprintf("---\nhead: %s\n---\n", head)) // Filename and metadata conflict.
+	if got := statusJSON(t, 0, repo); got.Review.Reports != 3 || got.Review.Latest != nil || got.Review.Head != nil ||
+		got.Review.CommitsSince != nil || got.Review.RemediationRecorded != nil {
+		t.Fatalf("no applicable review: %+v", got.Review)
+	}
+	writeReview(head, fmt.Sprintf("---\nhead: %s\n---\n\nNo remediation.\n", head))
+	if got := statusJSON(t, 0, repo); got.Review.Head == nil || *got.Review.Head != head || *got.Review.RemediationRecorded {
+		t.Fatalf("review without remediation: %+v", got.Review)
+	}
+}
+
+func TestStatusFailuresAndLegacyLayout(t *testing.T) {
+	repo, _, root, plans := statusTestRepo(t)
+	plan := statusPlan(t, plans, root, "issue-1", "main", "example/repo#1")
+	legacy := filepath.Join(plans, "PR-repo-2")
+	workflowFile(t, filepath.Join(legacy, "README.md"), "Repo: "+statusOrigin+"\nIssue: example/repo#2\n")
+	workflowFile(t, filepath.Join(legacy, "BRANCH"), "legacy\n")
+	if got := statusJSON(t, 0, repo, "--issue", "2"); got.Task == nil || filepath.Base(got.Task.Path) != "PR-repo-2" ||
+		len(got.Task.PlanErrors) == 0 {
+		t.Fatal(got)
+	}
+	broken := filepath.Join(filepath.Dir(plan), "issue-3", "BRANCH")
+	workflowFile(t, broken, "\xff")
+	out, warnings := statusCLI(t, 0, repo)
+	if !strings.HasPrefix(out, `{"schema_version":1,"checkout":`) || !strings.Contains(warnings, "WARNING: skipped unreadable BRANCH") ||
+		!strings.Contains(warnings, broken) {
+		t.Fatalf("out=%s stderr=%s", out, warnings)
+	}
+	other := statusPlan(t, plans, root, "issue-4", "main", "example/repo#4")
+	if got := statusJSON(t, 1, repo, "--json"); len(got.Candidates) != 2 || got.Task != nil {
+		t.Fatal(got)
+	}
+	if err := os.Remove(filepath.Join(other, "BRANCH")); err != nil {
+		t.Fatal(err)
+	}
+	reviewTestGit(t, repo, "remote", "set-url", "origin", "git@github.com:example/renamed.git")
+	if out, err := statusCLI(t, 1, repo); out != "" || !strings.Contains(err, "another repository") {
+		t.Fatalf("out=%s stderr=%s", out, err)
+	}
+	statusCLI(t, 1, repo, "--issue", "#99")
+}
+
+func TestStatusUsageAndSafeText(t *testing.T) {
+	repo, _, root, plans := statusTestRepo(t)
+	for _, args := range [][]string{{"--text", "--json"}, {"--issue", "#1", "--slug", "task"}, {"--issue"},
+		{"--branch="}, {"--repo-root="}, {"extra"}, {"--unknown"}} {
+		statusCLI(t, 2, repo, args...)
+	}
+	statusCLI(t, 1, t.TempDir())
+	plan := statusPlan(t, plans, root, "issue-1", "main", "example/repo#1")
+	workflowFile(t, filepath.Join(plan, "README.md"), "Repo-ID: "+root+"\nRepo: "+statusOrigin+
+		"\nIssue: example/repo#1\nPR: \x1b[31m#42\x1b[0m\u202e\n")
+	out, _ := statusCLI(t, 0, repo, "--text")
+	if strings.ContainsAny(out, "\x1b\u202e") || !strings.Contains(out, "invalid") || !strings.Contains(out, "#42") {
+		t.Fatal(out)
+	}
+}
+
+func TestStatusDoesNotRunCleanFilters(t *testing.T) {
+	repo, _, _, _ := statusTestRepo(t)
+	workflowFile(t, filepath.Join(repo, ".gitattributes"), "file.txt filter=probe=driver\n")
+	reviewTestGit(t, repo, "add", ".gitattributes")
+	reviewTestGit(t, repo, "commit", "-qm", "set attributes")
+	reviewTestGit(t, repo, "config", "filter.probe=driver.clean", "touch ./filter-ran && cat")
+	reviewTestGit(t, repo, "config", "filter.probe=driver.required", "true")
+	workflowFile(t, filepath.Join(repo, "file.txt"), "changed contents\n")
+	if got := statusJSON(t, 0, repo); !got.Checkout.Dirty {
+		t.Fatal(got)
+	}
+	if _, err := os.Stat(filepath.Join(repo, "filter-ran")); !os.IsNotExist(err) {
+		t.Fatalf("status ran the filter: %v", err)
+	}
+}

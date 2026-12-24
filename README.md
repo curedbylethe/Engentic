@@ -31,6 +31,8 @@ See [plan lookup and recovery](docs/CLI.md#plan-lookup-and-maintenance) to find 
 
 For individual stages and standalone tasks, use `engentic-issue`, `engentic-research`, `engentic-debug`, `engentic-plan`, `engentic-implement`, `engentic-review`, `engentic-remediate`, `engentic-init`, `engentic-release`, [`engentic-document`](docs/GETTING-STARTED.md#write-project-documentation), `engentic-audit`, `engentic-curate`, or `engentic-eval`. See the [skills reference](docs/SKILLS.md).
 
+Run `engentic status` in a Git worktree to see its recorded task and applicable review. [Checkout status reference](docs/CLI.md#checkout-status)
+
 The `engentic-review` skill supports both planned/fast-lane targets (with per-head reports recording claim origins, check revisions, and investigated leads) and standalone plan-free reviews.
 
 ## Documentation

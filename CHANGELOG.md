@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Added
+
+- `engentic status` reports a worktree’s task, revision, and latest applicable local review.
+
 ### Fixed
 
 - Plan lookup by branch warns about inaccessible directories and unreadable `BRANCH` files. After a forge rename, plan and fast-lane lookup explain how to retry with `--remote` when the recorded metadata supports the override.

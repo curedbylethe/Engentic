@@ -127,6 +127,7 @@ prints that version string unchanged.
 | `engentic audit env [repos...] [--json]` | Audits git worktrees, CodeGraph indexes, locks, and optional `wok` status |
 | `engentic repo-map [REPO] [-o PATH] [--theme auto\|aporia\|neutral] [--force]` | Exports a self-contained HTML repository map from `.codegraph/codegraph.db` |
 | `engentic validate <sub> [...]` | Runs `lint-upstream`, `check-plan`, `check-skills`, `validate-artifact`, `resolve-plan`, `migrate-plans`, or `verify-citations` |
+| `engentic status [...]` | Reports the checkout, its recorded task, and the latest applicable review |
 | `engentic decide <add\|list\|check> [...]` | Appends to, prints the current entries of, or checks the repository's append-only decision log |
 | `engentic init [--root PATH] [--apply FILE \| --prepare FILE --overlay-file FILE] [--verbose]` | Read-only project discovery, proposal preparation, and atomic `.agents/workflow.md` apply |
 | `engentic session <extract\|approve\|check-approval\|revoke> [...]` | Offline session sanitizer and SHA-256-bound approval manifests |
@@ -200,6 +201,54 @@ unresolved path exits 1. Without it, only the structural checks run.
 ```sh
 engentic validate check-plan <plan-dir> --repo-root .
 ```
+
+## Checkout status
+
+```sh
+engentic status [--issue REF | --slug NAME | --branch NAME] [--repo-root PATH] [--json | --text]
+```
+
+By default, status looks up the current branch in the plan root. A plan
+takes precedence over a fast-lane note. Use `--issue`, `--slug`, or
+`--branch` to select a task explicitly. A detached checkout can use any of
+these selectors. Use `--repo-root` to inspect another checkout.
+
+Status uses one Git snapshot for HEAD and compares reviews with that commit.
+It makes no network requests and takes no optional Git locks. To avoid
+running checkout commands, status disables filesystem monitors and Git
+filters. A file that needs its filter to compare cleanly can appear dirty.
+A submodule contributes its recorded commit change to the parent status.
+Inspect the submodule itself for its uncommitted changes.
+
+The review
+count includes reports with missing or unusable commit metadata. Of the
+reports whose reviewed commits match HEAD or its ancestors, status selects
+the one with the fewest commits since review. For equal counts, the latest
+recorded date wins, then the first filename in sort order. An `Addressed`
+section records remediation on the selected report.
+
+Text is the default when stdout is a terminal. When redirected, status
+prints JSON. Use `--text` or `--json` to set the format explicitly.
+
+| JSON field | Meaning |
+| :-- | :-- |
+| `schema_version` | `1` for this format |
+| `checkout` | `branch` (null when detached), full `head` SHA, and `dirty` |
+| `task` | `lane` (`plan` or `fastlane`), `issue`, `path`, recorded `branch`, `branch_matches`, recorded `pr`, and `plan_errors` |
+| `review` | `reports` count, `latest` report filename, reviewed `head` SHA, `commits_since`, and `remediation_recorded` |
+| `candidates` | Candidate paths when multiple tasks match a branch, empty otherwise |
+| `unreadable` | Diagnostics for files or directories skipped during inspection |
+
+Every report includes these keys. A null value means the field has no
+recorded value. For example, `task` and `review` are null when no task is
+recorded. With no applicable review, only `reports` has a value inside
+`review`. For a fast-lane note, `plan_errors` is null. For a plan, it lists
+structural diagnostics and is empty when there are none.
+
+Status exits 0 when inspection succeeds, including when the current branch
+has no recorded task. It exits 1 for an ambiguous lookup, a missing explicit
+target, or an inspection error. Ambiguous branch lookups include the paths in
+JSON mode. It exits 2 for invalid command usage. Diagnostics go to stderr.
 
 ## Optional toolchain
 

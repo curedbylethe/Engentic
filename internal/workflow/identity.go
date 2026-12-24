@@ -127,12 +127,19 @@ func (id gitIdentity) result(forge *forgeIdentity) map[string]any {
 
 // GitIdentityCommand runs a local Git identity query without a shell.
 func GitIdentityCommand(repoRoot string, args ...string) (string, bool, error) {
+	return gitIdentityCommand(repoRoot, nil, args...)
+}
+
+func gitIdentityCommand(repoRoot string, env []string, args ...string) (string, bool, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 	if repoRoot == "" {
 		repoRoot = "."
 	}
-	output, err := exec.CommandContext(ctx, "git", append([]string{"-C", repoRoot}, args...)...).Output()
+	cmd := exec.CommandContext(ctx, "git", append([]string{"--no-optional-locks", "-C", repoRoot}, args...)...)
+	cmd.Env = append(os.Environ(), env...)
+	cmd.Env = append(cmd.Env, "GIT_NO_LAZY_FETCH=1", "GIT_ALLOW_PROTOCOL=")
+	output, err := cmd.Output()
 	if ctx.Err() != nil {
 		return "", false, ctx.Err()
 	}
@@ -144,6 +151,10 @@ func GitIdentityCommand(repoRoot string, args ...string) (string, bool, error) {
 }
 
 func readGitIdentity(repoRoot string) (gitIdentity, error) {
+	return readGitIdentityAt(repoRoot, "HEAD")
+}
+
+func readGitIdentityAt(repoRoot, revision string) (gitIdentity, error) {
 	const hint = "Pin Repo-ID under ## Identity in .agents/workflow.md"
 	unavailable := fmt.Errorf("Git is missing or unavailable. %s.", hint)
 	top, ok, err := GitIdentityCommand(repoRoot, "rev-parse", "--show-toplevel")
@@ -191,7 +202,7 @@ func readGitIdentity(repoRoot string) (gitIdentity, error) {
 	if shallow == "true" {
 		return gitIdentity{}, fmt.Errorf("Shallow repository; run git fetch --unshallow. %s.", hint)
 	}
-	roots, ok, err := GitIdentityCommand(repoRoot, "rev-list", "--first-parent", "--max-parents=0", "HEAD")
+	roots, ok, err := GitIdentityCommand(repoRoot, "rev-list", "--first-parent", "--max-parents=0", revision)
 	if err != nil {
 		return gitIdentity{}, unavailable
 	}
@@ -589,8 +600,17 @@ func readPlanHeaders(path string) (map[string]string, error) {
 
 func readPlanMetadata(path string, scanBranch bool) (map[string]string, error) {
 	headers := make(map[string]string)
-	if !identityFile(path) {
-		return headers, nil
+	info, err := os.Stat(path)
+	if errors.Is(err, os.ErrNotExist) {
+		if _, linkErr := os.Lstat(path); errors.Is(linkErr, os.ErrNotExist) {
+			return headers, nil
+		}
+	}
+	if err != nil {
+		return nil, err
+	}
+	if !info.Mode().IsRegular() {
+		return nil, fmt.Errorf("%s: not a regular file", path)
 	}
 	data, err := os.ReadFile(path)
 	if err != nil {
@@ -632,8 +652,10 @@ const (
 	wrongPlanIssue = "Plan issue belongs to another repository; use --slug for a separate plan"
 )
 
+var errWrongPlanIssue = errors.New(wrongPlanIssue)
+
 func planIssueMismatch(headers map[string]string, recordedIssue, number, repoID string, forge, requiredRepo *forgeIdentity) error {
-	refusal := errors.New(wrongPlanIssue)
+	refusal := errWrongPlanIssue
 	if forge == nil || headers["repo-id"] != repoID {
 		return refusal
 	}
@@ -652,7 +674,7 @@ func planIssueMismatch(headers map[string]string, recordedIssue, number, repoID 
 		(requiredRepo != nil && requiredRepo.canonical() != previous.canonical()) {
 		return refusal
 	}
-	return errors.New(wrongPlanIssue + ". The recorded repository differs despite a matching Repo-ID. If the repository was renamed, retry with its previous forge URL as --remote. Use a bare issue number for lookup by issue")
+	return fmt.Errorf("%w. The recorded repository differs despite a matching Repo-ID. If the repository was renamed, retry with its previous forge URL as --remote. Use a bare issue number for lookup by issue", refusal)
 }
 
 // ResolvePlan selects a canonical or existing legacy plan across the supported lanes.
@@ -665,6 +687,11 @@ func ResolvePlan(planRoot, repoRoot string, remote *string, issue, branch, lane,
 // ResolvePlanWithWarnings reports skipped directories and BRANCH files during plan lookup by branch.
 func ResolvePlanWithWarnings(planRoot, repoRoot string, remote *string, issue, branch, lane, slug string,
 	newIdentity, noLegacy bool, warn func(error)) (map[string]any, error) {
+	return resolvePlanAt(planRoot, repoRoot, remote, issue, branch, lane, slug, newIdentity, noLegacy, warn, "HEAD")
+}
+
+func resolvePlanAt(planRoot, repoRoot string, remote *string, issue, branch, lane, slug string,
+	newIdentity, noLegacy bool, warn func(error), revision string) (map[string]any, error) {
 	root := joinPlanPath(planRoot)
 	if lane != "plan" && lane != "fastlane" && lane != "research" {
 		return nil, fmt.Errorf("Unsupported lane %s", pythonRepr(lane))
@@ -685,7 +712,7 @@ func ResolvePlanWithWarnings(planRoot, repoRoot string, remote *string, issue, b
 		return map[string]any{"kind": "linear", "lane": lane, "path": path, "canonical_path": path,
 			"source": "canonical", "issue": linear}, nil
 	}
-	id, err := readGitIdentity(repoRoot)
+	id, err := readGitIdentityAt(repoRoot, revision)
 	if err != nil {
 		return nil, err
 	}
@@ -710,7 +737,7 @@ func ResolvePlanWithWarnings(planRoot, repoRoot string, remote *string, issue, b
 			return nil, err
 		}
 		if lane == "fastlane" {
-			return resolveFastlaneBranch(root, namespace, pythonTrim(branch), id, origin, noLegacy)
+			return resolveFastlaneBranch(root, namespace, pythonTrim(branch), id, origin, noLegacy, warn)
 		}
 		return resolveIdentityBranch(root, namespace, branch, id, origin, warn)
 	}
@@ -929,11 +956,8 @@ func resolveIdentityBranch(root, namespace, branch string, id gitIdentity, forge
 			candidates = append(candidates, directory)
 		}
 	}
-	if len(candidates) == 0 {
-		return nil, fmt.Errorf("No plan directory matches branch %s", pythonRepr(branch))
-	}
-	if len(candidates) > 1 {
-		return nil, fmt.Errorf("Ambiguous plan directories match branch %s: %s", pythonRepr(branch), strings.Join(candidates, ", "))
+	if len(candidates) != 1 {
+		return nil, &branchLookupError{branch: branch, candidates: candidates}
 	}
 	found := candidates[0]
 	source := "legacy"
@@ -947,7 +971,7 @@ func resolveIdentityBranch(root, namespace, branch string, id gitIdentity, forge
 		"path": found, "source": source, "identity": id.result(forge)}, nil
 }
 
-func resolveFastlaneBranch(root, namespace, branch string, id gitIdentity, forge *forgeIdentity, noLegacy bool) (map[string]any, error) {
+func resolveFastlaneBranch(root, namespace, branch string, id gitIdentity, forge *forgeIdentity, noLegacy bool, warn func(error)) (map[string]any, error) {
 	type location struct{ dir, source string }
 	locations := []location{{joinPlanPath(namespace, "FASTLANE"), "canonical"}}
 	if !noLegacy {
@@ -959,7 +983,11 @@ func resolveFastlaneBranch(root, namespace, branch string, id gitIdentity, forge
 	var candidates []string
 	var source string
 	for _, location := range locations {
-		for _, entry := range identityEntries(location.dir, true) {
+		entries, err := os.ReadDir(location.dir)
+		if warn != nil && err != nil && !errors.Is(err, os.ErrNotExist) {
+			warn(fmt.Errorf("could not scan fast-lane directory: %w", err))
+		}
+		for _, entry := range entries {
 			stem, ok := strings.CutSuffix(entry.Name(), ".md")
 			if !ok {
 				continue
@@ -992,7 +1020,11 @@ func resolveFastlaneBranch(root, namespace, branch string, id gitIdentity, forge
 			path := joinPlanPath(location.dir, entry.Name())
 			headers, err := readPlanMetadata(path, true)
 			if err != nil {
-				return nil, err
+				if warn == nil {
+					return nil, err
+				}
+				warn(fmt.Errorf("skipped unreadable fast-lane note: %w", err))
+				continue
 			}
 			if headers["branch"] == "" || headers["branch"] != branch {
 				continue
@@ -1008,7 +1040,7 @@ func resolveFastlaneBranch(root, namespace, branch string, id gitIdentity, forge
 				if issue != nil {
 					return nil, planIssueMismatch(headers, issueInHeaders(headers), issue[1], id.id, forge, recorded)
 				}
-				return nil, errors.New(wrongPlanIssue)
+				return nil, errWrongPlanIssue
 			}
 			if repoID != id.id && (repoID != "" || location.source == "canonical") {
 				return nil, errors.New(wrongPlanID)
@@ -1020,14 +1052,28 @@ func resolveFastlaneBranch(root, namespace, branch string, id gitIdentity, forge
 			source = location.source
 		}
 	}
-	if len(candidates) == 0 {
-		return nil, fmt.Errorf("No fast-lane note matches branch %s", pythonRepr(branch))
-	}
-	if len(candidates) > 1 {
-		return nil, fmt.Errorf("Ambiguous fast-lane notes match branch %s: %s", pythonRepr(branch), strings.Join(candidates, ", "))
+	if len(candidates) != 1 {
+		return nil, &branchLookupError{branch: branch, candidates: candidates, fastlane: true}
 	}
 	return map[string]any{"kind": "branch", "lane": "fastlane", "branch": branch,
 		"path": candidates[0], "source": source, "identity": id.result(forge)}, nil
+}
+
+type branchLookupError struct {
+	branch     string
+	candidates []string
+	fastlane   bool
+}
+
+func (e *branchLookupError) Error() string {
+	singular, plural := "plan directory", "plan directories"
+	if e.fastlane {
+		singular, plural = "fast-lane note", "fast-lane notes"
+	}
+	if len(e.candidates) == 0 {
+		return fmt.Sprintf("No %s matches branch %s", singular, pythonRepr(e.branch))
+	}
+	return fmt.Sprintf("Ambiguous %s match branch %s: %s", plural, pythonRepr(e.branch), strings.Join(e.candidates, ", "))
 }
 
 func planParent(path string) string {
