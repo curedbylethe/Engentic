@@ -431,7 +431,7 @@ class TestEngineerContract(unittest.TestCase):
         engineer = " ".join(raw.split())
         resume = engineer.split("**Resume:**", 1)[1].split("- **Triage:**", 1)[0]
         for clause in (
-            "run `engentic status` first, with `--issue`/`--slug` when known",
+            "run `engentic status` first, with `--issue`/`--slug` when known; if unmatched, retry without it; accept only the same task.",
             "If the CLI lacks `status`, fall back to `resolve-plan` (both lanes, §3), `check-plan --repo-root .`, `BRANCH`, `REVIEW-*.md`, `git status`",
             "Check `engentic decide list`, `git log`, needed files (`DEPENDENCIES.md`, `HANDOFF.md`, `OPEN-QUESTIONS.md`, plan/note, review)",
             "Status is recorded evidence, not proof of passing checks or independent review.",
