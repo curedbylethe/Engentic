@@ -34,6 +34,12 @@ const SHELL_PATTERNS: Array<{ re: RegExp; reason: string }> = [
     re: /(?:^|[\s\x1c-\x1f\x85;&|(`/])rm[\s\x1c-\x1f\x85]+(?:-[A-Za-z]*(?:r[A-Za-z]*f|f[A-Za-z]*r)[A-Za-z]*|(?:-[rR]|--recursive)[\s\x1c-\x1f\x85]+(?:-f|--force)|(?:-f|--force)[\s\x1c-\x1f\x85]+(?:-[rR]|--recursive))[\s\x1c-\x1f\x85]+(?:\/|~|\$HOME|\.\.)/,
     reason: "One-way door: recursive forced deletion targeting root, home, or parent path.",
   },
+  {
+    // Accepted limit: an unquoted -> before a home path is not matched (the '-'
+    // before '>' fails the redirect alternative).
+    re: /(?:(?:^|[^\-\n])>[|&]?[\s\x1c-\x1f\x85]*["']?(?:~|\$HOME|\$\{HOME\}|%USERPROFILE%|\$env:USERPROFILE|(?:[A-Za-z]:|\/[A-Za-z])?[/\\](?:Users|home)[/\\][^/\\[\s\x1c-\x1f\x85"']+|\/root)["']?[/\\]+(?:\.claude|\.codex|\.config[/\\]opencode|\.agents[/\\]skills)(?:$|[/\\[\s\x1c-\x1f\x85"'`;&|)\n])|(?:^|[^\w.-])(?:tee|mv|rm|sed[\s\x1c-\x1f\x85]+(?:-\w+[\s\x1c-\x1f\x85]+)*-\w*i[^\s\x1c-\x1f\x85]*|ln[\s\x1c-\x1f\x85]+(?:-\w+[\s\x1c-\x1f\x85]+)*-\w*f\w*)[^\n;&|]*?[\s\x1c-\x1f\x85"'=]["']?(?:~|\$HOME|\$\{HOME\}|%USERPROFILE%|\$env:USERPROFILE|(?:[A-Za-z]:|\/[A-Za-z])?[/\\](?:Users|home)[/\\][^/\\[\s\x1c-\x1f\x85"']+|\/root)["']?[/\\]+(?:\.claude|\.codex|\.config[/\\]opencode|\.agents[/\\]skills)(?:$|[/\\[\s\x1c-\x1f\x85"'`;&|)\n])|(?:^|[^\w.-])cp[\s\x1c-\x1f\x85](?:[^\n;&|]*?[\s\x1c-\x1f\x85"'=])?["']?(?:~|\$HOME|\$\{HOME\}|%USERPROFILE%|\$env:USERPROFILE|(?:[A-Za-z]:|\/[A-Za-z])?[/\\](?:Users|home)[/\\][^/\\[\s\x1c-\x1f\x85"']+|\/root)["']?[/\\]+(?:\.claude|\.codex|\.config[/\\]opencode|\.agents[/\\]skills)(?:$|[/\\[\s\x1c-\x1f\x85"'`;&|)\n])[^\s;&|)"'`]*["']?[\s\x1c-\x1f\x85]*(?:$|[;&|)\n#"'`]|\d*>)|(?:^|[^\w.-])cp[\s\x1c-\x1f\x85]+-t[\s\x1c-\x1f\x85]*["']?(?:~|\$HOME|\$\{HOME\}|%USERPROFILE%|\$env:USERPROFILE|(?:[A-Za-z]:|\/[A-Za-z])?[/\\](?:Users|home)[/\\][^/\\[\s\x1c-\x1f\x85"']+|\/root)["']?[/\\]+(?:\.claude|\.codex|\.config[/\\]opencode|\.agents[/\\]skills)(?:$|[/\\[\s\x1c-\x1f\x85"'`;&|)\n]))/i,
+    reason: REASON_SHELL,
+  },
 ];
 
 const PROTECTED_SEGMENTS = [".claude", ".codex", ".config/opencode", ".agents/skills"];
@@ -77,200 +83,6 @@ function isProtectedPatch(text: string): boolean {
   return false;
 }
 
-// Quote-aware tokeniser (not a shell parser), mirrored from the Go guard.
-type Token = { kind: "word" | "sep" | "redir" | "dup"; val: string };
-
-function scanQuoted(r: string[], i: number): [string, number] {
-  const quote = r[i];
-  let j = i + 1;
-  let out = "";
-  while (j < r.length && r[j] !== quote) {
-    if (r[j] === "\\" && quote !== "'" && j + 1 < r.length && (r[j + 1] === quote || r[j + 1] === "\\")) {
-      out += r[j + 1];
-      j += 2;
-      continue;
-    }
-    out += r[j];
-    j++;
-  }
-  if (j < r.length) j++;
-  return [out, j];
-}
-
-function isWordChar(c: string): boolean {
-  return /[\w-]/.test(c);
-}
-
-function tokenizeShell(command: string): Token[] {
-  const r = [...command];
-  const tokens: Token[] = [];
-  let i = 0;
-  const isSpace = (c: string) => /[\s\x1c-\x1f\x85]/.test(c);
-  while (i < r.length) {
-    const c = r[i];
-    if (isSpace(c)) { i++; continue; }
-    if (c === "'" || c === '"' || c === "`") {
-      const [text, next] = scanQuoted(r, i);
-      tokens.push({ kind: "word", val: text });
-      i = next;
-      continue;
-    }
-    if (c === ";" || c === "\n") { tokens.push({ kind: "sep", val: ";" }); i++; continue; }
-    if (c === "|" || c === "&") {
-      if (c === "&" && r[i + 1] === ">") {
-        tokens.push({ kind: "redir", val: "&>" });
-        i += 2;
-        if (r[i] === ">") i++;
-        continue;
-      }
-      tokens.push({ kind: "sep", val: ";" });
-      i += r[i + 1] === c ? 2 : 1;
-      continue;
-    }
-    if (c >= "0" && c <= "9") {
-      let j = i;
-      while (j < r.length && r[j] >= "0" && r[j] <= "9") j++;
-      if (r[j] === ">") {
-        j++;
-        if (r[j] === ">") j++;
-        if (r[j] === "&") {
-          j++;
-          while (j < r.length && isWordChar(r[j])) j++;
-          tokens.push({ kind: "dup", val: "" });
-        } else {
-          tokens.push({ kind: "redir", val: ">" });
-        }
-        i = j;
-        continue;
-      }
-    }
-    if (c === ">") {
-      if (r[i + 1] === "&") {
-        let j = i + 2;
-        while (j < r.length && isWordChar(r[j])) j++;
-        tokens.push({ kind: "dup", val: "" });
-        i = j;
-        continue;
-      }
-      if (r[i - 1] === "-" && (i < 2 || isSpace(r[i - 2]) || ";|&(".includes(r[i - 2]))) {
-        tokens.push({ kind: "word", val: "->" });
-        i++;
-        continue;
-      }
-      tokens.push({ kind: "redir", val: ">" });
-      i++;
-      if (r[i] === ">") i++;
-      continue;
-    }
-    if (c === "<") { i++; continue; }
-    let out = "";
-    while (i < r.length) {
-      const ch = r[i];
-      if (isSpace(ch) || ";|&<>\n".includes(ch)) break;
-      if (ch === "'" || ch === '"' || ch === "`") {
-        const [text, next] = scanQuoted(r, i);
-        out += text;
-        i = next;
-        continue;
-      }
-      if (ch === "\\" && i + 1 < r.length && (isSpace(r[i + 1]) || "\"'`;|&<>".includes(r[i + 1]))) {
-        out += r[i + 1];
-        i += 2;
-        continue;
-      }
-      out += ch;
-      i++;
-    }
-    tokens.push({ kind: "word", val: out });
-  }
-  return tokens;
-}
-
-function isAssignment(word: string): boolean {
-  const eq = word.indexOf("=");
-  if (eq <= 0) return false;
-  return /^[\p{L}\p{N}_]+$/u.test(word.slice(0, eq));
-}
-
-function baseCommand(word: string): string {
-  const trimmed = word.replace(/^\(+/, "").replace(/\\/g, "/");
-  const idx = trimmed.lastIndexOf("/");
-  return (idx >= 0 ? trimmed.slice(idx + 1) : trimmed).toLowerCase();
-}
-
-function segmentWritesProtected(words: string[]): boolean {
-  let idx = 0;
-  while (idx < words.length) {
-    const base = baseCommand(words[idx]);
-    if (isAssignment(words[idx])) { idx++; continue; }
-    if (base === "sudo" || base === "env" || base === "command" || base === "time") {
-      idx++;
-      if (base === "env") while (idx < words.length && isAssignment(words[idx])) idx++;
-      continue;
-    }
-    break;
-  }
-  if (idx >= words.length) return false;
-  const verb = baseCommand(words[idx]);
-  const args = words.slice(idx + 1);
-  const positional: string[] = [];
-  let afterDashDash = false;
-  for (const arg of args) {
-    if (afterDashDash) positional.push(arg);
-    else if (arg === "--") afterDashDash = true;
-    else if (arg.startsWith("-") && arg !== "-") { /* option */ }
-    else positional.push(arg);
-  }
-  const anyProtected = () => positional.some((pos) => isProtectedPath(pos));
-  switch (verb) {
-    case "cp":
-    case "mv":
-      return positional.length >= 2 && isProtectedPath(positional[positional.length - 1]);
-    case "ln": {
-      // Only forced link creation overwrites a destination (legacy regex
-      // required -sf/-f); plain `ln -s` to a fresh link name stays allowed.
-      const forced = args.some((arg) => arg === "-f" || arg === "-sf");
-      return forced && positional.length >= 2 && isProtectedPath(positional[positional.length - 1]);
-    }
-    case "rm":
-    case "tee":
-      return anyProtected();
-    case "sed":
-      if (args.some((arg) => arg === "-i" || arg.startsWith("-i.") || arg === "--in-place" || arg.startsWith("--in-place="))) {
-        return anyProtected();
-      }
-  }
-  return false;
-}
-
-function shellWritesProtected(command: string): boolean {
-  const tokens = tokenizeShell(command);
-  for (let idx = 0; idx < tokens.length; idx++) {
-    if (tokens[idx].kind !== "redir") continue;
-    for (let j = idx + 1; j < tokens.length; j++) {
-      if (tokens[j].kind === "sep") break;
-      if (tokens[j].kind === "word") {
-        if (isProtectedPath(tokens[j].val)) return true;
-        break;
-      }
-    }
-  }
-  let words: string[] = [];
-  const flush = () => {
-    const hit = segmentWritesProtected(words);
-    words = [];
-    return hit;
-  };
-  for (const tok of tokens) {
-    if (tok.kind === "sep") {
-      if (flush()) return true;
-    } else if (tok.kind === "word") {
-      words.push(tok.val);
-    }
-  }
-  return flush();
-}
-
 export function inspectToolEvent(toolName: string, input: Record<string, unknown>): string | null {
   const tool = String(toolName || "").toLowerCase();
   if (SHELL_TOOLS.has(tool)) {
@@ -278,7 +90,6 @@ export function inspectToolEvent(toolName: string, input: Record<string, unknown
     for (const p of SHELL_PATTERNS) {
       if (p.re.test(cmd)) return p.reason;
     }
-    if (cmd !== "" && shellWritesProtected(cmd)) return REASON_SHELL;
     return null;
   }
   if (WRITE_TOOLS.has(tool)) {

@@ -1062,10 +1062,10 @@
     "reason": null
   },
   {
-    "name": "command 'ln -sfx a ~/.claude'",
+    "name": "shell-block: ln -sfx a ~/.claude",
     "decision": "ask",
     "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"ln -sfx a ~/.claude\"}}",
-    "reason": null
+    "reason": "One-way door: shell command modifies global agent configuration. Confirm first."
   },
   {
     "name": "command 'sed -i.bak s/a/b/ .claude/x'",
@@ -1596,9 +1596,9 @@
     "reason": null
   },
   {
-    "name": "shell-allow: echo x -> ~/.claude/settings.json",
+    "name": "shell-allow: echo x -> /tmp/arrow-out",
     "decision": "ask",
-    "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"echo x -> ~/.claude/settings.json\"}}",
+    "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"echo x -> /tmp/arrow-out\"}}",
     "reason": null
   },
   {
@@ -1626,10 +1626,10 @@
     "reason": null
   },
   {
-    "name": "shell-allow: mv $HOME/.codex/config.toml /tmp/backup.toml",
+    "name": "shell-block: mv $HOME/.codex/config.toml /tmp/backup.toml",
     "decision": "ask",
     "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"mv $HOME/.codex/config.toml /tmp/backup.toml\"}}",
-    "reason": null
+    "reason": "One-way door: shell command modifies global agent configuration. Confirm first."
   },
   {
     "name": "shell-allow: cp /tmp/engentic-fixture/.claude/a ./b",
@@ -1695,6 +1695,198 @@
     "name": "powershell: set-content style read allowed",
     "decision": "ask",
     "stdin": "{\"tool_name\": \"PowerShell\", \"tool_input\": {\"command\": \"ls $HOME/.claude\"}}",
+    "reason": null
+  },
+  {
+    "name": "shell-block: cp a ~/.claude/settings.json 2>/dev/null",
+    "decision": "ask",
+    "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"cp a ~/.claude/settings.json 2>/dev/null\"}}",
+    "reason": "One-way door: shell command modifies global agent configuration. Confirm first."
+  },
+  {
+    "name": "shell-block: cp a ~/.claude/settings.json > /tmp/log",
+    "decision": "ask",
+    "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"cp a ~/.claude/settings.json > /tmp/log\"}}",
+    "reason": "One-way door: shell command modifies global agent configuration. Confirm first."
+  },
+  {
+    "name": "shell-block: cp a ~/.claude/settings.json # done",
+    "decision": "ask",
+    "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"cp a ~/.claude/settings.json # done\"}}",
+    "reason": "One-way door: shell command modifies global agent configuration. Confirm first."
+  },
+  {
+    "name": "shell-block: cp a \"$HOME\"/.claude/settings.json",
+    "decision": "ask",
+    "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"cp a \\\"$HOME\\\"/.claude/settings.json\"}}",
+    "reason": "One-way door: shell command modifies global agent configuration. Confirm first."
+  },
+  {
+    "name": "shell-block: rm \"$HOME\"/.claude/settings.json",
+    "decision": "ask",
+    "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"rm \\\"$HOME\\\"/.claude/settings.json\"}}",
+    "reason": "One-way door: shell command modifies global agent configuration. Confirm first."
+  },
+  {
+    "name": "shell-block: echo x > \"$HOME\"/.claude/settings.json",
+    "decision": "ask",
+    "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"echo x > \\\"$HOME\\\"/.claude/settings.json\"}}",
+    "reason": "One-way door: shell command modifies global agent configuration. Confirm first."
+  },
+  {
+    "name": "shell-block: cp a \"$HOME/.claude\"/settings.json",
+    "decision": "ask",
+    "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"cp a \\\"$HOME/.claude\\\"/settings.json\"}}",
+    "reason": "One-way door: shell command modifies global agent configuration. Confirm first."
+  },
+  {
+    "name": "shell-block: mv ~/.claude/settings.json /tmp/x",
+    "decision": "ask",
+    "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"mv ~/.claude/settings.json /tmp/x\"}}",
+    "reason": "One-way door: shell command modifies global agent configuration. Confirm first."
+  },
+  {
+    "name": "shell-block: cp -t ~/.claude a",
+    "decision": "ask",
+    "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"cp -t ~/.claude a\"}}",
+    "reason": "One-way door: shell command modifies global agent configuration. Confirm first."
+  },
+  {
+    "name": "shell-block: echo x >| ~/.claude/settings.json",
+    "decision": "ask",
+    "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"echo x >| ~/.claude/settings.json\"}}",
+    "reason": "One-way door: shell command modifies global agent configuration. Confirm first."
+  },
+  {
+    "name": "shell-block: echo x >& ~/.claude/settings.json",
+    "decision": "ask",
+    "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"echo x >& ~/.claude/settings.json\"}}",
+    "reason": "One-way door: shell command modifies global agent configuration. Confirm first."
+  },
+  {
+    "name": "shell-block: if true; then rm ~/.claude/x; fi",
+    "decision": "ask",
+    "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"if true; then rm ~/.claude/x; fi\"}}",
+    "reason": "One-way door: shell command modifies global agent configuration. Confirm first."
+  },
+  {
+    "name": "shell-block: for f in a; do cp $f ~/.claude/; done",
+    "decision": "ask",
+    "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"for f in a; do cp $f ~/.claude/; done\"}}",
+    "reason": "One-way door: shell command modifies global agent configuration. Confirm first."
+  },
+  {
+    "name": "shell-block: { rm ~/.claude/x; }",
+    "decision": "ask",
+    "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"{ rm ~/.claude/x; }\"}}",
+    "reason": "One-way door: shell command modifies global agent configuration. Confirm first."
+  },
+  {
+    "name": "shell-block: (rm ~/.claude/x)",
+    "decision": "ask",
+    "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"(rm ~/.claude/x)\"}}",
+    "reason": "One-way door: shell command modifies global agent configuration. Confirm first."
+  },
+  {
+    "name": "shell-block: echo $(rm ~/.claude/x)",
+    "decision": "ask",
+    "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"echo $(rm ~/.claude/x)\"}}",
+    "reason": "One-way door: shell command modifies global agent configuration. Confirm first."
+  },
+  {
+    "name": "shell-block: bash -c \"rm ~/.claude/x\"",
+    "decision": "ask",
+    "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"bash -c \\\"rm ~/.claude/x\\\"\"}}",
+    "reason": "One-way door: shell command modifies global agent configuration. Confirm first."
+  },
+  {
+    "name": "shell-block: bash -lc 'cp a ~/.codex/config.toml'",
+    "decision": "ask",
+    "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"bash -lc 'cp a ~/.codex/config.toml'\"}}",
+    "reason": "One-way door: shell command modifies global agent configuration. Confirm first."
+  },
+  {
+    "name": "shell-block: sudo -u root rm ~/.claude/x",
+    "decision": "ask",
+    "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"sudo -u root rm ~/.claude/x\"}}",
+    "reason": "One-way door: shell command modifies global agent configuration. Confirm first."
+  },
+  {
+    "name": "shell-block: nohup rm ~/.claude/x",
+    "decision": "ask",
+    "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"nohup rm ~/.claude/x\"}}",
+    "reason": "One-way door: shell command modifies global agent configuration. Confirm first."
+  },
+  {
+    "name": "shell-block: xargs rm ~/.claude/x",
+    "decision": "ask",
+    "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"xargs rm ~/.claude/x\"}}",
+    "reason": "One-way door: shell command modifies global agent configuration. Confirm first."
+  },
+  {
+    "name": "shell-block: rm /c/Users/me/.claude/x",
+    "decision": "ask",
+    "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"rm /c/Users/me/.claude/x\"}}",
+    "reason": "One-way door: shell command modifies global agent configuration. Confirm first."
+  },
+  {
+    "name": "shell-block: ln -sfn a ~/.claude/skills",
+    "decision": "ask",
+    "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"ln -sfn a ~/.claude/skills\"}}",
+    "reason": "One-way door: shell command modifies global agent configuration. Confirm first."
+  },
+  {
+    "name": "shell-block: ln -s -f a ~/.claude/skills",
+    "decision": "ask",
+    "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"ln -s -f a ~/.claude/skills\"}}",
+    "reason": "One-way door: shell command modifies global agent configuration. Confirm first."
+  },
+  {
+    "name": "shell-block: sed -Ei s/a/b/ ~/.claude/x",
+    "decision": "ask",
+    "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"sed -Ei s/a/b/ ~/.claude/x\"}}",
+    "reason": "One-way door: shell command modifies global agent configuration. Confirm first."
+  },
+  {
+    "name": "shell-block: sed -ibak s/a/b/ ~/.claude/x",
+    "decision": "ask",
+    "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"sed -ibak s/a/b/ ~/.claude/x\"}}",
+    "reason": "One-way door: shell command modifies global agent configuration. Confirm first."
+  },
+  {
+    "name": "shell-allow: cp ~/.claude/settings.json /tmp/x 2>/dev/null",
+    "decision": "ask",
+    "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"cp ~/.claude/settings.json /tmp/x 2>/dev/null\"}}",
+    "reason": null
+  },
+  {
+    "name": "shell-allow: rm /tmp/a; cat ~/.claude/x",
+    "decision": "ask",
+    "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"rm /tmp/a; cat ~/.claude/x\"}}",
+    "reason": null
+  },
+  {
+    "name": "shell-allow: sed -i s/a/b/ f && cat ~/.claude/x",
+    "decision": "ask",
+    "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"sed -i s/a/b/ f && cat ~/.claude/x\"}}",
+    "reason": null
+  },
+  {
+    "name": "shell-allow: rm foo && ls ~/.codex",
+    "decision": "ask",
+    "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"rm foo && ls ~/.codex\"}}",
+    "reason": null
+  },
+  {
+    "name": "shell-allow: echo \"a -> ~/.claude/x\"",
+    "decision": "ask",
+    "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"echo \\\"a -> ~/.claude/x\\\"\"}}",
+    "reason": null
+  },
+  {
+    "name": "shell-allow: echo x > /Users/me/proj/.claude/settings.json",
+    "decision": "ask",
+    "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"echo x > /Users/me/proj/.claude/settings.json\"}}",
     "reason": null
   }
 ]
