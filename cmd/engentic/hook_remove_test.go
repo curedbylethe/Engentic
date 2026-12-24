@@ -51,6 +51,12 @@ func TestHookRemoveDryRunWritesNothing(t *testing.T) {
 	if !strings.Contains(out, "DRY-RUN") {
 		t.Errorf("output missing dry-run marker: %s", out)
 	}
+	if !strings.Contains(out, "would remove legacy safety hook: "+path) {
+		t.Errorf("dry-run must say would remove:\n%s", out)
+	}
+	if strings.Contains(out, "\nremoved legacy safety hook:") {
+		t.Errorf("dry-run must not claim removal:\n%s", out)
+	}
 }
 
 func TestHookRemoveApplyAndIdempotency(t *testing.T) {
@@ -67,6 +73,9 @@ func TestHookRemoveApplyAndIdempotency(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(home, ".agents", "backups")); err != nil {
 		t.Fatalf("apply created no backup: %v", err)
+	}
+	if !strings.Contains(out, "removed legacy safety hook: "+path) || strings.Contains(out, "would remove") {
+		t.Errorf("apply must say removed:\n%s", out)
 	}
 
 	code, out, _ = runHookRemoveCmd(t, "remove", "--home", home, "--only", "claude-code", "--apply")
@@ -113,8 +122,22 @@ func TestHookOneWayDoorFailsafeUnchanged(t *testing.T) {
 	if code := runHook([]string{"one-way-door", "--bogus"}, &outBuf, &errBuf); code != 0 {
 		t.Fatalf("one-way-door unknown arg exit = %d, want 0", code)
 	}
-	if code := runHook([]string{"one-way-door", "--help"}, &outBuf, &errBuf); code != 0 {
-		// --help is only special as first arg after hook; here subcommand is one-way-door.
-		t.Logf("one-way-door --help exit %d (informational)", code)
+	// Unknown argument selects deny; empty payload is unparseable, so the
+	// guard must print a deny decision (fail-safe), never stay silent.
+	if !strings.Contains(outBuf.String(), `"permissionDecision"`) || !strings.Contains(outBuf.String(), "deny") {
+		t.Fatalf("unknown arg must print deny decision, got %q", outBuf.String())
+	}
+}
+
+func TestHookRemoveHelp(t *testing.T) {
+	var outBuf, errBuf bytes.Buffer
+	if code := runHook([]string{"remove", "--help"}, &outBuf, &errBuf); code != 0 {
+		t.Fatalf("hook remove --help exit = %d, want 0; stderr=%s", code, errBuf.String())
+	}
+	if !strings.Contains(outBuf.String(), "hook remove") {
+		t.Fatalf("help must print usage to stdout, got %q", outBuf.String())
+	}
+	if errBuf.Len() != 0 {
+		t.Fatalf("help must not write stderr, got %q", errBuf.String())
 	}
 }

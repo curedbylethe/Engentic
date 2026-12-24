@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"errors"
 	"flag"
 	"fmt"
 	"io"
@@ -69,8 +70,8 @@ func runHook(args []string, stdout, stderr io.Writer) int {
 // exit 2.
 func runHookRemove(args []string, stdout, stderr io.Writer) int {
 	fs := flag.NewFlagSet("hook remove", flag.ContinueOnError)
-	fs.SetOutput(stderr)
-	fs.Usage = func() { fmt.Fprintln(stderr, hookUsage) }
+	fs.SetOutput(io.Discard)
+	fs.Usage = func() {}
 	homeDef, _ := os.UserHomeDir()
 	home := fs.String("home", homeDef, "")
 	var only stringSliceFlag
@@ -82,6 +83,11 @@ func runHookRemove(args []string, stdout, stderr io.Writer) int {
 	jsonOut := fs.Bool("json", false, "")
 	textOut := fs.Bool("text", false, "")
 	if err := fs.Parse(args); err != nil {
+		if errors.Is(err, flag.ErrHelp) {
+			fmt.Fprintln(stdout, hookUsage)
+			return 0
+		}
+		fmt.Fprintln(stderr, hookUsage)
 		return 2
 	}
 	if fs.NArg() > 0 || (*apply && *dryRun) || (*jsonOut && *textOut) {
@@ -104,18 +110,7 @@ func runHookRemove(args []string, stdout, stderr io.Writer) int {
 		var plan *install.SafetyHookRemovalPlan
 		plan, err = install.PlanSafetyHookRemovalExport(opts.Home, opts.Only, nil)
 		if err == nil {
-			result = &install.HookRemoveResult{DryRun: true, ChangedFiles: []string{}, DeletedFiles: []string{}}
-			for _, e := range plan.Entries {
-				if e.Action == "hook_delete_plugin" {
-					result.DeletedFiles = append(result.DeletedFiles, e.Target)
-				} else {
-					result.ChangedFiles = append(result.ChangedFiles, e.Target)
-				}
-			}
-			result.Skipped = plan.Skipped
-			if result.Skipped == nil {
-				result.Skipped = []install.SafetyHookSkip{}
-			}
+			result = install.HookRemovePlanToResult(plan, true)
 		}
 	}
 	if err != nil {
@@ -139,8 +134,14 @@ func runHookRemove(args []string, stdout, stderr io.Writer) int {
 		}
 		return 0
 	}
+	changedWord, deletedWord := "removed", "deleted"
 	if result.DryRun {
-		fmt.Fprintln(stdout, "DRY-RUN: no files changed; pass --apply to remove the legacy safety hooks above")
+		changedWord, deletedWord = "would remove", "would delete"
+		line := "DRY-RUN: no files changed"
+		if len(result.ChangedFiles)+len(result.DeletedFiles) > 0 {
+			line += "; pass --apply to remove the legacy safety hooks listed below"
+		}
+		fmt.Fprintln(stdout, line)
 	} else {
 		fmt.Fprintf(stdout, "Removed legacy safety hooks from %d file(s); deleted %d plugin file(s)\n", len(result.ChangedFiles), len(result.DeletedFiles))
 		if result.ManifestPath != nil {
@@ -148,10 +149,10 @@ func runHookRemove(args []string, stdout, stderr io.Writer) int {
 		}
 	}
 	for _, target := range result.ChangedFiles {
-		fmt.Fprintf(stdout, "%s legacy safety hook: %s\n", map[bool]string{true: "would remove", false: "removed"}[!result.DryRun], target)
+		fmt.Fprintf(stdout, "%s legacy safety hook: %s\n", changedWord, target)
 	}
 	for _, target := range result.DeletedFiles {
-		fmt.Fprintf(stdout, "%s plugin: %s\n", map[bool]string{true: "would delete", false: "deleted"}[!result.DryRun], target)
+		fmt.Fprintf(stdout, "%s plugin: %s\n", deletedWord, target)
 	}
 	for _, skip := range result.Skipped {
 		fmt.Fprintf(stdout, "SKIPPED %s (%s): %s\n", skip.Target, skip.Harness, skip.Reason)
