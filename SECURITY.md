@@ -35,6 +35,10 @@ Always rely on primary enforcement layers first:
 
 See [`docs/SECURITY-MODEL.md`](docs/SECURITY-MODEL.md) for harness-specific limitations and bypass scenarios.
 
+#### Execution Safety Contract
+
+Engentic provides workflow discipline: dry-run, backup, and rollback for installs; read-only defaults for `init` and `release`; offline redaction and SHA-256-bound approval manifests for session extract. Engentic does not provide OS sandboxing, tamper-proof command authorization, or bypass prevention. Put real safety in native harness permissions and sandboxes, remote branch protection and required CI, CI-only deploy credentials, and any dedicated guard or sandbox tool that you install yourself. See the [execution safety contract](docs/SECURITY-MODEL.md#execution-safety-contract) and [migrating from the legacy safety hook](docs/SECURITY-MODEL.md#migrating-from-the-legacy-safety-hook).
+
 ### 2. Installer and Filesystem Safety
 
 - **Dry-run by default:** `engentic install` (and the developer `./install.sh` wrapper) never modifies disk unless `--apply`, `uninstall`, or `rollback` is explicitly passed.
