@@ -119,7 +119,10 @@ restore the settings from that backup and reports any paths it could not restore
 Rollback refuses to restore hook settings through symlinked parent directories.
 If Codex asks whether to trust the hook, approve it in Codex.
 Use the printed backup ID with `engentic rollback <id>` to undo that setup,
-including the hook changes. Setup lists eligible skill replacements before
+including the hook changes. The hook is a speedbump, not a security boundary.
+Before you skip or remove it, configure native harness permissions, a sandbox,
+and branch protection. See [migrating from the legacy safety hook](SECURITY-MODEL.md#migrating-from-the-legacy-safety-hook).
+Setup lists eligible skill replacements before
 asking for confirmation.
 If some selected agents lack Tokless support, setup asks whether to install
 optional tools for the supported agents and Engentic skills and rules for all

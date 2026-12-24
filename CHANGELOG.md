@@ -9,6 +9,7 @@
 - `engentic status` reports a worktree’s task, revision, and latest applicable local review. It accepts qualified and period-terminated pull request numbers and reports unusable plan directory paths when it cannot find a task.
 - Saved planned and fast-lane reviews record the blocking finding count in front matter.
 - New plans use a fixed set of stage statuses. `engentic-implement` marks each stage complete when its verification passes on the integrated commit.
+- Publish the execution safety contract and a migration guide from the legacy safety hook, with native permission and sandbox recipes for each supported harness. Configure the replacement before you remove the hook.
 
 ### Changed
 
