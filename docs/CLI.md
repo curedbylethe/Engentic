@@ -127,6 +127,7 @@ prints that version string unchanged.
 | `engentic audit env [repos...] [--json]` | Audits git worktrees, CodeGraph indexes, locks, and optional `wok` status |
 | `engentic repo-map [REPO] [-o PATH] [--theme auto\|aporia\|neutral] [--force]` | Exports a self-contained HTML repository map from `.codegraph/codegraph.db` |
 | `engentic validate <sub> [...]` | Runs `lint-upstream`, `check-plan`, `check-skills`, `validate-artifact`, `resolve-plan`, `migrate-plans`, or `verify-citations` |
+| `engentic status [...]` | Reports the checkout, its recorded task, and the latest applicable review |
 | `engentic decide <add\|list\|check> [...]` | Appends to, prints the current entries of, or checks the repository's append-only decision log |
 | `engentic init [--root PATH] [--apply FILE \| --prepare FILE --overlay-file FILE] [--verbose]` | Read-only project discovery, proposal preparation, and atomic `.agents/workflow.md` apply |
 | `engentic session <extract\|approve\|check-approval\|revoke> [...]` | Offline session sanitizer and SHA-256-bound approval manifests |
@@ -220,6 +221,8 @@ retry with the previous forge URL. Use the same branch name or a bare issue
 number for the same lookup.
 
 Find a fast-lane note with `engentic validate resolve-plan --issue '#7' --lane fastlane` or `engentic validate resolve-plan --branch fix/example --lane fastlane`. Branch lookup uses the note's `Branch:` header and requires a unique match. Add `--no-legacy` to restrict fast-lane lookup to the current namespace.
+Fast-lane branch lookup warns on stderr and skips unreadable notes.
+When a plan lookup or migration reads a `README.md` that exists, it must be a regular file.
 
 `migrate-plans` previews moves as JSON. Pass `--apply` to move plans without replacing targets. Flat legacy plans and notes must identify the current repository in their `Repo:` header to be selected. Standalone review and gap files in the fast-lane directory stay in place. The command refuses selected items with mismatched or missing required headers, existing targets, or symlinks (junctions and other reparse points on Windows). Unsupported atomic rename operations fail closed. To reverse a completed move, move the plan back manually.
 
@@ -230,6 +233,64 @@ unresolved path exits 1. Without it, only the structural checks run.
 ```sh
 engentic validate check-plan <plan-dir> --repo-root .
 ```
+
+## Checkout status
+
+```sh
+engentic status [--issue REF | --slug NAME | --branch NAME] [--repo-root PATH] [--json | --text]
+```
+
+By default, status looks up the current branch in the plan root. A plan
+takes precedence over a fast-lane note. Use `--issue`, `--slug`, or
+`--branch` to select a task explicitly. A detached checkout can use any of
+these selectors. Use `--repo-root` to inspect another checkout.
+
+Status uses one Git snapshot for HEAD and compares reviews with that commit.
+It makes no network requests and takes no optional Git locks.
+Git may refresh the shared-index timestamp when reading a split index.
+To avoid running checkout commands, status disables filesystem monitors and Git
+filters. Fresh worktrees that rely on clean and smudge filters, such as Git
+LFS worktrees, often report dirty until Git refreshes the index with the
+configured filters.
+A submodule contributes its recorded commit change to the parent status.
+Inspect the submodule itself for its uncommitted changes.
+
+The review
+count includes reports with missing or unusable commit metadata. Of the
+reports whose reviewed commits match HEAD or its ancestors, status selects
+the one with the fewest commits since review. For equal counts, the latest
+recorded date wins, then the first filename in sort order. An `Addressed`
+section records remediation on the selected report.
+
+Text is the default when stdout is a terminal. When redirected, status
+prints JSON. Use `--text` or `--json` to set the format explicitly.
+
+| JSON field | Meaning |
+| :-- | :-- |
+| `schema_version` | `1` for this format |
+| `checkout` | `branch` (null when detached), full `head` SHA, and `dirty` |
+| `task` | `lane` (`plan` or `fastlane`), `issue`, `path`, recorded `branch`, `branch_matches`, recorded `pr`, and `plan_errors` |
+| `review` | `reports` count, `latest` report filename, reviewed `head` SHA, `commits_since`, and `remediation_recorded` |
+| `candidates` | Candidate paths when multiple tasks match a branch, empty otherwise |
+| `unreadable` | Diagnostics for files or directories skipped during inspection |
+
+Every report includes these keys. A null value means the field has no
+recorded value. For example, `task` and `review` are null when no task is
+recorded. With no applicable review, only `reports` has a value inside
+`review`. Free-text tasks have a null `issue`. Status reads the leading pull request
+reference from a `PR:` header. It accepts `#42`, `owner/repo#42`, or a
+pull request URL and drops a final period from numbered references. A legacy
+Linear task needs a matching `Repo-ID:` or `Repo:` header. For a fast-lane note,
+`plan_errors` is null. For a plan, it lists
+structural diagnostics and is empty when there are none.
+
+Status exits 0 when inspection succeeds, including when the current branch
+has no recorded task. It exits 1 for an ambiguous lookup, a missing explicit
+target, or an inspection error. If a directory scan fails and neither lane
+finds a task, status treats the lookup as an inspection error. A directory
+path that points to a file or a missing link target counts as a failed scan. Ambiguous
+branch lookups include the paths in
+JSON mode. It exits 2 for invalid command usage. Diagnostics go to stderr.
 
 ## Optional toolchain
 
