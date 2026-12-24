@@ -4,5 +4,5 @@
   "rules_target": "~/.gemini/AGENTS.md",
   "skills_target": "~/.gemini/config/skills",
   "safety_hook": "none in wave 1 (core-only)",
-  "notes": "Global App skills root is ~/.gemini/config/skills. No tool-call hook surface documented; no safety hook adapter and no Tokless mapping in wave 1."
+  "notes": "Global App skills root is ~/.gemini/config/skills. Antigravity documents tool-call hooks (PreToolUse/PostToolUse in hooks.json); Engentic does not install an Antigravity safety-hook adapter and has no Tokless mapping in wave 1."
 }
