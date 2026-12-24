@@ -247,16 +247,18 @@ prints JSON. Use `--text` or `--json` to set the format explicitly.
 Every report includes these keys. A null value means the field has no
 recorded value. For example, `task` and `review` are null when no task is
 recorded. With no applicable review, only `reports` has a value inside
-`review`. Free-text tasks have a null `issue`. Status reads only the leading
-pull request number or URL from a `PR:` header. A legacy Linear task needs
-a matching `Repo-ID:` or `Repo:` header. For a fast-lane note,
+`review`. Free-text tasks have a null `issue`. Status reads the leading pull request
+reference from a `PR:` header. It accepts `#42`, `owner/repo#42`, or a
+pull request URL and drops a final period from numbered references. A legacy
+Linear task needs a matching `Repo-ID:` or `Repo:` header. For a fast-lane note,
 `plan_errors` is null. For a plan, it lists
 structural diagnostics and is empty when there are none.
 
 Status exits 0 when inspection succeeds, including when the current branch
 has no recorded task. It exits 1 for an ambiguous lookup, a missing explicit
 target, or an inspection error. If a directory scan fails and neither lane
-finds a task, status treats the lookup as an inspection error. Ambiguous
+finds a task, status treats the lookup as an inspection error. A directory
+path that points to a file or a missing link target counts as a failed scan. Ambiguous
 branch lookups include the paths in
 JSON mode. It exits 2 for invalid command usage. Diagnostics go to stderr.
 

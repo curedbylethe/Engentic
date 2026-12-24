@@ -4,7 +4,7 @@
 
 ### Added
 
-- `engentic status` reports a worktree’s task, revision, and latest applicable local review.
+- `engentic status` reports a worktree’s task, revision, and latest applicable local review. It accepts qualified and period-terminated pull request numbers and reports unusable plan directory paths when it cannot find a task.
 
 ### Fixed
 

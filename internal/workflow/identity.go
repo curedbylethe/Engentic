@@ -615,6 +615,15 @@ func planNamespace(root string, id gitIdentity, newIdentity bool) (string, error
 	return joinPlanPath(root, prefix+id.root12()), nil
 }
 
+// A failed lookup can also mean the path exists as a dangling link or a file.
+func planPathAbsent(path string, err error) bool {
+	if !errors.Is(err, os.ErrNotExist) {
+		return false
+	}
+	_, linkErr := os.Lstat(path)
+	return errors.Is(linkErr, os.ErrNotExist)
+}
+
 func readPlanHeaders(path string) (map[string]string, error) {
 	return readPlanMetadata(path, false)
 }
@@ -622,10 +631,8 @@ func readPlanHeaders(path string) (map[string]string, error) {
 func readPlanMetadata(path string, scanBranch bool) (map[string]string, error) {
 	headers := make(map[string]string)
 	info, err := os.Stat(path)
-	if errors.Is(err, os.ErrNotExist) {
-		if _, linkErr := os.Lstat(path); errors.Is(linkErr, os.ErrNotExist) {
-			return headers, nil
-		}
+	if planPathAbsent(path, err) {
+		return headers, nil
 	}
 	if err != nil {
 		return nil, err
@@ -885,11 +892,8 @@ func resolveLegacyPath(root, lane, slug, number string, forge forgeIdentity) (st
 
 func readPlanBranch(path string) ([]byte, error) {
 	info, err := os.Stat(path)
-	if errors.Is(err, os.ErrNotExist) {
-		// An unassigned plan has no BRANCH file. A dangling link is damaged metadata.
-		if _, linkErr := os.Lstat(path); errors.Is(linkErr, os.ErrNotExist) {
-			return nil, nil
-		}
+	if planPathAbsent(path, err) {
+		return nil, nil
 	}
 	if err != nil {
 		return nil, err
@@ -924,7 +928,7 @@ func resolveIdentityBranch(root, namespace, branch string, id gitIdentity, forge
 	}
 	readEntries := func(directory string) []os.DirEntry {
 		entries, err := os.ReadDir(directory)
-		if err != nil && !errors.Is(err, os.ErrNotExist) {
+		if err != nil && !planPathAbsent(directory, err) {
 			warn(planDirectoryScanError{"plan", err})
 		}
 		return entries
@@ -1021,7 +1025,7 @@ func resolveFastlaneBranch(root, namespace, branch string, id gitIdentity, forge
 	var source string
 	for _, location := range locations {
 		entries, err := os.ReadDir(location.dir)
-		if warn != nil && err != nil && !errors.Is(err, os.ErrNotExist) {
+		if warn != nil && err != nil && !planPathAbsent(location.dir, err) {
 			warn(planDirectoryScanError{"fast-lane", err})
 		}
 		for _, entry := range entries {

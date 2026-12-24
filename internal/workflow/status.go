@@ -210,7 +210,7 @@ func InspectStatus(repoRoot, issue, slug, branch string) (StatusReport, error) {
 	}
 	if branch != "" {
 		// With no forge origin, branch lookup may never enumerate the root.
-		if _, err := os.ReadDir(planRoot); err != nil && !errors.Is(err, os.ErrNotExist) {
+		if _, err := os.ReadDir(planRoot); err != nil && !planPathAbsent(planRoot, err) {
 			return out, planDirectoryScanError{"plan root", err}
 		}
 	}
@@ -262,11 +262,14 @@ func statusPR(value string) *string {
 	}); end >= 0 {
 		value = value[:end]
 	}
+	if !strings.Contains(value, "://") {
+		value = strings.TrimSuffix(value, ".")
+	}
 	ref, err := parseForgeIssue(value)
 	if err != nil {
 		return nil
 	}
-	if strings.HasPrefix(value, "#") {
+	if strings.HasPrefix(value, "#") || ref.parts != nil {
 		return &value
 	}
 	if ref.forge != nil {

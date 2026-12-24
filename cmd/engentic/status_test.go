@@ -317,6 +317,10 @@ func TestStatusReportsReferencesWithoutProse(t *testing.T) {
 	note := filepath.Join(plans, "repo-"+root[:12], "FASTLANE", "free-text.md")
 	for _, fixture := range []struct{ header, want string }{
 		{"#42, head abc. Independent review passed", "#42"},
+		{"example/repo#42", "example/repo#42"},
+		{"#42. Independent review passed", "#42"},
+		{"example/repo#42.", "example/repo#42"},
+		{"#42extra", ""},
 		{"https://github.com/example/repo/pull/42, ready to merge", "https://github.com/example/repo/pull/42"},
 		{"none", ""},
 		{"Independent review passed #42", ""},
@@ -363,6 +367,49 @@ func TestStatusFailsWhenPlanDirectoryCannotBeScanned(t *testing.T) {
 	out, err = statusCLI(t, 1, repo)
 	if out != "" || !strings.Contains(err, rootFile) {
 		t.Fatalf("out=%s stderr=%s", out, err)
+	}
+}
+
+func TestStatusFailsWhenPlanDirectoryLinkIsDangling(t *testing.T) {
+	repo, _, root, plans := statusTestRepo(t)
+	namespace := filepath.Join(plans, "repo-"+root[:12])
+	for _, fixture := range []struct {
+		name, link string
+		root       bool
+	}{
+		{"namespace", namespace, false},
+		{"fast lane", filepath.Join(namespace, "FASTLANE"), false},
+		{"plan root", filepath.Join(t.TempDir(), "plan-root"), true},
+	} {
+		t.Run(fixture.name, func(t *testing.T) {
+			if err := os.MkdirAll(filepath.Dir(fixture.link), 0755); err != nil {
+				t.Fatal(err)
+			}
+			target := filepath.Join(t.TempDir(), "missing")
+			if err := os.Symlink(target, fixture.link); err != nil {
+				if runtime.GOOS == "windows" {
+					t.Skipf("symlinks unavailable: %v", err)
+				}
+				t.Fatal(err)
+			}
+			t.Cleanup(func() {
+				if err := os.Remove(fixture.link); err != nil {
+					t.Error(err)
+				}
+			})
+			if fixture.root {
+				reviewTestGit(t, repo, "remote", "remove", "origin")
+				t.Setenv("ENGENTIC_PLAN_DIR", fixture.link)
+			}
+			out, err := statusCLI(t, 1, repo)
+			if out != "" || !strings.Contains(err, fixture.link) {
+				t.Fatalf("out=%s stderr=%s", out, err)
+			}
+		})
+	}
+	t.Setenv("ENGENTIC_PLAN_DIR", filepath.Join(t.TempDir(), "absent"))
+	if got := statusJSON(t, 0, repo); got.Task != nil {
+		t.Fatal(got)
 	}
 }
 
