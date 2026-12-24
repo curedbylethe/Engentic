@@ -124,12 +124,20 @@ func TestApplySafetyHookRemovalFailureLeavesNoTempFiles(t *testing.T) {
 	if err == nil || !strings.Contains(err.Error(), injected.Error()) {
 		t.Fatalf("want injected failure, got result=%+v err=%v", result, err)
 	}
+	if !strings.Contains(err.Error(), "automatic rollback") {
+		t.Fatalf("error must report automatic rollback, got %v", err)
+	}
 	if result == nil || result.ManifestPath == nil {
 		t.Fatalf("failure must return manifest path, got %+v", result)
 	}
 	manifestBytes, _ := os.ReadFile(*result.ManifestPath)
-	if !strings.Contains(string(manifestBytes), `"in_progress"`) {
-		t.Fatalf("manifest not in_progress:\n%s", manifestBytes)
+	if !strings.Contains(string(manifestBytes), `"rolled_back"`) {
+		t.Fatalf("manifest must be rolled_back after automatic rollback:\n%s", manifestBytes)
+	}
+	// Claude was applied first; auto-rollback must already have restored it.
+	gotEarly, _ := os.ReadFile(filepath.Join(home, ".claude", "settings.json"))
+	if string(gotEarly) != removalClaudeFixture {
+		t.Fatalf("automatic rollback did not restore claude:\n%s", gotEarly)
 	}
 	// No temp files anywhere under home.
 	err = filepath.Walk(home, func(p string, info os.FileInfo, walkErr error) error {
@@ -144,13 +152,10 @@ func TestApplySafetyHookRemovalFailureLeavesNoTempFiles(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// Claude was applied first; rollback restores it.
-	if _, err := Rollback(filepath.Join(home, ".agents", "backups"), *result.Timestamp, false, false); err != nil {
-		t.Fatal(err)
-	}
-	got, _ := os.ReadFile(filepath.Join(home, ".claude", "settings.json"))
-	if string(got) != removalClaudeFixture {
-		t.Fatalf("rollback after partial failure did not restore claude:\n%s", got)
+	// Codex was never written and keeps its original bytes.
+	gotCodex, _ := os.ReadFile(codexPath)
+	if !strings.Contains(string(gotCodex), "one-way-door-guard.sh") {
+		t.Fatalf("codex file changed despite failed write:\n%s", gotCodex)
 	}
 }
 

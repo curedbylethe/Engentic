@@ -114,14 +114,8 @@ func runHookRemove(args []string, stdout, stderr io.Writer) int {
 		}
 	}
 	if err != nil {
+		// Apply failures auto-roll-back and name the backup in the error.
 		fmt.Fprintln(stderr, "ERROR:", err)
-		if result != nil && result.ManifestPath != nil {
-			ts := ""
-			if result.Timestamp != nil {
-				ts = *result.Timestamp
-			}
-			fmt.Fprintf(stderr, "Partial apply recorded in %s; restore with: engentic rollback %s\n", *result.ManifestPath, ts)
-		}
 		return 1
 	}
 	if *jsonOut {

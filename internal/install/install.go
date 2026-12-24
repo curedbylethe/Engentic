@@ -2282,14 +2282,16 @@ func planUninstallInternal(home string, only []string, ownershipPath string, ful
 
 	// Legacy safety-hook cleanup runs before shared-asset deletion: plan it
 	// first so its actions lead FileActions and share the uninstall backup.
-	hookPlan, err := planSafetyHookRemoval(home, harnesses, nil)
+	// Refusal-collecting mode: a symlinked or outside-home config dir must
+	// not fail the whole uninstall (base behavior); it becomes a reported
+	// skip while shared-asset removal carries on.
+	hookPlan, err := planSafetyHookRemovalMode(home, harnesses, nil, true)
 	if err != nil {
 		return nil, err
 	}
-	hookTargets := map[string]bool{}
 	hookActions := []UninstallFileAction{}
 	for _, e := range hookPlan.Entries {
-		hookTargets[e.Target] = true
+		// No Diff: hook files are user configs and must never be echoed.
 		hookActions = append(hookActions, UninstallFileAction{
 			Harness:      e.Harness,
 			Target:       e.Target,
@@ -2298,17 +2300,10 @@ func planUninstallInternal(home string, only []string, ownershipPath string, ful
 			AfterSHA256:  e.AfterSHA256,
 			BeforeBytes:  len(e.BeforeBytes),
 			AfterBytes:   len(e.AfterBytes),
-			Diff:         BuildUnifiedDiff(filepath.Base(e.Target), string(e.BeforeBytes), string(e.AfterBytes), fullDiff),
 		})
 	}
 	if len(hookActions) > 0 {
-		filtered := fileActions[:0]
-		for _, act := range fileActions {
-			if !hookTargets[act.Target] {
-				filtered = append(filtered, act)
-			}
-		}
-		fileActions = append(hookActions, filtered...)
+		fileActions = append(hookActions, fileActions...)
 	}
 
 	return &UninstallPlan{
@@ -2499,36 +2494,56 @@ func ApplyUninstall(home, backupRoot string, only []string, ownershipPath string
 	updatedFiles := 0
 	removedFiles := 0
 	var hookRemovedFiles []string
+	// A failed hook write auto-restores every file applied so far, like
+	// install recovery, and names the backup in the error.
+	hookFail := func(err error) error {
+		rolledBack, rbErr := Rollback(backupRoot, ts, false, true)
+		if rbErr != nil {
+			return fmt.Errorf("%v; automatic rollback failed: %v; backup: %s", err, rbErr, bdir)
+		}
+		msg := err.Error() + "; automatic rollback restored the earlier files; backup: " + bdir
+		if rolledBack != nil && len(rolledBack.Skipped) > 0 {
+			msg = err.Error() + "; left concurrently modified targets: " + strings.Join(rolledBack.Skipped, ", ") + "; backup: " + bdir
+		}
+		return fmt.Errorf("%s", msg)
+	}
 	for i := range manifest.Files {
 		rec := &manifest.Files[i]
+		isHook := rec.Action == hookRemoveAction || rec.Action == hookDeletePluginAction
 		if err := verifyUnchangedBeforeWrite(rec.Target, true, rec.SHA256Before); err != nil {
+			if isHook {
+				return nil, hookFail(err)
+			}
 			return nil, err
 		}
 		data, err := os.ReadFile(rec.Target)
 		if err != nil {
+			if isHook {
+				return nil, hookFail(err)
+			}
 			return nil, err
 		}
-		if rec.Action == hookRemoveAction || rec.Action == hookDeletePluginAction {
+		if isHook {
 			if rec.Action == hookDeletePluginAction {
 				if err := os.Remove(rec.Target); err != nil {
-					return nil, err
+					return nil, hookFail(err)
 				}
 				removedFiles++
 			} else {
 				after, changed, _, _ := removeVerifiedSafetyHooks(data, rec.Harness)
 				if !changed {
-					return nil, fmt.Errorf("Hook entry changed between planning and mutation: %s", rec.Target)
+					return nil, hookFail(fmt.Errorf("Hook entry changed between planning and mutation: %s", rec.Target))
 				}
 				mode := fs.FileMode(0o600)
 				if info, err := os.Lstat(rec.Target); err == nil && info.Mode().IsRegular() {
 					mode = info.Mode() & (fs.ModePerm | fs.ModeSetuid | fs.ModeSetgid | fs.ModeSticky)
 				}
 				if err := atomicWriteBytes(rec.Target, after, mode, false); err != nil {
-					return nil, err
+					return nil, hookFail(err)
 				}
 				afterSHA, err := sha256File(rec.Target)
 				if err != nil {
-					return nil, err
+					return nil, hookFail(err)
 				}
 				rec.SHA256After = &afterSHA
 				updatedFiles++
@@ -2537,7 +2552,7 @@ func ApplyUninstall(home, backupRoot string, only []string, ownershipPath string
 			rec.Applied = true
 			delete(ownership.ManagedFiles, canonicalOwnershipKey(rec.Target))
 			if err := writeBackupManifest(manifestPath, manifest); err != nil {
-				return nil, err
+				return nil, hookFail(err)
 			}
 			continue
 		}

@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"github.com/curedbylethe/Engentic/internal/fsx"
 )
@@ -64,8 +65,8 @@ func hookRemovePlanToResult(plan *SafetyHookRemovalPlan, dryRun bool) *HookRemov
 
 // ApplySafetyHookRemoval applies a planned removal with the same backup,
 // manifest, and atomic-write machinery uninstall uses. On a mid-apply
-// failure it returns the partial result (with the in-progress manifest
-// path) together with the error so the caller can point at rollback.
+// failure it rolls the earlier files back automatically (like install
+// recovery) and returns the result plus an error naming the backup.
 func ApplySafetyHookRemoval(opts HookRemoveOptions) (*HookRemoveResult, error) {
 	home := filepath.Clean(opts.Home)
 	plan, err := PlanSafetyHookRemovalExport(home, opts.Only, opts.Assets)
@@ -94,8 +95,6 @@ func ApplySafetyHookRemoval(opts HookRemoveOptions) (*HookRemoveResult, error) {
 		SafetyHooks: true, Status: "in_progress",
 		Files: []BackupFileRecord{}, Symlinks: []BackupSymlinkRecord{},
 	}
-	result.ManifestPath = &manifestPath
-	result.Timestamp = &ts
 	for i, entry := range plan.Entries {
 		backupName := fmt.Sprintf("%03d_%s", i, filepath.Base(entry.Target))
 		backupPath := filepath.Join(filesDir, backupName)
@@ -117,40 +116,44 @@ func ApplySafetyHookRemoval(opts HookRemoveOptions) (*HookRemoveResult, error) {
 	if err := writeBackupManifest(manifestPath, manifest); err != nil {
 		return result, err
 	}
+	// The manifest exists only from here on; point the result at it.
+	result.ManifestPath = &manifestPath
+	result.Timestamp = &ts
+	fail := func(err error) (*HookRemoveResult, error) {
+		rolledBack, rbErr := Rollback(backupRoot, ts, false, true)
+		if rbErr != nil {
+			return result, fmt.Errorf("%v; automatic rollback failed: %v; backup: %s", err, rbErr, bdir)
+		}
+		if rolledBack != nil && len(rolledBack.Skipped) > 0 {
+			return result, fmt.Errorf("%v; left concurrently modified targets: %s; backup: %s", err, strings.Join(rolledBack.Skipped, ", "), bdir)
+		}
+		return result, fmt.Errorf("%v; automatic rollback restored the earlier files; backup: %s", err, bdir)
+	}
 	for i := range manifest.Files {
 		rec := &manifest.Files[i]
 		entry := plan.Entries[i]
 		if err := verifyUnchangedBeforeWrite(rec.Target, true, rec.SHA256Before); err != nil {
-			return result, err
+			return fail(err)
 		}
 		if entry.Action == hookDeletePluginAction {
 			if err := os.Remove(rec.Target); err != nil {
-				return result, fmt.Errorf("delete plugin %s: %w", rec.Target, err)
+				return fail(fmt.Errorf("delete plugin %s: %w", rec.Target, err))
 			}
 			result.DeletedFiles = append(result.DeletedFiles, rec.Target)
 		} else {
 			if err := atomicWriteBytes(rec.Target, entry.AfterBytes, entry.Mode, false); err != nil {
-				return result, fmt.Errorf("rewrite %s: %w", rec.Target, err)
+				return fail(fmt.Errorf("rewrite %s: %w", rec.Target, err))
 			}
 			result.ChangedFiles = append(result.ChangedFiles, rec.Target)
 		}
 		rec.Applied = true
 		if err := writeBackupManifest(manifestPath, manifest); err != nil {
-			return result, err
+			return fail(err)
 		}
 	}
 	manifest.Status = "completed"
 	if err := writeBackupManifest(manifestPath, manifest); err != nil {
-		return result, err
+		return fail(err)
 	}
 	return result, nil
-}
-
-// hookRemovalWarnings renders skipped entries for text surfaces.
-func hookRemovalWarnings(skipped []SafetyHookSkip) []string {
-	var lines []string
-	for _, s := range skipped {
-		lines = append(lines, fmt.Sprintf("skipped %s (%s): %s", s.Target, s.Harness, s.Reason))
-	}
-	return lines
 }
