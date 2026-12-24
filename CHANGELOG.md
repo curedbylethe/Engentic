@@ -6,6 +6,10 @@
 
 - `engentic doctor` shows a color-capable terminal report with a health verdict, grouped findings, and recovery guidance. Safety-hook coverage lists Engentic-managed installations. Use `--verbose` for more detail or `--json` for the complete check list. Pipes and redirected output default to JSON.
 
+### Fixed
+
+- Plan lookup by branch warns about inaccessible directories and unreadable `BRANCH` files. After a forge rename, plan and fast-lane lookup explain how to retry with `--remote` when the recorded metadata supports the override.
+
 ## [0.7.1] - 2026-12-22
 
 ### Added
