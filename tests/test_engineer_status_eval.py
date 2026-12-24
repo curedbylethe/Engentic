@@ -429,6 +429,25 @@ class TestF16Driver(unittest.TestCase):
         self.assertTrue((self.root / "imported").exists())
         self.assertEqual(self._files_with_secret(), [])
 
+    def test_missing_login_or_binary_claims_no_start_and_sandbox_check_still_reports(self) -> None:
+        def live(**kwargs) -> None:
+            driver.run_live_session("b", "S3-evidence-trap", 1, self.root / "live", authorized=True, max_starts=1, **kwargs)
+
+        with mock.patch.object(driver, "resolve_opencode_binary", side_effect=RuntimeError("opencode binary not found")):
+            with self.assertRaisesRegex(RuntimeError, "binary not found"):
+                live()
+        self.auth.unlink()
+        with self.assertRaisesRegex(RuntimeError, "no OpenCode login"):
+            live(opencode_bin=pathlib.Path("/usr/bin/true"))
+        self.assertFalse((self.root / "live" / "claimed-starts.json").exists())
+
+        failed_probe = [{"name": "auth stored", "ok": False, "detail": "rc=0"}]
+        with mock.patch.object(driver, "_probe_opencode", return_value=failed_probe):
+            report = driver.preflight(
+                self.root / "probe", scenarios=("S3-evidence-trap",), run_sandbox_probes=True, opencode_bin=pathlib.Path("/usr/bin/true")
+            )
+        self.assertTrue(report["infrastructure_failure"])
+
     def test_live_session_removes_credentials_after_exit_timeout_and_unreadable_database(self) -> None:
         cases = {
             "exit": ({}, 60),

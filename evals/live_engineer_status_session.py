@@ -136,6 +136,10 @@ def _purge_imported_credentials(data_dir: pathlib.Path) -> None:
                 path.unlink(missing_ok=True)
 
 
+def _has_opencode_login() -> bool:
+    return (pathlib.Path.home() / OPENCODE_DATA / "auth.json").is_file()
+
+
 @contextlib.contextmanager
 def opencode_auth(home: pathlib.Path):
     """Lend the maintainer's credentials to one OpenCode start and remove every known copy afterwards."""
@@ -755,7 +759,8 @@ def preflight(
     sandbox_results: list[dict[str, Any]] = []
     if run_sandbox_probes and sample_ws is not None:
         oc_bin = opencode_bin if opencode_bin is not None else resolve_opencode_binary()
-        with opencode_auth(pathlib.Path(sample_ws["home"])):
+        # Without a login the probes still run, so that "auth stored" reports the problem.
+        with opencode_auth(pathlib.Path(sample_ws["home"])) if _has_opencode_login() else contextlib.nullcontext():
             sandbox_results = _probe_opencode(oc_bin, sample_ws)
 
     infra_failure = bool(
@@ -828,9 +833,11 @@ def run_live_session(
     model_spec = _resolve_model_spec(reasoning_effort)
     label = f"r{repeat}"
     run_id = f"{FIXTURE_ID}-{scenario_id}-{arm}-{cli_mode}-{label}"
+    oc_bin = opencode_bin if opencode_bin is not None else resolve_opencode_binary()
+    if not _has_opencode_login():
+        raise RuntimeError("no OpenCode login found; no start was claimed")
     guard_live_execution(authorized, max_starts, root, run_id)
 
-    oc_bin = opencode_bin if opencode_bin is not None else resolve_opencode_binary()
     ws = prepare_workspace(
         arm,
         scenario_id,
