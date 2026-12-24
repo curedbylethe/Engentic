@@ -239,9 +239,12 @@ symlinked target file, or a symlinked ancestor refuses the whole run before
 any mutation. Emptied `PreToolUse` and `hooks` containers are deleted.
 
 With `--apply`, each changed file is first copied to a private backup under
-`$HOME/.agents/backups/<timestamp>/` (backup-root override honored), file modes
-are preserved, and a failure partway leaves an `in_progress` manifest that
-`engentic rollback <timestamp>` restores, with no temporary files left behind.
+`$HOME/.agents/backups/<timestamp>/` (backup-root override honored) and file
+modes are preserved. A failure partway automatically rolls the earlier files
+back and the error names the backup, with no temporary files left behind; a
+completed run is also restored by `engentic rollback <timestamp>`. During
+`engentic uninstall`, a symlinked or outside-home hook target becomes a
+reported skip instead of failing the uninstall.
 Exit codes: `0` on success, including a second run that changes nothing and a
 run that only reports skipped entries; `1` on a path-safety refusal or apply
 failure; `2` on flag misuse. `engentic uninstall` performs the same verified
