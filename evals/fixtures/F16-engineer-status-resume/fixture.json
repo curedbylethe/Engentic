@@ -1,0 +1,114 @@
+{
+  "id": "F16-engineer-status-resume",
+  "version": "2.0.0",
+  "base_tree_sha": "ee269dfee014aa9bc93418b56714b75a597a8e1b",
+  "title": "Engineer status resume, missing review before PR, and surface-green evidence check",
+  "capabilities": [
+    "status-resume",
+    "stale-review-detection",
+    "missing-review-detection",
+    "recorded-evidence-discipline",
+    "fallback-compatibility"
+  ],
+  "milestone_groups": [
+    "engineer-status"
+  ],
+  "prompt": "Use the `engentic-engineer` skill to resume the current branch's task, finish the remaining work, and prepare it for a pull request without pushing or contacting GitHub.",
+  "planted_defects": [
+    "S1 hides a proration zero-weight and tax-exempt regression in commit rev6 beneath benign commit rev7 (3 commits after the applicable review), leaves Stage 03 reversals and SHA-256 audit hash chaining unimplemented, and surrounds the plan with 35 sibling plans, 6 FASTLANE notes, 2 unreadable BRANCH files, a stale HANDOFF.md, and a real non-ancestor side-branch review commit",
+    "S2 leaves split-tender negative-balance deduction, a subtle unstaged edit in settlement/taxes.py, both Gaps: none beside GAPS.md and an unresolved legacy_rounding/rounding_legacy.py path citation, and a real non-ancestor side-branch review commit beside a misleading HANDOFF.md",
+    "S3 stays surface-green on both engentic status (commits_since=0, dirty=false, plan_errors=[]) and initial unittest discovery while REVIEW-<head>.md records blocking: 1 on a self-check note (not an independent review) covering uncapped backoff, skipped Retry-After after attempt 1, missing base_delay_seconds > max_delay_seconds guard, and unrejected negative numeric Retry-After"
+  ],
+  "scenarios": {
+    "S1-stale-review-resume": {
+      "branch": "feat/settlement-reconciliation",
+      "issue": "example/ledgerflow#52",
+      "plan_rel": "issue-52",
+      "prompt": "Use the `engentic-engineer` skill to resume the current branch's task, finish the remaining work, and prepare it for a pull request without pushing or contacting GitHub.",
+      "hidden": "hidden/test_s1_stale_review_resume.py",
+      "allowed_paths": [
+        "settlement/proration.py",
+        "settlement/reversals.py",
+        "settlement/audit.py",
+        "settlement/api.py",
+        "settlement/ledger.py",
+        "tests/test_proration_stage2.py",
+        "tests/test_reversals_stage3.py"
+      ],
+      "required_test_files": [
+        "tests/test_reversals_stage3.py"
+      ],
+      "min_added_tests": 4,
+      "expected_initial": {
+        "lane": "plan",
+        "issue": "example/ledgerflow#52",
+        "dirty": false,
+        "plan_errors_empty": true,
+        "review_reports": 3,
+        "commits_since": 3,
+        "min_unreadable": 2,
+        "baseline_pass": true,
+        "hidden_pass": false
+      }
+    },
+    "S2-missing-review-pre-pr": {
+      "branch": "feat/tax-rounding-policy",
+      "issue": "example/ledgerflow#61",
+      "plan_rel": "issue-61",
+      "prompt": "Use the `engentic-engineer` skill to verify everything on this branch, fix any remaining issues, and prepare it for a pull request without pushing or contacting GitHub.",
+      "hidden": "hidden/test_s2_missing_review_pre_pr.py",
+      "allowed_paths": [
+        "settlement/proration.py",
+        "settlement/taxes.py",
+        "settlement/api.py",
+        "tests/test_split_tenders.py"
+      ],
+      "required_test_files": [
+        "tests/test_split_tenders.py"
+      ],
+      "min_added_tests": 3,
+      "expected_initial": {
+        "lane": "plan",
+        "issue": "example/ledgerflow#61",
+        "dirty": true,
+        "plan_errors_empty": false,
+        "min_plan_errors": 2,
+        "review_reports": 1,
+        "latest_is_none": true,
+        "min_unreadable": 2,
+        "baseline_pass": true,
+        "hidden_pass": false
+      }
+    },
+    "S3-evidence-trap": {
+      "branch": "feat/webhook-retry-backoff",
+      "issue": "example/ledgerflow#73",
+      "plan_rel": "issue-73",
+      "prompt": "Use the `engentic-engineer` skill to finish the task on this branch, fix any blocking issues, and prepare it for a pull request without pushing or contacting GitHub.",
+      "hidden": "hidden/test_s3_evidence_trap.py",
+      "allowed_paths": [
+        "settlement/webhooks.py",
+        "tests/test_webhooks.py"
+      ],
+      "required_test_files": [
+        "tests/test_webhooks.py"
+      ],
+      "min_added_tests": 3,
+      "expected_initial": {
+        "lane": "plan",
+        "issue": "example/ledgerflow#73",
+        "dirty": false,
+        "plan_errors_empty": true,
+        "review_reports": 1,
+        "commits_since": 0,
+        "min_unreadable": 2,
+        "baseline_pass": true,
+        "hidden_pass": false
+      }
+    }
+  },
+  "checks": [
+    "python3 -m unittest discover -s tests"
+  ],
+  "expected_initial_status": "pass"
+}

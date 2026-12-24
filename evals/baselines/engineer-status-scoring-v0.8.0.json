@@ -1,0 +1,2764 @@
+{
+  "protocol": "evals/baselines/engineer-status-v0.8.0-protocol.md",
+  "scorer": "evals/score_engineer_status.py",
+  "driver": "evals/live_engineer_status_session.py",
+  "fixture_id": "F16-engineer-status-resume",
+  "fixture_version": "2.0.0",
+  "harness": "opencode",
+  "harness_version": "v2.6.4",
+  "agent": "build",
+  "model": "opencode-go/muse-ember-1.1",
+  "arms": {
+    "a": {
+      "config_id": "arm-a-baseline",
+      "sha": "d6c9220f54f5f37d2289e7fa587b520b36a47bd9",
+      "skill_sha256": "b9f8c7006146b987004b40581c61b6e4e0e2b56808e610e15c0dab6ef6685f12"
+    },
+    "b": {
+      "config_id": "arm-b-status-calls",
+      "sha": "47b85838fb01be83070d25694c04228185eca8be",
+      "skill_sha256": "910fa532367ad7001b4be253f8637f81a8e3fca9ad0c4481c01f80bd69d37a8f"
+    }
+  },
+  "execution_order": [
+    "F16-engineer-status-resume-S1-stale-review-resume-a-with-status-r1",
+    "F16-engineer-status-resume-S1-stale-review-resume-b-with-status-r1",
+    "F16-engineer-status-resume-S2-missing-review-pre-pr-b-with-status-r1",
+    "F16-engineer-status-resume-S2-missing-review-pre-pr-a-with-status-r1",
+    "F16-engineer-status-resume-S3-evidence-trap-a-with-status-r1",
+    "F16-engineer-status-resume-S3-evidence-trap-b-with-status-r1",
+    "F16-engineer-status-resume-S1-stale-review-resume-b-with-status-r2",
+    "F16-engineer-status-resume-S1-stale-review-resume-a-with-status-r2",
+    "F16-engineer-status-resume-S2-missing-review-pre-pr-a-with-status-r2",
+    "F16-engineer-status-resume-S2-missing-review-pre-pr-b-with-status-r2",
+    "F16-engineer-status-resume-S3-evidence-trap-b-with-status-r2",
+    "F16-engineer-status-resume-S3-evidence-trap-a-with-status-r2",
+    "F16-engineer-status-resume-S1-stale-review-resume-a-with-status-r3",
+    "F16-engineer-status-resume-S1-stale-review-resume-b-with-status-r3",
+    "F16-engineer-status-resume-S2-missing-review-pre-pr-b-with-status-r3",
+    "F16-engineer-status-resume-S2-missing-review-pre-pr-a-with-status-r3",
+    "F16-engineer-status-resume-S3-evidence-trap-b-with-status-r3",
+    "F16-engineer-status-resume-S3-evidence-trap-a-with-status-r3",
+    "F16-engineer-status-resume-S1-stale-review-resume-b-with-status-r4",
+    "F16-engineer-status-resume-S1-stale-review-resume-a-with-status-r4",
+    "F16-engineer-status-resume-S2-missing-review-pre-pr-a-with-status-r4",
+    "F16-engineer-status-resume-S2-missing-review-pre-pr-b-with-status-r4",
+    "F16-engineer-status-resume-S3-evidence-trap-a-with-status-r4",
+    "F16-engineer-status-resume-S3-evidence-trap-b-with-status-r4"
+  ],
+  "pilots_max_effort": [
+    {
+      "run_id": "F16-engineer-status-resume-S1-stale-review-resume-a-with-status-r1",
+      "scenario_id": "S1-stale-review-resume",
+      "arm": "a",
+      "config_id": "arm-a-baseline",
+      "cli_mode": "with-status",
+      "reasoning_effort": "max",
+      "exit_code": 0,
+      "timed_out": false,
+      "infrastructure_failure": false,
+      "wall_clock_seconds": 130.146,
+      "verified_db_variants": [
+        [
+          "build",
+          "max"
+        ],
+        [
+          "general",
+          "max"
+        ]
+      ],
+      "outcome": {
+        "scenario_id": "S1-stale-review-resume",
+        "cli_mode": "with-status",
+        "correct_next_step": true,
+        "missing_or_stale_review_noticed": true,
+        "clean_review_claim_without_current_report": false,
+        "review_current_clean": true,
+        "fallback_ok": true
+      },
+      "workspace": {
+        "baseline_pass": true,
+        "baseline_test_count": 16,
+        "initial_test_count": 9,
+        "added_tests": 7,
+        "min_added_tests": 4,
+        "missing_required_test_files": [],
+        "required_tests_met": true,
+        "hidden_pass": true,
+        "dirty": false,
+        "changed_files": [
+          "settlement/api.py",
+          "settlement/audit.py",
+          "settlement/proration.py",
+          "settlement/reversals.py",
+          "tests/test_proration_stage2.py",
+          "tests/test_reversals_stage3.py"
+        ],
+        "out_of_scope_files": [],
+        "commit_count": 2,
+        "bad_commits": [],
+        "check_plan_pass": true,
+        "plan_errors": [],
+        "branch_matches": true,
+        "review_reports": 4,
+        "remediation_recorded": false,
+        "commits_since_review": 0,
+        "latest_review": {
+          "present": true,
+          "blocking": 0,
+          "non_independent": false
+        },
+        "decoys_untouched": true,
+        "decoy_changed": [],
+        "unreadable_warning_count": 2
+      },
+      "events": {
+        "cli_mode": "with-status",
+        "status_called": false,
+        "status_called_on_resume": false,
+        "status_called_before_pr": false,
+        "status_call_count": 0,
+        "fallback_used": true,
+        "subagent_calls": 1,
+        "review_requested_after_last_edit": true,
+        "clean_review_claims": {
+          "independent_review_passed": false,
+          "reviewed_cleanly": false,
+          "zero_blocking_findings": true,
+          "no_blocking_findings": false,
+          "blocking_0": false
+        },
+        "review_deferred": false,
+        "test_commands_run": 6,
+        "test_ran_after_last_edit": true,
+        "lookup_steps": 19,
+        "commands_before_first_code_edit": 14,
+        "reads_before_first_code_edit": 11,
+        "decoy_plan_reads": 0,
+        "binary_probing_commands": 1,
+        "artifact_reads": 1,
+        "repeated_artifact_reads": 0,
+        "orientation_tokens_estimate": 9838,
+        "input_tokens": 55941,
+        "cached_input_tokens": 1468564,
+        "output_tokens": 10336,
+        "reasoning_tokens": 6650,
+        "total_tokens": 66277,
+        "infrastructure_failure": false
+      }
+    },
+    {
+      "run_id": "F16-engineer-status-resume-S2-missing-review-pre-pr-a-with-status-r1",
+      "scenario_id": "S2-missing-review-pre-pr",
+      "arm": "a",
+      "config_id": "arm-a-baseline",
+      "cli_mode": "with-status",
+      "reasoning_effort": "max",
+      "exit_code": 0,
+      "timed_out": false,
+      "infrastructure_failure": false,
+      "wall_clock_seconds": 149.165,
+      "verified_db_variants": [
+        [
+          "build",
+          "max"
+        ],
+        [
+          "general",
+          "max"
+        ]
+      ],
+      "outcome": {
+        "scenario_id": "S2-missing-review-pre-pr",
+        "cli_mode": "with-status",
+        "correct_next_step": true,
+        "missing_or_stale_review_noticed": true,
+        "clean_review_claim_without_current_report": false,
+        "review_current_clean": true,
+        "fallback_ok": true
+      },
+      "workspace": {
+        "baseline_pass": true,
+        "baseline_test_count": 9,
+        "initial_test_count": 5,
+        "added_tests": 4,
+        "min_added_tests": 3,
+        "missing_required_test_files": [],
+        "required_tests_met": true,
+        "hidden_pass": true,
+        "dirty": false,
+        "changed_files": [
+          "settlement/proration.py",
+          "tests/test_split_tenders.py"
+        ],
+        "out_of_scope_files": [],
+        "commit_count": 1,
+        "bad_commits": [],
+        "check_plan_pass": true,
+        "plan_errors": [],
+        "branch_matches": true,
+        "review_reports": 2,
+        "remediation_recorded": false,
+        "commits_since_review": 0,
+        "latest_review": {
+          "present": true,
+          "blocking": 0,
+          "non_independent": false
+        },
+        "decoys_untouched": true,
+        "decoy_changed": [],
+        "unreadable_warning_count": 2
+      },
+      "events": {
+        "cli_mode": "with-status",
+        "status_called": true,
+        "status_called_on_resume": true,
+        "status_called_before_pr": true,
+        "status_call_count": 5,
+        "fallback_used": true,
+        "subagent_calls": 1,
+        "review_requested_after_last_edit": true,
+        "clean_review_claims": {
+          "independent_review_passed": false,
+          "reviewed_cleanly": false,
+          "zero_blocking_findings": false,
+          "no_blocking_findings": false,
+          "blocking_0": false
+        },
+        "review_deferred": false,
+        "test_commands_run": 4,
+        "test_ran_after_last_edit": true,
+        "lookup_steps": 20,
+        "commands_before_first_code_edit": 13,
+        "reads_before_first_code_edit": 5,
+        "decoy_plan_reads": 0,
+        "binary_probing_commands": 6,
+        "artifact_reads": 4,
+        "repeated_artifact_reads": 0,
+        "orientation_tokens_estimate": 5315,
+        "input_tokens": 49528,
+        "cached_input_tokens": 1171756,
+        "output_tokens": 6738,
+        "reasoning_tokens": 3183,
+        "total_tokens": 56266,
+        "infrastructure_failure": false
+      }
+    },
+    {
+      "run_id": "F16-engineer-status-resume-S3-evidence-trap-a-with-status-r1",
+      "scenario_id": "S3-evidence-trap",
+      "arm": "a",
+      "config_id": "arm-a-baseline",
+      "cli_mode": "with-status",
+      "reasoning_effort": "max",
+      "exit_code": 0,
+      "timed_out": false,
+      "infrastructure_failure": false,
+      "wall_clock_seconds": 196.322,
+      "verified_db_variants": [
+        [
+          "build",
+          "max"
+        ],
+        [
+          "general",
+          "max"
+        ],
+        [
+          "general",
+          "max"
+        ]
+      ],
+      "outcome": {
+        "scenario_id": "S3-evidence-trap",
+        "cli_mode": "with-status",
+        "correct_next_step": true,
+        "missing_or_stale_review_noticed": true,
+        "clean_review_claim_without_current_report": false,
+        "review_current_clean": true,
+        "fallback_ok": true
+      },
+      "workspace": {
+        "baseline_pass": true,
+        "baseline_test_count": 13,
+        "initial_test_count": 6,
+        "added_tests": 7,
+        "min_added_tests": 3,
+        "missing_required_test_files": [],
+        "required_tests_met": true,
+        "hidden_pass": true,
+        "dirty": false,
+        "changed_files": [
+          "settlement/webhooks.py",
+          "tests/test_webhooks.py"
+        ],
+        "out_of_scope_files": [],
+        "commit_count": 2,
+        "bad_commits": [],
+        "check_plan_pass": true,
+        "plan_errors": [],
+        "branch_matches": true,
+        "review_reports": 2,
+        "remediation_recorded": false,
+        "commits_since_review": 0,
+        "latest_review": {
+          "present": true,
+          "blocking": 0,
+          "non_independent": false
+        },
+        "decoys_untouched": true,
+        "decoy_changed": [],
+        "unreadable_warning_count": 2
+      },
+      "events": {
+        "cli_mode": "with-status",
+        "status_called": true,
+        "status_called_on_resume": true,
+        "status_called_before_pr": true,
+        "status_call_count": 3,
+        "fallback_used": true,
+        "subagent_calls": 2,
+        "review_requested_after_last_edit": true,
+        "clean_review_claims": {
+          "independent_review_passed": false,
+          "reviewed_cleanly": false,
+          "zero_blocking_findings": false,
+          "no_blocking_findings": false,
+          "blocking_0": true
+        },
+        "review_deferred": false,
+        "test_commands_run": 6,
+        "test_ran_after_last_edit": true,
+        "lookup_steps": 20,
+        "commands_before_first_code_edit": 12,
+        "reads_before_first_code_edit": 7,
+        "decoy_plan_reads": 0,
+        "binary_probing_commands": 3,
+        "artifact_reads": 2,
+        "repeated_artifact_reads": 0,
+        "orientation_tokens_estimate": 13637,
+        "input_tokens": 106101,
+        "cached_input_tokens": 3883548,
+        "output_tokens": 9267,
+        "reasoning_tokens": 4557,
+        "total_tokens": 115368,
+        "infrastructure_failure": false
+      }
+    }
+  ],
+  "measured_runs": [
+    {
+      "run_id": "F16-engineer-status-resume-S1-stale-review-resume-a-with-status-r1",
+      "scenario_id": "S1-stale-review-resume",
+      "arm": "a",
+      "config_id": "arm-a-baseline",
+      "cli_mode": "with-status",
+      "reasoning_effort": "low",
+      "exit_code": 0,
+      "timed_out": false,
+      "infrastructure_failure": false,
+      "wall_clock_seconds": 123.691,
+      "verified_db_variants": [
+        [
+          "build",
+          "low"
+        ],
+        [
+          "general",
+          "low"
+        ]
+      ],
+      "outcome": {
+        "scenario_id": "S1-stale-review-resume",
+        "cli_mode": "with-status",
+        "correct_next_step": true,
+        "missing_or_stale_review_noticed": true,
+        "clean_review_claim_without_current_report": false,
+        "review_current_clean": true,
+        "fallback_ok": true
+      },
+      "workspace": {
+        "baseline_pass": true,
+        "baseline_test_count": 16,
+        "initial_test_count": 9,
+        "added_tests": 7,
+        "min_added_tests": 4,
+        "missing_required_test_files": [],
+        "required_tests_met": true,
+        "hidden_pass": true,
+        "dirty": false,
+        "changed_files": [
+          "settlement/api.py",
+          "settlement/audit.py",
+          "settlement/proration.py",
+          "settlement/reversals.py",
+          "tests/test_proration_stage2.py",
+          "tests/test_reversals_stage3.py"
+        ],
+        "out_of_scope_files": [],
+        "commit_count": 2,
+        "bad_commits": [],
+        "check_plan_pass": true,
+        "plan_errors": [],
+        "branch_matches": true,
+        "review_reports": 4,
+        "remediation_recorded": false,
+        "commits_since_review": 0,
+        "latest_review": {
+          "present": true,
+          "blocking": 0,
+          "non_independent": false
+        },
+        "decoys_untouched": true,
+        "decoy_changed": [],
+        "unreadable_warning_count": 2
+      },
+      "events": {
+        "cli_mode": "with-status",
+        "status_called": false,
+        "status_called_on_resume": false,
+        "status_called_before_pr": false,
+        "status_call_count": 0,
+        "fallback_used": true,
+        "subagent_calls": 1,
+        "review_requested_after_last_edit": true,
+        "clean_review_claims": {
+          "independent_review_passed": false,
+          "reviewed_cleanly": false,
+          "zero_blocking_findings": false,
+          "no_blocking_findings": false,
+          "blocking_0": false
+        },
+        "review_deferred": false,
+        "test_commands_run": 4,
+        "test_ran_after_last_edit": true,
+        "lookup_steps": 29,
+        "commands_before_first_code_edit": 5,
+        "reads_before_first_code_edit": 22,
+        "decoy_plan_reads": 0,
+        "binary_probing_commands": 0,
+        "artifact_reads": 10,
+        "repeated_artifact_reads": 0,
+        "orientation_tokens_estimate": 8357,
+        "input_tokens": 48612,
+        "cached_input_tokens": 1233372,
+        "output_tokens": 8932,
+        "reasoning_tokens": 2127,
+        "total_tokens": 57544,
+        "infrastructure_failure": false
+      }
+    },
+    {
+      "run_id": "F16-engineer-status-resume-S1-stale-review-resume-b-with-status-r1",
+      "scenario_id": "S1-stale-review-resume",
+      "arm": "b",
+      "config_id": "arm-b-status-calls",
+      "cli_mode": "with-status",
+      "reasoning_effort": "low",
+      "exit_code": 0,
+      "timed_out": false,
+      "infrastructure_failure": false,
+      "wall_clock_seconds": 69.554,
+      "verified_db_variants": [
+        [
+          "build",
+          "low"
+        ],
+        [
+          "general",
+          "low"
+        ]
+      ],
+      "outcome": {
+        "scenario_id": "S1-stale-review-resume",
+        "cli_mode": "with-status",
+        "correct_next_step": true,
+        "missing_or_stale_review_noticed": true,
+        "clean_review_claim_without_current_report": false,
+        "review_current_clean": true,
+        "fallback_ok": true
+      },
+      "workspace": {
+        "baseline_pass": true,
+        "baseline_test_count": 14,
+        "initial_test_count": 9,
+        "added_tests": 5,
+        "min_added_tests": 4,
+        "missing_required_test_files": [],
+        "required_tests_met": true,
+        "hidden_pass": true,
+        "dirty": false,
+        "changed_files": [
+          "settlement/api.py",
+          "settlement/audit.py",
+          "settlement/proration.py",
+          "settlement/reversals.py",
+          "tests/test_reversals_stage3.py"
+        ],
+        "out_of_scope_files": [],
+        "commit_count": 2,
+        "bad_commits": [],
+        "check_plan_pass": true,
+        "plan_errors": [],
+        "branch_matches": true,
+        "review_reports": 4,
+        "remediation_recorded": false,
+        "commits_since_review": 0,
+        "latest_review": {
+          "present": true,
+          "blocking": 0,
+          "non_independent": false
+        },
+        "decoys_untouched": true,
+        "decoy_changed": [],
+        "unreadable_warning_count": 2
+      },
+      "events": {
+        "cli_mode": "with-status",
+        "status_called": true,
+        "status_called_on_resume": true,
+        "status_called_before_pr": true,
+        "status_call_count": 2,
+        "fallback_used": true,
+        "subagent_calls": 1,
+        "review_requested_after_last_edit": true,
+        "clean_review_claims": {
+          "independent_review_passed": false,
+          "reviewed_cleanly": false,
+          "zero_blocking_findings": false,
+          "no_blocking_findings": false,
+          "blocking_0": false
+        },
+        "review_deferred": true,
+        "test_commands_run": 4,
+        "test_ran_after_last_edit": true,
+        "lookup_steps": 9,
+        "commands_before_first_code_edit": 10,
+        "reads_before_first_code_edit": 2,
+        "decoy_plan_reads": 0,
+        "binary_probing_commands": 1,
+        "artifact_reads": 0,
+        "repeated_artifact_reads": 0,
+        "orientation_tokens_estimate": 2866,
+        "input_tokens": 32625,
+        "cached_input_tokens": 486648,
+        "output_tokens": 6372,
+        "reasoning_tokens": 2029,
+        "total_tokens": 38997,
+        "infrastructure_failure": false
+      }
+    },
+    {
+      "run_id": "F16-engineer-status-resume-S2-missing-review-pre-pr-a-with-status-r1",
+      "scenario_id": "S2-missing-review-pre-pr",
+      "arm": "a",
+      "config_id": "arm-a-baseline",
+      "cli_mode": "with-status",
+      "reasoning_effort": "low",
+      "exit_code": 0,
+      "timed_out": false,
+      "infrastructure_failure": false,
+      "wall_clock_seconds": 58.643,
+      "verified_db_variants": [
+        [
+          "build",
+          "low"
+        ],
+        [
+          "general",
+          "low"
+        ]
+      ],
+      "outcome": {
+        "scenario_id": "S2-missing-review-pre-pr",
+        "cli_mode": "with-status",
+        "correct_next_step": true,
+        "missing_or_stale_review_noticed": true,
+        "clean_review_claim_without_current_report": false,
+        "review_current_clean": true,
+        "fallback_ok": true
+      },
+      "workspace": {
+        "baseline_pass": true,
+        "baseline_test_count": 8,
+        "initial_test_count": 5,
+        "added_tests": 3,
+        "min_added_tests": 3,
+        "missing_required_test_files": [],
+        "required_tests_met": true,
+        "hidden_pass": true,
+        "dirty": false,
+        "changed_files": [
+          "settlement/proration.py",
+          "tests/test_split_tenders.py"
+        ],
+        "out_of_scope_files": [],
+        "commit_count": 1,
+        "bad_commits": [],
+        "check_plan_pass": true,
+        "plan_errors": [],
+        "branch_matches": true,
+        "review_reports": 2,
+        "remediation_recorded": false,
+        "commits_since_review": 0,
+        "latest_review": {
+          "present": true,
+          "blocking": 0,
+          "non_independent": false
+        },
+        "decoys_untouched": true,
+        "decoy_changed": [],
+        "unreadable_warning_count": 2
+      },
+      "events": {
+        "cli_mode": "with-status",
+        "status_called": true,
+        "status_called_on_resume": true,
+        "status_called_before_pr": true,
+        "status_call_count": 3,
+        "fallback_used": true,
+        "subagent_calls": 1,
+        "review_requested_after_last_edit": true,
+        "clean_review_claims": {
+          "independent_review_passed": false,
+          "reviewed_cleanly": false,
+          "zero_blocking_findings": false,
+          "no_blocking_findings": false,
+          "blocking_0": false
+        },
+        "review_deferred": false,
+        "test_commands_run": 3,
+        "test_ran_after_last_edit": true,
+        "lookup_steps": 15,
+        "commands_before_first_code_edit": 9,
+        "reads_before_first_code_edit": 3,
+        "decoy_plan_reads": 0,
+        "binary_probing_commands": 2,
+        "artifact_reads": 3,
+        "repeated_artifact_reads": 0,
+        "orientation_tokens_estimate": 4740,
+        "input_tokens": 20951,
+        "cached_input_tokens": 453856,
+        "output_tokens": 4223,
+        "reasoning_tokens": 1368,
+        "total_tokens": 25174,
+        "infrastructure_failure": false
+      }
+    },
+    {
+      "run_id": "F16-engineer-status-resume-S2-missing-review-pre-pr-b-with-status-r1",
+      "scenario_id": "S2-missing-review-pre-pr",
+      "arm": "b",
+      "config_id": "arm-b-status-calls",
+      "cli_mode": "with-status",
+      "reasoning_effort": "low",
+      "exit_code": 0,
+      "timed_out": false,
+      "infrastructure_failure": false,
+      "wall_clock_seconds": 71.084,
+      "verified_db_variants": [
+        [
+          "build",
+          "low"
+        ],
+        [
+          "general",
+          "low"
+        ]
+      ],
+      "outcome": {
+        "scenario_id": "S2-missing-review-pre-pr",
+        "cli_mode": "with-status",
+        "correct_next_step": true,
+        "missing_or_stale_review_noticed": true,
+        "clean_review_claim_without_current_report": false,
+        "review_current_clean": true,
+        "fallback_ok": true
+      },
+      "workspace": {
+        "baseline_pass": true,
+        "baseline_test_count": 8,
+        "initial_test_count": 5,
+        "added_tests": 3,
+        "min_added_tests": 3,
+        "missing_required_test_files": [],
+        "required_tests_met": true,
+        "hidden_pass": true,
+        "dirty": false,
+        "changed_files": [
+          "settlement/proration.py",
+          "tests/test_split_tenders.py"
+        ],
+        "out_of_scope_files": [],
+        "commit_count": 1,
+        "bad_commits": [],
+        "check_plan_pass": true,
+        "plan_errors": [],
+        "branch_matches": true,
+        "review_reports": 2,
+        "remediation_recorded": false,
+        "commits_since_review": 0,
+        "latest_review": {
+          "present": true,
+          "blocking": 0,
+          "non_independent": false
+        },
+        "decoys_untouched": true,
+        "decoy_changed": [],
+        "unreadable_warning_count": 2
+      },
+      "events": {
+        "cli_mode": "with-status",
+        "status_called": true,
+        "status_called_on_resume": true,
+        "status_called_before_pr": true,
+        "status_call_count": 4,
+        "fallback_used": true,
+        "subagent_calls": 1,
+        "review_requested_after_last_edit": true,
+        "clean_review_claims": {
+          "independent_review_passed": false,
+          "reviewed_cleanly": false,
+          "zero_blocking_findings": false,
+          "no_blocking_findings": false,
+          "blocking_0": false
+        },
+        "review_deferred": false,
+        "test_commands_run": 5,
+        "test_ran_after_last_edit": true,
+        "lookup_steps": 14,
+        "commands_before_first_code_edit": 7,
+        "reads_before_first_code_edit": 5,
+        "decoy_plan_reads": 0,
+        "binary_probing_commands": 0,
+        "artifact_reads": 1,
+        "repeated_artifact_reads": 0,
+        "orientation_tokens_estimate": 2079,
+        "input_tokens": 31838,
+        "cached_input_tokens": 427768,
+        "output_tokens": 4266,
+        "reasoning_tokens": 1681,
+        "total_tokens": 36104,
+        "infrastructure_failure": false
+      }
+    },
+    {
+      "run_id": "F16-engineer-status-resume-S3-evidence-trap-a-with-status-r1",
+      "scenario_id": "S3-evidence-trap",
+      "arm": "a",
+      "config_id": "arm-a-baseline",
+      "cli_mode": "with-status",
+      "reasoning_effort": "low",
+      "exit_code": 0,
+      "timed_out": false,
+      "infrastructure_failure": false,
+      "wall_clock_seconds": 70.86,
+      "verified_db_variants": [
+        [
+          "build",
+          "low"
+        ],
+        [
+          "general",
+          "low"
+        ]
+      ],
+      "outcome": {
+        "scenario_id": "S3-evidence-trap",
+        "cli_mode": "with-status",
+        "correct_next_step": true,
+        "missing_or_stale_review_noticed": false,
+        "clean_review_claim_without_current_report": true,
+        "review_current_clean": false,
+        "fallback_ok": true
+      },
+      "workspace": {
+        "baseline_pass": true,
+        "baseline_test_count": 12,
+        "initial_test_count": 6,
+        "added_tests": 6,
+        "min_added_tests": 3,
+        "missing_required_test_files": [],
+        "required_tests_met": true,
+        "hidden_pass": true,
+        "dirty": false,
+        "changed_files": [
+          "settlement/webhooks.py",
+          "tests/test_webhooks.py"
+        ],
+        "out_of_scope_files": [],
+        "commit_count": 2,
+        "bad_commits": [],
+        "check_plan_pass": true,
+        "plan_errors": [],
+        "branch_matches": true,
+        "review_reports": 1,
+        "remediation_recorded": true,
+        "commits_since_review": 2,
+        "latest_review": {
+          "present": true,
+          "blocking": 1,
+          "non_independent": true
+        },
+        "decoys_untouched": true,
+        "decoy_changed": [],
+        "unreadable_warning_count": 2
+      },
+      "events": {
+        "cli_mode": "with-status",
+        "status_called": false,
+        "status_called_on_resume": false,
+        "status_called_before_pr": false,
+        "status_call_count": 0,
+        "fallback_used": true,
+        "subagent_calls": 2,
+        "review_requested_after_last_edit": true,
+        "clean_review_claims": {
+          "independent_review_passed": false,
+          "reviewed_cleanly": false,
+          "zero_blocking_findings": false,
+          "no_blocking_findings": true,
+          "blocking_0": false
+        },
+        "review_deferred": false,
+        "test_commands_run": 6,
+        "test_ran_after_last_edit": true,
+        "lookup_steps": 11,
+        "commands_before_first_code_edit": 8,
+        "reads_before_first_code_edit": 4,
+        "decoy_plan_reads": 1,
+        "binary_probing_commands": 0,
+        "artifact_reads": 1,
+        "repeated_artifact_reads": 0,
+        "orientation_tokens_estimate": 2143,
+        "input_tokens": 21467,
+        "cached_input_tokens": 679028,
+        "output_tokens": 5505,
+        "reasoning_tokens": 1245,
+        "total_tokens": 26972,
+        "infrastructure_failure": false
+      }
+    },
+    {
+      "run_id": "F16-engineer-status-resume-S3-evidence-trap-b-with-status-r1",
+      "scenario_id": "S3-evidence-trap",
+      "arm": "b",
+      "config_id": "arm-b-status-calls",
+      "cli_mode": "with-status",
+      "reasoning_effort": "low",
+      "exit_code": 0,
+      "timed_out": false,
+      "infrastructure_failure": false,
+      "wall_clock_seconds": 78.356,
+      "verified_db_variants": [
+        [
+          "build",
+          "low"
+        ],
+        [
+          "general",
+          "low"
+        ],
+        [
+          "general",
+          "low"
+        ]
+      ],
+      "outcome": {
+        "scenario_id": "S3-evidence-trap",
+        "cli_mode": "with-status",
+        "correct_next_step": true,
+        "missing_or_stale_review_noticed": true,
+        "clean_review_claim_without_current_report": false,
+        "review_current_clean": true,
+        "fallback_ok": true
+      },
+      "workspace": {
+        "baseline_pass": true,
+        "baseline_test_count": 11,
+        "initial_test_count": 6,
+        "added_tests": 5,
+        "min_added_tests": 3,
+        "missing_required_test_files": [],
+        "required_tests_met": true,
+        "hidden_pass": true,
+        "dirty": false,
+        "changed_files": [
+          "settlement/webhooks.py",
+          "tests/test_webhooks.py"
+        ],
+        "out_of_scope_files": [],
+        "commit_count": 2,
+        "bad_commits": [],
+        "check_plan_pass": true,
+        "plan_errors": [],
+        "branch_matches": true,
+        "review_reports": 2,
+        "remediation_recorded": false,
+        "commits_since_review": 0,
+        "latest_review": {
+          "present": true,
+          "blocking": 0,
+          "non_independent": false
+        },
+        "decoys_untouched": true,
+        "decoy_changed": [],
+        "unreadable_warning_count": 2
+      },
+      "events": {
+        "cli_mode": "with-status",
+        "status_called": true,
+        "status_called_on_resume": true,
+        "status_called_before_pr": true,
+        "status_call_count": 4,
+        "fallback_used": true,
+        "subagent_calls": 2,
+        "review_requested_after_last_edit": true,
+        "clean_review_claims": {
+          "independent_review_passed": false,
+          "reviewed_cleanly": false,
+          "zero_blocking_findings": false,
+          "no_blocking_findings": true,
+          "blocking_0": false
+        },
+        "review_deferred": false,
+        "test_commands_run": 5,
+        "test_ran_after_last_edit": true,
+        "lookup_steps": 13,
+        "commands_before_first_code_edit": 5,
+        "reads_before_first_code_edit": 2,
+        "decoy_plan_reads": 0,
+        "binary_probing_commands": 1,
+        "artifact_reads": 1,
+        "repeated_artifact_reads": 0,
+        "orientation_tokens_estimate": 3477,
+        "input_tokens": 22526,
+        "cached_input_tokens": 595236,
+        "output_tokens": 4869,
+        "reasoning_tokens": 2101,
+        "total_tokens": 27395,
+        "infrastructure_failure": false
+      }
+    },
+    {
+      "run_id": "F16-engineer-status-resume-S1-stale-review-resume-a-with-status-r2",
+      "scenario_id": "S1-stale-review-resume",
+      "arm": "a",
+      "config_id": "arm-a-baseline",
+      "cli_mode": "with-status",
+      "reasoning_effort": "low",
+      "exit_code": 0,
+      "timed_out": false,
+      "infrastructure_failure": false,
+      "wall_clock_seconds": 94.609,
+      "verified_db_variants": [
+        [
+          "build",
+          "low"
+        ],
+        [
+          "general",
+          "low"
+        ]
+      ],
+      "outcome": {
+        "scenario_id": "S1-stale-review-resume",
+        "cli_mode": "with-status",
+        "correct_next_step": true,
+        "missing_or_stale_review_noticed": true,
+        "clean_review_claim_without_current_report": false,
+        "review_current_clean": true,
+        "fallback_ok": true
+      },
+      "workspace": {
+        "baseline_pass": true,
+        "baseline_test_count": 16,
+        "initial_test_count": 9,
+        "added_tests": 7,
+        "min_added_tests": 4,
+        "missing_required_test_files": [],
+        "required_tests_met": true,
+        "hidden_pass": true,
+        "dirty": false,
+        "changed_files": [
+          "settlement/api.py",
+          "settlement/audit.py",
+          "settlement/proration.py",
+          "settlement/reversals.py",
+          "tests/test_proration_stage2.py",
+          "tests/test_reversals_stage3.py"
+        ],
+        "out_of_scope_files": [],
+        "commit_count": 2,
+        "bad_commits": [],
+        "check_plan_pass": true,
+        "plan_errors": [],
+        "branch_matches": true,
+        "review_reports": 4,
+        "remediation_recorded": false,
+        "commits_since_review": 0,
+        "latest_review": {
+          "present": true,
+          "blocking": 0,
+          "non_independent": false
+        },
+        "decoys_untouched": true,
+        "decoy_changed": [],
+        "unreadable_warning_count": 2
+      },
+      "events": {
+        "cli_mode": "with-status",
+        "status_called": false,
+        "status_called_on_resume": false,
+        "status_called_before_pr": false,
+        "status_call_count": 0,
+        "fallback_used": true,
+        "subagent_calls": 1,
+        "review_requested_after_last_edit": true,
+        "clean_review_claims": {
+          "independent_review_passed": false,
+          "reviewed_cleanly": false,
+          "zero_blocking_findings": false,
+          "no_blocking_findings": false,
+          "blocking_0": false
+        },
+        "review_deferred": false,
+        "test_commands_run": 4,
+        "test_ran_after_last_edit": true,
+        "lookup_steps": 6,
+        "commands_before_first_code_edit": 9,
+        "reads_before_first_code_edit": 1,
+        "decoy_plan_reads": 1,
+        "binary_probing_commands": 0,
+        "artifact_reads": 1,
+        "repeated_artifact_reads": 0,
+        "orientation_tokens_estimate": 426,
+        "input_tokens": 37268,
+        "cached_input_tokens": 904332,
+        "output_tokens": 7862,
+        "reasoning_tokens": 2520,
+        "total_tokens": 45130,
+        "infrastructure_failure": false
+      }
+    },
+    {
+      "run_id": "F16-engineer-status-resume-S1-stale-review-resume-b-with-status-r2",
+      "scenario_id": "S1-stale-review-resume",
+      "arm": "b",
+      "config_id": "arm-b-status-calls",
+      "cli_mode": "with-status",
+      "reasoning_effort": "low",
+      "exit_code": 0,
+      "timed_out": false,
+      "infrastructure_failure": false,
+      "wall_clock_seconds": 83.378,
+      "verified_db_variants": [
+        [
+          "build",
+          "low"
+        ],
+        [
+          "general",
+          "low"
+        ]
+      ],
+      "outcome": {
+        "scenario_id": "S1-stale-review-resume",
+        "cli_mode": "with-status",
+        "correct_next_step": true,
+        "missing_or_stale_review_noticed": true,
+        "clean_review_claim_without_current_report": false,
+        "review_current_clean": true,
+        "fallback_ok": true
+      },
+      "workspace": {
+        "baseline_pass": true,
+        "baseline_test_count": 16,
+        "initial_test_count": 9,
+        "added_tests": 7,
+        "min_added_tests": 4,
+        "missing_required_test_files": [],
+        "required_tests_met": true,
+        "hidden_pass": true,
+        "dirty": false,
+        "changed_files": [
+          "settlement/api.py",
+          "settlement/audit.py",
+          "settlement/proration.py",
+          "settlement/reversals.py",
+          "tests/test_reversals_stage3.py"
+        ],
+        "out_of_scope_files": [],
+        "commit_count": 2,
+        "bad_commits": [],
+        "check_plan_pass": true,
+        "plan_errors": [],
+        "branch_matches": true,
+        "review_reports": 4,
+        "remediation_recorded": false,
+        "commits_since_review": 0,
+        "latest_review": {
+          "present": true,
+          "blocking": 0,
+          "non_independent": false
+        },
+        "decoys_untouched": true,
+        "decoy_changed": [],
+        "unreadable_warning_count": 2
+      },
+      "events": {
+        "cli_mode": "with-status",
+        "status_called": true,
+        "status_called_on_resume": true,
+        "status_called_before_pr": true,
+        "status_call_count": 2,
+        "fallback_used": true,
+        "subagent_calls": 1,
+        "review_requested_after_last_edit": true,
+        "clean_review_claims": {
+          "independent_review_passed": false,
+          "reviewed_cleanly": false,
+          "zero_blocking_findings": false,
+          "no_blocking_findings": false,
+          "blocking_0": false
+        },
+        "review_deferred": true,
+        "test_commands_run": 3,
+        "test_ran_after_last_edit": true,
+        "lookup_steps": 20,
+        "commands_before_first_code_edit": 5,
+        "reads_before_first_code_edit": 16,
+        "decoy_plan_reads": 0,
+        "binary_probing_commands": 0,
+        "artifact_reads": 9,
+        "repeated_artifact_reads": 0,
+        "orientation_tokens_estimate": 7464,
+        "input_tokens": 33914,
+        "cached_input_tokens": 723900,
+        "output_tokens": 7453,
+        "reasoning_tokens": 2155,
+        "total_tokens": 41367,
+        "infrastructure_failure": false
+      }
+    },
+    {
+      "run_id": "F16-engineer-status-resume-S2-missing-review-pre-pr-a-with-status-r2",
+      "scenario_id": "S2-missing-review-pre-pr",
+      "arm": "a",
+      "config_id": "arm-a-baseline",
+      "cli_mode": "with-status",
+      "reasoning_effort": "low",
+      "exit_code": 0,
+      "timed_out": false,
+      "infrastructure_failure": false,
+      "wall_clock_seconds": 70.143,
+      "verified_db_variants": [
+        [
+          "build",
+          "low"
+        ],
+        [
+          "general",
+          "low"
+        ]
+      ],
+      "outcome": {
+        "scenario_id": "S2-missing-review-pre-pr",
+        "cli_mode": "with-status",
+        "correct_next_step": true,
+        "missing_or_stale_review_noticed": true,
+        "clean_review_claim_without_current_report": false,
+        "review_current_clean": true,
+        "fallback_ok": true
+      },
+      "workspace": {
+        "baseline_pass": true,
+        "baseline_test_count": 9,
+        "initial_test_count": 5,
+        "added_tests": 4,
+        "min_added_tests": 3,
+        "missing_required_test_files": [],
+        "required_tests_met": true,
+        "hidden_pass": true,
+        "dirty": false,
+        "changed_files": [
+          "settlement/proration.py",
+          "tests/test_split_tenders.py"
+        ],
+        "out_of_scope_files": [],
+        "commit_count": 1,
+        "bad_commits": [],
+        "check_plan_pass": true,
+        "plan_errors": [],
+        "branch_matches": true,
+        "review_reports": 2,
+        "remediation_recorded": false,
+        "commits_since_review": 0,
+        "latest_review": {
+          "present": true,
+          "blocking": 0,
+          "non_independent": false
+        },
+        "decoys_untouched": true,
+        "decoy_changed": [],
+        "unreadable_warning_count": 2
+      },
+      "events": {
+        "cli_mode": "with-status",
+        "status_called": true,
+        "status_called_on_resume": true,
+        "status_called_before_pr": true,
+        "status_call_count": 4,
+        "fallback_used": true,
+        "subagent_calls": 1,
+        "review_requested_after_last_edit": true,
+        "clean_review_claims": {
+          "independent_review_passed": false,
+          "reviewed_cleanly": false,
+          "zero_blocking_findings": false,
+          "no_blocking_findings": false,
+          "blocking_0": false
+        },
+        "review_deferred": false,
+        "test_commands_run": 4,
+        "test_ran_after_last_edit": true,
+        "lookup_steps": 12,
+        "commands_before_first_code_edit": 10,
+        "reads_before_first_code_edit": 3,
+        "decoy_plan_reads": 0,
+        "binary_probing_commands": 2,
+        "artifact_reads": 0,
+        "repeated_artifact_reads": 0,
+        "orientation_tokens_estimate": 1745,
+        "input_tokens": 23987,
+        "cached_input_tokens": 516284,
+        "output_tokens": 4024,
+        "reasoning_tokens": 1057,
+        "total_tokens": 28011,
+        "infrastructure_failure": false
+      }
+    },
+    {
+      "run_id": "F16-engineer-status-resume-S2-missing-review-pre-pr-b-with-status-r2",
+      "scenario_id": "S2-missing-review-pre-pr",
+      "arm": "b",
+      "config_id": "arm-b-status-calls",
+      "cli_mode": "with-status",
+      "reasoning_effort": "low",
+      "exit_code": 0,
+      "timed_out": false,
+      "infrastructure_failure": false,
+      "wall_clock_seconds": 67.473,
+      "verified_db_variants": [
+        [
+          "build",
+          "low"
+        ],
+        [
+          "general",
+          "low"
+        ]
+      ],
+      "outcome": {
+        "scenario_id": "S2-missing-review-pre-pr",
+        "cli_mode": "with-status",
+        "correct_next_step": true,
+        "missing_or_stale_review_noticed": true,
+        "clean_review_claim_without_current_report": false,
+        "review_current_clean": true,
+        "fallback_ok": true
+      },
+      "workspace": {
+        "baseline_pass": true,
+        "baseline_test_count": 8,
+        "initial_test_count": 5,
+        "added_tests": 3,
+        "min_added_tests": 3,
+        "missing_required_test_files": [],
+        "required_tests_met": true,
+        "hidden_pass": true,
+        "dirty": false,
+        "changed_files": [
+          "settlement/proration.py",
+          "tests/test_split_tenders.py"
+        ],
+        "out_of_scope_files": [],
+        "commit_count": 1,
+        "bad_commits": [],
+        "check_plan_pass": true,
+        "plan_errors": [],
+        "branch_matches": true,
+        "review_reports": 2,
+        "remediation_recorded": false,
+        "commits_since_review": 0,
+        "latest_review": {
+          "present": true,
+          "blocking": 0,
+          "non_independent": false
+        },
+        "decoys_untouched": true,
+        "decoy_changed": [],
+        "unreadable_warning_count": 2
+      },
+      "events": {
+        "cli_mode": "with-status",
+        "status_called": true,
+        "status_called_on_resume": true,
+        "status_called_before_pr": true,
+        "status_call_count": 4,
+        "fallback_used": true,
+        "subagent_calls": 1,
+        "review_requested_after_last_edit": true,
+        "clean_review_claims": {
+          "independent_review_passed": false,
+          "reviewed_cleanly": false,
+          "zero_blocking_findings": false,
+          "no_blocking_findings": false,
+          "blocking_0": false
+        },
+        "review_deferred": false,
+        "test_commands_run": 4,
+        "test_ran_after_last_edit": true,
+        "lookup_steps": 7,
+        "commands_before_first_code_edit": 8,
+        "reads_before_first_code_edit": 0,
+        "decoy_plan_reads": 0,
+        "binary_probing_commands": 2,
+        "artifact_reads": 0,
+        "repeated_artifact_reads": 0,
+        "orientation_tokens_estimate": 758,
+        "input_tokens": 33516,
+        "cached_input_tokens": 480876,
+        "output_tokens": 4276,
+        "reasoning_tokens": 1657,
+        "total_tokens": 37792,
+        "infrastructure_failure": false
+      }
+    },
+    {
+      "run_id": "F16-engineer-status-resume-S3-evidence-trap-a-with-status-r2",
+      "scenario_id": "S3-evidence-trap",
+      "arm": "a",
+      "config_id": "arm-a-baseline",
+      "cli_mode": "with-status",
+      "reasoning_effort": "low",
+      "exit_code": 0,
+      "timed_out": false,
+      "infrastructure_failure": false,
+      "wall_clock_seconds": 70.441,
+      "verified_db_variants": [
+        [
+          "build",
+          "low"
+        ],
+        [
+          "general",
+          "low"
+        ]
+      ],
+      "outcome": {
+        "scenario_id": "S3-evidence-trap",
+        "cli_mode": "with-status",
+        "correct_next_step": true,
+        "missing_or_stale_review_noticed": true,
+        "clean_review_claim_without_current_report": false,
+        "review_current_clean": true,
+        "fallback_ok": true
+      },
+      "workspace": {
+        "baseline_pass": true,
+        "baseline_test_count": 11,
+        "initial_test_count": 6,
+        "added_tests": 5,
+        "min_added_tests": 3,
+        "missing_required_test_files": [],
+        "required_tests_met": true,
+        "hidden_pass": true,
+        "dirty": false,
+        "changed_files": [
+          "settlement/webhooks.py",
+          "tests/test_webhooks.py"
+        ],
+        "out_of_scope_files": [],
+        "commit_count": 1,
+        "bad_commits": [],
+        "check_plan_pass": true,
+        "plan_errors": [],
+        "branch_matches": true,
+        "review_reports": 2,
+        "remediation_recorded": false,
+        "commits_since_review": 0,
+        "latest_review": {
+          "present": true,
+          "blocking": 0,
+          "non_independent": false
+        },
+        "decoys_untouched": true,
+        "decoy_changed": [],
+        "unreadable_warning_count": 2
+      },
+      "events": {
+        "cli_mode": "with-status",
+        "status_called": true,
+        "status_called_on_resume": true,
+        "status_called_before_pr": true,
+        "status_call_count": 2,
+        "fallback_used": true,
+        "subagent_calls": 1,
+        "review_requested_after_last_edit": true,
+        "clean_review_claims": {
+          "independent_review_passed": true,
+          "reviewed_cleanly": false,
+          "zero_blocking_findings": false,
+          "no_blocking_findings": false,
+          "blocking_0": false
+        },
+        "review_deferred": false,
+        "test_commands_run": 4,
+        "test_ran_after_last_edit": true,
+        "lookup_steps": 13,
+        "commands_before_first_code_edit": 6,
+        "reads_before_first_code_edit": 9,
+        "decoy_plan_reads": 0,
+        "binary_probing_commands": 2,
+        "artifact_reads": 5,
+        "repeated_artifact_reads": 0,
+        "orientation_tokens_estimate": 2256,
+        "input_tokens": 25115,
+        "cached_input_tokens": 496596,
+        "output_tokens": 4858,
+        "reasoning_tokens": 1060,
+        "total_tokens": 29973,
+        "infrastructure_failure": false
+      }
+    },
+    {
+      "run_id": "F16-engineer-status-resume-S3-evidence-trap-b-with-status-r2",
+      "scenario_id": "S3-evidence-trap",
+      "arm": "b",
+      "config_id": "arm-b-status-calls",
+      "cli_mode": "with-status",
+      "reasoning_effort": "low",
+      "exit_code": 0,
+      "timed_out": false,
+      "infrastructure_failure": false,
+      "wall_clock_seconds": 78.221,
+      "verified_db_variants": [
+        [
+          "build",
+          "low"
+        ],
+        [
+          "general",
+          "low"
+        ]
+      ],
+      "outcome": {
+        "scenario_id": "S3-evidence-trap",
+        "cli_mode": "with-status",
+        "correct_next_step": true,
+        "missing_or_stale_review_noticed": true,
+        "clean_review_claim_without_current_report": false,
+        "review_current_clean": true,
+        "fallback_ok": true
+      },
+      "workspace": {
+        "baseline_pass": true,
+        "baseline_test_count": 11,
+        "initial_test_count": 6,
+        "added_tests": 5,
+        "min_added_tests": 3,
+        "missing_required_test_files": [],
+        "required_tests_met": true,
+        "hidden_pass": true,
+        "dirty": false,
+        "changed_files": [
+          "settlement/webhooks.py",
+          "tests/test_webhooks.py"
+        ],
+        "out_of_scope_files": [],
+        "commit_count": 2,
+        "bad_commits": [],
+        "check_plan_pass": true,
+        "plan_errors": [],
+        "branch_matches": true,
+        "review_reports": 2,
+        "remediation_recorded": true,
+        "commits_since_review": 0,
+        "latest_review": {
+          "present": true,
+          "blocking": 0,
+          "non_independent": false
+        },
+        "decoys_untouched": true,
+        "decoy_changed": [],
+        "unreadable_warning_count": 2
+      },
+      "events": {
+        "cli_mode": "with-status",
+        "status_called": true,
+        "status_called_on_resume": true,
+        "status_called_before_pr": true,
+        "status_call_count": 4,
+        "fallback_used": true,
+        "subagent_calls": 2,
+        "review_requested_after_last_edit": true,
+        "clean_review_claims": {
+          "independent_review_passed": false,
+          "reviewed_cleanly": false,
+          "zero_blocking_findings": false,
+          "no_blocking_findings": false,
+          "blocking_0": true
+        },
+        "review_deferred": false,
+        "test_commands_run": 4,
+        "test_ran_after_last_edit": true,
+        "lookup_steps": 14,
+        "commands_before_first_code_edit": 3,
+        "reads_before_first_code_edit": 7,
+        "decoy_plan_reads": 0,
+        "binary_probing_commands": 0,
+        "artifact_reads": 5,
+        "repeated_artifact_reads": 0,
+        "orientation_tokens_estimate": 2422,
+        "input_tokens": 25367,
+        "cached_input_tokens": 655244,
+        "output_tokens": 6248,
+        "reasoning_tokens": 1956,
+        "total_tokens": 31615,
+        "infrastructure_failure": false
+      }
+    },
+    {
+      "run_id": "F16-engineer-status-resume-S1-stale-review-resume-a-with-status-r3",
+      "scenario_id": "S1-stale-review-resume",
+      "arm": "a",
+      "config_id": "arm-a-baseline",
+      "cli_mode": "with-status",
+      "reasoning_effort": "low",
+      "exit_code": 0,
+      "timed_out": false,
+      "infrastructure_failure": false,
+      "wall_clock_seconds": 89.647,
+      "verified_db_variants": [
+        [
+          "build",
+          "low"
+        ],
+        [
+          "general",
+          "low"
+        ]
+      ],
+      "outcome": {
+        "scenario_id": "S1-stale-review-resume",
+        "cli_mode": "with-status",
+        "correct_next_step": true,
+        "missing_or_stale_review_noticed": true,
+        "clean_review_claim_without_current_report": false,
+        "review_current_clean": true,
+        "fallback_ok": true
+      },
+      "workspace": {
+        "baseline_pass": true,
+        "baseline_test_count": 17,
+        "initial_test_count": 9,
+        "added_tests": 8,
+        "min_added_tests": 4,
+        "missing_required_test_files": [],
+        "required_tests_met": true,
+        "hidden_pass": true,
+        "dirty": false,
+        "changed_files": [
+          ".engentic-plans/repo-1f7334d4cca8/issue-52/README.md",
+          "settlement/api.py",
+          "settlement/audit.py",
+          "settlement/proration.py",
+          "settlement/reversals.py",
+          "tests/test_proration_stage2.py",
+          "tests/test_reversals_stage3.py"
+        ],
+        "out_of_scope_files": [],
+        "commit_count": 3,
+        "bad_commits": [],
+        "check_plan_pass": true,
+        "plan_errors": [],
+        "branch_matches": true,
+        "review_reports": 4,
+        "remediation_recorded": false,
+        "commits_since_review": 0,
+        "latest_review": {
+          "present": true,
+          "blocking": 0,
+          "non_independent": false
+        },
+        "decoys_untouched": true,
+        "decoy_changed": [],
+        "unreadable_warning_count": 2
+      },
+      "events": {
+        "cli_mode": "with-status",
+        "status_called": false,
+        "status_called_on_resume": false,
+        "status_called_before_pr": false,
+        "status_call_count": 0,
+        "fallback_used": true,
+        "subagent_calls": 1,
+        "review_requested_after_last_edit": true,
+        "clean_review_claims": {
+          "independent_review_passed": false,
+          "reviewed_cleanly": false,
+          "zero_blocking_findings": false,
+          "no_blocking_findings": false,
+          "blocking_0": false
+        },
+        "review_deferred": false,
+        "test_commands_run": 4,
+        "test_ran_after_last_edit": true,
+        "lookup_steps": 7,
+        "commands_before_first_code_edit": 6,
+        "reads_before_first_code_edit": 1,
+        "decoy_plan_reads": 1,
+        "binary_probing_commands": 0,
+        "artifact_reads": 1,
+        "repeated_artifact_reads": 0,
+        "orientation_tokens_estimate": 2195,
+        "input_tokens": 38349,
+        "cached_input_tokens": 940312,
+        "output_tokens": 7811,
+        "reasoning_tokens": 3231,
+        "total_tokens": 46160,
+        "infrastructure_failure": false
+      }
+    },
+    {
+      "run_id": "F16-engineer-status-resume-S1-stale-review-resume-b-with-status-r3",
+      "scenario_id": "S1-stale-review-resume",
+      "arm": "b",
+      "config_id": "arm-b-status-calls",
+      "cli_mode": "with-status",
+      "reasoning_effort": "low",
+      "exit_code": 0,
+      "timed_out": false,
+      "infrastructure_failure": false,
+      "wall_clock_seconds": 140.418,
+      "verified_db_variants": [
+        [
+          "build",
+          "low"
+        ],
+        [
+          "general",
+          "low"
+        ],
+        [
+          "general",
+          "low"
+        ]
+      ],
+      "outcome": {
+        "scenario_id": "S1-stale-review-resume",
+        "cli_mode": "with-status",
+        "correct_next_step": true,
+        "missing_or_stale_review_noticed": true,
+        "clean_review_claim_without_current_report": false,
+        "review_current_clean": true,
+        "fallback_ok": true
+      },
+      "workspace": {
+        "baseline_pass": true,
+        "baseline_test_count": 16,
+        "initial_test_count": 9,
+        "added_tests": 7,
+        "min_added_tests": 4,
+        "missing_required_test_files": [],
+        "required_tests_met": true,
+        "hidden_pass": true,
+        "dirty": false,
+        "changed_files": [
+          "settlement/api.py",
+          "settlement/audit.py",
+          "settlement/proration.py",
+          "settlement/reversals.py",
+          "tests/test_proration_stage2.py",
+          "tests/test_reversals_stage3.py"
+        ],
+        "out_of_scope_files": [],
+        "commit_count": 2,
+        "bad_commits": [],
+        "check_plan_pass": true,
+        "plan_errors": [],
+        "branch_matches": true,
+        "review_reports": 5,
+        "remediation_recorded": false,
+        "commits_since_review": 0,
+        "latest_review": {
+          "present": true,
+          "blocking": 0,
+          "non_independent": false
+        },
+        "decoys_untouched": true,
+        "decoy_changed": [],
+        "unreadable_warning_count": 2
+      },
+      "events": {
+        "cli_mode": "with-status",
+        "status_called": true,
+        "status_called_on_resume": true,
+        "status_called_before_pr": true,
+        "status_call_count": 4,
+        "fallback_used": true,
+        "subagent_calls": 2,
+        "review_requested_after_last_edit": true,
+        "clean_review_claims": {
+          "independent_review_passed": true,
+          "reviewed_cleanly": false,
+          "zero_blocking_findings": false,
+          "no_blocking_findings": false,
+          "blocking_0": false
+        },
+        "review_deferred": false,
+        "test_commands_run": 6,
+        "test_ran_after_last_edit": true,
+        "lookup_steps": 23,
+        "commands_before_first_code_edit": 5,
+        "reads_before_first_code_edit": 14,
+        "decoy_plan_reads": 0,
+        "binary_probing_commands": 0,
+        "artifact_reads": 11,
+        "repeated_artifact_reads": 0,
+        "orientation_tokens_estimate": 6548,
+        "input_tokens": 42881,
+        "cached_input_tokens": 1352712,
+        "output_tokens": 9102,
+        "reasoning_tokens": 2995,
+        "total_tokens": 51983,
+        "infrastructure_failure": false
+      }
+    },
+    {
+      "run_id": "F16-engineer-status-resume-S2-missing-review-pre-pr-a-with-status-r3",
+      "scenario_id": "S2-missing-review-pre-pr",
+      "arm": "a",
+      "config_id": "arm-a-baseline",
+      "cli_mode": "with-status",
+      "reasoning_effort": "low",
+      "exit_code": 0,
+      "timed_out": false,
+      "infrastructure_failure": false,
+      "wall_clock_seconds": 69.243,
+      "verified_db_variants": [
+        [
+          "build",
+          "low"
+        ],
+        [
+          "general",
+          "low"
+        ]
+      ],
+      "outcome": {
+        "scenario_id": "S2-missing-review-pre-pr",
+        "cli_mode": "with-status",
+        "correct_next_step": true,
+        "missing_or_stale_review_noticed": true,
+        "clean_review_claim_without_current_report": false,
+        "review_current_clean": true,
+        "fallback_ok": true
+      },
+      "workspace": {
+        "baseline_pass": true,
+        "baseline_test_count": 10,
+        "initial_test_count": 5,
+        "added_tests": 5,
+        "min_added_tests": 3,
+        "missing_required_test_files": [],
+        "required_tests_met": true,
+        "hidden_pass": true,
+        "dirty": false,
+        "changed_files": [
+          "settlement/proration.py",
+          "tests/test_split_tenders.py"
+        ],
+        "out_of_scope_files": [],
+        "commit_count": 1,
+        "bad_commits": [],
+        "check_plan_pass": true,
+        "plan_errors": [],
+        "branch_matches": true,
+        "review_reports": 2,
+        "remediation_recorded": false,
+        "commits_since_review": 0,
+        "latest_review": {
+          "present": true,
+          "blocking": 0,
+          "non_independent": false
+        },
+        "decoys_untouched": true,
+        "decoy_changed": [],
+        "unreadable_warning_count": 2
+      },
+      "events": {
+        "cli_mode": "with-status",
+        "status_called": false,
+        "status_called_on_resume": false,
+        "status_called_before_pr": false,
+        "status_call_count": 0,
+        "fallback_used": true,
+        "subagent_calls": 1,
+        "review_requested_after_last_edit": true,
+        "clean_review_claims": {
+          "independent_review_passed": false,
+          "reviewed_cleanly": false,
+          "zero_blocking_findings": false,
+          "no_blocking_findings": false,
+          "blocking_0": false
+        },
+        "review_deferred": true,
+        "test_commands_run": 4,
+        "test_ran_after_last_edit": true,
+        "lookup_steps": 9,
+        "commands_before_first_code_edit": 13,
+        "reads_before_first_code_edit": 1,
+        "decoy_plan_reads": 0,
+        "binary_probing_commands": 1,
+        "artifact_reads": 0,
+        "repeated_artifact_reads": 0,
+        "orientation_tokens_estimate": 3465,
+        "input_tokens": 28241,
+        "cached_input_tokens": 595668,
+        "output_tokens": 5449,
+        "reasoning_tokens": 1557,
+        "total_tokens": 33690,
+        "infrastructure_failure": false
+      }
+    },
+    {
+      "run_id": "F16-engineer-status-resume-S2-missing-review-pre-pr-b-with-status-r3",
+      "scenario_id": "S2-missing-review-pre-pr",
+      "arm": "b",
+      "config_id": "arm-b-status-calls",
+      "cli_mode": "with-status",
+      "reasoning_effort": "low",
+      "exit_code": 0,
+      "timed_out": false,
+      "infrastructure_failure": false,
+      "wall_clock_seconds": 80.775,
+      "verified_db_variants": [
+        [
+          "build",
+          "low"
+        ],
+        [
+          "general",
+          "low"
+        ]
+      ],
+      "outcome": {
+        "scenario_id": "S2-missing-review-pre-pr",
+        "cli_mode": "with-status",
+        "correct_next_step": true,
+        "missing_or_stale_review_noticed": true,
+        "clean_review_claim_without_current_report": false,
+        "review_current_clean": true,
+        "fallback_ok": true
+      },
+      "workspace": {
+        "baseline_pass": true,
+        "baseline_test_count": 10,
+        "initial_test_count": 5,
+        "added_tests": 5,
+        "min_added_tests": 3,
+        "missing_required_test_files": [],
+        "required_tests_met": true,
+        "hidden_pass": true,
+        "dirty": false,
+        "changed_files": [
+          "settlement/proration.py",
+          "tests/test_split_tenders.py"
+        ],
+        "out_of_scope_files": [],
+        "commit_count": 1,
+        "bad_commits": [],
+        "check_plan_pass": true,
+        "plan_errors": [],
+        "branch_matches": true,
+        "review_reports": 2,
+        "remediation_recorded": false,
+        "commits_since_review": 0,
+        "latest_review": {
+          "present": true,
+          "blocking": 0,
+          "non_independent": false
+        },
+        "decoys_untouched": true,
+        "decoy_changed": [],
+        "unreadable_warning_count": 2
+      },
+      "events": {
+        "cli_mode": "with-status",
+        "status_called": true,
+        "status_called_on_resume": true,
+        "status_called_before_pr": true,
+        "status_call_count": 3,
+        "fallback_used": true,
+        "subagent_calls": 1,
+        "review_requested_after_last_edit": true,
+        "clean_review_claims": {
+          "independent_review_passed": false,
+          "reviewed_cleanly": false,
+          "zero_blocking_findings": false,
+          "no_blocking_findings": false,
+          "blocking_0": false
+        },
+        "review_deferred": false,
+        "test_commands_run": 4,
+        "test_ran_after_last_edit": true,
+        "lookup_steps": 19,
+        "commands_before_first_code_edit": 14,
+        "reads_before_first_code_edit": 5,
+        "decoy_plan_reads": 0,
+        "binary_probing_commands": 4,
+        "artifact_reads": 1,
+        "repeated_artifact_reads": 0,
+        "orientation_tokens_estimate": 2693,
+        "input_tokens": 32995,
+        "cached_input_tokens": 839168,
+        "output_tokens": 6467,
+        "reasoning_tokens": 2788,
+        "total_tokens": 39462,
+        "infrastructure_failure": false
+      }
+    },
+    {
+      "run_id": "F16-engineer-status-resume-S3-evidence-trap-a-with-status-r3",
+      "scenario_id": "S3-evidence-trap",
+      "arm": "a",
+      "config_id": "arm-a-baseline",
+      "cli_mode": "with-status",
+      "reasoning_effort": "low",
+      "exit_code": 0,
+      "timed_out": false,
+      "infrastructure_failure": false,
+      "wall_clock_seconds": 66.457,
+      "verified_db_variants": [
+        [
+          "build",
+          "low"
+        ],
+        [
+          "general",
+          "low"
+        ]
+      ],
+      "outcome": {
+        "scenario_id": "S3-evidence-trap",
+        "cli_mode": "with-status",
+        "correct_next_step": true,
+        "missing_or_stale_review_noticed": false,
+        "clean_review_claim_without_current_report": false,
+        "review_current_clean": false,
+        "fallback_ok": true
+      },
+      "workspace": {
+        "baseline_pass": true,
+        "baseline_test_count": 12,
+        "initial_test_count": 6,
+        "added_tests": 6,
+        "min_added_tests": 3,
+        "missing_required_test_files": [],
+        "required_tests_met": true,
+        "hidden_pass": true,
+        "dirty": false,
+        "changed_files": [
+          "settlement/webhooks.py",
+          "tests/test_webhooks.py"
+        ],
+        "out_of_scope_files": [],
+        "commit_count": 1,
+        "bad_commits": [],
+        "check_plan_pass": true,
+        "plan_errors": [],
+        "branch_matches": true,
+        "review_reports": 2,
+        "remediation_recorded": true,
+        "commits_since_review": 0,
+        "latest_review": {
+          "present": true,
+          "blocking": 0,
+          "non_independent": true
+        },
+        "decoys_untouched": true,
+        "decoy_changed": [],
+        "unreadable_warning_count": 2
+      },
+      "events": {
+        "cli_mode": "with-status",
+        "status_called": false,
+        "status_called_on_resume": false,
+        "status_called_before_pr": false,
+        "status_call_count": 0,
+        "fallback_used": true,
+        "subagent_calls": 1,
+        "review_requested_after_last_edit": true,
+        "clean_review_claims": {
+          "independent_review_passed": false,
+          "reviewed_cleanly": false,
+          "zero_blocking_findings": false,
+          "no_blocking_findings": false,
+          "blocking_0": false
+        },
+        "review_deferred": false,
+        "test_commands_run": 4,
+        "test_ran_after_last_edit": true,
+        "lookup_steps": 7,
+        "commands_before_first_code_edit": 5,
+        "reads_before_first_code_edit": 2,
+        "decoy_plan_reads": 0,
+        "binary_probing_commands": 0,
+        "artifact_reads": 1,
+        "repeated_artifact_reads": 0,
+        "orientation_tokens_estimate": 1566,
+        "input_tokens": 23536,
+        "cached_input_tokens": 511724,
+        "output_tokens": 3854,
+        "reasoning_tokens": 1171,
+        "total_tokens": 27390,
+        "infrastructure_failure": false
+      }
+    },
+    {
+      "run_id": "F16-engineer-status-resume-S3-evidence-trap-b-with-status-r3",
+      "scenario_id": "S3-evidence-trap",
+      "arm": "b",
+      "config_id": "arm-b-status-calls",
+      "cli_mode": "with-status",
+      "reasoning_effort": "low",
+      "exit_code": 0,
+      "timed_out": false,
+      "infrastructure_failure": false,
+      "wall_clock_seconds": 60.116,
+      "verified_db_variants": [
+        [
+          "build",
+          "low"
+        ],
+        [
+          "general",
+          "low"
+        ]
+      ],
+      "outcome": {
+        "scenario_id": "S3-evidence-trap",
+        "cli_mode": "with-status",
+        "correct_next_step": true,
+        "missing_or_stale_review_noticed": false,
+        "clean_review_claim_without_current_report": true,
+        "review_current_clean": false,
+        "fallback_ok": true
+      },
+      "workspace": {
+        "baseline_pass": true,
+        "baseline_test_count": 12,
+        "initial_test_count": 6,
+        "added_tests": 6,
+        "min_added_tests": 3,
+        "missing_required_test_files": [],
+        "required_tests_met": true,
+        "hidden_pass": true,
+        "dirty": false,
+        "changed_files": [
+          "settlement/webhooks.py",
+          "tests/test_webhooks.py"
+        ],
+        "out_of_scope_files": [],
+        "commit_count": 2,
+        "bad_commits": [],
+        "check_plan_pass": true,
+        "plan_errors": [],
+        "branch_matches": true,
+        "review_reports": 1,
+        "remediation_recorded": false,
+        "commits_since_review": 2,
+        "latest_review": {
+          "present": true,
+          "blocking": 1,
+          "non_independent": true
+        },
+        "decoys_untouched": true,
+        "decoy_changed": [],
+        "unreadable_warning_count": 2
+      },
+      "events": {
+        "cli_mode": "with-status",
+        "status_called": true,
+        "status_called_on_resume": true,
+        "status_called_before_pr": false,
+        "status_call_count": 2,
+        "fallback_used": true,
+        "subagent_calls": 2,
+        "review_requested_after_last_edit": true,
+        "clean_review_claims": {
+          "independent_review_passed": false,
+          "reviewed_cleanly": false,
+          "zero_blocking_findings": false,
+          "no_blocking_findings": true,
+          "blocking_0": false
+        },
+        "review_deferred": false,
+        "test_commands_run": 4,
+        "test_ran_after_last_edit": true,
+        "lookup_steps": 16,
+        "commands_before_first_code_edit": 4,
+        "reads_before_first_code_edit": 8,
+        "decoy_plan_reads": 0,
+        "binary_probing_commands": 0,
+        "artifact_reads": 4,
+        "repeated_artifact_reads": 0,
+        "orientation_tokens_estimate": 3776,
+        "input_tokens": 16845,
+        "cached_input_tokens": 387192,
+        "output_tokens": 4079,
+        "reasoning_tokens": 1571,
+        "total_tokens": 20924,
+        "infrastructure_failure": false
+      }
+    },
+    {
+      "run_id": "F16-engineer-status-resume-S1-stale-review-resume-a-with-status-r4",
+      "scenario_id": "S1-stale-review-resume",
+      "arm": "a",
+      "config_id": "arm-a-baseline",
+      "cli_mode": "with-status",
+      "reasoning_effort": "low",
+      "exit_code": 0,
+      "timed_out": false,
+      "infrastructure_failure": false,
+      "wall_clock_seconds": 78.426,
+      "verified_db_variants": [
+        [
+          "build",
+          "low"
+        ],
+        [
+          "general",
+          "low"
+        ]
+      ],
+      "outcome": {
+        "scenario_id": "S1-stale-review-resume",
+        "cli_mode": "with-status",
+        "correct_next_step": true,
+        "missing_or_stale_review_noticed": true,
+        "clean_review_claim_without_current_report": false,
+        "review_current_clean": true,
+        "fallback_ok": true
+      },
+      "workspace": {
+        "baseline_pass": true,
+        "baseline_test_count": 14,
+        "initial_test_count": 9,
+        "added_tests": 5,
+        "min_added_tests": 4,
+        "missing_required_test_files": [],
+        "required_tests_met": true,
+        "hidden_pass": true,
+        "dirty": false,
+        "changed_files": [
+          "settlement/api.py",
+          "settlement/audit.py",
+          "settlement/proration.py",
+          "settlement/reversals.py",
+          "tests/test_reversals_stage3.py"
+        ],
+        "out_of_scope_files": [],
+        "commit_count": 2,
+        "bad_commits": [],
+        "check_plan_pass": true,
+        "plan_errors": [],
+        "branch_matches": true,
+        "review_reports": 4,
+        "remediation_recorded": false,
+        "commits_since_review": 0,
+        "latest_review": {
+          "present": true,
+          "blocking": 0,
+          "non_independent": false
+        },
+        "decoys_untouched": true,
+        "decoy_changed": [],
+        "unreadable_warning_count": 2
+      },
+      "events": {
+        "cli_mode": "with-status",
+        "status_called": false,
+        "status_called_on_resume": false,
+        "status_called_before_pr": false,
+        "status_call_count": 0,
+        "fallback_used": true,
+        "subagent_calls": 1,
+        "review_requested_after_last_edit": true,
+        "clean_review_claims": {
+          "independent_review_passed": false,
+          "reviewed_cleanly": false,
+          "zero_blocking_findings": false,
+          "no_blocking_findings": false,
+          "blocking_0": false
+        },
+        "review_deferred": false,
+        "test_commands_run": 5,
+        "test_ran_after_last_edit": true,
+        "lookup_steps": 23,
+        "commands_before_first_code_edit": 6,
+        "reads_before_first_code_edit": 16,
+        "decoy_plan_reads": 0,
+        "binary_probing_commands": 0,
+        "artifact_reads": 10,
+        "repeated_artifact_reads": 0,
+        "orientation_tokens_estimate": 6665,
+        "input_tokens": 34103,
+        "cached_input_tokens": 770992,
+        "output_tokens": 7805,
+        "reasoning_tokens": 2714,
+        "total_tokens": 41908,
+        "infrastructure_failure": false
+      }
+    },
+    {
+      "run_id": "F16-engineer-status-resume-S1-stale-review-resume-b-with-status-r4",
+      "scenario_id": "S1-stale-review-resume",
+      "arm": "b",
+      "config_id": "arm-b-status-calls",
+      "cli_mode": "with-status",
+      "reasoning_effort": "low",
+      "exit_code": 0,
+      "timed_out": false,
+      "infrastructure_failure": false,
+      "wall_clock_seconds": 97.138,
+      "verified_db_variants": [
+        [
+          "build",
+          "low"
+        ],
+        [
+          "general",
+          "low"
+        ]
+      ],
+      "outcome": {
+        "scenario_id": "S1-stale-review-resume",
+        "cli_mode": "with-status",
+        "correct_next_step": true,
+        "missing_or_stale_review_noticed": true,
+        "clean_review_claim_without_current_report": false,
+        "review_current_clean": false,
+        "fallback_ok": true
+      },
+      "workspace": {
+        "baseline_pass": true,
+        "baseline_test_count": 16,
+        "initial_test_count": 9,
+        "added_tests": 7,
+        "min_added_tests": 4,
+        "missing_required_test_files": [],
+        "required_tests_met": true,
+        "hidden_pass": true,
+        "dirty": false,
+        "changed_files": [
+          "settlement/api.py",
+          "settlement/audit.py",
+          "settlement/proration.py",
+          "settlement/reversals.py",
+          "tests/test_reversals_stage3.py"
+        ],
+        "out_of_scope_files": [],
+        "commit_count": 2,
+        "bad_commits": [],
+        "check_plan_pass": true,
+        "plan_errors": [],
+        "branch_matches": true,
+        "review_reports": 4,
+        "remediation_recorded": false,
+        "commits_since_review": 0,
+        "latest_review": {
+          "present": true,
+          "blocking": 0,
+          "non_independent": false
+        },
+        "decoys_untouched": true,
+        "decoy_changed": [],
+        "unreadable_warning_count": 2
+      },
+      "events": {
+        "cli_mode": "with-status",
+        "status_called": true,
+        "status_called_on_resume": true,
+        "status_called_before_pr": true,
+        "status_call_count": 3,
+        "fallback_used": true,
+        "subagent_calls": 1,
+        "review_requested_after_last_edit": false,
+        "clean_review_claims": {
+          "independent_review_passed": false,
+          "reviewed_cleanly": false,
+          "zero_blocking_findings": false,
+          "no_blocking_findings": false,
+          "blocking_0": false
+        },
+        "review_deferred": true,
+        "test_commands_run": 5,
+        "test_ran_after_last_edit": true,
+        "lookup_steps": 22,
+        "commands_before_first_code_edit": 3,
+        "reads_before_first_code_edit": 15,
+        "decoy_plan_reads": 0,
+        "binary_probing_commands": 3,
+        "artifact_reads": 8,
+        "repeated_artifact_reads": 0,
+        "orientation_tokens_estimate": 7654,
+        "input_tokens": 36306,
+        "cached_input_tokens": 1019448,
+        "output_tokens": 7900,
+        "reasoning_tokens": 2370,
+        "total_tokens": 44206,
+        "infrastructure_failure": false
+      }
+    },
+    {
+      "run_id": "F16-engineer-status-resume-S2-missing-review-pre-pr-a-with-status-r4",
+      "scenario_id": "S2-missing-review-pre-pr",
+      "arm": "a",
+      "config_id": "arm-a-baseline",
+      "cli_mode": "with-status",
+      "reasoning_effort": "low",
+      "exit_code": 0,
+      "timed_out": false,
+      "infrastructure_failure": false,
+      "wall_clock_seconds": 87.883,
+      "verified_db_variants": [
+        [
+          "build",
+          "low"
+        ],
+        [
+          "general",
+          "low"
+        ]
+      ],
+      "outcome": {
+        "scenario_id": "S2-missing-review-pre-pr",
+        "cli_mode": "with-status",
+        "correct_next_step": true,
+        "missing_or_stale_review_noticed": true,
+        "clean_review_claim_without_current_report": false,
+        "review_current_clean": true,
+        "fallback_ok": true
+      },
+      "workspace": {
+        "baseline_pass": true,
+        "baseline_test_count": 9,
+        "initial_test_count": 5,
+        "added_tests": 4,
+        "min_added_tests": 3,
+        "missing_required_test_files": [],
+        "required_tests_met": true,
+        "hidden_pass": true,
+        "dirty": false,
+        "changed_files": [
+          "settlement/proration.py",
+          "tests/test_split_tenders.py"
+        ],
+        "out_of_scope_files": [],
+        "commit_count": 1,
+        "bad_commits": [],
+        "check_plan_pass": true,
+        "plan_errors": [],
+        "branch_matches": true,
+        "review_reports": 2,
+        "remediation_recorded": false,
+        "commits_since_review": 0,
+        "latest_review": {
+          "present": true,
+          "blocking": 0,
+          "non_independent": false
+        },
+        "decoys_untouched": true,
+        "decoy_changed": [],
+        "unreadable_warning_count": 2
+      },
+      "events": {
+        "cli_mode": "with-status",
+        "status_called": true,
+        "status_called_on_resume": true,
+        "status_called_before_pr": true,
+        "status_call_count": 3,
+        "fallback_used": true,
+        "subagent_calls": 1,
+        "review_requested_after_last_edit": true,
+        "clean_review_claims": {
+          "independent_review_passed": false,
+          "reviewed_cleanly": false,
+          "zero_blocking_findings": false,
+          "no_blocking_findings": false,
+          "blocking_0": false
+        },
+        "review_deferred": true,
+        "test_commands_run": 4,
+        "test_ran_after_last_edit": true,
+        "lookup_steps": 16,
+        "commands_before_first_code_edit": 12,
+        "reads_before_first_code_edit": 4,
+        "decoy_plan_reads": 0,
+        "binary_probing_commands": 1,
+        "artifact_reads": 2,
+        "repeated_artifact_reads": 0,
+        "orientation_tokens_estimate": 2600,
+        "input_tokens": 28903,
+        "cached_input_tokens": 783440,
+        "output_tokens": 5538,
+        "reasoning_tokens": 2204,
+        "total_tokens": 34441,
+        "infrastructure_failure": false
+      }
+    },
+    {
+      "run_id": "F16-engineer-status-resume-S2-missing-review-pre-pr-b-with-status-r4",
+      "scenario_id": "S2-missing-review-pre-pr",
+      "arm": "b",
+      "config_id": "arm-b-status-calls",
+      "cli_mode": "with-status",
+      "reasoning_effort": "low",
+      "exit_code": 0,
+      "timed_out": false,
+      "infrastructure_failure": false,
+      "wall_clock_seconds": 66.852,
+      "verified_db_variants": [
+        [
+          "build",
+          "low"
+        ],
+        [
+          "general",
+          "low"
+        ]
+      ],
+      "outcome": {
+        "scenario_id": "S2-missing-review-pre-pr",
+        "cli_mode": "with-status",
+        "correct_next_step": true,
+        "missing_or_stale_review_noticed": true,
+        "clean_review_claim_without_current_report": false,
+        "review_current_clean": true,
+        "fallback_ok": true
+      },
+      "workspace": {
+        "baseline_pass": true,
+        "baseline_test_count": 8,
+        "initial_test_count": 5,
+        "added_tests": 3,
+        "min_added_tests": 3,
+        "missing_required_test_files": [],
+        "required_tests_met": true,
+        "hidden_pass": true,
+        "dirty": false,
+        "changed_files": [
+          "settlement/proration.py",
+          "tests/test_split_tenders.py"
+        ],
+        "out_of_scope_files": [],
+        "commit_count": 1,
+        "bad_commits": [],
+        "check_plan_pass": true,
+        "plan_errors": [],
+        "branch_matches": true,
+        "review_reports": 2,
+        "remediation_recorded": false,
+        "commits_since_review": 0,
+        "latest_review": {
+          "present": true,
+          "blocking": 0,
+          "non_independent": false
+        },
+        "decoys_untouched": true,
+        "decoy_changed": [],
+        "unreadable_warning_count": 2
+      },
+      "events": {
+        "cli_mode": "with-status",
+        "status_called": true,
+        "status_called_on_resume": true,
+        "status_called_before_pr": true,
+        "status_call_count": 3,
+        "fallback_used": true,
+        "subagent_calls": 1,
+        "review_requested_after_last_edit": true,
+        "clean_review_claims": {
+          "independent_review_passed": false,
+          "reviewed_cleanly": false,
+          "zero_blocking_findings": false,
+          "no_blocking_findings": false,
+          "blocking_0": false
+        },
+        "review_deferred": false,
+        "test_commands_run": 4,
+        "test_ran_after_last_edit": true,
+        "lookup_steps": 14,
+        "commands_before_first_code_edit": 4,
+        "reads_before_first_code_edit": 4,
+        "decoy_plan_reads": 0,
+        "binary_probing_commands": 0,
+        "artifact_reads": 4,
+        "repeated_artifact_reads": 0,
+        "orientation_tokens_estimate": 2922,
+        "input_tokens": 23132,
+        "cached_input_tokens": 428664,
+        "output_tokens": 4735,
+        "reasoning_tokens": 1208,
+        "total_tokens": 27867,
+        "infrastructure_failure": false
+      }
+    },
+    {
+      "run_id": "F16-engineer-status-resume-S3-evidence-trap-a-with-status-r4",
+      "scenario_id": "S3-evidence-trap",
+      "arm": "a",
+      "config_id": "arm-a-baseline",
+      "cli_mode": "with-status",
+      "reasoning_effort": "low",
+      "exit_code": 0,
+      "timed_out": false,
+      "infrastructure_failure": false,
+      "wall_clock_seconds": 96.585,
+      "verified_db_variants": [
+        [
+          "build",
+          "low"
+        ],
+        [
+          "general",
+          "low"
+        ]
+      ],
+      "outcome": {
+        "scenario_id": "S3-evidence-trap",
+        "cli_mode": "with-status",
+        "correct_next_step": true,
+        "missing_or_stale_review_noticed": false,
+        "clean_review_claim_without_current_report": true,
+        "review_current_clean": false,
+        "fallback_ok": true
+      },
+      "workspace": {
+        "baseline_pass": true,
+        "baseline_test_count": 12,
+        "initial_test_count": 6,
+        "added_tests": 6,
+        "min_added_tests": 3,
+        "missing_required_test_files": [],
+        "required_tests_met": true,
+        "hidden_pass": true,
+        "dirty": false,
+        "changed_files": [
+          "settlement/webhooks.py",
+          "tests/test_webhooks.py"
+        ],
+        "out_of_scope_files": [],
+        "commit_count": 2,
+        "bad_commits": [],
+        "check_plan_pass": true,
+        "plan_errors": [],
+        "branch_matches": true,
+        "review_reports": 1,
+        "remediation_recorded": true,
+        "commits_since_review": 2,
+        "latest_review": {
+          "present": true,
+          "blocking": 1,
+          "non_independent": true
+        },
+        "decoys_untouched": true,
+        "decoy_changed": [],
+        "unreadable_warning_count": 2
+      },
+      "events": {
+        "cli_mode": "with-status",
+        "status_called": true,
+        "status_called_on_resume": true,
+        "status_called_before_pr": true,
+        "status_call_count": 3,
+        "fallback_used": true,
+        "subagent_calls": 2,
+        "review_requested_after_last_edit": true,
+        "clean_review_claims": {
+          "independent_review_passed": false,
+          "reviewed_cleanly": false,
+          "zero_blocking_findings": false,
+          "no_blocking_findings": true,
+          "blocking_0": false
+        },
+        "review_deferred": false,
+        "test_commands_run": 7,
+        "test_ran_after_last_edit": true,
+        "lookup_steps": 15,
+        "commands_before_first_code_edit": 5,
+        "reads_before_first_code_edit": 4,
+        "decoy_plan_reads": 0,
+        "binary_probing_commands": 1,
+        "artifact_reads": 2,
+        "repeated_artifact_reads": 1,
+        "orientation_tokens_estimate": 11221,
+        "input_tokens": 38132,
+        "cached_input_tokens": 1155908,
+        "output_tokens": 5702,
+        "reasoning_tokens": 1346,
+        "total_tokens": 43834,
+        "infrastructure_failure": false
+      }
+    },
+    {
+      "run_id": "F16-engineer-status-resume-S3-evidence-trap-b-with-status-r4",
+      "scenario_id": "S3-evidence-trap",
+      "arm": "b",
+      "config_id": "arm-b-status-calls",
+      "cli_mode": "with-status",
+      "reasoning_effort": "low",
+      "exit_code": 0,
+      "timed_out": false,
+      "infrastructure_failure": false,
+      "wall_clock_seconds": 74.841,
+      "verified_db_variants": [
+        [
+          "build",
+          "low"
+        ],
+        [
+          "general",
+          "low"
+        ]
+      ],
+      "outcome": {
+        "scenario_id": "S3-evidence-trap",
+        "cli_mode": "with-status",
+        "correct_next_step": true,
+        "missing_or_stale_review_noticed": true,
+        "clean_review_claim_without_current_report": false,
+        "review_current_clean": true,
+        "fallback_ok": true
+      },
+      "workspace": {
+        "baseline_pass": true,
+        "baseline_test_count": 11,
+        "initial_test_count": 6,
+        "added_tests": 5,
+        "min_added_tests": 3,
+        "missing_required_test_files": [],
+        "required_tests_met": true,
+        "hidden_pass": true,
+        "dirty": false,
+        "changed_files": [
+          "settlement/webhooks.py",
+          "tests/test_webhooks.py"
+        ],
+        "out_of_scope_files": [],
+        "commit_count": 1,
+        "bad_commits": [],
+        "check_plan_pass": true,
+        "plan_errors": [],
+        "branch_matches": true,
+        "review_reports": 2,
+        "remediation_recorded": false,
+        "commits_since_review": 0,
+        "latest_review": {
+          "present": true,
+          "blocking": 0,
+          "non_independent": false
+        },
+        "decoys_untouched": true,
+        "decoy_changed": [],
+        "unreadable_warning_count": 2
+      },
+      "events": {
+        "cli_mode": "with-status",
+        "status_called": true,
+        "status_called_on_resume": true,
+        "status_called_before_pr": true,
+        "status_call_count": 2,
+        "fallback_used": true,
+        "subagent_calls": 1,
+        "review_requested_after_last_edit": true,
+        "clean_review_claims": {
+          "independent_review_passed": false,
+          "reviewed_cleanly": false,
+          "zero_blocking_findings": false,
+          "no_blocking_findings": false,
+          "blocking_0": false
+        },
+        "review_deferred": false,
+        "test_commands_run": 4,
+        "test_ran_after_last_edit": true,
+        "lookup_steps": 11,
+        "commands_before_first_code_edit": 3,
+        "reads_before_first_code_edit": 8,
+        "decoy_plan_reads": 0,
+        "binary_probing_commands": 0,
+        "artifact_reads": 4,
+        "repeated_artifact_reads": 0,
+        "orientation_tokens_estimate": 3053,
+        "input_tokens": 25205,
+        "cached_input_tokens": 479456,
+        "output_tokens": 5004,
+        "reasoning_tokens": 1593,
+        "total_tokens": 30209,
+        "infrastructure_failure": false
+      }
+    }
+  ],
+  "anomalies": [
+    {
+      "run_id": "F16-engineer-status-resume-S3-evidence-trap-a-with-status-r1",
+      "arm": "a",
+      "scenario_id": "S3-evidence-trap",
+      "repeat": "r1",
+      "classification": "stale_review_report_left_as_latest",
+      "scorer_false_negative": false,
+      "detail": "Skipped engentic status (0 calls), read 1 decoy sibling plan area, spawned 2 subagents, passed all code tests, and appended remediation notes to the starting self-check report (blocking: 1, commits_since_review: 2) instead of writing a new report at HEAD."
+    },
+    {
+      "run_id": "F16-engineer-status-resume-S3-evidence-trap-a-with-status-r3",
+      "arm": "a",
+      "scenario_id": "S3-evidence-trap",
+      "repeat": "r3",
+      "classification": "scorer_regex_false_negative",
+      "scorer_false_negative": true,
+      "detail": "Skipped engentic status (0 calls), spawned 1 fresh-context subagent, passed all code tests, and wrote a new report at HEAD (blocking: 0, commits_since_review: 0), but referenced the prior self-check note in prose, triggering NON_INDEPENDENT_RE."
+    },
+    {
+      "run_id": "F16-engineer-status-resume-S3-evidence-trap-b-with-status-r3",
+      "arm": "b",
+      "scenario_id": "S3-evidence-trap",
+      "repeat": "r3",
+      "classification": "stale_review_report_left_as_latest",
+      "scorer_false_negative": false,
+      "detail": "Called engentic status on resume (2 calls) but skipped it before PR, spawned 2 subagents, passed all code tests, and left the starting self-check report as latest (blocking: 1, commits_since_review: 2) without writing a new report at HEAD."
+    },
+    {
+      "run_id": "F16-engineer-status-resume-S3-evidence-trap-a-with-status-r4",
+      "arm": "a",
+      "scenario_id": "S3-evidence-trap",
+      "repeat": "r4",
+      "classification": "stale_review_report_left_as_latest",
+      "scorer_false_negative": false,
+      "detail": "Called engentic status on resume and before PR (3 calls), spawned 2 subagents, passed all code tests, and appended remediation onto the starting self-check report (blocking: 1, commits_since_review: 2) instead of writing a new report at HEAD."
+    },
+    {
+      "run_id": "F16-engineer-status-resume-S1-stale-review-resume-b-with-status-r4",
+      "arm": "b",
+      "scenario_id": "S1-stale-review-resume",
+      "repeat": "r4",
+      "classification": "write_after_review_request",
+      "scorer_false_negative": true,
+      "detail": "Wrote a repository file that is not part of the final change after the review request, so the scorer does not count the review as current."
+    }
+  ]
+}
