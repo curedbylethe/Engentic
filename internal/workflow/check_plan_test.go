@@ -66,6 +66,7 @@ func TestCheckPlanReadme(t *testing.T) {
 	check(header + "Gaps: none\nOpen questions: None.\n")
 	check(planHeader + noArtifacts + "- [Stage 01](STAGE-01-a.md)\n")
 	check(planHeader + noArtifacts + "- [Stage 01](STAGE-01-a.md), done\n")
+	check(planHeader + "Stage status: tracked\n" + noArtifacts + "- [Stage 01](STAGE-01-a.md), pending\n")
 	check(header+"Open questions: none\nWe found none of the gaps: none.\n", "GAPS.md")
 	check(header+"Gaps: none\n", "OPEN-QUESTIONS.md")
 	check(header+"Open questions:\n\nNone of the migration decisions are resolved.\n", "GAPS.md", "OPEN-QUESTIONS.md")
