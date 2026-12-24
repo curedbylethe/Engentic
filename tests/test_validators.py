@@ -422,6 +422,46 @@ class TestEngineerContract(unittest.TestCase):
         plan = self._normalized("skills/engentic-plan/SKILL.md")
         self.assertIn("Record autonomous and approved trade-offs with `engentic decide add`", plan)
 
+    def test_engineer_uses_status_on_resume_and_before_pr(self) -> None:
+        raw = (REPO / "skills/engentic-engineer/SKILL.md").read_text(encoding="utf-8")
+        self.assertLessEqual(len(raw.split()), 486)
+        self.assertLessEqual(len(raw.splitlines()), 53)
+        self.assertLessEqual(len(raw.encode("utf-8")), 3700)
+
+        engineer = " ".join(raw.split())
+        resume = engineer.split("**Resume:**", 1)[1].split("- **Triage:**", 1)[0]
+        for clause in (
+            "run `engentic status` first",
+            "if the CLI lacks `status`, fall back to `resolve-plan`, `BRANCH`, `REVIEW-*.md`, `git status` and continue",
+            "Check `engentic decide list`, `git log`, and open needed work files (`DEPENDENCIES.md`, `HANDOFF.md`, `OPEN-QUESTIONS.md`, plan/note, review)",
+            "Treat status output as recorded evidence, not proof checks passed or a review was independent.",
+        ):
+            with self.subTest(section="resume", clause=clause):
+                self.assertIn(clause, resume)
+
+        review = engineer.split("**Review:**", 1)[1].split("## Outputs", 1)[0]
+        for clause in (
+            "Before opening a PR, run `engentic status` (same fallback) and handle a missing or outdated review under this policy",
+            'fresh-context isolation (`fork_turns: "none"` in Codex)',
+            "run planned/fast-lane `engentic-review` at green `HEAD`",
+            "cap `engentic-remediate` at two rounds on blocking findings only",
+            "complete the PR steps once blocking findings clear on fast-lane handoffs",
+            "stop if blockers remain after two rounds or failures repeat",
+            "without isolation, hand the open PR to a separate reviewer",
+        ):
+            with self.subTest(section="review", clause=clause):
+                self.assertIn(clause, review)
+
+        for skill_path in sorted((REPO / "skills").glob("engentic-*/SKILL.md")):
+            if skill_path.parent.name == "engentic-engineer":
+                continue
+            with self.subTest(skill=skill_path.parent.name):
+                self.assertNotIn("engentic status", skill_path.read_text(encoding="utf-8"))
+
+        unreleased = (REPO / "CHANGELOG.md").read_text(encoding="utf-8").split("## [Unreleased]", 1)[1].split("\n## [", 1)[0]
+        self.assertIn("engentic-engineer", unreleased)
+        self.assertIn("engentic status", unreleased)
+
 
 class TestSubagentLaneContract(unittest.TestCase):
     def _normalized(self, rel: str) -> str:

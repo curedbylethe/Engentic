@@ -8,6 +8,10 @@
 - Saved planned and fast-lane reviews record the blocking finding count in front matter.
 - New plans use a fixed set of stage statuses. `engentic-implement` marks each stage complete when its verification passes on the integrated commit.
 
+### Changed
+
+- `engentic-engineer` runs `engentic status` on resume and before opening a pull request, falling back to the existing lookups when the installed CLI has no `status` command. It treats status output as recorded evidence rather than proof of verification or review independence.
+
 ### Fixed
 
 - Plan lookup by branch warns about inaccessible directories and unreadable `BRANCH` files or fast-lane notes. Plan lookup and migration reject a `README.md` that exists but is not a regular file. After a forge rename, plan and fast-lane lookup explain how to retry with `--remote` when the recorded metadata supports the override.
