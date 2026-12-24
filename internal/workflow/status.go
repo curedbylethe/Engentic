@@ -10,6 +10,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
 )
 
 type StatusReport struct {
@@ -46,6 +47,7 @@ type StatusReview struct {
 }
 
 var statusCommit = regexp.MustCompile(`^[0-9a-f]{40}([0-9a-f]{24})?$`)
+var statusPRPath = regexp.MustCompile(`/(pulls?|-/merge_requests)/[0-9]+/?$`)
 var reportSuffix = regexp.MustCompile(`^[0-9a-f]{4,64}\.md$`)
 
 // ValidateStatusSelector checks selector syntax before inspecting a worktree.
@@ -105,7 +107,11 @@ func InspectStatus(repoRoot, issue, slug, branch string) (StatusReport, error) {
 	if err != nil {
 		return out, err
 	}
+	scanFailed := false
 	warn := func(err error) {
+		if _, failedScan := err.(planDirectoryScanError); failedScan {
+			scanFailed = true
+		}
 		out.Unreadable = append(out.Unreadable, err.Error())
 	}
 	for _, lane := range []string{"plan", "fastlane"} {
@@ -161,17 +167,22 @@ func InspectStatus(repoRoot, issue, slug, branch string) (StatusReport, error) {
 			}
 			identity = id.result(forge)
 		}
-		if origin := identity["canonical_id"]; origin != nil {
-			if recorded := parseOptionalRemote(headers["repo"]); recorded != nil && recorded.canonical() != origin {
-				return out, errors.New("recorded task belongs to another repository")
-			}
+		origin, _ := identity["canonical_id"].(string)
+		recordedRepo := parseOptionalRemote(headers["repo"])
+		if origin != "" && recordedRepo != nil && recordedRepo.canonical() != origin {
+			return out, errors.New("recorded task belongs to another repository")
 		}
-		if recorded := headers["repo-id"]; recorded != "" && recorded != identity["repo_id"] {
+		recordedID := headers["repo-id"]
+		if recordedID != "" && recordedID != identity["repo_id"] {
 			return out, errors.New(wrongPlanID)
 		}
-		task := &StatusTask{Lane: lane, Path: path, PR: statusString(headers["pr"])}
-		if recorded := issueInHeaders(headers); !strings.EqualFold(recorded, "none") {
-			task.Issue = statusString(recorded)
+		if resolved["kind"] == "linear" && recordedID == "" && (origin == "" || recordedRepo == nil) {
+			return out, errors.New("legacy task has no matching Repo-ID or Repo")
+		}
+		task := &StatusTask{Lane: lane, Path: path, PR: statusPR(headers["pr"])}
+		recordedIssue := issueInHeaders(headers)
+		if _, err := parseForgeIssue(recordedIssue); err == nil || linearKey.MatchString(recordedIssue) {
+			task.Issue = &recordedIssue
 		}
 		recordedBranch := headers["branch"]
 		if lane == "plan" {
@@ -193,6 +204,15 @@ func InspectStatus(repoRoot, issue, slug, branch string) (StatusReport, error) {
 		out.Task = task
 		out.Review, err = statusReview(repoRoot, out.Checkout.Head, task, headers, warn)
 		return out, err
+	}
+	if scanFailed {
+		return out, errors.New("task lookup could not inspect all plan directories")
+	}
+	if branch != "" {
+		// With no forge origin, branch lookup may never enumerate the root.
+		if _, err := os.ReadDir(planRoot); err != nil && !errors.Is(err, os.ErrNotExist) {
+			return out, planDirectoryScanError{"plan root", err}
+		}
 	}
 	if explicit {
 		return out, errors.New("no recorded task matches the selector")
@@ -234,6 +254,28 @@ func statusSnapshot(repoRoot string) (string, error) {
 		err = errors.New("could not inspect Git worktree")
 	}
 	return snapshot, err
+}
+
+func statusPR(value string) *string {
+	if end := strings.IndexFunc(value, func(r rune) bool {
+		return unicode.IsSpace(r) || r == ',' || r == ';'
+	}); end >= 0 {
+		value = value[:end]
+	}
+	ref, err := parseForgeIssue(value)
+	if err != nil {
+		return nil
+	}
+	if strings.HasPrefix(value, "#") {
+		return &value
+	}
+	if ref.forge != nil {
+		_, _, _, path, _ := splitForgeURL(value)
+		if statusPRPath.MatchString(path) {
+			return &value
+		}
+	}
+	return nil
 }
 
 func statusString(value string) *string {

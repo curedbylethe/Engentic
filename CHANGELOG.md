@@ -8,7 +8,7 @@
 
 ### Fixed
 
-- Plan lookup by branch warns about inaccessible directories and unreadable `BRANCH` files. After a forge rename, plan and fast-lane lookup explain how to retry with `--remote` when the recorded metadata supports the override.
+- Plan lookup by branch warns about inaccessible directories and unreadable `BRANCH` files or fast-lane notes. Plan lookup and migration reject a `README.md` that exists but is not a regular file. After a forge rename, plan and fast-lane lookup explain how to retry with `--remote` when the recorded metadata supports the override.
 
 ## [0.7.1] - 2026-12-22
 

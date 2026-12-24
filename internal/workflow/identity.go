@@ -907,6 +907,17 @@ func readPlanBranch(path string) ([]byte, error) {
 	return data, nil
 }
 
+type planDirectoryScanError struct {
+	kind  string
+	cause error
+}
+
+func (e planDirectoryScanError) Error() string {
+	return fmt.Sprintf("could not scan %s directory: %v", e.kind, e.cause)
+}
+
+func (e planDirectoryScanError) Unwrap() error { return e.cause }
+
 func resolveIdentityBranch(root, namespace, branch string, id gitIdentity, forge *forgeIdentity, warn func(error)) (map[string]any, error) {
 	if warn == nil {
 		warn = func(error) {}
@@ -914,7 +925,7 @@ func resolveIdentityBranch(root, namespace, branch string, id gitIdentity, forge
 	readEntries := func(directory string) []os.DirEntry {
 		entries, err := os.ReadDir(directory)
 		if err != nil && !errors.Is(err, os.ErrNotExist) {
-			warn(fmt.Errorf("could not scan plan directory: %w", err))
+			warn(planDirectoryScanError{"plan", err})
 		}
 		return entries
 	}
@@ -1011,7 +1022,7 @@ func resolveFastlaneBranch(root, namespace, branch string, id gitIdentity, forge
 	for _, location := range locations {
 		entries, err := os.ReadDir(location.dir)
 		if warn != nil && err != nil && !errors.Is(err, os.ErrNotExist) {
-			warn(fmt.Errorf("could not scan fast-lane directory: %w", err))
+			warn(planDirectoryScanError{"fast-lane", err})
 		}
 		for _, entry := range entries {
 			stem, ok := strings.CutSuffix(entry.Name(), ".md")

@@ -155,6 +155,14 @@ func TestStatusSelectsOnlyApplicableReviews(t *testing.T) {
 		got.Review.Reports != 3 || got.Review.Head == nil || *got.Review.Head != initial || *got.Review.CommitsSince != 1 {
 		t.Fatalf("ancestor review: %+v %+v", got.Checkout, got.Review)
 	}
+	writeReview(head, fmt.Sprintf("---\nhead: %s\n---\n", head))
+	if got := statusJSON(t, 0, repo); got.Review.Reports != 4 || got.Review.Head == nil ||
+		*got.Review.Head != head || *got.Review.CommitsSince != 0 {
+		t.Fatalf("nearest of two applicable reviews: %+v", got.Review)
+	}
+	if err := os.Remove(filepath.Join(plan, "REVIEW-"+head[:7]+".md")); err != nil {
+		t.Fatal(err)
+	}
 	writeReview(initial, fmt.Sprintf("---\nhead: %s\n---\n", head)) // Filename and metadata conflict.
 	if got := statusJSON(t, 0, repo); got.Review.Reports != 3 || got.Review.Latest != nil || got.Review.Head != nil ||
 		got.Review.CommitsSince != nil || got.Review.RemediationRecorded != nil {
@@ -207,8 +215,9 @@ func TestStatusUsageAndSafeText(t *testing.T) {
 	statusCLI(t, 1, t.TempDir())
 	plan := statusPlan(t, plans, root, "issue-1", "main", "example/repo#1")
 	workflowFile(t, filepath.Join(plan, "README.md"), "Repo-ID: "+root+"\nRepo: "+statusOrigin+
-		"\nIssue: example/repo#1\nPR: \x1b[31m#42\x1b[0m\u202e\n")
-	out, _ := statusCLI(t, 0, repo, "--text")
+		"\nIssue: example/repo#1\nPR: #42\n")
+	workflowFile(t, filepath.Join(plan, "BRANCH"), "main\x1b[31m\u202e")
+	out, _ := statusCLI(t, 0, repo, "--issue", "1", "--text")
 	if strings.ContainsAny(out, "\x1b\u202e") || !strings.Contains(out, "invalid") || !strings.Contains(out, "#42") {
 		t.Fatal(out)
 	}
@@ -300,5 +309,76 @@ func TestStatusPreservesSplitIndexContents(t *testing.T) {
 		if err != nil || !bytes.Equal(got, want) {
 			t.Fatalf("index contents changed at %s: %v", path, err)
 		}
+	}
+}
+
+func TestStatusReportsReferencesWithoutProse(t *testing.T) {
+	repo, _, root, plans := statusTestRepo(t)
+	note := filepath.Join(plans, "repo-"+root[:12], "FASTLANE", "free-text.md")
+	for _, fixture := range []struct{ header, want string }{
+		{"#42, head abc. Independent review passed", "#42"},
+		{"https://github.com/example/repo/pull/42, ready to merge", "https://github.com/example/repo/pull/42"},
+		{"none", ""},
+		{"Independent review passed #42", ""},
+	} {
+		workflowFile(t, note, fmt.Sprintf("Repo-ID: %s\nSource: user request\nBranch: main\nPR: %s\n", root, fixture.header))
+		got := statusJSON(t, 0, repo)
+		if got.Task == nil || got.Task.Issue != nil {
+			t.Errorf("%q: expected a task without an issue, got %+v", fixture.header, got.Task)
+		}
+		if got.Task == nil || (fixture.want == "" && got.Task.PR != nil) ||
+			(fixture.want != "" && (got.Task.PR == nil || *got.Task.PR != fixture.want)) {
+			t.Errorf("%q: expected PR %q, got %+v", fixture.header, fixture.want, got.Task)
+		}
+		text, _ := statusCLI(t, 0, repo, "--text")
+		if !strings.Contains(text, "free-text.md") || strings.Contains(text, "review passed") {
+			t.Errorf("unexpected text: %s", text)
+		}
+	}
+}
+
+func TestStatusFailsWhenPlanDirectoryCannotBeScanned(t *testing.T) {
+	repo, _, root, plans := statusTestRepo(t)
+	plan := statusPlan(t, plans, root, "issue-1", "main", "example/repo#1")
+	namespace := filepath.Dir(plan)
+	if err := os.Rename(namespace, namespace+".saved"); err != nil {
+		t.Fatal(err)
+	}
+	workflowFile(t, namespace, "")
+	out, err := statusCLI(t, 1, repo)
+	if out != "" || !strings.Contains(err, namespace) {
+		t.Fatalf("out=%s stderr=%s", out, err)
+	}
+
+	legacy := filepath.Join(plans, "FASTLANE", "repo-fallback.md")
+	workflowFile(t, legacy, "Repo: "+statusOrigin+"\nBranch: main\n")
+	if got := statusJSON(t, 0, repo); got.Task == nil || filepath.Base(got.Task.Path) != "repo-fallback.md" {
+		t.Fatal(got)
+	}
+
+	reviewTestGit(t, repo, "remote", "remove", "origin")
+	rootFile := filepath.Join(t.TempDir(), "not-a-directory")
+	workflowFile(t, rootFile, "")
+	t.Setenv("ENGENTIC_PLAN_DIR", rootFile)
+	out, err = statusCLI(t, 1, repo)
+	if out != "" || !strings.Contains(err, rootFile) {
+		t.Fatalf("out=%s stderr=%s", out, err)
+	}
+}
+
+func TestStatusRequiresOwnershipForLinearSelectors(t *testing.T) {
+	repo, _, root, plans := statusTestRepo(t)
+	readme := filepath.Join(plans, "PR-PROJ-1", "README.md")
+	workflowFile(t, readme, "Issue: PROJ-1\n")
+	statusCLI(t, 1, repo, "--issue", "PROJ-1")
+	workflowFile(t, readme, "Issue: PROJ-1\nRepo: "+statusOrigin+"\n")
+	if got := statusJSON(t, 0, repo, "--issue", "PROJ-1"); got.Task == nil || *got.Task.Issue != "PROJ-1" {
+		t.Fatal(got)
+	}
+	reviewTestGit(t, repo, "remote", "remove", "origin")
+	statusCLI(t, 1, repo, "--issue", "PROJ-1")
+	workflowFile(t, readme, "Issue: PROJ-1\nRepo-ID: "+root+"\n")
+	if got := statusJSON(t, 0, repo, "--issue", "PROJ-1"); got.Task == nil || *got.Task.Issue != "PROJ-1" {
+		t.Fatal(got)
 	}
 }

@@ -191,6 +191,8 @@ retry with the previous forge URL. Use the same branch name or a bare issue
 number for the same lookup.
 
 Find a fast-lane note with `engentic validate resolve-plan --issue '#7' --lane fastlane` or `engentic validate resolve-plan --branch fix/example --lane fastlane`. Branch lookup uses the note's `Branch:` header and requires a unique match. Add `--no-legacy` to restrict fast-lane lookup to the current namespace.
+Fast-lane branch lookup warns on stderr and skips unreadable notes.
+When a plan lookup or migration reads a `README.md` that exists, it must be a regular file.
 
 `migrate-plans` previews moves as JSON. Pass `--apply` to move plans without replacing targets. Flat legacy plans and notes must identify the current repository in their `Repo:` header to be selected. Standalone review and gap files in the fast-lane directory stay in place. The command refuses selected items with mismatched or missing required headers, existing targets, or symlinks (junctions and other reparse points on Windows). Unsupported atomic rename operations fail closed. To reverse a completed move, move the plan back manually.
 
@@ -217,7 +219,9 @@ Status uses one Git snapshot for HEAD and compares reviews with that commit.
 It makes no network requests and takes no optional Git locks.
 Git may refresh the shared-index timestamp when reading a split index.
 To avoid running checkout commands, status disables filesystem monitors and Git
-filters. A file that needs its filter to compare cleanly can appear dirty.
+filters. Fresh worktrees that rely on clean and smudge filters, such as Git
+LFS worktrees, often report dirty until Git refreshes the index with the
+configured filters.
 A submodule contributes its recorded commit change to the parent status.
 Inspect the submodule itself for its uncommitted changes.
 
@@ -243,12 +247,17 @@ prints JSON. Use `--text` or `--json` to set the format explicitly.
 Every report includes these keys. A null value means the field has no
 recorded value. For example, `task` and `review` are null when no task is
 recorded. With no applicable review, only `reports` has a value inside
-`review`. For a fast-lane note, `plan_errors` is null. For a plan, it lists
+`review`. Free-text tasks have a null `issue`. Status reads only the leading
+pull request number or URL from a `PR:` header. A legacy Linear task needs
+a matching `Repo-ID:` or `Repo:` header. For a fast-lane note,
+`plan_errors` is null. For a plan, it lists
 structural diagnostics and is empty when there are none.
 
 Status exits 0 when inspection succeeds, including when the current branch
 has no recorded task. It exits 1 for an ambiguous lookup, a missing explicit
-target, or an inspection error. Ambiguous branch lookups include the paths in
+target, or an inspection error. If a directory scan fails and neither lane
+finds a task, status treats the lookup as an inspection error. Ambiguous
+branch lookups include the paths in
 JSON mode. It exits 2 for invalid command usage. Diagnostics go to stderr.
 
 ## Optional toolchain
