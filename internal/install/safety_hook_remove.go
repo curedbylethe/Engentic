@@ -6,12 +6,12 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
-	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
-	"slices"
+	"reflect"
 	"strings"
+	"unicode/utf8"
 )
 
 // SafetyHookRemovalEntry is one planned legacy safety-hook removal.
@@ -56,6 +56,7 @@ const (
 	safetyHookManualJSON    = "No file was changed. Inspect the hook entry at the reported path and remove it manually only if it is the legacy Engentic one-way-door hook; keep every other hook unchanged."
 	safetyHookManualPlugin  = "No file was changed. Inspect the plugin at the reported path; remove it manually only if it is the legacy Engentic one-way-door guard, otherwise keep it."
 	safetyHookManualMalform = "No file was changed because the JSON could not be verified. Fix or inspect the file at the reported path manually; the legacy hook entry, if present, was left untouched."
+	safetyHookManualPath    = "No file was changed. Path-safety checks refused this hook target. Resolve the redirect or symlink so the config lives under the home directory, or remove the legacy hook entry manually at the reported path; keep every other hook unchanged."
 )
 
 // verifiedPluginSHA256 returns the accepted plugin hashes: every historical
@@ -78,16 +79,8 @@ func verifiedPluginSHA256(assets fs.FS) map[string]bool {
 // safetyHookRemovalTarget resolves one harness hook target with the same
 // path discovery the installer uses, then applies install path safety.
 func safetyHookRemovalTarget(home, harness string) (string, error) {
-	var target string
-	switch harness {
-	case "claude-code":
-		target = filepath.Join(toklessConfigPath(home, "CLAUDE_CONFIG_DIR", filepath.Join(home, ".claude")), "settings.json")
-	case "codex":
-		target = filepath.Join(toklessConfigPath(home, "CODEX_HOME", filepath.Join(home, ".codex")), "hooks.json")
-	case "opencode":
-		dir, _ := openCodeConfigPaths(home)
-		target = filepath.Join(dir, "plugins", "engentic-one-way-door-guard.ts")
-	default:
+	target, ok := safetyHookTargetPath(home, harness)
+	if !ok {
 		return "", nil
 	}
 	rel, err := filepath.Rel(home, target)
@@ -104,6 +97,13 @@ func safetyHookRemovalTarget(home, harness string) (string, error) {
 // the requested harnesses. Path-safety problems are errors and abort the
 // whole plan; malformed or ambiguous files become per-file skips.
 func planSafetyHookRemoval(home string, harnesses []string, assets fs.FS) (*SafetyHookRemovalPlan, error) {
+	return planSafetyHookRemovalMode(home, harnesses, assets, false)
+}
+
+// planSafetyHookRemovalMode optionally (uninstall) turns path refusals into
+// per-harness skips instead of aborting: uninstall must still remove shared
+// assets for users whose config dir is symlinked or redirected outside home.
+func planSafetyHookRemovalMode(home string, harnesses []string, assets fs.FS, collectRefusals bool) (*SafetyHookRemovalPlan, error) {
 	plan := &SafetyHookRemovalPlan{Home: home}
 	pluginHashes := verifiedPluginSHA256(assets)
 	for _, harness := range harnesses {
@@ -112,6 +112,14 @@ func planSafetyHookRemoval(home string, harnesses []string, assets fs.FS) (*Safe
 		}
 		target, err := safetyHookRemovalTarget(home, harness)
 		if err != nil {
+			if collectRefusals {
+				p, _ := safetyHookTargetPath(home, harness)
+				plan.Skipped = append(plan.Skipped, SafetyHookSkip{
+					Harness: harness, Target: p,
+					Reason: err.Error(), Manual: safetyHookManualPath,
+				})
+				continue
+			}
 			return nil, err
 		}
 		info, statErr := os.Lstat(target)
@@ -122,6 +130,13 @@ func planSafetyHookRemoval(home string, harnesses []string, assets fs.FS) (*Safe
 			return nil, fmt.Errorf("stat safety hook target %s: %w", target, statErr)
 		}
 		if err := preflightWriteTarget(target, false); err != nil {
+			if collectRefusals {
+				plan.Skipped = append(plan.Skipped, SafetyHookSkip{
+					Harness: harness, Target: target,
+					Reason: err.Error(), Manual: safetyHookManualPath,
+				})
+				continue
+			}
 			return nil, err
 		}
 		data, err := os.ReadFile(target)
@@ -179,159 +194,239 @@ func sha256Hex(data []byte) string {
 	return hex.EncodeToString(sum[:])
 }
 
-// --- ordered JSON -----------------------------------------------------------
+// --- raw-preserving JSON ----------------------------------------------------
+//
+// Unrelated values stay as json.RawMessage source text and are emitted
+// verbatim, so key order, number lexemes and string escapes in untouched
+// parts of a user's settings file never change. Only containers on the
+// path to a removed entry are rebuilt.
 
-type orderedObject struct {
+type rawObject struct {
 	keys   []string
-	values map[string]any
+	values map[string]json.RawMessage
 }
 
-func newOrderedObject() *orderedObject {
-	return &orderedObject{values: make(map[string]any)}
-}
+func newRawObject() *rawObject { return &rawObject{values: map[string]json.RawMessage{}} }
 
-func (o *orderedObject) get(key string) (any, bool) {
+func (o *rawObject) get(key string) (json.RawMessage, bool) {
 	v, ok := o.values[key]
 	return v, ok
 }
 
-func (o *orderedObject) set(key string, value any) {
+func (o *rawObject) set(key string, value json.RawMessage) {
 	if _, ok := o.values[key]; !ok {
 		o.keys = append(o.keys, key)
 	}
 	o.values[key] = value
 }
 
-func (o *orderedObject) delete(key string) {
+func (o *rawObject) delete(key string) {
 	if _, ok := o.values[key]; !ok {
 		return
 	}
 	delete(o.values, key)
-	o.keys = slices.DeleteFunc(o.keys, func(k string) bool { return k == key })
+	for i, k := range o.keys {
+		if k == key {
+			o.keys = append(o.keys[:i], o.keys[i+1:]...)
+			break
+		}
+	}
 }
 
-func (o *orderedObject) MarshalJSON() ([]byte, error) {
+func (o *rawObject) clone() *rawObject {
+	n := newRawObject()
+	n.keys = append(n.keys, o.keys...)
+	for k, v := range o.values {
+		n.values[k] = v
+	}
+	return n
+}
+
+// marshal renders the object with closing brace at indent. Raw values are
+// written verbatim (trimmed of surrounding whitespace only).
+func (o *rawObject) marshal(indent string) []byte {
+	if len(o.keys) == 0 {
+		return []byte("{}")
+	}
 	var buf bytes.Buffer
-	buf.WriteByte('{')
+	buf.WriteString("{\n")
 	for i, k := range o.keys {
 		if i > 0 {
-			buf.WriteByte(',')
+			buf.WriteString(",\n")
 		}
-		kb, err := json.Marshal(k)
-		if err != nil {
-			return nil, err
-		}
+		kb, _ := json.Marshal(k)
+		buf.WriteString(indent + "  ")
 		buf.Write(kb)
-		buf.WriteByte(':')
-		vb, err := json.Marshal(o.values[k])
-		if err != nil {
-			return nil, err
-		}
-		buf.Write(vb)
+		buf.WriteString(": ")
+		buf.Write(bytes.TrimSpace(o.values[k]))
 	}
-	buf.WriteByte('}')
-	return buf.Bytes(), nil
+	buf.WriteString("\n" + indent + "}")
+	return buf.Bytes()
 }
 
-func parseOrderedJSON(data []byte) (any, error) {
-	dec := json.NewDecoder(bytes.NewReader(data))
-	dec.UseNumber()
-	v, err := readOrderedValue(dec)
+func marshalRawArray(items []json.RawMessage, indent string) []byte {
+	if len(items) == 0 {
+		return []byte("[]")
+	}
+	var buf bytes.Buffer
+	buf.WriteString("[\n")
+	for i, it := range items {
+		if i > 0 {
+			buf.WriteString(",\n")
+		}
+		buf.WriteString(indent + "  ")
+		buf.Write(bytes.TrimSpace(it))
+	}
+	buf.WriteString("\n" + indent + "]")
+	return buf.Bytes()
+}
+
+func parseRawObject(raw []byte) (*rawObject, error) {
+	dec := json.NewDecoder(bytes.NewReader(raw))
+	tok, err := dec.Token()
 	if err != nil {
 		return nil, err
 	}
-	if tok, err := dec.Token(); err != io.EOF || tok != nil {
-		if err == nil {
-			err = fmt.Errorf("unexpected trailing JSON token %v", tok)
+	if d, ok := tok.(json.Delim); !ok || d != '{' {
+		return nil, fmt.Errorf("expected JSON object")
+	}
+	obj := newRawObject()
+	for dec.More() {
+		kt, err := dec.Token()
+		if err != nil {
+			return nil, err
 		}
+		key, ok := kt.(string)
+		if !ok {
+			return nil, fmt.Errorf("object key is not a string")
+		}
+		var rm json.RawMessage
+		if err := dec.Decode(&rm); err != nil {
+			return nil, err
+		}
+		obj.set(key, rm)
+	}
+	if _, err := dec.Token(); err != nil {
+		return nil, err
+	}
+	return obj, nil
+}
+
+func parseRawArray(raw []byte) ([]json.RawMessage, error) {
+	var arr []json.RawMessage
+	if err := json.Unmarshal(raw, &arr); err != nil {
+		return nil, err
+	}
+	return arr, nil
+}
+
+func decodePlain(raw []byte) (any, error) {
+	dec := json.NewDecoder(bytes.NewReader(raw))
+	dec.UseNumber()
+	var v any
+	if err := dec.Decode(&v); err != nil {
 		return nil, err
 	}
 	return v, nil
 }
 
-func readOrderedValue(dec *json.Decoder) (any, error) {
-	tok, err := dec.Token()
+func decodePlainObject(raw []byte) (map[string]any, error) {
+	v, err := decodePlain(raw)
 	if err != nil {
 		return nil, err
 	}
-	switch t := tok.(type) {
-	case json.Delim:
-		switch t {
-		case '{':
-			obj := newOrderedObject()
-			for dec.More() {
-				kt, err := dec.Token()
-				if err != nil {
-					return nil, err
-				}
-				key, ok := kt.(string)
-				if !ok {
-					return nil, fmt.Errorf("object key is not a string")
-				}
-				val, err := readOrderedValue(dec)
-				if err != nil {
-					return nil, err
-				}
-				obj.set(key, val)
-			}
-			if _, err := dec.Token(); err != nil {
-				return nil, err
-			}
-			return obj, nil
-		case '[':
-			var arr []any
-			for dec.More() {
-				val, err := readOrderedValue(dec)
-				if err != nil {
-					return nil, err
-				}
-				arr = append(arr, val)
-			}
-			if _, err := dec.Token(); err != nil {
-				return nil, err
-			}
-			if arr == nil {
-				arr = []any{}
-			}
-			return arr, nil
-		}
-		return nil, fmt.Errorf("unexpected delimiter %q", string(t))
-	default:
-		return tok, nil
+	m, ok := v.(map[string]any)
+	if !ok {
+		return nil, fmt.Errorf("expected JSON object")
 	}
+	return m, nil
 }
 
-func orderedEqual(a, b any) bool {
-	ab, err1 := json.Marshal(a)
-	bb, err2 := json.Marshal(b)
-	return err1 == nil && err2 == nil && bytes.Equal(ab, bb)
+// hasUnpairedSurrogateEscape reports a \uD800-\uDFFF escape inside a JSON
+// string that is not part of a valid surrogate pair. Go's decoder would
+// silently replace it with U+FFFD, changing user data.
+func hasUnpairedSurrogateEscape(data []byte) bool {
+	hex4 := func(i int) (int, bool) {
+		if i+4 > len(data) {
+			return 0, false
+		}
+		v := 0
+		for _, c := range data[i : i+4] {
+			v <<= 4
+			switch {
+			case c >= '0' && c <= '9':
+				v += int(c - '0')
+			case c >= 'a' && c <= 'f':
+				v += int(c-'a') + 10
+			case c >= 'A' && c <= 'F':
+				v += int(c-'A') + 10
+			default:
+				return 0, false
+			}
+		}
+		return v, true
+	}
+	inStr := false
+	for i := 0; i < len(data); i++ {
+		c := data[i]
+		if !inStr {
+			if c == '"' {
+				inStr = true
+			}
+			continue
+		}
+		if c == '"' {
+			inStr = false
+			continue
+		}
+		if c != '\\' || i+1 >= len(data) {
+			continue
+		}
+		if data[i+1] != 'u' {
+			i++ // skip escaped char
+			continue
+		}
+		v, ok := hex4(i + 2)
+		if !ok {
+			return true
+		}
+		i += 5 // now at last hex digit; loop increments past it
+		switch {
+		case v >= 0xD800 && v <= 0xDBFF: // high surrogate: need \uDC00-DFFF next
+			if i+2 >= len(data) || data[i+1] != '\\' || data[i+2] != 'u' {
+				return true
+			}
+			v2, ok2 := hex4(i + 3)
+			if !ok2 || v2 < 0xDC00 || v2 > 0xDFFF {
+				return true
+			}
+			i += 6 // consume the low-surrogate escape except its last digit handling
+		case v >= 0xDC00 && v <= 0xDFFF: // lone low surrogate
+			return true
+		}
+	}
+	return false
 }
 
 // --- verified templates -----------------------------------------------------
 
 type hookTemplate struct {
 	matcher string
-	hooks   []*orderedObject
+	hooks   []map[string]any
 }
 
-func mustTemplate(s string) *orderedObject {
-	v, err := parseOrderedJSON([]byte(s))
+func mustTemplateMap(s string) map[string]any {
+	m, err := decodePlainObject([]byte(s))
 	if err != nil {
 		panic(err)
 	}
-	obj, ok := v.(*orderedObject)
-	if !ok {
-		panic("template is not an object")
-	}
-	return obj
+	return m
 }
 
 func templateGroup(matcher string, hooks ...string) hookTemplate {
 	t := hookTemplate{matcher: matcher}
 	for _, h := range hooks {
-		// Normalize the hook to the same key order the shipped snippets
-		// use; equality is checked on parsed values, not source bytes.
-		t.hooks = append(t.hooks, mustTemplate(h))
+		t.hooks = append(t.hooks, mustTemplateMap(h))
 	}
 	return t
 }
@@ -359,29 +454,37 @@ func safetyHookTemplates(harness string) []hookTemplate {
 	return nil
 }
 
-func looksLikeEngenticHook(entry *orderedObject) bool {
+// looksLikeEngenticHook joins command, commandWindows and args before
+// testing, because the shipped Windows form splits them across fields.
+func looksLikeEngenticHook(entry map[string]any) bool {
+	var b strings.Builder
 	for _, key := range []string{"command", "commandWindows"} {
-		v, ok := entry.get(key)
-		s, isStr := v.(string)
-		if !ok || !isStr {
-			continue
-		}
-		if strings.Contains(s, "one-way-door-guard") {
-			return true
-		}
-		if strings.Contains(s, "engentic.exe") && strings.Contains(s, "one-way-door") {
-			return true
+		if s, ok := entry[key].(string); ok {
+			b.WriteString(s)
+			b.WriteByte(' ')
 		}
 	}
-	if v, ok := entry.get("args"); ok {
-		if arr, isArr := v.([]any); isArr {
-			joined := ""
-			for _, a := range arr {
-				if s, isStr := a.(string); isStr {
-					joined += s + " "
-				}
+	switch a := entry["args"].(type) {
+	case string:
+		b.WriteString(a)
+	case []any:
+		for _, x := range a {
+			if s, ok := x.(string); ok {
+				b.WriteString(s)
+				b.WriteByte(' ')
 			}
-			if strings.Contains(joined, "engentic") && strings.Contains(joined, "one-way-door") {
+		}
+	}
+	return strings.Contains(b.String(), "one-way-door")
+}
+
+func entryMatchesTemplate(entry map[string]any, matcher string, templates []hookTemplate) bool {
+	for _, t := range templates {
+		if t.matcher != matcher {
+			continue
+		}
+		for _, th := range t.hooks {
+			if reflect.DeepEqual(entry, th) {
 				return true
 			}
 		}
@@ -393,155 +496,94 @@ func looksLikeEngenticHook(entry *orderedObject) bool {
 // the new bytes, whether anything changed, whether an ambiguous
 // Engentic-looking entry was kept, and whether the document was malformed.
 func removeVerifiedSafetyHooks(data []byte, harness string) (after []byte, changed, ambiguous, malformed bool) {
-	doc, err := parseOrderedJSON(data)
+	if !utf8.Valid(data) || hasUnpairedSurrogateEscape(data) {
+		return nil, false, false, true
+	}
+	root, err := parseRawObject(data)
 	if err != nil {
 		return nil, false, false, true
 	}
-	root, ok := doc.(*orderedObject)
-	if !ok {
-		return nil, false, false, true
-	}
-	hooksVal, ok := root.get("hooks")
+	hooksRaw, ok := root.get("hooks")
 	if !ok {
 		return data, false, false, false
 	}
-	hooksObj, ok := hooksVal.(*orderedObject)
-	if !ok {
+	hooksObj, err := parseRawObject(hooksRaw)
+	if err != nil {
 		return nil, false, false, true
 	}
-	preVal, ok := hooksObj.get("PreToolUse")
+	preRaw, ok := hooksObj.get("PreToolUse")
 	if !ok {
 		return data, false, false, false
 	}
-	preArr, ok := preVal.([]any)
-	if !ok {
+	preArr, err := parseRawArray(preRaw)
+	if err != nil {
 		return nil, false, false, true
 	}
 	templates := safetyHookTemplates(harness)
-	newGroups := make([]any, 0, len(preArr))
+	newGroups := make([]json.RawMessage, 0, len(preArr))
 	for _, gv := range preArr {
-		group, ok := gv.(*orderedObject)
-		if !ok {
+		group, err := parseRawObject(gv)
+		if err != nil {
 			return nil, false, false, true
 		}
-		hooksInner, ok := group.get("hooks")
+		hooksInnerRaw, ok := group.get("hooks")
 		if !ok {
 			newGroups = append(newGroups, gv)
 			continue
 		}
-		innerArr, ok := hooksInner.([]any)
-		if !ok {
+		innerArr, err := parseRawArray(hooksInnerRaw)
+		if err != nil {
 			return nil, false, false, true
 		}
 		var matcher string
 		if mv, ok := group.get("matcher"); ok {
-			matcher, _ = mv.(string)
+			if s, err := decodePlain(mv); err == nil {
+				matcher, _ = s.(string)
+			}
 		}
-		// Whole-group verified: exact key set, matcher, and every hook.
-		if groupVerified(group, templates) {
-			changed = true
-			continue
-		}
-		kept := make([]any, 0, len(innerArr))
+		kept := make([]json.RawMessage, 0, len(innerArr))
+		dropped := false
 		for _, hv := range innerArr {
-			entry, ok := hv.(*orderedObject)
-			if !ok {
+			entryMap, err := decodePlainObject(hv)
+			if err != nil {
 				kept = append(kept, hv)
 				continue
 			}
-			if entryMatchesTemplate(entry, matcher, templates) {
+			if entryMatchesTemplate(entryMap, matcher, templates) {
 				changed = true
+				dropped = true
 				continue
 			}
-			if looksLikeEngenticHook(entry) {
+			if looksLikeEngenticHook(entryMap) {
 				ambiguous = true
 			}
 			kept = append(kept, hv)
 		}
-		if len(kept) != len(innerArr) {
-			ng := newOrderedObject()
-			for _, k := range group.keys {
-				if k == "hooks" {
-					ng.set(k, kept)
-				} else {
-					ng.set(k, group.values[k])
-				}
-			}
-			newGroups = append(newGroups, ng)
-		} else {
+		if !dropped {
 			newGroups = append(newGroups, gv)
+			continue
 		}
+		if len(kept) == 0 {
+			continue // group emptied by removal: drop it entirely
+		}
+		ng := group.clone()
+		ng.set("hooks", marshalRawArray(kept, "        "))
+		newGroups = append(newGroups, ng.marshal("      "))
 	}
 	if !changed {
 		return data, false, ambiguous, false
 	}
+	newHooks := hooksObj.clone()
 	if len(newGroups) == 0 {
-		hooksObj.delete("PreToolUse")
+		newHooks.delete("PreToolUse")
 	} else {
-		hooksObj.set("PreToolUse", newGroups)
+		newHooks.set("PreToolUse", marshalRawArray(newGroups, "    "))
 	}
-	if len(hooksObj.keys) == 0 {
-		root.delete("hooks")
+	newRoot := root.clone()
+	if len(newHooks.keys) == 0 {
+		newRoot.delete("hooks")
+	} else {
+		newRoot.set("hooks", newHooks.marshal("  "))
 	}
-	out, err := json.MarshalIndent(root, "", "  ")
-	if err != nil {
-		return nil, false, false, true
-	}
-	return append(out, '\n'), true, ambiguous, false
-}
-
-func groupVerified(group *orderedObject, templates []hookTemplate) bool {
-	if len(group.keys) != 2 {
-		return false
-	}
-	mv, ok := group.get("matcher")
-	if !ok {
-		return false
-	}
-	matcher, ok := mv.(string)
-	if !ok || matcher == "" {
-		return false
-	}
-	hv, ok := group.get("hooks")
-	if !ok {
-		return false
-	}
-	inner, ok := hv.([]any)
-	if !ok || len(inner) == 0 {
-		return false
-	}
-	for _, t := range templates {
-		if t.matcher != matcher || len(inner) != len(t.hooks) {
-			continue
-		}
-		all := true
-		for i, entry := range inner {
-			eo, ok := entry.(*orderedObject)
-			if !ok || !orderedEqual(eo, t.hooks[i]) {
-				all = false
-				break
-			}
-		}
-		if all {
-			return true
-		}
-	}
-	return false
-}
-
-func entryMatchesTemplate(entry *orderedObject, matcher string, templates []hookTemplate) bool {
-	if !looksLikeEngenticHook(entry) {
-		return false
-	}
-	for _, t := range templates {
-		if t.matcher != matcher {
-			continue
-		}
-		for _, th := range t.hooks {
-			if orderedEqual(entry, th) {
-				return true
-			}
-		}
-	}
-	return false
+	return append(newRoot.marshal(""), '\n'), true, ambiguous, false
 }

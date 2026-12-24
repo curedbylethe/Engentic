@@ -103,7 +103,7 @@ func TestPlanSafetyHookRemovalCodexCombinedAndAmbiguousMatcher(t *testing.T) {
 	if strings.Contains(after, "commandWindows") {
 		t.Errorf("verified combined entry kept:\n%s", after)
 	}
-	if !strings.Contains(after, `"matcher": "Bash"`) {
+	if !strings.Contains(after, `"matcher":"Bash"`) || !strings.Contains(after, "one-way-door-guard.sh") {
 		t.Errorf("ambiguous entry not kept:\n%s", after)
 	}
 	if plan.Skipped[0].Target == "" || plan.Skipped[0].Manual == "" {
@@ -252,4 +252,93 @@ func TestPlanSafetyHookRemovalRefusals(t *testing.T) {
 			t.Errorf("mode = %o want 640", plan.Entries[0].Mode)
 		}
 	})
+}
+
+func TestPlanRemovalWindowsEntryBesideUserHook(t *testing.T) {
+	home := t.TempDir()
+	body := `{"hooks":{"PreToolUse":[{"matcher":"Bash|PowerShell|Write|Edit|MultiEdit","hooks":[{"type":"command","command":"engentic.exe","args":["hook","one-way-door"],"timeout":5},{"type":"command","command":"user-hook"}]}]}}`
+	writeRemovalFixture(t, home, ".claude/settings.json", body)
+	plan, err := planSafetyHookRemoval(home, []string{"claude-code"}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(plan.Entries) != 1 || len(plan.Skipped) != 0 {
+		t.Fatalf("plan entries=%d skipped=%+v", len(plan.Entries), plan.Skipped)
+	}
+	after := string(plan.Entries[0].AfterBytes)
+	if strings.Contains(after, "engentic.exe") || !strings.Contains(after, "user-hook") {
+		t.Fatalf("after:\n%s", after)
+	}
+}
+
+func TestPlanRemovalWindowsModifiedReportedAmbiguous(t *testing.T) {
+	cases := map[string]string{
+		"timeout30":      `{"hooks":{"PreToolUse":[{"matcher":"Bash|PowerShell|Write|Edit|MultiEdit","hooks":[{"type":"command","command":"engentic.exe","args":["hook","one-way-door"],"timeout":30}]}]}}`,
+		"absolute path":  `{"hooks":{"PreToolUse":[{"matcher":"Bash|PowerShell|Write|Edit|MultiEdit","hooks":[{"type":"command","command":"C:\\bin\\engentic.exe","args":["hook","one-way-door"],"timeout":5}]}]}}`,
+		"pre-rename exe": `{"hooks":{"PreToolUse":[{"matcher":"Bash|PowerShell|Write|Edit|MultiEdit","hooks":[{"type":"command","command":"agent-kit.exe","args":["hook","one-way-door"],"timeout":5}]}]}}`,
+	}
+	for name, body := range cases {
+		t.Run(name, func(t *testing.T) {
+			home := t.TempDir()
+			writeRemovalFixture(t, home, ".claude/settings.json", body)
+			plan, err := planSafetyHookRemoval(home, []string{"claude-code"}, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(plan.Entries) != 0 || len(plan.Skipped) != 1 {
+				t.Fatalf("entries=%d skipped=%+v", len(plan.Entries), plan.Skipped)
+			}
+		})
+	}
+}
+
+func TestPlanRemovalReorderedKeysEntry(t *testing.T) {
+	home := t.TempDir()
+	body := `{"hooks":{"PreToolUse":[{"matcher":"Bash|Write|Edit|MultiEdit","hooks":[{"timeout":5,"command":"$HOME/.agents/engentic/hooks/one-way-door-guard.sh","type":"command"}]}]}}`
+	writeRemovalFixture(t, home, ".claude/settings.json", body)
+	plan, err := planSafetyHookRemoval(home, []string{"claude-code"}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(plan.Entries) != 1 || len(plan.Skipped) != 0 {
+		t.Fatalf("entries=%d skipped=%+v", len(plan.Entries), plan.Skipped)
+	}
+}
+
+func TestRemoveVerifiedInvalidUTF8AndSurrogateMalformed(t *testing.T) {
+	hook := `"hooks":{"PreToolUse":[{"matcher":"Bash|Write|Edit|MultiEdit","hooks":[{"type":"command","command":"$HOME/.agents/engentic/hooks/one-way-door-guard.sh","timeout":5}]}]}`
+	latin1 := []byte("{\"k\":\"caf\xe9\"," + hook + "}")
+	if _, changed, _, malformed := removeVerifiedSafetyHooks(latin1, "claude-code"); changed || !malformed {
+		t.Fatalf("latin1 changed=%v malformed=%v", changed, malformed)
+	}
+	surrogate := []byte(`{"k":"\ud800",` + hook + `}`)
+	if _, changed, _, malformed := removeVerifiedSafetyHooks(surrogate, "claude-code"); changed || !malformed {
+		t.Fatalf("surrogate changed=%v malformed=%v", changed, malformed)
+	}
+	paired := []byte(`{"k":"😀",` + hook + `}`)
+	if after, changed, _, malformed := removeVerifiedSafetyHooks(paired, "claude-code"); malformed || !changed || !strings.Contains(string(after), "😀") {
+		t.Fatalf("paired changed=%v malformed=%v after=%s", changed, malformed, after)
+	}
+}
+
+func TestRemoveVerifiedPreservesHTMLCharsVerbatim(t *testing.T) {
+	body := `{"hooks":{"PreToolUse":[{"matcher":"Bash|Write|Edit|MultiEdit","hooks":[{"type":"command","command":"$HOME/.agents/engentic/hooks/one-way-door-guard.sh","timeout":5},{"type":"command","command":"a && b <x> y"}]}]}}`
+	after, changed, _, malformed := removeVerifiedSafetyHooks([]byte(body), "claude-code")
+	if malformed || !changed {
+		t.Fatalf("changed=%v malformed=%v", changed, malformed)
+	}
+	if !strings.Contains(string(after), "a && b <x> y") || strings.Contains(string(after), `\u0026`) || strings.Contains(string(after), `\u003c`) {
+		t.Fatalf("after:\n%s", after)
+	}
+}
+
+func TestRemoveVerifiedExtraKeyGroupDroppedCleanly(t *testing.T) {
+	body := `{"hooks":{"PreToolUse":[{"matcher":"Bash|Write|Edit|MultiEdit","hooks":[{"type":"command","command":"$HOME/.agents/engentic/hooks/one-way-door-guard.sh","timeout":5}],"extra":1}]}}`
+	after, changed, _, malformed := removeVerifiedSafetyHooks([]byte(body), "claude-code")
+	if malformed || !changed {
+		t.Fatalf("changed=%v malformed=%v", changed, malformed)
+	}
+	if strings.Contains(string(after), `"hooks": []`) || strings.Contains(string(after), "hooks") {
+		t.Fatalf("after:\n%s", after)
+	}
 }
