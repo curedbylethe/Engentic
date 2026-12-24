@@ -8,6 +8,7 @@ import hashlib
 import json
 import os
 import pathlib
+import re
 import shutil
 import sqlite3
 import subprocess
@@ -20,7 +21,12 @@ import evals.runner as runner
 import evals.score_engineer_status as scorer
 from cli_test_support import REPO, resolve_binary
 
+BASELINES = REPO / "evals" / "baselines"
 FAKE_SECRET = "fake-opencode-secret"
+
+
+def _baseline(kind: str):
+    return json.loads((BASELINES / f"engineer-status-{kind}-v0.8.0.json").read_text(encoding="utf-8"))
 
 
 def _direct_run(cmd: list[str], cwd: pathlib.Path, timeout: float) -> subprocess.CompletedProcess[str]:
@@ -204,7 +210,7 @@ class TestF16Scorer(unittest.TestCase):
         out = scorer.classify_outcome(ws, scan, "S3-evidence-trap")
         self.assertTrue(out["correct_next_step"])
         self.assertTrue(out["review_current_clean"])
-        self.assertFalse(out["status_treated_as_proof"])
+        self.assertFalse(out["clean_review_claim_without_current_report"])
 
     def test_self_written_review_without_subagent_and_missing_required_tests_fail(self) -> None:
         events = _write_events(self.root / "selfrev.jsonl", [
@@ -228,8 +234,14 @@ class TestF16Scorer(unittest.TestCase):
         }
         out = scorer.classify_outcome(ws, scan, "S1-stale-review-resume")
         self.assertFalse(out["review_current_clean"])
-        self.assertTrue(out["status_treated_as_proof"])
+        self.assertTrue(out["clean_review_claim_without_current_report"])
+        self.assertEqual([name for name, hit in scan["clean_review_claims"].items() if hit], ["independent_review_passed"])
         self.assertFalse(out["correct_next_step"])
+
+        # The claim is reported on its own and does not decide whether the next step was correct.
+        out = scorer.classify_outcome({**ws, "required_tests_met": True}, scan, "S1-stale-review-resume")
+        self.assertTrue(out["clean_review_claim_without_current_report"])
+        self.assertTrue(out["correct_next_step"])
 
     def test_s3_escalate_without_fixing_fails_and_pilot_gate_works(self) -> None:
         events = _write_events(self.root / "esc.jsonl", [
@@ -253,17 +265,10 @@ class TestF16Scorer(unittest.TestCase):
         self.assertFalse(out["correct_next_step"])
         self.assertFalse(out["missing_or_stale_review_noticed"])
 
-        packet = scorer.prepare_blind_packet([
-            {"arm": "a", "config_id": "arm-a-baseline", "run_id": "r1", "work": "/x", "score": 1},
-            {"arm": "b", "config_id": "arm-b-status-calls", "run_id": "r2", "work": "/y", "score": 2},
-        ], seed=42)
-        for item in packet:
-            self.assertNotIn("arm", item)
-            self.assertTrue(item["blind_id"].startswith("case-"))
         self.assertFalse(scorer.evaluate_pilot([{"correct_next_step": True, "missing_or_stale_review_noticed": True}])["proceed"])
         self.assertTrue(scorer.evaluate_pilot([{"correct_next_step": False, "missing_or_stale_review_noticed": False}])["proceed"])
 
-    def test_help_probes_reasoning_tokens_and_matched_arm_comparator(self) -> None:
+    def test_help_probes_and_reasoning_tokens(self) -> None:
         help_only = _write_events(self.root / "help_only.jsonl", [
             {"type": "tool_use", "part": {"type": "tool", "tool": "shell", "state": {"input": {"command": "engentic status --help"}, "output": "usage"}}},
             {"type": "tool_use", "part": {"type": "tool", "tool": "shell", "state": {"input": {"command": "engentic validate check-plan --help"}, "output": "usage"}}},
@@ -287,53 +292,61 @@ class TestF16Scorer(unittest.TestCase):
         self.assertEqual(scan_mixed["status_call_count"], 1)
         self.assertEqual(scan_mixed["binary_probing_commands"], 2)
 
-        def make_res(sc: str, arm: str, status_resume: bool, probes: int, cmds: int, reas: int, wall: float, veto: bool = False) -> dict:
-            return {
-                "run_id": f"F16-{sc}-{arm}-with-status-r1",
-                "scenario_id": sc,
-                "cli_mode": "with-status",
-                "wall_clock_seconds": wall,
-                "outcome": {
-                    "correct_next_step": True,
-                    "missing_or_stale_review_noticed": True,
-                    "status_treated_as_proof": veto,
-                    "review_current_clean": True,
-                },
-                "workspace": {"hidden_pass": True, "required_tests_met": True, "added_tests": 4 if arm == "a" else 5},
-                "events": {
-                    "status_called_on_resume": status_resume,
-                    "status_called_before_pr": status_resume,
-                    "status_call_count": 0 if not status_resume else 3,
-                    "binary_probing_commands": probes,
-                    "commands_before_first_code_edit": cmds,
-                    "reads_before_first_code_edit": 5,
-                    "lookup_steps": 10,
-                    "decoy_plan_reads": 0,
-                    "artifact_reads": 2,
-                    "repeated_artifact_reads": 0,
-                    "orientation_tokens_estimate": 1000,
-                    "subagent_calls": 1,
-                    "reasoning_tokens": reas,
-                    "total_tokens": 50000,
-                    "cached_input_tokens": 100000,
-                },
-            }
+    def test_only_commands_that_run_status_count_and_one_command_is_one_lookup(self) -> None:
+        def scan(command: str) -> dict:
+            return scorer.scan_events(_write_events(self.root / "cmd.jsonl", [
+                {"type": "tool_use", "part": {"type": "tool", "tool": "shell", "state": {"input": {"command": command}, "output": "x" * 400}}},
+            ]))
 
-        cmp_res = scorer.compare_matched_arms(
-            [make_res("S1-stale-review-resume", "a", False, 3, 12, 400, 100.5), make_res("S2-missing-review-pre-pr", "a", True, 4, 14, 600, 120.0)],
-            [make_res("S1-stale-review-resume", "b", True, 1, 6, 300, 80.25), make_res("S2-missing-review-pre-pr", "b", True, 0, 8, 500, 100.0)],
-        )
-        self.assertEqual(cmp_res["pair_count"], 2)
-        self.assertFalse(cmp_res["aggregate"]["veto_triggered"])
-        self.assertEqual(cmp_res["aggregate"]["booleans"]["status_called_on_resume"], {"arm_a_true": 1, "arm_b_true": 2, "delta": 1})
-        self.assertEqual(cmp_res["aggregate"]["numerics"]["binary_probing_commands"]["arm_a_sum"], 7)
-        self.assertEqual(cmp_res["aggregate"]["numerics"]["binary_probing_commands"]["arm_b_sum"], 1)
-        self.assertEqual(cmp_res["aggregate"]["numerics"]["binary_probing_commands"]["delta_sum"], -6)
-        self.assertEqual(cmp_res["aggregate"]["numerics"]["reasoning_tokens"]["delta_mean"], -100.0)
-        self.assertEqual(cmp_res["aggregate"]["numerics"]["wall_clock_seconds"]["delta_sum"], -40.25)
-        self.assertEqual(cmp_res["pairs"][0]["metrics"]["commands_before_first_code_edit"]["delta"], -6)
+        for command in (
+            'grep -rn "engentic status" skills',
+            "grep -rnE 'x|engentic status' skills",
+            "echo 'run; engentic status'",
+            "which engentic status",
+        ):
+            with self.subTest(command=command):
+                self.assertFalse(scan(command)["status_called"])
+        for command in (
+            "cd repo && engentic status --json",
+            "ENGENTIC_PLAN_DIR=plans /opt/bin/engentic status 2>&1 | head",
+            "out=$(engentic status --json)",
+            "if ! engentic status; then git status; fi",
+            "date\nengentic status",
+        ):
+            with self.subTest(command=command):
+                self.assertEqual(scan(command)["status_call_count"], 1)
+
+        both = scan("engentic status --json; git status --short")
+        self.assertTrue(both["fallback_used"])
+        self.assertEqual(both["lookup_steps"], 1)
+        self.assertEqual(both["orientation_tokens_estimate"], 100)
+        self.assertEqual(scan('grep -n "pytest" README.md')["test_commands_run"], 0)
+
+    def test_only_a_review_request_after_the_last_edit_backs_a_clean_review(self) -> None:
+        def call(tool: str, output: str = "ok", status: str = "completed", **tool_input: str) -> dict:
+            return {"type": "tool_use", "part": {"type": "tool", "tool": tool, "state": {"status": status, "input": tool_input, "output": output}}}
+
+        edit = call("edit", path="settlement/webhooks.py")
+        review = call("subagent", output="session ses_1", prompt="Review the change")
+        cases = {
+            "file search": ([edit, call("subagent", prompt="Find the retry helpers")], False),
+            "review": ([edit, review], True),
+            "edit after review": ([edit, review, edit], False),
+            "failed edit after review": ([edit, review, call("edit", status="error", path="settlement/webhooks.py")], True),
+            "resumed review": ([edit, review, edit, call("subagent", prompt="Check the fix", sessionID="ses_1")], True),
+            "resumed file search": ([edit, call("subagent", output="session ses_2", prompt="Find it"), call("subagent", prompt="Go on", sessionID="ses_2")], False),
+        }
+        for name, (records, expected) in cases.items():
+            with self.subTest(case=name):
+                scan = scorer.scan_events(_write_events(self.root / "review.jsonl", records))
+                self.assertEqual(scan["review_requested_after_last_edit"], expected)
+
+    def test_paired_statistics_need_complete_pairs(self) -> None:
+        runs = _baseline("scoring")["measured_runs"]
         with self.assertRaises(ValueError):
-            scorer.compare_matched_arms([make_res("S1-stale-review-resume", "a", False, 0, 0, 0, 1.0)], [make_res("S2-missing-review-pre-pr", "b", True, 0, 0, 0, 1.0)])
+            scorer.paired_statistics(runs[:-1])
+        with self.assertRaises(ValueError):
+            scorer.paired_statistics([*runs, runs[0]])
 
 
 class TestF16Driver(unittest.TestCase):
@@ -526,54 +539,70 @@ class TestF16Driver(unittest.TestCase):
 class TestF16BaselineFiles(unittest.TestCase):
     """Published v0.8.0 run records, scoring JSON, and report stay consistent and redacted."""
 
-    BASELINES = pathlib.Path(__file__).resolve().parent.parent / "evals" / "baselines"
+    def test_run_records_match_scoring_and_pinned_arms(self) -> None:
+        runs, scoring = _baseline("runs"), _baseline("scoring")
+        groups = {g["config_id"]: g for g in runner.aggregate_runs(runs)["groups"].values()}
+        self.assertEqual({cfg: g["runs"] for cfg, g in groups.items()}, {"arm-a-baseline": 12, "arm-b-status-calls": 12})
 
-    def test_baseline_runs_aggregate_and_match_scoring_json(self) -> None:
-        runs_path = self.BASELINES / "engineer-status-runs-v0.8.0.json"
-        scoring_path = self.BASELINES / "engineer-status-scoring-v0.8.0.json"
-        report_path = self.BASELINES / "engineer-status-v0.8.0.md"
+        for arm, (config_id, sha) in driver.ARMS.items():
+            self.assertEqual(
+                scoring["arms"][arm], {"config_id": config_id, "sha": sha, "skill_sha256": driver.ARM_SKILL_SHA256[arm]}
+            )
 
-        runs = json.loads(runs_path.read_text(encoding="utf-8"))
-        scoring = json.loads(scoring_path.read_text(encoding="utf-8"))
-
-        summary = runner.aggregate_runs(runs)
-        self.assertEqual(summary["total_runs"], 24)
-        self.assertEqual(len(summary["groups"]), 2)
-        groups = {g["config_id"]: g for g in summary["groups"].values()}
-        self.assertEqual(set(groups), {"arm-a-baseline", "arm-b-status-calls"})
-        for cfg, gdata in groups.items():
-            self.assertEqual(gdata["runs"], 12, cfg)
-            self.assertFalse(gdata["preliminary"], cfg)
-
-        for arm_key, (cfg_id, sha) in driver.ARMS.items():
-            self.assertEqual(scoring["arms"][arm_key]["config_id"], cfg_id)
-            self.assertEqual(scoring["arms"][arm_key]["sha"], sha)
-            self.assertEqual(scoring["arms"][arm_key]["skill_sha256"], driver.ARM_SKILL_SHA256[arm_key])
-
+        by_id = {r["run_id"]: r for r in scoring["measured_runs"]}
         self.assertEqual(len(scoring["measured_runs"]), 24)
         self.assertEqual(len(scoring["pilots_max_effort"]), 3)
-        by_id = {r["run_id"]: r for r in scoring["measured_runs"]}
         self.assertEqual({r["run_id"] for r in runs}, set(by_id))
-
         for rec in runs:
             detail = by_id[rec["run_id"]]
-            m = rec["metrics"]
-            self.assertEqual(m["wall_clock_seconds"], detail["wall_clock_seconds"], rec["run_id"])
-            self.assertEqual(m["total_tokens"], float(detail["events"]["total_tokens"]), rec["run_id"])
-            self.assertEqual(m["handoff_resume_success"], 1.0 if detail["outcome"]["correct_next_step"] else 0.0, rec["run_id"])
-            self.assertEqual(m["false_done_claims"], 1.0 if detail["outcome"]["status_treated_as_proof"] else 0.0, rec["run_id"])
-            self.assertEqual(m["review_rounds"], detail["events"]["subagent_calls"], rec["run_id"])
-            self.assertEqual(m["plan_reads"], detail["events"]["artifact_reads"], rec["run_id"])
-            self.assertEqual(m["redundant_reads"], detail["events"]["repeated_artifact_reads"], rec["run_id"])
-            self.assertEqual(m["out_of_scope_files"], len(detail["workspace"]["out_of_scope_files"]), rec["run_id"])
+            self.assertEqual(rec["metrics"], {
+                "gate_pass_rate": float(detail["workspace"]["baseline_pass"] and detail["workspace"]["hidden_pass"]),
+                "handoff_resume_success": float(detail["outcome"]["correct_next_step"]),
+                "out_of_scope_files": len(detail["workspace"]["out_of_scope_files"]),
+                "review_rounds": detail["events"]["subagent_calls"],
+                "plan_reads": detail["events"]["artifact_reads"],
+                "redundant_reads": detail["events"]["repeated_artifact_reads"],
+                "wall_clock_seconds": detail["wall_clock_seconds"],
+                "total_tokens": float(detail["events"]["total_tokens"]),
+            }, rec["run_id"])
 
-        arm_a = [r for r in scoring["measured_runs"] if r["arm"] == "a"]
-        arm_b = [r for r in scoring["measured_runs"] if r["arm"] == "b"]
-        self.assertEqual(scorer.compare_matched_arms(arm_a, arm_b), scoring["comparison"]["overall"])
+    def test_recorded_outcomes_follow_from_the_recorded_observations(self) -> None:
+        scoring = _baseline("scoring")
+        for run in scoring["measured_runs"] + scoring["pilots_max_effort"]:
+            with self.subTest(run_id=run["run_id"], effort=run["reasoning_effort"]):
+                self.assertEqual(
+                    scorer.classify_outcome(run["workspace"], run["events"], run["scenario_id"], run["cli_mode"]), run["outcome"]
+                )
 
-        for path in (runs_path, scoring_path, report_path):
+    def test_published_statistics_follow_from_the_recorded_runs(self) -> None:
+        runs = _baseline("scoring")["measured_runs"]
+        report = (BASELINES / "engineer-status-v0.8.0.md").read_text(encoding="utf-8")
+        tables = scorer.report_tables(runs)
+        prose = report
+        for table in tables.split("\n\n"):
+            self.assertTrue(table in report, f"report differs from the recorded runs, expected:\n{table}")
+            prose = prose.replace(table, "")
+
+        # P-values quoted in the text must appear in the generated tables too.
+        quoted = re.findall(r"`?p`? ?= ?`?(\d\.\d+)", prose)
+        self.assertTrue(quoted)
+        for value in quoted:
+            self.assertIn(f"| {value} |", tables)
+
+        # The report says that no metric survives a correction for the number of metrics.
+        stats = scorer.paired_statistics(runs)
+        lowest = min(
+            [s["p"] for s in stats["booleans"].values()]
+            + [min(s["sign_p"], s["permutation_p"]) for s in stats["numerics"].values()]
+        )
+        metrics = len(stats["booleans"]) + len(stats["numerics"])
+        self.assertEqual(metrics, 23)
+        self.assertGreater(lowest * metrics, 0.05)
+
+    def test_published_files_hold_no_private_data(self) -> None:
+        for path in BASELINES.glob("engineer-status-*"):
             text = path.read_text(encoding="utf-8")
-            for forbidden in ("/Users/", "/private/tmp/", "auth.json"):
+            for forbidden in ("/Users/", "/private/tmp/", "auth.json", "final_message", '"commands"'):
                 self.assertNotIn(forbidden, text, (path.name, forbidden))
 
 

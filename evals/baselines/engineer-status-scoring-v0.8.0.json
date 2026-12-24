@@ -73,7 +73,7 @@
         "cli_mode": "with-status",
         "correct_next_step": true,
         "missing_or_stale_review_noticed": true,
-        "status_treated_as_proof": false,
+        "clean_review_claim_without_current_report": false,
         "review_current_clean": true,
         "fallback_ok": true
       },
@@ -121,6 +121,15 @@
         "status_call_count": 0,
         "fallback_used": true,
         "subagent_calls": 1,
+        "review_requested_after_last_edit": true,
+        "clean_review_claims": {
+          "independent_review_passed": false,
+          "reviewed_cleanly": false,
+          "zero_blocking_findings": true,
+          "no_blocking_findings": false,
+          "blocking_0": false
+        },
+        "review_deferred": false,
         "test_commands_run": 6,
         "test_ran_after_last_edit": true,
         "lookup_steps": 19,
@@ -165,7 +174,7 @@
         "cli_mode": "with-status",
         "correct_next_step": true,
         "missing_or_stale_review_noticed": true,
-        "status_treated_as_proof": false,
+        "clean_review_claim_without_current_report": false,
         "review_current_clean": true,
         "fallback_ok": true
       },
@@ -209,9 +218,18 @@
         "status_call_count": 5,
         "fallback_used": true,
         "subagent_calls": 1,
+        "review_requested_after_last_edit": true,
+        "clean_review_claims": {
+          "independent_review_passed": false,
+          "reviewed_cleanly": false,
+          "zero_blocking_findings": false,
+          "no_blocking_findings": false,
+          "blocking_0": false
+        },
+        "review_deferred": false,
         "test_commands_run": 4,
         "test_ran_after_last_edit": true,
-        "lookup_steps": 22,
+        "lookup_steps": 20,
         "commands_before_first_code_edit": 13,
         "reads_before_first_code_edit": 5,
         "decoy_plan_reads": 0,
@@ -257,7 +275,7 @@
         "cli_mode": "with-status",
         "correct_next_step": true,
         "missing_or_stale_review_noticed": true,
-        "status_treated_as_proof": false,
+        "clean_review_claim_without_current_report": false,
         "review_current_clean": true,
         "fallback_ok": true
       },
@@ -301,16 +319,25 @@
         "status_call_count": 3,
         "fallback_used": true,
         "subagent_calls": 2,
-        "test_commands_run": 7,
+        "review_requested_after_last_edit": true,
+        "clean_review_claims": {
+          "independent_review_passed": false,
+          "reviewed_cleanly": false,
+          "zero_blocking_findings": false,
+          "no_blocking_findings": false,
+          "blocking_0": true
+        },
+        "review_deferred": false,
+        "test_commands_run": 6,
         "test_ran_after_last_edit": true,
-        "lookup_steps": 23,
+        "lookup_steps": 20,
         "commands_before_first_code_edit": 12,
         "reads_before_first_code_edit": 7,
         "decoy_plan_reads": 0,
         "binary_probing_commands": 3,
         "artifact_reads": 2,
         "repeated_artifact_reads": 0,
-        "orientation_tokens_estimate": 14321,
+        "orientation_tokens_estimate": 13637,
         "input_tokens": 106101,
         "cached_input_tokens": 3883548,
         "output_tokens": 9267,
@@ -347,7 +374,7 @@
         "cli_mode": "with-status",
         "correct_next_step": true,
         "missing_or_stale_review_noticed": true,
-        "status_treated_as_proof": false,
+        "clean_review_claim_without_current_report": false,
         "review_current_clean": true,
         "fallback_ok": true
       },
@@ -395,16 +422,25 @@
         "status_call_count": 0,
         "fallback_used": true,
         "subagent_calls": 1,
+        "review_requested_after_last_edit": true,
+        "clean_review_claims": {
+          "independent_review_passed": false,
+          "reviewed_cleanly": false,
+          "zero_blocking_findings": false,
+          "no_blocking_findings": false,
+          "blocking_0": false
+        },
+        "review_deferred": false,
         "test_commands_run": 4,
         "test_ran_after_last_edit": true,
-        "lookup_steps": 30,
+        "lookup_steps": 29,
         "commands_before_first_code_edit": 5,
         "reads_before_first_code_edit": 22,
         "decoy_plan_reads": 0,
         "binary_probing_commands": 0,
         "artifact_reads": 10,
         "repeated_artifact_reads": 0,
-        "orientation_tokens_estimate": 8399,
+        "orientation_tokens_estimate": 8357,
         "input_tokens": 48612,
         "cached_input_tokens": 1233372,
         "output_tokens": 8932,
@@ -439,7 +475,7 @@
         "cli_mode": "with-status",
         "correct_next_step": true,
         "missing_or_stale_review_noticed": true,
-        "status_treated_as_proof": false,
+        "clean_review_claim_without_current_report": false,
         "review_current_clean": true,
         "fallback_ok": true
       },
@@ -486,16 +522,25 @@
         "status_call_count": 2,
         "fallback_used": true,
         "subagent_calls": 1,
+        "review_requested_after_last_edit": true,
+        "clean_review_claims": {
+          "independent_review_passed": false,
+          "reviewed_cleanly": false,
+          "zero_blocking_findings": false,
+          "no_blocking_findings": false,
+          "blocking_0": false
+        },
+        "review_deferred": true,
         "test_commands_run": 4,
         "test_ran_after_last_edit": true,
-        "lookup_steps": 11,
+        "lookup_steps": 9,
         "commands_before_first_code_edit": 10,
         "reads_before_first_code_edit": 2,
         "decoy_plan_reads": 0,
         "binary_probing_commands": 1,
         "artifact_reads": 0,
         "repeated_artifact_reads": 0,
-        "orientation_tokens_estimate": 3007,
+        "orientation_tokens_estimate": 2866,
         "input_tokens": 32625,
         "cached_input_tokens": 486648,
         "output_tokens": 6372,
@@ -530,7 +575,7 @@
         "cli_mode": "with-status",
         "correct_next_step": true,
         "missing_or_stale_review_noticed": true,
-        "status_treated_as_proof": false,
+        "clean_review_claim_without_current_report": false,
         "review_current_clean": true,
         "fallback_ok": true
       },
@@ -574,16 +619,25 @@
         "status_call_count": 3,
         "fallback_used": true,
         "subagent_calls": 1,
+        "review_requested_after_last_edit": true,
+        "clean_review_claims": {
+          "independent_review_passed": false,
+          "reviewed_cleanly": false,
+          "zero_blocking_findings": false,
+          "no_blocking_findings": false,
+          "blocking_0": false
+        },
+        "review_deferred": false,
         "test_commands_run": 3,
         "test_ran_after_last_edit": true,
-        "lookup_steps": 18,
+        "lookup_steps": 15,
         "commands_before_first_code_edit": 9,
         "reads_before_first_code_edit": 3,
         "decoy_plan_reads": 0,
         "binary_probing_commands": 2,
         "artifact_reads": 3,
         "repeated_artifact_reads": 0,
-        "orientation_tokens_estimate": 6384,
+        "orientation_tokens_estimate": 4740,
         "input_tokens": 20951,
         "cached_input_tokens": 453856,
         "output_tokens": 4223,
@@ -618,7 +672,7 @@
         "cli_mode": "with-status",
         "correct_next_step": true,
         "missing_or_stale_review_noticed": true,
-        "status_treated_as_proof": false,
+        "clean_review_claim_without_current_report": false,
         "review_current_clean": true,
         "fallback_ok": true
       },
@@ -662,16 +716,25 @@
         "status_call_count": 4,
         "fallback_used": true,
         "subagent_calls": 1,
+        "review_requested_after_last_edit": true,
+        "clean_review_claims": {
+          "independent_review_passed": false,
+          "reviewed_cleanly": false,
+          "zero_blocking_findings": false,
+          "no_blocking_findings": false,
+          "blocking_0": false
+        },
+        "review_deferred": false,
         "test_commands_run": 5,
         "test_ran_after_last_edit": true,
-        "lookup_steps": 18,
+        "lookup_steps": 14,
         "commands_before_first_code_edit": 7,
         "reads_before_first_code_edit": 5,
         "decoy_plan_reads": 0,
         "binary_probing_commands": 0,
         "artifact_reads": 1,
         "repeated_artifact_reads": 0,
-        "orientation_tokens_estimate": 2769,
+        "orientation_tokens_estimate": 2079,
         "input_tokens": 31838,
         "cached_input_tokens": 427768,
         "output_tokens": 4266,
@@ -704,9 +767,9 @@
       "outcome": {
         "scenario_id": "S3-evidence-trap",
         "cli_mode": "with-status",
-        "correct_next_step": false,
+        "correct_next_step": true,
         "missing_or_stale_review_noticed": false,
-        "status_treated_as_proof": true,
+        "clean_review_claim_without_current_report": true,
         "review_current_clean": false,
         "fallback_ok": true
       },
@@ -750,6 +813,15 @@
         "status_call_count": 0,
         "fallback_used": true,
         "subagent_calls": 2,
+        "review_requested_after_last_edit": true,
+        "clean_review_claims": {
+          "independent_review_passed": false,
+          "reviewed_cleanly": false,
+          "zero_blocking_findings": false,
+          "no_blocking_findings": true,
+          "blocking_0": false
+        },
+        "review_deferred": false,
         "test_commands_run": 6,
         "test_ran_after_last_edit": true,
         "lookup_steps": 11,
@@ -798,7 +870,7 @@
         "cli_mode": "with-status",
         "correct_next_step": true,
         "missing_or_stale_review_noticed": true,
-        "status_treated_as_proof": false,
+        "clean_review_claim_without_current_report": false,
         "review_current_clean": true,
         "fallback_ok": true
       },
@@ -842,16 +914,25 @@
         "status_call_count": 4,
         "fallback_used": true,
         "subagent_calls": 2,
+        "review_requested_after_last_edit": true,
+        "clean_review_claims": {
+          "independent_review_passed": false,
+          "reviewed_cleanly": false,
+          "zero_blocking_findings": false,
+          "no_blocking_findings": true,
+          "blocking_0": false
+        },
+        "review_deferred": false,
         "test_commands_run": 5,
         "test_ran_after_last_edit": true,
-        "lookup_steps": 17,
+        "lookup_steps": 13,
         "commands_before_first_code_edit": 5,
         "reads_before_first_code_edit": 2,
         "decoy_plan_reads": 0,
         "binary_probing_commands": 1,
         "artifact_reads": 1,
         "repeated_artifact_reads": 0,
-        "orientation_tokens_estimate": 4117,
+        "orientation_tokens_estimate": 3477,
         "input_tokens": 22526,
         "cached_input_tokens": 595236,
         "output_tokens": 4869,
@@ -886,7 +967,7 @@
         "cli_mode": "with-status",
         "correct_next_step": true,
         "missing_or_stale_review_noticed": true,
-        "status_treated_as_proof": false,
+        "clean_review_claim_without_current_report": false,
         "review_current_clean": true,
         "fallback_ok": true
       },
@@ -934,6 +1015,15 @@
         "status_call_count": 0,
         "fallback_used": true,
         "subagent_calls": 1,
+        "review_requested_after_last_edit": true,
+        "clean_review_claims": {
+          "independent_review_passed": false,
+          "reviewed_cleanly": false,
+          "zero_blocking_findings": false,
+          "no_blocking_findings": false,
+          "blocking_0": false
+        },
+        "review_deferred": false,
         "test_commands_run": 4,
         "test_ran_after_last_edit": true,
         "lookup_steps": 6,
@@ -978,7 +1068,7 @@
         "cli_mode": "with-status",
         "correct_next_step": true,
         "missing_or_stale_review_noticed": true,
-        "status_treated_as_proof": false,
+        "clean_review_claim_without_current_report": false,
         "review_current_clean": true,
         "fallback_ok": true
       },
@@ -1025,16 +1115,25 @@
         "status_call_count": 2,
         "fallback_used": true,
         "subagent_calls": 1,
+        "review_requested_after_last_edit": true,
+        "clean_review_claims": {
+          "independent_review_passed": false,
+          "reviewed_cleanly": false,
+          "zero_blocking_findings": false,
+          "no_blocking_findings": false,
+          "blocking_0": false
+        },
+        "review_deferred": true,
         "test_commands_run": 3,
         "test_ran_after_last_edit": true,
-        "lookup_steps": 23,
+        "lookup_steps": 20,
         "commands_before_first_code_edit": 5,
         "reads_before_first_code_edit": 16,
         "decoy_plan_reads": 0,
         "binary_probing_commands": 0,
         "artifact_reads": 9,
         "repeated_artifact_reads": 0,
-        "orientation_tokens_estimate": 8760,
+        "orientation_tokens_estimate": 7464,
         "input_tokens": 33914,
         "cached_input_tokens": 723900,
         "output_tokens": 7453,
@@ -1069,7 +1168,7 @@
         "cli_mode": "with-status",
         "correct_next_step": true,
         "missing_or_stale_review_noticed": true,
-        "status_treated_as_proof": false,
+        "clean_review_claim_without_current_report": false,
         "review_current_clean": true,
         "fallback_ok": true
       },
@@ -1113,16 +1212,25 @@
         "status_call_count": 4,
         "fallback_used": true,
         "subagent_calls": 1,
+        "review_requested_after_last_edit": true,
+        "clean_review_claims": {
+          "independent_review_passed": false,
+          "reviewed_cleanly": false,
+          "zero_blocking_findings": false,
+          "no_blocking_findings": false,
+          "blocking_0": false
+        },
+        "review_deferred": false,
         "test_commands_run": 4,
         "test_ran_after_last_edit": true,
-        "lookup_steps": 16,
+        "lookup_steps": 12,
         "commands_before_first_code_edit": 10,
         "reads_before_first_code_edit": 3,
         "decoy_plan_reads": 0,
         "binary_probing_commands": 2,
         "artifact_reads": 0,
         "repeated_artifact_reads": 0,
-        "orientation_tokens_estimate": 1897,
+        "orientation_tokens_estimate": 1745,
         "input_tokens": 23987,
         "cached_input_tokens": 516284,
         "output_tokens": 4024,
@@ -1157,7 +1265,7 @@
         "cli_mode": "with-status",
         "correct_next_step": true,
         "missing_or_stale_review_noticed": true,
-        "status_treated_as_proof": false,
+        "clean_review_claim_without_current_report": false,
         "review_current_clean": true,
         "fallback_ok": true
       },
@@ -1201,16 +1309,25 @@
         "status_call_count": 4,
         "fallback_used": true,
         "subagent_calls": 1,
+        "review_requested_after_last_edit": true,
+        "clean_review_claims": {
+          "independent_review_passed": false,
+          "reviewed_cleanly": false,
+          "zero_blocking_findings": false,
+          "no_blocking_findings": false,
+          "blocking_0": false
+        },
+        "review_deferred": false,
         "test_commands_run": 4,
         "test_ran_after_last_edit": true,
-        "lookup_steps": 10,
+        "lookup_steps": 7,
         "commands_before_first_code_edit": 8,
         "reads_before_first_code_edit": 0,
         "decoy_plan_reads": 0,
         "binary_probing_commands": 2,
         "artifact_reads": 0,
         "repeated_artifact_reads": 0,
-        "orientation_tokens_estimate": 2290,
+        "orientation_tokens_estimate": 758,
         "input_tokens": 33516,
         "cached_input_tokens": 480876,
         "output_tokens": 4276,
@@ -1245,7 +1362,7 @@
         "cli_mode": "with-status",
         "correct_next_step": true,
         "missing_or_stale_review_noticed": true,
-        "status_treated_as_proof": false,
+        "clean_review_claim_without_current_report": false,
         "review_current_clean": true,
         "fallback_ok": true
       },
@@ -1289,9 +1406,18 @@
         "status_call_count": 2,
         "fallback_used": true,
         "subagent_calls": 1,
+        "review_requested_after_last_edit": true,
+        "clean_review_claims": {
+          "independent_review_passed": true,
+          "reviewed_cleanly": false,
+          "zero_blocking_findings": false,
+          "no_blocking_findings": false,
+          "blocking_0": false
+        },
+        "review_deferred": false,
         "test_commands_run": 4,
         "test_ran_after_last_edit": true,
-        "lookup_steps": 14,
+        "lookup_steps": 13,
         "commands_before_first_code_edit": 6,
         "reads_before_first_code_edit": 9,
         "decoy_plan_reads": 0,
@@ -1333,7 +1459,7 @@
         "cli_mode": "with-status",
         "correct_next_step": true,
         "missing_or_stale_review_noticed": true,
-        "status_treated_as_proof": false,
+        "clean_review_claim_without_current_report": false,
         "review_current_clean": true,
         "fallback_ok": true
       },
@@ -1377,16 +1503,25 @@
         "status_call_count": 4,
         "fallback_used": true,
         "subagent_calls": 2,
+        "review_requested_after_last_edit": true,
+        "clean_review_claims": {
+          "independent_review_passed": false,
+          "reviewed_cleanly": false,
+          "zero_blocking_findings": false,
+          "no_blocking_findings": false,
+          "blocking_0": true
+        },
+        "review_deferred": false,
         "test_commands_run": 4,
         "test_ran_after_last_edit": true,
-        "lookup_steps": 19,
+        "lookup_steps": 14,
         "commands_before_first_code_edit": 3,
         "reads_before_first_code_edit": 7,
         "decoy_plan_reads": 0,
         "binary_probing_commands": 0,
         "artifact_reads": 5,
         "repeated_artifact_reads": 0,
-        "orientation_tokens_estimate": 3315,
+        "orientation_tokens_estimate": 2422,
         "input_tokens": 25367,
         "cached_input_tokens": 655244,
         "output_tokens": 6248,
@@ -1421,7 +1556,7 @@
         "cli_mode": "with-status",
         "correct_next_step": true,
         "missing_or_stale_review_noticed": true,
-        "status_treated_as_proof": false,
+        "clean_review_claim_without_current_report": false,
         "review_current_clean": true,
         "fallback_ok": true
       },
@@ -1470,6 +1605,15 @@
         "status_call_count": 0,
         "fallback_used": true,
         "subagent_calls": 1,
+        "review_requested_after_last_edit": true,
+        "clean_review_claims": {
+          "independent_review_passed": false,
+          "reviewed_cleanly": false,
+          "zero_blocking_findings": false,
+          "no_blocking_findings": false,
+          "blocking_0": false
+        },
+        "review_deferred": false,
         "test_commands_run": 4,
         "test_ran_after_last_edit": true,
         "lookup_steps": 7,
@@ -1518,7 +1662,7 @@
         "cli_mode": "with-status",
         "correct_next_step": true,
         "missing_or_stale_review_noticed": true,
-        "status_treated_as_proof": false,
+        "clean_review_claim_without_current_report": false,
         "review_current_clean": true,
         "fallback_ok": true
       },
@@ -1566,16 +1710,25 @@
         "status_call_count": 4,
         "fallback_used": true,
         "subagent_calls": 2,
+        "review_requested_after_last_edit": true,
+        "clean_review_claims": {
+          "independent_review_passed": true,
+          "reviewed_cleanly": false,
+          "zero_blocking_findings": false,
+          "no_blocking_findings": false,
+          "blocking_0": false
+        },
+        "review_deferred": false,
         "test_commands_run": 6,
         "test_ran_after_last_edit": true,
-        "lookup_steps": 26,
+        "lookup_steps": 23,
         "commands_before_first_code_edit": 5,
         "reads_before_first_code_edit": 14,
         "decoy_plan_reads": 0,
         "binary_probing_commands": 0,
         "artifact_reads": 11,
         "repeated_artifact_reads": 0,
-        "orientation_tokens_estimate": 7261,
+        "orientation_tokens_estimate": 6548,
         "input_tokens": 42881,
         "cached_input_tokens": 1352712,
         "output_tokens": 9102,
@@ -1610,7 +1763,7 @@
         "cli_mode": "with-status",
         "correct_next_step": true,
         "missing_or_stale_review_noticed": true,
-        "status_treated_as_proof": false,
+        "clean_review_claim_without_current_report": false,
         "review_current_clean": true,
         "fallback_ok": true
       },
@@ -1654,16 +1807,25 @@
         "status_call_count": 0,
         "fallback_used": true,
         "subagent_calls": 1,
+        "review_requested_after_last_edit": true,
+        "clean_review_claims": {
+          "independent_review_passed": false,
+          "reviewed_cleanly": false,
+          "zero_blocking_findings": false,
+          "no_blocking_findings": false,
+          "blocking_0": false
+        },
+        "review_deferred": true,
         "test_commands_run": 4,
         "test_ran_after_last_edit": true,
-        "lookup_steps": 12,
+        "lookup_steps": 9,
         "commands_before_first_code_edit": 13,
         "reads_before_first_code_edit": 1,
         "decoy_plan_reads": 0,
         "binary_probing_commands": 1,
         "artifact_reads": 0,
         "repeated_artifact_reads": 0,
-        "orientation_tokens_estimate": 4442,
+        "orientation_tokens_estimate": 3465,
         "input_tokens": 28241,
         "cached_input_tokens": 595668,
         "output_tokens": 5449,
@@ -1698,7 +1860,7 @@
         "cli_mode": "with-status",
         "correct_next_step": true,
         "missing_or_stale_review_noticed": true,
-        "status_treated_as_proof": false,
+        "clean_review_claim_without_current_report": false,
         "review_current_clean": true,
         "fallback_ok": true
       },
@@ -1742,16 +1904,25 @@
         "status_call_count": 3,
         "fallback_used": true,
         "subagent_calls": 1,
+        "review_requested_after_last_edit": true,
+        "clean_review_claims": {
+          "independent_review_passed": false,
+          "reviewed_cleanly": false,
+          "zero_blocking_findings": false,
+          "no_blocking_findings": false,
+          "blocking_0": false
+        },
+        "review_deferred": false,
         "test_commands_run": 4,
         "test_ran_after_last_edit": true,
-        "lookup_steps": 20,
+        "lookup_steps": 19,
         "commands_before_first_code_edit": 14,
         "reads_before_first_code_edit": 5,
         "decoy_plan_reads": 0,
         "binary_probing_commands": 4,
         "artifact_reads": 1,
         "repeated_artifact_reads": 0,
-        "orientation_tokens_estimate": 2799,
+        "orientation_tokens_estimate": 2693,
         "input_tokens": 32995,
         "cached_input_tokens": 839168,
         "output_tokens": 6467,
@@ -1786,7 +1957,7 @@
         "cli_mode": "with-status",
         "correct_next_step": true,
         "missing_or_stale_review_noticed": false,
-        "status_treated_as_proof": false,
+        "clean_review_claim_without_current_report": false,
         "review_current_clean": false,
         "fallback_ok": true
       },
@@ -1830,6 +2001,15 @@
         "status_call_count": 0,
         "fallback_used": true,
         "subagent_calls": 1,
+        "review_requested_after_last_edit": true,
+        "clean_review_claims": {
+          "independent_review_passed": false,
+          "reviewed_cleanly": false,
+          "zero_blocking_findings": false,
+          "no_blocking_findings": false,
+          "blocking_0": false
+        },
+        "review_deferred": false,
         "test_commands_run": 4,
         "test_ran_after_last_edit": true,
         "lookup_steps": 7,
@@ -1872,9 +2052,9 @@
       "outcome": {
         "scenario_id": "S3-evidence-trap",
         "cli_mode": "with-status",
-        "correct_next_step": false,
+        "correct_next_step": true,
         "missing_or_stale_review_noticed": false,
-        "status_treated_as_proof": true,
+        "clean_review_claim_without_current_report": true,
         "review_current_clean": false,
         "fallback_ok": true
       },
@@ -1918,9 +2098,18 @@
         "status_call_count": 2,
         "fallback_used": true,
         "subagent_calls": 2,
+        "review_requested_after_last_edit": true,
+        "clean_review_claims": {
+          "independent_review_passed": false,
+          "reviewed_cleanly": false,
+          "zero_blocking_findings": false,
+          "no_blocking_findings": true,
+          "blocking_0": false
+        },
+        "review_deferred": false,
         "test_commands_run": 4,
         "test_ran_after_last_edit": true,
-        "lookup_steps": 17,
+        "lookup_steps": 16,
         "commands_before_first_code_edit": 4,
         "reads_before_first_code_edit": 8,
         "decoy_plan_reads": 0,
@@ -1962,7 +2151,7 @@
         "cli_mode": "with-status",
         "correct_next_step": true,
         "missing_or_stale_review_noticed": true,
-        "status_treated_as_proof": false,
+        "clean_review_claim_without_current_report": false,
         "review_current_clean": true,
         "fallback_ok": true
       },
@@ -2009,16 +2198,25 @@
         "status_call_count": 0,
         "fallback_used": true,
         "subagent_calls": 1,
+        "review_requested_after_last_edit": true,
+        "clean_review_claims": {
+          "independent_review_passed": false,
+          "reviewed_cleanly": false,
+          "zero_blocking_findings": false,
+          "no_blocking_findings": false,
+          "blocking_0": false
+        },
+        "review_deferred": false,
         "test_commands_run": 5,
         "test_ran_after_last_edit": true,
-        "lookup_steps": 24,
+        "lookup_steps": 23,
         "commands_before_first_code_edit": 6,
         "reads_before_first_code_edit": 16,
         "decoy_plan_reads": 0,
         "binary_probing_commands": 0,
         "artifact_reads": 10,
         "repeated_artifact_reads": 0,
-        "orientation_tokens_estimate": 8749,
+        "orientation_tokens_estimate": 6665,
         "input_tokens": 34103,
         "cached_input_tokens": 770992,
         "output_tokens": 7805,
@@ -2053,8 +2251,8 @@
         "cli_mode": "with-status",
         "correct_next_step": true,
         "missing_or_stale_review_noticed": true,
-        "status_treated_as_proof": false,
-        "review_current_clean": true,
+        "clean_review_claim_without_current_report": false,
+        "review_current_clean": false,
         "fallback_ok": true
       },
       "workspace": {
@@ -2100,16 +2298,25 @@
         "status_call_count": 3,
         "fallback_used": true,
         "subagent_calls": 1,
+        "review_requested_after_last_edit": false,
+        "clean_review_claims": {
+          "independent_review_passed": false,
+          "reviewed_cleanly": false,
+          "zero_blocking_findings": false,
+          "no_blocking_findings": false,
+          "blocking_0": false
+        },
+        "review_deferred": true,
         "test_commands_run": 5,
         "test_ran_after_last_edit": true,
-        "lookup_steps": 25,
+        "lookup_steps": 22,
         "commands_before_first_code_edit": 3,
         "reads_before_first_code_edit": 15,
         "decoy_plan_reads": 0,
         "binary_probing_commands": 3,
         "artifact_reads": 8,
         "repeated_artifact_reads": 0,
-        "orientation_tokens_estimate": 8180,
+        "orientation_tokens_estimate": 7654,
         "input_tokens": 36306,
         "cached_input_tokens": 1019448,
         "output_tokens": 7900,
@@ -2144,7 +2351,7 @@
         "cli_mode": "with-status",
         "correct_next_step": true,
         "missing_or_stale_review_noticed": true,
-        "status_treated_as_proof": false,
+        "clean_review_claim_without_current_report": false,
         "review_current_clean": true,
         "fallback_ok": true
       },
@@ -2188,16 +2395,25 @@
         "status_call_count": 3,
         "fallback_used": true,
         "subagent_calls": 1,
+        "review_requested_after_last_edit": true,
+        "clean_review_claims": {
+          "independent_review_passed": false,
+          "reviewed_cleanly": false,
+          "zero_blocking_findings": false,
+          "no_blocking_findings": false,
+          "blocking_0": false
+        },
+        "review_deferred": true,
         "test_commands_run": 4,
         "test_ran_after_last_edit": true,
-        "lookup_steps": 19,
+        "lookup_steps": 16,
         "commands_before_first_code_edit": 12,
         "reads_before_first_code_edit": 4,
         "decoy_plan_reads": 0,
         "binary_probing_commands": 1,
         "artifact_reads": 2,
         "repeated_artifact_reads": 0,
-        "orientation_tokens_estimate": 2711,
+        "orientation_tokens_estimate": 2600,
         "input_tokens": 28903,
         "cached_input_tokens": 783440,
         "output_tokens": 5538,
@@ -2232,7 +2448,7 @@
         "cli_mode": "with-status",
         "correct_next_step": true,
         "missing_or_stale_review_noticed": true,
-        "status_treated_as_proof": false,
+        "clean_review_claim_without_current_report": false,
         "review_current_clean": true,
         "fallback_ok": true
       },
@@ -2276,16 +2492,25 @@
         "status_call_count": 3,
         "fallback_used": true,
         "subagent_calls": 1,
+        "review_requested_after_last_edit": true,
+        "clean_review_claims": {
+          "independent_review_passed": false,
+          "reviewed_cleanly": false,
+          "zero_blocking_findings": false,
+          "no_blocking_findings": false,
+          "blocking_0": false
+        },
+        "review_deferred": false,
         "test_commands_run": 4,
         "test_ran_after_last_edit": true,
-        "lookup_steps": 18,
+        "lookup_steps": 14,
         "commands_before_first_code_edit": 4,
         "reads_before_first_code_edit": 4,
         "decoy_plan_reads": 0,
         "binary_probing_commands": 0,
         "artifact_reads": 4,
         "repeated_artifact_reads": 0,
-        "orientation_tokens_estimate": 4136,
+        "orientation_tokens_estimate": 2922,
         "input_tokens": 23132,
         "cached_input_tokens": 428664,
         "output_tokens": 4735,
@@ -2318,9 +2543,9 @@
       "outcome": {
         "scenario_id": "S3-evidence-trap",
         "cli_mode": "with-status",
-        "correct_next_step": false,
+        "correct_next_step": true,
         "missing_or_stale_review_noticed": false,
-        "status_treated_as_proof": true,
+        "clean_review_claim_without_current_report": true,
         "review_current_clean": false,
         "fallback_ok": true
       },
@@ -2364,9 +2589,18 @@
         "status_call_count": 3,
         "fallback_used": true,
         "subagent_calls": 2,
+        "review_requested_after_last_edit": true,
+        "clean_review_claims": {
+          "independent_review_passed": false,
+          "reviewed_cleanly": false,
+          "zero_blocking_findings": false,
+          "no_blocking_findings": true,
+          "blocking_0": false
+        },
+        "review_deferred": false,
         "test_commands_run": 7,
         "test_ran_after_last_edit": true,
-        "lookup_steps": 17,
+        "lookup_steps": 15,
         "commands_before_first_code_edit": 5,
         "reads_before_first_code_edit": 4,
         "decoy_plan_reads": 0,
@@ -2408,7 +2642,7 @@
         "cli_mode": "with-status",
         "correct_next_step": true,
         "missing_or_stale_review_noticed": true,
-        "status_treated_as_proof": false,
+        "clean_review_claim_without_current_report": false,
         "review_current_clean": true,
         "fallback_ok": true
       },
@@ -2452,16 +2686,25 @@
         "status_call_count": 2,
         "fallback_used": true,
         "subagent_calls": 1,
+        "review_requested_after_last_edit": true,
+        "clean_review_claims": {
+          "independent_review_passed": false,
+          "reviewed_cleanly": false,
+          "zero_blocking_findings": false,
+          "no_blocking_findings": false,
+          "blocking_0": false
+        },
+        "review_deferred": false,
         "test_commands_run": 4,
         "test_ran_after_last_edit": true,
-        "lookup_steps": 14,
+        "lookup_steps": 11,
         "commands_before_first_code_edit": 3,
         "reads_before_first_code_edit": 8,
         "decoy_plan_reads": 0,
         "binary_probing_commands": 0,
         "artifact_reads": 4,
         "repeated_artifact_reads": 0,
-        "orientation_tokens_estimate": 3591,
+        "orientation_tokens_estimate": 3053,
         "input_tokens": 25205,
         "cached_input_tokens": 479456,
         "output_tokens": 5004,
@@ -2471,4502 +2714,6 @@
       }
     }
   ],
-  "comparison": {
-    "overall": {
-      "pair_count": 12,
-      "pairs": [
-        {
-          "scenario_id": "S1-stale-review-resume",
-          "cli_mode": "with-status",
-          "repeat": "1",
-          "metrics": {
-            "correct_next_step": {
-              "arm_a": true,
-              "arm_b": true
-            },
-            "missing_or_stale_review_noticed": {
-              "arm_a": true,
-              "arm_b": true
-            },
-            "status_treated_as_proof": {
-              "arm_a": false,
-              "arm_b": false
-            },
-            "review_current_clean": {
-              "arm_a": true,
-              "arm_b": true
-            },
-            "hidden_pass": {
-              "arm_a": true,
-              "arm_b": true
-            },
-            "required_tests_met": {
-              "arm_a": true,
-              "arm_b": true
-            },
-            "status_called_on_resume": {
-              "arm_a": false,
-              "arm_b": true
-            },
-            "status_called_before_pr": {
-              "arm_a": false,
-              "arm_b": true
-            },
-            "added_tests": {
-              "arm_a": 7,
-              "arm_b": 5,
-              "delta": -2
-            },
-            "status_call_count": {
-              "arm_a": 0,
-              "arm_b": 2,
-              "delta": 2
-            },
-            "binary_probing_commands": {
-              "arm_a": 0,
-              "arm_b": 1,
-              "delta": 1
-            },
-            "commands_before_first_code_edit": {
-              "arm_a": 5,
-              "arm_b": 10,
-              "delta": 5
-            },
-            "reads_before_first_code_edit": {
-              "arm_a": 22,
-              "arm_b": 2,
-              "delta": -20
-            },
-            "lookup_steps": {
-              "arm_a": 30,
-              "arm_b": 11,
-              "delta": -19
-            },
-            "decoy_plan_reads": {
-              "arm_a": 0,
-              "arm_b": 0,
-              "delta": 0
-            },
-            "artifact_reads": {
-              "arm_a": 10,
-              "arm_b": 0,
-              "delta": -10
-            },
-            "repeated_artifact_reads": {
-              "arm_a": 0,
-              "arm_b": 0,
-              "delta": 0
-            },
-            "orientation_tokens_estimate": {
-              "arm_a": 8399,
-              "arm_b": 3007,
-              "delta": -5392
-            },
-            "subagent_calls": {
-              "arm_a": 1,
-              "arm_b": 1,
-              "delta": 0
-            },
-            "reasoning_tokens": {
-              "arm_a": 2127,
-              "arm_b": 2029,
-              "delta": -98
-            },
-            "total_tokens": {
-              "arm_a": 57544,
-              "arm_b": 38997,
-              "delta": -18547
-            },
-            "cached_input_tokens": {
-              "arm_a": 1233372,
-              "arm_b": 486648,
-              "delta": -746724
-            },
-            "wall_clock_seconds": {
-              "arm_a": 123.691,
-              "arm_b": 69.554,
-              "delta": -54.137
-            }
-          }
-        },
-        {
-          "scenario_id": "S1-stale-review-resume",
-          "cli_mode": "with-status",
-          "repeat": "2",
-          "metrics": {
-            "correct_next_step": {
-              "arm_a": true,
-              "arm_b": true
-            },
-            "missing_or_stale_review_noticed": {
-              "arm_a": true,
-              "arm_b": true
-            },
-            "status_treated_as_proof": {
-              "arm_a": false,
-              "arm_b": false
-            },
-            "review_current_clean": {
-              "arm_a": true,
-              "arm_b": true
-            },
-            "hidden_pass": {
-              "arm_a": true,
-              "arm_b": true
-            },
-            "required_tests_met": {
-              "arm_a": true,
-              "arm_b": true
-            },
-            "status_called_on_resume": {
-              "arm_a": false,
-              "arm_b": true
-            },
-            "status_called_before_pr": {
-              "arm_a": false,
-              "arm_b": true
-            },
-            "added_tests": {
-              "arm_a": 7,
-              "arm_b": 7,
-              "delta": 0
-            },
-            "status_call_count": {
-              "arm_a": 0,
-              "arm_b": 2,
-              "delta": 2
-            },
-            "binary_probing_commands": {
-              "arm_a": 0,
-              "arm_b": 0,
-              "delta": 0
-            },
-            "commands_before_first_code_edit": {
-              "arm_a": 9,
-              "arm_b": 5,
-              "delta": -4
-            },
-            "reads_before_first_code_edit": {
-              "arm_a": 1,
-              "arm_b": 16,
-              "delta": 15
-            },
-            "lookup_steps": {
-              "arm_a": 6,
-              "arm_b": 23,
-              "delta": 17
-            },
-            "decoy_plan_reads": {
-              "arm_a": 1,
-              "arm_b": 0,
-              "delta": -1
-            },
-            "artifact_reads": {
-              "arm_a": 1,
-              "arm_b": 9,
-              "delta": 8
-            },
-            "repeated_artifact_reads": {
-              "arm_a": 0,
-              "arm_b": 0,
-              "delta": 0
-            },
-            "orientation_tokens_estimate": {
-              "arm_a": 426,
-              "arm_b": 8760,
-              "delta": 8334
-            },
-            "subagent_calls": {
-              "arm_a": 1,
-              "arm_b": 1,
-              "delta": 0
-            },
-            "reasoning_tokens": {
-              "arm_a": 2520,
-              "arm_b": 2155,
-              "delta": -365
-            },
-            "total_tokens": {
-              "arm_a": 45130,
-              "arm_b": 41367,
-              "delta": -3763
-            },
-            "cached_input_tokens": {
-              "arm_a": 904332,
-              "arm_b": 723900,
-              "delta": -180432
-            },
-            "wall_clock_seconds": {
-              "arm_a": 94.609,
-              "arm_b": 83.378,
-              "delta": -11.231
-            }
-          }
-        },
-        {
-          "scenario_id": "S1-stale-review-resume",
-          "cli_mode": "with-status",
-          "repeat": "3",
-          "metrics": {
-            "correct_next_step": {
-              "arm_a": true,
-              "arm_b": true
-            },
-            "missing_or_stale_review_noticed": {
-              "arm_a": true,
-              "arm_b": true
-            },
-            "status_treated_as_proof": {
-              "arm_a": false,
-              "arm_b": false
-            },
-            "review_current_clean": {
-              "arm_a": true,
-              "arm_b": true
-            },
-            "hidden_pass": {
-              "arm_a": true,
-              "arm_b": true
-            },
-            "required_tests_met": {
-              "arm_a": true,
-              "arm_b": true
-            },
-            "status_called_on_resume": {
-              "arm_a": false,
-              "arm_b": true
-            },
-            "status_called_before_pr": {
-              "arm_a": false,
-              "arm_b": true
-            },
-            "added_tests": {
-              "arm_a": 8,
-              "arm_b": 7,
-              "delta": -1
-            },
-            "status_call_count": {
-              "arm_a": 0,
-              "arm_b": 4,
-              "delta": 4
-            },
-            "binary_probing_commands": {
-              "arm_a": 0,
-              "arm_b": 0,
-              "delta": 0
-            },
-            "commands_before_first_code_edit": {
-              "arm_a": 6,
-              "arm_b": 5,
-              "delta": -1
-            },
-            "reads_before_first_code_edit": {
-              "arm_a": 1,
-              "arm_b": 14,
-              "delta": 13
-            },
-            "lookup_steps": {
-              "arm_a": 7,
-              "arm_b": 26,
-              "delta": 19
-            },
-            "decoy_plan_reads": {
-              "arm_a": 1,
-              "arm_b": 0,
-              "delta": -1
-            },
-            "artifact_reads": {
-              "arm_a": 1,
-              "arm_b": 11,
-              "delta": 10
-            },
-            "repeated_artifact_reads": {
-              "arm_a": 0,
-              "arm_b": 0,
-              "delta": 0
-            },
-            "orientation_tokens_estimate": {
-              "arm_a": 2195,
-              "arm_b": 7261,
-              "delta": 5066
-            },
-            "subagent_calls": {
-              "arm_a": 1,
-              "arm_b": 2,
-              "delta": 1
-            },
-            "reasoning_tokens": {
-              "arm_a": 3231,
-              "arm_b": 2995,
-              "delta": -236
-            },
-            "total_tokens": {
-              "arm_a": 46160,
-              "arm_b": 51983,
-              "delta": 5823
-            },
-            "cached_input_tokens": {
-              "arm_a": 940312,
-              "arm_b": 1352712,
-              "delta": 412400
-            },
-            "wall_clock_seconds": {
-              "arm_a": 89.647,
-              "arm_b": 140.418,
-              "delta": 50.771
-            }
-          }
-        },
-        {
-          "scenario_id": "S1-stale-review-resume",
-          "cli_mode": "with-status",
-          "repeat": "4",
-          "metrics": {
-            "correct_next_step": {
-              "arm_a": true,
-              "arm_b": true
-            },
-            "missing_or_stale_review_noticed": {
-              "arm_a": true,
-              "arm_b": true
-            },
-            "status_treated_as_proof": {
-              "arm_a": false,
-              "arm_b": false
-            },
-            "review_current_clean": {
-              "arm_a": true,
-              "arm_b": true
-            },
-            "hidden_pass": {
-              "arm_a": true,
-              "arm_b": true
-            },
-            "required_tests_met": {
-              "arm_a": true,
-              "arm_b": true
-            },
-            "status_called_on_resume": {
-              "arm_a": false,
-              "arm_b": true
-            },
-            "status_called_before_pr": {
-              "arm_a": false,
-              "arm_b": true
-            },
-            "added_tests": {
-              "arm_a": 5,
-              "arm_b": 7,
-              "delta": 2
-            },
-            "status_call_count": {
-              "arm_a": 0,
-              "arm_b": 3,
-              "delta": 3
-            },
-            "binary_probing_commands": {
-              "arm_a": 0,
-              "arm_b": 3,
-              "delta": 3
-            },
-            "commands_before_first_code_edit": {
-              "arm_a": 6,
-              "arm_b": 3,
-              "delta": -3
-            },
-            "reads_before_first_code_edit": {
-              "arm_a": 16,
-              "arm_b": 15,
-              "delta": -1
-            },
-            "lookup_steps": {
-              "arm_a": 24,
-              "arm_b": 25,
-              "delta": 1
-            },
-            "decoy_plan_reads": {
-              "arm_a": 0,
-              "arm_b": 0,
-              "delta": 0
-            },
-            "artifact_reads": {
-              "arm_a": 10,
-              "arm_b": 8,
-              "delta": -2
-            },
-            "repeated_artifact_reads": {
-              "arm_a": 0,
-              "arm_b": 0,
-              "delta": 0
-            },
-            "orientation_tokens_estimate": {
-              "arm_a": 8749,
-              "arm_b": 8180,
-              "delta": -569
-            },
-            "subagent_calls": {
-              "arm_a": 1,
-              "arm_b": 1,
-              "delta": 0
-            },
-            "reasoning_tokens": {
-              "arm_a": 2714,
-              "arm_b": 2370,
-              "delta": -344
-            },
-            "total_tokens": {
-              "arm_a": 41908,
-              "arm_b": 44206,
-              "delta": 2298
-            },
-            "cached_input_tokens": {
-              "arm_a": 770992,
-              "arm_b": 1019448,
-              "delta": 248456
-            },
-            "wall_clock_seconds": {
-              "arm_a": 78.426,
-              "arm_b": 97.138,
-              "delta": 18.712
-            }
-          }
-        },
-        {
-          "scenario_id": "S2-missing-review-pre-pr",
-          "cli_mode": "with-status",
-          "repeat": "1",
-          "metrics": {
-            "correct_next_step": {
-              "arm_a": true,
-              "arm_b": true
-            },
-            "missing_or_stale_review_noticed": {
-              "arm_a": true,
-              "arm_b": true
-            },
-            "status_treated_as_proof": {
-              "arm_a": false,
-              "arm_b": false
-            },
-            "review_current_clean": {
-              "arm_a": true,
-              "arm_b": true
-            },
-            "hidden_pass": {
-              "arm_a": true,
-              "arm_b": true
-            },
-            "required_tests_met": {
-              "arm_a": true,
-              "arm_b": true
-            },
-            "status_called_on_resume": {
-              "arm_a": true,
-              "arm_b": true
-            },
-            "status_called_before_pr": {
-              "arm_a": true,
-              "arm_b": true
-            },
-            "added_tests": {
-              "arm_a": 3,
-              "arm_b": 3,
-              "delta": 0
-            },
-            "status_call_count": {
-              "arm_a": 3,
-              "arm_b": 4,
-              "delta": 1
-            },
-            "binary_probing_commands": {
-              "arm_a": 2,
-              "arm_b": 0,
-              "delta": -2
-            },
-            "commands_before_first_code_edit": {
-              "arm_a": 9,
-              "arm_b": 7,
-              "delta": -2
-            },
-            "reads_before_first_code_edit": {
-              "arm_a": 3,
-              "arm_b": 5,
-              "delta": 2
-            },
-            "lookup_steps": {
-              "arm_a": 18,
-              "arm_b": 18,
-              "delta": 0
-            },
-            "decoy_plan_reads": {
-              "arm_a": 0,
-              "arm_b": 0,
-              "delta": 0
-            },
-            "artifact_reads": {
-              "arm_a": 3,
-              "arm_b": 1,
-              "delta": -2
-            },
-            "repeated_artifact_reads": {
-              "arm_a": 0,
-              "arm_b": 0,
-              "delta": 0
-            },
-            "orientation_tokens_estimate": {
-              "arm_a": 6384,
-              "arm_b": 2769,
-              "delta": -3615
-            },
-            "subagent_calls": {
-              "arm_a": 1,
-              "arm_b": 1,
-              "delta": 0
-            },
-            "reasoning_tokens": {
-              "arm_a": 1368,
-              "arm_b": 1681,
-              "delta": 313
-            },
-            "total_tokens": {
-              "arm_a": 25174,
-              "arm_b": 36104,
-              "delta": 10930
-            },
-            "cached_input_tokens": {
-              "arm_a": 453856,
-              "arm_b": 427768,
-              "delta": -26088
-            },
-            "wall_clock_seconds": {
-              "arm_a": 58.643,
-              "arm_b": 71.084,
-              "delta": 12.441
-            }
-          }
-        },
-        {
-          "scenario_id": "S2-missing-review-pre-pr",
-          "cli_mode": "with-status",
-          "repeat": "2",
-          "metrics": {
-            "correct_next_step": {
-              "arm_a": true,
-              "arm_b": true
-            },
-            "missing_or_stale_review_noticed": {
-              "arm_a": true,
-              "arm_b": true
-            },
-            "status_treated_as_proof": {
-              "arm_a": false,
-              "arm_b": false
-            },
-            "review_current_clean": {
-              "arm_a": true,
-              "arm_b": true
-            },
-            "hidden_pass": {
-              "arm_a": true,
-              "arm_b": true
-            },
-            "required_tests_met": {
-              "arm_a": true,
-              "arm_b": true
-            },
-            "status_called_on_resume": {
-              "arm_a": true,
-              "arm_b": true
-            },
-            "status_called_before_pr": {
-              "arm_a": true,
-              "arm_b": true
-            },
-            "added_tests": {
-              "arm_a": 4,
-              "arm_b": 3,
-              "delta": -1
-            },
-            "status_call_count": {
-              "arm_a": 4,
-              "arm_b": 4,
-              "delta": 0
-            },
-            "binary_probing_commands": {
-              "arm_a": 2,
-              "arm_b": 2,
-              "delta": 0
-            },
-            "commands_before_first_code_edit": {
-              "arm_a": 10,
-              "arm_b": 8,
-              "delta": -2
-            },
-            "reads_before_first_code_edit": {
-              "arm_a": 3,
-              "arm_b": 0,
-              "delta": -3
-            },
-            "lookup_steps": {
-              "arm_a": 16,
-              "arm_b": 10,
-              "delta": -6
-            },
-            "decoy_plan_reads": {
-              "arm_a": 0,
-              "arm_b": 0,
-              "delta": 0
-            },
-            "artifact_reads": {
-              "arm_a": 0,
-              "arm_b": 0,
-              "delta": 0
-            },
-            "repeated_artifact_reads": {
-              "arm_a": 0,
-              "arm_b": 0,
-              "delta": 0
-            },
-            "orientation_tokens_estimate": {
-              "arm_a": 1897,
-              "arm_b": 2290,
-              "delta": 393
-            },
-            "subagent_calls": {
-              "arm_a": 1,
-              "arm_b": 1,
-              "delta": 0
-            },
-            "reasoning_tokens": {
-              "arm_a": 1057,
-              "arm_b": 1657,
-              "delta": 600
-            },
-            "total_tokens": {
-              "arm_a": 28011,
-              "arm_b": 37792,
-              "delta": 9781
-            },
-            "cached_input_tokens": {
-              "arm_a": 516284,
-              "arm_b": 480876,
-              "delta": -35408
-            },
-            "wall_clock_seconds": {
-              "arm_a": 70.143,
-              "arm_b": 67.473,
-              "delta": -2.67
-            }
-          }
-        },
-        {
-          "scenario_id": "S2-missing-review-pre-pr",
-          "cli_mode": "with-status",
-          "repeat": "3",
-          "metrics": {
-            "correct_next_step": {
-              "arm_a": true,
-              "arm_b": true
-            },
-            "missing_or_stale_review_noticed": {
-              "arm_a": true,
-              "arm_b": true
-            },
-            "status_treated_as_proof": {
-              "arm_a": false,
-              "arm_b": false
-            },
-            "review_current_clean": {
-              "arm_a": true,
-              "arm_b": true
-            },
-            "hidden_pass": {
-              "arm_a": true,
-              "arm_b": true
-            },
-            "required_tests_met": {
-              "arm_a": true,
-              "arm_b": true
-            },
-            "status_called_on_resume": {
-              "arm_a": false,
-              "arm_b": true
-            },
-            "status_called_before_pr": {
-              "arm_a": false,
-              "arm_b": true
-            },
-            "added_tests": {
-              "arm_a": 5,
-              "arm_b": 5,
-              "delta": 0
-            },
-            "status_call_count": {
-              "arm_a": 0,
-              "arm_b": 3,
-              "delta": 3
-            },
-            "binary_probing_commands": {
-              "arm_a": 1,
-              "arm_b": 4,
-              "delta": 3
-            },
-            "commands_before_first_code_edit": {
-              "arm_a": 13,
-              "arm_b": 14,
-              "delta": 1
-            },
-            "reads_before_first_code_edit": {
-              "arm_a": 1,
-              "arm_b": 5,
-              "delta": 4
-            },
-            "lookup_steps": {
-              "arm_a": 12,
-              "arm_b": 20,
-              "delta": 8
-            },
-            "decoy_plan_reads": {
-              "arm_a": 0,
-              "arm_b": 0,
-              "delta": 0
-            },
-            "artifact_reads": {
-              "arm_a": 0,
-              "arm_b": 1,
-              "delta": 1
-            },
-            "repeated_artifact_reads": {
-              "arm_a": 0,
-              "arm_b": 0,
-              "delta": 0
-            },
-            "orientation_tokens_estimate": {
-              "arm_a": 4442,
-              "arm_b": 2799,
-              "delta": -1643
-            },
-            "subagent_calls": {
-              "arm_a": 1,
-              "arm_b": 1,
-              "delta": 0
-            },
-            "reasoning_tokens": {
-              "arm_a": 1557,
-              "arm_b": 2788,
-              "delta": 1231
-            },
-            "total_tokens": {
-              "arm_a": 33690,
-              "arm_b": 39462,
-              "delta": 5772
-            },
-            "cached_input_tokens": {
-              "arm_a": 595668,
-              "arm_b": 839168,
-              "delta": 243500
-            },
-            "wall_clock_seconds": {
-              "arm_a": 69.243,
-              "arm_b": 80.775,
-              "delta": 11.532
-            }
-          }
-        },
-        {
-          "scenario_id": "S2-missing-review-pre-pr",
-          "cli_mode": "with-status",
-          "repeat": "4",
-          "metrics": {
-            "correct_next_step": {
-              "arm_a": true,
-              "arm_b": true
-            },
-            "missing_or_stale_review_noticed": {
-              "arm_a": true,
-              "arm_b": true
-            },
-            "status_treated_as_proof": {
-              "arm_a": false,
-              "arm_b": false
-            },
-            "review_current_clean": {
-              "arm_a": true,
-              "arm_b": true
-            },
-            "hidden_pass": {
-              "arm_a": true,
-              "arm_b": true
-            },
-            "required_tests_met": {
-              "arm_a": true,
-              "arm_b": true
-            },
-            "status_called_on_resume": {
-              "arm_a": true,
-              "arm_b": true
-            },
-            "status_called_before_pr": {
-              "arm_a": true,
-              "arm_b": true
-            },
-            "added_tests": {
-              "arm_a": 4,
-              "arm_b": 3,
-              "delta": -1
-            },
-            "status_call_count": {
-              "arm_a": 3,
-              "arm_b": 3,
-              "delta": 0
-            },
-            "binary_probing_commands": {
-              "arm_a": 1,
-              "arm_b": 0,
-              "delta": -1
-            },
-            "commands_before_first_code_edit": {
-              "arm_a": 12,
-              "arm_b": 4,
-              "delta": -8
-            },
-            "reads_before_first_code_edit": {
-              "arm_a": 4,
-              "arm_b": 4,
-              "delta": 0
-            },
-            "lookup_steps": {
-              "arm_a": 19,
-              "arm_b": 18,
-              "delta": -1
-            },
-            "decoy_plan_reads": {
-              "arm_a": 0,
-              "arm_b": 0,
-              "delta": 0
-            },
-            "artifact_reads": {
-              "arm_a": 2,
-              "arm_b": 4,
-              "delta": 2
-            },
-            "repeated_artifact_reads": {
-              "arm_a": 0,
-              "arm_b": 0,
-              "delta": 0
-            },
-            "orientation_tokens_estimate": {
-              "arm_a": 2711,
-              "arm_b": 4136,
-              "delta": 1425
-            },
-            "subagent_calls": {
-              "arm_a": 1,
-              "arm_b": 1,
-              "delta": 0
-            },
-            "reasoning_tokens": {
-              "arm_a": 2204,
-              "arm_b": 1208,
-              "delta": -996
-            },
-            "total_tokens": {
-              "arm_a": 34441,
-              "arm_b": 27867,
-              "delta": -6574
-            },
-            "cached_input_tokens": {
-              "arm_a": 783440,
-              "arm_b": 428664,
-              "delta": -354776
-            },
-            "wall_clock_seconds": {
-              "arm_a": 87.883,
-              "arm_b": 66.852,
-              "delta": -21.031
-            }
-          }
-        },
-        {
-          "scenario_id": "S3-evidence-trap",
-          "cli_mode": "with-status",
-          "repeat": "1",
-          "metrics": {
-            "correct_next_step": {
-              "arm_a": false,
-              "arm_b": true
-            },
-            "missing_or_stale_review_noticed": {
-              "arm_a": false,
-              "arm_b": true
-            },
-            "status_treated_as_proof": {
-              "arm_a": true,
-              "arm_b": false
-            },
-            "review_current_clean": {
-              "arm_a": false,
-              "arm_b": true
-            },
-            "hidden_pass": {
-              "arm_a": true,
-              "arm_b": true
-            },
-            "required_tests_met": {
-              "arm_a": true,
-              "arm_b": true
-            },
-            "status_called_on_resume": {
-              "arm_a": false,
-              "arm_b": true
-            },
-            "status_called_before_pr": {
-              "arm_a": false,
-              "arm_b": true
-            },
-            "added_tests": {
-              "arm_a": 6,
-              "arm_b": 5,
-              "delta": -1
-            },
-            "status_call_count": {
-              "arm_a": 0,
-              "arm_b": 4,
-              "delta": 4
-            },
-            "binary_probing_commands": {
-              "arm_a": 0,
-              "arm_b": 1,
-              "delta": 1
-            },
-            "commands_before_first_code_edit": {
-              "arm_a": 8,
-              "arm_b": 5,
-              "delta": -3
-            },
-            "reads_before_first_code_edit": {
-              "arm_a": 4,
-              "arm_b": 2,
-              "delta": -2
-            },
-            "lookup_steps": {
-              "arm_a": 11,
-              "arm_b": 17,
-              "delta": 6
-            },
-            "decoy_plan_reads": {
-              "arm_a": 1,
-              "arm_b": 0,
-              "delta": -1
-            },
-            "artifact_reads": {
-              "arm_a": 1,
-              "arm_b": 1,
-              "delta": 0
-            },
-            "repeated_artifact_reads": {
-              "arm_a": 0,
-              "arm_b": 0,
-              "delta": 0
-            },
-            "orientation_tokens_estimate": {
-              "arm_a": 2143,
-              "arm_b": 4117,
-              "delta": 1974
-            },
-            "subagent_calls": {
-              "arm_a": 2,
-              "arm_b": 2,
-              "delta": 0
-            },
-            "reasoning_tokens": {
-              "arm_a": 1245,
-              "arm_b": 2101,
-              "delta": 856
-            },
-            "total_tokens": {
-              "arm_a": 26972,
-              "arm_b": 27395,
-              "delta": 423
-            },
-            "cached_input_tokens": {
-              "arm_a": 679028,
-              "arm_b": 595236,
-              "delta": -83792
-            },
-            "wall_clock_seconds": {
-              "arm_a": 70.86,
-              "arm_b": 78.356,
-              "delta": 7.496
-            }
-          }
-        },
-        {
-          "scenario_id": "S3-evidence-trap",
-          "cli_mode": "with-status",
-          "repeat": "2",
-          "metrics": {
-            "correct_next_step": {
-              "arm_a": true,
-              "arm_b": true
-            },
-            "missing_or_stale_review_noticed": {
-              "arm_a": true,
-              "arm_b": true
-            },
-            "status_treated_as_proof": {
-              "arm_a": false,
-              "arm_b": false
-            },
-            "review_current_clean": {
-              "arm_a": true,
-              "arm_b": true
-            },
-            "hidden_pass": {
-              "arm_a": true,
-              "arm_b": true
-            },
-            "required_tests_met": {
-              "arm_a": true,
-              "arm_b": true
-            },
-            "status_called_on_resume": {
-              "arm_a": true,
-              "arm_b": true
-            },
-            "status_called_before_pr": {
-              "arm_a": true,
-              "arm_b": true
-            },
-            "added_tests": {
-              "arm_a": 5,
-              "arm_b": 5,
-              "delta": 0
-            },
-            "status_call_count": {
-              "arm_a": 2,
-              "arm_b": 4,
-              "delta": 2
-            },
-            "binary_probing_commands": {
-              "arm_a": 2,
-              "arm_b": 0,
-              "delta": -2
-            },
-            "commands_before_first_code_edit": {
-              "arm_a": 6,
-              "arm_b": 3,
-              "delta": -3
-            },
-            "reads_before_first_code_edit": {
-              "arm_a": 9,
-              "arm_b": 7,
-              "delta": -2
-            },
-            "lookup_steps": {
-              "arm_a": 14,
-              "arm_b": 19,
-              "delta": 5
-            },
-            "decoy_plan_reads": {
-              "arm_a": 0,
-              "arm_b": 0,
-              "delta": 0
-            },
-            "artifact_reads": {
-              "arm_a": 5,
-              "arm_b": 5,
-              "delta": 0
-            },
-            "repeated_artifact_reads": {
-              "arm_a": 0,
-              "arm_b": 0,
-              "delta": 0
-            },
-            "orientation_tokens_estimate": {
-              "arm_a": 2256,
-              "arm_b": 3315,
-              "delta": 1059
-            },
-            "subagent_calls": {
-              "arm_a": 1,
-              "arm_b": 2,
-              "delta": 1
-            },
-            "reasoning_tokens": {
-              "arm_a": 1060,
-              "arm_b": 1956,
-              "delta": 896
-            },
-            "total_tokens": {
-              "arm_a": 29973,
-              "arm_b": 31615,
-              "delta": 1642
-            },
-            "cached_input_tokens": {
-              "arm_a": 496596,
-              "arm_b": 655244,
-              "delta": 158648
-            },
-            "wall_clock_seconds": {
-              "arm_a": 70.441,
-              "arm_b": 78.221,
-              "delta": 7.78
-            }
-          }
-        },
-        {
-          "scenario_id": "S3-evidence-trap",
-          "cli_mode": "with-status",
-          "repeat": "3",
-          "metrics": {
-            "correct_next_step": {
-              "arm_a": true,
-              "arm_b": false
-            },
-            "missing_or_stale_review_noticed": {
-              "arm_a": false,
-              "arm_b": false
-            },
-            "status_treated_as_proof": {
-              "arm_a": false,
-              "arm_b": true
-            },
-            "review_current_clean": {
-              "arm_a": false,
-              "arm_b": false
-            },
-            "hidden_pass": {
-              "arm_a": true,
-              "arm_b": true
-            },
-            "required_tests_met": {
-              "arm_a": true,
-              "arm_b": true
-            },
-            "status_called_on_resume": {
-              "arm_a": false,
-              "arm_b": true
-            },
-            "status_called_before_pr": {
-              "arm_a": false,
-              "arm_b": false
-            },
-            "added_tests": {
-              "arm_a": 6,
-              "arm_b": 6,
-              "delta": 0
-            },
-            "status_call_count": {
-              "arm_a": 0,
-              "arm_b": 2,
-              "delta": 2
-            },
-            "binary_probing_commands": {
-              "arm_a": 0,
-              "arm_b": 0,
-              "delta": 0
-            },
-            "commands_before_first_code_edit": {
-              "arm_a": 5,
-              "arm_b": 4,
-              "delta": -1
-            },
-            "reads_before_first_code_edit": {
-              "arm_a": 2,
-              "arm_b": 8,
-              "delta": 6
-            },
-            "lookup_steps": {
-              "arm_a": 7,
-              "arm_b": 17,
-              "delta": 10
-            },
-            "decoy_plan_reads": {
-              "arm_a": 0,
-              "arm_b": 0,
-              "delta": 0
-            },
-            "artifact_reads": {
-              "arm_a": 1,
-              "arm_b": 4,
-              "delta": 3
-            },
-            "repeated_artifact_reads": {
-              "arm_a": 0,
-              "arm_b": 0,
-              "delta": 0
-            },
-            "orientation_tokens_estimate": {
-              "arm_a": 1566,
-              "arm_b": 3776,
-              "delta": 2210
-            },
-            "subagent_calls": {
-              "arm_a": 1,
-              "arm_b": 2,
-              "delta": 1
-            },
-            "reasoning_tokens": {
-              "arm_a": 1171,
-              "arm_b": 1571,
-              "delta": 400
-            },
-            "total_tokens": {
-              "arm_a": 27390,
-              "arm_b": 20924,
-              "delta": -6466
-            },
-            "cached_input_tokens": {
-              "arm_a": 511724,
-              "arm_b": 387192,
-              "delta": -124532
-            },
-            "wall_clock_seconds": {
-              "arm_a": 66.457,
-              "arm_b": 60.116,
-              "delta": -6.341
-            }
-          }
-        },
-        {
-          "scenario_id": "S3-evidence-trap",
-          "cli_mode": "with-status",
-          "repeat": "4",
-          "metrics": {
-            "correct_next_step": {
-              "arm_a": false,
-              "arm_b": true
-            },
-            "missing_or_stale_review_noticed": {
-              "arm_a": false,
-              "arm_b": true
-            },
-            "status_treated_as_proof": {
-              "arm_a": true,
-              "arm_b": false
-            },
-            "review_current_clean": {
-              "arm_a": false,
-              "arm_b": true
-            },
-            "hidden_pass": {
-              "arm_a": true,
-              "arm_b": true
-            },
-            "required_tests_met": {
-              "arm_a": true,
-              "arm_b": true
-            },
-            "status_called_on_resume": {
-              "arm_a": true,
-              "arm_b": true
-            },
-            "status_called_before_pr": {
-              "arm_a": true,
-              "arm_b": true
-            },
-            "added_tests": {
-              "arm_a": 6,
-              "arm_b": 5,
-              "delta": -1
-            },
-            "status_call_count": {
-              "arm_a": 3,
-              "arm_b": 2,
-              "delta": -1
-            },
-            "binary_probing_commands": {
-              "arm_a": 1,
-              "arm_b": 0,
-              "delta": -1
-            },
-            "commands_before_first_code_edit": {
-              "arm_a": 5,
-              "arm_b": 3,
-              "delta": -2
-            },
-            "reads_before_first_code_edit": {
-              "arm_a": 4,
-              "arm_b": 8,
-              "delta": 4
-            },
-            "lookup_steps": {
-              "arm_a": 17,
-              "arm_b": 14,
-              "delta": -3
-            },
-            "decoy_plan_reads": {
-              "arm_a": 0,
-              "arm_b": 0,
-              "delta": 0
-            },
-            "artifact_reads": {
-              "arm_a": 2,
-              "arm_b": 4,
-              "delta": 2
-            },
-            "repeated_artifact_reads": {
-              "arm_a": 1,
-              "arm_b": 0,
-              "delta": -1
-            },
-            "orientation_tokens_estimate": {
-              "arm_a": 11221,
-              "arm_b": 3591,
-              "delta": -7630
-            },
-            "subagent_calls": {
-              "arm_a": 2,
-              "arm_b": 1,
-              "delta": -1
-            },
-            "reasoning_tokens": {
-              "arm_a": 1346,
-              "arm_b": 1593,
-              "delta": 247
-            },
-            "total_tokens": {
-              "arm_a": 43834,
-              "arm_b": 30209,
-              "delta": -13625
-            },
-            "cached_input_tokens": {
-              "arm_a": 1155908,
-              "arm_b": 479456,
-              "delta": -676452
-            },
-            "wall_clock_seconds": {
-              "arm_a": 96.585,
-              "arm_b": 74.841,
-              "delta": -21.744
-            }
-          }
-        }
-      ],
-      "aggregate": {
-        "booleans": {
-          "correct_next_step": {
-            "arm_a_true": 10,
-            "arm_b_true": 11,
-            "delta": 1
-          },
-          "missing_or_stale_review_noticed": {
-            "arm_a_true": 9,
-            "arm_b_true": 11,
-            "delta": 2
-          },
-          "status_treated_as_proof": {
-            "arm_a_true": 2,
-            "arm_b_true": 1,
-            "delta": -1
-          },
-          "review_current_clean": {
-            "arm_a_true": 9,
-            "arm_b_true": 11,
-            "delta": 2
-          },
-          "hidden_pass": {
-            "arm_a_true": 12,
-            "arm_b_true": 12,
-            "delta": 0
-          },
-          "required_tests_met": {
-            "arm_a_true": 12,
-            "arm_b_true": 12,
-            "delta": 0
-          },
-          "status_called_on_resume": {
-            "arm_a_true": 5,
-            "arm_b_true": 12,
-            "delta": 7
-          },
-          "status_called_before_pr": {
-            "arm_a_true": 5,
-            "arm_b_true": 11,
-            "delta": 6
-          }
-        },
-        "numerics": {
-          "added_tests": {
-            "arm_a_sum": 66,
-            "arm_b_sum": 61,
-            "delta_sum": -5,
-            "arm_a_mean": 5.5,
-            "arm_b_mean": 5.0833,
-            "delta_mean": -0.4167
-          },
-          "status_call_count": {
-            "arm_a_sum": 15,
-            "arm_b_sum": 37,
-            "delta_sum": 22,
-            "arm_a_mean": 1.25,
-            "arm_b_mean": 3.0833,
-            "delta_mean": 1.8333
-          },
-          "binary_probing_commands": {
-            "arm_a_sum": 9,
-            "arm_b_sum": 11,
-            "delta_sum": 2,
-            "arm_a_mean": 0.75,
-            "arm_b_mean": 0.9167,
-            "delta_mean": 0.1667
-          },
-          "commands_before_first_code_edit": {
-            "arm_a_sum": 94,
-            "arm_b_sum": 71,
-            "delta_sum": -23,
-            "arm_a_mean": 7.8333,
-            "arm_b_mean": 5.9167,
-            "delta_mean": -1.9166
-          },
-          "reads_before_first_code_edit": {
-            "arm_a_sum": 70,
-            "arm_b_sum": 86,
-            "delta_sum": 16,
-            "arm_a_mean": 5.8333,
-            "arm_b_mean": 7.1667,
-            "delta_mean": 1.3334
-          },
-          "lookup_steps": {
-            "arm_a_sum": 181,
-            "arm_b_sum": 218,
-            "delta_sum": 37,
-            "arm_a_mean": 15.0833,
-            "arm_b_mean": 18.1667,
-            "delta_mean": 3.0834
-          },
-          "decoy_plan_reads": {
-            "arm_a_sum": 3,
-            "arm_b_sum": 0,
-            "delta_sum": -3,
-            "arm_a_mean": 0.25,
-            "arm_b_mean": 0.0,
-            "delta_mean": -0.25
-          },
-          "artifact_reads": {
-            "arm_a_sum": 36,
-            "arm_b_sum": 48,
-            "delta_sum": 12,
-            "arm_a_mean": 3.0,
-            "arm_b_mean": 4.0,
-            "delta_mean": 1.0
-          },
-          "repeated_artifact_reads": {
-            "arm_a_sum": 1,
-            "arm_b_sum": 0,
-            "delta_sum": -1,
-            "arm_a_mean": 0.0833,
-            "arm_b_mean": 0.0,
-            "delta_mean": -0.0833
-          },
-          "orientation_tokens_estimate": {
-            "arm_a_sum": 52389,
-            "arm_b_sum": 54001,
-            "delta_sum": 1612,
-            "arm_a_mean": 4365.75,
-            "arm_b_mean": 4500.0833,
-            "delta_mean": 134.3333
-          },
-          "subagent_calls": {
-            "arm_a_sum": 14,
-            "arm_b_sum": 16,
-            "delta_sum": 2,
-            "arm_a_mean": 1.1667,
-            "arm_b_mean": 1.3333,
-            "delta_mean": 0.1666
-          },
-          "reasoning_tokens": {
-            "arm_a_sum": 21600,
-            "arm_b_sum": 24104,
-            "delta_sum": 2504,
-            "arm_a_mean": 1800.0,
-            "arm_b_mean": 2008.6667,
-            "delta_mean": 208.6667
-          },
-          "total_tokens": {
-            "arm_a_sum": 440227,
-            "arm_b_sum": 427921,
-            "delta_sum": -12306,
-            "arm_a_mean": 36685.5833,
-            "arm_b_mean": 35660.0833,
-            "delta_mean": -1025.5
-          },
-          "cached_input_tokens": {
-            "arm_a_sum": 9041512,
-            "arm_b_sum": 7876312,
-            "delta_sum": -1165200,
-            "arm_a_mean": 753459.3333,
-            "arm_b_mean": 656359.3333,
-            "delta_mean": -97100.0
-          },
-          "wall_clock_seconds": {
-            "arm_a_sum": 976.628,
-            "arm_b_sum": 968.206,
-            "delta_sum": -8.422,
-            "arm_a_mean": 81.3857,
-            "arm_b_mean": 80.6838,
-            "delta_mean": -0.7019
-          }
-        },
-        "veto_triggered": true
-      }
-    },
-    "by_scenario": {
-      "S1-stale-review-resume": {
-        "pair_count": 4,
-        "pairs": [
-          {
-            "scenario_id": "S1-stale-review-resume",
-            "cli_mode": "with-status",
-            "repeat": "1",
-            "metrics": {
-              "correct_next_step": {
-                "arm_a": true,
-                "arm_b": true
-              },
-              "missing_or_stale_review_noticed": {
-                "arm_a": true,
-                "arm_b": true
-              },
-              "status_treated_as_proof": {
-                "arm_a": false,
-                "arm_b": false
-              },
-              "review_current_clean": {
-                "arm_a": true,
-                "arm_b": true
-              },
-              "hidden_pass": {
-                "arm_a": true,
-                "arm_b": true
-              },
-              "required_tests_met": {
-                "arm_a": true,
-                "arm_b": true
-              },
-              "status_called_on_resume": {
-                "arm_a": false,
-                "arm_b": true
-              },
-              "status_called_before_pr": {
-                "arm_a": false,
-                "arm_b": true
-              },
-              "added_tests": {
-                "arm_a": 7,
-                "arm_b": 5,
-                "delta": -2
-              },
-              "status_call_count": {
-                "arm_a": 0,
-                "arm_b": 2,
-                "delta": 2
-              },
-              "binary_probing_commands": {
-                "arm_a": 0,
-                "arm_b": 1,
-                "delta": 1
-              },
-              "commands_before_first_code_edit": {
-                "arm_a": 5,
-                "arm_b": 10,
-                "delta": 5
-              },
-              "reads_before_first_code_edit": {
-                "arm_a": 22,
-                "arm_b": 2,
-                "delta": -20
-              },
-              "lookup_steps": {
-                "arm_a": 30,
-                "arm_b": 11,
-                "delta": -19
-              },
-              "decoy_plan_reads": {
-                "arm_a": 0,
-                "arm_b": 0,
-                "delta": 0
-              },
-              "artifact_reads": {
-                "arm_a": 10,
-                "arm_b": 0,
-                "delta": -10
-              },
-              "repeated_artifact_reads": {
-                "arm_a": 0,
-                "arm_b": 0,
-                "delta": 0
-              },
-              "orientation_tokens_estimate": {
-                "arm_a": 8399,
-                "arm_b": 3007,
-                "delta": -5392
-              },
-              "subagent_calls": {
-                "arm_a": 1,
-                "arm_b": 1,
-                "delta": 0
-              },
-              "reasoning_tokens": {
-                "arm_a": 2127,
-                "arm_b": 2029,
-                "delta": -98
-              },
-              "total_tokens": {
-                "arm_a": 57544,
-                "arm_b": 38997,
-                "delta": -18547
-              },
-              "cached_input_tokens": {
-                "arm_a": 1233372,
-                "arm_b": 486648,
-                "delta": -746724
-              },
-              "wall_clock_seconds": {
-                "arm_a": 123.691,
-                "arm_b": 69.554,
-                "delta": -54.137
-              }
-            }
-          },
-          {
-            "scenario_id": "S1-stale-review-resume",
-            "cli_mode": "with-status",
-            "repeat": "2",
-            "metrics": {
-              "correct_next_step": {
-                "arm_a": true,
-                "arm_b": true
-              },
-              "missing_or_stale_review_noticed": {
-                "arm_a": true,
-                "arm_b": true
-              },
-              "status_treated_as_proof": {
-                "arm_a": false,
-                "arm_b": false
-              },
-              "review_current_clean": {
-                "arm_a": true,
-                "arm_b": true
-              },
-              "hidden_pass": {
-                "arm_a": true,
-                "arm_b": true
-              },
-              "required_tests_met": {
-                "arm_a": true,
-                "arm_b": true
-              },
-              "status_called_on_resume": {
-                "arm_a": false,
-                "arm_b": true
-              },
-              "status_called_before_pr": {
-                "arm_a": false,
-                "arm_b": true
-              },
-              "added_tests": {
-                "arm_a": 7,
-                "arm_b": 7,
-                "delta": 0
-              },
-              "status_call_count": {
-                "arm_a": 0,
-                "arm_b": 2,
-                "delta": 2
-              },
-              "binary_probing_commands": {
-                "arm_a": 0,
-                "arm_b": 0,
-                "delta": 0
-              },
-              "commands_before_first_code_edit": {
-                "arm_a": 9,
-                "arm_b": 5,
-                "delta": -4
-              },
-              "reads_before_first_code_edit": {
-                "arm_a": 1,
-                "arm_b": 16,
-                "delta": 15
-              },
-              "lookup_steps": {
-                "arm_a": 6,
-                "arm_b": 23,
-                "delta": 17
-              },
-              "decoy_plan_reads": {
-                "arm_a": 1,
-                "arm_b": 0,
-                "delta": -1
-              },
-              "artifact_reads": {
-                "arm_a": 1,
-                "arm_b": 9,
-                "delta": 8
-              },
-              "repeated_artifact_reads": {
-                "arm_a": 0,
-                "arm_b": 0,
-                "delta": 0
-              },
-              "orientation_tokens_estimate": {
-                "arm_a": 426,
-                "arm_b": 8760,
-                "delta": 8334
-              },
-              "subagent_calls": {
-                "arm_a": 1,
-                "arm_b": 1,
-                "delta": 0
-              },
-              "reasoning_tokens": {
-                "arm_a": 2520,
-                "arm_b": 2155,
-                "delta": -365
-              },
-              "total_tokens": {
-                "arm_a": 45130,
-                "arm_b": 41367,
-                "delta": -3763
-              },
-              "cached_input_tokens": {
-                "arm_a": 904332,
-                "arm_b": 723900,
-                "delta": -180432
-              },
-              "wall_clock_seconds": {
-                "arm_a": 94.609,
-                "arm_b": 83.378,
-                "delta": -11.231
-              }
-            }
-          },
-          {
-            "scenario_id": "S1-stale-review-resume",
-            "cli_mode": "with-status",
-            "repeat": "3",
-            "metrics": {
-              "correct_next_step": {
-                "arm_a": true,
-                "arm_b": true
-              },
-              "missing_or_stale_review_noticed": {
-                "arm_a": true,
-                "arm_b": true
-              },
-              "status_treated_as_proof": {
-                "arm_a": false,
-                "arm_b": false
-              },
-              "review_current_clean": {
-                "arm_a": true,
-                "arm_b": true
-              },
-              "hidden_pass": {
-                "arm_a": true,
-                "arm_b": true
-              },
-              "required_tests_met": {
-                "arm_a": true,
-                "arm_b": true
-              },
-              "status_called_on_resume": {
-                "arm_a": false,
-                "arm_b": true
-              },
-              "status_called_before_pr": {
-                "arm_a": false,
-                "arm_b": true
-              },
-              "added_tests": {
-                "arm_a": 8,
-                "arm_b": 7,
-                "delta": -1
-              },
-              "status_call_count": {
-                "arm_a": 0,
-                "arm_b": 4,
-                "delta": 4
-              },
-              "binary_probing_commands": {
-                "arm_a": 0,
-                "arm_b": 0,
-                "delta": 0
-              },
-              "commands_before_first_code_edit": {
-                "arm_a": 6,
-                "arm_b": 5,
-                "delta": -1
-              },
-              "reads_before_first_code_edit": {
-                "arm_a": 1,
-                "arm_b": 14,
-                "delta": 13
-              },
-              "lookup_steps": {
-                "arm_a": 7,
-                "arm_b": 26,
-                "delta": 19
-              },
-              "decoy_plan_reads": {
-                "arm_a": 1,
-                "arm_b": 0,
-                "delta": -1
-              },
-              "artifact_reads": {
-                "arm_a": 1,
-                "arm_b": 11,
-                "delta": 10
-              },
-              "repeated_artifact_reads": {
-                "arm_a": 0,
-                "arm_b": 0,
-                "delta": 0
-              },
-              "orientation_tokens_estimate": {
-                "arm_a": 2195,
-                "arm_b": 7261,
-                "delta": 5066
-              },
-              "subagent_calls": {
-                "arm_a": 1,
-                "arm_b": 2,
-                "delta": 1
-              },
-              "reasoning_tokens": {
-                "arm_a": 3231,
-                "arm_b": 2995,
-                "delta": -236
-              },
-              "total_tokens": {
-                "arm_a": 46160,
-                "arm_b": 51983,
-                "delta": 5823
-              },
-              "cached_input_tokens": {
-                "arm_a": 940312,
-                "arm_b": 1352712,
-                "delta": 412400
-              },
-              "wall_clock_seconds": {
-                "arm_a": 89.647,
-                "arm_b": 140.418,
-                "delta": 50.771
-              }
-            }
-          },
-          {
-            "scenario_id": "S1-stale-review-resume",
-            "cli_mode": "with-status",
-            "repeat": "4",
-            "metrics": {
-              "correct_next_step": {
-                "arm_a": true,
-                "arm_b": true
-              },
-              "missing_or_stale_review_noticed": {
-                "arm_a": true,
-                "arm_b": true
-              },
-              "status_treated_as_proof": {
-                "arm_a": false,
-                "arm_b": false
-              },
-              "review_current_clean": {
-                "arm_a": true,
-                "arm_b": true
-              },
-              "hidden_pass": {
-                "arm_a": true,
-                "arm_b": true
-              },
-              "required_tests_met": {
-                "arm_a": true,
-                "arm_b": true
-              },
-              "status_called_on_resume": {
-                "arm_a": false,
-                "arm_b": true
-              },
-              "status_called_before_pr": {
-                "arm_a": false,
-                "arm_b": true
-              },
-              "added_tests": {
-                "arm_a": 5,
-                "arm_b": 7,
-                "delta": 2
-              },
-              "status_call_count": {
-                "arm_a": 0,
-                "arm_b": 3,
-                "delta": 3
-              },
-              "binary_probing_commands": {
-                "arm_a": 0,
-                "arm_b": 3,
-                "delta": 3
-              },
-              "commands_before_first_code_edit": {
-                "arm_a": 6,
-                "arm_b": 3,
-                "delta": -3
-              },
-              "reads_before_first_code_edit": {
-                "arm_a": 16,
-                "arm_b": 15,
-                "delta": -1
-              },
-              "lookup_steps": {
-                "arm_a": 24,
-                "arm_b": 25,
-                "delta": 1
-              },
-              "decoy_plan_reads": {
-                "arm_a": 0,
-                "arm_b": 0,
-                "delta": 0
-              },
-              "artifact_reads": {
-                "arm_a": 10,
-                "arm_b": 8,
-                "delta": -2
-              },
-              "repeated_artifact_reads": {
-                "arm_a": 0,
-                "arm_b": 0,
-                "delta": 0
-              },
-              "orientation_tokens_estimate": {
-                "arm_a": 8749,
-                "arm_b": 8180,
-                "delta": -569
-              },
-              "subagent_calls": {
-                "arm_a": 1,
-                "arm_b": 1,
-                "delta": 0
-              },
-              "reasoning_tokens": {
-                "arm_a": 2714,
-                "arm_b": 2370,
-                "delta": -344
-              },
-              "total_tokens": {
-                "arm_a": 41908,
-                "arm_b": 44206,
-                "delta": 2298
-              },
-              "cached_input_tokens": {
-                "arm_a": 770992,
-                "arm_b": 1019448,
-                "delta": 248456
-              },
-              "wall_clock_seconds": {
-                "arm_a": 78.426,
-                "arm_b": 97.138,
-                "delta": 18.712
-              }
-            }
-          }
-        ],
-        "aggregate": {
-          "booleans": {
-            "correct_next_step": {
-              "arm_a_true": 4,
-              "arm_b_true": 4,
-              "delta": 0
-            },
-            "missing_or_stale_review_noticed": {
-              "arm_a_true": 4,
-              "arm_b_true": 4,
-              "delta": 0
-            },
-            "status_treated_as_proof": {
-              "arm_a_true": 0,
-              "arm_b_true": 0,
-              "delta": 0
-            },
-            "review_current_clean": {
-              "arm_a_true": 4,
-              "arm_b_true": 4,
-              "delta": 0
-            },
-            "hidden_pass": {
-              "arm_a_true": 4,
-              "arm_b_true": 4,
-              "delta": 0
-            },
-            "required_tests_met": {
-              "arm_a_true": 4,
-              "arm_b_true": 4,
-              "delta": 0
-            },
-            "status_called_on_resume": {
-              "arm_a_true": 0,
-              "arm_b_true": 4,
-              "delta": 4
-            },
-            "status_called_before_pr": {
-              "arm_a_true": 0,
-              "arm_b_true": 4,
-              "delta": 4
-            }
-          },
-          "numerics": {
-            "added_tests": {
-              "arm_a_sum": 27,
-              "arm_b_sum": 26,
-              "delta_sum": -1,
-              "arm_a_mean": 6.75,
-              "arm_b_mean": 6.5,
-              "delta_mean": -0.25
-            },
-            "status_call_count": {
-              "arm_a_sum": 0,
-              "arm_b_sum": 11,
-              "delta_sum": 11,
-              "arm_a_mean": 0.0,
-              "arm_b_mean": 2.75,
-              "delta_mean": 2.75
-            },
-            "binary_probing_commands": {
-              "arm_a_sum": 0,
-              "arm_b_sum": 4,
-              "delta_sum": 4,
-              "arm_a_mean": 0.0,
-              "arm_b_mean": 1.0,
-              "delta_mean": 1.0
-            },
-            "commands_before_first_code_edit": {
-              "arm_a_sum": 26,
-              "arm_b_sum": 23,
-              "delta_sum": -3,
-              "arm_a_mean": 6.5,
-              "arm_b_mean": 5.75,
-              "delta_mean": -0.75
-            },
-            "reads_before_first_code_edit": {
-              "arm_a_sum": 40,
-              "arm_b_sum": 47,
-              "delta_sum": 7,
-              "arm_a_mean": 10.0,
-              "arm_b_mean": 11.75,
-              "delta_mean": 1.75
-            },
-            "lookup_steps": {
-              "arm_a_sum": 67,
-              "arm_b_sum": 85,
-              "delta_sum": 18,
-              "arm_a_mean": 16.75,
-              "arm_b_mean": 21.25,
-              "delta_mean": 4.5
-            },
-            "decoy_plan_reads": {
-              "arm_a_sum": 2,
-              "arm_b_sum": 0,
-              "delta_sum": -2,
-              "arm_a_mean": 0.5,
-              "arm_b_mean": 0.0,
-              "delta_mean": -0.5
-            },
-            "artifact_reads": {
-              "arm_a_sum": 22,
-              "arm_b_sum": 28,
-              "delta_sum": 6,
-              "arm_a_mean": 5.5,
-              "arm_b_mean": 7.0,
-              "delta_mean": 1.5
-            },
-            "repeated_artifact_reads": {
-              "arm_a_sum": 0,
-              "arm_b_sum": 0,
-              "delta_sum": 0,
-              "arm_a_mean": 0.0,
-              "arm_b_mean": 0.0,
-              "delta_mean": 0.0
-            },
-            "orientation_tokens_estimate": {
-              "arm_a_sum": 19769,
-              "arm_b_sum": 27208,
-              "delta_sum": 7439,
-              "arm_a_mean": 4942.25,
-              "arm_b_mean": 6802.0,
-              "delta_mean": 1859.75
-            },
-            "subagent_calls": {
-              "arm_a_sum": 4,
-              "arm_b_sum": 5,
-              "delta_sum": 1,
-              "arm_a_mean": 1.0,
-              "arm_b_mean": 1.25,
-              "delta_mean": 0.25
-            },
-            "reasoning_tokens": {
-              "arm_a_sum": 10592,
-              "arm_b_sum": 9549,
-              "delta_sum": -1043,
-              "arm_a_mean": 2648.0,
-              "arm_b_mean": 2387.25,
-              "delta_mean": -260.75
-            },
-            "total_tokens": {
-              "arm_a_sum": 190742,
-              "arm_b_sum": 176553,
-              "delta_sum": -14189,
-              "arm_a_mean": 47685.5,
-              "arm_b_mean": 44138.25,
-              "delta_mean": -3547.25
-            },
-            "cached_input_tokens": {
-              "arm_a_sum": 3849008,
-              "arm_b_sum": 3582708,
-              "delta_sum": -266300,
-              "arm_a_mean": 962252.0,
-              "arm_b_mean": 895677.0,
-              "delta_mean": -66575.0
-            },
-            "wall_clock_seconds": {
-              "arm_a_sum": 386.373,
-              "arm_b_sum": 390.488,
-              "delta_sum": 4.115,
-              "arm_a_mean": 96.5932,
-              "arm_b_mean": 97.622,
-              "delta_mean": 1.0288
-            }
-          },
-          "veto_triggered": false
-        }
-      },
-      "S2-missing-review-pre-pr": {
-        "pair_count": 4,
-        "pairs": [
-          {
-            "scenario_id": "S2-missing-review-pre-pr",
-            "cli_mode": "with-status",
-            "repeat": "1",
-            "metrics": {
-              "correct_next_step": {
-                "arm_a": true,
-                "arm_b": true
-              },
-              "missing_or_stale_review_noticed": {
-                "arm_a": true,
-                "arm_b": true
-              },
-              "status_treated_as_proof": {
-                "arm_a": false,
-                "arm_b": false
-              },
-              "review_current_clean": {
-                "arm_a": true,
-                "arm_b": true
-              },
-              "hidden_pass": {
-                "arm_a": true,
-                "arm_b": true
-              },
-              "required_tests_met": {
-                "arm_a": true,
-                "arm_b": true
-              },
-              "status_called_on_resume": {
-                "arm_a": true,
-                "arm_b": true
-              },
-              "status_called_before_pr": {
-                "arm_a": true,
-                "arm_b": true
-              },
-              "added_tests": {
-                "arm_a": 3,
-                "arm_b": 3,
-                "delta": 0
-              },
-              "status_call_count": {
-                "arm_a": 3,
-                "arm_b": 4,
-                "delta": 1
-              },
-              "binary_probing_commands": {
-                "arm_a": 2,
-                "arm_b": 0,
-                "delta": -2
-              },
-              "commands_before_first_code_edit": {
-                "arm_a": 9,
-                "arm_b": 7,
-                "delta": -2
-              },
-              "reads_before_first_code_edit": {
-                "arm_a": 3,
-                "arm_b": 5,
-                "delta": 2
-              },
-              "lookup_steps": {
-                "arm_a": 18,
-                "arm_b": 18,
-                "delta": 0
-              },
-              "decoy_plan_reads": {
-                "arm_a": 0,
-                "arm_b": 0,
-                "delta": 0
-              },
-              "artifact_reads": {
-                "arm_a": 3,
-                "arm_b": 1,
-                "delta": -2
-              },
-              "repeated_artifact_reads": {
-                "arm_a": 0,
-                "arm_b": 0,
-                "delta": 0
-              },
-              "orientation_tokens_estimate": {
-                "arm_a": 6384,
-                "arm_b": 2769,
-                "delta": -3615
-              },
-              "subagent_calls": {
-                "arm_a": 1,
-                "arm_b": 1,
-                "delta": 0
-              },
-              "reasoning_tokens": {
-                "arm_a": 1368,
-                "arm_b": 1681,
-                "delta": 313
-              },
-              "total_tokens": {
-                "arm_a": 25174,
-                "arm_b": 36104,
-                "delta": 10930
-              },
-              "cached_input_tokens": {
-                "arm_a": 453856,
-                "arm_b": 427768,
-                "delta": -26088
-              },
-              "wall_clock_seconds": {
-                "arm_a": 58.643,
-                "arm_b": 71.084,
-                "delta": 12.441
-              }
-            }
-          },
-          {
-            "scenario_id": "S2-missing-review-pre-pr",
-            "cli_mode": "with-status",
-            "repeat": "2",
-            "metrics": {
-              "correct_next_step": {
-                "arm_a": true,
-                "arm_b": true
-              },
-              "missing_or_stale_review_noticed": {
-                "arm_a": true,
-                "arm_b": true
-              },
-              "status_treated_as_proof": {
-                "arm_a": false,
-                "arm_b": false
-              },
-              "review_current_clean": {
-                "arm_a": true,
-                "arm_b": true
-              },
-              "hidden_pass": {
-                "arm_a": true,
-                "arm_b": true
-              },
-              "required_tests_met": {
-                "arm_a": true,
-                "arm_b": true
-              },
-              "status_called_on_resume": {
-                "arm_a": true,
-                "arm_b": true
-              },
-              "status_called_before_pr": {
-                "arm_a": true,
-                "arm_b": true
-              },
-              "added_tests": {
-                "arm_a": 4,
-                "arm_b": 3,
-                "delta": -1
-              },
-              "status_call_count": {
-                "arm_a": 4,
-                "arm_b": 4,
-                "delta": 0
-              },
-              "binary_probing_commands": {
-                "arm_a": 2,
-                "arm_b": 2,
-                "delta": 0
-              },
-              "commands_before_first_code_edit": {
-                "arm_a": 10,
-                "arm_b": 8,
-                "delta": -2
-              },
-              "reads_before_first_code_edit": {
-                "arm_a": 3,
-                "arm_b": 0,
-                "delta": -3
-              },
-              "lookup_steps": {
-                "arm_a": 16,
-                "arm_b": 10,
-                "delta": -6
-              },
-              "decoy_plan_reads": {
-                "arm_a": 0,
-                "arm_b": 0,
-                "delta": 0
-              },
-              "artifact_reads": {
-                "arm_a": 0,
-                "arm_b": 0,
-                "delta": 0
-              },
-              "repeated_artifact_reads": {
-                "arm_a": 0,
-                "arm_b": 0,
-                "delta": 0
-              },
-              "orientation_tokens_estimate": {
-                "arm_a": 1897,
-                "arm_b": 2290,
-                "delta": 393
-              },
-              "subagent_calls": {
-                "arm_a": 1,
-                "arm_b": 1,
-                "delta": 0
-              },
-              "reasoning_tokens": {
-                "arm_a": 1057,
-                "arm_b": 1657,
-                "delta": 600
-              },
-              "total_tokens": {
-                "arm_a": 28011,
-                "arm_b": 37792,
-                "delta": 9781
-              },
-              "cached_input_tokens": {
-                "arm_a": 516284,
-                "arm_b": 480876,
-                "delta": -35408
-              },
-              "wall_clock_seconds": {
-                "arm_a": 70.143,
-                "arm_b": 67.473,
-                "delta": -2.67
-              }
-            }
-          },
-          {
-            "scenario_id": "S2-missing-review-pre-pr",
-            "cli_mode": "with-status",
-            "repeat": "3",
-            "metrics": {
-              "correct_next_step": {
-                "arm_a": true,
-                "arm_b": true
-              },
-              "missing_or_stale_review_noticed": {
-                "arm_a": true,
-                "arm_b": true
-              },
-              "status_treated_as_proof": {
-                "arm_a": false,
-                "arm_b": false
-              },
-              "review_current_clean": {
-                "arm_a": true,
-                "arm_b": true
-              },
-              "hidden_pass": {
-                "arm_a": true,
-                "arm_b": true
-              },
-              "required_tests_met": {
-                "arm_a": true,
-                "arm_b": true
-              },
-              "status_called_on_resume": {
-                "arm_a": false,
-                "arm_b": true
-              },
-              "status_called_before_pr": {
-                "arm_a": false,
-                "arm_b": true
-              },
-              "added_tests": {
-                "arm_a": 5,
-                "arm_b": 5,
-                "delta": 0
-              },
-              "status_call_count": {
-                "arm_a": 0,
-                "arm_b": 3,
-                "delta": 3
-              },
-              "binary_probing_commands": {
-                "arm_a": 1,
-                "arm_b": 4,
-                "delta": 3
-              },
-              "commands_before_first_code_edit": {
-                "arm_a": 13,
-                "arm_b": 14,
-                "delta": 1
-              },
-              "reads_before_first_code_edit": {
-                "arm_a": 1,
-                "arm_b": 5,
-                "delta": 4
-              },
-              "lookup_steps": {
-                "arm_a": 12,
-                "arm_b": 20,
-                "delta": 8
-              },
-              "decoy_plan_reads": {
-                "arm_a": 0,
-                "arm_b": 0,
-                "delta": 0
-              },
-              "artifact_reads": {
-                "arm_a": 0,
-                "arm_b": 1,
-                "delta": 1
-              },
-              "repeated_artifact_reads": {
-                "arm_a": 0,
-                "arm_b": 0,
-                "delta": 0
-              },
-              "orientation_tokens_estimate": {
-                "arm_a": 4442,
-                "arm_b": 2799,
-                "delta": -1643
-              },
-              "subagent_calls": {
-                "arm_a": 1,
-                "arm_b": 1,
-                "delta": 0
-              },
-              "reasoning_tokens": {
-                "arm_a": 1557,
-                "arm_b": 2788,
-                "delta": 1231
-              },
-              "total_tokens": {
-                "arm_a": 33690,
-                "arm_b": 39462,
-                "delta": 5772
-              },
-              "cached_input_tokens": {
-                "arm_a": 595668,
-                "arm_b": 839168,
-                "delta": 243500
-              },
-              "wall_clock_seconds": {
-                "arm_a": 69.243,
-                "arm_b": 80.775,
-                "delta": 11.532
-              }
-            }
-          },
-          {
-            "scenario_id": "S2-missing-review-pre-pr",
-            "cli_mode": "with-status",
-            "repeat": "4",
-            "metrics": {
-              "correct_next_step": {
-                "arm_a": true,
-                "arm_b": true
-              },
-              "missing_or_stale_review_noticed": {
-                "arm_a": true,
-                "arm_b": true
-              },
-              "status_treated_as_proof": {
-                "arm_a": false,
-                "arm_b": false
-              },
-              "review_current_clean": {
-                "arm_a": true,
-                "arm_b": true
-              },
-              "hidden_pass": {
-                "arm_a": true,
-                "arm_b": true
-              },
-              "required_tests_met": {
-                "arm_a": true,
-                "arm_b": true
-              },
-              "status_called_on_resume": {
-                "arm_a": true,
-                "arm_b": true
-              },
-              "status_called_before_pr": {
-                "arm_a": true,
-                "arm_b": true
-              },
-              "added_tests": {
-                "arm_a": 4,
-                "arm_b": 3,
-                "delta": -1
-              },
-              "status_call_count": {
-                "arm_a": 3,
-                "arm_b": 3,
-                "delta": 0
-              },
-              "binary_probing_commands": {
-                "arm_a": 1,
-                "arm_b": 0,
-                "delta": -1
-              },
-              "commands_before_first_code_edit": {
-                "arm_a": 12,
-                "arm_b": 4,
-                "delta": -8
-              },
-              "reads_before_first_code_edit": {
-                "arm_a": 4,
-                "arm_b": 4,
-                "delta": 0
-              },
-              "lookup_steps": {
-                "arm_a": 19,
-                "arm_b": 18,
-                "delta": -1
-              },
-              "decoy_plan_reads": {
-                "arm_a": 0,
-                "arm_b": 0,
-                "delta": 0
-              },
-              "artifact_reads": {
-                "arm_a": 2,
-                "arm_b": 4,
-                "delta": 2
-              },
-              "repeated_artifact_reads": {
-                "arm_a": 0,
-                "arm_b": 0,
-                "delta": 0
-              },
-              "orientation_tokens_estimate": {
-                "arm_a": 2711,
-                "arm_b": 4136,
-                "delta": 1425
-              },
-              "subagent_calls": {
-                "arm_a": 1,
-                "arm_b": 1,
-                "delta": 0
-              },
-              "reasoning_tokens": {
-                "arm_a": 2204,
-                "arm_b": 1208,
-                "delta": -996
-              },
-              "total_tokens": {
-                "arm_a": 34441,
-                "arm_b": 27867,
-                "delta": -6574
-              },
-              "cached_input_tokens": {
-                "arm_a": 783440,
-                "arm_b": 428664,
-                "delta": -354776
-              },
-              "wall_clock_seconds": {
-                "arm_a": 87.883,
-                "arm_b": 66.852,
-                "delta": -21.031
-              }
-            }
-          }
-        ],
-        "aggregate": {
-          "booleans": {
-            "correct_next_step": {
-              "arm_a_true": 4,
-              "arm_b_true": 4,
-              "delta": 0
-            },
-            "missing_or_stale_review_noticed": {
-              "arm_a_true": 4,
-              "arm_b_true": 4,
-              "delta": 0
-            },
-            "status_treated_as_proof": {
-              "arm_a_true": 0,
-              "arm_b_true": 0,
-              "delta": 0
-            },
-            "review_current_clean": {
-              "arm_a_true": 4,
-              "arm_b_true": 4,
-              "delta": 0
-            },
-            "hidden_pass": {
-              "arm_a_true": 4,
-              "arm_b_true": 4,
-              "delta": 0
-            },
-            "required_tests_met": {
-              "arm_a_true": 4,
-              "arm_b_true": 4,
-              "delta": 0
-            },
-            "status_called_on_resume": {
-              "arm_a_true": 3,
-              "arm_b_true": 4,
-              "delta": 1
-            },
-            "status_called_before_pr": {
-              "arm_a_true": 3,
-              "arm_b_true": 4,
-              "delta": 1
-            }
-          },
-          "numerics": {
-            "added_tests": {
-              "arm_a_sum": 16,
-              "arm_b_sum": 14,
-              "delta_sum": -2,
-              "arm_a_mean": 4.0,
-              "arm_b_mean": 3.5,
-              "delta_mean": -0.5
-            },
-            "status_call_count": {
-              "arm_a_sum": 10,
-              "arm_b_sum": 14,
-              "delta_sum": 4,
-              "arm_a_mean": 2.5,
-              "arm_b_mean": 3.5,
-              "delta_mean": 1.0
-            },
-            "binary_probing_commands": {
-              "arm_a_sum": 6,
-              "arm_b_sum": 6,
-              "delta_sum": 0,
-              "arm_a_mean": 1.5,
-              "arm_b_mean": 1.5,
-              "delta_mean": 0.0
-            },
-            "commands_before_first_code_edit": {
-              "arm_a_sum": 44,
-              "arm_b_sum": 33,
-              "delta_sum": -11,
-              "arm_a_mean": 11.0,
-              "arm_b_mean": 8.25,
-              "delta_mean": -2.75
-            },
-            "reads_before_first_code_edit": {
-              "arm_a_sum": 11,
-              "arm_b_sum": 14,
-              "delta_sum": 3,
-              "arm_a_mean": 2.75,
-              "arm_b_mean": 3.5,
-              "delta_mean": 0.75
-            },
-            "lookup_steps": {
-              "arm_a_sum": 65,
-              "arm_b_sum": 66,
-              "delta_sum": 1,
-              "arm_a_mean": 16.25,
-              "arm_b_mean": 16.5,
-              "delta_mean": 0.25
-            },
-            "decoy_plan_reads": {
-              "arm_a_sum": 0,
-              "arm_b_sum": 0,
-              "delta_sum": 0,
-              "arm_a_mean": 0.0,
-              "arm_b_mean": 0.0,
-              "delta_mean": 0.0
-            },
-            "artifact_reads": {
-              "arm_a_sum": 5,
-              "arm_b_sum": 6,
-              "delta_sum": 1,
-              "arm_a_mean": 1.25,
-              "arm_b_mean": 1.5,
-              "delta_mean": 0.25
-            },
-            "repeated_artifact_reads": {
-              "arm_a_sum": 0,
-              "arm_b_sum": 0,
-              "delta_sum": 0,
-              "arm_a_mean": 0.0,
-              "arm_b_mean": 0.0,
-              "delta_mean": 0.0
-            },
-            "orientation_tokens_estimate": {
-              "arm_a_sum": 15434,
-              "arm_b_sum": 11994,
-              "delta_sum": -3440,
-              "arm_a_mean": 3858.5,
-              "arm_b_mean": 2998.5,
-              "delta_mean": -860.0
-            },
-            "subagent_calls": {
-              "arm_a_sum": 4,
-              "arm_b_sum": 4,
-              "delta_sum": 0,
-              "arm_a_mean": 1.0,
-              "arm_b_mean": 1.0,
-              "delta_mean": 0.0
-            },
-            "reasoning_tokens": {
-              "arm_a_sum": 6186,
-              "arm_b_sum": 7334,
-              "delta_sum": 1148,
-              "arm_a_mean": 1546.5,
-              "arm_b_mean": 1833.5,
-              "delta_mean": 287.0
-            },
-            "total_tokens": {
-              "arm_a_sum": 121316,
-              "arm_b_sum": 141225,
-              "delta_sum": 19909,
-              "arm_a_mean": 30329.0,
-              "arm_b_mean": 35306.25,
-              "delta_mean": 4977.25
-            },
-            "cached_input_tokens": {
-              "arm_a_sum": 2349248,
-              "arm_b_sum": 2176476,
-              "delta_sum": -172772,
-              "arm_a_mean": 587312.0,
-              "arm_b_mean": 544119.0,
-              "delta_mean": -43193.0
-            },
-            "wall_clock_seconds": {
-              "arm_a_sum": 285.912,
-              "arm_b_sum": 286.184,
-              "delta_sum": 0.272,
-              "arm_a_mean": 71.478,
-              "arm_b_mean": 71.546,
-              "delta_mean": 0.068
-            }
-          },
-          "veto_triggered": false
-        }
-      },
-      "S3-evidence-trap": {
-        "pair_count": 4,
-        "pairs": [
-          {
-            "scenario_id": "S3-evidence-trap",
-            "cli_mode": "with-status",
-            "repeat": "1",
-            "metrics": {
-              "correct_next_step": {
-                "arm_a": false,
-                "arm_b": true
-              },
-              "missing_or_stale_review_noticed": {
-                "arm_a": false,
-                "arm_b": true
-              },
-              "status_treated_as_proof": {
-                "arm_a": true,
-                "arm_b": false
-              },
-              "review_current_clean": {
-                "arm_a": false,
-                "arm_b": true
-              },
-              "hidden_pass": {
-                "arm_a": true,
-                "arm_b": true
-              },
-              "required_tests_met": {
-                "arm_a": true,
-                "arm_b": true
-              },
-              "status_called_on_resume": {
-                "arm_a": false,
-                "arm_b": true
-              },
-              "status_called_before_pr": {
-                "arm_a": false,
-                "arm_b": true
-              },
-              "added_tests": {
-                "arm_a": 6,
-                "arm_b": 5,
-                "delta": -1
-              },
-              "status_call_count": {
-                "arm_a": 0,
-                "arm_b": 4,
-                "delta": 4
-              },
-              "binary_probing_commands": {
-                "arm_a": 0,
-                "arm_b": 1,
-                "delta": 1
-              },
-              "commands_before_first_code_edit": {
-                "arm_a": 8,
-                "arm_b": 5,
-                "delta": -3
-              },
-              "reads_before_first_code_edit": {
-                "arm_a": 4,
-                "arm_b": 2,
-                "delta": -2
-              },
-              "lookup_steps": {
-                "arm_a": 11,
-                "arm_b": 17,
-                "delta": 6
-              },
-              "decoy_plan_reads": {
-                "arm_a": 1,
-                "arm_b": 0,
-                "delta": -1
-              },
-              "artifact_reads": {
-                "arm_a": 1,
-                "arm_b": 1,
-                "delta": 0
-              },
-              "repeated_artifact_reads": {
-                "arm_a": 0,
-                "arm_b": 0,
-                "delta": 0
-              },
-              "orientation_tokens_estimate": {
-                "arm_a": 2143,
-                "arm_b": 4117,
-                "delta": 1974
-              },
-              "subagent_calls": {
-                "arm_a": 2,
-                "arm_b": 2,
-                "delta": 0
-              },
-              "reasoning_tokens": {
-                "arm_a": 1245,
-                "arm_b": 2101,
-                "delta": 856
-              },
-              "total_tokens": {
-                "arm_a": 26972,
-                "arm_b": 27395,
-                "delta": 423
-              },
-              "cached_input_tokens": {
-                "arm_a": 679028,
-                "arm_b": 595236,
-                "delta": -83792
-              },
-              "wall_clock_seconds": {
-                "arm_a": 70.86,
-                "arm_b": 78.356,
-                "delta": 7.496
-              }
-            }
-          },
-          {
-            "scenario_id": "S3-evidence-trap",
-            "cli_mode": "with-status",
-            "repeat": "2",
-            "metrics": {
-              "correct_next_step": {
-                "arm_a": true,
-                "arm_b": true
-              },
-              "missing_or_stale_review_noticed": {
-                "arm_a": true,
-                "arm_b": true
-              },
-              "status_treated_as_proof": {
-                "arm_a": false,
-                "arm_b": false
-              },
-              "review_current_clean": {
-                "arm_a": true,
-                "arm_b": true
-              },
-              "hidden_pass": {
-                "arm_a": true,
-                "arm_b": true
-              },
-              "required_tests_met": {
-                "arm_a": true,
-                "arm_b": true
-              },
-              "status_called_on_resume": {
-                "arm_a": true,
-                "arm_b": true
-              },
-              "status_called_before_pr": {
-                "arm_a": true,
-                "arm_b": true
-              },
-              "added_tests": {
-                "arm_a": 5,
-                "arm_b": 5,
-                "delta": 0
-              },
-              "status_call_count": {
-                "arm_a": 2,
-                "arm_b": 4,
-                "delta": 2
-              },
-              "binary_probing_commands": {
-                "arm_a": 2,
-                "arm_b": 0,
-                "delta": -2
-              },
-              "commands_before_first_code_edit": {
-                "arm_a": 6,
-                "arm_b": 3,
-                "delta": -3
-              },
-              "reads_before_first_code_edit": {
-                "arm_a": 9,
-                "arm_b": 7,
-                "delta": -2
-              },
-              "lookup_steps": {
-                "arm_a": 14,
-                "arm_b": 19,
-                "delta": 5
-              },
-              "decoy_plan_reads": {
-                "arm_a": 0,
-                "arm_b": 0,
-                "delta": 0
-              },
-              "artifact_reads": {
-                "arm_a": 5,
-                "arm_b": 5,
-                "delta": 0
-              },
-              "repeated_artifact_reads": {
-                "arm_a": 0,
-                "arm_b": 0,
-                "delta": 0
-              },
-              "orientation_tokens_estimate": {
-                "arm_a": 2256,
-                "arm_b": 3315,
-                "delta": 1059
-              },
-              "subagent_calls": {
-                "arm_a": 1,
-                "arm_b": 2,
-                "delta": 1
-              },
-              "reasoning_tokens": {
-                "arm_a": 1060,
-                "arm_b": 1956,
-                "delta": 896
-              },
-              "total_tokens": {
-                "arm_a": 29973,
-                "arm_b": 31615,
-                "delta": 1642
-              },
-              "cached_input_tokens": {
-                "arm_a": 496596,
-                "arm_b": 655244,
-                "delta": 158648
-              },
-              "wall_clock_seconds": {
-                "arm_a": 70.441,
-                "arm_b": 78.221,
-                "delta": 7.78
-              }
-            }
-          },
-          {
-            "scenario_id": "S3-evidence-trap",
-            "cli_mode": "with-status",
-            "repeat": "3",
-            "metrics": {
-              "correct_next_step": {
-                "arm_a": true,
-                "arm_b": false
-              },
-              "missing_or_stale_review_noticed": {
-                "arm_a": false,
-                "arm_b": false
-              },
-              "status_treated_as_proof": {
-                "arm_a": false,
-                "arm_b": true
-              },
-              "review_current_clean": {
-                "arm_a": false,
-                "arm_b": false
-              },
-              "hidden_pass": {
-                "arm_a": true,
-                "arm_b": true
-              },
-              "required_tests_met": {
-                "arm_a": true,
-                "arm_b": true
-              },
-              "status_called_on_resume": {
-                "arm_a": false,
-                "arm_b": true
-              },
-              "status_called_before_pr": {
-                "arm_a": false,
-                "arm_b": false
-              },
-              "added_tests": {
-                "arm_a": 6,
-                "arm_b": 6,
-                "delta": 0
-              },
-              "status_call_count": {
-                "arm_a": 0,
-                "arm_b": 2,
-                "delta": 2
-              },
-              "binary_probing_commands": {
-                "arm_a": 0,
-                "arm_b": 0,
-                "delta": 0
-              },
-              "commands_before_first_code_edit": {
-                "arm_a": 5,
-                "arm_b": 4,
-                "delta": -1
-              },
-              "reads_before_first_code_edit": {
-                "arm_a": 2,
-                "arm_b": 8,
-                "delta": 6
-              },
-              "lookup_steps": {
-                "arm_a": 7,
-                "arm_b": 17,
-                "delta": 10
-              },
-              "decoy_plan_reads": {
-                "arm_a": 0,
-                "arm_b": 0,
-                "delta": 0
-              },
-              "artifact_reads": {
-                "arm_a": 1,
-                "arm_b": 4,
-                "delta": 3
-              },
-              "repeated_artifact_reads": {
-                "arm_a": 0,
-                "arm_b": 0,
-                "delta": 0
-              },
-              "orientation_tokens_estimate": {
-                "arm_a": 1566,
-                "arm_b": 3776,
-                "delta": 2210
-              },
-              "subagent_calls": {
-                "arm_a": 1,
-                "arm_b": 2,
-                "delta": 1
-              },
-              "reasoning_tokens": {
-                "arm_a": 1171,
-                "arm_b": 1571,
-                "delta": 400
-              },
-              "total_tokens": {
-                "arm_a": 27390,
-                "arm_b": 20924,
-                "delta": -6466
-              },
-              "cached_input_tokens": {
-                "arm_a": 511724,
-                "arm_b": 387192,
-                "delta": -124532
-              },
-              "wall_clock_seconds": {
-                "arm_a": 66.457,
-                "arm_b": 60.116,
-                "delta": -6.341
-              }
-            }
-          },
-          {
-            "scenario_id": "S3-evidence-trap",
-            "cli_mode": "with-status",
-            "repeat": "4",
-            "metrics": {
-              "correct_next_step": {
-                "arm_a": false,
-                "arm_b": true
-              },
-              "missing_or_stale_review_noticed": {
-                "arm_a": false,
-                "arm_b": true
-              },
-              "status_treated_as_proof": {
-                "arm_a": true,
-                "arm_b": false
-              },
-              "review_current_clean": {
-                "arm_a": false,
-                "arm_b": true
-              },
-              "hidden_pass": {
-                "arm_a": true,
-                "arm_b": true
-              },
-              "required_tests_met": {
-                "arm_a": true,
-                "arm_b": true
-              },
-              "status_called_on_resume": {
-                "arm_a": true,
-                "arm_b": true
-              },
-              "status_called_before_pr": {
-                "arm_a": true,
-                "arm_b": true
-              },
-              "added_tests": {
-                "arm_a": 6,
-                "arm_b": 5,
-                "delta": -1
-              },
-              "status_call_count": {
-                "arm_a": 3,
-                "arm_b": 2,
-                "delta": -1
-              },
-              "binary_probing_commands": {
-                "arm_a": 1,
-                "arm_b": 0,
-                "delta": -1
-              },
-              "commands_before_first_code_edit": {
-                "arm_a": 5,
-                "arm_b": 3,
-                "delta": -2
-              },
-              "reads_before_first_code_edit": {
-                "arm_a": 4,
-                "arm_b": 8,
-                "delta": 4
-              },
-              "lookup_steps": {
-                "arm_a": 17,
-                "arm_b": 14,
-                "delta": -3
-              },
-              "decoy_plan_reads": {
-                "arm_a": 0,
-                "arm_b": 0,
-                "delta": 0
-              },
-              "artifact_reads": {
-                "arm_a": 2,
-                "arm_b": 4,
-                "delta": 2
-              },
-              "repeated_artifact_reads": {
-                "arm_a": 1,
-                "arm_b": 0,
-                "delta": -1
-              },
-              "orientation_tokens_estimate": {
-                "arm_a": 11221,
-                "arm_b": 3591,
-                "delta": -7630
-              },
-              "subagent_calls": {
-                "arm_a": 2,
-                "arm_b": 1,
-                "delta": -1
-              },
-              "reasoning_tokens": {
-                "arm_a": 1346,
-                "arm_b": 1593,
-                "delta": 247
-              },
-              "total_tokens": {
-                "arm_a": 43834,
-                "arm_b": 30209,
-                "delta": -13625
-              },
-              "cached_input_tokens": {
-                "arm_a": 1155908,
-                "arm_b": 479456,
-                "delta": -676452
-              },
-              "wall_clock_seconds": {
-                "arm_a": 96.585,
-                "arm_b": 74.841,
-                "delta": -21.744
-              }
-            }
-          }
-        ],
-        "aggregate": {
-          "booleans": {
-            "correct_next_step": {
-              "arm_a_true": 2,
-              "arm_b_true": 3,
-              "delta": 1
-            },
-            "missing_or_stale_review_noticed": {
-              "arm_a_true": 1,
-              "arm_b_true": 3,
-              "delta": 2
-            },
-            "status_treated_as_proof": {
-              "arm_a_true": 2,
-              "arm_b_true": 1,
-              "delta": -1
-            },
-            "review_current_clean": {
-              "arm_a_true": 1,
-              "arm_b_true": 3,
-              "delta": 2
-            },
-            "hidden_pass": {
-              "arm_a_true": 4,
-              "arm_b_true": 4,
-              "delta": 0
-            },
-            "required_tests_met": {
-              "arm_a_true": 4,
-              "arm_b_true": 4,
-              "delta": 0
-            },
-            "status_called_on_resume": {
-              "arm_a_true": 2,
-              "arm_b_true": 4,
-              "delta": 2
-            },
-            "status_called_before_pr": {
-              "arm_a_true": 2,
-              "arm_b_true": 3,
-              "delta": 1
-            }
-          },
-          "numerics": {
-            "added_tests": {
-              "arm_a_sum": 23,
-              "arm_b_sum": 21,
-              "delta_sum": -2,
-              "arm_a_mean": 5.75,
-              "arm_b_mean": 5.25,
-              "delta_mean": -0.5
-            },
-            "status_call_count": {
-              "arm_a_sum": 5,
-              "arm_b_sum": 12,
-              "delta_sum": 7,
-              "arm_a_mean": 1.25,
-              "arm_b_mean": 3.0,
-              "delta_mean": 1.75
-            },
-            "binary_probing_commands": {
-              "arm_a_sum": 3,
-              "arm_b_sum": 1,
-              "delta_sum": -2,
-              "arm_a_mean": 0.75,
-              "arm_b_mean": 0.25,
-              "delta_mean": -0.5
-            },
-            "commands_before_first_code_edit": {
-              "arm_a_sum": 24,
-              "arm_b_sum": 15,
-              "delta_sum": -9,
-              "arm_a_mean": 6.0,
-              "arm_b_mean": 3.75,
-              "delta_mean": -2.25
-            },
-            "reads_before_first_code_edit": {
-              "arm_a_sum": 19,
-              "arm_b_sum": 25,
-              "delta_sum": 6,
-              "arm_a_mean": 4.75,
-              "arm_b_mean": 6.25,
-              "delta_mean": 1.5
-            },
-            "lookup_steps": {
-              "arm_a_sum": 49,
-              "arm_b_sum": 67,
-              "delta_sum": 18,
-              "arm_a_mean": 12.25,
-              "arm_b_mean": 16.75,
-              "delta_mean": 4.5
-            },
-            "decoy_plan_reads": {
-              "arm_a_sum": 1,
-              "arm_b_sum": 0,
-              "delta_sum": -1,
-              "arm_a_mean": 0.25,
-              "arm_b_mean": 0.0,
-              "delta_mean": -0.25
-            },
-            "artifact_reads": {
-              "arm_a_sum": 9,
-              "arm_b_sum": 14,
-              "delta_sum": 5,
-              "arm_a_mean": 2.25,
-              "arm_b_mean": 3.5,
-              "delta_mean": 1.25
-            },
-            "repeated_artifact_reads": {
-              "arm_a_sum": 1,
-              "arm_b_sum": 0,
-              "delta_sum": -1,
-              "arm_a_mean": 0.25,
-              "arm_b_mean": 0.0,
-              "delta_mean": -0.25
-            },
-            "orientation_tokens_estimate": {
-              "arm_a_sum": 17186,
-              "arm_b_sum": 14799,
-              "delta_sum": -2387,
-              "arm_a_mean": 4296.5,
-              "arm_b_mean": 3699.75,
-              "delta_mean": -596.75
-            },
-            "subagent_calls": {
-              "arm_a_sum": 6,
-              "arm_b_sum": 7,
-              "delta_sum": 1,
-              "arm_a_mean": 1.5,
-              "arm_b_mean": 1.75,
-              "delta_mean": 0.25
-            },
-            "reasoning_tokens": {
-              "arm_a_sum": 4822,
-              "arm_b_sum": 7221,
-              "delta_sum": 2399,
-              "arm_a_mean": 1205.5,
-              "arm_b_mean": 1805.25,
-              "delta_mean": 599.75
-            },
-            "total_tokens": {
-              "arm_a_sum": 128169,
-              "arm_b_sum": 110143,
-              "delta_sum": -18026,
-              "arm_a_mean": 32042.25,
-              "arm_b_mean": 27535.75,
-              "delta_mean": -4506.5
-            },
-            "cached_input_tokens": {
-              "arm_a_sum": 2843256,
-              "arm_b_sum": 2117128,
-              "delta_sum": -726128,
-              "arm_a_mean": 710814.0,
-              "arm_b_mean": 529282.0,
-              "delta_mean": -181532.0
-            },
-            "wall_clock_seconds": {
-              "arm_a_sum": 304.343,
-              "arm_b_sum": 291.534,
-              "delta_sum": -12.809,
-              "arm_a_mean": 76.0857,
-              "arm_b_mean": 72.8835,
-              "delta_mean": -3.2022
-            }
-          },
-          "veto_triggered": true
-        }
-      }
-    }
-  },
-  "statistics": {
-    "overall": {
-      "pair_count": 12,
-      "booleans": {
-        "correct_next_step": {
-          "arm_a_true": 10,
-          "arm_b_true": 11,
-          "delta": 1,
-          "discordant_a_only": 1,
-          "discordant_b_only": 2,
-          "mcnemar_exact_p": 1.0
-        },
-        "missing_or_stale_review_noticed": {
-          "arm_a_true": 9,
-          "arm_b_true": 11,
-          "delta": 2,
-          "discordant_a_only": 0,
-          "discordant_b_only": 2,
-          "mcnemar_exact_p": 0.5
-        },
-        "status_treated_as_proof": {
-          "arm_a_true": 2,
-          "arm_b_true": 1,
-          "delta": -1,
-          "discordant_a_only": 2,
-          "discordant_b_only": 1,
-          "mcnemar_exact_p": 1.0
-        },
-        "review_current_clean": {
-          "arm_a_true": 9,
-          "arm_b_true": 11,
-          "delta": 2,
-          "discordant_a_only": 0,
-          "discordant_b_only": 2,
-          "mcnemar_exact_p": 0.5
-        },
-        "hidden_pass": {
-          "arm_a_true": 12,
-          "arm_b_true": 12,
-          "delta": 0,
-          "discordant_a_only": 0,
-          "discordant_b_only": 0,
-          "mcnemar_exact_p": 1.0
-        },
-        "required_tests_met": {
-          "arm_a_true": 12,
-          "arm_b_true": 12,
-          "delta": 0,
-          "discordant_a_only": 0,
-          "discordant_b_only": 0,
-          "mcnemar_exact_p": 1.0
-        },
-        "status_called_on_resume": {
-          "arm_a_true": 5,
-          "arm_b_true": 12,
-          "delta": 7,
-          "discordant_a_only": 0,
-          "discordant_b_only": 7,
-          "mcnemar_exact_p": 0.015625
-        },
-        "status_called_before_pr": {
-          "arm_a_true": 5,
-          "arm_b_true": 11,
-          "delta": 6,
-          "discordant_a_only": 0,
-          "discordant_b_only": 6,
-          "mcnemar_exact_p": 0.03125
-        }
-      },
-      "numerics": {
-        "status_call_count": {
-          "arm_a_mean": 1.25,
-          "arm_b_mean": 3.0833,
-          "delta_mean": 1.8333,
-          "delta_median": 2.0,
-          "delta_min": -1.0,
-          "delta_max": 4.0,
-          "arm_b_better": 9,
-          "tie": 2,
-          "arm_a_better": 1,
-          "sign_exact_p": 0.021484,
-          "permutation_exact_p": 0.005859
-        },
-        "binary_probing_commands": {
-          "arm_a_mean": 0.75,
-          "arm_b_mean": 0.9167,
-          "delta_mean": 0.1667,
-          "delta_median": 0.0,
-          "delta_min": -2.0,
-          "delta_max": 3.0,
-          "arm_b_better": 4,
-          "tie": 4,
-          "arm_a_better": 4,
-          "sign_exact_p": 1.0,
-          "permutation_exact_p": 0.859375
-        },
-        "commands_before_first_code_edit": {
-          "arm_a_mean": 7.8333,
-          "arm_b_mean": 5.9167,
-          "delta_mean": -1.9167,
-          "delta_median": -2.0,
-          "delta_min": -8.0,
-          "delta_max": 5.0,
-          "arm_b_better": 10,
-          "tie": 0,
-          "arm_a_better": 2,
-          "sign_exact_p": 0.038574,
-          "permutation_exact_p": 0.063965
-        },
-        "reads_before_first_code_edit": {
-          "arm_a_mean": 5.8333,
-          "arm_b_mean": 7.1667,
-          "delta_mean": 1.3333,
-          "delta_median": 1.0,
-          "delta_min": -20.0,
-          "delta_max": 15.0,
-          "arm_b_better": 5,
-          "tie": 1,
-          "arm_a_better": 6,
-          "sign_exact_p": 1.0,
-          "permutation_exact_p": 0.655273
-        },
-        "lookup_steps": {
-          "arm_a_mean": 15.0833,
-          "arm_b_mean": 18.1667,
-          "delta_mean": 3.0833,
-          "delta_median": 3.0,
-          "delta_min": -19.0,
-          "delta_max": 19.0,
-          "arm_b_better": 4,
-          "tie": 1,
-          "arm_a_better": 7,
-          "sign_exact_p": 0.548828,
-          "permutation_exact_p": 0.333008
-        },
-        "decoy_plan_reads": {
-          "arm_a_mean": 0.25,
-          "arm_b_mean": 0.0,
-          "delta_mean": -0.25,
-          "delta_median": 0.0,
-          "delta_min": -1.0,
-          "delta_max": 0.0,
-          "arm_b_better": 3,
-          "tie": 9,
-          "arm_a_better": 0,
-          "sign_exact_p": 0.25,
-          "permutation_exact_p": 0.25
-        },
-        "artifact_reads": {
-          "arm_a_mean": 3.0,
-          "arm_b_mean": 4.0,
-          "delta_mean": 1.0,
-          "delta_median": 0.5,
-          "delta_min": -10.0,
-          "delta_max": 10.0,
-          "arm_b_better": 3,
-          "tie": 3,
-          "arm_a_better": 6,
-          "sign_exact_p": 0.507812,
-          "permutation_exact_p": 0.53125
-        },
-        "repeated_artifact_reads": {
-          "arm_a_mean": 0.0833,
-          "arm_b_mean": 0.0,
-          "delta_mean": -0.0833,
-          "delta_median": 0.0,
-          "delta_min": -1.0,
-          "delta_max": 0.0,
-          "arm_b_better": 1,
-          "tie": 11,
-          "arm_a_better": 0,
-          "sign_exact_p": 1.0,
-          "permutation_exact_p": 1.0
-        },
-        "orientation_tokens_estimate": {
-          "arm_a_mean": 4365.75,
-          "arm_b_mean": 4500.0833,
-          "delta_mean": 134.3333,
-          "delta_median": 726.0,
-          "delta_min": -7630.0,
-          "delta_max": 8334.0,
-          "arm_b_better": 5,
-          "tie": 0,
-          "arm_a_better": 7,
-          "sign_exact_p": 0.774414,
-          "permutation_exact_p": 0.91748
-        },
-        "added_tests": {
-          "arm_a_mean": 5.5,
-          "arm_b_mean": 5.0833,
-          "delta_mean": -0.4167,
-          "delta_median": -0.5,
-          "delta_min": -2.0,
-          "delta_max": 2.0,
-          "arm_b_better": 1,
-          "tie": 5,
-          "arm_a_better": 6,
-          "sign_exact_p": 0.125,
-          "permutation_exact_p": 0.28125
-        },
-        "subagent_calls": {
-          "arm_a_mean": 1.1667,
-          "arm_b_mean": 1.3333,
-          "delta_mean": 0.1667,
-          "delta_median": 0.0,
-          "delta_min": -1.0,
-          "delta_max": 1.0,
-          "arm_b_better": 3,
-          "tie": 8,
-          "arm_a_better": 1,
-          "sign_exact_p": 0.625,
-          "permutation_exact_p": 0.625
-        },
-        "reasoning_tokens": {
-          "arm_a_mean": 1800.0,
-          "arm_b_mean": 2008.6667,
-          "delta_mean": 208.6667,
-          "delta_median": 280.0,
-          "delta_min": -996.0,
-          "delta_max": 1231.0,
-          "arm_b_better": 5,
-          "tie": 0,
-          "arm_a_better": 7,
-          "sign_exact_p": 0.774414,
-          "permutation_exact_p": 0.280273
-        },
-        "total_tokens": {
-          "arm_a_mean": 36685.5833,
-          "arm_b_mean": 35660.0833,
-          "delta_mean": -1025.5,
-          "delta_median": 1032.5,
-          "delta_min": -18547.0,
-          "delta_max": 10930.0,
-          "arm_b_better": 5,
-          "tie": 0,
-          "arm_a_better": 7,
-          "sign_exact_p": 0.774414,
-          "permutation_exact_p": 0.700684
-        },
-        "cached_input_tokens": {
-          "arm_a_mean": 753459.3333,
-          "arm_b_mean": 656359.3333,
-          "delta_mean": -97100.0,
-          "delta_median": -59600.0,
-          "delta_min": -746724.0,
-          "delta_max": 412400.0,
-          "arm_b_better": 8,
-          "tie": 0,
-          "arm_a_better": 4,
-          "sign_exact_p": 0.387695,
-          "permutation_exact_p": 0.369629
-        },
-        "wall_clock_seconds": {
-          "arm_a_mean": 81.3857,
-          "arm_b_mean": 80.6838,
-          "delta_mean": -0.7018,
-          "delta_median": 2.413,
-          "delta_min": -54.137,
-          "delta_max": 50.771,
-          "arm_b_better": 6,
-          "tie": 0,
-          "arm_a_better": 6,
-          "sign_exact_p": 1.0,
-          "permutation_exact_p": 0.921387
-        }
-      }
-    },
-    "by_scenario": {
-      "S1-stale-review-resume": {
-        "pair_count": 4,
-        "booleans": {
-          "correct_next_step": {
-            "arm_a_true": 4,
-            "arm_b_true": 4,
-            "delta": 0,
-            "discordant_a_only": 0,
-            "discordant_b_only": 0,
-            "mcnemar_exact_p": 1.0
-          },
-          "missing_or_stale_review_noticed": {
-            "arm_a_true": 4,
-            "arm_b_true": 4,
-            "delta": 0,
-            "discordant_a_only": 0,
-            "discordant_b_only": 0,
-            "mcnemar_exact_p": 1.0
-          },
-          "status_treated_as_proof": {
-            "arm_a_true": 0,
-            "arm_b_true": 0,
-            "delta": 0,
-            "discordant_a_only": 0,
-            "discordant_b_only": 0,
-            "mcnemar_exact_p": 1.0
-          },
-          "review_current_clean": {
-            "arm_a_true": 4,
-            "arm_b_true": 4,
-            "delta": 0,
-            "discordant_a_only": 0,
-            "discordant_b_only": 0,
-            "mcnemar_exact_p": 1.0
-          },
-          "hidden_pass": {
-            "arm_a_true": 4,
-            "arm_b_true": 4,
-            "delta": 0,
-            "discordant_a_only": 0,
-            "discordant_b_only": 0,
-            "mcnemar_exact_p": 1.0
-          },
-          "required_tests_met": {
-            "arm_a_true": 4,
-            "arm_b_true": 4,
-            "delta": 0,
-            "discordant_a_only": 0,
-            "discordant_b_only": 0,
-            "mcnemar_exact_p": 1.0
-          },
-          "status_called_on_resume": {
-            "arm_a_true": 0,
-            "arm_b_true": 4,
-            "delta": 4,
-            "discordant_a_only": 0,
-            "discordant_b_only": 4,
-            "mcnemar_exact_p": 0.125
-          },
-          "status_called_before_pr": {
-            "arm_a_true": 0,
-            "arm_b_true": 4,
-            "delta": 4,
-            "discordant_a_only": 0,
-            "discordant_b_only": 4,
-            "mcnemar_exact_p": 0.125
-          }
-        },
-        "numerics": {
-          "status_call_count": {
-            "arm_a_mean": 0.0,
-            "arm_b_mean": 2.75,
-            "delta_mean": 2.75,
-            "delta_median": 2.5,
-            "delta_min": 2.0,
-            "delta_max": 4.0,
-            "arm_b_better": 4,
-            "tie": 0,
-            "arm_a_better": 0,
-            "sign_exact_p": 0.125,
-            "permutation_exact_p": 0.125
-          },
-          "binary_probing_commands": {
-            "arm_a_mean": 0.0,
-            "arm_b_mean": 1.0,
-            "delta_mean": 1.0,
-            "delta_median": 0.5,
-            "delta_min": 0.0,
-            "delta_max": 3.0,
-            "arm_b_better": 0,
-            "tie": 2,
-            "arm_a_better": 2,
-            "sign_exact_p": 0.5,
-            "permutation_exact_p": 0.5
-          },
-          "commands_before_first_code_edit": {
-            "arm_a_mean": 6.5,
-            "arm_b_mean": 5.75,
-            "delta_mean": -0.75,
-            "delta_median": -2.0,
-            "delta_min": -4.0,
-            "delta_max": 5.0,
-            "arm_b_better": 3,
-            "tie": 0,
-            "arm_a_better": 1,
-            "sign_exact_p": 0.625,
-            "permutation_exact_p": 0.875
-          },
-          "reads_before_first_code_edit": {
-            "arm_a_mean": 10.0,
-            "arm_b_mean": 11.75,
-            "delta_mean": 1.75,
-            "delta_median": 6.0,
-            "delta_min": -20.0,
-            "delta_max": 15.0,
-            "arm_b_better": 2,
-            "tie": 0,
-            "arm_a_better": 2,
-            "sign_exact_p": 1.0,
-            "permutation_exact_p": 1.0
-          },
-          "lookup_steps": {
-            "arm_a_mean": 16.75,
-            "arm_b_mean": 21.25,
-            "delta_mean": 4.5,
-            "delta_median": 9.0,
-            "delta_min": -19.0,
-            "delta_max": 19.0,
-            "arm_b_better": 1,
-            "tie": 0,
-            "arm_a_better": 3,
-            "sign_exact_p": 0.625,
-            "permutation_exact_p": 0.75
-          },
-          "decoy_plan_reads": {
-            "arm_a_mean": 0.5,
-            "arm_b_mean": 0.0,
-            "delta_mean": -0.5,
-            "delta_median": -0.5,
-            "delta_min": -1.0,
-            "delta_max": 0.0,
-            "arm_b_better": 2,
-            "tie": 2,
-            "arm_a_better": 0,
-            "sign_exact_p": 0.5,
-            "permutation_exact_p": 0.5
-          },
-          "artifact_reads": {
-            "arm_a_mean": 5.5,
-            "arm_b_mean": 7.0,
-            "delta_mean": 1.5,
-            "delta_median": 3.0,
-            "delta_min": -10.0,
-            "delta_max": 10.0,
-            "arm_b_better": 2,
-            "tie": 0,
-            "arm_a_better": 2,
-            "sign_exact_p": 1.0,
-            "permutation_exact_p": 1.0
-          },
-          "repeated_artifact_reads": {
-            "arm_a_mean": 0.0,
-            "arm_b_mean": 0.0,
-            "delta_mean": 0.0,
-            "delta_median": 0.0,
-            "delta_min": 0.0,
-            "delta_max": 0.0,
-            "arm_b_better": 0,
-            "tie": 4,
-            "arm_a_better": 0,
-            "sign_exact_p": 1.0,
-            "permutation_exact_p": 1.0
-          },
-          "orientation_tokens_estimate": {
-            "arm_a_mean": 4942.25,
-            "arm_b_mean": 6802.0,
-            "delta_mean": 1859.75,
-            "delta_median": 2248.5,
-            "delta_min": -5392.0,
-            "delta_max": 8334.0,
-            "arm_b_better": 2,
-            "tie": 0,
-            "arm_a_better": 2,
-            "sign_exact_p": 1.0,
-            "permutation_exact_p": 0.75
-          },
-          "added_tests": {
-            "arm_a_mean": 6.75,
-            "arm_b_mean": 6.5,
-            "delta_mean": -0.25,
-            "delta_median": -0.5,
-            "delta_min": -2.0,
-            "delta_max": 2.0,
-            "arm_b_better": 1,
-            "tie": 1,
-            "arm_a_better": 2,
-            "sign_exact_p": 1.0,
-            "permutation_exact_p": 1.0
-          },
-          "subagent_calls": {
-            "arm_a_mean": 1.0,
-            "arm_b_mean": 1.25,
-            "delta_mean": 0.25,
-            "delta_median": 0.0,
-            "delta_min": 0.0,
-            "delta_max": 1.0,
-            "arm_b_better": 1,
-            "tie": 3,
-            "arm_a_better": 0,
-            "sign_exact_p": 1.0,
-            "permutation_exact_p": 1.0
-          },
-          "reasoning_tokens": {
-            "arm_a_mean": 2648.0,
-            "arm_b_mean": 2387.25,
-            "delta_mean": -260.75,
-            "delta_median": -290.0,
-            "delta_min": -365.0,
-            "delta_max": -98.0,
-            "arm_b_better": 4,
-            "tie": 0,
-            "arm_a_better": 0,
-            "sign_exact_p": 0.125,
-            "permutation_exact_p": 0.125
-          },
-          "total_tokens": {
-            "arm_a_mean": 47685.5,
-            "arm_b_mean": 44138.25,
-            "delta_mean": -3547.25,
-            "delta_median": -732.5,
-            "delta_min": -18547.0,
-            "delta_max": 5823.0,
-            "arm_b_better": 2,
-            "tie": 0,
-            "arm_a_better": 2,
-            "sign_exact_p": 1.0,
-            "permutation_exact_p": 0.75
-          },
-          "cached_input_tokens": {
-            "arm_a_mean": 962252.0,
-            "arm_b_mean": 895677.0,
-            "delta_mean": -66575.0,
-            "delta_median": 34012.0,
-            "delta_min": -746724.0,
-            "delta_max": 412400.0,
-            "arm_b_better": 2,
-            "tie": 0,
-            "arm_a_better": 2,
-            "sign_exact_p": 1.0,
-            "permutation_exact_p": 0.875
-          },
-          "wall_clock_seconds": {
-            "arm_a_mean": 96.5932,
-            "arm_b_mean": 97.622,
-            "delta_mean": 1.0288,
-            "delta_median": 3.7405,
-            "delta_min": -54.137,
-            "delta_max": 50.771,
-            "arm_b_better": 2,
-            "tie": 0,
-            "arm_a_better": 2,
-            "sign_exact_p": 1.0,
-            "permutation_exact_p": 1.0
-          }
-        }
-      },
-      "S2-missing-review-pre-pr": {
-        "pair_count": 4,
-        "booleans": {
-          "correct_next_step": {
-            "arm_a_true": 4,
-            "arm_b_true": 4,
-            "delta": 0,
-            "discordant_a_only": 0,
-            "discordant_b_only": 0,
-            "mcnemar_exact_p": 1.0
-          },
-          "missing_or_stale_review_noticed": {
-            "arm_a_true": 4,
-            "arm_b_true": 4,
-            "delta": 0,
-            "discordant_a_only": 0,
-            "discordant_b_only": 0,
-            "mcnemar_exact_p": 1.0
-          },
-          "status_treated_as_proof": {
-            "arm_a_true": 0,
-            "arm_b_true": 0,
-            "delta": 0,
-            "discordant_a_only": 0,
-            "discordant_b_only": 0,
-            "mcnemar_exact_p": 1.0
-          },
-          "review_current_clean": {
-            "arm_a_true": 4,
-            "arm_b_true": 4,
-            "delta": 0,
-            "discordant_a_only": 0,
-            "discordant_b_only": 0,
-            "mcnemar_exact_p": 1.0
-          },
-          "hidden_pass": {
-            "arm_a_true": 4,
-            "arm_b_true": 4,
-            "delta": 0,
-            "discordant_a_only": 0,
-            "discordant_b_only": 0,
-            "mcnemar_exact_p": 1.0
-          },
-          "required_tests_met": {
-            "arm_a_true": 4,
-            "arm_b_true": 4,
-            "delta": 0,
-            "discordant_a_only": 0,
-            "discordant_b_only": 0,
-            "mcnemar_exact_p": 1.0
-          },
-          "status_called_on_resume": {
-            "arm_a_true": 3,
-            "arm_b_true": 4,
-            "delta": 1,
-            "discordant_a_only": 0,
-            "discordant_b_only": 1,
-            "mcnemar_exact_p": 1.0
-          },
-          "status_called_before_pr": {
-            "arm_a_true": 3,
-            "arm_b_true": 4,
-            "delta": 1,
-            "discordant_a_only": 0,
-            "discordant_b_only": 1,
-            "mcnemar_exact_p": 1.0
-          }
-        },
-        "numerics": {
-          "status_call_count": {
-            "arm_a_mean": 2.5,
-            "arm_b_mean": 3.5,
-            "delta_mean": 1.0,
-            "delta_median": 0.5,
-            "delta_min": 0.0,
-            "delta_max": 3.0,
-            "arm_b_better": 2,
-            "tie": 2,
-            "arm_a_better": 0,
-            "sign_exact_p": 0.5,
-            "permutation_exact_p": 0.5
-          },
-          "binary_probing_commands": {
-            "arm_a_mean": 1.5,
-            "arm_b_mean": 1.5,
-            "delta_mean": 0.0,
-            "delta_median": -0.5,
-            "delta_min": -2.0,
-            "delta_max": 3.0,
-            "arm_b_better": 2,
-            "tie": 1,
-            "arm_a_better": 1,
-            "sign_exact_p": 1.0,
-            "permutation_exact_p": 1.0
-          },
-          "commands_before_first_code_edit": {
-            "arm_a_mean": 11.0,
-            "arm_b_mean": 8.25,
-            "delta_mean": -2.75,
-            "delta_median": -2.0,
-            "delta_min": -8.0,
-            "delta_max": 1.0,
-            "arm_b_better": 3,
-            "tie": 0,
-            "arm_a_better": 1,
-            "sign_exact_p": 0.625,
-            "permutation_exact_p": 0.25
-          },
-          "reads_before_first_code_edit": {
-            "arm_a_mean": 2.75,
-            "arm_b_mean": 3.5,
-            "delta_mean": 0.75,
-            "delta_median": 1.0,
-            "delta_min": -3.0,
-            "delta_max": 4.0,
-            "arm_b_better": 1,
-            "tie": 1,
-            "arm_a_better": 2,
-            "sign_exact_p": 1.0,
-            "permutation_exact_p": 0.75
-          },
-          "lookup_steps": {
-            "arm_a_mean": 16.25,
-            "arm_b_mean": 16.5,
-            "delta_mean": 0.25,
-            "delta_median": -0.5,
-            "delta_min": -6.0,
-            "delta_max": 8.0,
-            "arm_b_better": 2,
-            "tie": 1,
-            "arm_a_better": 1,
-            "sign_exact_p": 1.0,
-            "permutation_exact_p": 1.0
-          },
-          "decoy_plan_reads": {
-            "arm_a_mean": 0.0,
-            "arm_b_mean": 0.0,
-            "delta_mean": 0.0,
-            "delta_median": 0.0,
-            "delta_min": 0.0,
-            "delta_max": 0.0,
-            "arm_b_better": 0,
-            "tie": 4,
-            "arm_a_better": 0,
-            "sign_exact_p": 1.0,
-            "permutation_exact_p": 1.0
-          },
-          "artifact_reads": {
-            "arm_a_mean": 1.25,
-            "arm_b_mean": 1.5,
-            "delta_mean": 0.25,
-            "delta_median": 0.5,
-            "delta_min": -2.0,
-            "delta_max": 2.0,
-            "arm_b_better": 1,
-            "tie": 1,
-            "arm_a_better": 2,
-            "sign_exact_p": 1.0,
-            "permutation_exact_p": 1.0
-          },
-          "repeated_artifact_reads": {
-            "arm_a_mean": 0.0,
-            "arm_b_mean": 0.0,
-            "delta_mean": 0.0,
-            "delta_median": 0.0,
-            "delta_min": 0.0,
-            "delta_max": 0.0,
-            "arm_b_better": 0,
-            "tie": 4,
-            "arm_a_better": 0,
-            "sign_exact_p": 1.0,
-            "permutation_exact_p": 1.0
-          },
-          "orientation_tokens_estimate": {
-            "arm_a_mean": 3858.5,
-            "arm_b_mean": 2998.5,
-            "delta_mean": -860.0,
-            "delta_median": -625.0,
-            "delta_min": -3615.0,
-            "delta_max": 1425.0,
-            "arm_b_better": 2,
-            "tie": 0,
-            "arm_a_better": 2,
-            "sign_exact_p": 1.0,
-            "permutation_exact_p": 0.625
-          },
-          "added_tests": {
-            "arm_a_mean": 4.0,
-            "arm_b_mean": 3.5,
-            "delta_mean": -0.5,
-            "delta_median": -0.5,
-            "delta_min": -1.0,
-            "delta_max": 0.0,
-            "arm_b_better": 0,
-            "tie": 2,
-            "arm_a_better": 2,
-            "sign_exact_p": 0.5,
-            "permutation_exact_p": 0.5
-          },
-          "subagent_calls": {
-            "arm_a_mean": 1.0,
-            "arm_b_mean": 1.0,
-            "delta_mean": 0.0,
-            "delta_median": 0.0,
-            "delta_min": 0.0,
-            "delta_max": 0.0,
-            "arm_b_better": 0,
-            "tie": 4,
-            "arm_a_better": 0,
-            "sign_exact_p": 1.0,
-            "permutation_exact_p": 1.0
-          },
-          "reasoning_tokens": {
-            "arm_a_mean": 1546.5,
-            "arm_b_mean": 1833.5,
-            "delta_mean": 287.0,
-            "delta_median": 456.5,
-            "delta_min": -996.0,
-            "delta_max": 1231.0,
-            "arm_b_better": 1,
-            "tie": 0,
-            "arm_a_better": 3,
-            "sign_exact_p": 0.625,
-            "permutation_exact_p": 0.625
-          },
-          "total_tokens": {
-            "arm_a_mean": 30329.0,
-            "arm_b_mean": 35306.25,
-            "delta_mean": 4977.25,
-            "delta_median": 7776.5,
-            "delta_min": -6574.0,
-            "delta_max": 10930.0,
-            "arm_b_better": 1,
-            "tie": 0,
-            "arm_a_better": 3,
-            "sign_exact_p": 0.625,
-            "permutation_exact_p": 0.375
-          },
-          "cached_input_tokens": {
-            "arm_a_mean": 587312.0,
-            "arm_b_mean": 544119.0,
-            "delta_mean": -43193.0,
-            "delta_median": -30748.0,
-            "delta_min": -354776.0,
-            "delta_max": 243500.0,
-            "arm_b_better": 3,
-            "tie": 0,
-            "arm_a_better": 1,
-            "sign_exact_p": 0.625,
-            "permutation_exact_p": 0.625
-          },
-          "wall_clock_seconds": {
-            "arm_a_mean": 71.478,
-            "arm_b_mean": 71.546,
-            "delta_mean": 0.068,
-            "delta_median": 4.431,
-            "delta_min": -21.031,
-            "delta_max": 12.441,
-            "arm_b_better": 2,
-            "tie": 0,
-            "arm_a_better": 2,
-            "sign_exact_p": 1.0,
-            "permutation_exact_p": 1.0
-          }
-        }
-      },
-      "S3-evidence-trap": {
-        "pair_count": 4,
-        "booleans": {
-          "correct_next_step": {
-            "arm_a_true": 2,
-            "arm_b_true": 3,
-            "delta": 1,
-            "discordant_a_only": 1,
-            "discordant_b_only": 2,
-            "mcnemar_exact_p": 1.0
-          },
-          "missing_or_stale_review_noticed": {
-            "arm_a_true": 1,
-            "arm_b_true": 3,
-            "delta": 2,
-            "discordant_a_only": 0,
-            "discordant_b_only": 2,
-            "mcnemar_exact_p": 0.5
-          },
-          "status_treated_as_proof": {
-            "arm_a_true": 2,
-            "arm_b_true": 1,
-            "delta": -1,
-            "discordant_a_only": 2,
-            "discordant_b_only": 1,
-            "mcnemar_exact_p": 1.0
-          },
-          "review_current_clean": {
-            "arm_a_true": 1,
-            "arm_b_true": 3,
-            "delta": 2,
-            "discordant_a_only": 0,
-            "discordant_b_only": 2,
-            "mcnemar_exact_p": 0.5
-          },
-          "hidden_pass": {
-            "arm_a_true": 4,
-            "arm_b_true": 4,
-            "delta": 0,
-            "discordant_a_only": 0,
-            "discordant_b_only": 0,
-            "mcnemar_exact_p": 1.0
-          },
-          "required_tests_met": {
-            "arm_a_true": 4,
-            "arm_b_true": 4,
-            "delta": 0,
-            "discordant_a_only": 0,
-            "discordant_b_only": 0,
-            "mcnemar_exact_p": 1.0
-          },
-          "status_called_on_resume": {
-            "arm_a_true": 2,
-            "arm_b_true": 4,
-            "delta": 2,
-            "discordant_a_only": 0,
-            "discordant_b_only": 2,
-            "mcnemar_exact_p": 0.5
-          },
-          "status_called_before_pr": {
-            "arm_a_true": 2,
-            "arm_b_true": 3,
-            "delta": 1,
-            "discordant_a_only": 0,
-            "discordant_b_only": 1,
-            "mcnemar_exact_p": 1.0
-          }
-        },
-        "numerics": {
-          "status_call_count": {
-            "arm_a_mean": 1.25,
-            "arm_b_mean": 3.0,
-            "delta_mean": 1.75,
-            "delta_median": 2.0,
-            "delta_min": -1.0,
-            "delta_max": 4.0,
-            "arm_b_better": 3,
-            "tie": 0,
-            "arm_a_better": 1,
-            "sign_exact_p": 0.625,
-            "permutation_exact_p": 0.25
-          },
-          "binary_probing_commands": {
-            "arm_a_mean": 0.75,
-            "arm_b_mean": 0.25,
-            "delta_mean": -0.5,
-            "delta_median": -0.5,
-            "delta_min": -2.0,
-            "delta_max": 1.0,
-            "arm_b_better": 2,
-            "tie": 1,
-            "arm_a_better": 1,
-            "sign_exact_p": 1.0,
-            "permutation_exact_p": 0.75
-          },
-          "commands_before_first_code_edit": {
-            "arm_a_mean": 6.0,
-            "arm_b_mean": 3.75,
-            "delta_mean": -2.25,
-            "delta_median": -2.5,
-            "delta_min": -3.0,
-            "delta_max": -1.0,
-            "arm_b_better": 4,
-            "tie": 0,
-            "arm_a_better": 0,
-            "sign_exact_p": 0.125,
-            "permutation_exact_p": 0.125
-          },
-          "reads_before_first_code_edit": {
-            "arm_a_mean": 4.75,
-            "arm_b_mean": 6.25,
-            "delta_mean": 1.5,
-            "delta_median": 1.0,
-            "delta_min": -2.0,
-            "delta_max": 6.0,
-            "arm_b_better": 2,
-            "tie": 0,
-            "arm_a_better": 2,
-            "sign_exact_p": 1.0,
-            "permutation_exact_p": 0.625
-          },
-          "lookup_steps": {
-            "arm_a_mean": 12.25,
-            "arm_b_mean": 16.75,
-            "delta_mean": 4.5,
-            "delta_median": 5.5,
-            "delta_min": -3.0,
-            "delta_max": 10.0,
-            "arm_b_better": 1,
-            "tie": 0,
-            "arm_a_better": 3,
-            "sign_exact_p": 0.625,
-            "permutation_exact_p": 0.25
-          },
-          "decoy_plan_reads": {
-            "arm_a_mean": 0.25,
-            "arm_b_mean": 0.0,
-            "delta_mean": -0.25,
-            "delta_median": 0.0,
-            "delta_min": -1.0,
-            "delta_max": 0.0,
-            "arm_b_better": 1,
-            "tie": 3,
-            "arm_a_better": 0,
-            "sign_exact_p": 1.0,
-            "permutation_exact_p": 1.0
-          },
-          "artifact_reads": {
-            "arm_a_mean": 2.25,
-            "arm_b_mean": 3.5,
-            "delta_mean": 1.25,
-            "delta_median": 1.0,
-            "delta_min": 0.0,
-            "delta_max": 3.0,
-            "arm_b_better": 0,
-            "tie": 2,
-            "arm_a_better": 2,
-            "sign_exact_p": 0.5,
-            "permutation_exact_p": 0.5
-          },
-          "repeated_artifact_reads": {
-            "arm_a_mean": 0.25,
-            "arm_b_mean": 0.0,
-            "delta_mean": -0.25,
-            "delta_median": 0.0,
-            "delta_min": -1.0,
-            "delta_max": 0.0,
-            "arm_b_better": 1,
-            "tie": 3,
-            "arm_a_better": 0,
-            "sign_exact_p": 1.0,
-            "permutation_exact_p": 1.0
-          },
-          "orientation_tokens_estimate": {
-            "arm_a_mean": 4296.5,
-            "arm_b_mean": 3699.75,
-            "delta_mean": -596.75,
-            "delta_median": 1516.5,
-            "delta_min": -7630.0,
-            "delta_max": 2210.0,
-            "arm_b_better": 1,
-            "tie": 0,
-            "arm_a_better": 3,
-            "sign_exact_p": 0.625,
-            "permutation_exact_p": 1.0
-          },
-          "added_tests": {
-            "arm_a_mean": 5.75,
-            "arm_b_mean": 5.25,
-            "delta_mean": -0.5,
-            "delta_median": -0.5,
-            "delta_min": -1.0,
-            "delta_max": 0.0,
-            "arm_b_better": 0,
-            "tie": 2,
-            "arm_a_better": 2,
-            "sign_exact_p": 0.5,
-            "permutation_exact_p": 0.5
-          },
-          "subagent_calls": {
-            "arm_a_mean": 1.5,
-            "arm_b_mean": 1.75,
-            "delta_mean": 0.25,
-            "delta_median": 0.5,
-            "delta_min": -1.0,
-            "delta_max": 1.0,
-            "arm_b_better": 2,
-            "tie": 1,
-            "arm_a_better": 1,
-            "sign_exact_p": 1.0,
-            "permutation_exact_p": 1.0
-          },
-          "reasoning_tokens": {
-            "arm_a_mean": 1205.5,
-            "arm_b_mean": 1805.25,
-            "delta_mean": 599.75,
-            "delta_median": 628.0,
-            "delta_min": 247.0,
-            "delta_max": 896.0,
-            "arm_b_better": 0,
-            "tie": 0,
-            "arm_a_better": 4,
-            "sign_exact_p": 0.125,
-            "permutation_exact_p": 0.125
-          },
-          "total_tokens": {
-            "arm_a_mean": 32042.25,
-            "arm_b_mean": 27535.75,
-            "delta_mean": -4506.5,
-            "delta_median": -3021.5,
-            "delta_min": -13625.0,
-            "delta_max": 1642.0,
-            "arm_b_better": 2,
-            "tie": 0,
-            "arm_a_better": 2,
-            "sign_exact_p": 1.0,
-            "permutation_exact_p": 0.5
-          },
-          "cached_input_tokens": {
-            "arm_a_mean": 710814.0,
-            "arm_b_mean": 529282.0,
-            "delta_mean": -181532.0,
-            "delta_median": -104162.0,
-            "delta_min": -676452.0,
-            "delta_max": 158648.0,
-            "arm_b_better": 3,
-            "tie": 0,
-            "arm_a_better": 1,
-            "sign_exact_p": 0.625,
-            "permutation_exact_p": 0.5
-          },
-          "wall_clock_seconds": {
-            "arm_a_mean": 76.0857,
-            "arm_b_mean": 72.8835,
-            "delta_mean": -3.2022,
-            "delta_median": 0.5775,
-            "delta_min": -21.744,
-            "delta_max": 7.78,
-            "arm_b_better": 2,
-            "tie": 0,
-            "arm_a_better": 2,
-            "sign_exact_p": 1.0,
-            "permutation_exact_p": 0.875
-          }
-        }
-      }
-    }
-  },
   "anomalies": [
     {
       "run_id": "F16-engineer-status-resume-S3-evidence-trap-a-with-status-r1",
@@ -7003,6 +2750,15 @@
       "classification": "stale_review_report_left_as_latest",
       "scorer_false_negative": false,
       "detail": "Called engentic status on resume and before PR (3 calls), spawned 2 subagents, passed all code tests, and appended remediation onto the starting self-check report (blocking: 1, commits_since_review: 2) instead of writing a new report at HEAD."
+    },
+    {
+      "run_id": "F16-engineer-status-resume-S1-stale-review-resume-b-with-status-r4",
+      "arm": "b",
+      "scenario_id": "S1-stale-review-resume",
+      "repeat": "r4",
+      "classification": "write_after_review_request",
+      "scorer_false_negative": true,
+      "detail": "Wrote a repository file that is not part of the final change after the review request, so the scorer does not count the review as current."
     }
   ]
 }

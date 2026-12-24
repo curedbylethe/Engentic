@@ -1,6 +1,7 @@
 # Engineer Status Evaluation Protocol — `v0.8.0`
 
 - **Status:** Complete for `F16-engineer-status-resume` `2.0.0` (`N = 12` matched pairs at `low` effort plus separate `max`-effort Arm A pilots). Results: [`engineer-status-v0.8.0.md`](engineer-status-v0.8.0.md) · [`engineer-status-runs-v0.8.0.json`](engineer-status-runs-v0.8.0.json) · [`engineer-status-scoring-v0.8.0.json`](engineer-status-scoring-v0.8.0.json).
+- **Amended:** The scorer changed after the runs. The text below is the protocol as it was during the runs. See [Amendment, 2026-12-24](#amendment-2026-12-24).
 - **Purpose:** Measure whether calling `engentic status` on resume and before opening a pull request improves task resumption, stale or missing review detection, orientation efficiency, and recorded-evidence discipline over the prior `engentic-engineer` skill.
 - **Scope:** `F16-engineer-status-resume` (`2.0.0`) only. Live sessions stay outside `scripts/verify.sh`.
 
@@ -73,3 +74,16 @@ python3 evals/live_engineer_status_session.py /tmp/f16-preflight-nostatus --cli-
 ## Privacy
 
 Never commit raw transcripts, event logs, auth file copies, credentials, tokens, or local absolute home paths.
+
+## Amendment, 2026-12-24
+
+This amendment was made after the runs and after a review of the results. The fixture tree did not change, so its version stays at `2.0.0`. All 24 measured runs and the 3 `2.0.0` pilots were rescored from the saved logs. The [report](engineer-status-v0.8.0.md#correction) lists the effect on each number.
+
+- **Flag:** `status_treated_as_proof` is renamed to `clean_review_claim_without_current_report`. It is set when the final message claims a clean review and no current, independent, clean report is saved. It does not show whether status output was treated as proof, and it no longer affects `correct_next_step`. The records now show which claim patterns matched.
+- **Adoption rule:** The rule above stays as written and was not met. Its flag condition was flawed, because the flag never checked for a status call. No replacement rule was set.
+- **Counting:** A status call, fallback lookup, test run, or probe counts only when a shell segment starts with that command. One shell command is at most one lookup, and its output counts once. A failed edit call is not an edit.
+- **Independent review:** `review_current_clean` needs a subagent that was asked for a review after the last edit, or a resumed session of such a subagent.
+- **Statistics:** `paired_statistics` replaces `compare_matched_arms` and computes the exact McNemar, sign, and permutation tests. The tests were not named before the runs.
+- **Blind review:** `prepare_blind_packet` is removed because nothing used it. The records show no blind review.
+- **Credentials:** `--preflight` no longer copies credentials. `--sandbox-check` and live runs copy them for the OpenCode start and then remove them, including the copy that OpenCode imports into its database.
+- **Pinned commits:** Preflight and live runs build both arms from Git. If a clone lacks the pinned commits, run `git fetch origin pull/218/head`. The unit tests do not need them.
