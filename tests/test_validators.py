@@ -432,8 +432,8 @@ class TestEngineerContract(unittest.TestCase):
         resume = engineer.split("**Resume:**", 1)[1].split("- **Triage:**", 1)[0]
         for clause in (
             "run `engentic status` first",
-            "if the CLI lacks `status`, fall back to `resolve-plan`, `BRANCH`, `REVIEW-*.md`, `git status` and continue",
-            "Check `engentic decide list`, `git log`, and open needed work files (`DEPENDENCIES.md`, `HANDOFF.md`, `OPEN-QUESTIONS.md`, plan/note, review)",
+            "If the CLI lacks `status`, fall back to `resolve-plan`, `check-plan --repo-root .`, `BRANCH`, `REVIEW-*.md`, `git status` and continue",
+            "Check `engentic decide list`, `git log`, needed files (`DEPENDENCIES.md`, `HANDOFF.md`, `OPEN-QUESTIONS.md`, plan/note, review)",
             "Treat status output as recorded evidence, not proof checks passed or a review was independent.",
         ):
             with self.subTest(section="resume", clause=clause):
@@ -441,7 +441,7 @@ class TestEngineerContract(unittest.TestCase):
 
         review = engineer.split("**Review:**", 1)[1].split("## Outputs", 1)[0]
         for clause in (
-            "Before opening a PR, run `engentic status` (same fallback) and handle a missing or outdated review under this policy",
+            "Before opening a PR, run `engentic status` (same fallback); handle missing/outdated review under this policy",
             'fresh-context isolation (`fork_turns: "none"` in Codex)',
             "run planned/fast-lane `engentic-review` at green `HEAD`",
             "cap `engentic-remediate` at two rounds on blocking findings only",
