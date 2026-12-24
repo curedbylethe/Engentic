@@ -4,6 +4,7 @@
 
 ### Added
 
+- `engentic doctor` shows a color-capable terminal report with a health verdict, grouped findings, and recovery guidance. Safety-hook coverage lists Engentic-managed installations. Use `--verbose` for more detail or `--json` for the complete check list. Pipes and redirected output default to JSON.
 - `engentic status` reports a worktree’s task, revision, and latest applicable local review. It accepts qualified and period-terminated pull request numbers and reports unusable plan directory paths when it cannot find a task.
 - Saved planned and fast-lane reviews record the blocking finding count in front matter.
 - New plans use a fixed set of stage statuses. `engentic-implement` marks each stage complete when its verification passes on the integrated commit.
