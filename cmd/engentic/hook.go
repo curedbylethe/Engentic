@@ -41,7 +41,7 @@ func runHook(args []string, stdout, stderr io.Writer) int {
 		rest = rest[1:]
 	}
 	if decision != "ask" && decision != "deny" {
-		stdout.Write(guard.Output("deny", guard.ReasonUnsupported))
+		stdout.Write(guard.Output("deny", guard.WithDecision(guard.ReasonUnsupported, "deny")))
 		return 0
 	}
 
@@ -51,7 +51,7 @@ func runHook(args []string, stdout, stderr io.Writer) int {
 		reason = guard.Check(payload)
 	}
 	if reason != "" {
-		stdout.Write(guard.Output(decision, reason))
+		stdout.Write(guard.Output(decision, guard.WithDecision(reason, decision)))
 	}
 	return 0
 }
