@@ -33,7 +33,7 @@ For individual stages and standalone tasks, use `engentic-issue`, `engentic-rese
 
 Run `engentic status` in a Git worktree to see its recorded task and applicable review. [Checkout status reference](docs/CLI.md#checkout-status)
 
-The `engentic-review` skill supports both planned/fast-lane targets (with per-head reports recording claim origins, check revisions, and investigated leads) and standalone plan-free reviews.
+The `engentic-review` skill supports standalone plan-free reviews. For planned and fast-lane work, [per-head reports](docs/SKILLS.md#context-dependent-review-engentic-review) record claim origins, check revisions, investigated leads, and a blocking finding count.
 
 ## Documentation
 

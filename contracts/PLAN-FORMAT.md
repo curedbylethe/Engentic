@@ -40,6 +40,13 @@ Written later, by the skills that own them:
 - Decisions do not live in the plan directory. Non-trivial defaults, tie-breakers, scope trade-offs, and approved architectural, dependency, and build-versus-reuse choices go to the repository decision log (`WORKFLOW.md` section 3), with rejected alternatives and rationale. Items that need human confirmation go to `OPEN-QUESTIONS.md`. Do not reopen approved choices without material new evidence. Summarize the plan's decisions (stripped of local paths) in the PR body. A `DECISIONS.md` in an older plan directory is read-only history.
 - `RESEARCH.md` *(optional)* — issue-specific research done during targeted investigation in `engentic-plan`. Record evidence, applicability, and open questions using [Source Research](SOURCE-RESEARCH.md).
 
+## Review report front matter
+
+In each new planned or fast-lane review report, write `blocking: <count>`.
+Use one unquoted non-negative integer in decimal digits for the number of blocking findings at the reviewed commit.
+`0` means the review found no blocking findings. Treat a missing or invalid value as "not recorded".
+Existing reports remain valid without the field. Leave their front matter unchanged during remediation.
+
 ## Fast-lane reviews
 
 The scope note is the review target (`Lane: engentic-patch`). Use its `Files:` for expected files and its `Acceptance:` statements for the criteria matrix. Review the whole branch against that scope. Full-plan conformance checks require a plan directory.
