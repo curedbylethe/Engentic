@@ -27,6 +27,249 @@ Command-string and path-string pattern hooks can be bypassed by:
 | **OpenCode** | TypeScript plugins (`ctx.tool.hook("execute.before", ...)`); does **not** load Claude/Codex `hooks.json`. Shell tool verified as `"shell"`; verify file-edit tool names per OpenCode release. | Native `"permission"` map (`"deny"` / `"ask"`) in `opencode.jsonc`, workspace isolation, and remote branch protection. |
 | **Pi, Antigravity, Muse Copilot, Cursor** | No engentic safety hook is installed in wave 1 (core-only support); `doctor` reports "no safety hook" for these harnesses. Do not read core install as hook coverage. | Native harness permissions and approval policies, OS/sandbox isolation, and remote branch protection remain the enforcement layers. |
 
+## Execution Safety Contract
+
+Engentic provides workflow discipline. It does not provide a security boundary.
+
+**Engentic provides:**
+
+- Dry-run, backup, and rollback for installs. Setup shows changes before it writes files.
+- Read-only defaults for `init` and `release`. Each command writes only after an explicit apply step or not at all.
+- Offline redaction and SHA-256-bound approval manifests for session extract. A reviewer approves a digest before a hosted model reads it.
+
+**Engentic does not provide:**
+
+- OS sandboxing for agent commands.
+- Tamper-proof command authorization. Pattern hooks match command text, so wrappers and indirect execution bypass them. See [bypass scenarios](#documented-bypass-scenarios).
+- Bypass prevention. A user or a compromised process can edit hook settings or choose another tool.
+
+**Put real safety in these layers:**
+
+- Native harness permissions and sandbox modes. Configure them before you rely on a hook.
+- Remote branch protection, required reviews, and required CI checks.
+- CI-only deploy credentials. Keep production deploy secrets out of the local agent environment.
+- An optional dedicated guard or sandbox tool that you install and manage yourself. See [optional external tools](#optional-external-tools-not-bundled).
+
+## Migrating from the legacy safety hook
+
+The legacy hook interrupted accidental one-way-door actions. Removing it removes that interruption. It removes no native permission, sandbox, or branch-protection control, because the hook never provided those controls.
+
+Set up the replacement first. Remove the hook last.
+
+### What the legacy hook checked
+
+| Category | Examples the hook interrupted |
+| :--- | :--- |
+| Git force push | `git push --force`, `git push -f`, and a `+` refspec such as `git push origin +main` |
+| Hard reset | `git reset --hard` |
+| Force clean | `git clean -f` and `git clean --force` |
+| Production deploy command | A deploy command for Vercel, Netlify, Flyctl, or Wrangler with a production flag or target |
+| Recursive forced delete of a broad path | `rm -rf` that targets `/`, `~`, `$HOME`, or a parent path such as `..` |
+| Write to a protected configuration path | A file edit or shell write that targets `.claude`, `.codex`, `.config/opencode`, `.agents/skills`, or previously Aporia |
+
+The hook also produced false positives on safe commands and false negatives on wrapped or indirect commands. Do not treat the table as a complete list of dangerous actions.
+
+### Replace the protection, then remove the hook
+
+1. Configure the native recipe for your harness in [native recipes](#native-permission-and-sandbox-recipes). Add the [server-side controls](#server-side-controls) for the same actions. Branch protection must reject the force push or reset that you want to prevent, even when a local command runs.
+2. Test the recipe with the harness's own check. For Codex, run `codex execpolicy check` on the exact command. For other harnesses, run a harmless command that matches the rule and confirm that the harness prompts or denies it.
+3. Preview hook removal. `engentic hook remove` previews the change by default and writes nothing. Read the preview and confirm that it names only the legacy hook entries.
+4. Apply hook removal with `engentic hook remove --apply` only after steps 1 and 2 pass. Setup records a backup ID. Use `engentic rollback <backup-id>` to restore the hook settings if a recipe fails in use.
+5. Run `engentic doctor` and confirm that each harness still reports its native control. Do not read "no safety hook" as a failure when you removed the hook on purpose.
+
+### Native permission and sandbox recipes
+
+Each recipe links the current vendor page. Vendor pages change. Re-check the linked page before you copy a recipe into a shared configuration.
+
+#### Claude Code
+
+Vendor: [Claude Code permissions](https://code.claude.com/docs/en/permissions) and [sandboxing](https://code.claude.com/docs/en/sandboxing).
+
+Add `ask` and `deny` rules to `settings.json`. Deny rules win first, then `ask`, then `allow`. An `allow` rule cannot carve an exception out of a `deny` rule.
+
+```json
+{
+  "permissions": {
+    "ask": ["Bash(git push *)", "Bash(git reset --hard *)", "Bash(rm -rf *)"],
+    "deny": ["Bash(git push --force *)", "Bash(git clean -f *)"]
+  }
+}
+```
+
+Run `/sandbox` in Claude Code and choose a sandbox mode to opt in to Bash sandboxing.
+
+Does not cover: A pattern such as `Bash(git push *)` misses reordered flags and global options, such as `git -C . push`. `/sandbox` governs the Bash tool. It does not make the other tools sandboxed.
+
+#### Codex
+
+Vendor: [Codex rules](https://developers.openai.com/codex/rules) and [Codex configuration](https://developers.openai.com/codex/config-advanced). The vendor site currently redirects both links to its current documentation host.
+
+Set the sandbox mode in `config.toml`:
+
+```toml
+sandbox_mode = "workspace-write"
+approval_policy = "on-request"
+```
+
+Add prefix rules to `~/.codex/rules/default.rules`. The most restrictive decision wins: `forbidden` beats `prompt`, and `prompt` beats `allow`.
+
+```python
+prefix_rule(pattern=["git", "push"], decision="prompt", justification="Review every push before it runs.")
+prefix_rule(pattern=["git", "reset", "--hard"], decision="forbidden", justification="Hard resets discard work.")
+prefix_rule(pattern=["rm", "-rf"], decision="forbidden", justification="Recursive forced deletes discard work.")
+```
+
+Check a rule with the installed CLI. The command prints the strictest matching decision as JSON:
+
+```sh
+codex execpolicy check --pretty --rules ~/.codex/rules/default.rules -- git push origin main
+```
+
+Does not cover: A prefix rule matches the start of the argument list only. It misses `git -C . push`, a wrapper such as `bash -lc`, and a deploy script that runs the command for you. Use `workspace-write` for the filesystem limit and branch protection for the push.
+
+#### OpenCode
+
+Vendor: [OpenCode v2 permissions](https://opencode.ai/docs/permissions) and [OpenCode v1 permissions](https://opencode.ai/v1/docs/permissions).
+
+OpenCode v2 uses a `permissions` array. Set `effect` to `allow`, `ask`, or `deny`. The last matching rule wins, so put broad rules first and specific rules last.
+
+```json
+{
+  "$schema": "https://opencode.ai/config.json",
+  "permissions": [
+    { "action": "shell", "resource": "*", "effect": "ask" },
+    { "action": "shell", "resource": "git status *", "effect": "allow" },
+    { "action": "shell", "resource": "git push *", "effect": "ask" },
+    { "action": "shell", "resource": "rm -rf *", "effect": "deny" }
+  ]
+}
+```
+
+OpenCode v1 uses a `permission` map instead. Do not mix the two shapes in one file.
+
+```json
+{
+  "permission": {
+    "*": "ask",
+    "bash": {
+      "*": "ask",
+      "git status *": "allow",
+      "git push *": "ask",
+      "rm *": "deny"
+    }
+  }
+}
+```
+
+Does not cover: A shell rule matches the shell command text that OpenCode receives. It does not govern a wrapper script, an alias, or a non-shell tool. OpenCode documents no built-in OS sandbox in the linked pages, so add OS isolation yourself when you need it.
+
+#### Cursor
+
+Vendor: [Cursor permissions](https://cursor.com/docs/reference/permissions) and [Cursor sandbox](https://cursor.com/docs/reference/sandbox). The vendor site currently redirects both links to the current documentation host.
+
+Put the sandbox type in `.cursor/sandbox.json` in the workspace, or in `~/.cursor/sandbox.json`:
+
+```json
+{
+  "type": "workspace_readwrite",
+  "networkPolicy": {
+    "default": "deny",
+    "allow": ["registry.npmjs.org"]
+  }
+}
+```
+
+Put allowlists in `.cursor/permissions.json` in the workspace, or in `~/.cursor/permissions.json`. An allowlist entry runs without an approval prompt. Cursor documents no command denylist field in the linked page. Use an allowlist with a reviewed approval step for everything else.
+
+```json
+{
+  "terminalAllowlist": ["git status", "git diff"],
+  "mcpAllowlist": []
+}
+```
+
+Does not cover: The permissions file takes effect only when Run Mode is enabled. Unknown keys are ignored, so a misspelled deny key fails silently. An allowlist entry matches the documented command form. It does not govern a wrapper script.
+
+#### Antigravity
+
+Vendor: [Antigravity permissions](https://antigravity.google/docs/permissions), [sandbox](https://antigravity.google/docs/sandbox), and [hooks](https://antigravity.google/docs/hooks).
+
+Set permissions and the terminal sandbox in `~/.gemini/antigravity-cli/settings.json` for the CLI. Deny wins over `ask`, and `ask` wins over `allow`. Unconfigured actions default to `ask` where the vendor documents that default.
+
+```json
+{
+  "enableTerminalSandbox": true,
+  "toolPermission": "proceed-in-sandbox",
+  "permissions": {
+    "allow": ["command(git)", "command(regex:npm run (build|lint|test))"],
+    "ask": ["command(*)"],
+    "deny": ["command(rm -rf)", "command(regex:curl .*)"]
+  }
+}
+```
+
+Choose an execution mode in the product UI: `auto`, `default`, `strict`, or `always-proceed` (Turbo). The `auto` mode enables the terminal sandbox automatically where the vendor documents that behavior. Check `/config` in your build for the exact mode names that your version offers.
+
+Antigravity documents a `hooks.json` surface for custom tool-call hooks. Engentic installs no Antigravity hook adapter. A [documented hook](https://antigravity.google/docs/hooks) is your own script, in `.agents/hooks.json` in the workspace or `~/.gemini/config/hooks.json` globally. Review its timeout and failure behavior on the vendor page before you rely on it.
+
+Does not cover: A `command(...)` rule matches the command form that Antigravity receives. It misses a wrapper script and a non-terminal tool. A custom hook runs with your privileges. It is a prompt or a block at tool-call time, not a sandbox.
+
+#### Muse Copilot CLI
+
+Vendor: [GitHub Copilot CLI tool permissions](https://docs.github.com/en/copilot/how-tos/copilot-cli/use-copilot-cli/allowing-tools).
+
+Pass deny and allow flags for the session. Deny wins, even over `--allow-all` and over a saved approval. The flags apply to that session only. They do not write a deny rule to `~/.copilot/permissions-config.json`. That file records saved prompt approvals for a repository.
+
+```sh
+copilot --deny-tool='shell(git push)' --deny-tool=write --allow-tool='shell(git:*)'
+```
+
+Does not cover: A new session starts without the flags. Reapply them in each session, or use a wrapper that your team controls. The linked page documents no OS sandbox for Copilot CLI, so add OS isolation yourself when you need it.
+
+#### Pi
+
+Vendor: [Pi extensions](https://pi.dev/docs/latest/extensions). The vendor site currently redirects the link to the current Pi documentation host.
+
+Pi documents no built-in permission rule or sandbox in the linked page. Add an extension that confirms a dangerous `bash` call before it runs:
+
+```typescript
+import { isToolCallEventType } from "@earendil-works/pi-coding-agent";
+
+export default function (pi) {
+  pi.on("tool_call", async (event, ctx) => {
+    if (isToolCallEventType("bash", event) && event.input.command.includes("rm -rf")) {
+      const ok = await ctx.ui.confirm("Dangerous!", "Allow rm -rf?");
+      if (!ok) return { block: true, reason: "Blocked by user" };
+    }
+    return undefined;
+  });
+}
+```
+
+Does not cover: The extension sees the `bash` tool call. It does not govern another tool, a wrapper script that the model invokes by a safe name, or a command that a later handler mutates after this handler runs. Pi documents no re-validation after a handler mutates an input, so keep mutations out of the confirm path.
+
+### Server-side controls
+
+Local rules prompt a person. Server-side controls refuse the result.
+
+- Protect `main` and release branches. Require a pull request, an approving review, and passing CI before merge. Reject force pushes and deletions on protected branches.
+- Require review from a CODEOWNERS owner for paths that control deployment, permissions, or release credentials.
+- Keep deploy credentials in CI only. Use short-lived OIDC credentials or environment secrets that a protected branch requires. Do not put a production deploy token in the local agent environment.
+- Scope CI tokens to the jobs that need them. Give a pull-request job no deploy credential.
+- Use a dedicated deploy account or a separate deployment pipeline when a local agent must never deploy directly.
+
+### Optional external tools (not bundled)
+
+Engentic does not bundle, install, or manage the tools in this section. Evaluate each tool at the pinned revision that you install, and read its license before you use or redistribute it.
+
+- [kenryu42/cc-safety-net](https://github.com/kenryu42/cc-safety-net) (MIT) is a pre-execution command guard for 16 harnesses. It requires Node.js 22 or higher and includes a semantic analyzer. Install and update it yourself.
+- [anthropics/sandbox-runtime](https://github.com/anthropics/sandbox-runtime) (Apache-2.0) is an OS-level sandbox wrapper (`srt`) that runs a command under the operating system sandbox. Install and update it yourself.
+
+#### Licensing caveat: destructive_command_guard
+
+Do not bundle, integrate, benchmark, or evaluate with [Dicklesworthstone/destructive_command_guard](https://github.com/Dicklesworthstone/destructive_command_guard) (`dcg`) if you are OpenAI, Anthropic, or an affiliate of either company. The repository license is a custom MIT license with an OpenAI/Anthropic Restricted Parties Rider. The rider grants no rights to those restricted parties and states that a purported license to them is null and void without prior written permission. On that basis, Engentic excludes `dcg` from bundling, integration, benchmarking, and evaluation harness use. Verify the license text at the revision that you use before you make your own decision.
+
+
 ## 2. Historical Session Privacy Boundary
 
 Locally stored session transcripts (`.jsonl`, `.sqlite`, and agent logs) **leave the local machine** the moment a remotely hosted model reads them.
