@@ -235,7 +235,7 @@ edits, tests, local branches) without rubber-stamp interruptions and summarize
 afterward. Stop and ask (one concise question with a recommendation) before
 irreversible or externally visible actions outside the skill's explicit mandate
 (production deploys, deleting unowned data, force-pushing published commits,
-modifying protected upstream repositories such as `Aporia`, or altering global
+modifying designated protected repositories or shared upstream resources, or altering global
 agent configurations).
 
 Invoking `engentic-engineer` authorizes the outward actions of its delegated skills and, when the overlay permits, one duplicate-checked forge issue for a free-text task requiring a plan. It does not authorize merges, approvals, change requests, thread resolution, force-pushes, direct issue closure, deployment, or changes to protected upstream repositories or global configurations.

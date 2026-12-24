@@ -79,7 +79,7 @@
     "fixture_root": "<fixture>",
     "checkout": "<checkout>",
     "exit_code": 0,
-    "stdout": "{\"hookSpecificOutput\": {\"hookEventName\": \"PreToolUse\", \"permissionDecision\": \"deny\", \"permissionDecisionReason\": \"One-way door: git force push or +refspec push. Confirm before pushing.\"}}\n",
+    "stdout": "{\"hookSpecificOutput\": {\"hookEventName\": \"PreToolUse\", \"permissionDecision\": \"deny\", \"permissionDecisionReason\": \"One-way door: git force push or +refspec push. Blocked by the legacy Engentic guard; run it outside the agent if intended.\"}}\n",
     "stderr": "",
     "files": {}
   },
