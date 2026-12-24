@@ -92,7 +92,7 @@ var patterns = []struct {
 	{
 		compile(`(?i)(?:(?:^|[^-\n])>[|&]?[<sc>]*` + homePrefix + protectedSeg + segBoundary +
 			`|` + verbPrefix + `(?:tee|mv|rm|sed<s>+(?:-[<w>]+<s>+)*-[<w>]*i<S>*|ln<s>+(?:-[<w>]+<s>+)*-[<w>]*f[<w>]*)` + segAny + homePrefix + protectedSeg + segBoundary +
-			`|` + verbPrefix + `cp<s>(?:` + segAny + `)?` + homePrefix + protectedSeg + segBoundary + `[^\s;&|)"'\x60]*["']?[<sc>]*(?:$|[;&|)\n#"'\x60]|\d*>)` +
+			`|` + verbPrefix + `cp<s>(?:` + segAny + `)?` + homePrefix + protectedSeg + `(?:[/\\][^\s;&|)"'\x60]*)?["']?(?:[<sc>]+-<S>)*[<sc>]*(?:\\?$|\\?\n|[;&|)\n#"'\x60]|\d*>)` +
 			`|` + verbPrefix + `cp<s>+-t<s>*` + homePrefix + protectedSeg + segBoundary + `)`),
 		ReasonShell,
 	},

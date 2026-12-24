@@ -1888,5 +1888,41 @@
     "decision": "ask",
     "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"echo x > /Users/me/proj/.claude/settings.json\"}}",
     "reason": null
+  },
+  {
+    "name": "cp backup protected folder allow",
+    "decision": "ask",
+    "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"cp -r ~/.claude /tmp/bak\"}}",
+    "reason": null
+  },
+  {
+    "name": "cp backup protected folder slash allow",
+    "decision": "ask",
+    "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"cp -a ~/.codex/ /tmp/bak\"}}",
+    "reason": null
+  },
+  {
+    "name": "cp to protected folder block",
+    "decision": "ask",
+    "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"cp -r a ~/.claude\"}}",
+    "reason": "One-way door: shell command modifies global agent configuration. Confirm first."
+  },
+  {
+    "name": "cp dest trailing option block",
+    "decision": "ask",
+    "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"cp a ~/.claude/x -f\"}}",
+    "reason": "One-way door: shell command modifies global agent configuration. Confirm first."
+  },
+  {
+    "name": "cp dest backslash newline block",
+    "decision": "ask",
+    "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"cp a ~/.claude/x \\\\\\n\"}}",
+    "reason": "One-way door: shell command modifies global agent configuration. Confirm first."
+  },
+  {
+    "name": "redirect to bracket suffix allow",
+    "decision": "ask",
+    "stdin": "{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"echo x > ~/.claude[\"}}",
+    "reason": null
   }
 ]
