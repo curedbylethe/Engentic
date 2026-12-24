@@ -4,7 +4,7 @@
 
 ### Fixed
 
-- Plan lookup by branch skips unreadable `BRANCH` files and reports them on stderr. After a forge rename, a refusal for a plan with a matching `Repo-ID` explains how to retry with `--remote`.
+- Plan lookup by branch warns about inaccessible directories and unreadable `BRANCH` files. After a forge rename, plan and fast-lane lookup explain how to retry with `--remote` when the recorded metadata supports the override.
 
 ## [0.7.1] - 2026-12-22
 

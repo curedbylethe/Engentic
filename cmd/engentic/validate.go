@@ -168,7 +168,7 @@ func runValidate(args []string, stdout, stderr io.Writer) int {
 			return validateError(stderr, errors.New("Standalone research uses --lane research --slug <slug> without --issue; planning-local research belongs in issue-<N>/RESEARCH.md"))
 		}
 		result, err := workflow.ResolvePlanWithWarnings(planRoot, repoRoot, remoteArg, issue, branch, lane, slug, newIdentity, noLegacy, func(err error) {
-			fmt.Fprintf(stderr, "WARNING: skipped unreadable BRANCH file: %v\n", err)
+			fmt.Fprintln(stderr, "WARNING:", err)
 		})
 		if err != nil {
 			return validateError(stderr, err)

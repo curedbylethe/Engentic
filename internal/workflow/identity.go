@@ -632,23 +632,37 @@ const (
 	wrongPlanIssue = "Plan issue belongs to another repository; use --slug for a separate plan"
 )
 
-func planIssueMismatch(headers map[string]string, recordedIssue, number, repoID string, forge *forgeIdentity) error {
-	recorded := parseOptionalRemote(headers["repo"])
-	if headers["repo-id"] == repoID && forge != nil && recorded != nil &&
-		recorded.canonical() != forge.canonical() &&
-		legacyIssueMatches(recordedIssue, number, recorded, headers["repo"]) {
-		return errors.New(wrongPlanIssue + ". The recorded repository differs despite a matching Repo-ID. If the repository was renamed, pass its previous forge URL with --remote and use a bare issue number or the branch name")
+func planIssueMismatch(headers map[string]string, recordedIssue, number, repoID string, forge, requiredRepo *forgeIdentity) error {
+	refusal := errors.New(wrongPlanIssue)
+	if forge == nil || headers["repo-id"] != repoID {
+		return refusal
 	}
-	return errors.New(wrongPlanIssue)
+	issue, err := parseForgeIssue(recordedIssue)
+	if err != nil || issue.number != number {
+		return refusal
+	}
+	previous := parseOptionalRemote(headers["repo"])
+	switch {
+	case issue.forge != nil:
+		previous = issue.forge
+	case issue.parts != nil && (previous == nil || !slices.Equal(issue.parts, previous.parts)):
+		previous = &forgeIdentity{forge.host, forge.hostDir, issue.parts}
+	}
+	if previous == nil || previous.canonical() == forge.canonical() ||
+		(requiredRepo != nil && requiredRepo.canonical() != previous.canonical()) {
+		return refusal
+	}
+	return errors.New(wrongPlanIssue + ". The recorded repository differs despite a matching Repo-ID. If the repository was renamed, retry with its previous forge URL as --remote. Use a bare issue number for lookup by issue")
 }
 
 // ResolvePlan selects a canonical or existing legacy plan across the supported lanes.
+// Use ResolvePlanWithWarnings to receive diagnostics for skipped plan entries.
 func ResolvePlan(planRoot, repoRoot string, remote *string, issue, branch, lane, slug string,
 	newIdentity, noLegacy bool) (map[string]any, error) {
 	return ResolvePlanWithWarnings(planRoot, repoRoot, remote, issue, branch, lane, slug, newIdentity, noLegacy, nil)
 }
 
-// ResolvePlanWithWarnings also reports unreadable BRANCH files skipped during plan lookup.
+// ResolvePlanWithWarnings reports skipped directories and BRANCH files during plan lookup by branch.
 func ResolvePlanWithWarnings(planRoot, repoRoot string, remote *string, issue, branch, lane, slug string,
 	newIdentity, noLegacy bool, warn func(error)) (map[string]any, error) {
 	root := joinPlanPath(planRoot)
@@ -752,7 +766,7 @@ func ResolvePlanWithWarnings(planRoot, repoRoot string, remote *string, issue, b
 			return nil, errors.New(wrongPlanID)
 		}
 		if parsed.number != "" && !legacyIssueMatches(issueInHeaders(headers), parsed.number, forge, headers["repo"]) {
-			return nil, planIssueMismatch(headers, issueInHeaders(headers), parsed.number, id.id, forge)
+			return nil, planIssueMismatch(headers, issueInHeaders(headers), parsed.number, id.id, forge, nil)
 		}
 	} else if forge != nil && !noLegacy {
 		path, legacySource, err := resolveLegacyPath(root, lane, slug, parsed.number, *forge)
@@ -841,19 +855,29 @@ func readPlanBranch(path string) ([]byte, error) {
 }
 
 func resolveIdentityBranch(root, namespace, branch string, id gitIdentity, forge *forgeIdentity, warn func(error)) (map[string]any, error) {
+	if warn == nil {
+		warn = func(error) {}
+	}
+	readEntries := func(directory string) []os.DirEntry {
+		entries, err := os.ReadDir(directory)
+		if err != nil && !errors.Is(err, os.ErrNotExist) {
+			warn(fmt.Errorf("could not scan plan directory: %w", err))
+		}
+		return entries
+	}
 	var candidates []string
 	var directories []string
-	for _, entry := range identityEntries(namespace, false) {
+	for _, entry := range readEntries(namespace) {
 		directories = append(directories, joinPlanPath(namespace, entry.Name()))
 	}
 	if forge != nil {
 		oldRoot := forge.legacyRoot(root)
-		for _, entry := range identityEntries(oldRoot, false) {
+		for _, entry := range readEntries(oldRoot) {
 			if strings.HasPrefix(entry.Name(), "PR-") {
 				directories = append(directories, joinPlanPath(oldRoot, entry.Name()))
 			}
 		}
-		entries := identityEntries(root, false)
+		entries := readEntries(root)
 		for _, entry := range entries {
 			if strings.HasPrefix(entry.Name(), "PR-"+forge.repo()+"-") {
 				directories = append(directories, joinPlanPath(root, entry.Name()))
@@ -866,14 +890,17 @@ func resolveIdentityBranch(root, namespace, branch string, id gitIdentity, forge
 		}
 	}
 	for _, directory := range directories {
-		if !identityDir(directory) {
+		info, err := os.Stat(directory)
+		if err != nil {
+			warn(fmt.Errorf("skipped inaccessible plan directory: %w", err))
+			continue
+		}
+		if !info.IsDir() {
 			continue
 		}
 		data, err := readPlanBranch(joinPlanPath(directory, "BRANCH"))
 		if err != nil {
-			if warn != nil {
-				warn(err)
-			}
+			warn(fmt.Errorf("skipped unreadable BRANCH file: %w", err))
 			continue
 		}
 		if data == nil || pythonTrim(string(data)) != pythonTrim(branch) {
@@ -895,7 +922,7 @@ func resolveIdentityBranch(root, namespace, branch string, id gitIdentity, forge
 			}
 			issue := canonicalIssueDir.FindStringSubmatch(filepath.Base(directory))
 			if forge != nil && issue != nil && !legacyIssueMatches(headers["issue"], issue[1], forge, headers["repo"]) {
-				return nil, planIssueMismatch(headers, headers["issue"], issue[1], id.id, forge)
+				return nil, planIssueMismatch(headers, headers["issue"], issue[1], id.id, forge, nil)
 			}
 		}
 		if !slices.Contains(candidates, directory) {
@@ -978,13 +1005,16 @@ func resolveFastlaneBranch(root, namespace, branch string, id gitIdentity, forge
 				continue
 			}
 			if forge != nil && recorded != nil && !matchingForge {
+				if issue != nil {
+					return nil, planIssueMismatch(headers, issueInHeaders(headers), issue[1], id.id, forge, recorded)
+				}
 				return nil, errors.New(wrongPlanIssue)
 			}
 			if repoID != id.id && (repoID != "" || location.source == "canonical") {
 				return nil, errors.New(wrongPlanID)
 			}
 			if issue != nil && !legacyIssueMatches(issueInHeaders(headers), issue[1], forge, headers["repo"]) {
-				return nil, errors.New(wrongPlanIssue)
+				return nil, planIssueMismatch(headers, issueInHeaders(headers), issue[1], id.id, forge, recorded)
 			}
 			candidates = append(candidates, path)
 			source = location.source

@@ -344,6 +344,35 @@ func TestWorkflowBranchSkipsUnreadableFiles(t *testing.T) {
 	}
 }
 
+func TestWorkflowBranchWarnsOnDanglingLinks(t *testing.T) {
+	t.Parallel()
+	repo, _ := reviewTestRepo(t)
+	plans := t.TempDir()
+	path := resolveWorkflow(t, plans, repo, "--issue", "#1")["path"].(string)
+	namespace := filepath.Dir(path)
+	workflowFile(t, filepath.Join(path, "BRANCH"), "fix/healthy\n")
+	danglingPlan := filepath.Join(namespace, "issue-2")
+	danglingBranch := filepath.Join(namespace, "issue-3", "BRANCH")
+	if err := os.Mkdir(filepath.Dir(danglingBranch), 0755); err != nil {
+		t.Fatal(err)
+	}
+	for _, link := range []string{danglingPlan, danglingBranch} {
+		if err := os.Symlink(filepath.Join(plans, "missing"), link); err != nil {
+			t.Skipf("symlinks unavailable: %v", err)
+		}
+	}
+	var stdout, stderr bytes.Buffer
+	args := []string{"resolve-plan", "--plan-root", plans, "--repo-root", repo, "--branch", "fix/healthy"}
+	if code := runValidate(args, &stdout, &stderr); code != 0 || !json.Valid(stdout.Bytes()) {
+		t.Fatalf("exit %d, stdout %q, stderr %q", code, stdout.String(), stderr.String())
+	}
+	for _, path := range []string{danglingPlan, danglingBranch} {
+		if !strings.Contains(stderr.String(), path) {
+			t.Errorf("stderr %q does not contain %q", stderr.String(), path)
+		}
+	}
+}
+
 func TestWorkflowPlanRenameGuidance(t *testing.T) {
 	t.Parallel()
 	repo, _ := reviewTestRepo(t)
@@ -354,26 +383,80 @@ func TestWorkflowPlanRenameGuidance(t *testing.T) {
 	seed := resolveWorkflow(t, plans, repo, "--issue", "#7")
 	path := seed["path"].(string)
 	repoID := seed["identity"].(map[string]any)["repo_id"].(string)
-	workflowFile(t, filepath.Join(path, "README.md"), "Repo-ID: "+repoID+"\nRepo: "+oldRemote+"\nIssue: example/original#7\n")
 	workflowFile(t, filepath.Join(path, "BRANCH"), "fix/demo\n")
 	reviewTestGit(t, repo, "remote", "set-url", "origin", newRemote)
 
-	for _, selector := range [][]string{{"--issue", "#7"}, {"--branch", "fix/demo"}} {
-		args := append([]string{"resolve-plan", "--plan-root", plans, "--repo-root", repo}, selector...)
-		err := validateWorkflow(t, 1, args...)
-		for _, want := range []string{"recorded repository differs", "--remote"} {
-			if !strings.Contains(err, want) {
-				t.Errorf("%v: expected %q in %q", selector, want, err)
+	for _, tc := range []struct {
+		name, repoHeader, issue, id string
+		wantHint                    bool
+	}{
+		{"old remote", oldRemote, "example/original#7", repoID, true},
+		{"bare issue", oldRemote, "#7", repoID, true},
+		{"no Repo header", "", "example/original#7", repoID, true},
+		{"Repo none", "none", "example/original#7", repoID, true},
+		{"Repo updated", newRemote, "example/original#7", repoID, true},
+		{"issue URL", "", "https://github.com/example/original/issues/7", repoID, true},
+		{"no Repo-ID", oldRemote, "example/original#7", "", false},
+		{"wrong issue number", oldRemote, "example/original#8", repoID, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			headers := "Issue: " + tc.issue + "\n"
+			if tc.repoHeader != "" {
+				headers += "Repo: " + tc.repoHeader + "\n"
 			}
-		}
-		if got := resolveWorkflow(t, plans, repo, append(selector, "--remote", oldRemote)...); got["path"] != path {
-			t.Fatalf("%v: resolved to %v, want %s", selector, got, path)
-		}
+			if tc.id != "" {
+				headers += "Repo-ID: " + tc.id + "\n"
+			}
+			workflowFile(t, filepath.Join(path, "README.md"), headers)
+			for _, selector := range [][]string{{"--issue", "#7"}, {"--branch", "fix/demo"}} {
+				args := append([]string{"resolve-plan", "--plan-root", plans, "--repo-root", repo}, selector...)
+				err := validateWorkflow(t, 1, args...)
+				if !strings.Contains(err, "Plan issue belongs to another repository") || strings.Contains(err, "--remote") != tc.wantHint {
+					t.Errorf("%v: want hint %t, got %q", selector, tc.wantHint, err)
+				}
+				if tc.wantHint {
+					if got := resolveWorkflow(t, plans, repo, append(selector, "--remote", oldRemote)...); got["path"] != path {
+						t.Fatalf("%v: resolved to %v, want %s", selector, got, path)
+					}
+				}
+			}
+		})
 	}
 
 	workflowFile(t, filepath.Join(path, "README.md"), "Repo-ID: "+strings.Repeat("0", 40)+"\nRepo: "+oldRemote+"\nIssue: #7\n")
 	args := []string{"resolve-plan", "--plan-root", plans, "--repo-root", repo, "--issue", "#7"}
 	if err := validateWorkflow(t, 1, append(args, "--remote", oldRemote)...); !strings.Contains(err, "Repo-ID does not match") {
 		t.Fatalf("expected Repo-ID refusal with override, got %q", err)
+	}
+}
+
+func TestWorkflowFastlaneRenameGuidance(t *testing.T) {
+	t.Parallel()
+	repo, _ := reviewTestRepo(t)
+	plans := t.TempDir()
+	const oldRemote = "https://github.com/example/original.git"
+	const newRemote = "https://github.com/example/renamed.git"
+	reviewTestGit(t, repo, "remote", "add", "origin", oldRemote)
+	seed := resolveWorkflow(t, plans, repo, "--lane", "fastlane", "--issue", "#7")
+	path := seed["path"].(string)
+	repoID := seed["identity"].(map[string]any)["repo_id"].(string)
+	workflowFile(t, path, "Repo-ID: "+repoID+"\nRepo: "+oldRemote+"\nIssue: example/original#7\nBranch: fix/demo\n")
+	reviewTestGit(t, repo, "remote", "set-url", "origin", newRemote)
+	for _, selector := range [][]string{{"--issue", "#7"}, {"--branch", "fix/demo"}} {
+		flags := append([]string{"--lane", "fastlane"}, selector...)
+		args := append([]string{"resolve-plan", "--plan-root", plans, "--repo-root", repo}, flags...)
+		if err := validateWorkflow(t, 1, args...); !strings.Contains(err, "--remote") {
+			t.Errorf("%v: expected rename guidance, got %q", selector, err)
+		}
+		if got := resolveWorkflow(t, plans, repo, append(flags, "--remote", oldRemote)...); got["path"] != path {
+			t.Fatalf("%v: resolved to %v, want %s", selector, got, path)
+		}
+	}
+
+	// Fast-lane lookup by branch also requires any recorded Repo to match the override.
+	workflowFile(t, path, "Repo-ID: "+repoID+"\nRepo: "+newRemote+"\nIssue: example/original#7\nBranch: fix/demo\n")
+	args := []string{"resolve-plan", "--plan-root", plans, "--repo-root", repo, "--lane", "fastlane", "--branch", "fix/demo"}
+	if err := validateWorkflow(t, 1, args...); strings.Contains(err, "--remote") {
+		t.Fatalf("gave recovery guidance for inconsistent note headers: %q", err)
 	}
 }

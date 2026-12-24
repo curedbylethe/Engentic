@@ -179,14 +179,15 @@ The guard is defense in depth, not a security boundary ([security model](SECURIT
 
 `resolve-plan` keys paths by the Git root commit and names issue plans `issue-<N>`. Use `--repo-root` to select a checkout, `--slug` for a plan without an issue, and `--new-identity` to start a new namespace after a history change. The CLI treats automatically detected local origins as repositories without a forge remote. Pass a valid forge URL with `--remote` to override origin. Pin a 40-character `Repo-ID` under `## Identity` in `.agents/workflow.md` for empty, shallow, or rewritten histories. Previous remote-keyed plans are discovered read-only. On Windows, returned plan paths use native separators and retain drive or UNC roots.
 
-When you look up a plan with `resolve-plan --branch`, the command reports each
-unreadable or invalid UTF-8 `BRANCH` file on stderr. A unique valid match returns
-JSON on stdout. If no valid plan matches, or more than one matches, the command
-exits 1.
+When you look up a plan with `resolve-plan --branch`, the command warns on stderr
+about inaccessible plan directories and unreadable or invalid UTF-8 `BRANCH`
+files. A unique valid match returns JSON on stdout. If no valid plan matches,
+or more than one matches, the command exits 1.
 
-After a forge rename, lookup can refuse a plan because its recorded repository
-differs from origin. When the plan's `Repo-ID` matches, retry with `--remote`
-and the previous forge URL. Use the same branch name or a bare issue number.
+After a forge rename, lookup can refuse a plan or fast-lane note because its
+recorded repository differs from origin. If the refusal suggests `--remote`,
+retry with the previous forge URL. Use the same branch name or a bare issue
+number for the same lookup.
 
 Find a fast-lane note with `engentic validate resolve-plan --issue '#7' --lane fastlane` or `engentic validate resolve-plan --branch fix/example --lane fastlane`. Branch lookup uses the note's `Branch:` header and requires a unique match. Add `--no-legacy` to restrict fast-lane lookup to the current namespace.
 
@@ -405,8 +406,8 @@ Standard input, output, and error are used directly by the Go subcommands (or in
 
 JSON on stdout is the machine contract: converting a human-readable
 message to a table never changes any JSON field or stream. Human text goes
-to stdout for help and text reports, and diagnostics go to stderr as
-`ERROR: <message>` lines with the exit codes above.
+to stdout for help and text reports. Diagnostics go to stderr. An
+`ERROR:` line reports a failure. A command can succeed with `WARNING:` lines.
 
 Human tables are plain aligned text with no color or ANSI codes, rendered
 with the standard library `text/tabwriter` through the shared
@@ -420,10 +421,7 @@ The table-versus-lines decision is per message:
 
 - Structured records with stable fields become aligned tables (flag
   defaults, audit findings, blocked collision targets).
-- Messages whose producers return free-form strings stay one
-  `ERROR:` line per problem: `validate` diagnostics and `init`
-  diagnostics. Tabulating them would need structured producer types for no
-  field gain.
+- Commands such as `validate` and `init` use one line per diagnostic.
 - The remaining messages stay lines: the citations report (its text
   format is mirrored by `scripts/verify-citations.py` and tabulating one
   row would cost more than it saves), rollback refusals (fail-fast on a
