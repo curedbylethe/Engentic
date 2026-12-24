@@ -132,6 +132,7 @@ prints that version string unchanged.
 | `engentic init [--root PATH] [--apply FILE \| --prepare FILE --overlay-file FILE] [--verbose]` | Read-only project discovery, proposal preparation, and atomic `.agents/workflow.md` apply |
 | `engentic session <extract\|approve\|check-approval\|revoke> [...]` | Offline session sanitizer and SHA-256-bound approval manifests |
 | `engentic hook one-way-door [--decision ask\|deny]` | `PreToolUse` guardrail evaluator invoked by `hooks/one-way-door-guard.sh` |
+| `engentic hook remove [--dry-run \| --apply] [--home PATH] [--only HARNESS]... [--backup-root PATH] [--ownership-file PATH] [--json \| --text]` | Removes verified legacy one-way-door safety-hook entries; dry-run by default. See [legacy safety-hook removal](#legacy-safety-hook-removal-engentic-hook-remove). |
 | `engentic review dispatch [...]` | Opt-in detached worktree review dispatch for `cmux` |
 
 `install` supports `--dry-run` (default), `--apply`, `--only`, `--with-hooks`,
@@ -205,6 +206,47 @@ unsupported `--decision` value prints `deny`. When the `engentic` binary is
 absent from `PATH` or fails to execute, `hooks/one-way-door-guard.sh` interrupts
 the call with the configured `--decision` instead of running a Python fallback. On Windows, harness configs invoke `engentic.exe hook one-way-door` directly (Codex `commandWindows`, Claude exec-form snippet); the shell wrapper itself remains POSIX-only.
 The guard is defense in depth, not a security boundary ([security model](SECURITY-MODEL.md)).
+
+### Legacy safety-hook removal (`engentic hook remove`)
+
+Installations from older releases may still contain the built-in one-way-door
+safety hook in harness configuration: Claude Code `settings.json` and Codex
+`hooks.json` entries (POSIX shell and Windows `engentic.exe` forms) and the
+OpenCode plugin under `plugins/engentic-one-way-door-guard.ts`. The command
+
+`engentic hook remove [--dry-run | --apply] [--home PATH] [--only HARNESS]... [--backup-root PATH] [--ownership-file PATH] [--json | --text]`
+
+removes them safely. It is a dry run by default and writes nothing; pass
+`--apply` to change files. `--dry-run` and `--apply` are mutually exclusive, as
+are `--json` and `--text` (text is the default). `--only` may repeat to limit
+the cleanup to selected harnesses. `--ownership-file` is accepted for symmetry
+with the installer; hook removal never reads or writes the ownership manifest
+and leaves the installed core untouched.
+
+Removal is conservative. Only entries that exactly match a shipped Engentic
+template (matcher, command, arguments, and timeout) are removed. Unrelated
+keys, hooks, groups, numbers, and strings are preserved verbatim, including
+other hooks in a shared group. Entries that merely resemble the legacy hook
+(changed matcher, timeout, or arguments, absolute paths, or pre-rename
+`agent-kit` forms), malformed JSON, and OpenCode plugin files whose checksum
+matches no shipped version are kept and reported with the exact path and the
+manual recovery step. Verified OpenCode plugins are recognized by checksum
+against every shipped release version plus the copy embedded in the running
+binary. Configuration paths honor `CLAUDE_CONFIG_DIR`, `CODEX_HOME`,
+`OPENCODE_CONFIG_DIR`, `OPENCODE_CONFIG_DIR_V2`, and `XDG_CONFIG_HOME` only
+when they resolve inside the home directory; a target outside the home, a
+symlinked target file, or a symlinked ancestor refuses the whole run before
+any mutation. Emptied `PreToolUse` and `hooks` containers are deleted.
+
+With `--apply`, each changed file is first copied to a private backup under
+`$HOME/.agents/backups/<timestamp>/` (backup-root override honored), file modes
+are preserved, and a failure partway leaves an `in_progress` manifest that
+`engentic rollback <timestamp>` restores, with no temporary files left behind.
+Exit codes: `0` on success, including a second run that changes nothing and a
+run that only reports skipped entries; `1` on a path-safety refusal or apply
+failure; `2` on flag misuse. `engentic uninstall` performs the same verified
+cleanup for the selected harnesses before it deletes shared assets, records it
+in the same backup manifest for rollback, and warns about any entries it kept.
 
 ### Plan lookup and maintenance
 
