@@ -1,6 +1,7 @@
 import json
 import os
 import pathlib
+import re
 import tempfile
 import unittest
 
@@ -299,6 +300,31 @@ class TestDocumentationContract(unittest.TestCase):
 
 
 class TestEngineerContract(unittest.TestCase):
+    def test_stage_status_contract_and_owner(self) -> None:
+        plan_format = self._normalized("contracts/PLAN-FORMAT.md")
+        statuses = plan_format.split("## Stage statuses", 1)[1].split("## ", 1)[0]
+        self.assertEqual(
+            re.findall(r"\| `([a-z ]+)` \|", statuses),
+            ["pending", "in progress", "complete", "blocked"],
+        )
+        self.assertIn("Start every stage in a new plan at `pending`.", statuses)
+        self.assertIn('A missing or unknown status means "not recorded".', statuses)
+        self.assertIn("`engentic-implement` owns status updates", statuses)
+        plan = self._normalized("skills/engentic-plan/SKILL.md")
+        self.assertIn("Initialize stage statuses as directed by", plan)
+        implement = self._normalized("skills/engentic-implement/SKILL.md")
+        for rule in (
+            "the orchestrator alone updates the stage list",
+            "Set a stage to `in progress` when work starts or resumes",
+            "to `blocked` when an unresolved blocker prevents it from proceeding",
+            "Mark a stage `complete` as soon as its own verification passes on the integrated commit",
+            "Reconcile statuses at each wave boundary before starting the next wave",
+            "A worker's worktree result alone is insufficient",
+            "immediately return that stage to `in progress`",
+        ):
+            with self.subTest(rule=rule):
+                self.assertIn(rule, implement)
+
     def _normalized(self, rel: str) -> str:
         return " ".join((REPO / rel).read_text(encoding="utf-8").split())
 

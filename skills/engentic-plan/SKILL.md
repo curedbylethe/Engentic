@@ -97,6 +97,7 @@ Chore, docs, refactor, and test-only issues skip this step and state why.
 Write the directory and files `PLAN-FORMAT.md` requires, starting `README.md` with `Repo-ID:`, `Repo:`, and resolver `issue_header` as `Issue:`:
 
 - Omit `STAGE-00` when nothing is prerequisite, and note that omission in the index.
+- Initialize stage statuses as directed by [Stage statuses](../../contracts/PLAN-FORMAT.md#stage-statuses).
 - Record the design artifact identifier in `README.md` and UI stages when commissioned.
 - Read current repository decisions (`engentic decide list`) and carry binding ones into affected stages. Record autonomous and approved trade-offs with `engentic decide add`.
 - Put every gap and open question in `GAPS.md` or `OPEN-QUESTIONS.md`, with a resolution or escalation marker. When there are none, omit the file and write the README marker `PLAN-FORMAT.md` defines.

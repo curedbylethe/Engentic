@@ -64,6 +64,8 @@ func TestCheckPlanReadme(t *testing.T) {
 	check("Repo-ID: bad\nIssue: #1\n"+noArtifacts, "invalid 'Repo-ID:'")
 	header := planHeader + "Stages: STAGE-01\n"
 	check(header + "Gaps: none\nOpen questions: None.\n")
+	check(planHeader + noArtifacts + "- [Stage 01](STAGE-01-a.md)\n")
+	check(planHeader + noArtifacts + "- [Stage 01](STAGE-01-a.md), done\n")
 	check(header+"Open questions: none\nWe found none of the gaps: none.\n", "GAPS.md")
 	check(header+"Gaps: none\n", "OPEN-QUESTIONS.md")
 	check(header+"Open questions:\n\nNone of the migration decisions are resolved.\n", "GAPS.md", "OPEN-QUESTIONS.md")
