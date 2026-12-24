@@ -32,6 +32,12 @@ class SecurityModelDocsTest(unittest.TestCase):
     def test_migration_heading_exists_exactly(self):
         self.assertIn("\n## Migrating from the legacy safety hook\n", TEXT)
 
+    def test_vendor_write_coverage_claims(self):
+        self.assertNotIn("NotebookEdit is not covered by an `Edit` rule", TEXT)
+        self.assertIn("also covers Write and NotebookEdit", TEXT)
+        self.assertNotIn("document no path-scoped file-write rule", TEXT)
+        self.assertIn("write(settings.json)", TEXT)
+
     def test_pi_regex_matches_dangerous_commands(self):
         match = re.search(r"const dangerous = (/.*);", TEXT)
         self.assertIsNotNone(match)
