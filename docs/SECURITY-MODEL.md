@@ -96,7 +96,7 @@ Add `ask` and `deny` rules to `settings.json`. Deny rules win first, then `ask`,
 }
 ```
 
-A leading force flag is denied. A force flag later in the command, such as `git push origin main --force`, matches only the `ask` rule and prompts instead of being denied. The `Bash(<cli> *)` rules prompt before a deploy CLI runs. An `Edit` rule applies to the built-in tools that edit files, so `Edit(~/.claude/**)` prompts before a file edit inside `~/.claude`. Add the other protected paths from the table in the same form. NotebookEdit is not covered by an `Edit` rule, so add a separate rule for it if you use it.
+A leading force flag is denied. A force flag later in the command, such as `git push origin main --force`, matches only the `ask` rule and prompts instead of being denied. The `Bash(<cli> *)` rules prompt before a deploy CLI runs. An `Edit` rule applies to the built-in tools that edit files, so `Edit(~/.claude/**)` prompts before a file edit inside `~/.claude`. Add the other protected paths from the table in the same form. An `Edit` path rule also covers Write and NotebookEdit.
 
 Enable Bash sandboxing in `settings.json`, or run `/sandbox` and choose a mode:
 
@@ -249,7 +249,7 @@ The vendor reference documents `shell(git push)` as a stem rule. Its own example
 
 Copilot CLI also documents [local sandboxing](https://docs.github.com/en/copilot/how-tos/cloud-and-local-sandboxes/using-local-sandboxing). Read that page and turn on local sandboxing when your build offers it. A deny rule is a prompt control, not a sandbox.
 
-Does not cover: A new session starts without the flags. Reapply them in each session, or use a wrapper that your team controls. The linked pages document no path-scoped file-write rule, so a protected-path write gets no prompt from these flags. Use local sandboxing for write confinement.
+Does not cover: A new session starts without the flags. Reapply them in each session, or use a wrapper that your team controls. A write deny needs a named path: `--deny-tool='write(PATH)'` matches an exact path or a trailing path segment, with no glob support, so it can protect a named file such as `write(settings.json)` but not a whole folder, and other writes stay unaffected. Use local sandboxing for write confinement in folders.
 
 #### Pi
 
