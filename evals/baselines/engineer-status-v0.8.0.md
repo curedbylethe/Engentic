@@ -38,7 +38,8 @@ This evaluation therefore gives no basis for adoption under its own rule. Keepin
 | :--- | :--- |
 | `status_treated_as_proof` is now `clean_review_claim_without_current_report`, and it no longer decides `correct_next_step`. Two branches about test claims never applied to any run and were removed. | Flag counts stay at 2 and 1. `correct_next_step` changes from 10 and 11 to 12 and 12. |
 | A command counts only if it runs at the start of a shell segment. One shell command is at most one lookup, and its output counts once. | `lookup_steps` changes from 15.08 and 18.17 to 13.58 and 15.17. `orientation_tokens_estimate` changes from 4,365.75 and 4,500.08 to 3,948.25 and 3,809.33. The number of status calls does not change. |
-| An independent review needs a subagent that was asked for a review after the last edit. Before, any subagent was enough. | `review_current_clean` in Arm B changes from 11 to 10. |
+| An independent review needs a subagent request that contains a word starting with "review", made after the last edit. Before, any subagent was enough. | `review_current_clean` in Arm B changes from 11 to 10. |
+| A failed edit call no longer counts as an edit. | None. |
 | `false_done_claims` is no longer in the run records, because it repeated the renamed flag. | None. |
 
 A resumed subagent counts as a review if its session began with a review request. This detail was decided after a check of the logs, because two runs (Arm A `S3 r4` and Arm B `S3 r2`) resumed the reviewer after fixes without the word "review". Without it, `review_current_clean` in Arm B would be 9.
@@ -148,7 +149,7 @@ Every run in both arms passed the visible and hidden tests and the plan check, w
 - **The results describe the skill text at `47b8583`.** The text changed after the runs: it now passes `--issue` or `--slug` to `engentic status` when the task is known. That text was not measured.
 - **One harness, model, and effort:** OpenCode `v2.6.4`, `opencode-go/muse-ember-1.1`, `low`. Other setups may behave differently.
 - **Edits through the shell are not counted as edits.** A search for likely shell writes found some before the first counted edit in 10 of 24 runs, 5 in each arm. The search can include false hits. The metrics that depend on the first or last edit are therefore approximate. No likely shell write came after the last test run.
-- **The content of a review was not checked.** The scorer sees that a subagent was asked for a review, not what the subagent did.
+- **The content of a review was not checked.** The scorer looks for a word starting with "review" in the subagent request, so a request that only mentions a review also counts. A pattern check of the saved requests after scoring found no such case: in all 24 runs, every subagent was asked for a review or resumed after one. What the subagents did was not checked.
 - **Token counts cover the main session only.** Subagent sessions are not in the event log. The session databases show means of about 19,400 more input and output tokens per run in Arm A and 21,700 in Arm B.
 - **The fallback without `status` was not run with a model.** Only unit tests and the preflight cover it.
 - **Privacy:** The records hold counts, yes or no values, hashes, and scenario names. They hold no messages, commands, credentials, or local paths. The raw logs are private, so others can check the statistics from the records but cannot repeat the scoring.
