@@ -108,7 +108,7 @@ func runHookRemove(args []string, stdout, stderr io.Writer) int {
 		result, err = install.ApplySafetyHookRemoval(opts)
 	} else {
 		var plan *install.SafetyHookRemovalPlan
-		plan, err = install.PlanSafetyHookRemovalExport(opts.Home, opts.Only, nil)
+		plan, err = install.PlanSafetyHookRemoval(opts.Home, opts.Only, nil)
 		if err == nil {
 			result = install.HookRemovePlanToResult(plan, true)
 		}
@@ -140,6 +140,9 @@ func runHookRemove(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintf(stdout, "Removed legacy safety hooks from %d file(s); deleted %d plugin file(s)\n", len(result.ChangedFiles), len(result.DeletedFiles))
 		if result.ManifestPath != nil {
 			fmt.Fprintf(stdout, "Backup manifest: %s\n", *result.ManifestPath)
+		}
+		if result.Timestamp != nil {
+			fmt.Fprintf(stdout, "Restore with: engentic rollback %s\n", *result.Timestamp)
 		}
 	}
 	for _, target := range result.ChangedFiles {
