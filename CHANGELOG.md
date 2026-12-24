@@ -4,10 +4,12 @@
 
 ### Added
 
+- `engentic hook remove` (dry-run by default, `--apply` to change files) removes verified legacy one-way-door safety-hook entries from Claude Code, Codex, and OpenCode configuration, with private backups and rollback; `engentic uninstall` runs the same conservative cleanup before deleting shared assets and warns about entries it keeps.
 - `engentic doctor` shows a color-capable terminal report with a health verdict, grouped findings, and recovery guidance. Safety-hook coverage lists Engentic-managed installations. Use `--verbose` for more detail or `--json` for the complete check list. Pipes and redirected output default to JSON.
 - `engentic status` reports a worktree’s task, revision, and latest applicable local review. It accepts qualified and period-terminated pull request numbers and reports unusable plan directory paths when it cannot find a task.
 - Saved planned and fast-lane reviews record the blocking finding count in front matter.
 - New plans use a fixed set of stage statuses. `engentic-implement` marks each stage complete when its verification passes on the integrated commit.
+- Publish the execution safety contract and a migration guide from the legacy safety hook, with native permission and sandbox recipes for each supported harness. Configure the replacement before you remove the hook.
 
 ### Changed
 
@@ -17,6 +19,7 @@
 
 - Plan lookup by branch warns about inaccessible directories and unreadable `BRANCH` files or fast-lane notes. Plan lookup and migration reject a `README.md` that exists but is not a regular file. After a forge rename, plan and fast-lane lookup explain how to retry with `--remote` when the recorded metadata supports the override.
 - The transitional one-way-door guard no longer names a specific upstream repository in its universal rule or patterns, limits protected-path matching to home agent configuration directories, checks only `apply_patch` destination headers, and gives `deny` and OpenCode denials wording that does not suggest confirming through the agent helps.
+- Antigravity compatibility notes now state that Antigravity documents `PreToolUse`/`PostToolUse` tool-call hooks in `hooks.json` and that Engentic does not install an Antigravity safety-hook adapter. Installer and `doctor` behavior is unchanged.
 
 ## [0.7.1] - 2026-12-22
 
