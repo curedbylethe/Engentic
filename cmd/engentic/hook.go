@@ -142,7 +142,16 @@ func runHookRemove(args []string, stdout, stderr io.Writer) int {
 			fmt.Fprintf(stdout, "Backup manifest: %s\n", *result.ManifestPath)
 		}
 		if result.Timestamp != nil {
-			fmt.Fprintf(stdout, "Restore with: engentic rollback %s\n", *result.Timestamp)
+			restore := "Restore with: engentic rollback " + *result.Timestamp
+			given := map[string]bool{}
+			fs.Visit(func(f *flag.Flag) { given[f.Name] = true })
+			if given["home"] {
+				restore += " --home " + *home
+			}
+			if given["backup-root"] {
+				restore += " --backup-root " + *backupRoot
+			}
+			fmt.Fprintln(stdout, restore)
 		}
 	}
 	for _, target := range result.ChangedFiles {

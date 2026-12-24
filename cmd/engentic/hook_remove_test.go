@@ -90,6 +90,27 @@ func TestHookRemoveApplyAndIdempotency(t *testing.T) {
 	}
 }
 
+func TestHookRemoveRestoreLineIncludesHomeAndBackupRoot(t *testing.T) {
+	home := t.TempDir()
+	writeCmdHookFixture(t, home)
+	backupRoot := filepath.Join(home, "custom-backups")
+
+	code, out, errOut := runHookRemoveCmd(t, "remove", "--home", home, "--only", "claude-code", "--backup-root", backupRoot, "--apply")
+	if code != 0 {
+		t.Fatalf("exit = %d out=%s err=%s", code, out, errOut)
+	}
+	want := "Restore with: engentic rollback"
+	if !strings.Contains(out, want) {
+		t.Fatalf("missing restore line:\n%s", out)
+	}
+	if !strings.Contains(out, "--home "+home) {
+		t.Errorf("restore line lacks --home:\n%s", out)
+	}
+	if !strings.Contains(out, "--backup-root "+backupRoot) {
+		t.Errorf("restore line lacks --backup-root:\n%s", out)
+	}
+}
+
 func TestHookRemoveJSONAndFlagConflicts(t *testing.T) {
 	home := t.TempDir()
 	writeCmdHookFixture(t, home)
