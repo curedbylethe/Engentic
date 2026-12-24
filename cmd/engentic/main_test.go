@@ -189,9 +189,9 @@ func TestHookBashCommands(t *testing.T) {
 		"rm -rf /tmp/..",
 		"echo x > ~/.claude/settings.json",
 		"mv foo ~/.claude",
-		"echo hi > Aporia/tokens.json",
+		"echo hi > ~/.config/opencode/tokens.json",
 		"cp a ~/.codex/config.toml",
-		"sed -i '' 's/a/b/' /tmp/Aporia/aporia/tokens.json",
+		"sed -i '' 's/a/b/' $HOME/.claude/tokens.json",
 	}
 	if len(safe) < 20 || len(dangerous) < 15 {
 		t.Fatal("incomplete Bash command coverage")

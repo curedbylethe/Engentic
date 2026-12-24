@@ -3,8 +3,28 @@ package guard
 import (
 	"encoding/json"
 	"os"
+	"strings"
 	"testing"
 )
+
+func containsFold(s, sub string) bool { return strings.Contains(strings.ToLower(s), sub) }
+
+func TestWithDecisionWording(t *testing.T) {
+	ask := WithDecision(ReasonProtected, "ask")
+	if !strings.Contains(ask, "Confirm first.") {
+		t.Errorf("ask reason = %q; want Confirm first.", ask)
+	}
+	deny := WithDecision(ReasonProtected, "deny")
+	if containsFold(deny, "confirm") {
+		t.Errorf("deny reason suggests confirming: %q", deny)
+	}
+	if !strings.Contains(deny, "legacy Engentic guard") || !strings.Contains(deny, "run it outside the agent") {
+		t.Errorf("deny reason = %q; want legacy guard + outside agent", deny)
+	}
+	if WithDecision("", "deny") != "" {
+		t.Error("empty reason must stay empty")
+	}
+}
 
 type corpusCase struct {
 	Name     string
@@ -31,8 +51,15 @@ func TestCorpusMatchesPython(t *testing.T) {
 		want := ""
 		if test.Reason != nil {
 			want = *test.Reason
+			if test.Decision == "deny" && containsFold(want, "confirm") {
+				t.Errorf("%s: deny reason suggests confirming: %q", test.Name, want)
+			}
 		}
-		if got := Check([]byte(test.Stdin)); got != want {
+		decision := test.Decision
+		if decision == "" {
+			decision = "ask"
+		}
+		if got := WithDecision(Check([]byte(test.Stdin)), decision); got != want {
 			t.Errorf("%s: reason = %q; want %q", test.Name, got, want)
 		}
 	}
@@ -64,9 +91,9 @@ func TestPowerShellToolMatchesBash(t *testing.T) {
 
 func TestInvalidUTF8IsNeitherWordNorSpace(t *testing.T) {
 	for payload, want := range map[string]string{
-		"{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"\xff\"}}":                    ``,
-		"{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"echo x |\xfftee .claude\"}}": patterns[5].reason,
-		"{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"git\xffpush -f\"}}":          ``,
+		"{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"\xff\"}}":                                     ``,
+		"{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"echo x |\xff;tee ~/.claude/settings.json\"}}": ReasonShell,
+		"{\"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"git\xffpush -f\"}}":                           ``,
 	} {
 		if got := Check([]byte(payload)); got != want {
 			t.Errorf("%q: reason = %q; want %q", payload, got, want)

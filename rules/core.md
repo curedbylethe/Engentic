@@ -10,7 +10,7 @@ Apply on every coding task across Claude Code, Codex, and OpenCode.
 
 ## 2. Risk-Based Autonomy (Two-Way vs. One-Way Doors)
 - Walk through reversible two-way doors (code edits, tests, local branches) and summarize afterward.
-- Stop and ask (one concise question with a recommendation) at irreversible one-way doors: production deploys, deleting unowned data, force-pushing published commits, editing upstream `Aporia`, or changing global agent configurations.
+- Stop and ask (one concise question with a recommendation) at irreversible one-way doors: production deploys, deleting unowned data, force-pushing published commits, modifying designated protected repositories or shared upstream resources, or changing global agent configurations.
 
 ## 3. Code-Over-Stale-Docs (Current Behavior Evidence Only)
 - When repository prose docs and live code disagree about *current behavior*, treat existing code as authoritative evidence of current behavior and report each discrepancy.
