@@ -34,15 +34,27 @@ class TestOneWayDoorGuard(unittest.TestCase):
 
     def test_protected_file_edits_trigger_ask_and_normal_edits_pass(self) -> None:
         for path in [
-            "/tmp/Aporia/aporia/tokens.json",
-            "/tmp/.claude/settings.json",
-            "/tmp/.codex/config.toml",
-            "/tmp/.config/opencode/opencode.jsonc",
+            "$HOME/.claude/settings.json",
+            "${HOME}/.codex/config.toml",
+            "~/.agents/skills/x/SKILL.md",
+            "/Users/example/.config/opencode/opencode.jsonc",
+            "/home/example/.claude/settings.json",
+            r"C:\Users\example\.codex\config.toml",
         ]:
             payload = json.dumps({"tool_name": "Write", "tool_input": {"file_path": path}})
             out = run_hook(payload)
             self.assertIsNotNone(out, f"Missed protected write: {path}")
             self.assertEqual(out["hookSpecificOutput"]["permissionDecision"], "ask")
+
+        for path in [
+            "/tmp/.claude/settings.json",
+            "/tmp/example/.codex/config.toml",
+            "./.claude/settings.json",
+            ".claude",
+            "fixture-repo/tokens.json",
+        ]:
+            payload = json.dumps({"tool_name": "Write", "tool_input": {"file_path": path}})
+            self.assertIsNone(run_hook(payload), f"False positive on unanchored write: {path}")
 
         safe_write = json.dumps({"tool_name": "Write", "tool_input": {"file_path": "scripts/validate-workflow.py"}})
         self.assertIsNone(run_hook(safe_write))
@@ -56,7 +68,7 @@ class TestOneWayDoorGuard(unittest.TestCase):
         large_content = "x" * (1_500_000)
         payload = json.dumps({
             "tool_name": "Write",
-            "tool_input": {"file_path": "/tmp/.claude/settings.json", "content": large_content},
+            "tool_input": {"file_path": "$HOME/.claude/settings.json", "content": large_content},
         })
         out = run_hook(payload)
         self.assertIsNotNone(out)
@@ -67,14 +79,29 @@ class TestOneWayDoorGuard(unittest.TestCase):
         out = run_hook(bash_payload, "--decision", "deny")
         self.assertIsNotNone(out)
         self.assertEqual(out["hookSpecificOutput"]["permissionDecision"], "deny")
+        deny_reason = out["hookSpecificOutput"]["permissionDecisionReason"]
+        self.assertIn("Blocked by the legacy Engentic guard", deny_reason)
+        self.assertIn("run it outside the agent if intended", deny_reason)
+        self.assertNotIn("Confirm first", deny_reason)
+        self.assertNotIn("confirm", deny_reason.lower())
+
+        ask_reason = run_hook(bash_payload)["hookSpecificOutput"]["permissionDecisionReason"]
+        self.assertIn("Confirm first.", ask_reason)
 
         patch_payload = json.dumps({
             "tool_name": "apply_patch",
-            "tool_input": {"patch": "*** Update File: Aporia/aporia/tokens.json"},
+            "tool_input": {"patch": "*** Update File: $HOME/.claude/settings.json"},
         })
         out_patch = run_hook(patch_payload, "--decision", "deny")
         self.assertIsNotNone(out_patch)
         self.assertEqual(out_patch["hookSpecificOutput"]["permissionDecision"], "deny")
+        self.assertNotIn("confirm", out_patch["hookSpecificOutput"]["permissionDecisionReason"].lower())
+
+        body_payload = json.dumps({
+            "tool_name": "apply_patch",
+            "tool_input": {"patch": "*** Update File: src/app.go\n+see ~/.claude/settings.json\n"},
+        })
+        self.assertIsNone(run_hook(body_payload, "--decision", "deny"))
 
         safe_payload = json.dumps({"tool_name": "Bash", "tool_input": {"command": "git status"}})
         self.assertIsNone(run_hook(safe_payload, "--decision", "deny"))
@@ -128,14 +155,23 @@ class TestOneWayDoorGuard(unittest.TestCase):
 
     def test_opencode_ts_guard_matches_shell_and_patch_patterns(self) -> None:
         ts_path = (REPO / "adapters" / "opencode" / "one-way-door-guard.ts").resolve().as_uri()
+        corpus_path = str((REPO / "internal" / "guard" / "testdata" / "corpus.json").resolve())
         script = (
-            f"import {{ inspectToolEvent }} from {json.dumps(ts_path)};\n"
+            f"import guardDefault, {{ inspectToolEvent }} from {json.dumps(ts_path)};\n"
+            "import fs from 'node:fs';\n"
             "const cases = [\n"
             "  ['shell', { command: 'git clean -fd' }, true],\n"
             "  ['shell', { command: 'rm -rf ~/' }, true],\n"
             "  ['shell', { command: 'rm -r -f ~/' }, true],\n"
-            "  ['shell', { command: 'echo hi > Aporia/tokens.json' }, true],\n"
-            "  ['apply_patch', { patch: '*** Update File: Aporia/aporia/tokens.json' }, true],\n"
+            "  ['shell', { command: 'echo hi > $HOME/.claude/tokens.json' }, true],\n"
+            "  ['shell', { command: 'echo hi > /tmp/fixture/.claude/tokens.json' }, false],\n"
+            "  ['shell', { command: 'echo x 2>/dev/null' }, false],\n"
+            "  ['shell', { command: 'echo \"a -> ~/.claude/settings.json\"' }, false],\n"
+            "  ['shell', { command: 'cp ~/.claude/settings.json /tmp/backup.json' }, false],\n"
+            "  ['shell', { command: 'echo ok && rm ~/.claude/settings.json' }, true],\n"
+            "  ['apply_patch', { patch: '*** Update File: $HOME/.claude/settings.json' }, true],\n"
+            "  ['apply_patch', { patch: '*** Update File: src/app.go\\n+see ~/.claude/settings.json' }, false],\n"
+            "  ['apply_patch', { patch: '*** Update File: src/old.toml\\n*** Move to: ~/.codex/config.toml' }, true],\n"
             "  ['shell', { command: 'git status' }, false],\n"
             "  ['write', { file_path: 'scripts/app.py' }, false],\n"
             "];\n"
@@ -146,13 +182,55 @@ class TestOneWayDoorGuard(unittest.TestCase):
             "    process.exit(1);\n"
             "  }\n"
             "}\n"
+            "// OpenCode hard-denial text must not suggest confirming helps.\n"
+            "let hookFn = null;\n"
+            "await guardDefault.setup({ tool: { hook: (_n, fn) => { hookFn = fn; } } });\n"
+            "try {\n"
+            "  await hookFn({ tool: 'shell', input: { command: 'git push --force' } });\n"
+            "  console.error('expected hook to throw'); process.exit(1);\n"
+            "} catch (e) {\n"
+            "  const msg = String(e.message);\n"
+            "  if (!msg.includes('Blocked by the legacy Engentic guard') || !msg.includes('run it outside the agent if intended') || /confirm/i.test(msg)) {\n"
+            "    console.error('Bad deny text:', msg); process.exit(1);\n"
+            "  }\n"
+            "}\n"
+            "// Same corpus through the TS implementation (base reasons must match).\n"
+            "const corpus = JSON.parse(fs.readFileSync(" + json.dumps(corpus_path) + ", 'utf8'));\n"
+            "const toolMap = { Bash: 'shell', PowerShell: 'powershell', Write: 'write', Edit: 'edit', MultiEdit: 'multiedit', apply_patch: 'apply_patch' };\n"
+            "let checked = 0;\n"
+            "for (const tc of corpus) {\n"
+            "  let payload; try { payload = JSON.parse(tc.stdin); } catch { continue; }\n"
+            "  const tsTool = toolMap[payload?.tool_name];\n"
+            "  if (!tsTool) continue;\n"
+            "  const input = payload.tool_input;\n"
+            "  if (!input || typeof input !== 'object' || Array.isArray(input)) continue;\n"
+            "  if (tsTool === 'shell' || tsTool === 'powershell') {\n"
+            "    if (typeof input.command !== 'string' || input.command.trim() === '') continue;\n"
+            "  } else {\n"
+            "    let selected; let has = false;\n"
+            "    for (const k of ['file_path', 'path', 'filePath', 'patch']) { if (input[k]) { selected = input[k]; has = true; break; } }\n"
+            "    if (has && typeof selected !== 'string') continue;\n"
+            "  }\n"
+            "  let expected = null;\n"
+            "  if (tc.reason != null) {\n"
+            "    expected = tc.reason;\n"
+            "    for (const suffix of [' Confirm first.', ' Blocked by the legacy Engentic guard; run it outside the agent if intended.']) {\n"
+            "      if (expected.endsWith(suffix)) expected = expected.slice(0, -suffix.length);\n"
+            "    }\n"
+            "  }\n"
+            "  if (tc.reason != null && tc.reason.startsWith('One-way-door guard')) continue; // TS has no malformed-payload shape\n"
+            "  const got = inspectToolEvent(tsTool, input);\n"
+            "  if (got !== expected) { console.error('Corpus mismatch:', tc.name, 'got', got, 'want', expected); process.exit(1); }\n"
+            "  checked++;\n"
+            "}\n"
+            "if (checked < 100) { console.error('too few corpus cases checked', checked); process.exit(1); }\n"
         )
         res = subprocess.run(
             ["node", "--input-type=module", "-e", script],
             capture_output=True,
             text=True,
         )
-        self.assertEqual(res.returncode, 0, res.stderr)
+        self.assertEqual(res.returncode, 0, res.stderr + res.stdout)
 
 
 class TestOneWayDoorShim(unittest.TestCase):

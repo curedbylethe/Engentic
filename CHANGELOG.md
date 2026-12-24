@@ -18,6 +18,7 @@
 ### Fixed
 
 - Plan lookup by branch warns about inaccessible directories and unreadable `BRANCH` files or fast-lane notes. Plan lookup and migration reject a `README.md` that exists but is not a regular file. After a forge rename, plan and fast-lane lookup explain how to retry with `--remote` when the recorded metadata supports the override.
+- The transitional one-way-door guard no longer names a specific upstream repository in its universal rule or patterns, limits protected-path matching to home agent configuration directories, checks only `apply_patch` destination headers, and gives `deny` and OpenCode denials wording that does not suggest confirming through the agent helps.
 - Antigravity compatibility notes now state that Antigravity documents `PreToolUse`/`PostToolUse` tool-call hooks in `hooks.json` and that Engentic does not install an Antigravity safety-hook adapter. Installer and `doctor` behavior is unchanged.
 
 ## [0.7.1] - 2026-12-22
