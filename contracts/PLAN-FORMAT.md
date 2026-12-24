@@ -44,6 +44,7 @@ Written later, by the skills that own them:
 
 In each new planned or fast-lane review report, write `blocking: <count>`.
 Use one unquoted non-negative integer in decimal digits for the number of blocking findings at the reviewed commit.
+An uncommitted change cannot add or clear a blocking finding at that commit.
 `0` means the review found no blocking findings. Treat a missing or invalid value as "not recorded".
 Existing reports remain valid without the field. Leave their front matter unchanged during remediation.
 
