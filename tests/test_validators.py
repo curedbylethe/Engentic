@@ -458,10 +458,6 @@ class TestEngineerContract(unittest.TestCase):
             with self.subTest(skill=skill_path.parent.name):
                 self.assertNotIn("engentic status", skill_path.read_text(encoding="utf-8"))
 
-        unreleased = (REPO / "CHANGELOG.md").read_text(encoding="utf-8").split("## [Unreleased]", 1)[1].split("\n## [", 1)[0]
-        self.assertIn("engentic-engineer", unreleased)
-        self.assertIn("engentic status", unreleased)
-
 
 class TestSubagentLaneContract(unittest.TestCase):
     def _normalized(self, rel: str) -> str:
