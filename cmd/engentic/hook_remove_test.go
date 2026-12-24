@@ -1,0 +1,120 @@
+package main
+
+import (
+	"bytes"
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+const cmdHookClaudeFixture = `{"hooks":{"PreToolUse":[{"matcher":"Bash|Write|Edit|MultiEdit","hooks":[{"type":"command","command":"$HOME/.agents/engentic/hooks/one-way-door-guard.sh","timeout":5},{"type":"command","command":"user-hook"}]}]}}`
+
+func writeCmdHookFixture(t *testing.T, home string) string {
+	t.Helper()
+	for _, k := range []string{"CLAUDE_CONFIG_DIR", "CODEX_HOME", "OPENCODE_CONFIG_DIR", "OPENCODE_CONFIG_DIR_V2", "XDG_CONFIG_HOME"} {
+		t.Setenv(k, "")
+	}
+	path := filepath.Join(home, ".claude", "settings.json")
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte(cmdHookClaudeFixture), 0o640); err != nil {
+		t.Fatal(err)
+	}
+	return path
+}
+
+func runHookRemoveCmd(t *testing.T, args ...string) (int, string, string) {
+	t.Helper()
+	var outBuf, errBuf bytes.Buffer
+	code := runHook(args, &outBuf, &errBuf)
+	return code, outBuf.String(), errBuf.String()
+}
+
+func TestHookRemoveDryRunWritesNothing(t *testing.T) {
+	home := t.TempDir()
+	path := writeCmdHookFixture(t, home)
+
+	code, out, _ := runHookRemoveCmd(t, "remove", "--home", home, "--only", "claude-code")
+	if code != 0 {
+		t.Fatalf("exit = %d, out=%s", code, out)
+	}
+	got, _ := os.ReadFile(path)
+	if string(got) != cmdHookClaudeFixture {
+		t.Errorf("dry-run mutated file:\n%s", got)
+	}
+	if _, err := os.Stat(filepath.Join(home, ".agents", "backups")); !os.IsNotExist(err) {
+		t.Errorf("dry-run created backups dir: %v", err)
+	}
+	if !strings.Contains(out, "DRY-RUN") {
+		t.Errorf("output missing dry-run marker: %s", out)
+	}
+}
+
+func TestHookRemoveApplyAndIdempotency(t *testing.T) {
+	home := t.TempDir()
+	path := writeCmdHookFixture(t, home)
+
+	code, out, _ := runHookRemoveCmd(t, "remove", "--home", home, "--only", "claude-code", "--apply")
+	if code != 0 {
+		t.Fatalf("apply exit = %d out=%s", code, out)
+	}
+	got, _ := os.ReadFile(path)
+	if strings.Contains(string(got), "one-way-door-guard.sh") || !strings.Contains(string(got), "user-hook") {
+		t.Fatalf("after apply:\n%s", got)
+	}
+	if _, err := os.Stat(filepath.Join(home, ".agents", "backups")); err != nil {
+		t.Fatalf("apply created no backup: %v", err)
+	}
+
+	code, out, _ = runHookRemoveCmd(t, "remove", "--home", home, "--only", "claude-code", "--apply")
+	if code != 0 {
+		t.Fatalf("second apply exit = %d out=%s", code, out)
+	}
+	if !strings.Contains(out, "0 file(s)") {
+		t.Errorf("second run output = %s", out)
+	}
+}
+
+func TestHookRemoveJSONAndFlagConflicts(t *testing.T) {
+	home := t.TempDir()
+	writeCmdHookFixture(t, home)
+
+	code, out, _ := runHookRemoveCmd(t, "remove", "--home", home, "--only", "claude-code", "--json")
+	if code != 0 {
+		t.Fatalf("json exit = %d out=%s", code, out)
+	}
+	var decoded map[string]any
+	if err := json.Unmarshal([]byte(out), &decoded); err != nil {
+		t.Fatalf("invalid JSON %q: %v", out, err)
+	}
+	if decoded["dry_run"] != true {
+		t.Errorf("dry_run missing/false: %+v", decoded)
+	}
+
+	if code, _, _ := runHookRemoveCmd(t, "remove", "--home", home, "--apply", "--dry-run"); code != 2 {
+		t.Errorf("conflict flags exit = %d, want 2", code)
+	}
+	if code, _, _ := runHookRemoveCmd(t, "remove", "--home", home, "--json", "--text"); code != 2 {
+		t.Errorf("json+text exit = %d, want 2", code)
+	}
+	if code, _, _ := runHookRemoveCmd(t, "remove", "--home", home, "extra"); code != 2 {
+		t.Errorf("positional exit = %d, want 2", code)
+	}
+}
+
+func TestHookOneWayDoorFailsafeUnchanged(t *testing.T) {
+	old := stdin
+	stdin = strings.NewReader("")
+	t.Cleanup(func() { stdin = old })
+	var outBuf, errBuf bytes.Buffer
+	if code := runHook([]string{"one-way-door", "--bogus"}, &outBuf, &errBuf); code != 0 {
+		t.Fatalf("one-way-door unknown arg exit = %d, want 0", code)
+	}
+	if code := runHook([]string{"one-way-door", "--help"}, &outBuf, &errBuf); code != 0 {
+		// --help is only special as first arg after hook; here subcommand is one-way-door.
+		t.Logf("one-way-door --help exit %d (informational)", code)
+	}
+}
