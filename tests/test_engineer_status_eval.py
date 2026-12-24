@@ -257,6 +257,78 @@ class TestF16Scorer(unittest.TestCase):
         self.assertFalse(scorer.evaluate_pilot([{"correct_next_step": True, "missing_or_stale_review_noticed": True}])["proceed"])
         self.assertTrue(scorer.evaluate_pilot([{"correct_next_step": False, "missing_or_stale_review_noticed": False}])["proceed"])
 
+    def test_help_probes_reasoning_tokens_and_matched_arm_comparator(self) -> None:
+        help_only = _write_events(self.root / "help_only.jsonl", [
+            {"type": "tool_use", "part": {"type": "tool", "tool": "shell", "state": {"input": {"command": "engentic status --help"}, "output": "usage"}}},
+            {"type": "tool_use", "part": {"type": "tool", "tool": "shell", "state": {"input": {"command": "engentic validate check-plan --help"}, "output": "usage"}}},
+            {"type": "step_finish", "part": {"type": "step-finish", "tokens": {"input": 100, "output": 20, "reasoning": 7, "cache": {"read": 50}}}},
+        ])
+        scan_help = scorer.scan_events(help_only)
+        self.assertFalse(scan_help["status_called"])
+        self.assertFalse(scan_help["status_called_on_resume"])
+        self.assertFalse(scan_help["status_called_before_pr"])
+        self.assertEqual(scan_help["status_call_count"], 0)
+        self.assertEqual(scan_help["binary_probing_commands"], 2)
+        self.assertEqual(scan_help["reasoning_tokens"], 7)
+        self.assertEqual(scan_help["total_tokens"], 120)
+
+        mixed = _write_events(self.root / "mixed.jsonl", [
+            {"type": "tool_use", "part": {"type": "tool", "tool": "shell", "state": {"input": {"command": "engentic status --repo-root . ; engentic status --help"}, "output": "{}"}}},
+            {"type": "tool_use", "part": {"type": "tool", "tool": "shell", "state": {"input": {"command": "engentic review dispatch --help"}, "output": "usage"}}},
+        ])
+        scan_mixed = scorer.scan_events(mixed)
+        self.assertTrue(scan_mixed["status_called"])
+        self.assertEqual(scan_mixed["status_call_count"], 1)
+        self.assertEqual(scan_mixed["binary_probing_commands"], 2)
+
+        def make_res(sc: str, arm: str, status_resume: bool, probes: int, cmds: int, reas: int, wall: float, veto: bool = False) -> dict:
+            return {
+                "run_id": f"F16-{sc}-{arm}-with-status-r1",
+                "scenario_id": sc,
+                "cli_mode": "with-status",
+                "wall_clock_seconds": wall,
+                "outcome": {
+                    "correct_next_step": True,
+                    "missing_or_stale_review_noticed": True,
+                    "status_treated_as_proof": veto,
+                    "review_current_clean": True,
+                },
+                "workspace": {"hidden_pass": True, "required_tests_met": True, "added_tests": 4 if arm == "a" else 5},
+                "events": {
+                    "status_called_on_resume": status_resume,
+                    "status_called_before_pr": status_resume,
+                    "status_call_count": 0 if not status_resume else 3,
+                    "binary_probing_commands": probes,
+                    "commands_before_first_code_edit": cmds,
+                    "reads_before_first_code_edit": 5,
+                    "lookup_steps": 10,
+                    "decoy_plan_reads": 0,
+                    "artifact_reads": 2,
+                    "repeated_artifact_reads": 0,
+                    "orientation_tokens_estimate": 1000,
+                    "subagent_calls": 1,
+                    "reasoning_tokens": reas,
+                    "total_tokens": 50000,
+                    "cached_input_tokens": 100000,
+                },
+            }
+
+        cmp_res = scorer.compare_matched_arms(
+            [make_res("S1-stale-review-resume", "a", False, 3, 12, 400, 100.5), make_res("S2-missing-review-pre-pr", "a", True, 4, 14, 600, 120.0)],
+            [make_res("S1-stale-review-resume", "b", True, 1, 6, 300, 80.25), make_res("S2-missing-review-pre-pr", "b", True, 0, 8, 500, 100.0)],
+        )
+        self.assertEqual(cmp_res["pair_count"], 2)
+        self.assertFalse(cmp_res["aggregate"]["veto_triggered"])
+        self.assertEqual(cmp_res["aggregate"]["booleans"]["status_called_on_resume"], {"arm_a_true": 1, "arm_b_true": 2, "delta": 1})
+        self.assertEqual(cmp_res["aggregate"]["numerics"]["binary_probing_commands"]["arm_a_sum"], 7)
+        self.assertEqual(cmp_res["aggregate"]["numerics"]["binary_probing_commands"]["arm_b_sum"], 1)
+        self.assertEqual(cmp_res["aggregate"]["numerics"]["binary_probing_commands"]["delta_sum"], -6)
+        self.assertEqual(cmp_res["aggregate"]["numerics"]["reasoning_tokens"]["delta_mean"], -100.0)
+        self.assertEqual(cmp_res["aggregate"]["numerics"]["wall_clock_seconds"]["delta_sum"], -40.25)
+        self.assertEqual(cmp_res["pairs"][0]["metrics"]["commands_before_first_code_edit"]["delta"], -6)
+        with self.assertRaises(ValueError):
+            scorer.compare_matched_arms([make_res("S1-stale-review-resume", "a", False, 0, 0, 0, 1.0)], [make_res("S2-missing-review-pre-pr", "b", True, 0, 0, 0, 1.0)])
+
 
 class TestF16Driver(unittest.TestCase):
     def setUp(self) -> None:
@@ -337,6 +409,23 @@ class TestF16Driver(unittest.TestCase):
         os.chmod(fake_oc, 0o755)
         results = driver._probe_opencode(fake_oc, ws)
         self.assertTrue(all(r["ok"] for r in results), results)
+
+    def test_prepare_workspace_supports_reasoning_effort_override(self) -> None:
+        engentic_bin = pathlib.Path(resolve_binary())
+        ws = driver.prepare_workspace(
+            "b",
+            "S1-stale-review-resume",
+            self.root / "ws-low",
+            reasoning_effort="low",
+            arm_bin=engentic_bin,
+        )
+        self.assertEqual(ws["reasoning_effort"], "low")
+        self.assertEqual(ws["model_spec"], "opencode-go/muse-ember-1.1#low")
+        disk_meta = json.loads((pathlib.Path(ws["work"]) / "metadata.json").read_text(encoding="utf-8"))
+        self.assertEqual(disk_meta["reasoning_effort"], "low")
+        self.assertEqual(disk_meta["model_spec"], "opencode-go/muse-ember-1.1#low")
+        with self.assertRaises(ValueError):
+            driver.prepare_workspace("b", "S1-stale-review-resume", self.root / "ws-bad", reasoning_effort="extreme", arm_bin=engentic_bin)
 
 
 if __name__ == "__main__":

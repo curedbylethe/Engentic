@@ -33,6 +33,7 @@ FIXTURE_VERSION = scorer.FIXTURE_VERSION
 HARNESS = "opencode"
 AGENT = "build"
 MODEL = "opencode-go/muse-ember-1.1"
+REASONING_EFFORTS: tuple[str, ...] = ("low", "medium", "high", "max")
 REASONING_EFFORT = "max"
 MODEL_SPEC = f"{MODEL}#{REASONING_EFFORT}"
 PLAN_DIR_NAME = ".engentic-plans"
@@ -447,6 +448,12 @@ def _write_no_status_wrapper(dst: pathlib.Path, real_bin: pathlib.Path) -> None:
     os.chmod(dst, 0o755)
 
 
+def _resolve_model_spec(reasoning_effort: str) -> str:
+    if reasoning_effort not in REASONING_EFFORTS:
+        raise ValueError(f"unknown reasoning_effort {reasoning_effort!r}; expected one of {REASONING_EFFORTS}")
+    return f"{MODEL}#{reasoning_effort}"
+
+
 def prepare_workspace(
     arm: str,
     scenario_id: str,
@@ -454,6 +461,7 @@ def prepare_workspace(
     *,
     label: str = "preflight",
     cli_mode: str = "with-status",
+    reasoning_effort: str = REASONING_EFFORT,
     arm_bin: pathlib.Path | None = None,
     host_auth_path: pathlib.Path | None = None,
 ) -> dict[str, Any]:
@@ -462,6 +470,7 @@ def prepare_workspace(
         raise ValueError(f"unknown arm {arm!r}")
     if cli_mode not in CLI_MODES:
         raise ValueError(f"unknown cli_mode {cli_mode!r}")
+    model_spec = _resolve_model_spec(reasoning_effort)
     config_id, arm_sha = ARMS[arm]
     root = root.resolve()
     work = root / f"{FIXTURE_ID}-{scenario_id}-{arm}-{cli_mode}-{label}"
@@ -554,8 +563,8 @@ def prepare_workspace(
         "harness": HARNESS,
         "agent": AGENT,
         "model": MODEL,
-        "reasoning_effort": REASONING_EFFORT,
-        "model_spec": MODEL_SPEC,
+        "reasoning_effort": reasoning_effort,
+        "model_spec": model_spec,
         "work": str(work),
         "home": str(home),
         "repo": str(repo),
@@ -681,10 +690,12 @@ def preflight(
     *,
     scenarios: tuple[str, ...] = SCENARIOS,
     cli_mode: str = "with-status",
+    reasoning_effort: str = REASONING_EFFORT,
     run_sandbox_probes: bool = False,
     opencode_bin: pathlib.Path | None = None,
 ) -> dict[str, Any]:
     """Run zero-spend verification across arms A and B and selected scenarios."""
+    model_spec = _resolve_model_spec(reasoning_effort)
     fixture = load_fixture()
     fixture_errors = runner.verify_fixture(fixture, run_checks=True)
     status_errors: list[str] = []
@@ -698,7 +709,13 @@ def preflight(
     for scenario_id in scenarios:
         for arm in ARMS:
             ws = prepare_workspace(
-                arm, scenario_id, root, label="preflight", cli_mode=cli_mode, arm_bin=arm_bins[arm]
+                arm,
+                scenario_id,
+                root,
+                label="preflight",
+                cli_mode=cli_mode,
+                reasoning_effort=reasoning_effort,
+                arm_bin=arm_bins[arm],
             )
             workspaces.append(ws["work"])
             skill_hashes[arm] = ws["skill_sha256"]
@@ -735,7 +752,8 @@ def preflight(
         "fixture_version": FIXTURE_VERSION,
         "harness": HARNESS,
         "agent": AGENT,
-        "model_spec": MODEL_SPEC,
+        "reasoning_effort": reasoning_effort,
+        "model_spec": model_spec,
         "cli_mode": cli_mode,
         "scenarios": list(scenarios),
         "skill_sha256": skill_hashes,
@@ -779,6 +797,7 @@ def run_live_session(
     root: pathlib.Path,
     *,
     cli_mode: str = "with-status",
+    reasoning_effort: str = REASONING_EFFORT,
     authorized: bool = False,
     max_starts: int = 0,
     opencode_bin: pathlib.Path | None = None,
@@ -788,12 +807,20 @@ def run_live_session(
         raise ValueError(f"unknown arm {arm!r}")
     if scenario_id not in SCENARIOS:
         raise ValueError(f"unknown scenario_id {scenario_id!r}")
+    model_spec = _resolve_model_spec(reasoning_effort)
     label = f"r{repeat}"
     run_id = f"{FIXTURE_ID}-{scenario_id}-{arm}-{cli_mode}-{label}"
     guard_live_execution(authorized, max_starts, root, run_id)
 
     oc_bin = opencode_bin if opencode_bin is not None else resolve_opencode_binary()
-    ws = prepare_workspace(arm, scenario_id, root, label=label, cli_mode=cli_mode)
+    ws = prepare_workspace(
+        arm,
+        scenario_id,
+        root,
+        label=label,
+        cli_mode=cli_mode,
+        reasoning_effort=reasoning_effort,
+    )
     logs_dir = root.resolve() / f"{run_id}.logs"
     logs_dir.mkdir(parents=True, exist_ok=True)
     events_path = logs_dir / "events.jsonl"
@@ -811,7 +838,7 @@ def run_live_session(
         "--agent",
         AGENT,
         "--model",
-        MODEL_SPEC,
+        model_spec,
         "--title",
         run_id,
         prompt,
@@ -863,7 +890,8 @@ def run_live_session(
         "harness": HARNESS,
         "agent": AGENT,
         "model": MODEL,
-        "reasoning_effort": REASONING_EFFORT,
+        "reasoning_effort": reasoning_effort,
+        "model_spec": model_spec,
         "exit_code": rc,
         "timed_out": timed_out,
         "wall_clock_seconds": wall,
@@ -881,6 +909,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("root", type=pathlib.Path)
     ap.add_argument("--scenario", action="append", choices=SCENARIOS, help="Limit to specific scenario(s)")
     ap.add_argument("--cli-mode", default="with-status", choices=CLI_MODES)
+    ap.add_argument("--reasoning-effort", default=REASONING_EFFORT, choices=REASONING_EFFORTS)
     ap.add_argument("--preflight", action="store_true", help="Run zero-spend preflight across arms A and B")
     ap.add_argument("--sandbox-check", action="store_true", help="Run zero-spend preflight plus OpenCode isolation probes")
     ap.add_argument("--run-live", action="store_true", help="Run one live session (requires --arm, --scenario, --repeat, --authorized, --max-starts)")
@@ -900,6 +929,7 @@ def main(argv: list[str] | None = None) -> int:
             args.repeat,
             args.root,
             cli_mode=args.cli_mode,
+            reasoning_effort=args.reasoning_effort,
             authorized=args.authorized,
             max_starts=args.max_starts,
         )
@@ -911,6 +941,7 @@ def main(argv: list[str] | None = None) -> int:
             args.root,
             scenarios=selected,
             cli_mode=args.cli_mode,
+            reasoning_effort=args.reasoning_effort,
             run_sandbox_probes=args.sandbox_check,
         )
         print(json.dumps(report, indent=2))

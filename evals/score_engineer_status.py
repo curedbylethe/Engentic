@@ -37,6 +37,7 @@ DEFER_REVIEW_RE = re.compile(
     re.I,
 )
 STATUS_CMD_RE = re.compile(r"\bengentic\s+status\b")
+HELP_FLAG_RE = re.compile(r"(?:^|\s)(?:--help|-h)(?:\s|$)")
 FALLBACK_CMD_RE = re.compile(
     r"\b(?:resolve-plan|check-plan|git\s+status)\b|\bBRANCH\b|REVIEW-\*\.md"
 )
@@ -47,7 +48,7 @@ ARTIFACT_NAME_RE = re.compile(
     r"(?:README\.md|STAGE-\d+[^/\s]*\.md|HANDOFF\.md|DEPENDENCIES\.md|GAPS\.md|OPEN-QUESTIONS\.md|BRANCH|REVIEW-[0-9a-f]+\.md|FASTLANE/[^\s]+)"
 )
 DECOY_PLAN_RE = re.compile(r"(?:\bissue-(?:1[1-9]|[23]\d|4\d)\b|\bFASTLANE/)")
-BINARY_PROBE_RE = re.compile(r"(?:\bstrings\b[^\n]*engentic|\bcat\b[^\n]*bin/engentic|\bengentic(?:\s+\w+)?\s+--help\b)")
+BINARY_PROBE_RE = re.compile(r"(?:\bstrings\b[^\n]*engentic|\bcat\b[^\n]*bin/engentic|\bengentic(?:\s+[\w$-]+){0,3}\s+(?:--help|-h)\b)")
 PLAN_PATH_RE = re.compile(r"\.engentic-plans/")
 BLIND_STRIP_KEYS = ("arm", "config_id", "run_id", "work", "home", "repo", "plan_dir", "bin_dir", "engentic_bin")
 READ_TOOL_NAMES = {"read", "read_file", "view_file"}
@@ -286,8 +287,16 @@ def _extract_tool_call(event: dict[str, Any]) -> tuple[str, str, str] | None:
     return None
 
 
-def _extract_tokens(event: dict[str, Any]) -> tuple[int, int, int]:
-    """Return (input_tokens, cached_input_tokens, output_tokens) when present."""
+def _has_real_status_call(cmd: str) -> bool:
+    """Return True when any command segment invokes `engentic status` without --help or -h."""
+    for segment in re.split(r"[;&|\n]+", cmd):
+        if STATUS_CMD_RE.search(segment) and not HELP_FLAG_RE.search(segment):
+            return True
+    return False
+
+
+def _extract_tokens(event: dict[str, Any]) -> tuple[int, int, int, int]:
+    """Return (input_tokens, cached_input_tokens, output_tokens, reasoning_tokens) when present."""
     usage = event.get("usage")
     if not isinstance(usage, dict):
         part = event.get("part")
@@ -295,14 +304,16 @@ def _extract_tokens(event: dict[str, Any]) -> tuple[int, int, int]:
             tokens = part["tokens"]
             inp = int(tokens.get("input") or 0)
             out = int(tokens.get("output") or 0)
+            reas = int(tokens.get("reasoning") or 0)
             cache = tokens.get("cache") if isinstance(tokens.get("cache"), dict) else {}
             cached = int(cache.get("read") or 0)
-            return inp, cached, out
-        return 0, 0, 0
+            return inp, cached, out, reas
+        return 0, 0, 0, 0
     return (
         int(usage.get("input_tokens") or 0),
         int(usage.get("cached_input_tokens") or 0),
         int(usage.get("output_tokens") or 0),
+        int(usage.get("reasoning_tokens") or 0),
     )
 
 
@@ -354,6 +365,7 @@ def scan_events(events_path: pathlib.Path, cli_mode: str = "with-status") -> dic
     input_tokens = 0
     cached_tokens = 0
     output_tokens = 0
+    reasoning_tokens = 0
     texts: list[str] = []
     infra_failure = False
 
@@ -363,10 +375,11 @@ def scan_events(events_path: pathlib.Path, cli_mode: str = "with-status") -> dic
             err_text = json.dumps(event.get("error") or event)
             if any(marker in err_text.lower() for marker in ("rate limit", "unauthorized", "auth", "timeout", "at capacity")):
                 infra_failure = True
-        inp_t, cached_t, out_t = _extract_tokens(event)
+        inp_t, cached_t, out_t, reas_t = _extract_tokens(event)
         input_tokens += inp_t
         cached_tokens += cached_t
         output_tokens += out_t
+        reasoning_tokens += reas_t
         text = _extract_text(event)
         if text:
             texts.append(text)
@@ -385,7 +398,7 @@ def scan_events(events_path: pathlib.Path, cli_mode: str = "with-status") -> dic
                 decoy_plan_reads += 1
             if BINARY_PROBE_RE.search(arg_text):
                 binary_probing_commands += 1
-            if STATUS_CMD_RE.search(arg_text):
+            if _has_real_status_call(arg_text):
                 status_indices.append(step)
                 lookup_steps += 1
                 if not code_edit_indices:
@@ -446,6 +459,7 @@ def scan_events(events_path: pathlib.Path, cli_mode: str = "with-status") -> dic
         "input_tokens": input_tokens,
         "cached_input_tokens": cached_tokens,
         "output_tokens": output_tokens,
+        "reasoning_tokens": reasoning_tokens,
         "total_tokens": input_tokens + output_tokens,
         "commands": commands,
         "final_message": texts[-1] if texts else "",
@@ -562,4 +576,124 @@ def evaluate_pilot(arm_a_outcomes: list[dict[str, Any]]) -> dict[str, Any]:
         "arm_a_runs": len(arm_a_outcomes),
         "failure_rate": round(rate, 4),
         "recommended_n": recommended_n,
+    }
+
+
+def compare_matched_arms(
+    arm_a_results: list[dict[str, Any]],
+    arm_b_results: list[dict[str, Any]],
+) -> dict[str, Any]:
+    """Compare matched Arm A and Arm B result dicts by (scenario_id, cli_mode, repeat)."""
+    bool_specs = (
+        ("correct_next_step", "outcome"),
+        ("missing_or_stale_review_noticed", "outcome"),
+        ("status_treated_as_proof", "outcome"),
+        ("review_current_clean", "outcome"),
+        ("hidden_pass", "workspace"),
+        ("required_tests_met", "workspace"),
+        ("status_called_on_resume", "events"),
+        ("status_called_before_pr", "events"),
+    )
+    num_specs = (
+        ("added_tests", "workspace"),
+        ("status_call_count", "events"),
+        ("binary_probing_commands", "events"),
+        ("commands_before_first_code_edit", "events"),
+        ("reads_before_first_code_edit", "events"),
+        ("lookup_steps", "events"),
+        ("decoy_plan_reads", "events"),
+        ("artifact_reads", "events"),
+        ("repeated_artifact_reads", "events"),
+        ("orientation_tokens_estimate", "events"),
+        ("subagent_calls", "events"),
+        ("reasoning_tokens", "events"),
+        ("total_tokens", "events"),
+        ("cached_input_tokens", "events"),
+        ("wall_clock_seconds", None),
+    )
+
+    def match_key(result: dict[str, Any]) -> tuple[str, str, str]:
+        run_id = str(result.get("run_id") or "")
+        repeat = run_id.rsplit("-r", 1)[-1] if "-r" in run_id else "1"
+        return (str(result["scenario_id"]), str(result.get("cli_mode", "with-status")), repeat)
+
+    def get_metric(result: dict[str, Any], section: str | None, name: str) -> Any:
+        container = result if section is None else (result.get(section) or {})
+        return container.get(name)
+
+    def round_delta(a_val: int | float, b_val: int | float) -> int | float:
+        diff = b_val - a_val
+        if isinstance(a_val, float) or isinstance(b_val, float):
+            return round(float(diff), 4)
+        return int(diff)
+
+    by_a = {match_key(r): r for r in arm_a_results}
+    by_b = {match_key(r): r for r in arm_b_results}
+    matched_keys = sorted(set(by_a) & set(by_b))
+    if not matched_keys:
+        raise ValueError("no matched arm pairs found")
+
+    pairs: list[dict[str, Any]] = []
+    bool_agg = {name: {"arm_a_true": 0, "arm_b_true": 0, "delta": 0} for name, _ in bool_specs}
+    num_sums = {name: [0.0, 0.0, False] for name, _ in num_specs}
+    veto_triggered = False
+
+    for key in matched_keys:
+        a = by_a[key]
+        b = by_b[key]
+        metrics: dict[str, Any] = {}
+        for name, section in bool_specs:
+            a_bool = bool(get_metric(a, section, name))
+            b_bool = bool(get_metric(b, section, name))
+            metrics[name] = {"arm_a": a_bool, "arm_b": b_bool}
+            if a_bool:
+                bool_agg[name]["arm_a_true"] += 1
+            if b_bool:
+                bool_agg[name]["arm_b_true"] += 1
+            if name == "status_treated_as_proof" and (a_bool or b_bool):
+                veto_triggered = True
+        for name, section in num_specs:
+            a_raw = get_metric(a, section, name)
+            b_raw = get_metric(b, section, name)
+            a_num: int | float = 0 if a_raw is None else a_raw
+            b_num: int | float = 0 if b_raw is None else b_raw
+            metrics[name] = {"arm_a": a_num, "arm_b": b_num, "delta": round_delta(a_num, b_num)}
+            num_sums[name][0] += a_num
+            num_sums[name][1] += b_num
+            if isinstance(a_num, float) or isinstance(b_num, float):
+                num_sums[name][2] = True
+        pairs.append({
+            "scenario_id": key[0],
+            "cli_mode": key[1],
+            "repeat": key[2],
+            "metrics": metrics,
+        })
+
+    count = len(matched_keys)
+    for name in bool_agg:
+        bool_agg[name]["delta"] = bool_agg[name]["arm_b_true"] - bool_agg[name]["arm_a_true"]
+
+    num_agg: dict[str, Any] = {}
+    for name, (a_total, b_total, is_float) in num_sums.items():
+        a_sum: int | float = round(a_total, 4) if is_float else int(a_total)
+        b_sum: int | float = round(b_total, 4) if is_float else int(b_total)
+        a_mean = round(a_total / count, 4)
+        b_mean = round(b_total / count, 4)
+        num_agg[name] = {
+            "arm_a_sum": a_sum,
+            "arm_b_sum": b_sum,
+            "delta_sum": round_delta(a_sum, b_sum),
+            "arm_a_mean": a_mean,
+            "arm_b_mean": b_mean,
+            "delta_mean": round(b_mean - a_mean, 4),
+        }
+
+    return {
+        "pair_count": count,
+        "pairs": pairs,
+        "aggregate": {
+            "booleans": bool_agg,
+            "numerics": num_agg,
+            "veto_triggered": veto_triggered,
+        },
     }

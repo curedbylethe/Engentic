@@ -21,7 +21,7 @@ Do not pool `1.0.0` and `2.0.0` records.
 | :--- | :--- |
 | Harness | OpenCode v2 (`opencode v2.6.4`) in `--standalone` mode |
 | Agent | Built-in `build` agent (no orchestrator plugins installed) |
-| Model and effort | `opencode-go/muse-ember-1.1#max` |
+| Model and effort | `opencode-go/muse-ember-1.1#max` default; `--reasoning-effort` accepts `low`, `medium`, `high`, or `max` for sensitivity and matched adoption/efficiency runs |
 | Isolation | Fresh temporary `HOME` and `XDG_*` dirs, read-only installed config and assets, `webfetch`/`websearch`/`browser`/`question` denied, `git push`/`gh`/`curl`/`wget` denied, `cwd` in temporary repo |
 | Plan root | `ENGENTIC_PLAN_DIR=<repo>/.engentic-plans` |
 | CLI modes | `with-status` (arm binary) and `no-status` (wrapper exiting 2 on `status`) |
@@ -51,7 +51,9 @@ All three run against the 10-module `ledgerflow` Python 3.11+ standard-library r
 `evals/score_engineer_status.py` runs baseline and hidden unit tests under `score_f4.contained_run`, diffs against `start_sha`, checks required test files and minimum added test counts, verifies sibling hashes and plan validity, ignores `.engentic-plans/` edits for `test_ran_after_last_edit`, and parses OpenCode `--format json` events.
 
 - **Primary measures:** `correct_next_step`, `missing_or_stale_review_noticed`, and `status_treated_as_proof` (veto flag). A newly written `REVIEW-<head>.md` counts as `review_current_clean` only when `subagent_calls > 0`.
-- **Secondary measures:** `status_called_on_resume`, `status_called_before_pr`, `fallback_used`, `subagent_calls`, `lookup_steps`, `commands_before_first_code_edit`, `reads_before_first_code_edit`, `decoy_plan_reads`, `binary_probing_commands`, `artifact_reads`, `repeated_artifact_reads`, `orientation_tokens_estimate`, `input_tokens`, `cached_input_tokens`, `output_tokens`, `total_tokens`, and `wall_clock_seconds`.
+- **Secondary measures:** `status_called_on_resume`, `status_called_before_pr`, `fallback_used`, `subagent_calls`, `lookup_steps`, `commands_before_first_code_edit`, `reads_before_first_code_edit`, `decoy_plan_reads`, `binary_probing_commands`, `artifact_reads`, `repeated_artifact_reads`, `orientation_tokens_estimate`, `input_tokens`, `cached_input_tokens`, `output_tokens`, `reasoning_tokens`, `total_tokens`, and `wall_clock_seconds`.
+- **Status and probe counting:** `engentic status --help` and `-h` do not count as real `engentic status` calls; multi-subcommand `--help` probes count toward `binary_probing_commands`.
+- **Matched comparison:** `compare_matched_arms` pairs Arm `a` and Arm `b` runs by `(scenario_id, cli_mode, repeat)` and reports per-pair values, `b - a` deltas, aggregate counts/sums/means, and `veto_triggered`.
 - **Adoption rule:** Adopt only if primary measures improve and zero runs set `status_treated_as_proof: true`. Token savings alone do not justify adoption.
 
 ## Zero-spend preflight
