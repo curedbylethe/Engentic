@@ -5,6 +5,8 @@
 ### Added
 
 - `engentic decide add` records explicit tasks or infers the task from the current branch. `engentic decide list --task` filters decisions and reports how many current entries lack a recorded task.
+- `engentic validate check-plan` warns when a canonical plan links to a missing saved research report.
+- Fast-lane notes and late reports keep research links. Reviews use linked evidence, and pull requests state how it shaped the change.
 
 ### Fixed
 
