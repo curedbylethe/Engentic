@@ -2268,16 +2268,17 @@ func planUninstallInternal(home string, only []string, ownershipPath string, ful
 }
 
 type UninstallResult struct {
-	Timestamp        *string          `json:"timestamp"`
-	ManifestPath     *string          `json:"manifest_path"`
-	UpdatedFiles     int              `json:"updated_files"`
-	RemovedFiles     int              `json:"removed_files"`
-	RemovedSymlinks  int              `json:"removed_symlinks"`
-	RemovedReleases  int              `json:"removed_releases,omitempty"`
-	SkippedSymlinks  []SkippedSymlink `json:"skipped_symlinks"`
-	SkippedReleases  []SkippedSymlink `json:"skipped_releases,omitempty"`
-	HookRemovedFiles []string         `json:"hook_removed_files,omitempty"`
-	HookSkipped      []SafetyHookSkip `json:"hook_skipped,omitempty"`
+	Timestamp                *string          `json:"timestamp"`
+	ManifestPath             *string          `json:"manifest_path"`
+	UpdatedFiles             int              `json:"updated_files"`
+	RemovedFiles             int              `json:"removed_files"`
+	RemovedSymlinks          int              `json:"removed_symlinks"`
+	RemovedReleases          int              `json:"removed_releases,omitempty"`
+	SkippedSymlinks          []SkippedSymlink `json:"skipped_symlinks"`
+	SkippedReleases          []SkippedSymlink `json:"skipped_releases,omitempty"`
+	HookRemovedFiles         []string         `json:"hook_removed_files,omitempty"`
+	HookSkipped              []SafetyHookSkip `json:"hook_skipped,omitempty"`
+	LegacyHookWrapperRemoved string           `json:"legacy_hook_wrapper_removed,omitempty"`
 }
 
 func ApplyUninstall(home, backupRoot string, only []string, ownershipPath string) (*UninstallResult, error) {
@@ -2298,6 +2299,9 @@ func ApplyUninstall(home, backupRoot string, only []string, ownershipPath string
 	if err != nil {
 		return nil, err
 	}
+
+	wrapper := filepath.Join(home, ".agents", "engentic", "hooks", legacyWrapperName)
+	hadWrapper := plan.IncludeShared && isRegularFileFollow(wrapper)
 
 	for _, act := range plan.FileActions {
 		if act.Error != "" {
@@ -2606,17 +2610,23 @@ func ApplyUninstall(home, backupRoot string, only []string, ownershipPath string
 		return nil, err
 	}
 
+	removedWrapper := ""
+	if hadWrapper && !isRegularFileFollow(wrapper) {
+		removedWrapper = wrapper
+	}
+
 	return &UninstallResult{
-		Timestamp:        &ts,
-		ManifestPath:     &manifestPath,
-		UpdatedFiles:     updatedFiles,
-		RemovedFiles:     removedFiles,
-		RemovedSymlinks:  removedSymlinks,
-		RemovedReleases:  removedReleases,
-		SkippedSymlinks:  plan.SkippedSymlinks,
-		SkippedReleases:  skippedReleases,
-		HookRemovedFiles: hookRemovedFiles,
-		HookSkipped:      plan.HookSkipped,
+		Timestamp:                &ts,
+		ManifestPath:             &manifestPath,
+		UpdatedFiles:             updatedFiles,
+		RemovedFiles:             removedFiles,
+		RemovedSymlinks:          removedSymlinks,
+		RemovedReleases:          removedReleases,
+		SkippedSymlinks:          plan.SkippedSymlinks,
+		SkippedReleases:          skippedReleases,
+		HookRemovedFiles:         hookRemovedFiles,
+		HookSkipped:              plan.HookSkipped,
+		LegacyHookWrapperRemoved: removedWrapper,
 	}, nil
 }
 
@@ -2933,6 +2943,13 @@ func Rollback(backupRoot, timestamp string, force, recoverMode bool) (*RollbackR
 	var symlinkActions []symAction
 	for _, sym := range normalizedSymlinks {
 		p := sym.Path
+		matchesTarget := linkMatchesAt
+		if targetHome != "" && samePath(p, filepath.Join(targetHome, ".agents", "engentic", "hooks")) {
+			// A pin and the old current-relative link can resolve to the
+			// same directory before a release switch. Restore the stored
+			// link itself so the rollback also restores its ownership.
+			matchesTarget = sameStoredLinkTarget
+		}
 		isSym := isSymlink(p)
 		absent := !isSym && !pathExistsFollow(p)
 		var curTarget string
@@ -2946,7 +2963,7 @@ func Rollback(backupRoot, timestamp string, force, recoverMode bool) (*RollbackR
 			if absent {
 				continue
 			}
-			if isSym && linkMatchesAt(p, curTarget, *sym.AfterTarget) {
+			if isSym && matchesTarget(p, curTarget, *sym.AfterTarget) {
 				symlinkActions = append(symlinkActions, symAction{rec: sym, action: "remove"})
 				continue
 			}
@@ -2960,7 +2977,7 @@ func Rollback(backupRoot, timestamp string, force, recoverMode bool) (*RollbackR
 			}
 			return nil, fmt.Errorf("Refusing rollback: %s was modified after %s (pass --force to overwrite)", p, opLabel)
 		case sym.BeforeTarget != nil && sym.AfterTarget == nil:
-			if isSym && linkMatchesAt(p, curTarget, *sym.BeforeTarget) {
+			if isSym && matchesTarget(p, curTarget, *sym.BeforeTarget) {
 				continue
 			}
 			if absent {
@@ -2977,10 +2994,10 @@ func Rollback(backupRoot, timestamp string, force, recoverMode bool) (*RollbackR
 			}
 			return nil, fmt.Errorf("Refusing rollback: %s was replaced after %s (pass --force to overwrite)", p, opLabel)
 		default:
-			if isSym && linkMatchesAt(p, curTarget, *sym.BeforeTarget) {
+			if isSym && matchesTarget(p, curTarget, *sym.BeforeTarget) {
 				continue
 			}
-			if isSym && linkMatchesAt(p, curTarget, *sym.AfterTarget) {
+			if isSym && matchesTarget(p, curTarget, *sym.AfterTarget) {
 				symlinkActions = append(symlinkActions, symAction{rec: sym, action: "restore"})
 				continue
 			}
