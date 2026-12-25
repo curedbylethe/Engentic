@@ -99,7 +99,7 @@ Write the directory and files `PLAN-FORMAT.md` requires, starting `README.md` wi
 - Omit `STAGE-00` when nothing is prerequisite, and note that omission in the index.
 - Initialize stage statuses and add the tracking marker as directed by the "Stage statuses" section of `PLAN-FORMAT.md`.
 - Record the design artifact identifier in `README.md` and UI stages when commissioned.
-- Read current repository decisions (`engentic decide list`) and carry binding ones into affected stages. Record autonomous and approved trade-offs with `engentic decide add`.
+- Read current repository decisions (`engentic decide list`) and carry binding ones into affected stages. Record autonomous and approved trade-offs with `engentic decide add --task <issue-or-slug>`.
 - Put every gap and open question in `GAPS.md` or `OPEN-QUESTIONS.md`, with a resolution or escalation marker. When there are none, omit the file and write the README marker `PLAN-FORMAT.md` defines.
 - Plan files are local. Nothing is copied upstream except by `engentic-implement` under `WORKFLOW.md` section 6.
 
