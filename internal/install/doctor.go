@@ -856,18 +856,19 @@ func extractHookScriptToken(cmd string) string {
 	}
 	if idx < len(words) && words[idx] == "exec" {
 		idx++
-	execOptions:
 		for idx < len(words) {
-			switch words[idx] {
-			case "-a":
-				idx += 2
-			case "-c", "-l", "-cl", "-lc":
+			if words[idx] == "--" {
 				idx++
-			case "--":
+				break
+			}
+			flags, ok := strings.CutPrefix(words[idx], "-")
+			settings, takesName := strings.CutSuffix(flags, "a")
+			if !ok || flags == "" || strings.Trim(settings, "cl") != "" {
+				break
+			}
+			idx++
+			if takesName {
 				idx++
-				break execOptions
-			default:
-				break execOptions
 			}
 		}
 	}
@@ -897,6 +898,7 @@ func extractHookScriptToken(cmd string) string {
 
 func isShellAssignment(word string) bool {
 	name, _, ok := strings.Cut(word, "=")
+	name = strings.TrimSuffix(name, "+")
 	return ok && name != "" && (name[0] < '0' || name[0] > '9') &&
 		strings.IndexFunc(name, func(r rune) bool {
 			return !(r == '_' || r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9')

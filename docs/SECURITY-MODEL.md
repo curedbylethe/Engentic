@@ -46,9 +46,10 @@ commands return a retirement warning and leave tool authorization to the harness
 An OpenCode plugin installed by an earlier release remains on disk and can
 continue to run its old rules until you remove it.
 
-Run `engentic doctor` to locate configurations that need migration. Install can
-pause if changing the shared POSIX wrapper would break an existing hook. Finish
-the cleanup before retrying setup. Doctor checks user-level hook files. If you also added the wrapper to project settings, review those entries manually before updating or uninstalling.
+Run `engentic doctor` to locate user-level files that need migration. Upgrading
+the installation keeps the old owned shared POSIX wrapper reachable. If you
+added the wrapper to project settings, review those entries manually before
+uninstalling.
 
 ### What the legacy hook checked
 

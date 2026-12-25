@@ -9,7 +9,6 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
-	"runtime"
 	"slices"
 	"strings"
 	"unicode/utf8"
@@ -75,64 +74,6 @@ func safetyHookTargetPath(home, harness string) (string, bool) {
 	default:
 		return "", false
 	}
-}
-
-// checkLegacyHookInstall keeps a release switch from breaking the old
-// stable hooks link. Cleanup stays an explicit, backed-up operation.
-func checkLegacyHookInstall(home string) error {
-	if runtime.GOOS == "windows" {
-		return nil
-	}
-	assets := filepath.Join(home, ".agents", "engentic")
-	hooks := filepath.Join(assets, "hooks")
-	target, err := os.Readlink(hooks)
-	if err != nil {
-		return nil
-	}
-	if !filepath.IsAbs(target) {
-		target = filepath.Join(assets, target)
-	}
-	if !samePath(filepath.Clean(target), filepath.Join(assets, "current", "hooks")) {
-		return nil
-	}
-	plan, err := planSafetyHookRemovalMode(home, []string{"claude-code", "codex"}, true)
-	if err != nil {
-		return err
-	}
-	usesWrapper := func(data []byte) bool {
-		return hookConfigMatches(data, legacyWrapperName, func(entry map[string]any) bool {
-			command, _ := entry["command"].(string)
-			token := extractHookScriptToken(command)
-			return filepath.Base(token) == legacyWrapperName && isStrictlyInsideDir(expandHomePrefix(token, home), hooks)
-		})
-	}
-	for _, entry := range plan.Entries {
-		if usesWrapper(entry.BeforeBytes) {
-			return legacyHookInstallError(entry.Target, home)
-		}
-	}
-	for _, skip := range plan.Skipped {
-		if skip.Manual == safetyHookManualPath {
-			return legacyHookInstallError(skip.Target, home)
-		}
-		if skip.Manual == safetyHookManualJSON || skip.legacyReference {
-			data, err := readRegularNoFollow(skip.Target)
-			if os.IsNotExist(err) {
-				continue
-			}
-			if err != nil {
-				return err
-			}
-			if usesWrapper(data) {
-				return legacyHookInstallError(skip.Target, home)
-			}
-		}
-	}
-	return nil
-}
-
-func legacyHookInstallError(target, home string) error {
-	return fmt.Errorf("install would remove the legacy hook script used by %s. Configure native permissions and sandboxing, then run engentic doctor%s for removal instructions", target, flagArg("home", home))
 }
 
 func safetyHookRemovalTarget(home, harness string) (string, error) {

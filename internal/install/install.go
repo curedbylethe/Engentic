@@ -476,9 +476,6 @@ func planInstallInternal(opts PlanOptions, allowNewer bool) (*InstallPlan, error
 	}
 	assetsRoot := filepath.Join(opts.Home, ".agents", "engentic")
 	releaseDir := filepath.Join(assetsRoot, "releases", releaseID)
-	if err := checkLegacyHookInstall(opts.Home); err != nil {
-		return nil, err
-	}
 
 	ownership, err := LoadOwnershipManifest(ownPath, "", allowNewer)
 	if err != nil {
@@ -531,6 +528,20 @@ func planInstallInternal(opts PlanOptions, allowNewer bool) (*InstallPlan, error
 			})
 		} else {
 			createSymlinks = append(createSymlinks, item)
+		}
+	}
+
+	currentLink := filepath.Join(assetsRoot, "current")
+	if len(updateSymlinks) > 0 && samePath(updateSymlinks[0].Path, currentLink) {
+		pin, err := planLegacyHookPin(assetsRoot, ownership)
+		if err != nil {
+			return nil, err
+		}
+		if pin != nil {
+			// Keep current first in the backup so rollback restores it
+			// before restoring the old current-relative hook link.
+			updateSymlinks = append(updateSymlinks, *pin)
+			desiredPaths[canonicalOwnershipKey(pin.Path)] = true
 		}
 	}
 
@@ -618,7 +629,7 @@ func planInstallInternal(opts PlanOptions, allowNewer bool) (*InstallPlan, error
 				})
 			}
 
-		case meta.Kind == "asset" && (filepath.Base(cleanPath) == "scripts" || samePath(cleanPath, filepath.Join(assetsRoot, "hooks"))):
+		case meta.Kind == "asset" && filepath.Base(cleanPath) == "scripts":
 			if isSymlink(cleanPath) {
 				actualTarget, err := os.Readlink(cleanPath)
 				if err != nil {
@@ -1347,9 +1358,6 @@ func applyInstall(opts ApplyOptions, preflightOnly bool) (*ApplyResult, error) {
 	if beforeTOCTOUCheckHook != nil {
 		beforeTOCTOUCheckHook()
 	}
-	if err := checkLegacyHookInstall(opts.Home); err != nil {
-		return nil, err
-	}
 	for _, item := range stagedWrites {
 		if err := verifyUnchangedBeforeWrite(item.target, item.existed, item.expectedBeforeSHA); err != nil {
 			return nil, err
@@ -1467,6 +1475,14 @@ func applyInstall(opts ApplyOptions, preflightOnly bool) (*ApplyResult, error) {
 		})
 		updateRefs = append(updateRefs, symRecRef{idx: len(manifest.Symlinks) - 1, sym: sym})
 	}
+	// During apply, pin the wrapper before switching current. Backup
+	// records keep the opposite order for rollback.
+	hookLink := filepath.Join(assetsRoot, "hooks")
+	pinIndex := slices.IndexFunc(updateRefs, func(ref symRecRef) bool { return samePath(ref.sym.Path, hookLink) })
+	if pinIndex > 0 {
+		updateRefs[0], updateRefs[pinIndex] = updateRefs[pinIndex], updateRefs[0]
+	}
+
 	createRefs := make([]symRecRef, 0, len(plan.CreateSymlinks))
 	for _, sym := range plan.CreateSymlinks {
 		after := sym.LinkTarget
@@ -1710,6 +1726,15 @@ func applyInstall(opts ApplyOptions, preflightOnly bool) (*ApplyResult, error) {
 
 		// 2. Update owned symlinks atomically
 		for _, ref := range updateRefs {
+			if ref.sym.Kind == "release" {
+				pin, err := planLegacyHookPin(assetsRoot, ownership)
+				if err != nil {
+					return err
+				}
+				if pin != nil {
+					return fmt.Errorf("legacy hook link changed before switching release: %s", pin.Path)
+				}
+			}
 			srec := &manifest.Symlinks[ref.idx]
 			lt, err := os.Readlink(ref.sym.Path)
 			if err != nil || !linkMatchesAt(ref.sym.Path, lt, ref.sym.PreviousTarget) {
@@ -1810,8 +1835,11 @@ func applyInstall(opts ApplyOptions, preflightOnly bool) (*ApplyResult, error) {
 	}()
 
 	if mutateErr != nil {
-		if opts.Migrate {
-			operation := "Migration"
+		if opts.Migrate || pinIndex >= 0 {
+			operation := "Install"
+			if opts.Migrate {
+				operation = "Migration"
+			}
 			rolledBack, rbErr := Rollback(backupRoot, ts, false, true)
 			if rbErr != nil {
 				return nil, fmt.Errorf("%s failed: %v; rollback failed: %v; backup: %s", operation, mutateErr, rbErr, bdir)
