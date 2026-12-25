@@ -51,6 +51,7 @@ var recordInline = regexp.MustCompile("``([^`]|`[^`])+``|`[^`\n]+`|" + recordLin
 	`|\*\*[^*\n]+\*\*|\*[^\s*](?:[^*\n]*[^\s*])?\*`)
 var recordHeader = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9 -]*:[ \t]+\S`)
 var recordHeaderStart = regexp.MustCompile(`^(?:Repo-ID|Repo|Issue|PR|Branch|Lane|Source|Stage status|Research|Gaps|Open questions):`)
+var recordDecisionField = regexp.MustCompile(`^(?:Task|Decision|Rejected|Evidence|Supersedes):`)
 var recordList = regexp.MustCompile(`^([ \t]*)([-+*]|[0-9]+[.)])[ \t]+(.*)$`)
 var recordStageState = regexp.MustCompile(`(?i)\b(pending|in progress|complete|blocked)\b`)
 
@@ -464,7 +465,7 @@ func recordTableAt(lines []string, i int) bool {
 func recordBlockAt(lines []string, i int) bool {
 	line := strings.TrimSpace(lines[i])
 	return line == "" || line == "---" || strings.HasPrefix(line, ">") ||
-		recordFence(line) != "" || planHeading.MatchString(line) ||
+		recordFence(line) != "" || planHeading.MatchString(line) || recordDecisionField.MatchString(lines[i]) ||
 		recordList.MatchString(lines[i]) || recordTableAt(lines, i)
 }
 

@@ -75,7 +75,7 @@ func TestRecordPlanRendering(t *testing.T) {
 	workflowFile(t, filepath.Join(research, "unrelated-report.md"), "# UNRELATED CONTENT")
 	workflowFile(t, filepath.Join(ns, "DECISIONS.md"), "# Decisions\n\n"+
 		"## D-1 (2026-01-01): Previous choice\nTask: example/repo#1\nDecision: Previous value.\n"+
-		"## D-2 (2026-01-02): Current task choice\nSupersedes: D-1\nTask: example/repo#1\nDecision: Chosen value.\nRejected: Rejected option.\n"+
+		"## D-2 (2026-01-02): Current task choice\nSupersedes: D-1\nTask: example/repo#1\nDecision: Chosen value.\nRejected: Rejected option.\nReason continues on a wrapped line.\nEvidence: Synthetic fixture.\n"+
 		"## D-3 (2026-01-03): Unrelated decision\nTask: example/repo#2\nDecision: Unrelated value.\n")
 	reviewTestGit(t, repo, "commit", "--allow-empty", "-qm", "Second revision")
 	latest := reviewTestGit(t, repo, "rev-parse", "HEAD")
@@ -98,7 +98,9 @@ func TestRecordPlanRendering(t *testing.T) {
 		"Written by the author", "From recorded files", "Blocking findings at the reviewed commit: 2",
 		"Unmet criteria at the reviewed commit: 1", "Recorded fixes: 1", "Confirmation of recorded fixes",
 		"Changed after review: new.txt", "outdated (recorded complete)", "STAGE-02-next.md: unknown",
-		"Current decisions", "Rejected option.", "Question: What works?", "revised by a later report",
+		"Current decisions", "<p>Supersedes: D-1</p>\n<p>Task: example/repo#1</p>\n<p>Decision: Chosen value.</p>\n"+
+			"<p>Rejected: Rejected option. Reason continues on a wrapped line.</p>\n<p>Evidence: Synthetic fixture.</p>",
+		"Question: What works?", "revised by a later report",
 		"Use the selected method.", "Open detail.", "Private local record. Not checked for sharing.",
 		"A record does not prove that the work is correct.", "<details><summary>README.md</summary><div id=", "<a href=\"#document-",
 		"&lt;placeholders&gt;", "&lt;script&gt;sentinel()", "&lt;/details&gt;", "&lt;img",
