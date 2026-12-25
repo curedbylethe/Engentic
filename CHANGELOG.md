@@ -14,6 +14,8 @@
 
 ### Changed
 
+- Planned workflows offer the optional engineering record after a pull request opens. Fast-lane workflows offer it on request. The author reviews and attaches the file.
+
 - Planned and fast-lane pull request descriptions state consequential choices, the main rejected option when there was one, and the reason.
 
 ### Fixed

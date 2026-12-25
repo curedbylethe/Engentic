@@ -93,6 +93,7 @@ For consequential choices in the PR description, follow the **Summarize** rule u
 3. If `engentic-engineer` requested a verified-commit handoff, return the scope note and verified `HEAD` before pushing or opening a PR. The orchestrator completes the remaining steps after independent review clears blocking findings.
 4. Push and open the PR with Goal, What changed, Verification, Acceptance criteria, Follow-ups, and `Closes #N` for a forge issue of this repository only. When linked research explains the direction, state its consequence in one sentence. Omit report names, slugs, and paths. Lint body with `engentic validate lint-upstream`.
 5. Update legacy Linear status (**In Progress** / **In Review**) or overlay labels if defined.
+6. After the pull request opens, follow [Offer an engineering record after opening a pull request](WORKFLOW.md#offer-an-engineering-record-after-opening-a-pull-request) only if the user asked for a fast-lane record.
 
 ### Step 5 — Escalate when the task grows
 

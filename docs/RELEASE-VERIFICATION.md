@@ -68,6 +68,10 @@ Node.js and fail if it is missing. The gate runs `check-skills`. The validator
 CLI commands `check-plan`, `lint-upstream`, `resolve-plan`, and
 `validate-artifact` are outside the gate's explicit command list.
 
+## Engineering record browser check
+
+Before releasing the engineering record, open synthetic planned and fast-lane records in current Chromium, Firefox, and Safari. Verify light and dark modes, closed document sections, internal links, and visible keyboard focus. At 390 px check for horizontal overflow, including long code and table cells. Check that print preview includes the closed documents. In one screen reader, navigate the headings, links, tables, and disclosure controls. Open the files offline and check that the browser requests no external resources. Record the browser and screen-reader versions and the results with the release evidence.
+
 ## Failure paths and preservation
 
 - Installer tests assert migration option conflicts, missing or malformed

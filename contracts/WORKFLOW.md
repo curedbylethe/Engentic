@@ -218,6 +218,25 @@ active voice stating what changed and why; cut filler and achievement adjectives
 ("comprehensive", "robust", "seamless"). Then read the body once and delete
 every sentence a reader without this machine could not follow.
 
+### Offer an engineering record after opening a pull request
+
+Open the pull request first. For planned work, offer one local engineering record unless the user declines. For fast-lane work, offer it only if the user asks. The record is optional and its generation or check never delays the pull request. The skill that opens the pull request owns the offer.
+
+1. Record the pull request reference in the plan index or scope note. Write a summary from the opened pull request's text in a private local file. Start with the result and use at most 200 words. Check that the summary alone says what changed, why, what main option was rejected, and what remains unconfirmed. Keep the summary outside Git.
+2. Run `engentic record <task> --summary FILE --check` and generate a private preview with the same inputs. Include standalone research with `--research` only when the user selected a linked report. Review the masked findings and read the selected text through the preview for private facts, including people and customer names, internal systems, unreleased plans, private repository facts, unresolved security weaknesses, and quotes from private messages. Keep raw credentials out of model context. Save decisions with `--keep`, `--replace`, or `--omit` and a reason. Edit source files to remove sensitive passages where needed.
+3. Run `engentic record <task> --summary FILE --share` with the same selection. Report the local path and check result in the final message. Only offer a checked file for attachment. If the check fails, report why and keep the preview private.
+4. Give the author a short comment to use with a successful attachment. The author reads the file and decides whether to attach it in the browser. The agent leaves the file and comment local, finishes without waiting, and makes the offer once.
+
+Suggested comment:
+
+> The attached engineering record explains the decisions, rejected options,
+> research, and review state. Download it and open it in a browser if useful.
+> The pull request can be reviewed on its own. If an agent helps, ask it to
+> check the record’s claims against the code and identify what remains
+> unconfirmed.
+
+Keep the record and privacy decision sidecar outside Git. When the installed CLI lacks `record`, report that briefly and finish the pull request workflow.
+
 ## 7. Markers
 
 A posted review or response starts with its heading and ends with a hidden
