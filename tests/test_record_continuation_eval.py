@@ -571,7 +571,10 @@ class RecordDriverTests(unittest.TestCase):
         repo.mkdir()
         self.assertEqual(driver.outside_calls(events, repo, {}), [2])
         self.assertEqual(len(events), 3)
-        for bad_stream, bad_home in (("", home), (stream, self.root / "none"), (stream, session(command("ls")))):
+        late = driver.codex_events(stream, session({"type": "function_call_output", "output": ""}, command("cat ../x")))
+        self.assertNotIn("error", [event["type"] for event in late])
+        self.assertEqual(driver.outside_calls(late, repo, {}), [2])
+        for bad_stream, bad_home in (("", home), (stream, self.root / "none"), (stream, session())):
             self.assertIn("error", [event["type"] for event in driver.codex_events(bad_stream, bad_home)])
 
     def test_invalid_run_still_uses_a_start(self):
