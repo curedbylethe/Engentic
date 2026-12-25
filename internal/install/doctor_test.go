@@ -57,8 +57,9 @@ func TestDoctorLegacyHookDiscovery(t *testing.T) {
 				t.Fatalf("want one finding, got %+v", checks)
 			}
 			check := checks[0]
+			command := legacySafetyHookCommand + flagArg("home", home) + flagArg("only", tt.harness)
 			if check.Check != "legacy-safety-hook" || check.Severity != "WARN" || check.Harness != tt.harness ||
-				check.Location != target || check.Command != legacySafetyHookCommand || check.Guide != legacySafetyHookGuide {
+				check.Location != target || check.Command != command || check.Guide != legacySafetyHookGuide {
 				t.Fatalf("unexpected migration finding: %+v", check)
 			}
 		})
@@ -78,7 +79,8 @@ func TestDoctorLegacyHookManualReview(t *testing.T) {
 	codex, _ := safetyHookTargetPath(home, "codex")
 	writeSafetyHookFixture(t, codex, "// one-way-door was removed\n"+`{"hooks":{"PreToolUse":[{"matcher":"Bash","hooks":[{"type":"command","command":"user-hook"}]}]}}`)
 	checks := inspectLegacySafetyHooks(home, []string{"codex", "claude-code", "opencode"}, nil)
-	if len(checks) != 3 || checks[0].Location != path || checks[0].Command != legacySafetyHookCommand {
+	command := legacySafetyHookCommand + flagArg("home", home) + flagArg("only", "claude-code")
+	if len(checks) != 3 || checks[0].Location != path || checks[0].Command != command {
 		t.Fatalf("want verified Claude hook and two manual findings: %+v", checks)
 	}
 	for i, location := range []string{path, plugin} {
