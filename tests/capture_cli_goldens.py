@@ -18,7 +18,7 @@ RESOLVE_CASES = {
 }
 CASES = (
     "version", "plan", "skills", *RESOLVE_CASES, "init-proposal", "init-apply",
-    "session-refusal", "hook", "harness-audit", "session-extract",
+    "session-refusal", "harness-audit", "session-extract",
 )
 
 
@@ -102,9 +102,6 @@ def capture_case(name, root):
             if name == "session-extract":
                 args += ("--allow-outside-staging",)
             return ("session", *args), {}
-        if name == "hook":
-            payload = json.dumps({"tool_name": "Bash", "tool_input": {"command": "git push --force"}})
-            return ("hook", "one-way-door", "--decision", "deny"), {"input": payload}
         if name == "harness-audit":
             write(home, ".claude/settings.json", '{"permissions":{"deny":["Bash(git push --force:*)"]}}\n')
             write(home, ".codex/config.toml", 'approval_policy = "on-request"\n')

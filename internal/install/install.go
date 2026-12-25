@@ -63,23 +63,6 @@ func isKnownHarness(h string) bool {
 	return ok
 }
 
-var HookSnippetRelpaths = map[string]string{
-	"claude-code": "adapters/claude-code/hook-snippet.json",
-	"codex":       "adapters/codex/hook-snippet.json",
-	"opencode":    "adapters/opencode/one-way-door-guard.ts",
-}
-
-// HookSnippetRelpath returns the opt-in hook snippet relpath for a harness
-// on the given GOOS. Claude Code gets its Windows exec-form snippet on
-// Windows; every other harness (and every other OS) uses the POSIX snippet.
-func HookSnippetRelpath(harness, goos string) (string, bool) {
-	if harness == "claude-code" && goos == "windows" {
-		return "adapters/claude-code/hook-snippet.windows.json", true
-	}
-	rel, ok := HookSnippetRelpaths[harness]
-	return rel, ok
-}
-
 func NormalizeHarnesses(only []string) ([]string, error) {
 	if len(only) == 0 {
 		out := make([]string, len(DefaultHarnesses))
@@ -249,10 +232,9 @@ type PlanOptions struct {
 	Only               []string
 	OwnershipPath      string
 	PruneManagedBroken bool
-	WithHooks          bool
-	InstallSafetyHooks bool
-	FullDiff           bool
-	LinkBin            bool
+
+	FullDiff bool
+	LinkBin  bool
 }
 
 type WritePlan struct {
@@ -267,7 +249,6 @@ type WritePlan struct {
 	AfterSHA256   string  `json:"after_sha256,omitempty"`
 	Diff          string  `json:"diff,omitempty"`
 	hasSHAs       bool
-	safetyHook    []byte
 }
 
 func (w WritePlan) MarshalJSON() ([]byte, error) {
@@ -550,6 +531,20 @@ func planInstallInternal(opts PlanOptions, allowNewer bool) (*InstallPlan, error
 		}
 	}
 
+	currentLink := filepath.Join(assetsRoot, "current")
+	if len(updateSymlinks) > 0 && samePath(updateSymlinks[0].Path, currentLink) {
+		pin, err := planLegacyHookPin(assetsRoot, ownership)
+		if err != nil {
+			return nil, err
+		}
+		if pin != nil {
+			// Keep current first in the backup so rollback restores it
+			// before restoring the old current-relative hook link.
+			updateSymlinks = append(updateSymlinks, *pin)
+			desiredPaths[canonicalOwnershipKey(pin.Path)] = true
+		}
+	}
+
 	removeBroken := []BrokenSymlink{}
 	for _, sym := range rulePlan.RemoveBrokenSymlinks {
 		if !desiredPaths[canonicalOwnershipKey(sym.Path)] {
@@ -701,48 +696,6 @@ func planInstallInternal(opts PlanOptions, allowNewer bool) (*InstallPlan, error
 		preexistingUnmanaged = append(preexistingUnmanaged, binLinkPath)
 	}
 
-	if opts.InstallSafetyHooks {
-		hookWrites, err := planSafetyHooks(opts.Home, harnesses, bundle.FS)
-		if err != nil {
-			return nil, err
-		}
-		rulePlan.Writes = append(rulePlan.Writes, hookWrites...)
-	}
-
-	optInHooks := []OptInHook{}
-	if opts.InstallSafetyHooks {
-		for _, h := range harnesses {
-			if _, ok := HookSnippetRelpath(h, runtime.GOOS); !ok {
-				optInHooks = append(optInHooks, OptInHook{
-					Harness: h,
-					Note:    "No safety hook available for this harness (core-only support); no hook is installed.",
-				})
-			}
-		}
-	}
-	if opts.WithHooks {
-		currentLink := filepath.Join(assetsRoot, "current")
-		for _, h := range harnesses {
-			rel, ok := HookSnippetRelpath(h, runtime.GOOS)
-			if !ok {
-				if !opts.InstallSafetyHooks {
-					optInHooks = append(optInHooks, OptInHook{
-						Harness: h,
-						Note:    "No safety hook available for this harness (core-only support); no hook is installed.",
-					})
-				}
-				continue
-			}
-			if _, err := fs.Stat(bundle.FS, rel); err == nil {
-				optInHooks = append(optInHooks, OptInHook{
-					Harness:     h,
-					SnippetPath: filepath.Join(currentLink, filepath.FromSlash(rel)),
-					Note:        "Review and merge into your harness config explicitly; installer does not rewrite MCP or plugin settings.",
-				})
-			}
-		}
-	}
-
 	return &InstallPlan{
 		Harnesses:                 harnesses,
 		ReleaseID:                 releaseID,
@@ -760,7 +713,7 @@ func planInstallInternal(opts PlanOptions, allowNewer bool) (*InstallPlan, error
 		RemoveBrokenSymlinks:      removeBroken,
 		ManagedBrokenSymlinks:     managedBroken,
 		ForeignBrokenSymlinks:     rulePlan.ForeignBrokenSymlinks,
-		OptInHooks:                optInHooks,
+		OptInHooks:                []OptInHook{},
 	}, nil
 }
 
@@ -1271,18 +1224,9 @@ func applyInstall(opts ApplyOptions, preflightOnly bool) (*ApplyResult, error) {
 		expectedBeforeSHA *string
 		afterBytes        []byte
 		afterSHA          string
-		safetyHook        bool
 	}
 	stagedWrites := make([]stagedWrite, 0, len(plan.Writes))
 	for _, w := range plan.Writes {
-		if w.safetyHook != nil {
-			stagedWrites = append(stagedWrites, stagedWrite{
-				harness: w.Harness, target: w.Target, existed: w.Exists,
-				expectedBeforeSHA: w.BeforeSHA256, afterBytes: w.safetyHook,
-				afterSHA: w.AfterSHA256, safetyHook: true,
-			})
-			continue
-		}
 		if err := preflightWriteTarget(w.Target, true); err != nil {
 			return nil, err
 		}
@@ -1415,11 +1359,6 @@ func applyInstall(opts ApplyOptions, preflightOnly bool) (*ApplyResult, error) {
 		beforeTOCTOUCheckHook()
 	}
 	for _, item := range stagedWrites {
-		if item.safetyHook {
-			if err := checkMigrationAncestors(item.target, opts.Home); err != nil {
-				return nil, err
-			}
-		}
 		if err := verifyUnchangedBeforeWrite(item.target, item.existed, item.expectedBeforeSHA); err != nil {
 			return nil, err
 		}
@@ -1456,7 +1395,6 @@ func applyInstall(opts ApplyOptions, preflightOnly bool) (*ApplyResult, error) {
 		Timestamp:   ts,
 		Home:        opts.Home,
 		Operation:   op,
-		SafetyHooks: opts.InstallSafetyHooks,
 		Status:      "in_progress",
 		Files:       []BackupFileRecord{},
 		Symlinks:    []BackupSymlinkRecord{},
@@ -1537,6 +1475,14 @@ func applyInstall(opts ApplyOptions, preflightOnly bool) (*ApplyResult, error) {
 		})
 		updateRefs = append(updateRefs, symRecRef{idx: len(manifest.Symlinks) - 1, sym: sym})
 	}
+	// During apply, pin the wrapper before switching current. Backup
+	// records keep the opposite order for rollback.
+	hookLink := filepath.Join(assetsRoot, "hooks")
+	pinIndex := slices.IndexFunc(updateRefs, func(ref symRecRef) bool { return samePath(ref.sym.Path, hookLink) })
+	if pinIndex > 0 {
+		updateRefs[0], updateRefs[pinIndex] = updateRefs[pinIndex], updateRefs[0]
+	}
+
 	createRefs := make([]symRecRef, 0, len(plan.CreateSymlinks))
 	for _, sym := range plan.CreateSymlinks {
 		after := sym.LinkTarget
@@ -1741,11 +1687,6 @@ func applyInstall(opts ApplyOptions, preflightOnly bool) (*ApplyResult, error) {
 		// 1. Write rule blocks
 		for i, item := range stagedWrites {
 			rec := &manifest.Files[i]
-			if item.safetyHook {
-				if err := checkMigrationAncestors(item.target, opts.Home); err != nil {
-					return err
-				}
-			}
 			if err := preflightWriteTarget(item.target, true); err != nil {
 				return err
 			}
@@ -1771,10 +1712,6 @@ func applyInstall(opts ApplyOptions, preflightOnly bool) (*ApplyResult, error) {
 				return err
 			}
 
-			// Hook changes are backed up for rollback. ManagedFiles tracks rule blocks.
-			if item.safetyHook {
-				continue
-			}
 			createdByUs := !item.existed
 			if prev, exists := ownership.fileMeta(item.target); exists {
 				createdByUs = prev.CreatedByEngentic
@@ -1789,6 +1726,15 @@ func applyInstall(opts ApplyOptions, preflightOnly bool) (*ApplyResult, error) {
 
 		// 2. Update owned symlinks atomically
 		for _, ref := range updateRefs {
+			if ref.sym.Kind == "release" {
+				pin, err := planLegacyHookPin(assetsRoot, ownership)
+				if err != nil {
+					return err
+				}
+				if pin != nil {
+					return fmt.Errorf("legacy hook link changed before switching release: %s", pin.Path)
+				}
+			}
 			srec := &manifest.Symlinks[ref.idx]
 			lt, err := os.Readlink(ref.sym.Path)
 			if err != nil || !linkMatchesAt(ref.sym.Path, lt, ref.sym.PreviousTarget) {
@@ -1889,7 +1835,7 @@ func applyInstall(opts ApplyOptions, preflightOnly bool) (*ApplyResult, error) {
 	}()
 
 	if mutateErr != nil {
-		if opts.Migrate || opts.InstallSafetyHooks {
+		if opts.Migrate || pinIndex >= 0 {
 			operation := "Install"
 			if opts.Migrate {
 				operation = "Migration"
@@ -2285,7 +2231,7 @@ func planUninstallInternal(home string, only []string, ownershipPath string, ful
 	// Refusal-collecting mode: a symlinked or outside-home config dir must
 	// not fail the whole uninstall (base behavior); it becomes a reported
 	// skip while shared-asset removal carries on.
-	hookPlan, err := planSafetyHookRemovalMode(home, harnesses, nil, true)
+	hookPlan, err := planSafetyHookRemovalMode(home, harnesses, true)
 	if err != nil {
 		return nil, err
 	}
@@ -2322,16 +2268,17 @@ func planUninstallInternal(home string, only []string, ownershipPath string, ful
 }
 
 type UninstallResult struct {
-	Timestamp        *string          `json:"timestamp"`
-	ManifestPath     *string          `json:"manifest_path"`
-	UpdatedFiles     int              `json:"updated_files"`
-	RemovedFiles     int              `json:"removed_files"`
-	RemovedSymlinks  int              `json:"removed_symlinks"`
-	RemovedReleases  int              `json:"removed_releases,omitempty"`
-	SkippedSymlinks  []SkippedSymlink `json:"skipped_symlinks"`
-	SkippedReleases  []SkippedSymlink `json:"skipped_releases,omitempty"`
-	HookRemovedFiles []string         `json:"hook_removed_files,omitempty"`
-	HookSkipped      []SafetyHookSkip `json:"hook_skipped,omitempty"`
+	Timestamp                *string          `json:"timestamp"`
+	ManifestPath             *string          `json:"manifest_path"`
+	UpdatedFiles             int              `json:"updated_files"`
+	RemovedFiles             int              `json:"removed_files"`
+	RemovedSymlinks          int              `json:"removed_symlinks"`
+	RemovedReleases          int              `json:"removed_releases,omitempty"`
+	SkippedSymlinks          []SkippedSymlink `json:"skipped_symlinks"`
+	SkippedReleases          []SkippedSymlink `json:"skipped_releases,omitempty"`
+	HookRemovedFiles         []string         `json:"hook_removed_files,omitempty"`
+	HookSkipped              []SafetyHookSkip `json:"hook_skipped,omitempty"`
+	LegacyHookWrapperRemoved string           `json:"legacy_hook_wrapper_removed,omitempty"`
 }
 
 func ApplyUninstall(home, backupRoot string, only []string, ownershipPath string) (*UninstallResult, error) {
@@ -2352,6 +2299,9 @@ func ApplyUninstall(home, backupRoot string, only []string, ownershipPath string
 	if err != nil {
 		return nil, err
 	}
+
+	wrapper := filepath.Join(home, ".agents", "engentic", "hooks", legacyWrapperName)
+	hadWrapper := plan.IncludeShared && isRegularFileFollow(wrapper)
 
 	for _, act := range plan.FileActions {
 		if act.Error != "" {
@@ -2660,17 +2610,23 @@ func ApplyUninstall(home, backupRoot string, only []string, ownershipPath string
 		return nil, err
 	}
 
+	removedWrapper := ""
+	if hadWrapper && !isRegularFileFollow(wrapper) {
+		removedWrapper = wrapper
+	}
+
 	return &UninstallResult{
-		Timestamp:        &ts,
-		ManifestPath:     &manifestPath,
-		UpdatedFiles:     updatedFiles,
-		RemovedFiles:     removedFiles,
-		RemovedSymlinks:  removedSymlinks,
-		RemovedReleases:  removedReleases,
-		SkippedSymlinks:  plan.SkippedSymlinks,
-		SkippedReleases:  skippedReleases,
-		HookRemovedFiles: hookRemovedFiles,
-		HookSkipped:      plan.HookSkipped,
+		Timestamp:                &ts,
+		ManifestPath:             &manifestPath,
+		UpdatedFiles:             updatedFiles,
+		RemovedFiles:             removedFiles,
+		RemovedSymlinks:          removedSymlinks,
+		RemovedReleases:          removedReleases,
+		SkippedSymlinks:          plan.SkippedSymlinks,
+		SkippedReleases:          skippedReleases,
+		HookRemovedFiles:         hookRemovedFiles,
+		HookSkipped:              plan.HookSkipped,
+		LegacyHookWrapperRemoved: removedWrapper,
 	}, nil
 }
 
@@ -2987,6 +2943,13 @@ func Rollback(backupRoot, timestamp string, force, recoverMode bool) (*RollbackR
 	var symlinkActions []symAction
 	for _, sym := range normalizedSymlinks {
 		p := sym.Path
+		matchesTarget := linkMatchesAt
+		if targetHome != "" && samePath(p, filepath.Join(targetHome, ".agents", "engentic", "hooks")) {
+			// A pin and the old current-relative link can resolve to the
+			// same directory before a release switch. Restore the stored
+			// link itself so the rollback also restores its ownership.
+			matchesTarget = sameStoredLinkTarget
+		}
 		isSym := isSymlink(p)
 		absent := !isSym && !pathExistsFollow(p)
 		var curTarget string
@@ -3000,7 +2963,7 @@ func Rollback(backupRoot, timestamp string, force, recoverMode bool) (*RollbackR
 			if absent {
 				continue
 			}
-			if isSym && linkMatchesAt(p, curTarget, *sym.AfterTarget) {
+			if isSym && matchesTarget(p, curTarget, *sym.AfterTarget) {
 				symlinkActions = append(symlinkActions, symAction{rec: sym, action: "remove"})
 				continue
 			}
@@ -3014,7 +2977,7 @@ func Rollback(backupRoot, timestamp string, force, recoverMode bool) (*RollbackR
 			}
 			return nil, fmt.Errorf("Refusing rollback: %s was modified after %s (pass --force to overwrite)", p, opLabel)
 		case sym.BeforeTarget != nil && sym.AfterTarget == nil:
-			if isSym && linkMatchesAt(p, curTarget, *sym.BeforeTarget) {
+			if isSym && matchesTarget(p, curTarget, *sym.BeforeTarget) {
 				continue
 			}
 			if absent {
@@ -3031,10 +2994,10 @@ func Rollback(backupRoot, timestamp string, force, recoverMode bool) (*RollbackR
 			}
 			return nil, fmt.Errorf("Refusing rollback: %s was replaced after %s (pass --force to overwrite)", p, opLabel)
 		default:
-			if isSym && linkMatchesAt(p, curTarget, *sym.BeforeTarget) {
+			if isSym && matchesTarget(p, curTarget, *sym.BeforeTarget) {
 				continue
 			}
-			if isSym && linkMatchesAt(p, curTarget, *sym.AfterTarget) {
+			if isSym && matchesTarget(p, curTarget, *sym.AfterTarget) {
 				symlinkActions = append(symlinkActions, symAction{rec: sym, action: "restore"})
 				continue
 			}
