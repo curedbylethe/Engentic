@@ -39,16 +39,25 @@ type StatusTask struct {
 }
 
 type StatusReview struct {
-	Reports             int     `json:"reports"`
-	Latest              *string `json:"latest"`
-	Head                *string `json:"head"`
-	CommitsSince        *int    `json:"commits_since"`
-	RemediationRecorded *bool   `json:"remediation_recorded"`
+	Reports             int      `json:"reports"`
+	Latest              *string  `json:"latest"`
+	Head                *string  `json:"head"`
+	CommitsSince        *int     `json:"commits_since"`
+	RemediationRecorded *bool    `json:"remediation_recorded"`
+	Blocking            *int     `json:"blocking"`
+	CriteriaNotMet      *int     `json:"criteria_not_met"`
+	RecordedFixes       *int     `json:"recorded_fixes"`
+	RecordedNotFixed    *int     `json:"recorded_not_fixed"`
+	ChangedFiles        []string `json:"changed_files"`
 }
 
 var statusCommit = regexp.MustCompile(`^[0-9a-f]{40}([0-9a-f]{24})?$`)
 var statusPRPath = regexp.MustCompile(`/(pulls?|-/merge_requests)/[0-9]+/?$`)
 var reportSuffix = regexp.MustCompile(`^[0-9a-f]{4,64}\.md$`)
+var statusCountDigits = regexp.MustCompile(`^[0-9]+$`)
+var statusListMarker = regexp.MustCompile(`^(?:[-+*]|[0-9]+[.)])[ \t]+`)
+var statusFence = regexp.MustCompile("^(?:```+|~~~+)")
+var statusOutcomeLabel = regexp.MustCompile(`(?i)^(?:\*\*|__)?status(?:\*\*|__)?: *(?:\*\*|__)?`)
 
 // ValidateStatusSelector checks selector syntax before inspecting a worktree.
 func ValidateStatusSelector(issue, slug string) error {
@@ -298,6 +307,8 @@ func statusReview(repoRoot, head string, task *StatusTask, metadata map[string]s
 	}
 	review := &StatusReview{}
 	var latestDate time.Time
+	var latestFields map[string]string
+	var latestBody string
 	for _, entry := range entries {
 		suffix, found := strings.CutPrefix(entry.Name(), prefix)
 		if !found || !reportSuffix.MatchString(suffix) || entry.IsDir() {
@@ -344,15 +355,31 @@ func statusReview(repoRoot, head string, task *StatusTask, metadata map[string]s
 			continue
 		}
 		latestDate = date
-		addressed := false
-		for line := range strings.SplitSeq(body, "\n") {
-			if strings.TrimSpace(line) == "## Addressed" {
-				addressed = true
-				break
+		latestFields, latestBody = fields, body
+		name := entry.Name()
+		review.Latest, review.Head, review.CommitsSince = &name, &reviewed, &distance
+	}
+	if review.Latest == nil {
+		return review, nil
+	}
+	addressed, fixes, notFixed := statusReviewOutcomes(latestBody)
+	review.RemediationRecorded, review.RecordedFixes, review.RecordedNotFixed = &addressed, &fixes, &notFixed
+	review.Blocking = statusReviewCount(latestFields["blocking"])
+	review.CriteriaNotMet = statusReviewCount(latestFields["criteria_not_met"])
+	review.ChangedFiles = []string{}
+	if *review.CommitsSince != 0 {
+		paths, ok, err := gitIdentityCommand(repoRoot, nil, "diff-tree", "-r", "--name-only", "-z",
+			"--ignore-submodules=none", *review.Head, head, "--")
+		if err != nil || !ok {
+			review.ChangedFiles = nil
+			warn(fmt.Errorf("could not list changed files since review %s", *review.Latest))
+			return review, nil
+		}
+		for path := range strings.SplitSeq(paths, "\x00") {
+			if path != "" {
+				review.ChangedFiles = append(review.ChangedFiles, path)
 			}
 		}
-		name := entry.Name()
-		review.Latest, review.Head, review.CommitsSince, review.RemediationRecorded = &name, &reviewed, &distance, &addressed
 	}
 	return review, nil
 }
@@ -369,10 +396,62 @@ func statusReviewFields(data string) (map[string]string, string) {
 			return fields, data
 		}
 		if key, value, ok := strings.Cut(line, ":"); ok {
-			fields[key] = strings.Trim(strings.TrimSpace(value), "\"'")
+			value = strings.TrimSpace(value)
+			if key != "blocking" && key != "criteria_not_met" {
+				value = strings.Trim(value, "\"'")
+			}
+			fields[key] = value
 		}
 	}
 	return nil, ""
+}
+
+func statusReviewCount(value string) *int {
+	if !statusCountDigits.MatchString(value) {
+		return nil
+	}
+	count, err := strconv.Atoi(value)
+	if err != nil {
+		return nil
+	}
+	return &count
+}
+
+func statusReviewOutcomes(body string) (addressed bool, fixes, notFixed int) {
+	var fence string
+	for line := range strings.SplitSeq(body, "\n") {
+		line = strings.TrimSpace(line)
+		// Preserve the legacy heading check for remediation_recorded.
+		if line == "## Addressed" {
+			addressed = true
+		}
+		line = statusListMarker.ReplaceAllString(line, "")
+		if fence != "" {
+			if strings.HasPrefix(line, fence) && strings.TrimSpace(strings.TrimLeft(line, fence[:1])) == "" {
+				fence = ""
+			}
+			continue
+		}
+		if marker := statusFence.FindString(line); marker != "" &&
+			(marker[0] == '~' || !strings.ContainsRune(line[len(marker):], '`')) {
+			fence = marker
+			continue
+		}
+		label := statusOutcomeLabel.FindString(line)
+		if label == "" {
+			continue
+		}
+		value := strings.ToLower(strings.TrimSpace(line[len(label):]))
+		switch {
+		case strings.HasPrefix(value, "fixed"), strings.HasPrefix(value, "already fixed"),
+			strings.HasPrefix(value, "verified in working tree"):
+			fixes++
+		case strings.HasPrefix(value, "deferred"), strings.HasPrefix(value, "disagreed"),
+			strings.HasPrefix(value, "not reproducible"):
+			notFixed++
+		}
+	}
+	return addressed, fixes, notFixed
 }
 
 func statusNoteReviewMatches(fields, note map[string]string) bool {
