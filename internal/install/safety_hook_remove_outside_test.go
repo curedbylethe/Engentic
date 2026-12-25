@@ -14,7 +14,7 @@ func TestPlanSafetyHookRemovalNonexistentOutsideHomeSkipped(t *testing.T) {
 		outside := t.TempDir()
 		t.Setenv("XDG_CONFIG_HOME", outside)
 		writeRemovalFixture(t, home, ".claude/settings.json", removalClaudeFixture)
-		plan, err := planSafetyHookRemoval(home, []string{"claude-code", "opencode"}, nil)
+		plan, err := planSafetyHookRemoval(home, []string{"claude-code", "opencode"})
 		if err != nil {
 			t.Fatalf("nonexistent outside-home target must not refuse: %v", err)
 		}
@@ -25,7 +25,7 @@ func TestPlanSafetyHookRemovalNonexistentOutsideHomeSkipped(t *testing.T) {
 			t.Fatalf("nonexistent target must not be reported skipped: %+v", plan.Skipped)
 		}
 		// Uninstall mode: no false warning either.
-		plan2, err := planSafetyHookRemovalMode(home, []string{"claude-code", "opencode"}, nil, true)
+		plan2, err := planSafetyHookRemovalMode(home, []string{"claude-code", "opencode"}, true)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -43,7 +43,7 @@ func TestPlanSafetyHookRemovalNonexistentOutsideHomeSkipped(t *testing.T) {
 		if _, err := os.Stat(filepath.Join(outside, "settings.json")); !os.IsNotExist(err) {
 			t.Fatalf("fixture premise broken: %v", err)
 		}
-		plan, err := planSafetyHookRemoval(home, []string{"claude-code", "codex"}, nil)
+		plan, err := planSafetyHookRemoval(home, []string{"claude-code", "codex"})
 		if err != nil {
 			t.Fatalf("nonexistent outside-home claude target must not refuse: %v", err)
 		}
@@ -57,7 +57,7 @@ func TestPlanSafetyHookRemovalNonexistentOutsideHomeSkipped(t *testing.T) {
 		outside := t.TempDir()
 		t.Setenv("CLAUDE_CONFIG_DIR", outside)
 		writeRemovalFixture(t, outside, "settings.json", removalClaudeFixture)
-		if _, err := planSafetyHookRemoval(home, []string{"claude-code"}, nil); err == nil {
+		if _, err := planSafetyHookRemoval(home, []string{"claude-code"}); err == nil {
 			t.Fatal("existing outside-home file must still refuse")
 		}
 	})

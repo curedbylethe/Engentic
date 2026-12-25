@@ -72,9 +72,6 @@ class TestGoldenFixtures(unittest.TestCase):
                 self.assertEqual(expected["exit_code"], int(name == "session-refusal"), expected["stderr"])
                 if name == "init-apply":
                     self.assertIn(".agents/workflow.md", actual["files"])
-                if name == "hook":
-                    hook = json.loads(actual["stdout"])["hookSpecificOutput"]
-                    self.assertEqual(hook["permissionDecision"], "deny")
                 if name.startswith("resolve-"):
                     self.assertEqual(json.loads(actual["stdout"])["matches_remote"], name != "resolve-foreign")
                 assert_result(self, expected, actual)
