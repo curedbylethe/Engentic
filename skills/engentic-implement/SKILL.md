@@ -85,6 +85,8 @@ When `engentic-engineer` orchestrates planned work and fresh-context subagent is
 
 ### Step 8 — Open the pull request
 
+For consequential choices in the PR description, follow the **Summarize** rule under "Decision log" in `WORKFLOW.md`.
+
 Push the branch to origin and open the PR against the default branch with title `<prefix>: <issue title>` (or overlay style). Include `## Goal`, `## What changed`, `## Challenges`, `## Plan deviations`, `## Follow-ups`, `## Acceptance criteria`, and `Closes #N` for a forge issue of this repository only (never a Linear key/URL). When linked research explains the direction, state its consequence in one sentence. Omit report names, slugs, and paths. Lint the body with `engentic validate lint-upstream` before posting. Record `PR: #N` in `README.md`. Apply in-review status/label as applicable. File follow-up issues via `engentic-issue` on the forge.
 
 ## Outputs
