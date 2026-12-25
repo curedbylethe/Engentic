@@ -4,7 +4,7 @@ import "embed"
 
 // Assets contains the version and runtime files from the same checkout.
 //
-//go:embed VERSION skills contracts rules schemas hooks adapters
+//go:embed VERSION skills contracts rules schemas adapters
 var Assets embed.FS
 
 // Version is the verbatim contents of VERSION.

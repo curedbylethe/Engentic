@@ -14,7 +14,7 @@ import (
 
 func TestEmbeddedAssetsMatchCheckout(t *testing.T) {
 	tracked, err := exec.Command("git", "ls-files", "-z", "--",
-		"VERSION", "skills", "contracts", "rules", "schemas", "hooks", "adapters").Output()
+		"VERSION", "skills", "contracts", "rules", "schemas", "adapters").Output()
 	if err != nil {
 		t.Fatal(err)
 	}

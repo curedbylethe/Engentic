@@ -106,7 +106,7 @@ bytes against the compiled Go binary.
 
 ## Security-Sensitive Changes
 
-Changes touching `internal/install/`, `internal/fsx/`, `internal/repomap/`, `internal/session/`, `internal/guard/`, `internal/projectinit/`, or `hooks/` must include regression tests covering:
+Changes touching `internal/install/`, `internal/fsx/`, `internal/repomap/`, `internal/session/`, or `internal/projectinit/` must include regression tests covering:
 - Restrictive file/directory permissions (`0600` / `0700`) under a permissive `umask`.
 - Symlink refusal and atomic temp-file cleanup on failure.
 - Preservation of unrelated user-owned files and exact permission restoration on rollback.

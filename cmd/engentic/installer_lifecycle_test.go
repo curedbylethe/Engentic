@@ -90,9 +90,11 @@ func TestInstallerLifecycle(t *testing.T) {
 	if first["applied_files"] != 5.0 || first["created_symlinks"].(float64) <= 0 {
 		t.Fatalf("install: %+v", first)
 	}
-	for _, rel := range []string{contracts + "/WORKFLOW.md", "/.agents/engentic/hooks/one-way-door-guard.sh", "/.agents/engentic/current/RELEASE.json"} {
+	for _, rel := range []string{contracts + "/WORKFLOW.md", "/.agents/engentic/current/RELEASE.json"} {
 		lifecycleFile(t, home+rel)
 	}
+	migrationAbsent(t, home+"/.agents/engentic/hooks")
+	migrationAbsent(t, home+"/.agents/engentic/current/hooks")
 	expected := migrationRead(t, "../../skills/engentic-engineer/SKILL.md")
 	roots := []string{"/.claude/skills", "/.agents/skills", "/.config/opencode/skills", "/.gemini/config/skills", "/.copilot/skills", "/.cursor/skills"}
 	for _, root := range roots {

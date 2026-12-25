@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
-	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -13,16 +12,13 @@ import (
 
 func makeBundle(version, ruleCore string, skills map[string]string) AssetBundle {
 	mfs := fstest.MapFS{
-		"VERSION":                                        &fstest.MapFile{Data: []byte(version + "\n")},
-		"rules/core.md":                                  &fstest.MapFile{Data: []byte(ruleCore)},
-		"rules/style.md":                                 &fstest.MapFile{Data: []byte("# Style\n")},
-		"rules/tools.md":                                 &fstest.MapFile{Data: []byte("# Tools\n")},
-		"contracts/WORKFLOW.md":                          &fstest.MapFile{Data: []byte("# Workflow " + version + "\n")},
-		"contracts/PLAN-FORMAT.md":                       &fstest.MapFile{Data: []byte("# Plan Format " + version + "\n")},
-		"schemas/handoff.schema.json":                    &fstest.MapFile{Data: []byte("{}\n")},
-		"hooks/one-way-door-guard.sh":                    &fstest.MapFile{Data: []byte("#!/usr/bin/env bash\nexit 0\n")},
-		"adapters/claude-code/hook-snippet.json":         &fstest.MapFile{Data: []byte(`{"hooks":{}}`)},
-		"adapters/claude-code/hook-snippet.windows.json": &fstest.MapFile{Data: []byte(`{"hooks":{}}`)},
+		"VERSION":                     &fstest.MapFile{Data: []byte(version + "\n")},
+		"rules/core.md":               &fstest.MapFile{Data: []byte(ruleCore)},
+		"rules/style.md":              &fstest.MapFile{Data: []byte("# Style\n")},
+		"rules/tools.md":              &fstest.MapFile{Data: []byte("# Tools\n")},
+		"contracts/WORKFLOW.md":       &fstest.MapFile{Data: []byte("# Workflow " + version + "\n")},
+		"contracts/PLAN-FORMAT.md":    &fstest.MapFile{Data: []byte("# Plan Format " + version + "\n")},
+		"schemas/handoff.schema.json": &fstest.MapFile{Data: []byte("{}\n")},
 	}
 	for name, body := range skills {
 		mfs["skills/"+name+"/SKILL.md"] = &fstest.MapFile{Data: []byte(body)}
@@ -57,10 +53,6 @@ func TestMaterializeReleaseNoReplacePermissionsAndDigestMismatchRefusal(t *testi
 	// Verify explicit permissions under umask 000.
 	if info, err := os.Lstat(relDir); err != nil || !modeMatches(info.Mode(), 0o755) {
 		t.Fatalf("release dir mode = %o (err=%v), want 0755", info.Mode().Perm(), err)
-	}
-	hookPath := filepath.Join(relDir, "hooks", "one-way-door-guard.sh")
-	if info, err := os.Lstat(hookPath); err != nil || !modeMatches(info.Mode(), 0o755) {
-		t.Fatalf("hook mode = %o (err=%v), want 0755", info.Mode().Perm(), err)
 	}
 	wfPath := filepath.Join(relDir, "contracts", "WORKFLOW.md")
 	if info, err := os.Lstat(wfPath); err != nil || !modeMatches(info.Mode(), 0o644) {
@@ -129,17 +121,16 @@ func TestInstallAndUpgradeSwapsOnlyCurrentAndNeverStoresExecutablePath(t *testin
 	})
 
 	// Dry-run must not materialize any directory.
-	dry, err := PlanInstall(PlanOptions{Home: home, Assets: &v1, Only: []string{"claude-code", "codex"}, WithHooks: true})
+	dry, err := PlanInstall(PlanOptions{Home: home, Assets: &v1, Only: []string{"claude-code", "codex"}})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if pathExistsNoFollow(filepath.Join(home, ".agents")) {
 		t.Fatal("dry-run must not create .agents or materialize release")
 	}
-	snippet, _ := HookSnippetRelpath("claude-code", runtime.GOOS)
-	wantSnippet := filepath.Join(home, ".agents", "engentic", "current", filepath.FromSlash(snippet))
-	if len(dry.OptInHooks) != 1 || dry.OptInHooks[0].SnippetPath != wantSnippet {
-		t.Fatalf("expected --with-hooks snippet %s, got %+v", wantSnippet, dry.OptInHooks)
+
+	if dry.OptInHooks == nil || len(dry.OptInHooks) != 0 {
+		t.Fatalf("expected empty legacy hooks field, got %+v", dry.OptInHooks)
 	}
 
 	res1, err := ApplyInstall(ApplyOptions{
@@ -805,26 +796,6 @@ func TestUninstallSkipsReleaseBehindSymlinkedReleasesDir(t *testing.T) {
 	}
 }
 
-func TestHookSnippetRelpathSelectsWindowsClaudeSnippet(t *testing.T) {
-	cases := []struct {
-		harness, goos, want string
-		ok                  bool
-	}{
-		{"claude-code", "windows", "adapters/claude-code/hook-snippet.windows.json", true},
-		{"claude-code", "darwin", "adapters/claude-code/hook-snippet.json", true},
-		{"claude-code", "linux", "adapters/claude-code/hook-snippet.json", true},
-		{"codex", "windows", "adapters/codex/hook-snippet.json", true},
-		{"opencode", "windows", "adapters/opencode/one-way-door-guard.ts", true},
-		{"unknown", "windows", "", false},
-	}
-	for _, tc := range cases {
-		got, ok := HookSnippetRelpath(tc.harness, tc.goos)
-		if got != tc.want || ok != tc.ok {
-			t.Errorf("HookSnippetRelpath(%q, %q) = %q, %v; want %q, %v", tc.harness, tc.goos, got, ok, tc.want, tc.ok)
-		}
-	}
-}
-
 func TestNormalizeHarnessesAliasesAndError(t *testing.T) {
 	cases := []struct {
 		only []string
@@ -888,7 +859,7 @@ func TestCoreOnlyHarnessDryRunTargets(t *testing.T) {
 	for _, tc := range coreOnlyHarnesses {
 		t.Run(tc.name, func(t *testing.T) {
 			home := t.TempDir()
-			plan, err := PlanInstall(PlanOptions{Home: home, Assets: &bundle, Only: []string{tc.name}, InstallSafetyHooks: true})
+			plan, err := PlanInstall(PlanOptions{Home: home, Assets: &bundle, Only: []string{tc.name}})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -931,15 +902,7 @@ func TestCoreOnlyHarnessDryRunTargets(t *testing.T) {
 					t.Fatalf("skill link %s not under %s", link, skillRoot)
 				}
 			}
-			foundNoHook := false
-			for _, h := range plan.OptInHooks {
-				if h.Harness == tc.name && strings.Contains(h.Note, "No safety hook available") {
-					foundNoHook = true
-				}
-			}
-			if !foundNoHook {
-				t.Fatalf("InstallSafetyHooks on core-only %s must report no hook, got %+v", tc.name, plan.OptInHooks)
-			}
+
 		})
 	}
 }
@@ -1064,48 +1027,6 @@ func TestPiCodexSharedSkillRootDedupeAndSelectiveUninstall(t *testing.T) {
 	}
 	t.Run("codex then pi", func(t *testing.T) { run(t, "codex", "pi") })
 	t.Run("pi then codex", func(t *testing.T) { run(t, "pi", "codex") })
-}
-
-func TestWithHooksReportsNoHookForCoreOnly(t *testing.T) {
-	bundle := makeBundle("0.4.0", "# Core\n", map[string]string{
-		"quick-task": "---\nname: quick-task\ndescription: Quick.\n---\n",
-	})
-	countNotes := func(hooks []OptInHook, h string) int {
-		n := 0
-		for _, o := range hooks {
-			if o.Harness == h && o.Note == "No safety hook available for this harness (core-only support); no hook is installed." {
-				n++
-			}
-		}
-		return n
-	}
-	for _, tc := range []struct {
-		name string
-		opts PlanOptions
-	}{
-		{"with-hooks pi", PlanOptions{Only: []string{"pi"}, WithHooks: true}},
-		{"with-hooks mixed", PlanOptions{Only: []string{"claude-code", "copilot"}, WithHooks: true}},
-		{"both flags pi deduped", PlanOptions{Only: []string{"pi"}, WithHooks: true, InstallSafetyHooks: true}},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			home := t.TempDir()
-			tc.opts.Home = home
-			tc.opts.Assets = &bundle
-			plan, err := PlanInstall(tc.opts)
-			if err != nil {
-				t.Fatal(err)
-			}
-			for _, h := range tc.opts.Only {
-				want := 1
-				if h == "claude-code" {
-					want = 0
-				}
-				if got := countNotes(plan.OptInHooks, h); got != want {
-					t.Fatalf("%s: OptInHooks for %s = %d notes, want %d (%+v)", tc.name, h, got, want, plan.OptInHooks)
-				}
-			}
-		})
-	}
 }
 
 func TestSkillRenameUpgradeAndCrossHarnessParity(t *testing.T) {

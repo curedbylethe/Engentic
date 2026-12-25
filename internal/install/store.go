@@ -32,10 +32,10 @@ type ReleaseMeta struct {
 }
 
 // MaterializedAssetRoots lists the embedded directory trees written into each release directory.
-var MaterializedAssetRoots = []string{"skills", "contracts", "rules", "schemas", "hooks", "adapters"}
+var MaterializedAssetRoots = []string{"skills", "contracts", "rules", "schemas", "adapters"}
 
 // SharedStoreAssets lists the stable asset symlinks maintained under $HOME/.agents/engentic/.
-var SharedStoreAssets = []string{"contracts", "rules", "schemas", "hooks"}
+var SharedStoreAssets = []string{"contracts", "rules", "schemas"}
 
 // DefaultAssetBundle returns the embedded assets and VERSION compiled into the binary.
 func DefaultAssetBundle() AssetBundle {
@@ -191,13 +191,6 @@ func DiscoverSkillsFromFS(assets fs.FS) []string {
 	}
 	slices.Sort(names)
 	return names
-}
-
-func materializedFileMode(relSlash string) fs.FileMode {
-	if strings.HasPrefix(relSlash, "hooks/") && strings.HasSuffix(relSlash, ".sh") {
-		return 0o755
-	}
-	return 0o644
 }
 
 func VerifyReleaseDir(releaseDir, expectedVersion, expectedDigest string) (*ReleaseMeta, error) {
@@ -370,7 +363,7 @@ func MaterializeRelease(home string, bundle AssetBundle) (releaseDir, releaseID,
 			if err != nil {
 				return err
 			}
-			return writeNewFileExactMode(dst, data, materializedFileMode(p))
+			return writeNewFileExactMode(dst, data, 0o644)
 		})
 		if err != nil {
 			return "", "", "", false, err
