@@ -1,0 +1,146 @@
+package workflow
+
+import (
+	"fmt"
+	"html"
+	"math"
+	"regexp"
+	"slices"
+	"strconv"
+	"strings"
+	"testing"
+
+	"github.com/curedbylethe/Engentic/internal/repomap"
+)
+
+func TestRecordFinalCheckDecodesFinishedHTML(t *testing.T) {
+	key := "AI" + "za" + strings.Repeat("Z", 35)
+	for _, test := range []struct{ name, page, category string }{
+		{"title", "<title>&lt;" + key + "&gt;</title>", "google-key"},
+		{"summary", "<p>contact person&#64;example.test</p>", "email"},
+		{"attribute", `<a href="https://example.test/%2Fhome%2Fuser%2Fdemo">Link</a>`, "home-path"},
+		{"inline split", "<p>" + key[:16] + "<strong>" + key[16:] + "</strong></p>", "google-key"},
+		{"nested encoding", "<p>person&amp;#64;example.test</p>", "email"},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			p := recordPrivacy{findings: map[string]recordFinding{}}
+			if p.finalCheck(test.page) || len(p.order) != 1 || p.findings[p.order[0]].match.kind != test.category {
+				t.Fatalf("want one %s finding, got %v", test.category, p.order)
+			}
+		})
+	}
+}
+
+func TestRecordPrivacyKindsAndEncodedRedaction(t *testing.T) {
+	github := "gh" + "p_" + strings.Repeat("m", 36)
+	aws := "AK" + "IA" + strings.Repeat("M", 16)
+	api := "sk" + "-proj-" + strings.Repeat("K", 24)
+	jwt := "ey" + "J" + strings.Repeat("j", 12) + "." + strings.Repeat("a", 12) + "." + strings.Repeat("z", 12)
+	encodedNPM := "np%6D_" + strings.Repeat("q", 36)
+	separator := strings.Repeat("-", 5)
+	pem := separator + "BEGIN RSA PRIVATE KEY" + separator + "\nsynthetic\n" + separator + "END RSA PRIVATE KEY" + separator
+	origin, err := parseForgeRemote("git@github.com:sample/project.git")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, test := range []struct {
+		text, category string
+		always         bool
+	}{
+		{github, "gh-token", true},
+		{aws, "aws-key", true},
+		{api, "api-key", true},
+		{jwt, "jwt", true},
+		{pem, "pem-key", true},
+		{"Bearer " + strings.Repeat("E", 24), "auth-header", true},
+		{encodedNPM, "npm-token", true},
+		{"owner&#64;example.test", "email", false},
+		{"192.0.2.1", "ip-address", false},
+		{"2001:db8::1", "ip-address", false},
+		{"/Users/sample/private", "home-path", true},
+		{"/home/sample/private", "home-path", true},
+		{`D:\Users\sample\private`, "local-path", true},
+		{"/tmp/synthetic", "local-path", true},
+		{"~/checkouts/demo", "local-path-review", false},
+		{"PASSWD=synthetic", "assignment", false},
+		{"G-19", "internal-identifier", false},
+		{"https://gitlab.com/example/team/project/-/issues/1", "other-repository", false},
+	} {
+		p := recordPrivacy{origin: origin, findings: map[string]recordFinding{}}
+		cleaned := p.clean("fixture.md", "\n"+test.text)
+		if len(p.order) != 1 || !strings.Contains(cleaned, "[redacted]") || strings.Contains(cleaned, test.text) {
+			t.Fatalf("expected one replacement for %s, got %v", test.category, p.order)
+		}
+		finding := p.findings[p.order[0]]
+		if finding.line != 2 || finding.file != "fixture.md" || finding.match.always != test.always || finding.match.kind != test.category {
+			t.Fatalf("unexpected %s finding: %+v", test.category, finding)
+		}
+		if !p.finalCheck("<p>" + html.EscapeString(cleaned) + "</p>") {
+			t.Fatalf("redaction left a finding in category %s", test.category)
+		}
+	}
+	p := recordPrivacy{origin: origin, findings: map[string]recordFinding{}, explained: map[string]bool{"Q-12": true, "STAGE-02": true}}
+	keep := "```\ncode\n``` https://github.com/sample/project/issues/1 git@github.com Q-12 STAGE-02 SHA-256"
+	if got := p.clean("fixture.md", keep); got != keep || len(p.order) != 0 {
+		t.Fatalf("ordinary code, own repository, or known identifiers changed: %q, %v", got, p.order)
+	}
+}
+
+func TestRecordReportsKeyInsideAReplacedPath(t *testing.T) {
+	key := "gh" + "p_" + strings.Repeat("x", 36)
+	p := recordPrivacy{findings: map[string]recordFinding{}}
+	cleaned := p.clean("fixture.md", "/home/user/"+key)
+	if cleaned != "[redacted]" || len(p.order) != 2 ||
+		!slices.ContainsFunc(p.order, func(id string) bool { return p.findings[id].match.key }) {
+		t.Fatalf("want one replacement and a credential finding, got %q and %v", cleaned, p.order)
+	}
+}
+
+func TestRecordPaletteContrast(t *testing.T) {
+	value := regexp.MustCompile(`--(bg|surface|fg|accent):#([0-9a-fA-F]{6})`)
+	contrast := func(a, b float64) float64 {
+		return (max(a, b) + 0.05) / (min(a, b) + 0.05)
+	}
+	for _, theme := range []string{"neutral", "aporia"} {
+		light, _, err := repomap.Theme("", theme)
+		if err != nil {
+			t.Fatal(err)
+		}
+		prefix := fmt.Sprintf(":root[data-theme=%s]{", theme)
+		_, dark, ok := strings.Cut(recordCSS, prefix)
+		if !ok {
+			t.Fatal("missing dark palette")
+		}
+		dark, _, _ = strings.Cut(dark, "}")
+		for _, css := range []string{light, dark} {
+			palette := map[string]float64{}
+			for _, pair := range value.FindAllStringSubmatch(css, -1) {
+				luminance := 0.0
+				for i, weight := range []float64{0.2126, 0.7152, 0.0722} {
+					channel, err := strconv.ParseUint(pair[2][2*i:2*i+2], 16, 8)
+					if err != nil {
+						t.Fatal(err)
+					}
+					c := float64(channel) / 255
+					if c <= 0.04045 {
+						c /= 12.92
+					} else {
+						c = math.Pow((c+0.055)/1.055, 2.4)
+					}
+					luminance += weight * c
+				}
+				palette[pair[1]] = luminance
+			}
+			if len(palette) != 4 {
+				t.Fatalf("missing palette roles in %s", css)
+			}
+			for _, ink := range []string{"fg", "accent"} {
+				for _, bg := range []string{"bg", "surface"} {
+					if ratio := contrast(palette[ink], palette[bg]); ratio < 4.5 {
+						t.Errorf("%s %s on %s has contrast %.2f", theme, ink, bg, ratio)
+					}
+				}
+			}
+		}
+	}
+}

@@ -128,6 +128,12 @@ func CurrentDecisions(entries []Decision) []Decision {
 	return current
 }
 
+// DecisionMatchesTask accepts both the normalized reference and a literal
+// selector because numeric selectors can also be saved task slugs.
+func DecisionMatchesTask(entry Decision, normalized, literal string) bool {
+	return slices.Contains(entry.Tasks, normalized) || slices.Contains(entry.Tasks, literal)
+}
+
 // NewDecision is the content of an entry to append.
 type NewDecision struct {
 	Date, Title, Decision, Rejected, Evidence string

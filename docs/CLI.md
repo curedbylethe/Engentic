@@ -127,6 +127,7 @@ prints that version string unchanged.
 | `engentic repo-map [REPO] [-o PATH] [--theme auto\|aporia\|neutral] [--force]` | Exports a self-contained HTML repository map from `.codegraph/codegraph.db` |
 | `engentic validate <sub> [...]` | Runs `lint-upstream`, `check-plan`, `check-skills`, `validate-artifact`, `resolve-plan`, `migrate-plans`, or `verify-citations` |
 | `engentic status [...]` | Reports the checkout, its recorded task, and the latest applicable review |
+| `engentic record <task> [--summary FILE] [--check\|--share]` | Generates a local HTML engineering record or checks it for private data |
 | `engentic decide <add\|list\|check> [...]` | Appends to, prints the current entries of, or checks the repository's append-only decision log |
 | `engentic init [--root PATH] [--apply FILE \| --prepare FILE --overlay-file FILE] [--verbose]` | Read-only project discovery, proposal preparation, and atomic `.agents/workflow.md` apply |
 | `engentic session <extract\|approve\|check-approval\|revoke> [...]` | Offline session sanitizer and SHA-256-bound approval manifests |
@@ -405,6 +406,20 @@ finds a task, status treats the lookup as an inspection error. A directory
 path that points to a file or a missing link target counts as a failed scan. Ambiguous
 branch lookups include the paths in
 JSON mode. It exits 2 for invalid command usage. Diagnostics go to stderr.
+
+## Engineering record
+
+Run `engentic record <task>` from the task repository. Use an issue reference, task slug, or recorded branch. The command writes `<task>.eng.html` beside the plan or fast-lane scope note, outside Git. Change the source files and rerun the command to update the record.
+
+The record includes the plan or scope note, applicable reviews, current decisions linked to the task, and any research reports you select. Pass `--research <slug>` once per report. The task must name each report on a `Research:` line. The default opening summary uses the task title and first paragraph. Pass `--summary FILE` for an author summary of up to 200 words.
+
+- The default creates a private, unchecked preview and prints its file selection and redaction report.
+- `--check` checks the same content as `--share`, lists masked findings, and writes no HTML. It exits nonzero while any finding remains unresolved.
+- `--keep ID[,ID...]` or `--replace ID[,ID...]` with `--reason "…"` records decisions for current review findings. Use the same summary and research options you checked. Automatic replacements cannot be kept.
+- `--omit FILE --reason "…"` leaves a selected file out. Use the file name printed in the preview, such as `RESEARCH/report.md`.
+- `--share` regenerates the record and checks the rendered file. It marks the file checked only on success. Once the task resolves, a failed rerun invalidates a previous checked copy at that path.
+
+Read the full result in a browser before sharing. The command runs offline. It leaves publication to the author. See the [record privacy boundary](SECURITY-MODEL.md#engineering-record-privacy).
 
 ## Optional toolchain
 

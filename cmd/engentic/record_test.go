@@ -1,0 +1,258 @@
+package main
+
+import (
+	"bytes"
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"regexp"
+	"runtime"
+	"strings"
+	"testing"
+)
+
+func recordCLI(t *testing.T, want int, args ...string) string {
+	t.Helper()
+	var out, diagnostics bytes.Buffer
+	got := run(append([]string{"record"}, args...), &out, &diagnostics)
+	if got != want {
+		t.Fatalf("record %v exited %d, want %d\n%s\n%s", args, got, want, out.String(), diagnostics.String())
+	}
+	return out.String() + diagnostics.String()
+}
+
+func recordText(t *testing.T, path string) string {
+	t.Helper()
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(data)
+}
+
+func recordContains(t *testing.T, text string, want ...string) {
+	t.Helper()
+	for _, word := range want {
+		if !strings.Contains(text, word) {
+			t.Errorf("missing %q in:\n%s", word, text)
+		}
+	}
+}
+
+func recordExcludes(t *testing.T, text string, unwanted ...string) {
+	t.Helper()
+	for _, word := range unwanted {
+		if strings.Contains(text, word) {
+			t.Errorf("found %q in:\n%s", word, text)
+		}
+	}
+}
+
+func TestRecordPlanRendering(t *testing.T) {
+	repo, older, root, plans := statusTestRepo(t)
+	t.Chdir(repo)
+	dir := statusPlan(t, plans, root, "issue-1", "main", "example/repo#1")
+	index := filepath.Join(dir, "README.md")
+	content := "Research: chosen\nResearch: skipped-report\nStage status: tracked\n\n" +
+		"# Synthetic project\n\nThe first paragraph explains the result.\n\n" +
+		"| Stage | Status |\n| --- | --- |\n| [STAGE-01](STAGE-01-inspect.md) | complete |\n" +
+		"| [STAGE-02](STAGE-02-next.md) | mystery |\n\n" +
+		"[separate working file](event-log.jsonl) [safe reference](https://github.com/example/repo)\n\n" +
+		"<placeholders> and <script>sentinel()</script> </details>\n" +
+		"<img src=x onerror=alert(1)> [dangerous](javascript:alert)\n" +
+		"| Header | Content |\n| --- | --- |\n| Row | `left|right` |\n" +
+		"- parent word\n  - nested phrase\n\n" +
+		"::: unknown marker\n\n" +
+		"```sh\nprintf 'code example'\n```\n"
+	workflowFile(t, index, "Repo-ID: "+root+"\nRepo: "+statusOrigin+"\nIssue: example/repo#1\nPR: #42\n"+content)
+	workflowFile(t, filepath.Join(dir, "STAGE-02-next.md"), "# Stage 02\n\nSecondary body.\n")
+	workflowFile(t, filepath.Join(dir, "event-log.jsonl"), "EVENT DATA")
+	ns := filepath.Dir(dir)
+	research := filepath.Join(ns, "RESEARCH")
+	workflowFile(t, filepath.Join(research, "chosen.md"), "Question: What works?\nStatus: current; revised by a later report\n\n# Decision\n\nUse the selected method.\n\nOpen detail.\n")
+	workflowFile(t, filepath.Join(research, "skipped-report.md"), "# SKIPPED CONTENT")
+	workflowFile(t, filepath.Join(research, "unrelated-report.md"), "# UNRELATED CONTENT")
+	workflowFile(t, filepath.Join(ns, "DECISIONS.md"), "# Decisions\n\n"+
+		"## D-1 (2026-01-01): Previous choice\nTask: example/repo#1\nDecision: Previous value.\n"+
+		"## D-2 (2026-01-02): Current task choice\nSupersedes: D-1\nTask: example/repo#1\nDecision: Chosen value.\nRejected: Rejected option.\n"+
+		"## D-3 (2026-01-03): Unrelated decision\nTask: example/repo#2\nDecision: Unrelated value.\n")
+	reviewTestGit(t, repo, "commit", "--allow-empty", "-qm", "Second revision")
+	latest := reviewTestGit(t, repo, "rev-parse", "HEAD")
+	workflowFile(t, filepath.Join(repo, "new.txt"), "A change after review.")
+	reviewTestGit(t, repo, "add", "new.txt")
+	reviewTestGit(t, repo, "commit", "-qm", "Third revision")
+	for _, report := range []struct{ head, text string }{
+		{older, "Earlier review only"},
+		{latest, "Applicable latest review\n\n## Addressed\n- Status: fixed"},
+	} {
+		workflowFile(t, filepath.Join(dir, "REVIEW-"+report.head[:7]+".md"), fmt.Sprintf("---\nhead: %s\nblocking: 2\ncriteria_not_met: 1\n---\n\n%s\n", report.head, report.text))
+	}
+	output := filepath.Join(dir, "issue-1.eng.html")
+	local := recordCLI(t, 0, "#1", "--research", "chosen")
+	recordContains(t, local, "Included", "event-log.jsonl", "outside the task file allowlist", "skipped-report")
+	recordExcludes(t, local, "unrelated-report")
+	page := recordText(t, output)
+	recordContains(t, page,
+		"<title>Synthetic project</title>", "The first paragraph explains the result.", "Pull request #42", latest,
+		"Written by the author", "From recorded files", "Blocking findings at the reviewed commit: 2",
+		"Unmet criteria at the reviewed commit: 1", "Recorded fixes: 1", "Confirmation of recorded fixes",
+		"Changed after review: new.txt", "outdated (recorded complete)", "STAGE-02-next.md: unknown",
+		"Current decisions", "Rejected option.", "Question: What works?", "revised by a later report",
+		"Use the selected method.", "Open detail.", "Private local record. Not checked for sharing.",
+		"A record does not prove that the work is correct.", "<details id=", "<a href=\"#document-",
+		"&lt;placeholders&gt;", "&lt;script&gt;sentinel()", "&lt;/details&gt;", "&lt;img",
+		"<code>left|right</code>", "nested phrase", "::: unknown marker", "printf &#39;code example&#39;",
+		"default-src 'none'", "@media print", "::details-content", ":focus-visible", "overflow-wrap:anywhere",
+		"data-theme=\"neutral\"", "prefers-color-scheme:dark", "https://github.com/example/repo")
+	recordExcludes(t, page,
+		"EVENT DATA", "SKIPPED CONTENT", "UNRELATED CONTENT", "Previous choice", "Unrelated decision",
+		"<script", "<img", "href=\"javascript:", "href=\"event-log", "<details open", "<link", "@font-face")
+	if strings.Index(page, "Applicable latest review") >= strings.Index(page, "Earlier review only") {
+		t.Error("reviews are not in status order")
+	}
+	if info, err := os.Stat(output); err != nil || runtime.GOOS != "windows" && info.Mode().Perm() != 0600 {
+		t.Fatalf("record file mode: %v, %v", info, err)
+	}
+	recordCLI(t, 0, "main", "--research", "chosen")
+	if got := recordText(t, output); got != page {
+		t.Fatal("regeneration changed stable bytes")
+	}
+
+	workflowFile(t, filepath.Join(repo, ".agents", "workflow.md"), "## Design\n\nDesign: Aporia\n")
+	recordCLI(t, 0, "#1", "--research", "chosen")
+	recordContains(t, recordText(t, output), "data-theme=\"aporia\"", "--bg:#EDE4D3")
+	workflowFile(t, index, strings.Replace(recordText(t, index), "Stage status: tracked\n", "", 1))
+	recordCLI(t, 0, "#1")
+	recordContains(t, recordText(t, output), "STAGE-01-inspect.md: untracked")
+}
+
+func TestRecordCheckAndDecisions(t *testing.T) {
+	repo, _, root, plans := statusTestRepo(t)
+	t.Chdir(repo)
+	dir := statusPlan(t, plans, root, "issue-9", "main", "example/repo#9")
+	secret := "gh" + "p_" + strings.Repeat("x", 36)
+	stripe := "rk" + "_" + "live_" + strings.Repeat("z", 24)
+	const email = "author@example.test"
+	const ip = "192.0.2.7"
+	const privateResearchTitle = "Confidential research heading"
+	const otherRepo = "https://github.com/sample/secondary"
+	index := filepath.Join(dir, "README.md")
+	original := recordText(t, index) + "Research: example-note\n\n# Test\n\n" +
+		"[Confidential research heading](../RESEARCH/example-note.md)\n" +
+		"Keep review contact " + email + " and author IP " + ip + ".\n" +
+		"See " + otherRepo + "/issues/2 and " + otherRepo + "/pull/3.\n" +
+		"A table | **" + secret + "** | home /Users/demo/checkout | Linux /home/demo/code |\n" +
+		"Windows C:\\Users\\demo\\checkout and /private/tmp/secret-tmp.\n" +
+		"```text\n" + stripe + "\nTOKEN=sampleAssignment\n```\n" +
+		"Use `git@github.com` and [project](https://github.com/example/repo).\n"
+	workflowFile(t, index, original)
+	research := filepath.Join(filepath.Dir(dir), "RESEARCH", "example-note.md")
+	workflowFile(t, research, "Question: Test question\n\n# "+privateResearchTitle+"\n\nA linked report with /home/demo/private-research.\n")
+	workflowFile(t, filepath.Join(dir, "event-log.jsonl"), "Unlisted event")
+	output := filepath.Join(dir, "issue-9.eng.html")
+	check := recordCLI(t, 1, "#9", "--check", "--research", "example-note")
+	recordContains(t, check, "README.md", "RESEARCH/example-note.md", "needs review", "rotate or revoke", "home-path", "local-path", "assignment", "other-repository")
+	recordExcludes(t, check, secret, stripe, email, ip, "sampleAssignment", otherRepo, "private-research")
+	if _, err := os.Stat(output); !os.IsNotExist(err) {
+		t.Fatalf("--check wrote HTML: %v", err)
+	}
+
+	idsFor := func(kind string) []string {
+		return regexp.MustCompile(kind+`:[a-f0-9]{64}`).FindAllString(check, -1)
+	}
+	emailID := idsFor("email")
+	repositoryID := idsFor("other-repository")
+	if len(emailID) != 1 || len(repositoryID) != 1 {
+		t.Fatalf("want one finding per value and repository: %s", check)
+	}
+	ids := append(idsFor("ip-address"), idsFor("assignment")...)
+	ids = append(ids, repositoryID...)
+	recordCLI(t, 1, "#9", "--keep", strings.Join(idsFor("gh-token"), ","), "--reason", "Known credential.")
+	recordCLI(t, 0, "#9", "--keep", emailID[0], "--reason", "Public contact.")
+	recordCLI(t, 0, "#9", "--replace", strings.Join(ids, ","), "--reason", "Private values.")
+	recordCLI(t, 0, "#9", "--omit", "RESEARCH/example-note.md", "--reason", "Private evidence.", "--research", "example-note")
+	sidecar := filepath.Join(dir, "issue-9.record-decisions.json")
+	data := recordText(t, sidecar)
+	recordContains(t, data, emailID[0], "Public contact.", "Private evidence.")
+	recordExcludes(t, data, email, ip, "sampleAssignment", otherRepo, secret, stripe)
+	if info, err := os.Stat(sidecar); err != nil || runtime.GOOS != "windows" && info.Mode().Perm() != 0600 {
+		t.Fatalf("decision file mode: %v, %v", info, err)
+	}
+	check = recordCLI(t, 0, "#9", "--check", "--research", "example-note")
+	recordContains(t, check, "Privacy check passed.", "Public contact.", "Private evidence.")
+	recordCLI(t, 0, "#9", "--share", "--research", "example-note")
+	page := recordText(t, output)
+	recordContains(t, page, "Privacy check passed. This record is incomplete.", "files left out", "Read the entire file before sharing", email, "git@github.com", "[redacted]", "https://github.com/example/repo")
+	recordExcludes(t, page, "Not checked for sharing", "example-note", "Private evidence.", "Public contact.", privateResearchTitle, "event-log", "Unlisted event", ip, secret, stripe, "sampleAssignment", otherRepo, "demo", "record-decisions.json")
+	recordCLI(t, 0, "#9", "--share", "--research", "example-note")
+	if got := recordText(t, output); got != page {
+		t.Fatal("shared bytes changed")
+	}
+	if got := recordText(t, index); got != original {
+		t.Fatal("record changed the source")
+	}
+	workflowFile(t, index, strings.ReplaceAll(original, email, "new@example.test"))
+	failed := recordCLI(t, 1, "#9", "--share")
+	recordExcludes(t, failed, emailID[0], "new@example.test")
+	recordContains(t, recordText(t, output), "Private local record. Not checked for sharing.")
+	recordExcludes(t, recordText(t, output), "Privacy check passed.", "new@example.test")
+}
+
+func TestRecordFastLaneSummaryAndSafePaths(t *testing.T) {
+	repo, _, root, plans := statusTestRepo(t)
+	t.Chdir(repo)
+	dir := filepath.Join(plans, "repo-"+root[:12], "FASTLANE")
+	note := filepath.Join(dir, "small-task.md")
+	workflowFile(t, note, fmt.Sprintf("Repo-ID: %s\nRepo: %s\nBranch: main\n\n# Small task\n\nSmall result.\n", root, statusOrigin))
+	workflowFile(t, filepath.Join(dir, "sibling.md"), "Unrelated fast-lane note.")
+	output := filepath.Join(dir, "small-task.eng.html")
+	recordCLI(t, 0, "small-task")
+	recordContains(t, recordText(t, output), "<title>Small task</title>", "Small result.")
+	recordExcludes(t, recordText(t, output), "Unrelated fast-lane note.")
+	summary := filepath.Join(t.TempDir(), "author.md")
+	workflowFile(t, summary, strings.Repeat("word ", 201))
+	recordContains(t, recordCLI(t, 1, "small-task", "--summary", summary), "exceeds 200 words")
+	workflowFile(t, summary, strings.Repeat("accepted ", 200))
+	recordCLI(t, 0, "small-task", "--summary", summary, "--share")
+	recordContains(t, recordText(t, output), "Written by the author", strings.Repeat("accepted ", 199))
+	recordExcludes(t, recordText(t, output), "<h2>Written by the author</h2>\n<p>Small result.")
+	workflowFile(t, note, "# Small task\nRepo-ID: "+root+"\nRepo: "+statusOrigin+"\nBranch: main\nAssumed scope: Scope note result.\nFiles: Unrelated metadata.\n")
+	recordCLI(t, 0, "main")
+	recordContains(t, recordText(t, output), "<h2>Written by the author</h2>\n<p>Scope note result.</p>")
+
+	recordCLI(t, 1, "small-task", "--research", "../unlinked")
+	recordCLI(t, 1, "../outside")
+	target := filepath.Join(t.TempDir(), "untouched")
+	workflowFile(t, target, "Existing unrelated file.")
+	if err := os.Remove(output); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(target, output); err != nil {
+		t.Skipf("symlinks unavailable: %v", err)
+	}
+	recordCLI(t, 1, "small-task", "--share")
+	if got := recordText(t, target); got != "Existing unrelated file." {
+		t.Fatal("symlink target changed")
+	}
+	if err := os.Remove(note); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(target, note); err != nil {
+		t.Fatal(err)
+	}
+	recordCLI(t, 1, "small-task", "--check")
+	if runtime.GOOS != "windows" {
+		if err := os.Remove(note); err != nil {
+			t.Fatal(err)
+		}
+		if err := exec.Command("mkfifo", note).Run(); err != nil {
+			t.Fatal(err)
+		}
+		recordCLI(t, 1, "small-task", "--check")
+	}
+	leftovers, err := filepath.Glob(filepath.Join(dir, ".engentic-*.tmp"))
+	if err != nil || len(leftovers) != 0 {
+		t.Fatalf("unexpected temporary files: %v, %v", leftovers, err)
+	}
+}

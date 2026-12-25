@@ -71,8 +71,14 @@ func ValidateStatusSelector(issue, slug string) error {
 	return nil
 }
 
+var errNoStatusTask = errors.New("no recorded task matches the selector")
+
 // InspectStatus uses one worktree snapshot for task identity and review ancestry.
 func InspectStatus(repoRoot, issue, slug, branch string) (StatusReport, error) {
+	return inspectStatus(repoRoot, issue, slug, branch, nil, nil)
+}
+
+func inspectStatus(repoRoot, issue, slug, branch string, checkPath func(string, string) error, order *[]string) (StatusReport, error) {
 	out := StatusReport{SchemaVersion: 1, Candidates: []string{}, Unreadable: []string{}}
 	top, ok, err := gitWorktreeRoot(repoRoot)
 	if err != nil {
@@ -124,7 +130,7 @@ func InspectStatus(repoRoot, issue, slug, branch string) (StatusReport, error) {
 		out.Unreadable = append(out.Unreadable, err.Error())
 	}
 	for _, lane := range []string{"plan", "fastlane"} {
-		resolved, err := resolvePlanAt(planRoot, repoRoot, nil, issue, branch, lane, slug, false, false, warn, out.Checkout.Head)
+		resolved, err := resolvePlanAt(planRoot, repoRoot, nil, issue, branch, lane, slug, false, false, warn, out.Checkout.Head, checkPath != nil)
 		if err != nil {
 			var lookup *branchLookupError
 			var identityErr identityLookupError
@@ -155,7 +161,12 @@ func InspectStatus(repoRoot, issue, slug, branch string) (StatusReport, error) {
 		if lane == "plan" && !info.IsDir() || lane == "fastlane" && !info.Mode().IsRegular() {
 			return out, fmt.Errorf("invalid %s path %s", lane, path)
 		}
-		headers, err := readPlanMetadata(metadataPath(path, lane), lane == "fastlane")
+		if checkPath != nil {
+			if err := checkPath(path, lane); err != nil {
+				return out, err
+			}
+		}
+		headers, err := lookupPlanMetadata(planRoot, metadataPath(path, lane), lane == "fastlane", checkPath != nil)
 		if err != nil {
 			return out, err
 		}
@@ -195,13 +206,21 @@ func InspectStatus(repoRoot, issue, slug, branch string) (StatusReport, error) {
 		}
 		recordedBranch := headers["branch"]
 		if lane == "plan" {
-			recordedBranch, err = readPlanBranch(joinPlanPath(path, "BRANCH"))
+			branchPath := joinPlanPath(path, "BRANCH")
+			if checkPath != nil {
+				if err := recordRegular(planRoot, branchPath); err != nil && !errors.Is(err, os.ErrNotExist) {
+					return out, err
+				}
+			}
+			recordedBranch, err = readPlanBranch(branchPath)
 			if err != nil {
 				warn(err)
 			}
-			task.PlanErrors = CheckPlan(path, repoRoot)
-			if task.PlanErrors == nil {
-				task.PlanErrors = []string{}
+			if checkPath == nil {
+				task.PlanErrors = CheckPlan(path, repoRoot)
+				if task.PlanErrors == nil {
+					task.PlanErrors = []string{}
+				}
 			}
 		}
 		task.Branch = statusString(recordedBranch)
@@ -210,7 +229,7 @@ func InspectStatus(repoRoot, issue, slug, branch string) (StatusReport, error) {
 			task.BranchMatches = &matches
 		}
 		out.Task = task
-		out.Review, err = statusReview(repoRoot, out.Checkout.Head, task, headers, warn)
+		out.Review, err = statusReview(repoRoot, out.Checkout.Head, task, headers, warn, order, planRoot)
 		return out, err
 	}
 	if scanFailed {
@@ -223,7 +242,7 @@ func InspectStatus(repoRoot, issue, slug, branch string) (StatusReport, error) {
 		}
 	}
 	if explicit {
-		return out, errors.New("no recorded task matches the selector")
+		return out, errNoStatusTask
 	}
 	return out, nil
 }
@@ -296,7 +315,7 @@ func statusString(value string) *string {
 	return &value
 }
 
-func statusReview(repoRoot, head string, task *StatusTask, metadata map[string]string, warn func(error)) (*StatusReview, error) {
+func statusReview(repoRoot, head string, task *StatusTask, metadata map[string]string, warn func(error), order *[]string, planRoot string) (*StatusReview, error) {
 	dir, prefix := task.Path, "REVIEW-"
 	if task.Lane == "fastlane" {
 		dir, prefix = filepath.Dir(task.Path), strings.TrimSuffix(filepath.Base(task.Path), ".md")+".REVIEW-"
@@ -306,6 +325,12 @@ func statusReview(repoRoot, head string, task *StatusTask, metadata map[string]s
 		return nil, err
 	}
 	review := &StatusReview{}
+	type orderedReview struct {
+		name     string
+		distance int
+		date     time.Time
+	}
+	var ordered []orderedReview
 	var latestDate time.Time
 	var latestFields map[string]string
 	var latestBody string
@@ -320,7 +345,13 @@ func statusReview(repoRoot, head string, task *StatusTask, metadata map[string]s
 			warn(fmt.Errorf("skipped unreadable review %s", path))
 			continue
 		}
-		data, err := readWorkflowText(path)
+		var data string
+		var err error
+		if order != nil {
+			data, err = readRecordFile(planRoot, path)
+		} else {
+			data, err = readWorkflowText(path)
+		}
 		if err != nil {
 			warn(err)
 			continue
@@ -350,6 +381,9 @@ func statusReview(repoRoot, head string, task *StatusTask, metadata map[string]s
 			}
 		}
 		date, _ := time.Parse(time.DateOnly, fields["date"])
+		if order != nil {
+			ordered = append(ordered, orderedReview{entry.Name(), distance, date})
+		}
 		if review.CommitsSince != nil && (distance > *review.CommitsSince ||
 			distance == *review.CommitsSince && !date.After(latestDate)) {
 			continue
@@ -358,6 +392,17 @@ func statusReview(repoRoot, head string, task *StatusTask, metadata map[string]s
 		latestFields, latestBody = fields, body
 		name := entry.Name()
 		review.Latest, review.Head, review.CommitsSince = &name, &reviewed, &distance
+	}
+	if order != nil {
+		slices.SortStableFunc(ordered, func(a, b orderedReview) int {
+			if a.distance != b.distance {
+				return a.distance - b.distance
+			}
+			return b.date.Compare(a.date)
+		})
+		for _, entry := range ordered {
+			*order = append(*order, entry.name)
+		}
 	}
 	if review.Latest == nil {
 		return review, nil

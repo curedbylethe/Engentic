@@ -303,6 +303,14 @@ The installed skills use [`engentic session`](CLI.md#offline-session-sanitizer-s
 2. **Redaction tests are NOT a disclosure guarantee:** Automated pattern matching cannot guarantee zero leakage of subtle proprietary or personal details.
 3. **Separate SHA-256-bound approval manifest:** Approval metadata lives in a minimal sidecar manifest (`<digest>.approval.json`), never inside the excerpt digest itself. Before any hosted model reads a staged digest (`engentic-eval` or historical `engentic-curate` mode), the workflow must run the sanitizer's `check-approval <digest>` command and stop on any missing, unapproved, revoked, or SHA-mismatched (`stale`) status without printing or reading digest contents.
 
+### Engineering record privacy
+
+`engentic record` runs offline and writes its HTML with private file permissions. It selects task files by an allowlist and requires explicit selection for linked standalone research. It refuses symlink and special-file inputs and outputs. The HTML has a restrictive content security policy, embedded CSS, and escaped text. A browser can open it offline.
+
+The check automatically replaces known credentials and local home and temporary paths. Rotate or revoke any credential found in a source file. Review findings report the location and category with the value masked. Reasons and exact-value hashes are kept in a private task sidecar. Omission names and review reasons appear only in the local report. The checked page shows a neutral count of omitted files.
+
+`--share` checks the rendered file after decoding entities and URL escapes. It invalidates a previously checked file before checking again. Patterns can miss private names, systems, plans, security weaknesses, message quotes, and indirect references to omitted material. The author reads the complete result before attaching it. Keep the sources and generated record outside Git.
+
 ## 3. Project Discovery and Overlay Initialization
 
 `engentic init` (`internal/projectinit/`) is read-only by default and runs 100% locally.

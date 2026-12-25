@@ -33,32 +33,41 @@ func LintUpstream(text string) []string {
 
 	var diagnostics []string
 	for i, line := range lines {
-		matches := artifactLocalToken.FindAllStringIndex(line, -1)
-		for _, match := range artifactIssueToken.FindAllStringIndex(line, -1) {
-			before, _ := utf8.DecodeLastRuneInString(line[:match[0]])
-			after, _ := utf8.DecodeRuneInString(line[match[1]:])
-			if !artifactWordCharacter(before) && !artifactWordCharacter(after) {
-				matches = append(matches, match)
-			}
-		}
-
-		// Literal alternatives take precedence at the same offset.
-		sort.SliceStable(matches, func(a, b int) bool { return matches[a][0] < matches[b][0] })
-		end := 0
-		for _, match := range matches {
-			if match[0] < end {
-				continue
-			}
-			end = match[1]
-			token := line[match[0]:end]
-			switch token {
-			case "SHA-256", "UTF-8", "CC-BY", "ASCII-7", "ISO-8601":
-				continue
-			}
+		for _, match := range upstreamTokens(line) {
+			token := line[match[0]:match[1]]
 			diagnostics = append(diagnostics, fmt.Sprintf("line %d: forbidden local/internal token '%s'", i+1, token))
 		}
 	}
 	return diagnostics
+}
+
+func upstreamTokens(line string) [][]int {
+	matches := artifactLocalToken.FindAllStringIndex(line, -1)
+	for _, match := range artifactIssueToken.FindAllStringIndex(line, -1) {
+		before, _ := utf8.DecodeLastRuneInString(line[:match[0]])
+		after, _ := utf8.DecodeRuneInString(line[match[1]:])
+		if !artifactWordCharacter(before) && !artifactWordCharacter(after) {
+			matches = append(matches, match)
+		}
+	}
+
+	// Literal alternatives take precedence at the same offset.
+	sort.SliceStable(matches, func(a, b int) bool { return matches[a][0] < matches[b][0] })
+	var tokens [][]int
+	end := 0
+	for _, match := range matches {
+		if match[0] < end {
+			continue
+		}
+		end = match[1]
+		token := line[match[0]:end]
+		switch token {
+		case "SHA-256", "UTF-8", "CC-BY", "ASCII-7", "ISO-8601":
+			continue
+		}
+		tokens = append(tokens, match)
+	}
+	return tokens
 }
 
 // CheckSkills validates the frontmatter of each immediate child skill.

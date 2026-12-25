@@ -644,6 +644,11 @@ func readPlanMetadata(path string, scanBranch bool) (map[string]string, error) {
 	if err != nil {
 		return nil, err
 	}
+	return parsePlanMetadata(data, scanBranch)
+}
+
+func parsePlanMetadata(data []byte, scanBranch bool) (map[string]string, error) {
+	headers := make(map[string]string)
 	lines, err := pycompat.SplitLines(strings.ToValidUTF8(string(data), "\uFFFD"))
 	if err != nil {
 		return nil, err
@@ -715,11 +720,11 @@ func ResolvePlan(planRoot, repoRoot string, remote *string, issue, branch, lane,
 // ResolvePlanWithWarnings reports skipped directories and BRANCH files during plan lookup by branch.
 func ResolvePlanWithWarnings(planRoot, repoRoot string, remote *string, issue, branch, lane, slug string,
 	newIdentity, noLegacy bool, warn func(error)) (map[string]any, error) {
-	return resolvePlanAt(planRoot, repoRoot, remote, issue, branch, lane, slug, newIdentity, noLegacy, warn, "HEAD")
+	return resolvePlanAt(planRoot, repoRoot, remote, issue, branch, lane, slug, newIdentity, noLegacy, warn, "HEAD", false)
 }
 
 func resolvePlanAt(planRoot, repoRoot string, remote *string, issue, branch, lane, slug string,
-	newIdentity, noLegacy bool, warn func(error), revision string) (map[string]any, error) {
+	newIdentity, noLegacy bool, warn func(error), revision string, record bool) (map[string]any, error) {
 	root := joinPlanPath(planRoot)
 	if lane != "plan" && lane != "fastlane" && lane != "research" {
 		return nil, fmt.Errorf("Unsupported lane %s", pythonRepr(lane))
@@ -765,9 +770,9 @@ func resolvePlanAt(planRoot, repoRoot string, remote *string, issue, branch, lan
 			return nil, err
 		}
 		if lane == "fastlane" {
-			return resolveFastlaneBranch(root, namespace, pythonTrim(branch), id, origin, noLegacy, warn)
+			return resolveFastlaneBranch(root, namespace, pythonTrim(branch), id, origin, noLegacy, warn, record)
 		}
-		return resolveIdentityBranch(root, namespace, branch, id, origin, warn)
+		return resolveIdentityBranch(root, namespace, branch, id, origin, warn, record)
 	}
 
 	var parsed forgeIssue
@@ -812,8 +817,8 @@ func resolvePlanAt(planRoot, repoRoot string, remote *string, issue, branch, lan
 		canonical = joinPlanPath(namespace, "RESEARCH", base+".md")
 	}
 	selected, source := canonical, "canonical"
-	if identityExists(canonical) {
-		headers, err := readPlanHeaders(metadataPath(canonical, lane))
+	if planCandidateExists(canonical, record) {
+		headers, err := lookupPlanMetadata(root, metadataPath(canonical, lane), false, record)
 		if err != nil {
 			return nil, err
 		}
@@ -824,7 +829,7 @@ func resolvePlanAt(planRoot, repoRoot string, remote *string, issue, branch, lan
 			return nil, planIssueMismatch(headers, issueInHeaders(headers), parsed.number, id.id, forge, nil)
 		}
 	} else if forge != nil && !noLegacy {
-		path, legacySource, err := resolveLegacyPath(root, lane, slug, parsed.number, *forge)
+		path, legacySource, err := resolveLegacyPath(root, lane, slug, parsed.number, *forge, record)
 		if err != nil {
 			return nil, err
 		}
@@ -850,7 +855,26 @@ func validPlanSlug(slug string) bool {
 	return planSlug.MatchString(slug) && !(issuePrefix && issueDigits.MatchString(suffix))
 }
 
-func resolveLegacyPath(root, lane, slug, number string, forge forgeIdentity) (string, string, error) {
+func planCandidateExists(path string, record bool) bool {
+	if record {
+		_, err := os.Lstat(path)
+		return !errors.Is(err, os.ErrNotExist)
+	}
+	return identityExists(path)
+}
+
+func lookupPlanMetadata(root, path string, scanBranch, record bool) (map[string]string, error) {
+	if !record {
+		return readPlanMetadata(path, scanBranch)
+	}
+	text, err := readRecordFile(root, path)
+	if err != nil {
+		return nil, err
+	}
+	return parsePlanMetadata([]byte(text), scanBranch)
+}
+
+func resolveLegacyPath(root, lane, slug, number string, forge forgeIdentity, record bool) (string, string, error) {
 	oldRoot := forge.legacyRoot(root)
 	var old, flat string
 	switch {
@@ -867,10 +891,10 @@ func resolveLegacyPath(root, lane, slug, number string, forge forgeIdentity) (st
 		return "", "", nil
 	}
 	for index, candidate := range []string{old, flat} {
-		if !identityExists(candidate) {
+		if !planCandidateExists(candidate, record) {
 			continue
 		}
-		headers, err := readPlanHeaders(metadataPath(candidate, lane))
+		headers, err := lookupPlanMetadata(root, metadataPath(candidate, lane), false, record)
 		if err != nil {
 			return "", "", err
 		}
@@ -953,7 +977,7 @@ func (e planDirectoryScanError) Error() string {
 
 func (e planDirectoryScanError) Unwrap() error { return e.cause }
 
-func resolveIdentityBranch(root, namespace, branch string, id gitIdentity, forge *forgeIdentity, warn func(error)) (map[string]any, error) {
+func resolveIdentityBranch(root, namespace, branch string, id gitIdentity, forge *forgeIdentity, warn func(error), record bool) (map[string]any, error) {
 	if warn == nil {
 		warn = func(error) {}
 	}
@@ -998,7 +1022,16 @@ func resolveIdentityBranch(root, namespace, branch string, id gitIdentity, forge
 		if !info.IsDir() {
 			continue
 		}
-		recorded, err := readPlanBranch(joinPlanPath(directory, "BRANCH"))
+		branchPath := joinPlanPath(directory, "BRANCH")
+		if record {
+			if err := recordRegular(root, branchPath); err != nil {
+				if !errors.Is(err, os.ErrNotExist) {
+					warn(err)
+				}
+				continue
+			}
+		}
+		recorded, err := readPlanBranch(branchPath)
 		if err != nil {
 			warn(fmt.Errorf("skipped BRANCH file: %w", err))
 			continue
@@ -1006,7 +1039,7 @@ func resolveIdentityBranch(root, namespace, branch string, id gitIdentity, forge
 		if recorded == "" || recorded != requested {
 			continue
 		}
-		headers, err := readPlanHeaders(joinPlanPath(directory, "README.md"))
+		headers, err := lookupPlanMetadata(root, joinPlanPath(directory, "README.md"), false, record)
 		if err != nil {
 			return nil, err
 		}
@@ -1044,7 +1077,7 @@ func resolveIdentityBranch(root, namespace, branch string, id gitIdentity, forge
 		"path": found, "source": source, "identity": id.result(forge)}, nil
 }
 
-func resolveFastlaneBranch(root, namespace, branch string, id gitIdentity, forge *forgeIdentity, noLegacy bool, warn func(error)) (map[string]any, error) {
+func resolveFastlaneBranch(root, namespace, branch string, id gitIdentity, forge *forgeIdentity, noLegacy bool, warn func(error), record bool) (map[string]any, error) {
 	type location struct{ dir, source string }
 	locations := []location{{joinPlanPath(namespace, "FASTLANE"), "canonical"}}
 	if !noLegacy {
@@ -1091,7 +1124,7 @@ func resolveFastlaneBranch(root, namespace, branch string, id gitIdentity, forge
 				}
 			}
 			path := joinPlanPath(location.dir, entry.Name())
-			headers, err := readPlanMetadata(path, true)
+			headers, err := lookupPlanMetadata(root, path, true, record)
 			if err != nil {
 				if warn == nil {
 					return nil, err
