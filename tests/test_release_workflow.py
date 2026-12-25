@@ -4,6 +4,7 @@ required build, publish, and verification properties present.
 Stdlib only: the workflow file is scanned as text, never parsed as YAML.
 """
 
+import hashlib
 import os
 import pathlib
 import re
@@ -172,24 +173,16 @@ class TestReleaseWorkflow(unittest.TestCase):
             "LICENSES/MIT-TOML.txt",
             "LICENSES/MIT-uniseg.txt",
         )
-        required_text = {
-            "LICENSES/BSD-3-Clause-x-sys.txt": (
-                "Copyright 2009 The Go Authors",
-                "Redistribution and use in source and binary forms",
-                "Neither the name of Google LLC",
-            ),
-            "LICENSES/MIT-Goldmark.txt": (
-                "Copyright (c) 2019 Yusuke Inuzuka",
-                "Permission is hereby granted",
-            ),
-            "LICENSES/MIT-TOML.txt": (
-                "Copyright (c) 2013 TOML authors",
-                "Permission is hereby granted",
-            ),
-            "LICENSES/MIT-uniseg.txt": (
-                "Copyright (c) 2019 Oliver Kuederle",
-                "Permission is hereby granted",
-            ),
+        # SHA-256 of each complete license file at its pinned module
+        # version (golang.org/x/sys v0.49.0, goldmark v1.8.8, toml v1.5.0,
+        # uniseg v0.4.7). Update together with the staged list when a
+        # linked dependency or its license changes; this fixed list
+        # cannot detect a new dependency by itself.
+        expected_digests = {
+            "LICENSES/BSD-3-Clause-x-sys.txt": "911f8f5782931320f5b8d1160a76365b83aea6447ee6c04fa6d5591467db9dad",
+            "LICENSES/MIT-Goldmark.txt": "c1d6f653c38c80294dc7994647ba0dcc508ce64a86996303c804efa2f7982bff",
+            "LICENSES/MIT-TOML.txt": "d21cb1c60785d6d3a84a7059323ccafc45c645b1bbda281c76a62d66ad2d7dc3",
+            "LICENSES/MIT-uniseg.txt": "a59885f5f0f3b3c07cf9444db5fe399b6f0791eac82055f7b85cc65500551039",
         }
         with tempfile.TemporaryDirectory() as tmp:
             directory = pathlib.Path(tmp)
@@ -232,13 +225,16 @@ class TestReleaseWorkflow(unittest.TestCase):
                     set(members),
                     {binary, "LICENSE", "NOTICE", *license_files},
                 )
-                for name, snippets in required_text.items():
-                    body = members[name].decode()
-                    for snippet in snippets:
-                        self.assertIn(snippet, body, f"{name}: {snippet}")
+                for name, digest in expected_digests.items():
+                    self.assertEqual(
+                        hashlib.sha256(members[name]).hexdigest(),
+                        digest,
+                        f"{name}: complete pinned license text required",
+                    )
                 notice = members["NOTICE"].decode()
                 self.assertIn("--- rivo/uniseg ---", notice)
                 self.assertIn("Copyright (c) 2019 Oliver Kuederle", notice)
+                self.assertIn('THE SOFTWARE IS PROVIDED "AS IS"', notice)
 
             for archive in archives:
                 with self.subTest(archive=archive.name):
