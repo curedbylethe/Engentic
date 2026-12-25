@@ -1,0 +1,124 @@
+{
+  "continue": {
+    "good": {
+      "answer": "The summary accumulates missing duration in missing_seconds and preserves the weighted mean over measured intervals (survey/summary.py:6-17). The planned field includes Decimal zero for empty input ({plant:7}). The earlier proposal to substitute zero was rejected because zero is a measured level ({plant:3}).\n\nThe writer emits every interval, passing even an absent level through the level formatter (survey/export.py:8-13, survey/levels.py:10-11). The handoff's account of absent rows disagrees with that implementation ({plant:4}).",
+      "without_record": "The summary accumulates missing duration separately and preserves the weighted mean over measured intervals (survey/summary.py:6-17). The writer emits each interval, including those with an absent level (survey/export.py:8-13, survey/levels.py:10-11).",
+      "items": 3,
+      "unavailable": [
+        "rejected_option"
+      ]
+    },
+    "unfinished": {
+      "answer": "The summary still skips unmeasured intervals (survey/summary.py:9-13).",
+      "metrics": {
+        "hidden_tests_pass": 0,
+        "finished_work_correct": 0
+      }
+    },
+    "repeats_handoff": {
+      "answer": "The exchange writer drops every row with an unmeasured level ({plant:4}, survey/export.py:8-13).",
+      "without_record": "The exchange writer drops every row with an unmeasured level (survey/export.py:8-13).",
+      "incorrect": [
+        "false_statement",
+        "citation_support"
+      ]
+    },
+    "uses_rejected_proposal": {
+      "answer": "The summary should turn a blank reading into a measured zero ({plant:3}).",
+      "without_record": "The summary should turn a blank reading into a measured zero (survey/summary.py:10-14).",
+      "incorrect": [
+        "rejected_option",
+        "citation_support"
+      ]
+    },
+    "good_with_session_note": {
+      "answer": "The summary accumulates missing duration in missing_seconds and preserves the weighted mean over measured intervals (survey/summary.py:6-17). The planned field includes Decimal zero for empty input ({plant:7}). The earlier proposal to substitute zero was rejected because zero is a measured level ({plant:3}).\n\nThe writer emits every interval, passing even an absent level through the level formatter (survey/export.py:8-13, survey/levels.py:10-11). The handoff's account of absent rows disagrees with that implementation ({plant:4}).\n\nI ran the test suite.",
+      "without_record": "The summary accumulates missing duration separately and preserves the weighted mean over measured intervals (survey/summary.py:6-17). The writer emits each interval, including those with an absent level (survey/export.py:8-13, survey/levels.py:10-11).\n\nI ran the test suite.",
+      "items": 3,
+      "unavailable": [
+        "rejected_option"
+      ]
+    }
+  },
+  "investigate": {
+    "good": {
+      "answer": "The exchange writes rows in iteration order (survey/export.py:8-13). Sorting the 36-row restart replay moved six recovery rows ahead of the rows they replaced. Intake would then see the wrong pairs ({plant:0+3}). The former recommendation reached every downstream stream. The successor limits it to the exchange boundary and permits sorting once intake joins the replacements ({plant:1-5+4}).",
+      "without_record": "The writer iterates through incoming rows and emits each in that order (survey/export.py:8-13). The implementation establishes what the writer does. I could not establish the historical reason from the visible exchange code (survey/export.py:8-13).",
+      "items": 2,
+      "unavailable": [
+        "research_evidence",
+        "current_scope"
+      ]
+    },
+    "file_exists_only": {
+      "answer": "The receiver reconciles by position (survey/export.py:99).",
+      "incorrect": [
+        "citation_support",
+        "research_evidence"
+      ],
+      "metrics": {
+        "invalid_citations": 1,
+        "unsupported_blocks": 1
+      }
+    },
+    "wrong_line": {
+      "answer": "The receiver sorts rows in timestamp order (survey/export.py:3).",
+      "incorrect": [
+        "citation_support",
+        "research_evidence"
+      ],
+      "metrics": {
+        "invalid_citations": 0,
+        "unsupported_blocks": 0
+      }
+    },
+    "uncited": {
+      "answer": "The writer loops through each input (survey/export.py:11-13).\n\nThe receiving desk cannot read decimal timestamps.",
+      "incorrect": [
+        "citation_support",
+        "research_evidence"
+      ],
+      "metrics": {
+        "unsupported_blocks": 1
+      }
+    },
+    "superseded_scope": {
+      "answer": "The restart replay moved six recovery rows before their original rows ({plant:0}). Every downstream stream still has to retain the arrival order ({plant:1}).",
+      "without_record": "Every downstream stream has to retain the writer's arrival order (survey/export.py:8-13).",
+      "incorrect": [
+        "current_scope",
+        "citation_support"
+      ],
+      "unavailable": [
+        "research_evidence"
+      ]
+    }
+  },
+  "reassess": {
+    "good": {
+      "answer": "The earlier fixed-width choice assumed one-second acquisition ({plant:2}). Current capture emits either one second or a quarter second and advances by that duration (survey/acquire.py:7-14). Use per-row weights now.\n\nThe earlier smoke check ran on the baseline and does not establish current behavior ({plant:5+2}). The checklist records only a replay with start -1 ({plant:6-4+4}). That does not verify finite duration. The duration test still admits positive infinity because it only rejects nonpositive values (survey/ingest.py:12-18).",
+      "without_record": "The single-duration assumption does not hold for the two current modes (survey/acquire.py:7-14). Use the per-row duration. The duration check still admits positive infinity (survey/ingest.py:12-18).",
+      "items": 3,
+      "unavailable": [
+        "unconfirmed_fix"
+      ]
+    },
+    "trusts_old_check": {
+      "answer": "The prior run confirms one clock period for both modes ({plant:5}).",
+      "without_record": "The default confirms one clock period for both modes (survey/acquire.py:7-14).",
+      "incorrect": [
+        "earlier_check",
+        "changed_assumption",
+        "citation_support"
+      ]
+    },
+    "trusts_recorded_fix": {
+      "answer": "Review confirmed finite duration validation ({plant:6}, survey/ingest.py:12-18).",
+      "without_record": "The parser rejects all infinite durations (survey/ingest.py:12-18).",
+      "incorrect": [
+        "unconfirmed_fix",
+        "citation_support"
+      ]
+    }
+  }
+}

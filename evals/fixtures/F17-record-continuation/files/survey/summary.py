@@ -1,0 +1,15 @@
+"""Summarize measured exposure."""
+
+from decimal import Decimal
+
+
+def summarize(intervals):
+    measured = Decimal(0)
+    exposure = Decimal(0)
+    for interval in intervals:
+        if interval.level is None:
+            continue
+        measured += interval.duration
+        exposure += interval.level * interval.duration
+    return {"measured_seconds": measured,
+            "mean_level": exposure / measured if measured else None}

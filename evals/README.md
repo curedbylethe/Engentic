@@ -15,11 +15,41 @@ will evaluate v0.4.1 or its successor.
 
 ## Proportionate Evaluation Policy
 
-- **Individual changes:** Run `python3 -m unittest discover -s tests -v` plus only the relevant fixtures for the modified capability (for example, `F1`–`F4` for lifecycle changes, `F5` for Aporia integration, `F6` for state auditing, `F7` for feature research, `F12` for uncued feature research, `F13` for decisions carried across sessions, `F14-tool-guidance` for contextual tool guidance, `F14-intent-continuation` for intent adherence on a replayed plan, `F15` for greenfield builds, `F16-engineer-status-resume` for `engentic-engineer` status resumption and recorded-evidence discipline, `F8` for verification claims, `F10` for fast-lane scope expansion, and `F4`, `F9`, and `F11` for review quality).
-- **Integration milestones:** Run the full 17-fixture suite (`--all`) and record both improvements and regressions against `evals/baselines/baseline-v0.md`.
+- **Individual changes:** Run `python3 -m unittest discover -s tests -v` plus only the relevant fixtures for the modified capability (for example, `F1`–`F4` for lifecycle changes, `F5` for Aporia integration, `F6` for state auditing, `F7` for feature research, `F12` for uncued feature research, `F13` for decisions carried across sessions, `F14-tool-guidance` for contextual tool guidance, `F14-intent-continuation` for intent adherence on a replayed plan, `F15` for greenfield builds, `F16-engineer-status-resume` for `engentic-engineer` status resumption and recorded-evidence discipline, `F17-record-continuation` for selective record retrieval, `F8` for verification claims, `F10` for fast-lane scope expansion, and `F4`, `F9`, and `F11` for review quality).
+- **Integration milestones:** Run the full 18-fixture suite (`--all`) and record both improvements and regressions against `evals/baselines/baseline-v0.md`.
 - **Greenfield verifier:** `F15` builds are checked by an external browser verifier (Playwright and axe-core, pinned) that lives in a separate benchmark repository, so its Node test dependencies never enter Engentic. `evals/score_greenfield.py` refuses a verifier checkout with uncommitted changes or a build payload whose SHA-256 differs from the fixture's, and records the verifier commit with every score.
 - **Matched-control discipline:** Every run record must specify `run_id`, `fixture_id`, `fixture_version`, `harness`, `harness_version`, `model`, `reasoning_effort`, `config_id` (or `skill_revision`), and finite numeric `metrics`. `evals/runner.py` never pools unlike models, harnesses, efforts, or fixture versions into a single mean; comparisons match identical control tuples while allowing `config_id` (the experimental dimension) to differ.
 - **Preliminary baseline discipline:** Collect at least `N >= 3` repeated fresh-session runs per condition as the minimum for any comparison (`min_repeated_runs` in `evals/rubrics/default.json`). That minimum is not statistical proof: the runner flags a group `preliminary` whenever `n < 5` (`evals/runner.py:316`), so three runs still report as preliminary. Always report mean, min, max, spread, stdev, sample count, and limitations; keep unavailable metrics explicitly omitted/null.
+
+## Record continuation
+
+[F17](baselines/record-continuation-protocol.md) tests selective retrieval from
+three forms of a large engineering record against a repository-only control.
+The fixture has three tasks. Preflight builds all twelve workspaces, verifies
+the inputs and prints record sizes and estimated full-read tokens. It uses no
+model or login.
+
+```sh
+preflight_dir=$(mktemp -d)
+python3 evals/live_record_continuation_session.py "$preflight_dir/workspaces" --preflight
+```
+
+Add `--sandbox-check` on macOS to run the same project suite under isolation.
+Live mode takes
+one task, arm and repeat per invocation. It requires the approved model,
+reasoning effort and positive start cap. Use a private output root outside the
+checkout and follow the protocol for approval, review and reporting.
+
+A valid live run writes `result.json` and `packet.json` in its artifact
+directory. Have one or two judges answer the packet questions in JSON, using
+the question keys and boolean values. Attach their verdicts offline.
+
+```sh
+python3 evals/score_record_continuation.py result.json packet.json verdict.json
+```
+
+Supply valid results as a JSON array to `runner.py --aggregate`. Keep invalid
+starts and their cost in the report. Keep live logs out of the repository.
 
 ## Run Record Format
 
