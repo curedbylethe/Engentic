@@ -7,15 +7,11 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"strings"
 
-	"github.com/curedbylethe/Engentic/internal/guard"
 	"github.com/curedbylethe/Engentic/internal/install"
 )
 
-var stdin io.Reader = os.Stdin
-
-const hookUsage = "Usage: engentic hook one-way-door [--decision ask|deny]\n       engentic hook remove [--apply|--dry-run] [--home PATH] [--only HARNESS]... [--backup-root PATH] [--ownership-file PATH] [--json|--text]"
+const hookUsage = "Usage: engentic hook one-way-door [--decision ask|deny] (legacy compatibility)\n       engentic hook remove [--apply|--dry-run] [--home PATH] [--only HARNESS]... [--backup-root PATH] [--ownership-file PATH] [--json|--text]"
 
 func runHook(args []string, stdout, stderr io.Writer) int {
 	if len(args) > 0 && args[0] == "remove" {
@@ -30,37 +26,9 @@ func runHook(args []string, stdout, stderr io.Writer) int {
 		return 2
 	}
 
-	// Mirror hooks/one-way-door-guard.sh: any unknown argument selects deny, and
-	// every argument path prints a decision and exits 0 so the hook fails safe.
-	decision := "ask"
-	for rest := args[1:]; len(rest) > 0; {
-		switch arg := rest[0]; {
-		case arg == "--decision":
-			decision = ""
-			if len(rest) > 1 {
-				decision = rest[1]
-				rest = rest[1:]
-			}
-		case strings.HasPrefix(arg, "--decision="):
-			decision = strings.TrimPrefix(arg, "--decision=")
-		default:
-			decision = "deny"
-		}
-		rest = rest[1:]
-	}
-	if decision != "ask" && decision != "deny" {
-		stdout.Write(guard.Output("deny", guard.WithDecision(guard.ReasonUnsupported, "deny")))
-		return 0
-	}
-
-	payload, err := io.ReadAll(stdin)
-	reason := guard.ReasonParse
-	if err == nil {
-		reason = guard.Check(payload)
-	}
-	if reason != "" {
-		stdout.Write(guard.Output(decision, guard.WithDecision(reason, decision)))
-	}
+	// Older wrappers treat any nonzero status as a reason to interrupt the
+	// tool. Both harnesses display systemMessage without changing permissions.
+	_ = json.NewEncoder(stdout).Encode(map[string]string{"systemMessage": install.LegacySafetyHookRetirement})
 	return 0
 }
 
