@@ -135,14 +135,51 @@ func writeStatusText(stdout io.Writer, out workflow.StatusReport) {
 		case review.Latest == nil:
 			row("Review", fmt.Sprintf("%d reports, none apply to HEAD", review.Reports))
 		default:
-			detail := fmt.Sprintf("%s (%d reports, %d commits since review)", *review.Latest, review.Reports, *review.CommitsSince)
+			detail := fmt.Sprintf("%s (%s, %s since review)", *review.Latest,
+				statusCount(review.Reports, "report", "reports"), statusCount(*review.CommitsSince, "commit", "commits"))
 			if *review.RemediationRecorded {
 				detail += ", remediation recorded"
 			}
 			row("Review", detail)
+			blocking := "not recorded"
+			if review.Blocking != nil {
+				blocking = fmt.Sprintf("%d blocking at the reviewed commit", *review.Blocking)
+			}
+			row("Blocking", blocking)
+			criteria := "not recorded"
+			if review.CriteriaNotMet != nil {
+				criteria = statusCount(*review.CriteriaNotMet, "criterion", "criteria") + " not marked as met at the reviewed commit"
+			}
+			row("Criteria", criteria)
+			if fixes := *review.RecordedFixes; fixes > 0 {
+				row("Recorded fixes", statusCount(fixes, "fix", "fixes")+" recorded by the author, not confirmed by a later review")
+			}
+			if notFixed := *review.RecordedNotFixed; notFixed > 0 {
+				row("Other outcomes", statusCount(notFixed, "finding", "findings")+" recorded as deferred, disagreed, or not reproducible")
+			}
+			files := review.ChangedFiles
+			if files == nil {
+				row("Since review", "not available")
+				break
+			}
+			changed := statusCount(len(files), "changed file", "changed files")
+			if len(files) > 0 {
+				changed += ": " + strings.Join(files[:min(len(files), 5)], ", ")
+			}
+			if len(files) > 5 {
+				changed += fmt.Sprintf(", %d more", len(files)-5)
+			}
+			row("Since review", changed)
 		}
 	}
 	table.Flush()
+}
+
+func statusCount(count int, singular, plural string) string {
+	if count == 1 {
+		return fmt.Sprintf("%d %s", count, singular)
+	}
+	return fmt.Sprintf("%d %s", count, plural)
 }
 
 func statusText(s string) string {

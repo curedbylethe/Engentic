@@ -127,8 +127,9 @@ Prefer the smallest fix that works, favoring deletion.
 
 ### Step 6 — Write the review report
 
-- **Mode A:** Write the per-head report per `PLAN-FORMAT.md` (`REVIEW-<head-sha>.md` or `<note-stem>.REVIEW-<head-sha>.md`). Ask before overwriting an existing report for the same commit. Open with front matter (`issue`, `repo`, `branch`, `pr`, `head`, `base`, `date`, `blocking`) and include: (1) Header + method + review routing level and reason, (2) `What this change does:`, (3) Verdict + blocking count + next step, (4) `Since the previous review` when present, (5) Claims matrix + investigated leads, (6) Numbered findings (head, behavior/repro, `path:line`, severity, smallest fix, unverified aspects; unresolved risks outside the eight-lead cap; `Incomplete coverage` if a reviewer failed), (7) Scope conformance, (8) `Lean:` and `Not checked:`.
+- **Mode A:** Write the per-head report per `PLAN-FORMAT.md` (`REVIEW-<head-sha>.md` or `<note-stem>.REVIEW-<head-sha>.md`). Ask before overwriting an existing report for the same commit. Open with front matter (`issue`, `repo`, `branch`, `pr`, `head`, `base`, `date`, `blocking`, `criteria_not_met`) and include: (1) Header + method + review routing level and reason, (2) `What this change does:`, (3) Verdict + blocking count + next step, (4) `Since the previous review` when present, (5) Claims matrix + investigated leads, (6) Numbered findings (head, behavior/repro, `path:line`, severity, smallest fix, unverified aspects; unresolved risks outside the eight-lead cap; `Incomplete coverage` if a reviewer failed), (7) Scope conformance, (8) `Lean:` and `Not checked:`.
   Use the committed tree at `head` for the verdict and its blocking count. Match `blocking` to that count.
+  Set `criteria_not_met` to the number of acceptance criteria in Step 4 with a verdict other than `met` at `head`.
   Label working-tree findings and fixes as uncommitted.
 - **Mode B:** Emit the same structured review directly in the final response (or to a user-requested local path outside tracked repo files). Omit plan-only conformance fields when no plan exists.
 

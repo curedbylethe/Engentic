@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+### Added
+
+- `engentic status` shows blocking findings and unmet criteria counts from the selected review, author-recorded outcomes, and files changed since review.
+- New planned and fast-lane reviews record the number of acceptance criteria with a verdict other than met.
+
 ## [0.7.2] - 2026-12-25
 
 ### Added

@@ -53,13 +53,36 @@ class TestFastlaneReview(unittest.TestCase):
         report_step = review.split("### Step 6", 1)[1].split("### Step 7", 1)[0]
         saved_report = report_step.split("**Mode A:**", 1)[1].split("**Mode B:**", 1)[0]
         self.assertIn("`REVIEW-<head-sha>.md` or `<note-stem>.REVIEW-<head-sha>.md`", saved_report)
-        self.assertIn("`base`, `date`, `blocking`", saved_report)
+        self.assertIn("`base`, `date`, `blocking`, `criteria_not_met`", saved_report)
         self.assertIn("Use the committed tree at `head` for the verdict and its blocking count.", saved_report)
         self.assertIn("Match `blocking` to that count.", saved_report)
         self.assertIn("Label working-tree findings and fixes as uncommitted.", saved_report)
 
         remediate = read("skills/engentic-remediate/SKILL.md")
         self.assertIn("Leave the review front matter unchanged", remediate)
+
+    def test_saved_review_counts_acceptance_criteria_not_met(self):
+        def read(path):
+            return " ".join((REPO / path).read_text(encoding="utf-8").split())
+
+        plan_format = read("contracts/PLAN-FORMAT.md")
+        for clause in (
+            "In each new planned or fast-lane review report, also write `criteria_not_met: <count>`.",
+            "Use the same number format as `blocking`.",
+            "Count acceptance criteria at the reviewed commit with a verdict of `partly met`, `unmet`, or `unverifiable`.",
+            "Exclude repository rules and claims added by the reviewer.",
+            "Existing reports remain valid without this count.",
+        ):
+            self.assertIn(clause, plan_format)
+
+        review = read("skills/engentic-review/SKILL.md")
+        report_step = review.split("### Step 6", 1)[1].split("### Step 7", 1)[0]
+        saved_report = report_step.split("**Mode A:**", 1)[1].split("**Mode B:**", 1)[0]
+        self.assertIn(
+            "Set `criteria_not_met` to the number of acceptance criteria "
+            "in Step 4 with a verdict other than `met` at `head`.",
+            saved_report,
+        )
 
 
 def _stage_text(scope_line: str, context_heading: str, context_lines: str) -> str:
@@ -443,7 +466,8 @@ class TestEngineerContract(unittest.TestCase):
         review = engineer.split("**Review:**", 1)[1].split("## Outputs", 1)[0]
         for clause in (
             "Before a PR, run `engentic status` (same selector/fallback), read its review",
-            "handle missing/outdated review or blocking findings under this policy",
+            "read its review, unconfirmed fixes, changed files",
+            "on missing/stale review or blockers:",
             'fresh-context isolation (`fork_turns: "none"` in Codex)',
             "run planned/fast-lane `engentic-review` at green `HEAD`",
             "cap `engentic-remediate` at two rounds on blocking findings only",
