@@ -4,7 +4,9 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -25,6 +27,7 @@ type Decision struct {
 	Date       string
 	Title      string
 	Supersedes []int
+	Tasks      []string
 	Text       string // the entry as written, heading included
 }
 
@@ -32,6 +35,7 @@ type Decision struct {
 func ParseDecisions(text string) ([]Decision, []string) {
 	var entries []Decision
 	var diagnostics []string
+	inFields := false
 	lines := strings.Split(strings.ReplaceAll(text, "\r\n", "\n"), "\n")
 	if len(lines) == 0 || strings.TrimSpace(lines[0]) != DecisionsHeader {
 		diagnostics = append(diagnostics, "first line must be '"+DecisionsHeader+"'")
@@ -52,6 +56,7 @@ func ParseDecisions(text string) ([]Decision, []string) {
 				diagnostics = append(diagnostics, fmt.Sprintf("D-%d: empty title", id))
 			}
 			entries = append(entries, entry)
+			inFields = true
 		} else if len(entries) > 0 {
 			current := &entries[len(entries)-1]
 			if match := decisionSupersedes.FindStringSubmatch(line); match != nil {
@@ -63,6 +68,16 @@ func ParseDecisions(text string) ([]Decision, []string) {
 					}
 					target, _ := strconv.Atoi(found[1])
 					current.Supersedes = append(current.Supersedes, target)
+				}
+			}
+			if strings.HasPrefix(line, "Decision:") {
+				inFields = false
+			}
+			if value, found := strings.CutPrefix(line, "Task:"); inFields && found {
+				for ref := range strings.SplitSeq(value, ",") {
+					if task := strings.TrimSpace(ref); task != "" {
+						current.Tasks = append(current.Tasks, task)
+					}
 				}
 			}
 		}
@@ -117,6 +132,7 @@ func CurrentDecisions(entries []Decision) []Decision {
 type NewDecision struct {
 	Date, Title, Decision, Rejected, Evidence string
 	Supersedes                                []int
+	Tasks                                     []string
 }
 
 // AppendDecision adds one entry at the end of the log at path, creating the
@@ -167,6 +183,9 @@ func AppendDecision(path string, entry NewDecision) (int, error) {
 	if len(refs) > 0 {
 		fmt.Fprintf(&out, "Supersedes: %s\n", strings.Join(refs, ", "))
 	}
+	if len(entry.Tasks) > 0 {
+		fmt.Fprintf(&out, "Task: %s\n", oneParagraph(strings.Join(entry.Tasks, ", ")))
+	}
 	fmt.Fprintf(&out, "Decision: %s\n", oneParagraph(entry.Decision))
 	if strings.TrimSpace(entry.Rejected) != "" {
 		fmt.Fprintf(&out, "Rejected: %s\n", oneParagraph(entry.Rejected))
@@ -191,6 +210,146 @@ func AppendDecision(path string, entry NewDecision) (int, error) {
 // oneParagraph keeps a field on its line so a value cannot inject a heading.
 func oneParagraph(value string) string {
 	return strings.Join(strings.Fields(value), " ")
+}
+
+const noDecisionTask = "none"
+
+// NormalizeDecisionTasks accepts status selectors and stores issues in the plan
+// header form. A bare issue stays bare when the checkout has no forge origin.
+func NormalizeDecisionTasks(repoRoot string, values []string) ([]string, error) {
+	if len(values) == 0 {
+		return nil, nil
+	}
+	origin := decisionOrigin(repoRoot)
+	var tasks []string
+	for _, value := range values {
+		task, err := normalizeDecisionIssue(value, origin)
+		if err != nil {
+			if !validPlanSlug(value) {
+				return nil, fmt.Errorf("invalid task %q, want an issue reference or slug", value)
+			}
+			task = value
+		}
+		if !slices.Contains(tasks, task) {
+			tasks = append(tasks, task)
+		}
+	}
+	if len(tasks) > 1 && slices.Contains(tasks, noDecisionTask) {
+		return nil, errors.New("--task none cannot be combined with another task")
+	}
+	return tasks, nil
+}
+
+func decisionOrigin(repoRoot string) *forgeIdentity {
+	if origin := remoteForCheckout(repoRoot, nil); origin != nil {
+		return parseOptionalRemote(*origin)
+	}
+	return nil
+}
+
+func normalizeDecisionIssue(value string, origin *forgeIdentity) (string, error) {
+	if linear := pythonTrim(value); linearKey.MatchString(linear) {
+		return linear, nil
+	}
+	issue, err := parseForgeIssue(value)
+	if err != nil {
+		return "", err
+	}
+	parts := issue.parts
+	if issue.forge != nil {
+		if origin != nil && issue.forge.host != origin.host {
+			return issue.forge.canonical() + "#" + issue.number, nil
+		}
+		parts = issue.forge.parts
+	} else if parts == nil && origin != nil {
+		parts = origin.parts
+	}
+	return strings.Join(parts, "/") + "#" + issue.number, nil
+}
+
+// InferDecisionTask looks in both task lanes for the branch of this checkout.
+// Skipped entries add detail when no task matches. A failed directory scan leaves the lookup inconclusive.
+func InferDecisionTask(planRoot, repoRoot string) (string, error) {
+	ref, ok, err := GitIdentityCommand(repoRoot, "symbolic-ref", "--quiet", "HEAD")
+	if err != nil {
+		return "", err
+	}
+	branch, local := strings.CutPrefix(ref, "refs/heads/")
+	if !ok || !local || branch == "" {
+		return "", errors.New("checkout has a detached HEAD")
+	}
+
+	origin := decisionOrigin(repoRoot)
+	var task string
+	var firstWarning, scanFailure error
+	warn := func(err error) {
+		if firstWarning == nil {
+			firstWarning = err
+		}
+		if _, failed := err.(planDirectoryScanError); failed && scanFailure == nil {
+			scanFailure = err
+		}
+	}
+	for _, lane := range []string{"plan", "fastlane"} {
+		resolved, err := ResolvePlanWithWarnings(planRoot, repoRoot, nil, "", branch, lane, "", false, false, warn)
+		if scanFailure != nil {
+			return "", scanFailure
+		}
+		if err != nil {
+			var lookup *branchLookupError
+			if errors.As(err, &lookup) && len(lookup.candidates) == 0 {
+				continue
+			}
+			return "", err
+		}
+
+		path := resolved["path"].(string)
+		metadata := metadataPath(path, lane)
+		headers, err := readPlanHeaders(metadata)
+		if err != nil {
+			return "", err
+		}
+		if len(headers) == 0 && !identityFile(metadata) {
+			return "", fmt.Errorf("missing task file %s", metadata)
+		}
+		if recorded := parseOptionalRemote(headers["repo"]); origin != nil && recorded != nil && recorded.canonical() != origin.canonical() {
+			return "", errors.New("recorded task belongs to another repository")
+		}
+		stem := filepath.Base(path)
+		if lane == "fastlane" {
+			stem = strings.TrimSuffix(stem, ".md")
+		}
+		issue := issueInHeaders(headers)
+		candidate, err := normalizeDecisionIssue(issue, origin)
+		if issue == stem && validPlanSlug(stem) {
+			candidate, err = stem, nil
+		}
+		if err != nil {
+			// A fast-lane Source can be a free-text request.
+			if headers["issue"] != "" {
+				return "", fmt.Errorf("invalid issue in %s: %w", metadata, err)
+			}
+			if !validPlanSlug(stem) {
+				return "", fmt.Errorf("task path %s has no issue reference or valid slug", path)
+			}
+			candidate = stem
+		}
+		if candidate == noDecisionTask {
+			return "", errors.New("task name is reserved")
+		}
+		if task != "" && task != candidate {
+			return "", errors.New("plan and fast-lane note name different tasks")
+		}
+		task = candidate
+	}
+	if task == "" {
+		noMatch := fmt.Errorf("no plan or fast-lane note matches branch %q", branch)
+		if firstWarning != nil {
+			return "", fmt.Errorf("%s (%w)", noMatch, firstWarning)
+		}
+		return "", noMatch
+	}
+	return task, nil
 }
 
 // ResolveNamespace returns the repository's plan namespace directory under
