@@ -20,9 +20,9 @@ func TestSetupCoreInstallAndCancellation(t *testing.T) {
 		name, input string
 		applied     bool
 	}{
-		{"confirmed", "1\n\nn\ny\n", true},
-		{"declined", "1\n\nn\nn\n", false},
-		{"interrupted", "1\n\nn\n", false},
+		{"confirmed", "1\n\ny\n", true},
+		{"declined", "1\n\nn\n", false},
+		{"interrupted", "1\n\n", false},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			home := t.TempDir()
@@ -74,7 +74,7 @@ func TestSetupToolSelection(t *testing.T) {
 	}
 }
 
-func TestSetupInstallsSafetyHooksAndRollsBack(t *testing.T) {
+func TestSetupLeavesSafetyHooksAlone(t *testing.T) {
 	t.Setenv("PATH", setupTestHarnessPath(t, "claude", "codex", "opencode"))
 	home := t.TempDir()
 	for _, key := range []string{"CLAUDE_CONFIG_DIR", "CODEX_HOME", "XDG_CONFIG_HOME", "OPENCODE_CONFIG_DIR", "OPENCODE_CONFIG_DIR_V2"} {
@@ -83,54 +83,31 @@ func TestSetupInstallsSafetyHooksAndRollsBack(t *testing.T) {
 	claude := filepath.Join(home, ".claude", "settings.json")
 	codex := filepath.Join(home, ".codex", "hooks.json")
 	plugin := filepath.Join(home, ".config", "opencode", "plugins", "engentic-one-way-door-guard.ts")
-	original := []byte("{\"hooks\":{\"PreToolUse\":[{\"matcher\":\"Bash\",\"hooks\":[{\"type\":\"command\",\"command\":\"existing-hook\"}]}]},\"custom\": true}\n")
+	original, err := os.ReadFile(filepath.Join("..", "..", "adapters", "claude-code", "hook-snippet.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
 	if err := os.MkdirAll(filepath.Dir(claude), 0700); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.WriteFile(claude, original, 0600); err != nil {
 		t.Fatal(err)
 	}
-	run := func(confirm string) {
-		t.Helper()
-		var out, stderr bytes.Buffer
-		input := bufio.NewReader(strings.NewReader("\n\ny\n" + confirm + "\n"))
-		if code := runSetup(home, input, &out, &stderr, setupChoices); code != 0 {
-			t.Fatalf("exit %d: %s%s", code, out.String(), stderr.String())
-		}
+
+	var out, stderr bytes.Buffer
+	input := bufio.NewReader(strings.NewReader("\n\ny\n"))
+	if code := runSetup(home, input, &out, &stderr, setupChoices); code != 0 {
+		t.Fatalf("exit %d: %s%s", code, out.String(), stderr.String())
 	}
-	run("n")
-	if _, err := os.Stat(codex); !os.IsNotExist(err) {
-		t.Fatalf("declining setup changed hook config: %v", err)
-	}
-	run("y")
-	run("y")
-	for path, marker := range map[string]string{
-		claude: "one-way-door",
-		codex:  "commandWindows",
-		plugin: `id: "engentic-one-way-door-guard"`,
-	} {
-		data, err := os.ReadFile(path)
-		if err != nil || strings.Count(string(data), marker) != 1 {
-			t.Fatalf("expected one installed hook in %s: %v %s", path, err, data)
-		}
-		if path == claude && (!bytes.Contains(data, []byte("existing-hook")) || !bytes.Contains(data, []byte(`"custom": true`))) {
-			t.Fatalf("existing config lost: %s", data)
-		}
-	}
-	backups := filepath.Join(home, ".agents", "backups")
-	entries, err := os.ReadDir(backups)
-	if err != nil || len(entries) != 1 {
-		t.Fatalf("expected one backup: %v %v", entries, err)
-	}
-	if _, err := install.Rollback(backups, entries[0].Name(), false, false); err != nil {
-		t.Fatal(err)
+	if !strings.Contains(out.String(), "Engentic skills and rules installed.") || strings.Contains(out.String(), "safety hook") {
+		t.Fatalf("unexpected setup output:\n%s", out.String())
 	}
 	if got, err := os.ReadFile(claude); err != nil || !bytes.Equal(got, original) {
-		t.Fatalf("original settings not restored: %v %s", err, got)
+		t.Fatalf("existing hook config changed: %v %s", err, got)
 	}
 	for _, path := range []string{codex, plugin} {
 		if _, err := os.Stat(path); !os.IsNotExist(err) {
-			t.Fatalf("rollback left %s: %v", path, err)
+			t.Fatalf("setup wrote a hook at %s: %v", path, err)
 		}
 	}
 }
@@ -139,7 +116,7 @@ func TestSetupAcceptsAllHarnesses(t *testing.T) {
 	t.Setenv("PATH", setupTestHarnessPath(t, "claude", "codex", "opencode", "opencode-native", "pi", "agy", "copilot", "cursor-agent"))
 	home := t.TempDir()
 	var out, stderr bytes.Buffer
-	input := bufio.NewReader(strings.NewReader("\n\nn\ny\n"))
+	input := bufio.NewReader(strings.NewReader("\n\ny\n"))
 	if code := runSetup(home, input, &out, &stderr, setupChoices); code != 0 {
 		t.Fatalf("exit %d: %s", code, stderr.String())
 	}
@@ -253,7 +230,7 @@ func TestSetupSkillMigration(t *testing.T) {
 				t.Fatal(err)
 			}
 			var out, stderr bytes.Buffer
-			input := bufio.NewReader(strings.NewReader("1\n\nn\n" + tt.confirmation))
+			input := bufio.NewReader(strings.NewReader("1\n\n" + tt.confirmation))
 			if code := runSetup(home, input, &out, &stderr, setupChoices); code != tt.code {
 				t.Fatalf("exit %d, want %d: %s", code, tt.code, stderr.String())
 			}
@@ -295,11 +272,11 @@ func TestSetupAppliesSelectedOptionalTool(t *testing.T) {
 		t.Fatal(err)
 	}
 	var out, stderr bytes.Buffer
-	if code := runSetup(home, bufio.NewReader(strings.NewReader("1\n4\ny\ny\n")), &out, &stderr, setupChoices); code != 0 {
+	if code := runSetup(home, bufio.NewReader(strings.NewReader("1\n4\ny\n")), &out, &stderr, setupChoices); code != 0 {
 		t.Fatalf("exit %d: %s\n%s", code, out.String(), stderr.String())
 	}
-	if !strings.Contains(out.String(), "Safety hook installed.") {
-		t.Fatalf("missing hook result:\n%s", out.String())
+	if !strings.Contains(out.String(), "Engentic skills and rules installed.") {
+		t.Fatalf("missing setup result:\n%s", out.String())
 	}
 }
 
@@ -320,7 +297,7 @@ func TestSetupConfirmsPartialOptionalToolInstall(t *testing.T) {
 			home := t.TempDir()
 			t.Setenv("TEST_SETUP_HOME", home)
 			var out, stderr bytes.Buffer
-			input := bufio.NewReader(strings.NewReader(tc.agents + "\n4\nn\n" + tc.confirmation + "\n"))
+			input := bufio.NewReader(strings.NewReader(tc.agents + "\n4\n" + tc.confirmation + "\n"))
 			if code := runSetup(home, input, &out, &stderr, setupChoices); code != 0 || stderr.Len() != 0 {
 				t.Fatalf("exit %d: %s\n%s", code, out.String(), stderr.String())
 			}
@@ -354,7 +331,7 @@ func TestSetupOffersCoreWhenOptionalToolsAreBlocked(t *testing.T) {
 		t.Run(answer, func(t *testing.T) {
 			home := t.TempDir()
 			var out, stderr bytes.Buffer
-			input := bufio.NewReader(strings.NewReader("1\n4\nn\ny\n" + answer + "\n"))
+			input := bufio.NewReader(strings.NewReader("1\n4\ny\n" + answer + "\n"))
 			if code := runSetup(home, input, &out, &stderr, setupChoices); code != 0 {
 				t.Fatalf("exit %d: %s", code, stderr.String())
 			}
@@ -378,7 +355,7 @@ func TestSetupReportsMissingOptionalWiring(t *testing.T) {
 		t.Setenv(key, "")
 	}
 	var out, stderr bytes.Buffer
-	input := bufio.NewReader(strings.NewReader("1\n4\nn\ny\n"))
+	input := bufio.NewReader(strings.NewReader("1\n4\ny\n"))
 	if code := runSetup(home, input, &out, &stderr, setupChoices); code != 1 {
 		t.Fatalf("exit %d: %s%s", code, out.String(), stderr.String())
 	}

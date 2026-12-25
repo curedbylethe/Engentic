@@ -16,14 +16,14 @@ engentic
 ```
 
 The formula installs the binary in the Homebrew prefix. Start `engentic` to
-choose coding agents, optional tools, and whether to install the safety hook.
+choose coding agents and optional tools.
 Confirm to install the managed rules and skills. Run `engentic doctor`
 to check the installation.
 
 Review the preview (`engentic install --dry-run`) before applying. The
 installer targets Claude Code, Codex, OpenCode, Pi, Antigravity, Muse Copilot, and Cursor by default. It leaves shell
-startup files and hooks unchanged. `engentic install --apply --with-hooks`
-reports optional hook snippets; it does not install them automatically. The
+startup files and hooks unchanged. The deprecated `--with-hooks` flag still
+reports legacy hook snippets for scripts that use it. The
 installer reports a `timestamp` in its apply JSON. To restore the previous
 state, use `engentic rollback <timestamp>`; timestamps also name directories
 under `~/.agents/backups/`. Use `--home`, `--backup-root`, and
@@ -112,16 +112,12 @@ Press `a` to clear a full list or select every item in the current list.
 Press Q to cancel. Smaller terminals and terminals without inline control
 support use numbered choices.
 
-Choose Yes at the safety hook prompt to add a check for risky commands to your
-selected agents. Setup installs the hook after you confirm and backs up the
-settings it edits. If the installer fails while writing a hook, it tries to
-restore the settings from that backup and reports any paths it could not restore.
-Rollback refuses to restore hook settings through symlinked parent directories.
-If Codex asks whether to trust the hook, approve it in Codex.
-Use the printed backup ID with `engentic rollback <id>` to undo that setup,
-including the hook changes. The hook is a speedbump, not a security boundary.
-Before you skip or remove it, configure native harness permissions, a sandbox,
-and branch protection. See [migrating from the legacy safety hook](SECURITY-MODEL.md#migrating-from-the-legacy-safety-hook).
+Interactive setup leaves hook configuration untouched. The legacy safety hook
+continues to run for existing users during deprecation. If `engentic doctor`
+finds it, review the affected harness and path. Configure native permissions
+and sandboxing before applying the suggested cleanup command or reviewing a
+modified entry manually. See [migrating from the legacy safety hook](SECURITY-MODEL.md#migrating-from-the-legacy-safety-hook).
+
 Setup lists eligible skill replacements before
 asking for confirmation.
 If some selected agents lack Tokless support, setup asks whether to install
@@ -155,14 +151,14 @@ downloading with `gh` or `curl`, which do not attach the quarantine attribute.
 
 | Harness / Integration | Implementation Status | Automated Verification (CI & Unit Tests) | Live Runtime Verification | Notes |
 | :--- | :--- | :--- | :--- | :--- |
-| **Claude Code** | Implemented (`~/.claude/CLAUDE.md`, `~/.claude/skills/`, `PreToolUse` hook snippet) | Verified (installer, rollback, static audit, hook tests) | Installer/doctor and direct `one-way-door-guard.sh` ask contract verified on `v0.4.0`; live isolated-HOME turn blocked by host OAuth scoping | Guardrail hooks are opt-in via `--with-hooks`. |
+| **Claude Code** | Implemented (`~/.claude/CLAUDE.md`, `~/.claude/skills/`, `PreToolUse` hook snippet) | Verified (installer, rollback, static audit, hook tests) | Installer/doctor and direct `one-way-door-guard.sh` ask contract verified on `v0.4.0`; live isolated-HOME turn blocked by host OAuth scoping | The deprecated hook remains available during the migration window. |
 | **Codex** | Implemented (`~/.codex/AGENTS.md`, `~/.agents/skills/`, `PreToolUse` `--decision deny` snippet) | Verified (installer, rollback, static audit, hook tests) | `v0.4.0` isolated-HOME `current` symlink skill discovery and `AGENTS.md` loading verified; fresh non-interactive `PreToolUse` firing unverified (see [v0.4.0 verification](RELEASE-VERIFICATION.md#v040-release)) | Codex `PreToolUse` requires `--decision deny` ([security model](SECURITY-MODEL.md)). |
 | **OpenCode** | Implemented (`~/.config/opencode/AGENTS.md`, `~/.config/opencode/skills/`, TypeScript guard plugin) | Verified (installer, rollback, JSONC audit tests) | `v0.4.0` isolated-HOME (`--standalone`) `current` symlink skill discovery and `one-way-door-guard.ts` block verified | Does not load Claude/Codex `hooks.json`; uses TS plugin hook. |
 | **`cmux` orchestration** | Implemented (opt-in detached worktree review dispatch via `engentic review dispatch`) | Verified (mocked `cmux` CLI + real temp git worktree tests) | No live `cmux` session run | Requires `cmux` CLI when invoked; not required for core workflows. |
-| **Pi** | Implemented, core-only (`~/.pi/agent/AGENTS.md`, `~/.agents/skills/`; no safety hook and no Tokless mapping in wave 1) | Verified (installer dry-run/apply/rollback, shared-root selective uninstall, static audit) | Not verified in a live Pi session | Shares `~/.agents/skills/` with Codex; planning emits one link per skill and selective uninstall leaves shared skills while the other harness remains. `doctor` reports "no safety hook". |
-| **Antigravity** | Implemented, core-only (`~/.gemini/AGENTS.md`, `~/.gemini/config/skills/`; no safety hook, and no Tokless mapping in wave 1) | Verified (installer dry-run/apply/rollback, static audit) | Not verified in a live Antigravity session | Antigravity documents tool-call hooks (`PreToolUse`/`PostToolUse` in `hooks.json`); Engentic does not install an Antigravity safety-hook adapter. `doctor` reports "no safety hook". |
-| **Muse** | Implemented, core-only, skills-only (`~/.copilot/skills/`; no rules file, no safety hook, no Tokless mapping in wave 1) | Verified (installer dry-run/apply/rollback, static audit) | Not verified in a live Copilot session | No settled global rules file verified from official docs, so no rules target is written. `--only github-copilot` aliases to `copilot`. `doctor` reports "no safety hook". |
-| **Cursor** | Implemented, core-only, skills-only (`~/.cursor/skills/`; no rules file, no safety hook, no Tokless mapping in wave 1) | Verified (installer dry-run/apply/rollback, static audit) | Not verified in a live Cursor session | No settled global rules file verified from official docs, so no rules target is written. `doctor` reports "no safety hook". |
+| **Pi** | Implemented, core-only (`~/.pi/agent/AGENTS.md`, `~/.agents/skills/`; no safety hook and no Tokless mapping in wave 1) | Verified (installer dry-run/apply/rollback, shared-root selective uninstall, static audit) | Not verified in a live Pi session | Shares `~/.agents/skills/` with Codex; planning emits one link per skill and selective uninstall leaves shared skills while the other harness remains. |
+| **Antigravity** | Implemented, core-only (`~/.gemini/AGENTS.md`, `~/.gemini/config/skills/`; no safety hook, and no Tokless mapping in wave 1) | Verified (installer dry-run/apply/rollback, static audit) | Not verified in a live Antigravity session | Antigravity documents tool-call hooks (`PreToolUse`/`PostToolUse` in `hooks.json`); Engentic does not install an Antigravity safety-hook adapter. |
+| **Muse** | Implemented, core-only, skills-only (`~/.copilot/skills/`; no rules file, no safety hook, no Tokless mapping in wave 1) | Verified (installer dry-run/apply/rollback, static audit) | Not verified in a live Copilot session | No settled global rules file verified from official docs, so no rules target is written. `--only github-copilot` aliases to `copilot`. |
+| **Cursor** | Implemented, core-only, skills-only (`~/.cursor/skills/`; no rules file, no safety hook, no Tokless mapping in wave 1) | Verified (installer dry-run/apply/rollback, static audit) | Not verified in a live Cursor session | No settled global rules file verified from official docs, so no rules target is written. |
 | **T3 Code** | Not an install target | Not applicable | Not applicable | T3 Code is a control plane over provider harnesses, not a harness itself; installs into Pi, Antigravity, Claude Code, Codex, and OpenCode surface automatically. |
 | **DeepSeek Harness** | Deferred | Not applicable | Not applicable | Deferred while developer-preview with announced compatibility-breaking changes. Its surfaces (`~/.dsh/AGENTS.md`, `~/.agents/skills`) fit core-only install when stable. |
 

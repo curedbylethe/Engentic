@@ -25,7 +25,7 @@ Command-string and path-string pattern hooks can be bypassed by:
 | **Claude Code** | `PreToolUse` shell hooks in `settings.json` (`Bash`, `Edit`, `Write`) invoking `hooks/one-way-door-guard.sh` (default `--decision ask`) to trigger an interactive approval prompt. On Windows the exec-form snippet invokes `engentic.exe hook one-way-door` directly (matcher adds `PowerShell`). | Native `permissions.deny` rules (take precedence over hooks), OS/sandbox isolation, and remote git branch protection. |
 | **Codex** | `PreToolUse` hooks in `hooks.json` (`Bash|apply_patch`) invoking `hooks/one-way-door-guard.sh --decision deny`; on Windows `commandWindows` invokes `engentic.exe hook one-way-door --decision deny` directly. Codex `PreToolUse` does **not** support `permissionDecision: "ask"` (returning `"ask"` logs hook failure and lets the tool call continue), so Codex must use `"deny"` explicitly. Interacts with `tokless codex-perm` — verify hook ordering on opt-in install. | Codex sandbox mode, `approval_policy = "on-request"`, and remote git branch protection. |
 | **OpenCode** | TypeScript plugins (`ctx.tool.hook("execute.before", ...)`); does **not** load Claude/Codex `hooks.json`. Shell tool verified as `"shell"`; verify file-edit tool names per OpenCode release. | Native `"permission"` map (`"deny"` / `"ask"`) in `opencode.jsonc`, workspace isolation, and remote branch protection. |
-| **Pi, Antigravity, Muse Copilot, Cursor** | No engentic safety hook is installed in wave 1 (core-only support); `doctor` reports "no safety hook" for these harnesses. Do not read core install as hook coverage. | Native harness permissions and approval policies, OS/sandbox isolation, and remote branch protection remain the enforcement layers. |
+| **Pi, Antigravity, Muse Copilot, Cursor** | Engentic provides core-only support for these harnesses. | Native harness permissions and approval policies, OS/sandbox isolation, and remote branch protection remain the enforcement layers. |
 
 ## Execution Safety Contract
 
@@ -75,7 +75,7 @@ The hook also produced false positives on safe commands and false negatives on w
 2. Test the recipe with the harness's own check. For Codex, run `codex execpolicy check` on the exact command. For other harnesses, run a harmless command that matches the rule and confirm that the harness prompts or denies it.
 3. Preview hook removal. `engentic hook remove` previews the change by default and writes nothing. Read the preview and confirm that it names only the legacy hook entries.
 4. Apply hook removal with `engentic hook remove --apply` only after steps 1 and 2 pass. The command prints the backup ID. Use `engentic rollback <backup-id>` to restore the hook settings if a recipe fails in use.
-5. Run `engentic hook remove` again. Confirm that the preview reports nothing left to remove. For native rules, rely on the step 2 test, because `engentic doctor` does not inspect native permissions or sandboxes. Do not read "no safety hook" from `doctor` as a failure when you removed the hook on purpose.
+5. Run `engentic hook remove` again. Confirm that the preview reports nothing left to remove. For native rules, rely on the step 2 test, because `engentic doctor` does not inspect native permissions or sandboxes. Re-run `engentic doctor` to verify the legacy hook warning has cleared.
 
 ### Native permission and sandbox recipes
 
