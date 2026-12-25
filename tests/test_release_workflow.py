@@ -8,9 +8,11 @@ import os
 import pathlib
 import re
 import subprocess
+import tarfile
 import tempfile
 import textwrap
 import unittest
+import zipfile
 
 WORKFLOW = (
     pathlib.Path(__file__).resolve().parent.parent
@@ -154,6 +156,104 @@ class TestReleaseWorkflow(unittest.TestCase):
                         self.assertEqual(result.returncode, 0 if valid else 1, result.stderr)
                         if entry == "merge":
                             self.assertEqual(output.read_text(), f"tag={tag}\n" if valid else "")
+
+    def test_release_archives_ship_linked_dependency_licenses(self) -> None:
+        build = self.text.split("  build:\n", 1)[1].split("\n  publish:", 1)[0]
+        marker = "      - name: Build release archives\n"
+        script = textwrap.dedent(
+            build.split(marker, 1)[1]
+            .split("run: |\n", 1)[1]
+            .split("\n      - name: Stage release archives", 1)[0]
+        )
+        repo = WORKFLOW.resolve().parent.parent.parent
+        license_files = (
+            "LICENSES/BSD-3-Clause-x-sys.txt",
+            "LICENSES/MIT-Goldmark.txt",
+            "LICENSES/MIT-TOML.txt",
+            "LICENSES/MIT-uniseg.txt",
+        )
+        required_text = {
+            "LICENSES/BSD-3-Clause-x-sys.txt": (
+                "Copyright 2009 The Go Authors",
+                "Redistribution and use in source and binary forms",
+                "Neither the name of Google LLC",
+            ),
+            "LICENSES/MIT-Goldmark.txt": (
+                "Copyright (c) 2019 Yusuke Inuzuka",
+                "Permission is hereby granted",
+            ),
+            "LICENSES/MIT-TOML.txt": (
+                "Copyright (c) 2013 TOML authors",
+                "Permission is hereby granted",
+            ),
+            "LICENSES/MIT-uniseg.txt": (
+                "Copyright (c) 2019 Oliver Kuederle",
+                "Permission is hereby granted",
+            ),
+        }
+        with tempfile.TemporaryDirectory() as tmp:
+            directory = pathlib.Path(tmp)
+            for name in ("LICENSE", "NOTICE", "VERSION", *license_files):
+                target = directory / name
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_bytes((repo / name).read_bytes())
+            bindir = directory / "bin"
+            bindir.mkdir()
+            stub = bindir / "go"
+            stub.write_text(textwrap.dedent("""\
+                #!/bin/sh
+                out=""
+                prev=""
+                for arg in "$@"; do
+                  if [ "$prev" = "-o" ]; then out="$arg"; fi
+                  prev="$arg"
+                done
+                printf 'fake binary\\n' > "$out"
+                """))
+            stub.chmod(0o755)
+            result = subprocess.run(
+                ["bash", "-e", "-c", script],
+                cwd=directory,
+                env={
+                    **os.environ,
+                    "PATH": f"{bindir}:{os.environ['PATH']}",
+                    "COPYFILE_DISABLE": "1",
+                },
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(result.returncode, 0, result.stderr)
+            archives = sorted((directory / "dist").iterdir())
+            self.assertEqual(len(archives), 6, [a.name for a in archives])
+
+            def check(members, binary):
+                self.assertEqual(
+                    set(members),
+                    {binary, "LICENSE", "NOTICE", *license_files},
+                )
+                for name, snippets in required_text.items():
+                    body = members[name].decode()
+                    for snippet in snippets:
+                        self.assertIn(snippet, body, f"{name}: {snippet}")
+                notice = members["NOTICE"].decode()
+                self.assertIn("--- rivo/uniseg ---", notice)
+                self.assertIn("Copyright (c) 2019 Oliver Kuederle", notice)
+
+            for archive in archives:
+                with self.subTest(archive=archive.name):
+                    if archive.suffix == ".gz":
+                        with tarfile.open(archive) as tar:
+                            members = {
+                                m.name.rstrip("/"): tar.extractfile(m).read()
+                                for m in tar.getmembers()
+                                if m.isfile()
+                            }
+                        check(members, "engentic")
+                    else:
+                        with zipfile.ZipFile(archive) as zipped:
+                            members = {n: zipped.read(n) for n in zipped.namelist()}
+                        check(members, "engentic.exe")
 
     def test_expected_action_pins(self) -> None:
         for action, sha in EXPECTED_PINS.items():

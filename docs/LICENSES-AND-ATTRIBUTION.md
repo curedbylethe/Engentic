@@ -74,8 +74,13 @@ The following integrations use separately installed projects. Their source code 
 - [yuin/goldmark v1.8.8](https://github.com/yuin/goldmark/tree/v1.8.8) renders record Markdown and tables under the MIT License. See [MIT-Goldmark.txt](../LICENSES/MIT-Goldmark.txt).
 - [rivo/uniseg v0.4.7](https://github.com/rivo/uniseg/tree/v0.4.7) measures terminal
   display widths and identifies grapheme boundaries for doctor output.
-  Its [MIT license](../NOTICE) ships in the release notice.
-- [golang.org/x/sys](https://pkg.go.dev/golang.org/x/sys) provides the macOS and
-  Linux system calls for exclusive renames and private filesystem operations.
-  The module is distributed under its
-  [BSD 3-Clause license](https://cs.opensource.google/go/x/sys/+/refs/tags/v0.49.0:LICENSE).
+  Its [MIT license](../LICENSES/MIT-uniseg.txt) ships in release archives
+  under `LICENSES/` and in [`NOTICE`](../NOTICE).
+- [golang.org/x/sys v0.49.0](https://pkg.go.dev/golang.org/x/sys@v0.49.0) provides
+  the macOS and Linux system calls for exclusive renames and private
+  filesystem operations. The module is distributed under its
+  [BSD 3-Clause license](../LICENSES/BSD-3-Clause-x-sys.txt).
+
+Release archives ship `LICENSE`, `NOTICE`, and the four linked-dependency
+license texts above under `LICENSES/` (`BSD-3-Clause-x-sys.txt`,
+`MIT-Goldmark.txt`, `MIT-TOML.txt`, `MIT-uniseg.txt`).
