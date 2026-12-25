@@ -354,7 +354,8 @@ func TestRetirementInstallProtectsLegacyWrapper(t *testing.T) {
 	cfg := filepath.Join(home, ".codex", "hooks.json")
 	body := `{"hooks":{"PreToolUse":[{"matcher":"Bash|apply_patch","hooks":[` + codexCombinedHook + `] }]}}`
 	escaped := strings.ReplaceAll(body, "one-way-door", `one\u002dway\u002ddoor`)
-	for _, fixture := range []string{body, escaped, "// keep this comment\n" + escaped} {
+	otherEvent := strings.Replace(escaped, "PreToolUse", "PostToolUse", 1)
+	for _, fixture := range []string{body, escaped, "// keep this comment\n" + escaped, otherEvent} {
 		writeRemovalFixture(t, home, ".codex/hooks.json", fixture)
 		// A partial install still switches the shared current link.
 		_, err := PlanInstall(PlanOptions{Home: home, Only: []string{"claude-code"}})
@@ -372,5 +373,29 @@ func TestRetirementInstallProtectsLegacyWrapper(t *testing.T) {
 	}
 	if _, err := PlanInstall(PlanOptions{Home: home, Only: []string{"claude-code"}}); err != nil {
 		t.Fatalf("install remains blocked after migration: %v", err)
+	}
+}
+
+func TestPlanSafetyHookRemovalKeepsLegacyReferencesInOtherEvents(t *testing.T) {
+	cleanToklessEnv(t)
+	home := t.TempDir()
+	body := `{"hooks":{"PreToolUse":[{"matcher":"Bash|apply_patch","hooks":[` + codexCombinedHook +
+		`]}],"PostToolUse":[{"matcher":"Bash|apply_patch","hooks":[` + codexCombinedHook + `]}]}}`
+	path := writeRemovalFixture(t, home, ".codex/hooks.json", body)
+
+	plan, err := planSafetyHookRemoval(home, []string{"codex"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(plan.Entries) != 1 || len(plan.Skipped) != 1 || plan.Skipped[0].Target != path || plan.Skipped[0].Manual == "" {
+		t.Fatalf("want one verified removal and one manual inspection at %s, got %d removals and %d skips", path, len(plan.Entries), len(plan.Skipped))
+	}
+	after := string(plan.Entries[0].AfterBytes)
+	if strings.Contains(after, "PreToolUse") || !strings.Contains(after, "PostToolUse") || !strings.Contains(after, codexCombinedHook) {
+		t.Fatalf("cleanup changed the out-of-scope event: %q", after)
+	}
+	checks := inspectLegacySafetyHooks(home, []string{"codex"})
+	if len(checks) != 2 || checks[0].Command == "" || checks[1].Command != "" || checks[1].Location != path {
+		t.Fatalf("want verified cleanup and manual inspection findings: %+v", checks)
 	}
 }

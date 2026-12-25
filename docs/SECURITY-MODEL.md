@@ -48,7 +48,7 @@ continue to run its old rules until you remove it.
 
 Run `engentic doctor` to locate configurations that need migration. Install can
 pause if changing the shared POSIX wrapper would break an existing hook. Finish
-the cleanup before retrying setup.
+the cleanup before retrying setup. Doctor checks user-level hook files. If you also added the wrapper to project settings, review those entries manually before updating or uninstalling.
 
 ### What the legacy hook checked
 
