@@ -54,6 +54,7 @@ func runDecide(args []string, stdout, stderr io.Writer) int {
 	var repoRoot, planRoot, title, decision, rejected, evidence, date string
 	var all bool
 	var supersedes supersedesList
+	var taskValues stringList
 	positional := ""
 	if command == "check" {
 		positional = "[file]"
@@ -68,9 +69,11 @@ func runDecide(args []string, stdout, stderr io.Writer) int {
 		flags.StringVar(&rejected, "rejected", "", "alternatives rejected and why")
 		flags.StringVar(&evidence, "evidence", "", "what supports it: test, file, measurement")
 		flags.Var(&supersedes, "supersedes", "earlier decision this replaces, D-<n>; repeatable")
+		flags.Var(&taskValues, "task", "`issue-or-slug` or none (repeatable)")
 		flags.StringVar(&date, "date", time.Now().Format(time.DateOnly), "entry date, YYYY-MM-DD")
 	case "list":
 		flags.BoolVar(&all, "all", false, "print superseded entries too")
+		flags.Var(&taskValues, "task", "filter by `issue-or-slug` or none")
 	}
 	maxPositionals := 0
 	if command == "check" {
@@ -80,10 +83,17 @@ func runDecide(args []string, stdout, stderr io.Writer) int {
 	if err == nil && len(positionals) > maxPositionals {
 		err = fmt.Errorf("unexpected argument %q", positionals[maxPositionals])
 	}
+	if err == nil && command == "list" && len(taskValues) > 1 {
+		err = errors.New("--task can only be used once with list")
+	}
 	if errors.Is(err, flag.ErrHelp) {
 		fmt.Fprintln(stdout, strings.TrimSpace(fmt.Sprintf("Usage: engentic decide %s [options] %s", command, positional)))
 		printFlagDefaults(stdout, flags)
 		return 0
+	}
+	var tasks []string
+	if err == nil {
+		tasks, err = workflow.NormalizeDecisionTasks(repoRoot, taskValues)
 	}
 	if err != nil {
 		fmt.Fprintf(stderr, "engentic decide %s: %v\n", command, err)
@@ -108,16 +118,27 @@ func runDecide(args []string, stdout, stderr io.Writer) int {
 
 	switch command {
 	case "add":
+		var inferenceErr error
+		if len(tasks) == 0 {
+			var task string
+			task, inferenceErr = workflow.InferDecisionTask(planRoot, repoRoot)
+			if inferenceErr == nil {
+				tasks = []string{task}
+			}
+		}
 		if err := os.MkdirAll(pathDir(path), 0o755); err != nil {
 			return validateError(stderr, err)
 		}
 		id, err := workflow.AppendDecision(path, workflow.NewDecision{
-			Date: date, Title: title, Decision: decision, Rejected: rejected, Evidence: evidence, Supersedes: supersedes,
+			Date: date, Title: title, Decision: decision, Rejected: rejected, Evidence: evidence, Supersedes: supersedes, Tasks: tasks,
 		})
 		if err != nil {
 			return validateError(stderr, err)
 		}
 		fmt.Fprintf(stdout, "D-%d appended to %s\n", id, path)
+		if inferenceErr != nil {
+			fmt.Fprintln(stderr, "engentic decide add: no task recorded.", strings.Join(strings.Fields(inferenceErr.Error()), " "))
+		}
 		return 0
 	case "list":
 		text, err := readDecisionLog(path)
@@ -125,10 +146,24 @@ func runDecide(args []string, stdout, stderr io.Writer) int {
 			return validateError(stderr, err)
 		}
 		entries, _ := workflow.ParseDecisions(text)
+		current := workflow.CurrentDecisions(entries)
 		if !all {
-			entries = workflow.CurrentDecisions(entries)
+			entries = current
 		}
-		if len(entries) == 0 {
+		if len(tasks) > 0 {
+			missing := 0
+			for _, entry := range current {
+				if len(entry.Tasks) == 0 {
+					missing++
+				}
+			}
+			fmt.Fprintf(stderr, "Current decisions without a recorded task: %d\n", missing)
+			entries = slices.DeleteFunc(entries, func(entry workflow.Decision) bool {
+				// An all-digit selector can also be an inferred slug.
+				return !slices.Contains(entry.Tasks, tasks[0]) && !slices.Contains(entry.Tasks, taskValues[0])
+			})
+		}
+		if len(entries) == 0 && len(tasks) == 0 {
 			fmt.Fprintln(stdout, "No decisions recorded in", path)
 			return 0
 		}
