@@ -2,16 +2,16 @@
 
 ## Supported Versions
 
-`engentic` is currently pre-1.0 (`v0.x`). Security fixes are applied to the `main` branch and included in the next `v0.x` release. Earlier pre-release commits are not backported.
+Security fixes are applied to the `main` branch and included in the next release. They are not backported to earlier releases. To receive a fix, upgrade to the [latest release](https://github.com/curedbylethe/Engentic/releases/latest).
 
 | Version | Supported |
 | :--- | :--- |
-| `main` / latest `v0.4.x` | Yes |
-| Earlier pre-release commits | No |
+| `main` and the latest release | Yes |
+| Earlier releases | No |
 
 ## Reporting a Vulnerability
 
-Please report security vulnerabilities privately using **GitHub Private Vulnerability Reporting** on this repository (`Security` -> `Advisories` -> `Report a vulnerability`) once enabled for public visibility.
+Please report security vulnerabilities privately using **GitHub Private Vulnerability Reporting** on this repository (`Security` -> `Advisories` -> `Report a vulnerability`).
 
 Do **not** open public GitHub issues, pull requests, or discussion threads containing exploit details, unpatched security bugs, or sensitive local data.
 
