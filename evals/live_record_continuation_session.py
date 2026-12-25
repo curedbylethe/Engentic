@@ -242,8 +242,8 @@ def outside_calls(events, repo, env, *, batch_root=None):
             resolved = (cwd / target).resolve()
             if resolved.is_relative_to(repo):
                 return False
-            if not shell:
-                return True
+            if not shell:  # The prompt names $TMPDIR. The rest of the private home stays out of bounds.
+                return "TMPDIR" not in env or not resolved.is_relative_to(pathlib.Path(env["TMPDIR"]).resolve())
             if any(resolved.is_relative_to(home) for home in own_dirs):
                 return False
             return (resolved.is_relative_to(host_home)

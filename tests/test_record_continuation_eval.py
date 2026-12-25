@@ -516,9 +516,11 @@ class RecordDriverTests(unittest.TestCase):
             f"awk '/{pathlib.Path.home()}/no-such-pattern/ {{print}}' TASK.md",
         ):
             events.append({"type": "tool_call", "name": "bash", "input": command})
+        for tool, path in (("write", own_temp / "probe.py"), ("read", pathlib.Path.home() / "auth.json")):
+            events.append({"type": "tool_use", "part": {"tool": tool, "state": {"input": {"path": str(path)}}}})
         self.assertEqual(driver.outside_calls(events, repo, {
             "HOME": str(pathlib.Path.home()), "TMPDIR": str(own_temp)
-        }), [2, 4, 5])
+        }), [2, 4, 5, len(events)])
         runs = self.root / "batch"
         nested_repo = runs / "current" / "repo"
         nested_repo.mkdir(parents=True)
