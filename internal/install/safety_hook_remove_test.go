@@ -366,6 +366,23 @@ func TestRetirementInstallProtectsLegacyWrapper(t *testing.T) {
 			t.Fatal("planning disturbed the old wrapper")
 		}
 	}
+	unrelated := `{"hooks":{"PostToolUse":[{"hooks":[{"type":"command","command":"/usr/bin/printf '%s' one-way-door"}]}]}}`
+	writeRemovalFixture(t, home, ".codex/hooks.json", unrelated)
+	if checks := inspectLegacySafetyHooks(home, []string{"codex"}); len(checks) != 0 {
+		t.Fatalf("unrelated command reported as legacy: %+v", checks)
+	}
+	for _, command := range []string{
+		"/usr/bin/printf '%s' one-way-door",
+		"/usr/bin/printf '%s' $HOME/.agents/engentic/hooks/one-way-door-guard.sh",
+		"engentic hook one-way-door --decision deny",
+		"/some/other/copy/one-way-door-guard.sh",
+	} {
+		writeRemovalFixture(t, home, ".codex/hooks.json", strings.Replace(unrelated, "/usr/bin/printf '%s' one-way-door", command, 1))
+		if _, err := PlanInstall(PlanOptions{Home: home, Only: []string{"claude-code"}}); err != nil {
+			t.Errorf("command %q does not use the shared wrapper: %v", command, err)
+		}
+	}
+
 	writeRemovalFixture(t, home, ".codex/hooks.json", body)
 
 	if _, err := ApplySafetyHookRemoval(HookRemoveOptions{Home: home, Only: []string{"codex"}}); err != nil {

@@ -99,12 +99,33 @@ func checkLegacyHookInstall(home string) error {
 	if err != nil {
 		return err
 	}
-	if len(plan.Entries) != 0 {
-		return legacyHookInstallError(plan.Entries[0].Target, home)
+	usesWrapper := func(data []byte) bool {
+		return hookConfigMatches(data, legacyWrapperName, func(entry map[string]any) bool {
+			command, _ := entry["command"].(string)
+			token := extractHookScriptToken(command)
+			return filepath.Base(token) == legacyWrapperName && isStrictlyInsideDir(expandHomePrefix(token, home), hooks)
+		})
+	}
+	for _, entry := range plan.Entries {
+		if usesWrapper(entry.BeforeBytes) {
+			return legacyHookInstallError(entry.Target, home)
+		}
 	}
 	for _, skip := range plan.Skipped {
-		if skip.Manual == safetyHookManualPath || skip.legacyReference || skip.Manual == safetyHookManualJSON {
+		if skip.Manual == safetyHookManualPath {
 			return legacyHookInstallError(skip.Target, home)
+		}
+		if skip.Manual == safetyHookManualJSON || skip.legacyReference {
+			data, err := readRegularNoFollow(skip.Target)
+			if os.IsNotExist(err) {
+				continue
+			}
+			if err != nil {
+				return err
+			}
+			if usesWrapper(data) {
+				return legacyHookInstallError(skip.Target, home)
+			}
 		}
 	}
 	return nil
@@ -215,7 +236,7 @@ func planSafetyHookRemovalMode(home string, harnesses []string, collectRefusals 
 				Harness: harness, Target: target,
 				Reason:          "hook JSON is malformed or has an unexpected shape and was not rewritten",
 				Manual:          safetyHookManualMalform,
-				legacyReference: hasLegacyHookReference(data),
+				legacyReference: hookConfigMatches(data, "one-way-door", looksLikeEngenticHook),
 			})
 			continue
 		}
@@ -238,40 +259,39 @@ func planSafetyHookRemovalMode(home string, harnesses []string, collectRefusals 
 	return plan, nil
 }
 
-// A readable JSONC file may use escapes in the hook command. Check
-// decoded hook fields for guidance while keeping removal strict.
-func hasLegacyHookReference(data []byte) bool {
+// Inspect decoded hook fields for guidance while keeping removal strict.
+func hookConfigMatches(data []byte, malformedHint string, match func(map[string]any) bool) bool {
 	config, err := stripJSONC(string(data))
 	if err != nil {
-		return strings.Contains(string(data), "one-way-door")
+		return strings.Contains(string(data), malformedHint)
 	}
 	doc, err := decodePlainObject([]byte(config))
 	if err != nil {
-		return strings.Contains(config, "one-way-door")
+		return strings.Contains(config, malformedHint)
 	}
-	return containsLegacyHook(doc["hooks"])
+	return containsHookCommand(doc["hooks"], match)
 }
 
-func containsLegacyHook(node any) bool {
+func containsHookCommand(node any, match func(map[string]any) bool) bool {
 	switch value := node.(type) {
 	case map[string]any:
-		if (value["command"] != nil || value["commandWindows"] != nil) && looksLikeEngenticHook(value) {
+		if (value["command"] != nil || value["commandWindows"] != nil) && match(value) {
 			return true
 		}
 		for _, child := range value {
-			if containsLegacyHook(child) {
+			if containsHookCommand(child, match) {
 				return true
 			}
 		}
 	case []any:
-		return slices.ContainsFunc(value, containsLegacyHook)
+		return slices.ContainsFunc(value, func(child any) bool { return containsHookCommand(child, match) })
 	}
 	return false
 }
 
 func hasLegacyHookEntries(raw []byte) bool {
 	value, err := decodePlain(raw)
-	return err == nil && containsLegacyHook(value)
+	return err == nil && containsHookCommand(value, looksLikeEngenticHook)
 }
 
 func sha256Hex(data []byte) string {
@@ -539,28 +559,44 @@ func safetyHookTemplates(harness string) []hookTemplate {
 	return nil
 }
 
-// looksLikeEngenticHook joins command, commandWindows and args before
-// testing, because the shipped Windows form splits them across fields.
+const legacyWrapperName = "one-way-door-guard.sh"
+
+// Recognize actual wrapper or legacy CLI invocations. An unrelated command
+// can use the words "one-way-door" without depending on Engentic.
 func looksLikeEngenticHook(entry map[string]any) bool {
-	var b strings.Builder
 	for _, key := range []string{"command", "commandWindows"} {
-		if s, ok := entry[key].(string); ok {
-			b.WriteString(s)
-			b.WriteByte(' ')
+		command, _ := entry[key].(string)
+		if filepath.Base(extractHookScriptToken(command)) == legacyWrapperName {
+			return true
 		}
-	}
-	switch a := entry["args"].(type) {
-	case string:
-		b.WriteString(a)
-	case []any:
-		for _, x := range a {
-			if s, ok := x.(string); ok {
-				b.WriteString(s)
-				b.WriteByte(' ')
+
+		// Native Windows forms can place the subcommand in a separate args
+		// field. Normalize path separators before tokenizing the executable.
+		words := splitShellWords(strings.ReplaceAll(command, "\\", "/"))
+		if len(words) == 0 {
+			continue
+		}
+		switch strings.ToLower(filepath.Base(words[0])) {
+		case "engentic", "engentic.exe", "agent-kit", "agent-kit.exe":
+		default:
+			continue
+		}
+		if key == "command" && len(words) == 1 {
+			switch args := entry["args"].(type) {
+			case string:
+				words = append(words, splitShellWords(args)...)
+			case []any:
+				for _, arg := range args {
+					text, _ := arg.(string)
+					words = append(words, text)
+				}
 			}
 		}
+		if len(words) >= 3 && words[1] == "hook" && words[2] == "one-way-door" {
+			return true
+		}
 	}
-	return strings.Contains(b.String(), "one-way-door")
+	return false
 }
 
 func entryMatchesTemplate(entry map[string]any, matcher string, templates []hookTemplate) bool {
