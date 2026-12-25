@@ -32,13 +32,13 @@ type recordDecision struct {
 }
 
 type recordPrivacy struct {
-	origin                                                    *forgeIdentity
-	explained                                                 map[string]bool
-	decisions                                                 map[string]recordDecision
-	findings                                                  map[string]recordFinding
-	order                                                     []string
-	preview, skipIdentifiers, renderedKey, renderedAssignment bool
-	tracked                                                   map[string]bool
+	origin                                *forgeIdentity
+	explained                             map[string]bool
+	decisions                             map[string]recordDecision
+	findings                              map[string]recordFinding
+	order                                 []string
+	preview, skipIdentifiers, renderedKey bool
+	tracked                               map[string]bool
 }
 
 func (m recordMatch) id() string {
@@ -46,7 +46,7 @@ func (m recordMatch) id() string {
 }
 
 var recordHomeTemp = regexp.MustCompile(`(?i)(?:[A-Z]:[\\/](?:Users|Documents and Settings|Windows[\\/]Temp)[\\/]|/(?:private/)?(?:tmp|var/tmp|var/folders)/|/root/)[^\s<>"\x60',;)\]|}]+`)
-var recordLocalPath = regexp.MustCompile(`(?:~[A-Za-z0-9._-]*/|\.opencode)[^\s<>"\x60',;)\]|}]*`)
+var recordLocalPath = regexp.MustCompile(`(?:~[A-Za-z0-9._-]*/|\.opencode)[^~\s<>"\x60',;)\]|}]*`)
 var recordIPv6 = regexp.MustCompile(`(?i)(?:[0-9a-f]{0,4}:){2,}[0-9a-f:.%_-]*`)
 var recordRepoURL = regexp.MustCompile(`(?i)(?:https?://|ssh://|git@)[^\s<>"\x60',;)\]|}]+`)
 var recordValueEnd = regexp.MustCompile(`[<>\x60|)\]]`)
@@ -96,6 +96,9 @@ func (p *recordPrivacy) matches(text string) []recordMatch {
 		if strings.HasSuffix(value, "/") && !strings.Contains(strings.TrimSuffix(value, "/"), "/") &&
 			strings.HasPrefix(value, "~") {
 			continue
+		}
+		if at[1] < len(text) && text[at[1]] == '~' {
+			value = strings.TrimSuffix(value, "/")
 		}
 		add(at[0], at[0]+len(value), "local-path-review", value, false, false)
 	}
@@ -226,7 +229,7 @@ func (p *recordPrivacy) clean(file, text string) string {
 		id := p.note(file, text, match)
 		replace := p.decisions[id].Action != "keep"
 		if p.preview {
-			replace = match.kind == "assignment"
+			replace = replace && match.kind == "assignment"
 		}
 		if !covered && (match.always || replace) {
 			replacements = append(replacements, match)
@@ -267,7 +270,6 @@ func (p *recordPrivacy) finalCheck(page string) bool {
 		text = decodeRecordValue(text)
 		for _, match := range p.matches(text) {
 			p.renderedKey = p.renderedKey || match.key
-			p.renderedAssignment = p.renderedAssignment || match.kind == "assignment"
 			if match.always || p.decisions[match.id()].Action != "keep" {
 				p.note("Rendered record", text, match)
 				ok = false

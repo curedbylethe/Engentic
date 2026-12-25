@@ -49,6 +49,8 @@ const recordLinkSyntax = `\[([^]\n]+)\]\(((?:[^()\n]|\([^()\n]*\))*)\)`
 var recordLinkPattern = regexp.MustCompile(recordLinkSyntax)
 var recordInline = regexp.MustCompile("``([^`]|`[^`])+``|`[^`\n]+`|" + recordLinkSyntax +
 	`|\*\*[^*\n]+\*\*|\*[^\s*](?:[^*\n]*[^\s*])?\*`)
+var recordHeader = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9 -]*:[ \t]+\S`)
+var recordHeaderStart = regexp.MustCompile(`^(?:Repo-ID|Repo|Issue|PR|Branch|Lane|Source|Stage status|Research|Gaps|Open questions):`)
 var recordList = regexp.MustCompile(`^([ \t]*)([-+*]|[0-9]+[.)])[ \t]+(.*)$`)
 var recordStageState = regexp.MustCompile(`(?i)\b(pending|in progress|complete|blocked)\b`)
 
@@ -386,8 +388,18 @@ func recordMarkdown(out *strings.Builder, text, source string, links map[string]
 		return result.String()
 	}
 	lines := strings.Split(text, "\n")
+	leading, inHeader := true, false
 	for i := 0; i < len(lines); {
 		line := strings.TrimSpace(lines[i])
+		if leading && recordHeader.MatchString(line) && (inHeader || recordHeaderStart.MatchString(line)) {
+			inHeader = true
+			fmt.Fprintf(out, "<p>%s</p>\n", inline(line))
+			i++
+			continue
+		}
+		if inHeader || line != "" && !(i == 0 && strings.HasPrefix(line, "# ")) {
+			leading = false
+		}
 		switch {
 		case line == "":
 			i++
@@ -404,7 +416,7 @@ func recordMarkdown(out *strings.Builder, text, source string, links map[string]
 			}
 			out.WriteString("</code></pre>\n")
 		case recordTableAt(lines, i):
-			out.WriteString(`<div class="table-scroll" tabindex="0"><table><thead>`)
+			out.WriteString(`<div class="table-scroll" tabindex="0" role="region" aria-label="Table"><table><thead>`)
 			recordRow(out, line, "th", inline)
 			out.WriteString("</thead><tbody>")
 			for i += 2; i < len(lines) && strings.Contains(lines[i], "|") && strings.TrimSpace(lines[i]) != ""; i++ {
@@ -529,7 +541,11 @@ func recordItems(out *strings.Builder, lines []string, i int, source string, lin
 	if len(first[2]) > 1 {
 		tag = "ol"
 	}
-	out.WriteString("<" + tag + ">\n")
+	if start := first[2][:len(first[2])-1]; tag == "ol" && start != "1" {
+		fmt.Fprintf(out, "<ol start=\"%s\">\n", start)
+	} else {
+		out.WriteString("<" + tag + ">\n")
+	}
 	for i < len(lines) {
 		item := recordList.FindStringSubmatch(lines[i])
 		if item == nil || len(item[1]) != indent || (len(item[2]) > 1) != (tag == "ol") {

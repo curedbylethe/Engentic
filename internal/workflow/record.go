@@ -176,8 +176,9 @@ func WriteRecord(repoRoot, selector string, options RecordOptions, out io.Writer
 		page = written
 	}
 	passed := record.privacy.finalCheck(page) && !record.privacy.unresolved()
-	if record.privacy.preview && (record.privacy.renderedKey || record.privacy.renderedAssignment) {
-		return errors.New("private preview contains a rendered credential or secret assignment; edit or omit the source")
+	if record.privacy.preview && record.privacy.renderedKey {
+		record.report(out)
+		return errors.New("private preview contains a rendered credential; edit or omit the source")
 	}
 	if action != "" {
 		if err := record.saveDecision(action, options, reason); err != nil {

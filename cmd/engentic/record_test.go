@@ -291,6 +291,67 @@ func TestRecordReviewRemediation(t *testing.T) {
 	page = recordText(t, filepath.Join(dir, "issue-1.eng.html"))
 	recordContains(t, page, "Private local record")
 	recordExcludes(t, page, key, key[4:])
-	recordExcludes(t, recordCLI(t, 1, "#1"), key, key[4:])
+	diagnostics := recordCLI(t, 1, "#1")
+	recordContains(t, diagnostics, `"Rendered record":`, "gh-token")
+	recordExcludes(t, diagnostics, key, key[4:])
+
+}
+
+func TestRecordPreviewAssignmentReview(t *testing.T) {
+	repo, _, root, plans := statusTestRepo(t)
+	t.Chdir(repo)
+	dir := statusPlan(t, plans, root, "issue-1", "main", "example/repo#1")
+	index := filepath.Join(dir, "README.md")
+	workflowFile(t, index, "Repo-ID: "+root+"\nRepo: "+statusOrigin+"\nIssue: example/repo#1\n\n"+
+		"The author: `someone-long-name`.\n\nSet `TOKEN`: `abcdef123456` now.\n\nACTUAL_TOKEN=another-example\n")
+	out := recordCLI(t, 0, "#1")
+	recordContains(t, out, "assignment")
+	recordExcludes(t, out, "someone-long-name", "abcdef123456", "another-example")
+	page := recordText(t, filepath.Join(dir, "issue-1.eng.html"))
+	recordContains(t, page, "someone-long-name", "abcdef123456", "ACTUAL_TOKEN=[redacted]")
+	id := regexp.MustCompile(`assignment:[a-f0-9]{64}`).FindString(out)
+	if id == "" {
+		t.Fatal(out)
+	}
+	recordCLI(t, 0, "#1", "--keep", id, "--reason", "Synthetic example")
+	recordCLI(t, 0, "#1")
+	recordContains(t, recordText(t, filepath.Join(dir, "issue-1.eng.html")), "ACTUAL_TOKEN=another-example")
+}
+
+func TestRecordLookupRejectsDanglingPlanBeforeFallback(t *testing.T) {
+	repo, _, root, plans := statusTestRepo(t)
+	t.Chdir(repo)
+	plan := statusPlan(t, plans, root, "issue-1", "main", "example/repo#1")
+	task := filepath.Join(filepath.Dir(plan), "FASTLANE", "issue-2.md")
+	workflowFile(t, task, "Repo-ID: "+root+"\nRepo: "+statusOrigin+"\nIssue: example/repo#2\nBranch: main\n\nSynthetic fallback.\n")
+	path := filepath.Join(filepath.Dir(plan), "issue-2")
+	if err := os.Symlink(filepath.Join(t.TempDir(), "missing"), path); err != nil {
+		t.Skipf("symlinks unavailable: %v", err)
+	}
+	recordContains(t, recordCLI(t, 1, "#2"), "refusing symlink")
+	output := strings.TrimSuffix(task, ".md") + ".eng.html"
+	if _, err := os.Stat(output); !os.IsNotExist(err) {
+		t.Fatalf("unexpected fast-lane output: %v", err)
+	}
+	for _, name := range []string{"README.md", "BRANCH"} {
+		t.Run(name, func(t *testing.T) {
+			file := filepath.Join(plan, name)
+			target := filepath.Join(t.TempDir(), name)
+			if err := os.Rename(file, target); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.Symlink(target, file); err != nil {
+				t.Fatal(err)
+			}
+			recordContains(t, recordCLI(t, 1, "#1"), "refusing symlink")
+			if err := os.Remove(file); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.Rename(target, file); err != nil {
+				t.Fatal(err)
+			}
+
+		})
+	}
 
 }

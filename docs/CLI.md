@@ -413,7 +413,7 @@ Run `engentic record <task>` from the task repository. Use an issue reference, t
 
 The record includes the plan or scope note, applicable reviews, current decisions linked to the task, and any research reports you select. Pass `--research <slug>` once per report. The task must name each report on a `Research:` line. The default opening summary uses the task title and first paragraph. Pass `--summary FILE` for an author summary of up to 200 words.
 
-- The default creates a private, unchecked preview. It replaces known credentials, home and temporary paths, and secret assignments. Other review values stay visible in the private preview. The terminal report masks findings.
+- The default creates a private, unchecked preview. It replaces known credentials and home and temporary paths. It also masks assignments detected in the source unless a recorded keep decision applies. Other review values stay visible in the private preview. The terminal report masks findings.
 - `--check` checks the same content as `--share`, lists masked findings, and writes no HTML. It exits nonzero while any finding remains unresolved.
 - `--keep ID[,ID...]` or `--replace ID[,ID...]` with `--reason "…"` records decisions for current review findings. Use the same summary and research options you checked. Automatic replacements cannot be kept.
 - `--omit FILE --reason "…"` leaves a selected file out. Use the file name printed in the preview, such as `RESEARCH/report.md`.

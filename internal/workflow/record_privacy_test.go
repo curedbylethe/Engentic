@@ -4,8 +4,6 @@ import (
 	"fmt"
 	"html"
 	"math"
-	"os"
-	"path/filepath"
 	"regexp"
 	"slices"
 	"strconv"
@@ -157,24 +155,6 @@ func TestRecordPathFindingStableAcrossMarkup(t *testing.T) {
 	}
 }
 
-func TestRecordStrictLookupRejectsBeforeParsingMetadata(t *testing.T) {
-	root := t.TempDir()
-	target := filepath.Join(t.TempDir(), "target.md")
-	if err := os.WriteFile(target, []byte("Issue: #777\n"), 0600); err != nil {
-		t.Fatal(err)
-	}
-	path := filepath.Join(root, "README.md")
-	if err := os.Symlink(target, path); err != nil {
-		t.Skipf("symlinks unavailable: %v", err)
-	}
-	if headers, err := readPlanMetadata(path, false); err != nil || headers["issue"] != "#777" {
-		t.Fatalf("ordinary lookup did not read the target: %v, %v", headers, err)
-	}
-	if headers, err := lookupPlanMetadata(root, path, false, true); err == nil || headers != nil {
-		t.Fatalf("record lookup used symlink target metadata: %v, %v", headers, err)
-	}
-}
-
 func TestRecordMarkdownRegression(t *testing.T) {
 	var out strings.Builder
 	recordMarkdown(&out, "**wrapped\nbold with `code` and [link](https://example.com/a_(b))**\n\n"+
@@ -186,7 +166,7 @@ func TestRecordMarkdownRegression(t *testing.T) {
 		"<strong>wrapped bold with <code>code</code> and <a href=\"https://example.com/a_(b)\"",
 		"*.go and *.md, 2 * 3 * 4, and <code>a ` b</code>",
 		"<pre><code>body\n</code></pre>", "<td>a|b</td>", "<blockquote><p>One Two</p>",
-		"<div class=\"table-scroll\" tabindex=\"0\">",
+		"<div class=\"table-scroll\" tabindex=\"0\" role=\"region\" aria-label=\"Table\">",
 	} {
 		if !strings.Contains(page, want) {
 			t.Errorf("missing %q in %s", want, page)
@@ -194,5 +174,31 @@ func TestRecordMarkdownRegression(t *testing.T) {
 	}
 	if strings.Count(page, "<ol") != 1 || strings.Count(page, "<li>") != 3 {
 		t.Errorf("list restarted: %s", page)
+	}
+}
+
+func TestRecordReviewListNumbersAndHeaders(t *testing.T) {
+	var out strings.Builder
+	recordMarkdown(&out, "Repo-ID: abc\nRepo: example\nIssue: #14\nStage status: tracked\n\n"+
+		"A wrapped\nparagraph.\n\n1. First\n\nUnindented prose.\n\n3. Third\n\nMore prose.\n\n5. Fifth\n\n"+
+		"| A | B |\n| --- | --- |\n| a | b |\n", "", nil)
+	page := out.String()
+	for _, want := range []string{
+		"<p>Repo-ID: abc</p>\n<p>Repo: example</p>\n<p>Issue: #14</p>\n<p>Stage status: tracked</p>",
+		"<p>A wrapped paragraph.</p>", `<ol start="3">`, `<ol start="5">`,
+		`<div class="table-scroll" tabindex="0" role="region" aria-label="Table">`,
+	} {
+		if !strings.Contains(page, want) {
+			t.Errorf("missing %q in %s", want, page)
+		}
+	}
+}
+
+func TestRecordAdjacentTildePaths(t *testing.T) {
+	p := recordPrivacy{findings: map[string]recordFinding{}}
+	p.clean("README.md", "`~/.claude/settings.json`/`~/.codex/hooks.json`")
+	p.finalCheck("<p><code>~/.claude/settings.json</code>/<code>~/.codex/hooks.json</code></p>")
+	if len(p.order) != 2 {
+		t.Fatalf("want two paths across source and HTML, got %v", p.order)
 	}
 }
