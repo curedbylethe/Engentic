@@ -2,6 +2,7 @@ package install
 
 import (
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
 	"slices"
@@ -1187,9 +1188,14 @@ func TestRetirementUpgradePreservesExistingHookLink(t *testing.T) {
 		t.Fatalf("want backup order current then hooks, got %+v", updates)
 	}
 	var order []string
+	failCurrent := false
 	replacePathHook = func(src, dst string) error {
 		if !samePath(dst, hooks) && !samePath(dst, current) {
 			return os.Rename(src, dst)
+		}
+		if failCurrent && samePath(dst, current) {
+			failCurrent = false
+			return errors.New("injected current link failure")
 		}
 		if err := replaceLinkPath(src, dst); err != nil {
 			return err
@@ -1233,6 +1239,14 @@ func TestRetirementUpgradePreservesExistingHookLink(t *testing.T) {
 	if restored, err := os.Readlink(hooks); err != nil || !samePath(restored, originalTarget) {
 		t.Fatalf("rollback restored wrapper link to %q, want %q (err=%v)", restored, originalTarget, err)
 	}
+	failCurrent = true
+	if _, err := ApplyInstall(ApplyOptions{PlanOptions: opts}); err == nil || !strings.Contains(err.Error(), "injected current link failure") {
+		t.Fatalf("want failure after pinning the hook link: %v", err)
+	}
+	if restored, err := os.Readlink(hooks); err != nil || !sameStoredLinkTarget(hooks, restored, originalTarget) {
+		t.Fatalf("failed release switch left hook link at %q, want %q (err=%v)", restored, originalTarget, err)
+	}
+
 	delete(owned.ManagedSymlinks, canonicalOwnershipKey(hooks))
 	if err := SaveOwnershipManifest(DefaultOwnershipPath(home), owned); err != nil {
 		t.Fatal(err)

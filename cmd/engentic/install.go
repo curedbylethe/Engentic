@@ -357,6 +357,9 @@ func runInstaller(command string, args []string, stdout, stderr io.Writer, setup
 		for _, s := range res.HookSkipped {
 			fmt.Fprintf(stderr, "WARNING: legacy safety hook not removed at %s (%s): %s %s\n", s.Target, s.Harness, s.Reason, s.Manual)
 		}
+		if res.LegacyHookWrapperRemoved != "" {
+			fmt.Fprintf(stderr, "WARNING: removed the legacy safety hook wrapper at %s. Review user and project Claude Code and Codex hook settings for remaining references and remove them manually.\n", res.LegacyHookWrapperRemoved)
+		}
 		return emitJSON(res)
 
 	case *apply:
