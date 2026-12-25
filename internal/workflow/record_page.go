@@ -101,7 +101,6 @@ func (r *engineeringRecord) render(colors, theme string) string {
 			}
 		}
 	}
-
 	add("plan", "Plan", "", &body)
 
 	if len(sections) >= 4 {
@@ -232,7 +231,9 @@ func (r *engineeringRecord) renderReadiness(out *strings.Builder, main string, l
 	warn := func(message string) { warnings = append(warnings, message) }
 	switch {
 	case review == nil || review.Reports == 0:
-		neutral = append(neutral, "No review is recorded")
+		warn("No review is recorded.")
+	case review.Latest == nil && review.Reports == 1:
+		warn("The only review report does not apply to this checkout.")
 	case review.Latest == nil:
 		warn(fmt.Sprintf("None of the %d review reports applies to this checkout.", review.Reports))
 	case doc == nil:
@@ -466,7 +467,6 @@ func (r *engineeringRecord) renderReviews(out *strings.Builder, links map[string
 				blocking = "no blocking findings"
 			} else {
 				blocking = recordQuantity(*count, "blocking finding", "blocking findings")
-
 			}
 		}
 		label += " — " + blocking
@@ -523,10 +523,10 @@ func (r *engineeringRecord) planLabel(doc recordDocument) string {
 		return "Scope note"
 	}
 	if stage := planStageFilename.FindStringSubmatch(name); stage != nil {
-		title, _ := recordIntro(doc.text)
+		title, paragraph := recordIntro(doc.text)
 		lines := strings.Split(strings.TrimSpace(doc.text), "\n")
 		start, end, _ := recordHeaderBlock(lines)
-		goal := ""
+		goal := paragraph
 		for _, field := range recordFields(lines[start:end], recordHeader) {
 			if strings.EqualFold(field.key, "Goal") {
 				goal = field.value
@@ -540,7 +540,7 @@ func (r *engineeringRecord) planLabel(doc recordDocument) string {
 		}
 		if title == "" || len(strings.Fields(title)) > 14 || strings.EqualFold(strings.ReplaceAll(title, " ", "-"), slug) {
 			if goal != "" && len(strings.Fields(goal)) <= 14 {
-				title = goal
+				title = strings.TrimSuffix(goal, ".")
 			} else {
 				title = strings.ToUpper(slug[:1]) + strings.ReplaceAll(slug[1:], "-", " ")
 			}

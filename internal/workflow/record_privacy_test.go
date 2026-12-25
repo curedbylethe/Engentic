@@ -243,6 +243,31 @@ func TestRecordGoldmarkFinalPrivacy(t *testing.T) {
 			t.Fatal("final scan missed a credential exposed by Markdown")
 		}
 	}
+	for _, test := range []struct {
+		markdown, want string
+	}{
+		{"## Addressed\n\nDate: today\nChange: `valid`\nHead: abc", "Date: today<br>\nChange: <code>valid</code><br>\nHead: abc"},
+		{"## Notes\n\nGaps: none\nOpen questions: none", "Gaps: none<br>\nOpen questions: none"},
+		{"## Notes\n\nResult: ordinary prose\ncontinues here.", "Result: ordinary prose\ncontinues here."},
+		{"## Notes\n\nOrdinary prose\nResult: unchanged", "Ordinary prose\nResult: unchanged"},
+	} {
+		var out strings.Builder
+		recordMarkdown(&out, test.markdown, "", nil)
+		if !strings.Contains(out.String(), test.want) {
+			t.Errorf("want %q in %s", test.want, out.String())
+		}
+	}
+	for _, markdown := range []string{
+		"Status: " + key[:4] + "\n" + key[4:] + ": sample",
+		"Status: " + key[:4] + "**" + key[4:] + "**\nHead: abc",
+	} {
+		var out strings.Builder
+		recordMarkdown(&out, "## Addressed\n\n"+markdown, "", nil)
+		privacy := recordPrivacy{findings: map[string]recordFinding{}}
+		if privacy.finalCheck(out.String()) || !privacy.renderedKey {
+			t.Error("final scan missed a credential near a metadata line break")
+		}
+	}
 }
 
 func TestRecordCSSBudget(t *testing.T) {
@@ -288,6 +313,18 @@ func TestRecordMetadataAndDefaultLabels(t *testing.T) {
 	if summary != "Inspect output" {
 		t.Errorf("summary = %q", summary)
 	}
+	r := engineeringRecord{status: StatusReport{Task: &StatusTask{Lane: "plan"}}}
+	for _, test := range []struct{ text, want string }{
+		{"# Stage 01 — key formats\n\nExtend session key coverage.", "Stage 1 — Extend session key coverage"},
+		{"# Stage 01 — Key formats\n\nGoal: Recognize more key formats.", "Stage 1 — Recognize more key formats"},
+		{"# Stage 01 — Extend key coverage\n\nUse this paragraph only as a fallback.", "Stage 1 — Extend key coverage"},
+		{"# Stage 01 — Key formats\n\nThis paragraph has far too many words to serve as a short label for this stage.", "Stage 1 — Key formats"},
+	} {
+		doc := recordDocument{path: "STAGE-01-key-formats.md", text: test.text}
+		if label := r.planLabel(doc); label != test.want {
+			t.Errorf("stage label = %q, want %q", label, test.want)
+		}
+	}
 	topic := recordDocument{name: "workflow-api.md", text: "Question: What works?\n\n# Decision\n\nWORKFLOW.md describes the workflow. That workflow uses the API."}
 	if title := researchTitle(topic); title != "Workflow API" {
 		t.Errorf("research title = %q", title)
@@ -301,14 +338,16 @@ func TestRecordReadinessReviewAvailability(t *testing.T) {
 		want   string
 	}{
 		{nil, "No review is recorded."},
+		{&StatusReview{}, "No review is recorded."},
+		{&StatusReview{Reports: 1}, "The only review report does not apply to this checkout."},
 		{&StatusReview{Reports: 2}, "None of the 2 review reports applies to this checkout."},
 		{&StatusReview{Reports: 2, Latest: statusString("REVIEW-1234.md")}, "The latest applicable review is left out of this record."},
 	} {
 		r.status.Review = test.review
 		var out strings.Builder
 		r.renderReadiness(&out, "", nil)
-		if !strings.Contains(out.String(), test.want) {
-			t.Errorf("want %q in %s", test.want, out.String())
+		if !strings.Contains(out.String(), `<p class="warn"><strong>Attention:</strong> `+test.want+`</p>`) {
+			t.Errorf("want warning %q in %s", test.want, out.String())
 		}
 	}
 }

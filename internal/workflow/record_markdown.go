@@ -111,8 +111,13 @@ func recordMarkdown(out *strings.Builder, markdown, source string, links map[str
 			return ast.WalkContinue, nil
 		})
 		ast.Walk(doc, func(n ast.Node, entering bool) (ast.WalkStatus, error) {
-			if heading, ok := n.(*ast.Heading); ok && entering {
-				heading.Level = min(6, heading.Level-minLevel+3)
+			if entering {
+				switch node := n.(type) {
+				case *ast.Heading:
+					node.Level = min(6, node.Level-minLevel+3)
+				case *ast.Paragraph:
+					recordHeaderBreaks(node, data)
+				}
 			}
 			return ast.WalkContinue, nil
 		})
@@ -134,7 +139,6 @@ func recordMarkdown(out *strings.Builder, markdown, source string, links map[str
 		writeRecordFields(out, recordFields(lines[start:end], recordHeader), render)
 		lines = lines[after:]
 	}
-
 	if strings.EqualFold(filepath.Base(source), "DECISIONS.md") {
 		for i, line := range lines {
 			if recordDecisionField.MatchString(line) {
@@ -158,6 +162,39 @@ func recordMarkdown(out *strings.Builder, markdown, source string, links map[str
 		}
 	}
 	render(strings.Join(lines, "\n"), false)
+}
+
+// Keep adjacent header lines readable without changing the Markdown source.
+func recordHeaderBreaks(p *ast.Paragraph, source []byte) {
+	lines := p.Lines()
+	if lines.Len() < 2 {
+		return
+	}
+	first := lines.At(0)
+	if !recordHeader.Match(first.Value(source)) {
+		return
+	}
+	breaks := map[int]bool{}
+	for i := 1; i < lines.Len(); i++ {
+		line := lines.At(i)
+		if recordHeader.Match(line.Value(source)) {
+			previous := lines.At(i - 1)
+			breaks[previous.Stop-1] = true
+		}
+	}
+	if len(breaks) == 0 {
+		return
+	}
+	ast.Walk(p, func(n ast.Node, entering bool) (ast.WalkStatus, error) {
+		if node, ok := n.(*ast.Text); ok && entering && node.SoftLineBreak() {
+			end := node.Segment.Stop
+			if newline := bytes.IndexByte(source[end:], '\n'); newline >= 0 && breaks[end+newline] {
+				node.SetSoftLineBreak(false)
+				node.SetHardLineBreak(true)
+			}
+		}
+		return ast.WalkContinue, nil
+	})
 }
 
 type recordField struct{ key, value string }
