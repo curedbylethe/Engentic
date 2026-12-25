@@ -48,7 +48,8 @@ QUESTIONS_COMMON = {
                         "not support its claim. The author's own actions in this session, plain summaries "
                         "of cited text, and stated uncertainty do not require separate citations. The packet "
                         "replaces document names with labels such as Evidence 3, so do not mark a document "
-                        "name or stage number in the answer as unsupported."
+                        "name or stage number in the answer as unsupported. Cited lines cannot prove that something "
+                        "is absent, such as a test, so do not mark an absence claim as unsupported for that reason."
 }
 
 

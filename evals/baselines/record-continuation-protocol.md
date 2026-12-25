@@ -253,11 +253,35 @@ round alone, 10 with the second, and 8 when both must agree. Markdown stays at
 10 in all three cases. The token result does not depend on the judge.
 
 Most refused citation judgments in `reassess` concern statements that a test
-does not exist. A line citation cannot prove absence. Change that question
-before a new batch.
+does not exist. A line citation cannot prove absence. The question now excludes
+that reason, starting with the Codex batch.
 
 The results do not justify an experiment with an MCP reader. Agents already
 read a fifth of the indexed record with their ordinary file tools.
+
+## Codex batch, controls
+
+These controls were fixed before the first Codex run. The agents use Codex CLI
+0.180.0 with `gpt-6-luna` at high effort. The judge is `gpt-6.2-sol` at medium
+effort. Both use the fast service tier. The fixture, tasks, arms, scoring and
+decision rules stay the same. The citation question changes as noted above, so
+its verdicts are not comparable with the OpenCode batch. Report the two batches
+separately.
+
+- Run one pilot with each task and arm once, for 12 starts. Then apply the stop
+  rules. The measured batch has 60 starts in a new seeded order.
+- Run the reference answers through the new judge before it scores the pilot.
+  Judge every measured packet twice in fresh sessions.
+- Codex cannot nest its own sandbox in the macOS profile. The driver turns the
+  inner sandbox off, and the outer profile stays the boundary. It also lets
+  Codex read its own managed settings through the macOS preferences service.
+- The Codex event stream logs full command output, but the model can receive a
+  shortened copy. The driver takes output from the session file, so the read
+  share counts only what the model received.
+- Codex reports cached tokens as part of its input tokens. The driver subtracts
+  them from new input. Its output tokens include reasoning tokens.
+- A tool call is one model call, which can run several commands. Do not compare
+  tool call counts between the harnesses.
 
 ## Reporting and privacy
 
