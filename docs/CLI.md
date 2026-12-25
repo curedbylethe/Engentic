@@ -164,9 +164,10 @@ pass confirms the evidence on disk. Runtime availability remains unverified.
 The Safety hooks diagnostics count warnings for legacy Engentic hooks. Each
 warning lists the harness and exact configuration or plugin location, with
 guidance to configure native permissions and sandboxing. Verified entries
-offer `engentic hook remove --apply`. Modified or ambiguous entries need
-manual review. For a custom target, keep the same `--home` when running
-cleanup. See [the migration guide](SECURITY-MODEL.md#migrating-from-the-legacy-safety-hook).
+offer `engentic hook remove --apply`, with `--home` for a custom home.
+The command targets the affected harness when you limit the doctor scope or
+another harness has a configuration path that cleanup refuses. Modified or
+ambiguous entries need manual review. See [the migration guide](SECURITY-MODEL.md#migrating-from-the-legacy-safety-hook).
 
 JSON reports include `harness`, `location`, `action`, and `guide` on
 `legacy-safety-hook` findings, with `command` on verified entries.

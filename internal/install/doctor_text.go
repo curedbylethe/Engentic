@@ -387,9 +387,8 @@ func (r DoctorReport) WriteText(out io.Writer, options DoctorTextOptions) error 
 	w.diagnostics(bySection, ownershipFailed)
 
 	grouped := groupDoctorFindings(findings)
-	reinstalls, hasCommand := 0, false
+	reinstalls := 0
 	for _, finding := range grouped {
-		hasCommand = hasCommand || finding.text.command != ""
 		if finding.text.command == doctorReinstall {
 			reinstalls++
 		}
@@ -400,7 +399,7 @@ func (r DoctorReport) WriteText(out io.Writer, options DoctorTextOptions) error 
 			continue
 		}
 		w.section(severity.heading)
-		if hasCommand && len(scope) > 0 {
+		if reinstalls > 0 && len(scope) > 0 {
 			w.wrap("", 0, "Keep "+strings.Join(scope, ", ")+" when running installer recovery commands.", "2")
 			scope = nil
 		}

@@ -1,6 +1,7 @@
 import json
 import os
 import pathlib
+import shlex
 import subprocess
 import sys
 import tempfile
@@ -22,8 +23,6 @@ class TestInstaller(unittest.TestCase):
                 "opencode": ("opencode custom/plugins/engentic-one-way-door-guard.ts", "opencode/one-way-door-guard.ts"),
             }
             scope = ["--home", home]
-            for harness in targets:
-                scope.extend(["--only", harness])
 
             help_output = run_cli("install", "--help", env=env, check=True).stdout
             self.assertRegex(help_output, r"--with-hooks\s+Deprecated")
@@ -63,6 +62,31 @@ class TestInstaller(unittest.TestCase):
                 self.assertIn(f"{path}\n", rendered)
             self.assertIn(f"{cleanup}\n", rendered)
             self.assertIn(f"{guide}\n", rendered)
+
+            with tempfile.TemporaryDirectory() as other_home:
+                # The command must point to the inspected home, not the home of the process.
+                other_env = dict(env, HOME=other_home, USERPROFILE=other_home)
+                scoped_args = [*scope, "--only", "claude-code"]
+                doctor = run_cli("doctor", *scoped_args, "--json", env=other_env, check=True)
+                scoped_warning = next(item for item in json.loads(doctor.stdout)["checks"]
+                                      if item["check"] == "legacy-safety-hook")
+                self.assertEqual(shlex.split(scoped_warning["command"]),
+                                 cleanup.split() + ["--home", home, "--only", "claude-code"])
+
+                # A path refusal in Codex must not block verified Claude cleanup.
+                refused = pathlib.Path(other_home) / "hooks.json"
+                refused.write_text("{}", encoding="utf-8")
+                refused_env = dict(env, CODEX_HOME=other_home)
+                doctor = run_cli("doctor", *scope, "--json", env=refused_env, check=True)
+                scoped_warning = next(item for item in json.loads(doctor.stdout)["checks"]
+                                      if item["check"] == "legacy-safety-hook" and item["harness"] == "claude-code")
+                self.assertEqual(scoped_warning["command"], cleanup + " --only claude-code")
+                run_cli(*shlex.split(scoped_warning["command"])[1:], env=refused_env, check=True)
+                self.assertEqual(refused.read_text(encoding="utf-8"), "{}")
+                for harness in ("codex", "opencode"):
+                    path, data = before[harness]
+                    self.assertEqual(path.read_bytes(), data)
+
             run_cli("hook", "remove", "--apply", *scope, env=env, check=True)
             doctor = run_cli("doctor", *scope, "--json", env=env, check=True)
             self.assertFalse(any(item["check"].startswith("legacy-safety-hook")
