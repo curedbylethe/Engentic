@@ -32,11 +32,13 @@ type recordDecision struct {
 }
 
 type recordPrivacy struct {
-	origin    *forgeIdentity
-	explained map[string]bool
-	decisions map[string]recordDecision
-	findings  map[string]recordFinding
-	order     []string
+	origin                                                    *forgeIdentity
+	explained                                                 map[string]bool
+	decisions                                                 map[string]recordDecision
+	findings                                                  map[string]recordFinding
+	order                                                     []string
+	preview, skipIdentifiers, renderedKey, renderedAssignment bool
+	tracked                                                   map[string]bool
 }
 
 func (m recordMatch) id() string {
@@ -90,7 +92,12 @@ func (p *recordPrivacy) matches(text string) []recordMatch {
 		add(at[0], at[1], "local-path", text[at[0]:at[1]], true, false)
 	}
 	for _, at := range recordLocalPath.FindAllStringIndex(text, -1) {
-		add(at[0], at[1], "local-path-review", text[at[0]:at[1]], false, false)
+		value := strings.TrimRight(text[at[0]:at[1]], ".!?")
+		if strings.HasSuffix(value, "/") && !strings.Contains(strings.TrimSuffix(value, "/"), "/") &&
+			strings.HasPrefix(value, "~") {
+			continue
+		}
+		add(at[0], at[0]+len(value), "local-path-review", value, false, false)
 	}
 	for _, at := range recordIPv6.FindAllStringIndex(text, -1) {
 		if isRecordIPv6(text[at[0]:at[1]]) {
@@ -103,15 +110,21 @@ func (p *recordPrivacy) matches(text string) []recordMatch {
 			add(at[0], at[0]+len(raw), "other-repository", repo, false, false)
 		}
 	}
-	offset := 0
-	for line := range strings.SplitSeq(text, "\n") {
-		for _, at := range recordIdentifiers(line) {
-			token := line[at[0]:at[1]]
-			if !p.explained[token] && !strings.Contains(token, "/") && token != ".opencode" {
-				add(offset+at[0], offset+at[1], "internal-identifier", token, false, false)
+	if !p.skipIdentifiers {
+		offset := 0
+		for line := range strings.SplitSeq(text, "\n") {
+			label := strings.TrimPrefix(strings.TrimSpace(line), "- ")
+			path, changed := strings.CutPrefix(label, "Changed after review: ")
+			if !changed || !p.tracked[path] {
+				for _, at := range recordIdentifiers(line) {
+					token := line[at[0]:at[1]]
+					if !p.explained[token] && !strings.Contains(token, "/") && token != ".opencode" {
+						add(offset+at[0], offset+at[1], "internal-identifier", token, false, false)
+					}
+				}
 			}
+			offset += len(line) + 1
 		}
-		offset += len(line) + 1
 	}
 	slices.SortStableFunc(matches, compareRecordMatches)
 	return matches
@@ -211,7 +224,11 @@ func (p *recordPrivacy) clean(file, text string) string {
 			continue
 		}
 		id := p.note(file, text, match)
-		if !covered && (match.always || p.decisions[id].Action != "keep") {
+		replace := p.decisions[id].Action != "keep"
+		if p.preview {
+			replace = match.kind == "assignment"
+		}
+		if !covered && (match.always || replace) {
 			replacements = append(replacements, match)
 		}
 	}
@@ -249,6 +266,8 @@ func (p *recordPrivacy) finalCheck(page string) bool {
 	scan := func(text string) {
 		text = decodeRecordValue(text)
 		for _, match := range p.matches(text) {
+			p.renderedKey = p.renderedKey || match.key
+			p.renderedAssignment = p.renderedAssignment || match.kind == "assignment"
 			if match.always || p.decisions[match.id()].Action != "keep" {
 				p.note("Rendered record", text, match)
 				ok = false

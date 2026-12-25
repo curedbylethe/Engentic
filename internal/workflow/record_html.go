@@ -28,8 +28,9 @@ pre{white-space:pre-wrap}
 code{font-family:ui-monospace,monospace}
 ul,ol{padding-inline-start:1.4rem}
 li ul,li ol{padding-inline-start:min(1em,3vw)}
-table{width:100%;table-layout:fixed;border-collapse:collapse}
-th,td{border:1px solid currentColor;padding:.25rem;text-align:start;vertical-align:top}
+.table-scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse}
+th,td{min-width:6rem;border:1px solid currentColor;padding:.25rem;text-align:start;vertical-align:top}
 blockquote{border-inline-start:2px solid currentColor;padding-inline-start:.75rem;margin-inline:0}
 @media print{
  :root{color-scheme:light}
@@ -37,10 +38,17 @@ blockquote{border-inline-start:2px solid currentColor;padding-inline-start:.75re
  details,pre,.notice{background:#fff}
  details::details-content{content-visibility:visible}
  summary{display:block}
+ .table-scroll{overflow:visible}
+ table{table-layout:fixed}
+ th,td{min-width:0}
 }
 `
 
-var recordInline = regexp.MustCompile("`[^`\n]+`|\\[[^]\\n]+\\]\\([^\\n)]*\\)|\\*\\*[^*\\n]+\\*\\*|\\*[^*\\n]+\\*")
+const recordLinkSyntax = `\[([^]\n]+)\]\(((?:[^()\n]|\([^()\n]*\))*)\)`
+
+var recordLinkPattern = regexp.MustCompile(recordLinkSyntax)
+var recordInline = regexp.MustCompile("``([^`]|`[^`])+``|`[^`\n]+`|" + recordLinkSyntax +
+	`|\*\*[^*\n]+\*\*|\*[^\s*](?:[^*\n]*[^\s*])?\*`)
 var recordList = regexp.MustCompile(`^([ \t]*)([-+*]|[0-9]+[.)])[ \t]+(.*)$`)
 var recordStageState = regexp.MustCompile(`(?i)\b(pending|in progress|complete|blocked)\b`)
 
@@ -84,42 +92,50 @@ func recordParagraph(lines []string) string {
 	return summary
 }
 
+var recordFileToken = regexp.MustCompile(`[\pL\pN_./-]+`)
+var recordResearchHeader = regexp.MustCompile(`(?m)^Research:[ \t]*([^\s]+)`)
+
 func (r *engineeringRecord) prepare(shared bool) {
+	r.facts = r.recordedFacts()
 	if shared {
-		// Remove explicit references to omitted files from all rendered fields.
-		// A human still reviews prose that may discuss their subject indirectly.
-		var pairs []string
+		omitted := map[string]bool{}
 		for _, file := range r.excluded {
-			names := []string{file.name}
-			if strings.HasSuffix(file.name, ".md") {
-				names = append(names, filepath.Base(file.name), strings.TrimSuffix(filepath.Base(file.name), ".md"))
-			}
-			for _, name := range names {
-				if name != "" {
-					pairs = append(pairs, name, "[file left out]")
-				}
-			}
+			omitted[file.name] = true
 		}
-		replacer := strings.NewReplacer(pairs...)
 		removeReferences := func(text string) string {
-			text = recordInline.ReplaceAllStringFunc(text, func(match string) string {
-				if strings.HasPrefix(match, "[") {
-					_, dest, _ := strings.Cut(match, "](")
-					if dest != "" && replacer.Replace(decodeRecordValue(dest)) != decodeRecordValue(dest) {
-						return "[file left out]"
-					}
+			text = recordResearchHeader.ReplaceAllStringFunc(text, func(header string) string {
+				slug := recordResearchHeader.FindStringSubmatch(header)[1]
+				if omitted["RESEARCH/"+slug+".md"] {
+					return "Research: [file left out]"
 				}
-				return match
+				return header
 			})
-			return replacer.Replace(text)
+			text = recordLinkPattern.ReplaceAllStringFunc(text, func(link string) string {
+				target := recordLinkPattern.FindStringSubmatch(link)[2]
+				url, err := url.Parse(decodeRecordValue(target))
+				if err == nil && url.Scheme == "" && url.Host == "" &&
+					(omitted[filepath.Base(url.Path)] || omitted[strings.TrimPrefix(url.Path, "../")]) {
+					return "[file left out]"
+				}
+				return link
+			})
+			return recordFileToken.ReplaceAllStringFunc(text, func(token string) string {
+				name := strings.TrimRight(token, ".")
+				base := filepath.Base(name)
+				if base != "BRANCH" && (strings.ContainsAny(base, ".-") && omitted[base] ||
+					strings.Contains(base, "-") && (omitted[base+".md"] || omitted["RESEARCH/"+base+".md"]) ||
+					strings.Contains(name, "/") && omitted[strings.TrimPrefix(name, "../")+".md"]) {
+					return "[file left out]" + token[len(name):]
+				}
+				return token
+			})
 		}
 		for i := range r.docs {
 			r.docs[i].text = removeReferences(r.docs[i].text)
 		}
 		r.title, r.summary, r.pr = removeReferences(r.title), removeReferences(r.summary), removeReferences(r.pr)
-		r.facts = removeReferences(r.recordedFacts())
-	} else {
-		r.facts = r.recordedFacts()
+		r.facts = removeReferences(r.facts)
+		r.changedFiles = removeReferences(r.changedFiles)
 	}
 
 	explain := func(line string) {
@@ -163,6 +179,7 @@ func (r *engineeringRecord) prepare(shared bool) {
 	r.summary = r.privacy.clean(summarySource, r.summary)
 	r.pr = r.privacy.clean(main, r.pr)
 	r.facts = r.privacy.clean("Recorded facts", r.facts)
+	r.changedFiles = r.privacy.clean("Files changed since review", r.changedFiles)
 }
 
 func (r *engineeringRecord) recordedFacts() string {
@@ -186,9 +203,15 @@ func (r *engineeringRecord) recordedFacts() string {
 		out.WriteString("- Confirmation of recorded fixes: requires applicable review evidence.\n")
 		if review.ChangedFiles == nil {
 			out.WriteString("- Files changed since review: unknown\n")
-		}
-		for _, path := range review.ChangedFiles {
-			fmt.Fprintf(&out, "- Changed after review: %s\n", path)
+		} else {
+			fmt.Fprintf(&out, "- Files changed since review: %d\n", len(review.ChangedFiles))
+			r.privacy.tracked = make(map[string]bool, len(review.ChangedFiles))
+			var changed strings.Builder
+			for _, path := range review.ChangedFiles {
+				r.privacy.tracked[path] = true
+				fmt.Fprintf(&changed, "- Changed after review: %s\n", path)
+			}
+			r.changedFiles = changed.String()
 		}
 	}
 	task := r.status.Task
@@ -273,6 +296,11 @@ func (r *engineeringRecord) render(colors, theme string) string {
 	if r.facts != "" {
 		out.WriteString("<h2>From recorded files</h2>\n")
 		recordMarkdown(&out, r.facts, main, links)
+		if r.changedFiles != "" {
+			out.WriteString("<details><summary>Files changed since review</summary>\n")
+			recordMarkdown(&out, r.changedFiles, main, links)
+			out.WriteString("</details>\n")
+		}
 	}
 	for _, doc := range r.docs {
 		if doc.group == "Current decisions" {
@@ -313,9 +341,9 @@ func (r *engineeringRecord) render(colors, theme string) string {
 				fmt.Fprintf(&out, "<h2>%s source documents</h2>\n", group)
 				hasGroup = true
 			}
-			fmt.Fprintf(&out, "<details id=\"%s\"><summary>%s</summary>\n", links[doc.path], escape(doc.name))
+			fmt.Fprintf(&out, "<details><summary>%s</summary><div id=\"%s\">\n", escape(doc.name), links[doc.path])
 			recordMarkdown(&out, doc.text, doc.path, links)
-			out.WriteString("</details>\n")
+			out.WriteString("</div></details>\n")
 		}
 	}
 	out.WriteString("</main></body></html>\n")
@@ -323,7 +351,8 @@ func (r *engineeringRecord) render(colors, theme string) string {
 }
 
 func recordMarkdown(out *strings.Builder, text, source string, links map[string]string) {
-	inline := func(text string) string {
+	var inline func(string) string
+	inline = func(text string) string {
 		var result strings.Builder
 		end := 0
 		for _, at := range recordInline.FindAllStringIndex(text, -1) {
@@ -331,11 +360,15 @@ func recordMarkdown(out *strings.Builder, text, source string, links map[string]
 			token := text[at[0]:at[1]]
 			switch {
 			case token[0] == '`':
-				result.WriteString("<code>" + html.EscapeString(token[1:len(token)-1]) + "</code>")
+				width := 1
+				if strings.HasPrefix(token, "``") {
+					width = 2
+				}
+				result.WriteString("<code>" + html.EscapeString(token[width:len(token)-width]) + "</code>")
 			case strings.HasPrefix(token, "**"):
-				result.WriteString("<strong>" + html.EscapeString(token[2:len(token)-2]) + "</strong>")
+				result.WriteString("<strong>" + inline(token[2:len(token)-2]) + "</strong>")
 			case token[0] == '*':
-				result.WriteString("<em>" + html.EscapeString(token[1:len(token)-1]) + "</em>")
+				result.WriteString("<em>" + inline(token[1:len(token)-1]) + "</em>")
 			default:
 				label, target, _ := strings.Cut(token[1:len(token)-1], "](")
 				label = html.EscapeString(label)
@@ -361,9 +394,6 @@ func recordMarkdown(out *strings.Builder, text, source string, links map[string]
 		case recordFence(line) != "":
 			fence := recordFence(line)
 			out.WriteString("<pre><code>")
-			if suffix := strings.TrimSpace(line[len(fence):]); suffix != "" {
-				out.WriteString(html.EscapeString(suffix) + "\n")
-			}
 			for i++; i < len(lines); i++ {
 				closing := strings.TrimSpace(lines[i])
 				if strings.HasPrefix(closing, fence) && strings.TrimLeft(closing, fence[:1]) == "" {
@@ -373,29 +403,57 @@ func recordMarkdown(out *strings.Builder, text, source string, links map[string]
 				out.WriteString(html.EscapeString(lines[i]) + "\n")
 			}
 			out.WriteString("</code></pre>\n")
-		case i+1 < len(lines) && strings.Contains(line, "|") && recordTableRule(lines[i+1]):
-			out.WriteString("<table><thead>")
+		case recordTableAt(lines, i):
+			out.WriteString(`<div class="table-scroll" tabindex="0"><table><thead>`)
 			recordRow(out, line, "th", inline)
 			out.WriteString("</thead><tbody>")
 			for i += 2; i < len(lines) && strings.Contains(lines[i], "|") && strings.TrimSpace(lines[i]) != ""; i++ {
 				recordRow(out, lines[i], "td", inline)
 			}
-			out.WriteString("</tbody></table>\n")
+			out.WriteString("</tbody></table></div>\n")
 		case recordList.MatchString(lines[i]):
-			i = recordItems(out, lines, i, inline)
-		case strings.HasPrefix(line, "> "):
-			fmt.Fprintf(out, "<blockquote>%s</blockquote>\n", inline(line[2:]))
+			i = recordItems(out, lines, i, source, links)
+		case strings.HasPrefix(line, ">"):
+			var quote []string
+			for i < len(lines) {
+				content, ok := strings.CutPrefix(strings.TrimSpace(lines[i]), ">")
+				if !ok {
+					break
+				}
+				quote = append(quote, strings.TrimPrefix(content, " "))
+				i++
+			}
+			out.WriteString("<blockquote>")
+			recordMarkdown(out, strings.Join(quote, "\n"), source, links)
+			out.WriteString("</blockquote>\n")
+		case line == "---":
+			out.WriteString("<p>---</p>\n")
 			i++
 		default:
 			if heading := planHeading.FindStringSubmatch(line); heading != nil && len(heading[1]) <= 6 {
 				level := min(6, len(heading[1])+2)
 				fmt.Fprintf(out, "<h%d>%s</h%d>\n", level, inline(heading[2]), level)
+				i++
 			} else {
-				fmt.Fprintf(out, "<p>%s</p>\n", inline(lines[i]))
+				parts := []string{line}
+				for i++; i < len(lines) && !recordBlockAt(lines, i); i++ {
+					parts = append(parts, strings.TrimSpace(lines[i]))
+				}
+				fmt.Fprintf(out, "<p>%s</p>\n", inline(strings.Join(parts, " ")))
 			}
-			i++
 		}
 	}
+}
+
+func recordTableAt(lines []string, i int) bool {
+	return i+1 < len(lines) && strings.Contains(lines[i], "|") && recordTableRule(lines[i+1])
+}
+
+func recordBlockAt(lines []string, i int) bool {
+	line := strings.TrimSpace(lines[i])
+	return line == "" || line == "---" || strings.HasPrefix(line, ">") ||
+		recordFence(line) != "" || planHeading.MatchString(line) ||
+		recordList.MatchString(lines[i]) || recordTableAt(lines, i)
 }
 
 func recordLink(source, target string, links map[string]string) string {
@@ -426,12 +484,19 @@ func recordFence(line string) string {
 func recordCells(line string) []string {
 	line = strings.Trim(strings.TrimSpace(line), "|")
 	var cells []string
-	start, code := 0, false
-	for i, char := range line {
+	start, code := 0, 0
+	for i := 0; i < len(line); i++ {
+		char := line[i]
 		switch {
 		case char == '`':
-			code = !code
-		case char == '|' && !code && (i == 0 || line[i-1] != '\\'):
+			width := len(line[i:]) - len(strings.TrimLeft(line[i:], "`"))
+			if code == 0 {
+				code = width
+			} else if code == width {
+				code = 0
+			}
+			i += width - 1
+		case char == '|' && code == 0 && (i == 0 || line[i-1] != '\\'):
 			cells = append(cells, strings.TrimSpace(line[start:i]))
 			start = i + 1
 		}
@@ -452,12 +517,12 @@ func recordTableRule(line string) bool {
 func recordRow(out *strings.Builder, line, tag string, inline func(string) string) {
 	out.WriteString("<tr>")
 	for _, cell := range recordCells(line) {
-		fmt.Fprintf(out, "<%s>%s</%s>", tag, inline(cell), tag)
+		fmt.Fprintf(out, "<%s>%s</%s>", tag, inline(strings.ReplaceAll(cell, `\|`, "|")), tag)
 	}
 	out.WriteString("</tr>\n")
 }
 
-func recordItems(out *strings.Builder, lines []string, i int, inline func(string) string) int {
+func recordItems(out *strings.Builder, lines []string, i int, source string, links map[string]string) int {
 	first := recordList.FindStringSubmatch(lines[i])
 	indent := len(first[1])
 	tag := "ul"
@@ -470,15 +535,22 @@ func recordItems(out *strings.Builder, lines []string, i int, inline func(string
 		if item == nil || len(item[1]) != indent || (len(item[2]) > 1) != (tag == "ol") {
 			break
 		}
-		out.WriteString("<li>" + inline(item[3]))
-		i++
-		for i < len(lines) {
-			next := recordList.FindStringSubmatch(lines[i])
-			if next == nil || len(next[1]) <= indent {
+		content := []string{item[3]}
+		width := len(lines[i]) - len(item[3])
+		for i++; i < len(lines); i++ {
+			line := lines[i]
+			if strings.TrimSpace(line) == "" {
+				content = append(content, "")
+				continue
+			}
+			prefix := len(line) - len(strings.TrimLeft(line, " \t"))
+			if prefix <= indent && (content[len(content)-1] == "" || recordBlockAt(lines, i)) {
 				break
 			}
-			i = recordItems(out, lines, i, inline)
+			content = append(content, line[min(prefix, width):])
 		}
+		out.WriteString("<li>")
+		recordMarkdown(out, strings.Join(content, "\n"), source, links)
 		out.WriteString("</li>\n")
 	}
 	out.WriteString("</" + tag + ">\n")

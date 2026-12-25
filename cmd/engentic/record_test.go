@@ -100,7 +100,7 @@ func TestRecordPlanRendering(t *testing.T) {
 		"Changed after review: new.txt", "outdated (recorded complete)", "STAGE-02-next.md: unknown",
 		"Current decisions", "Rejected option.", "Question: What works?", "revised by a later report",
 		"Use the selected method.", "Open detail.", "Private local record. Not checked for sharing.",
-		"A record does not prove that the work is correct.", "<details id=", "<a href=\"#document-",
+		"A record does not prove that the work is correct.", "<details><summary>README.md</summary><div id=", "<a href=\"#document-",
 		"&lt;placeholders&gt;", "&lt;script&gt;sentinel()", "&lt;/details&gt;", "&lt;img",
 		"<code>left|right</code>", "nested phrase", "::: unknown marker", "printf &#39;code example&#39;",
 		"default-src 'none'", "@media print", "::details-content", ":focus-visible", "overflow-wrap:anywhere",
@@ -255,4 +255,42 @@ func TestRecordFastLaneSummaryAndSafePaths(t *testing.T) {
 	if err != nil || len(leftovers) != 0 {
 		t.Fatalf("unexpected temporary files: %v, %v", leftovers, err)
 	}
+}
+
+func TestRecordReviewRemediation(t *testing.T) {
+	repo, head, root, plans := statusTestRepo(t)
+	t.Chdir(repo)
+	dir := statusPlan(t, plans, root, "issue-1", "main", "example/repo#1")
+	index := filepath.Join(dir, "README.md")
+	workflowFile(t, index, "Repo-ID: "+root+"\nRepo: "+statusOrigin+"\nIssue: example/repo#1\n\n"+
+		"The release notes and the BRANCH file. See notes.md.\n\n"+
+		"Email author@example.test and TOKEN=syntheticAssignment.\n")
+	workflowFile(t, filepath.Join(dir, "notes.md"), "Omitted")
+	workflowFile(t, filepath.Join(dir, "REVIEW-"+head[:7]+".md"), "---\nhead: "+head+"\n---\n\nReview.\n")
+	workflowFile(t, filepath.Join(dir, "REVIEW-deadbeef.md"), "Inapplicable review.")
+	workflowFile(t, filepath.Join(repo, "ABC-12.txt"), "A tracked file.")
+	reviewTestGit(t, repo, "add", "ABC-12.txt")
+	reviewTestGit(t, repo, "commit", "-qm", "Change after review")
+	log := "# Decisions\n\n## D-1 (2026-01-01): Unrelated\nTask: example/repo#2\nDecision: Skip.\n\n" +
+		"## D-2 (2026-01-02): Relevant\nTask: example/repo#1\n## Malformed heading\nDecision: Use contact@example.test.\n"
+	workflowFile(t, filepath.Join(filepath.Dir(dir), "DECISIONS.md"), log)
+	out := recordCLI(t, 0, "#1")
+	page := recordText(t, filepath.Join(dir, "issue-1.eng.html"))
+	recordContains(t, out, `Excluded "REVIEW-deadbeef.md"`, `"DECISIONS.md":10 email`)
+	recordExcludes(t, out, "author@example.test", "syntheticAssignment", "internal-identifier")
+	recordContains(t, page, "Engineering record — example/repo#1", "author@example.test",
+		"Files changed since review: 1", "<summary>Files changed since review</summary>", "ABC-12.txt")
+	recordExcludes(t, page, "syntheticAssignment", "<details id=")
+	recordCLI(t, 1, "#1", "--share")
+	page = recordText(t, filepath.Join(dir, "issue-1.eng.html"))
+	recordContains(t, page, "The release notes and the BRANCH file. See [file left out].", "Private local record")
+	recordExcludes(t, page, "author@example.test", "contact@example.test")
+	key := "gh" + "p_" + strings.Repeat("x", 36)
+	workflowFile(t, index, "Repo-ID: "+root+"\nRepo: "+statusOrigin+"\nIssue: example/repo#1\n\n"+key[:4]+"**"+key[4:]+"**\n")
+	recordExcludes(t, recordCLI(t, 1, "#1", "--share"), key, key[4:])
+	page = recordText(t, filepath.Join(dir, "issue-1.eng.html"))
+	recordContains(t, page, "Private local record")
+	recordExcludes(t, page, key, key[4:])
+	recordExcludes(t, recordCLI(t, 1, "#1"), key, key[4:])
+
 }

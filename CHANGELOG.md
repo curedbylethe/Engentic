@@ -20,6 +20,8 @@
 
 ### Fixed
 
+- Engineering records preserve wrapped Markdown, keep changed-file lists collapsed, and report findings at their source locations. Private previews preserve review context while masking secret assignments.
+
 - Session redaction detects Slack, Google, npm, Stripe, and GitLab key formats.
 
 - Branch lookup, status, and plan validation name malformed or empty `BRANCH` files. Write only the Git branch name on one line to fix the file.

@@ -1,9 +1,10 @@
 ---
 name: engentic-engineer
 description: >
-  Orchestrate Engentic intake, triage, research, planning, implementation,
-  independent review, remediation, and PR. Use /engentic-engineer or
-  "Engineer <task>" for full tasks.
+  Orchestrate the complete Engentic lifecycle: intake, triage, conditional
+  research, planning, implementation, independent review, remediation, and PR.
+  Use for /engentic-engineer, "Engineer #123", or "Engineer <task>". Not for
+  single-phase requests.
 allowed-tools:
   - Read
   - Grep
@@ -21,8 +22,8 @@ Follow `WORKFLOW.md`, `PLAN-FORMAT.md`, and `SOURCE-RESEARCH.md` in `engentic/co
 
 ## Prerequisites
 
-- Task, forge issue (`#123`, `owner/repo#123`, URL), or Linear key in a repo with rules or `README.md`, else stop.
-- Run in build mode, never Plan Mode; load skills natively, else read `SKILL.md`.
+- Require a task, forge issue (`#123`, `owner/repo#123`, URL), or Linear key, and repo rules or `README.md`.
+- Use build mode. Load skills natively or read `SKILL.md`.
 - Stop if `Repo-ID` mismatches `identity.repo_id` or `matches_remote` is `false`.
 
 ## Responsibilities
@@ -30,9 +31,10 @@ Follow `WORKFLOW.md`, `PLAN-FORMAT.md`, and `SOURCE-RESEARCH.md` in `engentic/co
 - **Resume:** Orient (§5); run `engentic status` first, with `--issue`/`--slug` when known; if unmatched, retry without it; accept only the same task. If the CLI lacks `status`, fall back to `resolve-plan` (both lanes, §3), `check-plan --repo-root .`, `BRANCH`, `REVIEW-*.md`, `git status`. Check `engentic decide list`, `git log`, needed files (`DEPENDENCIES.md`, `HANDOFF.md`, `OPEN-QUESTIONS.md`, plan/note, review). Status is recorded evidence, not proof of passing checks or independent review. Resume at the matching phase, or triage if no task matches; commits are not stage boundaries.
 - **Triage:** Judge five signals (§8). Existing code/config meets goal: apply trade-off gate, stop with `No change needed`. Unknown defect cause: `engentic-debug` first. Low on all signals, one writer: delegate to `engentic-patch`. Request a verified-commit handoff if fresh-context isolation is available. `Reason: scope-growth` promotes to `engentic-plan`; `Reason: hard-stop` stops and asks.
 - **Research:** Reuse `RESEARCH/`, `RESEARCH.md`. Run `engentic-research` only for external uncertainty, unfamiliar mechanisms, or build-versus-reuse. Apply trade-off gate (§8). Log via `engentic decide add --task <issue-or-slug>` if known.
-- **Issue, plan, implement:** Search open issues for free text. Use `engentic-issue` if unfiled and permitted. Run `engentic-plan`, then `check-plan <plan-dir> --repo-root .`. When no required confirmation blocks work, continue automatically to `engentic-implement`.
+- **Issue, plan, implement:** For free text, search open issues; run `engentic-issue` if unfiled and overlay permits. Run `engentic-plan`, then `check-plan <plan-dir> --repo-root .`. When no required confirmation blocks work, continue automatically to `engentic-implement`.
 - **Review:** Before a PR, run `engentic status` (same selector/fallback), read its review, unconfirmed fixes, changed files; on missing/stale review or blockers: with fresh-context isolation (`fork_turns: "none"` in Codex), run planned/fast-lane `engentic-review` at green `HEAD`, cap `engentic-remediate` at two rounds on blocking findings only, complete the PR steps once blocking findings clear on fast-lane handoffs, stop if blockers remain after two rounds or failures repeat; without isolation, hand the open PR to a separate reviewer.
-- **Record:** Follow [the record workflow](WORKFLOW.md#offer-an-engineering-record-after-opening-a-pull-request) when you open the pull request yourself. Otherwise relay the offer.
+
+- **Record:** [Offer after opening a PR](WORKFLOW.md#offer-an-engineering-record-after-opening-a-pull-request). Relay offers.
 
 ## Outputs
 

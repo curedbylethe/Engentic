@@ -29,6 +29,7 @@ type Decision struct {
 	Supersedes []int
 	Tasks      []string
 	Text       string // the entry as written, heading included
+	line       int    // zero-based heading location
 }
 
 // ParseDecisions reads entries and returns diagnostics for malformed lines.
@@ -48,7 +49,7 @@ func ParseDecisions(text string) ([]Decision, []string) {
 				continue
 			}
 			id, _ := strconv.Atoi(match[1])
-			entry := Decision{ID: id, Date: match[2], Title: strings.TrimSpace(match[3])}
+			entry := Decision{ID: id, line: number, Date: match[2], Title: strings.TrimSpace(match[3])}
 			if _, err := time.Parse(time.DateOnly, entry.Date); err != nil {
 				diagnostics = append(diagnostics, fmt.Sprintf("D-%d: invalid date %s", id, entry.Date))
 			}

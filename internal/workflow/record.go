@@ -44,6 +44,7 @@ type engineeringRecord struct {
 	status                StatusReport
 	reviewOrder           []string
 	title, summary, facts string
+	changedFiles          string
 	summaryFile           string
 	pr                    string
 }
@@ -151,9 +152,16 @@ func WriteRecord(repoRoot, selector string, options RecordOptions, out io.Writer
 	if err != nil {
 		return err
 	}
-	record.prepare(options.Share || options.Check || action != "")
+	record.privacy.preview = !options.Share && !options.Check && action == ""
+	record.prepare(!record.privacy.preview)
 	page := record.render(colors, theme)
 	if options.Share {
+		// Catch credentials exposed only by formatting before publishing any page.
+		record.privacy.finalCheck(page)
+		if record.privacy.renderedKey {
+			record.report(out)
+			return errors.New("rendered record contains a credential; edit or omit the source")
+		}
 		// Publish only an unchecked candidate, then check the bytes on disk.
 		if _, err := repomap.Write(page, "", record.output, true); err != nil {
 			return err
@@ -168,6 +176,9 @@ func WriteRecord(repoRoot, selector string, options RecordOptions, out io.Writer
 		page = written
 	}
 	passed := record.privacy.finalCheck(page) && !record.privacy.unresolved()
+	if record.privacy.preview && (record.privacy.renderedKey || record.privacy.renderedAssignment) {
+		return errors.New("private preview contains a rendered credential or secret assignment; edit or omit the source")
+	}
 	if action != "" {
 		if err := record.saveDecision(action, options, reason); err != nil {
 			return err
@@ -345,9 +356,22 @@ func (r *engineeringRecord) load(root, repo string, options RecordOptions) error
 			return err
 		}
 		var decisions strings.Builder
+		sourceLines := strings.Split(data, "\n")
+		line := 0
 		for _, entry := range CurrentDecisions(entries) {
 			if DecisionMatchesTask(entry, keys[0], taskRef) {
-				decisions.WriteString(entry.Text)
+				decisions.WriteString(strings.Repeat("\n", entry.line-line))
+				line = entry.line
+				for selected := range strings.SplitSeq(strings.TrimSuffix(entry.Text, "\n"), "\n") {
+					// The parser skips malformed headings. Preserve their line slots.
+					for sourceLines[line] != selected {
+						decisions.WriteByte('\n')
+						line++
+					}
+					decisions.WriteString(selected)
+					decisions.WriteByte('\n')
+					line++
+				}
 			}
 		}
 		if decisions.Len() != 0 {
@@ -360,7 +384,11 @@ func (r *engineeringRecord) load(root, repo string, options RecordOptions) error
 	} else if !errors.Is(err, os.ErrNotExist) {
 		return err
 	}
-	r.title = "Engineering record"
+	label := stem
+	if task.Issue != nil {
+		label = *task.Issue
+	}
+	r.title = "Engineering record — " + label
 	for _, doc := range r.docs {
 		if doc.path == main {
 			title, summary := recordIntro(doc.text)
@@ -449,6 +477,6 @@ func (r *engineeringRecord) report(out io.Writer) {
 
 func (r *engineeringRecord) display(value string) string {
 	// Even a name or decision reason in the local diagnostic is untrusted.
-	p := recordPrivacy{origin: r.privacy.origin, explained: r.privacy.explained, findings: map[string]recordFinding{}}
+	p := recordPrivacy{origin: r.privacy.origin, skipIdentifiers: true, findings: map[string]recordFinding{}}
 	return p.clean("", decodeRecordValue(value))
 }
