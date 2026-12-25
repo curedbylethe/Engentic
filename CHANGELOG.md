@@ -2,6 +2,61 @@
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-25
+
+### Added
+
+- Use `engentic status` in a Git worktree to see its task, revision, and latest applicable local review. Closes #210 ([#215](https://github.com/curedbylethe/Engentic/pull/215)) by @curedbylethe
+- Saved reviews include a blocking finding count in front matter. Closes #211 ([#216](https://github.com/curedbylethe/Engentic/pull/216)) by @curedbylethe
+- New plans record stage status as implementation proceeds. A stage is complete once its verification passes on the integrated commit. Closes #212 ([#217](https://github.com/curedbylethe/Engentic/pull/217)) by @curedbylethe
+- `engentic-engineer` now runs `engentic status` on resume and before opening a pull request, passing the issue or slug when known and falling back to the existing lookups (including `check-plan --repo-root .`) when the installed CLI has no `status` command. Closes #213 ([#218](https://github.com/curedbylethe/Engentic/pull/218)) by @curedbylethe
+
+### Fixed
+
+- Plan lookup now reports damaged branch files without blocking unrelated tasks. Rename errors explain how to use the previous forge URL. Closes #209 ([#214](https://github.com/curedbylethe/Engentic/pull/214)) by @curedbylethe
+
+### Documentation
+
+- The security policy now states that the latest release gets security fixes and earlier releases do not. ([#252](https://github.com/curedbylethe/Engentic/pull/252)) by @curedbylethe
+
+### Other Changes
+
+- render doctor reports as text in terminals (`925cc09`) by Parsa
+- `engentic doctor` now shows a concise report in terminals. Scripts can request JSON explicitly with `engentic doctor --json`. Redirected output continues to default to JSON. Closes #205 ([#206](https://github.com/curedbylethe/Engentic/pull/206)) by @curedbylethe
+- redesign the doctor terminal diagnostic report (`44f3a55`) by Parsa
+- preserve doctor command scope in terminal reports (`033b3bd`) by Parsa
+- scope doctor hook coverage to managed harnesses (`ef8080c`) by Parsa
+- ignore retained shared skill links in doctor coverage (`745f3de`) by Parsa
+- keep doctor paths copyable in text reports (`ed45947`) by Parsa
+- clarify verbose doctor coverage (`8797b6d`) by Parsa
+- Doctor now shows a terminal health report with grouped findings and recovery guidance. Safety-hook coverage is scoped to Engentic-managed harnesses. Run `engentic doctor --verbose` for complete check details. Pipes and redirected output still default to JSON. Closes #207 ([#208](https://github.com/curedbylethe/Engentic/pull/208)) by @curedbylethe
+- add F16 engineer status harness and v0.8.0 baseline report ([#219](https://github.com/curedbylethe/Engentic/pull/219)) by @curedbylethe
+- Merge pull request #227 from curedbylethe/docs/antigravity-hook-note (`db48277`) by Parsa
+- Merge pull request #228 from curedbylethe/feat/hook-remove (`c586c2f`) by Parsa
+- Merge pull request #230 from curedbylethe/docs/execution-safety-contract (`c1e8d66`) by Parsa
+- Merge pull request #229 from curedbylethe/fix/transitional-guard-defects (`319b60b`) by Parsa
+- deprecate interactive legacy safety hook setup (`22f3787`) by curedbylethe
+- scope doctor legacy hook cleanup commands (`d840ef0`) by curedbylethe
+- preserve legacy hook calls during binary upgrades (`c32ef97`) by curedbylethe
+- retire the built-in safety hook (`3597fd0`) by curedbylethe
+- preserve legacy hook callers during retirement (`3122960`) by curedbylethe
+- match actual legacy hook wrapper dependencies (`0c5406c`) by curedbylethe
+- recognize shell-prefixed legacy hook calls (`9e47af1`) by curedbylethe
+- preserve installed legacy wrappers across release switches (`f0584a6`) by curedbylethe
+- warn when uninstall removes the shared legacy wrapper (`0fb5e21`) by curedbylethe
+- compare legacy hook directories by filesystem identity (`08c0a92`) by curedbylethe
+- pin the wrapper to the owned release recorded in the manifest (`a7e14a0`) by curedbylethe
+- Merge pull request #241 from curedbylethe/feat/decision-task-provenance (`1d87cfa`) by Parsa
+- Merge pull request #242 from curedbylethe/fix/malformed-branch-files (`ce4e61d`) by Parsa
+- Merge pull request #243 from curedbylethe/feat/research-link-visibility (`e101b1a`) by Parsa
+- Merge pull request #246 from curedbylethe/feat/pull-request-decisions (`ecebbb8`) by Parsa
+- Merge pull request #247 from curedbylethe/feat/status-review-evidence (`c5b0220`) by Parsa
+- Merge pull request #248 from curedbylethe/test/record-continuation-eval (`95ef13b`) by Parsa
+- - `engentic record <task>` creates an offline HTML record of a task: the summary, decisions, research, and reviews. Use `--check` and `--share` to review private data before you attach it to a pull request. - After a planned pull request opens, Engentic offers this record once. The offer is optional and never delays the pull request. - Session redaction now also finds Slack, Google, npm, Stripe, and GitLab keys. 🤖 Generated with [Claude Code](https://claude.com/claude-code) ([#251](https://github.com/curedbylethe/Engentic/pull/251)) by @curedbylethe
+- Release archives now include the linked Go dependencies' license texts under `LICENSES/` (BSD 3-Clause for `golang.org/x/sys`, MIT for Goldmark, TOML, and uniseg) alongside the binary, `LICENSE`, and `NOTICE`. ([#253](https://github.com/curedbylethe/Engentic/pull/253)) by @curedbylethe
+
+### Notes
+
 ### Added
 
 - `engentic record` generates an offline HTML engineering record for a plan or fast-lane task. Use `--check` and `--share` to review private data before sharing.
