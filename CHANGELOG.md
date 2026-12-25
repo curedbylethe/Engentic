@@ -14,6 +14,7 @@
 
 ### Changed
 
+- Planned and fast-lane pull request descriptions state consequential choices, the main rejected option when there was one, and the reason.
 - `engentic-engineer` runs `engentic status` on resume and before opening a pull request, falling back to the existing lookups when the installed CLI has no `status` command. It treats status output as recorded evidence rather than proof of verification or review independence.
 
 ### Fixed
