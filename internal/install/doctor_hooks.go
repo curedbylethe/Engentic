@@ -3,6 +3,8 @@ package install
 import (
 	"fmt"
 	"io/fs"
+	"os"
+	"path/filepath"
 )
 
 const (
@@ -12,7 +14,9 @@ const (
 )
 
 func inspectLegacySafetyHooks(home string, harnesses []string, assets fs.FS) []DoctorCheck {
-	var checks []DoctorCheck
+	var verified []hookConfigFile
+	var manual []DoctorCheck
+	scopeByHarness := len(harnesses) != len(DefaultHarnesses)
 	for _, harness := range harnesses {
 		target, ok := safetyHookTargetPath(home, harness)
 		if !ok {
@@ -22,30 +26,53 @@ func inspectLegacySafetyHooks(home string, harnesses []string, assets fs.FS) []D
 		// a verified hook in another.
 		plan, err := planSafetyHookRemovalMode(home, []string{harness}, assets, true)
 		if err != nil {
-			checks = append(checks, legacySafetyHookFinding(harness, target, err.Error(), "Review the configuration manually.", true))
+			scopeByHarness = true
+			manual = append(manual, legacySafetyHookFinding(harness, target, err.Error(), "Review the configuration manually.", "", true))
 			continue
 		}
 		for _, entry := range plan.Entries {
-			checks = append(checks, legacySafetyHookFinding(entry.Harness, entry.Target, "", "", false))
+			verified = append(verified, hookConfigFile{harness: entry.Harness, path: entry.Target})
 		}
 		for _, skip := range plan.Skipped {
 			if skip.Manual == safetyHookManualMalform && !skip.legacyReference {
 				continue
 			}
-			unverified := skip.Manual == safetyHookManualPath || skip.Manual == safetyHookManualMalform
-			checks = append(checks, legacySafetyHookFinding(skip.Harness, skip.Target, skip.Reason, skip.Manual, unverified))
+			pathRefused := skip.Manual == safetyHookManualPath
+			scopeByHarness = scopeByHarness || pathRefused
+			unverified := pathRefused || skip.Manual == safetyHookManualMalform
+			manual = append(manual, legacySafetyHookFinding(skip.Harness, skip.Target, skip.Reason, skip.Manual, "", unverified))
 		}
 	}
-	return checks
+	if len(verified) == 0 {
+		return manual
+	}
+	commandWithHome := legacySafetyHookCommand
+	targetHome, err := filepath.Abs(home)
+	if err != nil {
+		targetHome = home
+	}
+	if defaultHome, err := os.UserHomeDir(); err != nil || !samePath(filepath.Clean(defaultHome), targetHome) {
+		commandWithHome += flagArg("home", targetHome)
+	}
+	checks := make([]DoctorCheck, 0, len(verified)+len(manual))
+	for _, entry := range verified {
+		command := commandWithHome
+		if scopeByHarness {
+			command += flagArg("only", entry.harness)
+		}
+		checks = append(checks, legacySafetyHookFinding(entry.harness, entry.path, "", "", command, false))
+	}
+	return append(checks, manual...)
 }
 
-func legacySafetyHookFinding(harness, location, reason, manual string, unverified bool) DoctorCheck {
+func legacySafetyHookFinding(harness, location, reason, manual, command string, unverified bool) DoctorCheck {
 	check := DoctorCheck{
 		Severity: "WARN",
 		Check:    "legacy-safety-hook",
 		Harness:  harness,
 		Location: location,
 		Action:   legacySafetyHookAction,
+		Command:  command,
 		Guide:    legacySafetyHookGuide,
 	}
 	title := "Legacy Engentic safety hook"
@@ -56,9 +83,7 @@ func legacySafetyHookFinding(harness, location, reason, manual string, unverifie
 	} else if manual != "" {
 		title = "Possible modified legacy Engentic safety hook"
 	}
-	if manual == "" {
-		check.Command = legacySafetyHookCommand
-	} else {
+	if manual != "" {
 		check.Action += " " + manual
 	}
 	check.Detail = fmt.Sprintf("%s at %s (%s). %s", title, location, harness, check.Action)

@@ -14,7 +14,7 @@ func TestDoctorLegacyHookLiterals(t *testing.T) {
 	path := "/config/" + strings.Repeat("界e\u0301👩‍💻/long-path-", 12) + "  settings.json"
 	report := DoctorReport{
 		Status: "ok",
-		Checks: []DoctorCheck{legacySafetyHookFinding("claude-code", path, "", "", false)},
+		Checks: []DoctorCheck{legacySafetyHookFinding("claude-code", path, "", "", legacySafetyHookCommand, false)},
 	}
 	for _, width := range []int{32, 60, 80, 100, 120} {
 		t.Run(fmt.Sprint(width), func(t *testing.T) {
