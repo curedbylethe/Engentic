@@ -305,6 +305,8 @@ The installed skills use [`engentic session`](CLI.md#offline-session-sanitizer-s
 
 ### Engineering record privacy
 
+The HTML renderer displays raw Markdown HTML as escaped text and images as text or links. The checked page shows coverage and review limits. The private page also shows the sharing notice, and the terminal provides the instruction to read the entire file before sharing.
+
 `engentic record` runs offline and writes its HTML with private file permissions. It selects task files by an allowlist and requires explicit selection for linked standalone research. It refuses symlink and special-file inputs and outputs. The HTML has a restrictive content security policy, embedded CSS, and escaped text. A browser can open it offline.
 
 The check automatically replaces known credentials and local home and temporary paths. Rotate or revoke any credential found in a source file. Review findings report the source location and category with the value masked. The private preview keeps review values visible for local inspection and masks assignments detected in the source by default. A recorded keep permits an assignment to appear. Review findings detected only after rendering remain visible in the private preview. Use `--check` or `--share` to apply the sharing decisions. Reasons and exact-value hashes are kept in a private task sidecar. Omission names and review reasons appear only in the local report. The checked page shows a neutral count of omitted files.

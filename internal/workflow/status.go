@@ -78,7 +78,7 @@ func InspectStatus(repoRoot, issue, slug, branch string) (StatusReport, error) {
 	return inspectStatus(repoRoot, issue, slug, branch, nil, nil)
 }
 
-func inspectStatus(repoRoot, issue, slug, branch string, checkPath func(string, string) error, order *[]string) (StatusReport, error) {
+func inspectStatus(repoRoot, issue, slug, branch string, checkPath func(string, string) error, order *[]orderedStatusReview) (StatusReport, error) {
 	out := StatusReport{SchemaVersion: 1, Candidates: []string{}, Unreadable: []string{}}
 	top, ok, err := gitWorktreeRoot(repoRoot)
 	if err != nil {
@@ -315,7 +315,13 @@ func statusString(value string) *string {
 	return &value
 }
 
-func statusReview(repoRoot, head string, task *StatusTask, metadata map[string]string, warn func(error), order *[]string, planRoot string) (*StatusReview, error) {
+type orderedStatusReview struct {
+	name     string
+	distance int
+	date     time.Time
+}
+
+func statusReview(repoRoot, head string, task *StatusTask, metadata map[string]string, warn func(error), order *[]orderedStatusReview, planRoot string) (*StatusReview, error) {
 	dir, prefix := task.Path, "REVIEW-"
 	if task.Lane == "fastlane" {
 		dir, prefix = filepath.Dir(task.Path), strings.TrimSuffix(filepath.Base(task.Path), ".md")+".REVIEW-"
@@ -325,12 +331,7 @@ func statusReview(repoRoot, head string, task *StatusTask, metadata map[string]s
 		return nil, err
 	}
 	review := &StatusReview{}
-	type orderedReview struct {
-		name     string
-		distance int
-		date     time.Time
-	}
-	var ordered []orderedReview
+	var ordered []orderedStatusReview
 	var latestDate time.Time
 	var latestFields map[string]string
 	var latestBody string
@@ -382,7 +383,7 @@ func statusReview(repoRoot, head string, task *StatusTask, metadata map[string]s
 		}
 		date, _ := time.Parse(time.DateOnly, fields["date"])
 		if order != nil {
-			ordered = append(ordered, orderedReview{entry.Name(), distance, date})
+			ordered = append(ordered, orderedStatusReview{entry.Name(), distance, date})
 		}
 		if review.CommitsSince != nil && (distance > *review.CommitsSince ||
 			distance == *review.CommitsSince && !date.After(latestDate)) {
@@ -394,15 +395,13 @@ func statusReview(repoRoot, head string, task *StatusTask, metadata map[string]s
 		review.Latest, review.Head, review.CommitsSince = &name, &reviewed, &distance
 	}
 	if order != nil {
-		slices.SortStableFunc(ordered, func(a, b orderedReview) int {
+		slices.SortStableFunc(ordered, func(a, b orderedStatusReview) int {
 			if a.distance != b.distance {
 				return a.distance - b.distance
 			}
 			return b.date.Compare(a.date)
 		})
-		for _, entry := range ordered {
-			*order = append(*order, entry.name)
-		}
+		*order = append(*order, ordered...)
 	}
 	if review.Latest == nil {
 		return review, nil

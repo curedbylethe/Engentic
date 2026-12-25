@@ -75,7 +75,7 @@ func TestRecordPlanRendering(t *testing.T) {
 	workflowFile(t, filepath.Join(research, "unrelated-report.md"), "# UNRELATED CONTENT")
 	workflowFile(t, filepath.Join(ns, "DECISIONS.md"), "# Decisions\n\n"+
 		"## D-1 (2026-01-01): Previous choice\nTask: example/repo#1\nDecision: Previous value.\n"+
-		"## D-2 (2026-01-02): Current task choice\nSupersedes: D-1\nTask: example/repo#1\nDecision: Chosen value.\nRejected: Rejected option.\nReason continues on a wrapped line.\nEvidence: Synthetic fixture.\n"+
+		"## D-2 (2026-01-02): Current task choice\nSupersedes: D-1\nTask: example/repo#1\nDecision: Chosen value.\nRejected: Rejected option.\nReason continues on a wrapped line.\nEvidence: Synthetic fixture. RESEARCH/chosen.md\n"+
 		"## D-3 (2026-01-03): Unrelated decision\nTask: example/repo#2\nDecision: Unrelated value.\n")
 	reviewTestGit(t, repo, "commit", "--allow-empty", "-qm", "Second revision")
 	latest := reviewTestGit(t, repo, "rev-parse", "HEAD")
@@ -86,23 +86,29 @@ func TestRecordPlanRendering(t *testing.T) {
 		{older, "Earlier review only"},
 		{latest, "Applicable latest review\n\n## Addressed\n- Status: fixed"},
 	} {
-		workflowFile(t, filepath.Join(dir, "REVIEW-"+report.head[:7]+".md"), fmt.Sprintf("---\nhead: %s\nblocking: 2\ncriteria_not_met: 1\n---\n\n%s\n", report.head, report.text))
+		workflowFile(t, filepath.Join(dir, "REVIEW-"+report.head[:7]+".md"), fmt.Sprintf("---\nhead: %s\ndate: 2026-01-03\nblocking: 2\ncriteria_not_met: 1\n---\n\n%s\n", report.head, report.text))
 	}
 	output := filepath.Join(dir, "issue-1.eng.html")
 	local := recordCLI(t, 0, "#1", "--research", "chosen")
 	recordContains(t, local, "Included", "event-log.jsonl", "outside the task file allowlist", "skipped-report")
 	recordExcludes(t, local, "unrelated-report")
 	page := recordText(t, output)
+	recordContains(t, page, "<header>", "Engentic / Engineering record",
+		"<title>Synthetic project · Engineering record</title>", `aria-label="Contents"`,
+		`href="#readiness"`, `id="readiness"`, "Review readiness", "Record coverage",
+		"<summary>Current task choice</summary>", "<summary>Read the full report</summary>",
+		"<summary>Implementation plan</summary>", "Each finding count belongs to the commit")
 	recordContains(t, page,
-		"<title>Synthetic project</title>", "The first paragraph explains the result.", "Pull request #42", latest,
-		"Written by the author", "From recorded files", "Blocking findings at the reviewed commit: 2",
-		"Unmet criteria at the reviewed commit: 1", "Recorded fixes: 1", "Confirmation of recorded fixes",
-		"Changed after review: new.txt", "outdated (recorded complete)", "STAGE-02-next.md: unknown",
-		"Current decisions", "<dt>Supersedes</dt><dd>D-1</dd>\n<dt>Task</dt><dd>example/repo#1</dd>\n<dt>Decision</dt><dd>Chosen value.</dd>\n"+
-			"<dt>Rejected</dt><dd>Rejected option.\nReason continues on a wrapped line.</dd>\n<dt>Evidence</dt><dd>Synthetic fixture.</dd>",
-		"Question: What works?", "revised by a later report",
+		"The first paragraph explains the result.", `href="https://github.com/example/repo/pull/42"`, `href="https://github.com/example/repo/issues/1"`,
+		`<time datetime="2026-01-03">`, "Reviewed at", "Implementation at", latest,
+		"Written by the author", "From recorded files", "2 blocking findings at the reviewed commit.",
+		"1 criterion not met.", "1 recorded fix awaits a later review.", "<dt>Recorded fixes</dt><dd>1</dd>",
+		"Changed after review: new.txt", "outdated (recorded complete)", "Stage 2: unknown.",
+		"Decisions", `href="#decision-2"`, `href="#overview-document-`, "<dt>Supersedes</dt><dd>D-1</dd>\n<dt>Task</dt><dd>example/repo#1</dd>\n<dt>Decision</dt><dd>Chosen value.</dd>\n"+
+			"<dt>Rejected</dt><dd>Rejected option.\nReason continues on a wrapped line.</dd>\n<dt>Evidence</dt><dd>Synthetic fixture. RESEARCH/chosen.md</dd>",
+		"<p>What works?</p>", "<dt>Question</dt><dd>What works?</dd>", "revised by a later report",
 		"Use the selected method.", "Open detail.", "Private local record. Not checked for sharing.",
-		"A record does not prove that the work is correct.", "<details><summary>README.md</summary><div id=", "<a href=\"#document-",
+		"Recorded evidence does not prove that the implementation is correct.", "<details><summary>Implementation plan</summary><div id=", "<a href=\"#document-",
 		"&lt;placeholders&gt;", "&lt;script&gt;sentinel()", "&lt;/details&gt;", "&lt;img",
 		"<code>left|right</code>", "nested phrase", "::: unknown marker", "printf 'code example'",
 		"default-src 'none'", "@media print", "::details-content", ":focus-visible", "overflow-wrap:anywhere",
@@ -126,7 +132,7 @@ func TestRecordPlanRendering(t *testing.T) {
 	recordContains(t, recordText(t, output), "data-theme=\"aporia\"", "--bg:#EDE4D3")
 	workflowFile(t, index, strings.Replace(recordText(t, index), "Stage status: tracked\n", "", 1))
 	recordCLI(t, 0, "#1")
-	recordContains(t, recordText(t, output), "STAGE-01-inspect.md: untracked")
+	recordContains(t, recordText(t, output), "Stage 1: untracked.")
 }
 
 func TestRecordCheckAndDecisions(t *testing.T) {
@@ -185,8 +191,8 @@ func TestRecordCheckAndDecisions(t *testing.T) {
 	recordContains(t, check, "Privacy check passed.", "Public contact.", "Private evidence.")
 	recordCLI(t, 0, "#9", "--share", "--research", "example-note")
 	page := recordText(t, output)
-	recordContains(t, page, "Privacy check passed. This record is incomplete.", "files left out", "Read the entire file before sharing", email, "git@github.com", "[redacted]", "https://github.com/example/repo")
-	recordExcludes(t, page, "Not checked for sharing", "example-note", "Private evidence.", "Public contact.", privateResearchTitle, "event-log", "Unlisted event", ip, secret, stripe, "sampleAssignment", otherRepo, "demo", "record-decisions.json")
+	recordContains(t, page, "The included text passed the automated privacy checks", "files were left out", email, "git@github.com", "[redacted]", "https://github.com/example/repo")
+	recordExcludes(t, page, "Not checked for sharing", "Read the entire file before sharing", "example-note", "Private evidence.", "Public contact.", privateResearchTitle, "event-log", "Unlisted event", ip, secret, stripe, "sampleAssignment", otherRepo, "demo", "record-decisions.json")
 	recordCLI(t, 0, "#9", "--share", "--research", "example-note")
 	if got := recordText(t, output); got != page {
 		t.Fatal("shared bytes changed")
@@ -210,18 +216,20 @@ func TestRecordFastLaneSummaryAndSafePaths(t *testing.T) {
 	workflowFile(t, filepath.Join(dir, "sibling.md"), "Unrelated fast-lane note.")
 	output := filepath.Join(dir, "small-task.eng.html")
 	recordCLI(t, 0, "small-task")
-	recordContains(t, recordText(t, output), "<title>Small task</title>", "Small result.")
+	recordContains(t, recordText(t, output), "<title>Small task · Engineering record</title>", "Small result.")
 	recordExcludes(t, recordText(t, output), "Unrelated fast-lane note.")
 	summary := filepath.Join(t.TempDir(), "author.md")
 	workflowFile(t, summary, strings.Repeat("word ", 201))
 	recordContains(t, recordCLI(t, 1, "small-task", "--summary", summary), "exceeds 200 words")
-	workflowFile(t, summary, strings.Repeat("accepted ", 200))
+	workflowFile(t, summary, "# Author supplied title\n\n"+strings.Repeat("accepted ", 200))
 	recordCLI(t, 0, "small-task", "--summary", summary, "--share")
-	recordContains(t, recordText(t, output), "Written by the author", strings.Repeat("accepted ", 199))
-	recordExcludes(t, recordText(t, output), "<h2>Written by the author</h2>\n<p>Small result.")
+	recordContains(t, recordText(t, output), "Written by the author", "<title>Author supplied title · Engineering record</title>", strings.Repeat("accepted ", 199))
+	_, summarySection, _ := strings.Cut(recordText(t, output), `<h2 id="summary">Summary</h2>`)
+	summarySection, _, _ = strings.Cut(summarySection, "</section>")
+	recordExcludes(t, summarySection, "Small result.")
 	workflowFile(t, note, "# Small task\nRepo-ID: "+root+"\nRepo: "+statusOrigin+"\nBranch: main\nAssumed scope: Scope note result.\nFiles: Unrelated metadata.\n")
 	recordCLI(t, 0, "main")
-	recordContains(t, recordText(t, output), "<h2>Written by the author</h2>\n<p>Scope note result.</p>")
+	recordContains(t, recordText(t, output), "<h2 id=\"summary\">Summary</h2>\n<p class=\"label\">Written by the author</p>\n<p>Scope note result.</p>")
 
 	recordCLI(t, 1, "small-task", "--research", "../unlinked")
 	recordCLI(t, 1, "../outside")
@@ -280,8 +288,8 @@ func TestRecordReviewRemediation(t *testing.T) {
 	page := recordText(t, filepath.Join(dir, "issue-1.eng.html"))
 	recordContains(t, out, `Excluded "REVIEW-deadbeef.md"`, `"DECISIONS.md":10 email`)
 	recordExcludes(t, out, "author@example.test", "syntheticAssignment", "internal-identifier")
-	recordContains(t, page, "Engineering record — example/repo#1", "author@example.test",
-		"Files changed since review: 1", "<summary>Files changed since review</summary>", "ABC-12.txt")
+	recordContains(t, page, "Task example/repo#1", "author@example.test",
+		"<summary>1 file changed since review</summary>", "ABC-12.txt")
 	recordExcludes(t, page, "syntheticAssignment", "<details id=")
 	recordCLI(t, 1, "#1", "--share")
 	page = recordText(t, filepath.Join(dir, "issue-1.eng.html"))

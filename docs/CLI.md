@@ -411,7 +411,7 @@ JSON mode. It exits 2 for invalid command usage. Diagnostics go to stderr.
 
 Run `engentic record <task>` from the task repository. Use an issue reference, task slug, or recorded branch. The command writes `<task>.eng.html` beside the plan or fast-lane scope note, outside Git. Change the source files and rerun the command to update the record.
 
-The record includes the plan or scope note, applicable reviews, current decisions linked to the task, and any research reports you select. Pass `--research <slug>` once per report. The task must name each report on a `Research:` line. The default opening summary uses the task title and first paragraph. Pass `--summary FILE` for an author summary of up to 200 words.
+The record includes the plan or scope note, applicable reviews, current decisions linked to the task, and any research reports you select. Pass `--research <slug>` once per report. The task must name each report on a `Research:` line. The default opening summary uses the task title and first paragraph. Pass `--summary FILE` for an author summary of up to 200 words. An optional opening `# ` heading supplies the page title and falls outside the word limit. The record separates the summary from review readiness. Decisions, full research reports, reviews, and plan documents open on demand.
 
 - The default creates a private, unchecked preview. It replaces known credentials and home and temporary paths. It also masks assignments detected in the source unless a recorded keep decision applies. Other review values stay visible in the private preview. The terminal report masks findings.
 - `--check` checks the same content as `--share`, lists masked findings, and writes no HTML. It exits nonzero while any finding remains unresolved.

@@ -70,7 +70,7 @@ CLI commands `check-plan`, `lint-upstream`, `resolve-plan`, and
 
 ## Engineering record browser check
 
-Before releasing the engineering record, open synthetic planned and fast-lane records in current Chromium, Firefox, and Safari. Verify light and dark modes, closed document sections, internal links, and visible keyboard focus. At 390 px check for horizontal overflow, including long code and table cells. Check that print preview includes the closed documents. In one screen reader, navigate the headings, links, tables, and disclosure controls. Open the files offline and check that the browser requests no external resources. Record the browser and screen-reader versions and the results with the release evidence.
+Before releasing the engineering record, open synthetic planned and fast-lane records in current Chromium, Firefox, and Safari. Verify light and dark modes, closed document sections, internal links, and visible keyboard focus. At 320, 390, 768, and 1280 px, check for horizontal page overflow and keyboard-scrollable tables. Repeat at 200% zoom in light and dark modes. Check that print preview includes closed documents and full tables and hides the contents navigation. In one screen reader, navigate the headings, links, tables, and disclosure controls. Open the files offline and check that the browser requests no external resources. Record the browser and screen-reader versions and the results with the release evidence.
 
 ## Failure paths and preservation
 

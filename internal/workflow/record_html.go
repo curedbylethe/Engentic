@@ -2,7 +2,6 @@ package workflow
 
 import (
 	"fmt"
-	"html"
 	"net/url"
 	"path/filepath"
 	"regexp"
@@ -11,31 +10,52 @@ import (
 )
 
 const recordCSS = `
-:root{color-scheme:light dark}
+:root{color-scheme:light dark;--rule:color-mix(in srgb,var(--fg) 26%,transparent)}
 @media(prefers-color-scheme:dark){
- :root[data-theme=neutral]{--bg:#181818;--surface:#262626;--fg:#f4f4f0;--accent:#ffa5a5}
- :root[data-theme=aporia]{--bg:#191b1a;--surface:#292c2a;--fg:#ede4d3;--accent:#ffa9aa}
+ :root[data-theme=neutral]{--bg:#181818;--surface:#262626;--fg:#f4f4f0;--muted:#aaa9a1;--border:#777d76;--accent:#ffa5a5}
+ :root[data-theme=aporia]{--bg:#191B1A;--surface:#252826;--fg:#EDE4D3;--muted:#A9A394;--border:#777D76;--accent:#EDE4D3}
 }
 *{box-sizing:border-box}
-body{margin:0 auto;padding:1rem;max-width:48rem;background:var(--bg);color:var(--fg);font:1rem/1.6 system-ui,sans-serif;overflow-wrap:anywhere}
-h1,h2,h3,h4,h5,h6{line-height:1.25}
-a{color:var(--accent)}
-:focus-visible{outline:2px solid currentColor;outline-offset:3px}
-.notice,details,pre{background:var(--surface);padding:.75rem}
-details{margin:.65rem 0}
-summary{cursor:pointer;font-weight:600}
-pre{white-space:pre-wrap}
-code{font-family:ui-monospace,monospace}
+body{margin:0;background:var(--bg);color:var(--fg);font:1rem/1.6 var(--font-body);overflow-wrap:anywhere}
+main{max-width:46rem;margin:auto;padding:clamp(1rem,4vw,3rem);counter-reset:sections}
+header,.meta-line{margin-block-end:1.5rem}
+.eyebrow,.meta-line,nav,.label,dt{font:.8rem/1.6 var(--font-mono);color:var(--muted)}
+.eyebrow,.label{text-transform:uppercase;letter-spacing:.08em}
+h1,h2{font-family:var(--font-disp)}
+h1{font-size:clamp(1.6rem,5vw,2.4rem);line-height:1.1;text-wrap:balance;margin:.5rem 0 1rem}
+h1::after{content:"";display:block;width:40px;height:2px;margin-top:1rem;background:var(--accent)}
+h2{font-size:1.2rem;border-top:1px solid var(--rule);padding-top:.75rem;margin-top:2rem}
+section h2::before{counter-increment:sections;content:counter(sections,decimal-leading-zero) " ";font:.8rem var(--font-mono);color:var(--muted)}
+h3,h4,h5,h6{font-family:var(--font-body);font-weight:bold;line-height:1.25}
+a{color:inherit;text-decoration:underline;text-underline-offset:.14em}
+nav ol{padding-inline-start:1.6rem}
+:focus-visible{outline:2px solid var(--fg);outline-offset:3px}
+.notice{border:1px solid var(--accent);padding:.65rem;color:var(--fg)}
+.warn{border-inline-start:2px solid var(--accent);padding-inline-start:.75rem}
+details{border-top:1px solid var(--rule)}
+summary{cursor:pointer;padding:.5rem 0;font-weight:600}
+summary:hover{text-decoration:underline}
+details>div{border-inline-start:1px solid var(--rule);padding-inline-start:1rem;margin-bottom:1rem}
+code{font-family:var(--font-mono)}
+pre{background:var(--surface);padding:.75rem;white-space:pre-wrap}
+.meta{display:grid;grid-template-columns:1fr;gap:0 .8rem}
+.meta dd{min-width:0;margin:0 0 .4rem}
+.meta dd>:first-child{margin-top:0}
+@media(min-width:40rem){.meta{grid-template-columns:max-content 1fr}}
 ul,ol{padding-inline-start:1.4rem}
-li ul,li ol{padding-inline-start:min(1em,3vw)}
 .table-scroll{overflow-x:auto}
 table{width:100%;border-collapse:collapse}
-th,td{min-width:6rem;border:1px solid currentColor;padding:.25rem;text-align:start;vertical-align:top}
-blockquote{border-inline-start:2px solid currentColor;padding-inline-start:.75rem;margin-inline:0}
+th,td{min-width:7rem;border-bottom:1px solid var(--rule);padding:.35rem;text-align:start;vertical-align:top}
+th{font-size:.875rem}
+th[align=left],td[align=left]{text-align:left}
+th[align=center],td[align=center]{text-align:center}
+th[align=right],td[align=right]{text-align:right}
+blockquote{border-inline-start:2px solid var(--rule);padding-inline-start:.75rem;margin-inline:0}
 @media print{
- :root{color-scheme:light}
- body,a{color:#000;background:#fff}
- details,pre,.notice{background:#fff}
+ :root,:root[data-theme]{color-scheme:light;--bg:#fff;--fg:#191b1a;--muted:#524f48;--surface:#f4f1eb;--accent:#191b1a}
+ main{max-width:none;padding:0}
+ nav{display:none}
+ h1,h2,h3,h4,h5,h6{break-after:avoid}
  details::details-content{content-visibility:visible}
  summary{display:block}
  .table-scroll{overflow:visible}
@@ -48,7 +68,7 @@ const recordLinkSyntax = `\[([^]\n]+)\]\(((?:[^()\n]|\([^()\n]*\))*)\)`
 
 var recordLinkPattern = regexp.MustCompile(recordLinkSyntax)
 var recordHeader = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9 -]*:[ \t]+\S`)
-var recordHeaderStart = regexp.MustCompile(`^(?:Repo-ID|Repo|Issue|PR|Branch|Lane|Source|Stage status|Research|Gaps|Open questions):`)
+var recordHeaderStart = regexp.MustCompile(`^(?:Repo-ID|Repo|Issue|PR|Branch|Lane|Source|Stage status|Research|Gaps|Open questions|Question|Target|Sources|Status|Issues|Goal|requires):`)
 var recordDecisionField = regexp.MustCompile(`^(?:Task|Decision|Rejected|Evidence|Supersedes):`)
 var recordList = regexp.MustCompile(`^([ \t]*)([-+*]|[0-9]+[.)])[ \t]+(.*)$`)
 var recordStageState = regexp.MustCompile(`(?i)\b(pending|in progress|complete|blocked)\b`)
@@ -97,7 +117,7 @@ var recordFileToken = regexp.MustCompile(`[\pL\pN_./-]+`)
 var recordResearchHeader = regexp.MustCompile(`(?m)^Research:[ \t]*([^\s]+)`)
 
 func (r *engineeringRecord) prepare(shared bool) {
-	r.facts = r.recordedFacts()
+	r.collectRecordFacts()
 	if shared {
 		omitted := map[string]bool{}
 		for _, file := range r.excluded {
@@ -135,7 +155,6 @@ func (r *engineeringRecord) prepare(shared bool) {
 			r.docs[i].text = removeReferences(r.docs[i].text)
 		}
 		r.title, r.summary, r.pr = removeReferences(r.title), removeReferences(r.summary), removeReferences(r.pr)
-		r.facts = removeReferences(r.facts)
 		r.changedFiles = removeReferences(r.changedFiles)
 	}
 
@@ -179,176 +198,73 @@ func (r *engineeringRecord) prepare(shared bool) {
 	}
 	r.summary = r.privacy.clean(summarySource, r.summary)
 	r.pr = r.privacy.clean(main, r.pr)
-	r.facts = r.privacy.clean("Recorded facts", r.facts)
+	r.issue = r.privacy.clean(main, r.issue)
+	r.repository = r.privacy.clean(main, r.repository)
+	if r.privacy.clean(main, r.prURL) != r.prURL {
+		r.prURL = ""
+	}
+	if r.privacy.clean(main, r.issueURL) != r.issueURL {
+		r.issueURL = ""
+	}
 	r.changedFiles = r.privacy.clean("Files changed since review", r.changedFiles)
 }
 
-func (r *engineeringRecord) recordedFacts() string {
-	var out strings.Builder
+func (r *engineeringRecord) collectRecordFacts() {
 	review := r.status.Review
-	if review != nil && review.Latest != nil &&
-		slices.ContainsFunc(r.docs, func(doc recordDocument) bool { return doc.name == *review.Latest }) {
-		count := func(label string, value *int) {
-			if value == nil {
-				fmt.Fprintf(&out, "- %s: unknown\n", label)
-			} else {
-				fmt.Fprintf(&out, "- %s: %d\n", label, *value)
-			}
+	if r.latestRecordDoc() != nil && len(review.ChangedFiles) != 0 {
+		r.privacy.tracked = make(map[string]bool, len(review.ChangedFiles))
+		var changed strings.Builder
+		for _, path := range review.ChangedFiles {
+			r.privacy.tracked[path] = true
+			fmt.Fprintf(&changed, "- Changed after review: %s\n", path)
 		}
-		if review.CommitsSince != nil && *review.CommitsSince > 0 {
-			fmt.Fprintf(&out, "- Review evidence is outdated by %d commit(s).\n", *review.CommitsSince)
-		}
-		count("Blocking findings at the reviewed commit", review.Blocking)
-		count("Unmet criteria at the reviewed commit", review.CriteriaNotMet)
-		count("Recorded fixes", review.RecordedFixes)
-		out.WriteString("- Confirmation of recorded fixes: requires applicable review evidence.\n")
-		if review.ChangedFiles == nil {
-			out.WriteString("- Files changed since review: unknown\n")
-		} else {
-			fmt.Fprintf(&out, "- Files changed since review: %d\n", len(review.ChangedFiles))
-			r.privacy.tracked = make(map[string]bool, len(review.ChangedFiles))
-			var changed strings.Builder
-			for _, path := range review.ChangedFiles {
-				r.privacy.tracked[path] = true
-				fmt.Fprintf(&changed, "- Changed after review: %s\n", path)
-			}
-			r.changedFiles = changed.String()
-		}
+		r.changedFiles = changed.String()
 	}
-	task := r.status.Task
-	if task.Lane == "plan" {
-		index := ""
-		for _, doc := range r.docs {
-			if doc.path == filepath.Join(task.Path, "README.md") {
-				index = doc.text
-				break
-			}
-		}
-		for _, doc := range r.docs {
-			if !planStageFilename.MatchString(doc.name) {
-				continue
-			}
-			state := "unknown"
-			if index != "" && !slices.Contains(strings.Split(index, "\n"), "Stage status: tracked") {
-				state = "untracked"
-			} else if index != "" {
-				for line := range strings.SplitSeq(index, "\n") {
-					_, suffix, contains := strings.Cut(line, doc.name)
-					if !contains {
-						continue
-					}
-					cells := recordCells(line)
-					if len(cells) > 1 {
-						state = strings.ToLower(strings.Trim(strings.TrimSpace(cells[1]), "`*"))
-					} else if match := recordStageState.FindString(suffix); match != "" {
-						state = strings.ToLower(match)
-					}
-				}
-				switch state {
-				case "complete":
-					if task.BranchMatches != nil && !*task.BranchMatches ||
-						review != nil && review.CommitsSince != nil && *review.CommitsSince > 0 {
-						state = "outdated (recorded complete)"
-					} else {
-						state = "recorded complete"
-					}
-				case "pending", "in progress", "blocked":
-					state = "recorded " + state
-				default:
-					state = "unknown"
-				}
-			}
-			fmt.Fprintf(&out, "- %s: %s\n", doc.name, state)
-		}
-	}
-	return out.String()
-}
-
-func (r *engineeringRecord) render(colors, theme string) string {
-	var out strings.Builder
-	escape := html.EscapeString
-	fmt.Fprintf(&out, `<!doctype html>
-<html lang="en" data-theme="%s">
-<head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
-<meta name="referrer" content="no-referrer">
-<title>%s</title><style>%s%s</style></head>
-<body><main><h1>%s</h1>
-`, theme, escape(r.title), colors, recordCSS, escape(r.title))
-	if r.pr != "" {
-		fmt.Fprintf(&out, "<p>Pull request %s</p>\n", escape(r.pr))
-	}
-	if review := r.status.Review; review != nil && review.Latest != nil &&
-		slices.ContainsFunc(r.docs, func(doc recordDocument) bool { return filepath.Base(doc.path) == *review.Latest }) {
-		fmt.Fprintf(&out, "<p>Reviewed commit <code>%s</code></p>\n", escape(*review.Head))
-	}
-	fmt.Fprintf(&out, "<p class=\"notice\">%s %d files left out. %s A record does not prove that the work is correct.</p>\n",
-		recordPrivateNotice, len(r.excluded), recordReadNotice)
-	links := make(map[string]string)
-	for i, doc := range r.docs {
-		links[doc.path] = fmt.Sprintf("document-%d", i+1)
-	}
-	main := metadataPath(r.status.Task.Path, r.status.Task.Lane)
-	if strings.TrimSpace(r.summary) != "" {
-		out.WriteString("<h2>Written by the author</h2>\n")
-		recordMarkdown(&out, r.summary, main, links)
-	}
-	if r.facts != "" {
-		out.WriteString("<h2>From recorded files</h2>\n")
-		recordMarkdown(&out, r.facts, main, links)
-		if r.changedFiles != "" {
-			out.WriteString("<details><summary>Files changed since review</summary>\n")
-			recordMarkdown(&out, r.changedFiles, main, links)
-			out.WriteString("</details>\n")
-		}
-	}
+	index := ""
 	for _, doc := range r.docs {
-		if doc.group == "Current decisions" {
-			out.WriteString("<h2 id=\"" + links[doc.path] + "\">Current decisions</h2>\n")
-			recordMarkdown(&out, doc.text, doc.path, links)
+		if doc.path == filepath.Join(r.status.Task.Path, "README.md") {
+			index = doc.text
+			break
 		}
 	}
-	hasResearch := false
+	r.stageStates = make(map[string]string)
+	tracked := slices.Contains(strings.Split(index, "\n"), "Stage status: tracked")
 	for _, doc := range r.docs {
-		if doc.group != "Research" {
+		name := filepath.Base(doc.path)
+		if doc.group != "Plan" || !planStageFilename.MatchString(name) {
 			continue
 		}
-		if !hasResearch {
-			out.WriteString("<h2>Research overview</h2>\n")
-			hasResearch = true
-		}
-		fmt.Fprintf(&out, "<p><a href=\"#%s\">%s</a></p>\n", links[doc.path], escape(doc.name))
-		for line := range strings.SplitSeq(doc.text, "\n") {
-			if strings.HasPrefix(line, "# ") {
-				break
+		state := "unknown"
+		if index != "" && !tracked {
+			state = "untracked"
+		} else if tracked {
+			for line := range strings.SplitSeq(index, "\n") {
+				_, suffix, found := strings.Cut(line, strings.TrimSuffix(name, ".md"))
+				if !found {
+					continue
+				}
+				cells := recordCells(line)
+				if len(cells) > 1 {
+					state = strings.ToLower(strings.Trim(strings.TrimSpace(cells[1]), "`*"))
+				} else if match := recordStageState.FindString(suffix); match != "" {
+					state = strings.ToLower(match)
+				}
 			}
-			if strings.HasPrefix(line, "Question:") || strings.HasPrefix(line, "Status:") {
-				recordMarkdown(&out, line, doc.path, links)
+			switch state {
+			case "complete":
+				state = "recorded complete"
+				if (r.status.Task.BranchMatches != nil && !r.sameBranch()) ||
+					(review != nil && review.CommitsSince != nil && *review.CommitsSince > 0) {
+					state = "outdated (recorded complete)"
+				}
+			case "pending", "in progress", "blocked":
+				state = "recorded " + state
+			default:
+				state = "unknown"
 			}
 		}
-		if _, rest, ok := strings.Cut(doc.text, "\n# Decision\n"); ok {
-			decision := recordParagraph(strings.Split(strings.TrimSpace(rest), "\n"))
-			recordMarkdown(&out, decision, doc.path, links)
-		}
+		r.stageStates[name] = state
 	}
-	for _, group := range []string{"Research", "Plan", "Reviews"} {
-		hasGroup := false
-		for _, doc := range r.docs {
-			if doc.group != group {
-				continue
-			}
-			if !hasGroup {
-				fmt.Fprintf(&out, "<h2>%s source documents</h2>\n", group)
-				hasGroup = true
-			}
-			fmt.Fprintf(&out, "<details><summary>%s</summary><div id=\"%s\">\n", escape(doc.name), links[doc.path])
-			recordMarkdown(&out, doc.text, doc.path, links)
-			out.WriteString("</div></details>\n")
-		}
-	}
-	out.WriteString("</main></body></html>\n")
-	return out.String()
 }
 
 func recordLink(source, target string, links map[string]string) string {

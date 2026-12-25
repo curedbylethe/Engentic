@@ -36,17 +36,18 @@ type recordSelections struct {
 }
 
 type engineeringRecord struct {
-	output, decisionsPath string
-	docs                  []recordDocument
-	excluded              []recordExclusion
-	privacy               recordPrivacy
-	selections            recordSelections
-	status                StatusReport
-	reviewOrder           []string
-	title, summary, facts string
-	changedFiles          string
-	summaryFile           string
-	pr                    string
+	output, decisionsPath                  string
+	docs                                   []recordDocument
+	excluded                               []recordExclusion
+	privacy                                recordPrivacy
+	selections                             recordSelections
+	status                                 StatusReport
+	reviewOrder                            []orderedStatusReview
+	stageStates                            map[string]string
+	title, summary                         string
+	changedFiles                           string
+	summaryFile                            string
+	repository, pr, prURL, issue, issueURL string
 }
 
 const recordPrivateNotice = "Private local record. Not checked for sharing."
@@ -196,8 +197,11 @@ func WriteRecord(repoRoot, selector string, options RecordOptions, out io.Writer
 	}
 	if !options.Check {
 		if options.Share {
-			const mark = `<p class="notice">`
-			page = strings.Replace(page, mark+recordPrivateNotice, mark+"Privacy check passed. This record is incomplete.", 1)
+			page = strings.Replace(page, recordNotice, "", 1)
+			// Only replace the compiled footer text, never an occurrence in source prose.
+			if footer := strings.LastIndex(page, "<footer>"); footer >= 0 {
+				page = page[:footer] + strings.Replace(page[footer:], recordUncheckedCoverage, recordCheckedCoverage, 1)
+			}
 		}
 		if _, err := repomap.Write(page, "", record.output, true); err != nil {
 			return err
@@ -293,7 +297,7 @@ func (r *engineeringRecord) load(root, repo string, options RecordOptions) error
 				return err
 			}
 		case strings.HasPrefix(name, prefix) && reportSuffix.MatchString(strings.TrimPrefix(name, prefix)):
-			if !slices.Contains(r.reviewOrder, name) {
+			if !slices.ContainsFunc(r.reviewOrder, func(review orderedStatusReview) bool { return review.name == name }) {
 				if err := recordRegular(root, filepath.Join(dir, name)); err != nil {
 					return err
 				}
@@ -304,7 +308,8 @@ func (r *engineeringRecord) load(root, repo string, options RecordOptions) error
 			r.excluded = append(r.excluded, recordExclusion{name, "outside the task file allowlist"})
 		}
 	}
-	for _, name := range r.reviewOrder {
+	for _, review := range r.reviewOrder {
+		name := review.name
 		if err := add(name, filepath.Join(dir, name), "Reviews"); err != nil {
 			return err
 		}
@@ -389,12 +394,12 @@ func (r *engineeringRecord) load(root, repo string, options RecordOptions) error
 	if task.Issue != nil {
 		label = *task.Issue
 	}
-	r.title = "Engineering record — " + label
+	r.title = "Task " + label
 	for _, doc := range r.docs {
 		if doc.path == main {
 			title, summary := recordIntro(doc.text)
 			if title != "" {
-				r.title = title
+				r.title = strings.TrimSpace(strings.TrimPrefix(title, "Plan:"))
 			}
 			r.summary = summary
 		}
@@ -412,14 +417,62 @@ func (r *engineeringRecord) load(root, repo string, options RecordOptions) error
 		if err != nil {
 			return err
 		}
+		first, rest, _ := strings.Cut(strings.TrimSpace(r.summary), "\n")
+		if title, ok := strings.CutPrefix(first, "# "); ok && strings.TrimSpace(title) != "" {
+			r.title, r.summary = strings.TrimSpace(title), strings.TrimSpace(rest)
+		}
 		if len(strings.Fields(r.summary)) > 200 {
 			return errors.New("author summary exceeds 200 words")
 		}
 	}
-	if task.PR != nil && slices.ContainsFunc(r.docs, func(doc recordDocument) bool { return doc.path == main }) {
-		r.pr = *task.PR
+	if slices.ContainsFunc(r.docs, func(doc recordDocument) bool { return doc.path == main }) {
+		r.setHeaderReferences(task)
+	} else if origin := r.privacy.origin; origin != nil {
+		r.repository = strings.Join(origin.parts, "/")
 	}
 	return nil
+}
+
+func (r *engineeringRecord) setHeaderReferences(task *StatusTask) {
+	origin := r.privacy.origin
+	if origin != nil {
+		r.repository = strings.Join(origin.parts, "/")
+	}
+	set := func(ref string, pr bool) (label, link string) {
+		parsed, err := parseForgeIssue(ref)
+		if err != nil {
+			if !pr && linearKey.MatchString(ref) {
+				return ref, ""
+			}
+			return "", ""
+		}
+		forge := origin
+		parts := parsed.parts
+		if parsed.forge != nil {
+			forge, parts = parsed.forge, parsed.forge.parts
+		} else if len(parts) == 0 && origin != nil {
+			parts = origin.parts
+		}
+		repository := strings.Join(parts, "/")
+		label = "#" + parsed.number
+		kind := "issues"
+		if pr {
+			label = "PR " + label
+			kind = "pull"
+		} else if repository != "" && repository != r.repository {
+			label = repository + label
+		}
+		if forge != nil && forge.host == "github.com" && len(parts) == 2 {
+			link = "https://github.com/" + repository + "/" + kind + "/" + parsed.number
+		}
+		return label, link
+	}
+	if task.PR != nil {
+		r.pr, r.prURL = set(*task.PR, true)
+	}
+	if task.Issue != nil {
+		r.issue, r.issueURL = set(*task.Issue, false)
+	}
 }
 
 func (r *engineeringRecord) saveDecision(action string, options RecordOptions, reason string) error {

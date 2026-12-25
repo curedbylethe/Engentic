@@ -244,3 +244,24 @@ func TestRecordGoldmarkFinalPrivacy(t *testing.T) {
 		}
 	}
 }
+
+func TestRecordCSSBudget(t *testing.T) {
+	r := engineeringRecord{status: StatusReport{Task: &StatusTask{Lane: "plan", Path: "/synthetic"}}}
+	for _, theme := range []string{"neutral", "aporia"} {
+		palette, _, err := repomap.Theme("", theme)
+		if err != nil {
+			t.Fatal(err)
+		}
+		page := r.render(palette, theme)
+		total := 0
+		for _, match := range regexp.MustCompile(`(?s)<style>(.*?)</style>| style="([^"]*)"`).FindAllStringSubmatch(page, -1) {
+			total += len(match[1]) + len(match[2])
+		}
+		if total == 0 || total > 5120 {
+			t.Errorf("%s emitted %d bytes of CSS", theme, total)
+		}
+		if strings.Contains(page, "<nav") || strings.Contains(page, "Written by the author") {
+			t.Errorf("%s emits navigation or a summary for empty content", theme)
+		}
+	}
+}
