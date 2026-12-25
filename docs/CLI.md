@@ -191,6 +191,30 @@ and `decide check [file]` exits nonzero for a malformed log: ids out of order,
 a supersede link to a missing or later entry, or an entry superseded twice.
 `check-plan` runs the same check on the log beside a canonical plan.
 
+A new entry does not inherit the task of the entry it replaces.
+
+Use `decide add --task <issue-or-slug>` to name a task. Repeat `--task` to
+store several tasks on one `Task:` line. The command accepts the issue forms
+and slugs used by `status`, removes duplicates, and accepts a slug before its
+plan exists. A bare issue uses the checkout's forge repository when available.
+For example, `'#12'` and its issue URL store the same `owner/repo#12` reference.
+Without a forge origin, a bare issue stays bare. A URL on a different host
+keeps its host qualifier. The port does not affect whether the host matches
+the checkout's forge. Invalid task values exit with status 2.
+
+If you omit `--task`, `decide add` looks for the worktree's branch in plans
+and fast-lane notes. An issue-free plan uses its directory name. An issue-free
+note uses its file name without `.md`. A plan and note can agree on one task.
+If the lookup is inconclusive, the command saves the decision and prints one
+line on stderr explaining why it could not record a task. Use `--task none`
+alone to mark a decision as deliberately unassociated and skip inference.
+
+Use `decide list --task <issue-or-slug>` to filter entries. Use `--task none` for
+deliberately unassociated entries. If a number can also name an inferred slug,
+use `#` before the number to filter only by issue. An absent `Task:` line
+means "not recorded" and never means "no task". Each filtered list reports
+the count of current entries without a recorded task on stderr.
+
 `engentic validate verify-citations <report> --checkout OWNER/REPO=PATH`
 exits nonzero for a missing file, an out-of-range line, or a reversed range. It
 reports an unavailable checkout or revision as unchecked and prints a per-report

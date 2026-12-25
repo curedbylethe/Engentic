@@ -4,6 +4,7 @@
 
 ### Added
 
+- `engentic decide add` records explicit tasks or infers the task from the current branch. `engentic decide list --task` filters decisions and reports how many current entries lack a recorded task.
 - `engentic hook remove` (dry-run by default, `--apply` to change files) removes verified legacy one-way-door safety-hook entries from Claude Code, Codex, and OpenCode configuration, with private backups and rollback; `engentic uninstall` runs the same conservative cleanup before deleting shared assets and warns about entries it keeps.
 - `engentic doctor` shows a color-capable terminal report with a health verdict, grouped findings, and recovery guidance. Safety-hook coverage lists Engentic-managed installations. Use `--verbose` for more detail or `--json` for the complete check list. Pipes and redirected output default to JSON.
 - `engentic status` reports a worktree’s task, revision, and latest applicable local review. It accepts qualified and period-terminated pull request numbers and reports unusable plan directory paths when it cannot find a task.
