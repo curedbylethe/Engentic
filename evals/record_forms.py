@@ -15,7 +15,7 @@ from evals import runner
 from evals.live_engineer_status_session import FIXED_GIT_ENV
 
 FIXTURE_ID = "F17-record-continuation"
-FIXTURE_VERSION = "1.0.0"
+FIXTURE_VERSION = "1.1.0"
 ARMS = ("pr-only", "markdown", "indexed", "html")
 MD = "record.md"
 HTML = "record.html"
