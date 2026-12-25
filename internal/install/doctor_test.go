@@ -1,6 +1,7 @@
 package install
 
 import (
+	"io/fs"
 	"os"
 	"path/filepath"
 	"slices"
@@ -15,6 +16,86 @@ func findCheck(checks []DoctorCheck, name string) (DoctorCheck, bool) {
 		}
 	}
 	return DoctorCheck{}, false
+}
+
+func TestDoctorLegacyHookDiscovery(t *testing.T) {
+	for _, key := range []string{"CLAUDE_CONFIG_DIR", "CODEX_HOME", "OPENCODE_CONFIG_DIR", "OPENCODE_CONFIG_DIR_V2", "XDG_CONFIG_HOME"} {
+		t.Setenv(key, "")
+	}
+	assets := DefaultAssetBundle().FS
+	for _, tt := range []struct {
+		name, harness, env, dir, file, snippet string
+	}{
+		{"Claude POSIX", "claude-code", "CLAUDE_CONFIG_DIR", "claude custom", "settings.json", "adapters/claude-code/hook-snippet.json"},
+		{"Claude Windows", "claude-code", "CLAUDE_CONFIG_DIR", "claude custom", "settings.json", "adapters/claude-code/hook-snippet.windows.json"},
+		{"Codex POSIX", "codex", "CODEX_HOME", "codex custom", "hooks.json", ""},
+		{"Codex Windows", "codex", "CODEX_HOME", "codex custom", "hooks.json", ""},
+		{"OpenCode", "opencode", "OPENCODE_CONFIG_DIR", "open custom", "plugins/engentic-one-way-door-guard.ts", pluginRelpath},
+		{"OpenCode V2", "opencode", "OPENCODE_CONFIG_DIR_V2", "open v2 custom", "plugins/engentic-one-way-door-guard.ts", pluginRelpath},
+		{"OpenCode XDG", "opencode", "XDG_CONFIG_HOME", "xdg custom", "opencode/plugins/engentic-one-way-door-guard.ts", pluginRelpath},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			home := t.TempDir()
+			t.Setenv(tt.env, tt.dir)
+			target := filepath.Join(home, tt.dir, filepath.FromSlash(tt.file))
+			var data []byte
+			switch tt.name {
+			case "Codex POSIX":
+				data = []byte(`{"hooks":{"PreToolUse":[{"matcher":"Bash|apply_patch","hooks":[` + codexPOSIXHook + `] }]}}`)
+			case "Codex Windows":
+				data = []byte(`{"hooks":{"PreToolUse":[{"matcher":"Bash|apply_patch","hooks":[` + codexWindowsHook + `] }]}}`)
+			default:
+				var err error
+				data, err = fs.ReadFile(assets, tt.snippet)
+				if err != nil {
+					t.Fatal(err)
+				}
+			}
+			writeSafetyHookFixture(t, target, string(data))
+			checks := inspectLegacySafetyHooks(home, []string{tt.harness}, assets)
+			if len(checks) != 1 {
+				t.Fatalf("want one finding, got %+v", checks)
+			}
+			check := checks[0]
+			command := legacySafetyHookCommand + flagArg("home", home) + flagArg("only", tt.harness)
+			if check.Check != "legacy-safety-hook" || check.Severity != "WARN" || check.Harness != tt.harness ||
+				check.Location != target || check.Command != command || check.Guide != legacySafetyHookGuide {
+				t.Fatalf("unexpected migration finding: %+v", check)
+			}
+		})
+	}
+}
+
+func TestDoctorLegacyHookManualReview(t *testing.T) {
+	home := t.TempDir()
+	for _, key := range []string{"CLAUDE_CONFIG_DIR", "CODEX_HOME", "OPENCODE_CONFIG_DIR", "OPENCODE_CONFIG_DIR_V2", "XDG_CONFIG_HOME"} {
+		t.Setenv(key, "")
+	}
+	path := filepath.Join(home, ".claude", "settings.json")
+	modified := strings.Replace(claudePOSIXHook, `"timeout":5`, `"timeout":10`, 1)
+	writeSafetyHookFixture(t, path, `{"hooks":{"PreToolUse":[{"matcher":"Bash|Write|Edit|MultiEdit","hooks":[`+claudePOSIXHook+`,`+modified+`] }]}}`)
+	plugin, _ := safetyHookTargetPath(home, "opencode")
+	writeSafetyHookFixture(t, plugin, "modified plugin")
+	codex, _ := safetyHookTargetPath(home, "codex")
+	writeSafetyHookFixture(t, codex, "// one-way-door was removed\n"+`{"hooks":{"PreToolUse":[{"matcher":"Bash","hooks":[{"type":"command","command":"user-hook"}]}]}}`)
+	checks := inspectLegacySafetyHooks(home, []string{"codex", "claude-code", "opencode"}, nil)
+	command := legacySafetyHookCommand + flagArg("home", home) + flagArg("only", "claude-code")
+	if len(checks) != 3 || checks[0].Location != path || checks[0].Command != command {
+		t.Fatalf("want verified Claude hook and two manual findings: %+v", checks)
+	}
+	for i, location := range []string{path, plugin} {
+		check := checks[i+1]
+		if check.Check != "legacy-safety-hook" || check.Location != location || check.Command != "" ||
+			!strings.Contains(check.Action, "manually") || check.Guide != legacySafetyHookGuide {
+			t.Errorf("want manual review at %s: %+v", location, check)
+		}
+	}
+	writeSafetyHookFixture(t, codex, "// manual inspection needed\n"+`{"hooks":{"PreToolUse":[{"matcher":"Bash|apply_patch","hooks":[`+codexCombinedHook+`] }]}}`)
+	checks = inspectLegacySafetyHooks(home, []string{"codex"}, nil)
+	if len(checks) != 1 || checks[0].Check != "legacy-safety-hook-inspection" || checks[0].Location != codex ||
+		checks[0].Command != "" || !strings.Contains(checks[0].Action, "manually") {
+		t.Fatalf("want manual review for a legacy hook in JSONC: %+v", checks)
+	}
 }
 
 func TestDoctorUpToDatePassesOnLFAndCRLF(t *testing.T) {
@@ -71,6 +152,8 @@ func TestDoctorUpToDatePassesOnLFAndCRLF(t *testing.T) {
 }
 
 func TestDoctorWindowsHookPosixOnlyWarning(t *testing.T) {
+	t.Setenv("CLAUDE_CONFIG_DIR", "")
+	t.Setenv("CODEX_HOME", "")
 	bundle := makeBundle("0.4.0", "# Core\n", map[string]string{
 		"quick-task": "---\nname: quick-task\ndescription: Quick.\n---\n",
 	})
@@ -250,6 +333,8 @@ func TestDoctorDistinguishesHandEditedRuleBlockFromStaleBlock(t *testing.T) {
 }
 
 func TestDoctorReportsPathShadowingAndHookCommandsOutsideStableDir(t *testing.T) {
+	t.Setenv("CLAUDE_CONFIG_DIR", "")
+	t.Setenv("CODEX_HOME", "")
 	home := t.TempDir()
 	bundle := makeBundle("0.4.0", "# Core\n", map[string]string{
 		"quick-task": "---\nname: quick-task\ndescription: Quick.\n---\n",
@@ -426,7 +511,7 @@ func TestExtractHookScriptTokenUserProfileBackslash(t *testing.T) {
 	}
 }
 
-func TestDoctorCoreOnlyHarnessesReportNoSafetyHook(t *testing.T) {
+func TestDoctorCoreOnlyHookNotesAreJSONOnly(t *testing.T) {
 	bundle := makeBundle("0.4.0", "# Core\n", map[string]string{
 		"quick-task": "---\nname: quick-task\ndescription: Quick.\n---\n",
 	})
@@ -461,8 +546,8 @@ func TestDoctorCoreOnlyHarnessesReportNoSafetyHook(t *testing.T) {
 			if err := doc.WriteText(&out, DoctorTextOptions{}); err != nil {
 				t.Fatal(err)
 			}
-			if !strings.Contains(out.String(), "No safety hook: "+h+"\n") {
-				t.Fatalf("missing text coverage for installed %s:\n%s", h, &out)
+			if strings.Contains(out.String(), "safety hook") {
+				t.Fatalf("unexpected hook coverage for installed %s:\n%s", h, &out)
 			}
 		})
 	}
@@ -494,7 +579,7 @@ func TestDoctorCoreOnlyHarnessesReportNoSafetyHook(t *testing.T) {
 			t.Fatalf("mixed doctor must flag pi only, got %+v", hookChecks)
 		}
 	})
-	t.Run("text coverage includes legacy Antigravity skill ownership", func(t *testing.T) {
+	t.Run("text omits legacy hook notes for all core-only harnesses", func(t *testing.T) {
 		home := t.TempDir()
 		if _, err := ApplyInstall(ApplyOptions{PlanOptions: PlanOptions{
 			Home: home, Assets: &bundle, Only: []string{"codex", "antigravity"},
@@ -526,7 +611,7 @@ func TestDoctorCoreOnlyHarnessesReportNoSafetyHook(t *testing.T) {
 			if err := report.WriteText(&out, DoctorTextOptions{Verbose: verbose}); err != nil {
 				t.Fatal(err)
 			}
-			if !strings.Contains(out.String(), "No safety hook: antigravity\n") ||
+			if strings.Contains(out.String(), "No safety hook:") ||
 				strings.Contains(out.String(), "4 info") || strings.Contains(out.String(), "safety-hook / pi") {
 				t.Fatalf("unexpected coverage (verbose=%t):\n%s", verbose, &out)
 			}
