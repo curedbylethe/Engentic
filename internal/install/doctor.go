@@ -16,6 +16,11 @@ type DoctorCheck struct {
 	Severity string `json:"severity"`
 	Check    string `json:"check"`
 	Detail   string `json:"detail"`
+	Harness  string `json:"harness,omitempty"`
+	Location string `json:"location,omitempty"`
+	Action   string `json:"action,omitempty"`
+	Command  string `json:"command,omitempty"`
+	Guide    string `json:"guide,omitempty"`
 	text     doctorPresentation
 }
 
@@ -91,17 +96,18 @@ func RunDoctorWithOptions(opts DoctorOptions) (*DoctorReport, error) {
 		return nil, err
 	}
 
+	hookChecks := inspectLegacySafetyHooks(home, harnesses, bundle.FS)
 	if !isRegularFileFollow(ownPath) {
 		return &DoctorReport{
 			Status:        "fail",
 			OwnershipPath: ownPath,
 			BinaryVersion: expectedVer,
-			Checks: []DoctorCheck{{
+			Checks: append([]DoctorCheck{{
 				Severity: "FAIL",
 				Check:    "ownership-manifest",
 				text:     doctorPresentation{title: "Ownership manifest is missing", fields: []doctorField{{"Path", ownPath}}, command: doctorReinstall},
 				Detail:   fmt.Sprintf("Ownership manifest not found at %s; run 'engentic install --apply' first.", ownPath),
-			}},
+			}}, hookChecks...),
 			ForeignBrokenSymlinks: []BrokenSymlink{},
 		}, nil
 	}
@@ -112,12 +118,12 @@ func RunDoctorWithOptions(opts DoctorOptions) (*DoctorReport, error) {
 			Status:        "fail",
 			OwnershipPath: ownPath,
 			BinaryVersion: expectedVer,
-			Checks: []DoctorCheck{{
+			Checks: append([]DoctorCheck{{
 				Severity: "FAIL",
 				Check:    "ownership-manifest",
 				text:     doctorPresentation{title: "Cannot read ownership manifest", fields: []doctorField{{"Path", ownPath}, {"Reason", err.Error()}}},
 				Detail:   err.Error(),
-			}},
+			}}, hookChecks...),
 			ForeignBrokenSymlinks: []BrokenSymlink{},
 		}, nil
 	}
@@ -302,11 +308,9 @@ func RunDoctorWithOptions(opts DoctorOptions) (*DoctorReport, error) {
 	checkedHarnessLinks := 0
 	brokenManaged := 0
 	installedHarnesses := map[string]bool{}
-	managedHarnesses := map[string]bool{}
 	for _, meta := range ownership.ManagedFiles {
 		if _, ok := HarnessRuleRelpaths[meta.Harness]; ok && slices.Contains(harnesses, meta.Harness) {
 			installedHarnesses[meta.Harness] = true
-			managedHarnesses[meta.Harness] = true
 		}
 	}
 	ownedSkillsByHarness := map[string]map[string]bool{}
@@ -318,14 +322,12 @@ func RunDoctorWithOptions(opts DoctorOptions) (*DoctorReport, error) {
 		// single-sharer doctor run. Credit every selected harness whose skill
 		// dir holds this link before applying the attribution skip.
 		var sharers []string
-		sharedSkillDir := false
 		if meta.Kind == "skill" {
 			dir := filepath.Dir(filepath.Clean(rawPath))
 			for h, rel := range HarnessSkillDirs {
 				if !samePath(filepath.Join(append([]string{home}, rel...)...), dir) {
 					continue
 				}
-				sharedSkillDir = sharedSkillDir || h != meta.Harness
 				if slices.Contains(harnesses, h) {
 					sharers = append(sharers, h)
 				}
@@ -339,10 +341,6 @@ func RunDoctorWithOptions(opts DoctorOptions) (*DoctorReport, error) {
 		if slices.Contains(harnesses, meta.Harness) {
 			checkedHarnessLinks++
 			installedHarnesses[meta.Harness] = true
-			// A shared link can retain its original owner after that harness is uninstalled.
-			if !sharedSkillDir {
-				managedHarnesses[meta.Harness] = true
-			}
 			if meta.Kind == "skill" && !slices.Contains(credit, meta.Harness) {
 				credit = append(credit, meta.Harness)
 			}
@@ -525,16 +523,17 @@ func RunDoctorWithOptions(opts DoctorOptions) (*DoctorReport, error) {
 		}
 	}
 
-	// 7. Hook commands pointing outside $HOME/.agents/engentic/hooks/.
+	// 7. Legacy safety hook migration.
+	checks = append(checks, hookChecks...)
 	checks = append(checks, inspectHookCommandPaths(home, harnesses)...)
 
-	// Shared skill discovery alone does not establish a managed installation.
+	// Retain the core-only notes for JSON consumers.
 	for _, h := range harnesses {
 		if _, ok := HookSnippetRelpaths[h]; !ok {
 			checks = append(checks, DoctorCheck{
 				Severity: "INFO",
 				Check:    "safety-hook",
-				text:     doctorPresentation{harness: h, omitFromText: !managedHarnesses[h]},
+				text:     doctorPresentation{omitFromText: true},
 				Detail:   fmt.Sprintf("%s has no safety hook (core-only harness); no hook coverage is installed or claimed.", h),
 			})
 		}
@@ -551,8 +550,8 @@ func RunDoctorWithOptions(opts DoctorOptions) (*DoctorReport, error) {
 			checks = append(checks, DoctorCheck{
 				Severity: "WARN",
 				Check:    "hooks-posix-only",
-				text:     doctorPresentation{title: "POSIX safety hook configured on Windows", fields: []doctorField{{"Path", stalePath}}, action: "Merge the Windows hook snippet so the config invokes engentic.exe hook one-way-door directly."},
-				Detail:   fmt.Sprintf("%s still invokes the POSIX one-way-door-guard.sh shell hook, which requires bash and does not run on Windows; merge the Windows hook snippet variant so the config invokes engentic.exe hook one-way-door directly.", stalePath),
+				text:     doctorPresentation{title: "POSIX safety hook configured on Windows", fields: []doctorField{{"Path", stalePath}}, action: legacySafetyHookAction},
+				Detail:   fmt.Sprintf("%s invokes the legacy POSIX shell guard without a native Windows override. %s", stalePath, legacySafetyHookAction),
 			})
 		}
 	}
@@ -638,17 +637,14 @@ type hookConfigFile struct {
 
 func hookConfigCandidates(home string, harnesses []string) []hookConfigFile {
 	candidates := []hookConfigFile{}
-	if slices.Contains(harnesses, "claude-code") {
-		candidates = append(candidates, hookConfigFile{
-			harness: "claude-code",
-			path:    filepath.Join(home, ".claude", "settings.json"),
-		})
-	}
-	if slices.Contains(harnesses, "codex") {
-		candidates = append(candidates, hookConfigFile{
-			harness: "codex",
-			path:    filepath.Join(home, ".codex", "hooks.json"),
-		})
+	for _, harness := range harnesses {
+		if harness != "claude-code" && harness != "codex" {
+			continue
+		}
+		path, err := safetyHookRemovalTarget(home, harness)
+		if err == nil && preflightWriteTarget(path, false) == nil {
+			candidates = append(candidates, hookConfigFile{harness: harness, path: path})
+		}
 	}
 	return candidates
 }
@@ -715,7 +711,6 @@ func inspectHookCommandPaths(home string, harnesses []string) []DoctorCheck {
 
 	resolvedHome := resolveNonStrict(home)
 	stableHooksDir := filepath.Join(resolvedHome, ".agents", "engentic", "hooks")
-	stableGuard := filepath.Join(stableHooksDir, "one-way-door-guard.sh")
 	var out []DoctorCheck
 
 	for _, cfg := range candidates {
@@ -748,10 +743,10 @@ func inspectHookCommandPaths(home string, harnesses []string) []DoctorCheck {
 				out = append(out, DoctorCheck{
 					Severity: "WARN",
 					Check:    "hook-command-path",
-					text:     doctorPresentation{title: "Safety hook points outside the managed directory", harness: cfg.harness, fields: []doctorField{{"Config", cfg.path}, {"Current", cmd}, {"Expected", stableGuard}}, action: "Update the hook command to use the managed guard."},
+					text:     doctorPresentation{title: "Safety hook points outside the managed directory", harness: cfg.harness, fields: []doctorField{{"Config", cfg.path}, {"Current", cmd}}, action: legacySafetyHookAction},
 					Detail: fmt.Sprintf(
-						"%s (%s) hook command %q points outside %s; update it to use %s.",
-						cfg.path, cfg.harness, cmd, stableHooksDir, stableGuard,
+						"%s (%s) hook command %q points outside %s. %s",
+						cfg.path, cfg.harness, cmd, stableHooksDir, legacySafetyHookAction,
 					),
 				})
 			}

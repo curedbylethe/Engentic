@@ -28,10 +28,11 @@ type SafetyHookRemovalEntry struct {
 
 // SafetyHookSkip is a file that planning deliberately did not change.
 type SafetyHookSkip struct {
-	Harness string `json:"harness"`
-	Target  string `json:"target"`
-	Reason  string `json:"reason"`
-	Manual  string `json:"manual_steps"`
+	Harness         string `json:"harness"`
+	Target          string `json:"target"`
+	Reason          string `json:"reason"`
+	Manual          string `json:"manual_steps"`
+	legacyReference bool
 }
 
 // SafetyHookRemovalPlan is the zero-write result of planning a removal.
@@ -174,10 +175,17 @@ func planSafetyHookRemovalMode(home string, harnesses []string, assets fs.FS, co
 		}
 		after, changed, ambiguous, malformed := removeVerifiedSafetyHooks(data, harness)
 		if malformed {
+			// A file the removal planner cannot parse can still hold a legacy
+			// reference. Keep this evidence separate from verified ownership.
+			config, err := stripJSONC(string(data))
+			if err != nil {
+				config = string(data)
+			}
 			plan.Skipped = append(plan.Skipped, SafetyHookSkip{
 				Harness: harness, Target: target,
-				Reason: "hook JSON is malformed or has an unexpected shape and was not rewritten",
-				Manual: safetyHookManualMalform,
+				Reason:          "hook JSON is malformed or has an unexpected shape and was not rewritten",
+				Manual:          safetyHookManualMalform,
+				legacyReference: strings.Contains(config, "one-way-door"),
 			})
 			continue
 		}
