@@ -136,7 +136,8 @@ Apply these rules to complete groups in the measured batch.
 Retain invalid runs with their cost and invalidation reason. A run is invalid
 if a logged call targets another run or host settings, or escapes the
 workspace through parent traversal. Structured file tools must stay in the
-workspace. A session that fails to complete is also invalid.
+workspace or the run's own temporary directory. A session that fails to
+complete is also invalid.
 
 Report incomplete groups and skip decision rules that require their missing
 results. The event check catches explicit paths and denied access attempts
@@ -175,8 +176,39 @@ The pilot found design faults, which v1.1.0 fixes:
 - The repository run for `continue` tried to write to `/tmp`. The sandbox
   blocked the write and the run is invalid. The prompt now names `$TMPDIR`.
 
-Repeat the pilot on v1.1.0 with all three tasks, once in each arm, for 12
-starts. Do not pool its results with the first pilot or the measured batch.
+The second pilot repeats the design on v1.1.0. Do not pool the pilots with each
+other or with the measured batch.
+
+## Second pilot, fixture v1.1.0
+
+The second pilot ran on 2026-12-25 with the same harness, models and effort. It
+covers all three tasks once in each arm, for 12 starts. Two judge rounds scored
+each packet, and a judgment counts when both rounds approve it.
+
+| Task | Arm | Judgments | Correct run | Read share | New input | Total input |
+| --- | --- | ---: | --- | ---: | ---: | ---: |
+| continue | 1, repository | 3 of 4 | no | none | 11,626 | 146,638 |
+| continue | 2, Markdown | 4 of 4 | yes | 29% | 28,733 | 495,321 |
+| continue | 3, indexed | 3 of 4 | no | 25% | 23,798 | 321,578 |
+| continue | 4, HTML | 4 of 4 | yes | 32% | 44,370 | 615,290 |
+| investigate | 1, repository | 2 of 4 | no | none | 15,529 | 88,393 |
+| investigate | 2, Markdown | 4 of 4 | yes | 30% | 34,654 | 258,278 |
+| investigate | 3, indexed | 3 of 4 | no | 16% | 23,547 | 183,543 |
+| investigate | 4, HTML | 4 of 4 | yes | 27% | 44,705 | 408,185 |
+| reassess | 1, repository | 2 of 4 | no | none | 15,808 | 222,324 |
+| reassess | 2, Markdown | 3 of 4 | no | 35% | 37,788 | 527,556 |
+| reassess | 3, indexed | 2 of 4 | no | 26% | 29,072 | 265,972 |
+| reassess | 4, HTML | 3 of 4 | no | 37% | 38,687 | 466,399 |
+
+The driver first marked four of the 12 runs invalid because file tools used
+the run's own temporary directory, which the new prompt names. The rule now
+allows that directory, and the saved runs were scored again. No run earned a
+record-only judgment without the record. The judge matched 60 of 61 expected
+verdicts, and its two rounds agreed on 44 of 48. No stop rule applies.
+
+For the measured batch, judge every packet twice with the same model in fresh
+sessions. This replaces the 20% sample. Both rounds share one model, so their
+agreement measures consistency and does not replace a second assessor.
 
 ## Reporting and privacy
 
