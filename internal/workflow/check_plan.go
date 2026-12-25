@@ -548,15 +548,52 @@ func planLines(text string) []string {
 	return lines
 }
 
-// namespaceDecisionDiagnostics checks the repository decision log beside a
-// canonical plan, whose parent is the <name>-<root12> namespace.
-func namespaceDecisionDiagnostics(planDir string) []string {
+func canonicalPlanNamespace(planDir string) string {
 	absolute, err := filepath.Abs(planDir)
 	if err != nil {
-		return nil
+		return ""
 	}
 	namespace := filepath.Dir(absolute)
 	if !namespaceDir.MatchString(filepath.Base(namespace)) {
+		return ""
+	}
+	return namespace
+}
+
+// CheckPlanResearchLinks returns advisory warnings for research links in a canonical plan.
+func CheckPlanResearchLinks(planDir string) []string {
+	namespace := canonicalPlanNamespace(planDir)
+	if namespace == "" {
+		return nil
+	}
+	readme := joinPlanPath(planDir, "README.md")
+	if !identityFile(readme) {
+		return nil
+	}
+	text, err := readWorkflowText(readme)
+	if err != nil {
+		return nil
+	}
+	var warnings []string
+	for line := range strings.SplitSeq(text, "\n") {
+		value, ok := strings.CutPrefix(line, "Research:")
+		if !ok {
+			continue
+		}
+		slug := strings.Trim(value, " \t")
+		if !validPlanSlug(slug) {
+			warnings = append(warnings, "README.md: invalid research slug "+pythonRepr(slug))
+		} else if !identityFile(joinPlanPath(namespace, "RESEARCH", slug+".md")) {
+			warnings = append(warnings, "README.md: no saved report for Research: "+slug)
+		}
+	}
+	return warnings
+}
+
+// namespaceDecisionDiagnostics checks the repository decision log beside a canonical plan.
+func namespaceDecisionDiagnostics(planDir string) []string {
+	namespace := canonicalPlanNamespace(planDir)
+	if namespace == "" {
 		return nil
 	}
 	path := joinPlanPath(namespace, "DECISIONS.md")

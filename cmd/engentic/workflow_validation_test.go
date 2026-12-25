@@ -43,6 +43,34 @@ func workflowFile(t *testing.T, path, text string) {
 	}
 }
 
+func TestWorkflowCheckPlanResearchWarnings(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "repo-0123456789ab", "issue-1")
+	workflowFile(t, filepath.Join(dir, "README.md"), "Repo: none\nIssue: #1\nGaps: none\nOpen questions: none\nResearch: missing-report\n")
+	stage := filepath.Join(dir, "STAGE-01-example.md")
+	workflowFile(t, stage, `# Stage 01
+requires: none
+## Scope
+## Acceptance criteria covered
+## Dependencies
+## Gaps resolved here
+## Context
+## Verification
+## What the agent must not do
+## Definition of done
+## Open questions carried
+`)
+	var stdout, stderr bytes.Buffer
+	if code := runValidate([]string{"check-plan", dir}, &stdout, &stderr); code != 0 {
+		t.Fatalf("check-plan returned %d: %s", code, &stderr)
+	}
+	if got := stdout.String(); got != "check-plan: PASS\n" {
+		t.Errorf("stdout = %q", got)
+	}
+	if got := stderr.String(); got != "WARNING: README.md: no saved report for Research: missing-report\n" {
+		t.Errorf("stderr = %q", got)
+	}
+}
+
 func workflowFileURL(repo string) string {
 	// A drive letter belongs in the path, not the authority of a file URL.
 	path := "/" + strings.TrimPrefix(filepath.ToSlash(repo), "/")

@@ -49,7 +49,7 @@ Draft body with `## Reported` (rewritten self-contained description), `## Sympto
 
 Create with no assignee and applicable labels.
 
-**Report linkage.** When filing from a saved research report, use its slug and verified target. After each successful create, normalize the returned reference to the report's forge repository and append it once to that report's `Issues:` line in the same namespace. Keep earlier links on duplicate or later failure; report pending link if local write fails after create.
+**Report linkage.** When filing from a saved research report, use its slug and verified target. After each successful create, normalize the returned reference to the report's forge repository and append it once to that report's `Issues:` line in the same namespace. Follow **Report links** in `engentic/contracts/SOURCE-RESEARCH.md`. Keep earlier links on duplicate or later failure. Report pending links if a local write fails after create.
 
 ## Outputs
 

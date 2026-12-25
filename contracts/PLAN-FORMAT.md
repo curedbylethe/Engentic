@@ -27,8 +27,8 @@ A missing marker makes its file required; a present file needs no marker, so pla
 - `STAGE-01-<slug>.md` through `STAGE-MM-<slug>.md` — the issue's work. Each stage is independently verifiable and independently revertible.
 
 Standalone research reports live in the repository namespace's `RESEARCH/` directory, even when an issue is known.
-A report's `Issues:` line may name several issues, so plans reference one
-canonical report by slug instead of copying it.
+A report can serve several issues. An issue can link to several reports.
+See [Report links](SOURCE-RESEARCH.md#report-links) for reports linked later.
 The same files remain required for each issue plan.
 
 Written later, by the skills that own them:
@@ -66,6 +66,8 @@ A missing or unknown status means "not recorded". `check-plan` accepts both. Tre
 ## Fast-lane reviews
 
 The scope note is the review target (`Lane: engentic-patch`). Use its `Files:` for expected files and its `Acceptance:` statements for the criteria matrix. Review the whole branch against that scope. Full-plan conformance checks require a plan directory.
+
+Like the plan index, the note header has one `Research: <slug>` line per matching report. Read linked reports for claims that rely on them.
 
 For each reviewed head, write `<note-stem>.REVIEW-<head-sha>.md` next to the note, using the note filename without `.md` as `<note-stem>` and the reviewed head's short SHA as `<head-sha>`. For example, `FASTLANE/issue-7.md` gets `FASTLANE/issue-7.REVIEW-a1b2c3d.md`. For prior reports, consider only that note's `<note-stem>.REVIEW-*.md` files with matching branch and repository metadata. Use the same report format as for a full plan.
 
