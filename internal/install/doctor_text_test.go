@@ -10,6 +10,30 @@ import (
 	"github.com/rivo/uniseg"
 )
 
+func TestDoctorLegacyHookLiterals(t *testing.T) {
+	path := "/config/" + strings.Repeat("界e\u0301👩‍💻/long-path-", 12) + "  settings.json"
+	report := DoctorReport{
+		Status: "ok",
+		Checks: []DoctorCheck{legacySafetyHookFinding("claude-code", path, "", "", false)},
+	}
+	for _, width := range []int{32, 60, 80, 100, 120} {
+		t.Run(fmt.Sprint(width), func(t *testing.T) {
+			var out bytes.Buffer
+			if err := report.WriteText(&out, DoctorTextOptions{Width: width, Unicode: true}); err != nil {
+				t.Fatal(err)
+			}
+			for _, value := range []string{path, legacySafetyHookCommand, legacySafetyHookGuide} {
+				if !strings.Contains(out.String(), value+"\n") {
+					t.Errorf("literal %q missing or wrapped:\n%s", value, &out)
+				}
+			}
+			if !strings.Contains(out.String(), "Safety hooks") || !strings.Contains(out.String(), "1 warning") {
+				t.Errorf("missing safety hook warning diagnostic:\n%s", &out)
+			}
+		})
+	}
+}
+
 func TestDoctorTextMixedEvidence(t *testing.T) {
 	stale := func(harness, obsolete string) DoctorCheck {
 		return DoctorCheck{
@@ -17,16 +41,12 @@ func TestDoctorTextMixedEvidence(t *testing.T) {
 			text: doctorPresentation{title: "Outdated skill sets", harness: harness, obsolete: []string{obsolete}, command: doctorReinstall},
 		}
 	}
-	noHook := func(harness string) DoctorCheck {
-		return DoctorCheck{Severity: "INFO", Check: "safety-hook", Detail: "No hook: " + harness, text: doctorPresentation{harness: harness}}
-	}
 	path := "/config/" + strings.Repeat("界e\u0301👩‍💻/long-path-", 12) + "  exact.json"
 	report := DoctorReport{
 		Status: "fail", BinaryVersion: "0.7.1",
 		Checks: []DoctorCheck{
 			{Severity: "PASS", Check: "materialized-release", Detail: "Verbose success detail 0.7.1-0123456789ab"},
 			stale("codex", "legacy-plan"), stale("pi", "legacy-plan"), stale("opencode", "other-plan"),
-			noHook("pi"), noHook("antigravity"),
 		},
 		Toolchain: &ToklessVerification{Checks: []ToklessCheck{
 			{Harness: "codex", Tool: "rtk", DoctorCheck: DoctorCheck{Severity: "PASS", Check: "toolchain", Detail: "Configured (static check)."}},
@@ -57,9 +77,9 @@ func TestDoctorTextMixedEvidence(t *testing.T) {
 			plain := ansi.ReplaceAllString(raw, "")
 			words := strings.Join(strings.Fields(plain), " ")
 			for _, token := range []string{
-				"Installation requires attention", "1 failed 3 warnings 1 unverified 2 passed 2 info",
+				"Installation requires attention", "1 failed 3 warnings 1 unverified 2 passed",
 				"Harnesses codex, pi", "Obsolete 1 skill each", "Harness opencode", "Evidence /config.toml",
-				"No safety hook: pi, antigravity", "Static checks. Runtime availability is unverified.",
+				"Static checks. Runtime availability is unverified.",
 				"Keep --only when running installer recovery commands.",
 			} {
 				if !strings.Contains(words, token) {

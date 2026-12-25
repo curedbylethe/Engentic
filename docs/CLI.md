@@ -8,8 +8,7 @@ Run `engentic` in a terminal to start setup. On Windows, you can also
 double-click `engentic.exe`. Setup uses inline checkboxes for coding agents
 found on PATH and for optional tools on supported terminals. Press `a` to
 select or clear all items in the current checklist. Completed checklists clear from
-the screen. Set `NO_COLOR` to disable color. Setup can install the safety hook
-and backs up the settings it changes. Setup requires confirmation before applying.
+the screen. Set `NO_COLOR` to disable color. Setup installs rules, skills, and selected optional tools after confirmation. It leaves existing hook configurations untouched.
 A bare launch with redirected input or
 output prints usage. Use `engentic install` for the JSON preview and
 `engentic install --apply` to apply the core install.
@@ -138,10 +137,11 @@ prints that version string unchanged.
 `install` supports `--dry-run` (default), `--apply`, `--only`, `--with-hooks`,
 `--with-tools`, `--home`, `--backup-root`, `--ownership-file`, `--prune-managed-broken`,
 `--full-diff`, `--migrate`, and `--review-token`. `rollback` supports `--force`:
+- `--with-hooks` is deprecated. It still reports the legacy snippets in `opt_in_hooks` and leaves hook configuration untouched.
 - `install --apply` writes an immutable release directory under `$HOME/.agents/engentic/releases/<version>-<digest12>/` (with `RELEASE.json`) through a temporary directory and a no-replace rename, and refuses an existing release whose digest differs.
 - A `current` symlink selects the active release (`releases/<id>`). Owned `contracts`, `rules`, `schemas`, and `hooks` links plus harness skill links point through `current`, so upgrades only swap `current`. `--link-bin` is refused by the binary, and the resolved executable path is never stored in configuration. On Windows, `current` and the other owned directory links are NTFS junctions, which require no administrator rights.
 - Applying over a v0.3.x Python install converts owned links to store targets, removes the owned `scripts` link, removes `$HOME/.local/bin/engentic` only when the manifest records it as owned and its current target matches the recorded target (leaving unowned or drifted launchers untouched and reported), and writes ownership manifest version 2. Every change rolls back with the returned timestamp.
-- `doctor` reports a materialized release older than or different from the binary, a managed rule block that is stale (out of date with the binary) vs edited after apply (distinct warnings, both naming `engentic install --apply`), an up-to-date block as `PASS`, a stale skill set, `PATH` resolving `engentic` to a different executable, and engentic hook commands outside `$HOME/.agents/engentic/hooks/`. On Windows, `doctor` also warns (`hooks-posix-only`) only when an installed Claude or Codex config still invokes the POSIX `one-way-door-guard.sh` shell hook; configs that invoke `engentic.exe hook one-way-door` directly are not warned about.
+- `doctor` reports a materialized release older than or different from the binary, a managed rule block that is stale (out of date with the binary) vs edited after apply (distinct warnings, both naming `engentic install --apply`), an up-to-date block as `PASS`, a stale skill set, `PATH` resolving `engentic` to a different executable, and engentic hook commands outside `$HOME/.agents/engentic/hooks/`. On Windows, `doctor` also warns (`hooks-posix-only`) only when an installed Claude or Codex config still invokes the POSIX `one-way-door-guard.sh` shell hook; native Windows invocations still receive the legacy migration warning.
 - `uninstall` removes owned release directories and `current` along with the other owned entries (preserving unrelated files, with rollback support).
 - Mutating commands refuse ownership manifests newer than schema version 2 while read-only inspection (`--dry-run` and `doctor`) still works.
 
@@ -158,17 +158,24 @@ legacy `engentic install --doctor` form always prints JSON.
 The report starts with the health verdict and counts. It lists failures,
 warnings, and unverified checks in separate sections. Identical stale-skill
 findings share one entry with the affected harnesses and skill counts.
-The summary counts each underlying displayed check. Text reports, including
-verbose output, show no-hook notes only for Engentic-managed harnesses. JSON
-includes all checks and retains legacy no-hook notes for unmanaged harnesses.
-Follow the recovery steps
-and keep any explicit target flags when running installer commands. A static
-configuration pass only confirms the evidence on disk. Runtime availability
-remains unverified.
+The summary counts each underlying displayed check. A static configuration
+pass confirms the evidence on disk. Runtime availability remains unverified.
+
+The Safety hooks diagnostics count warnings for legacy Engentic hooks. Each
+warning lists the harness and exact configuration or plugin location, with
+guidance to configure native permissions and sandboxing. Verified entries
+offer `engentic hook remove --apply`. Modified or ambiguous entries need
+manual review. For a custom target, keep the same `--home` when running
+cleanup. See [the migration guide](SECURITY-MODEL.md#migrating-from-the-legacy-safety-hook).
+
+JSON reports include `harness`, `location`, `action`, and `guide` on
+`legacy-safety-hook` findings, with `command` on verified entries.
+`legacy-safety-hook-inspection` indicates a file that could not be verified.
+JSON retains the existing core-only `safety-hook` informational checks.
 
 Color is available on capable terminals. Set `NO_COLOR=1` to disable ANSI
 styling. Basic terminals use ASCII markers, and redirected text stays plain.
-Paths and recovery commands stay on one logical line. In a terminal, long
+Paths, recovery commands, and guide URLs stay on one logical line. In a terminal, long
 messages wrap with hanging indentation at Unicode grapheme boundaries.
 
 Both formats write reports to stdout and command errors to stderr. Doctor
