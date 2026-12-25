@@ -210,6 +210,55 @@ For the measured batch, judge every packet twice with the same model in fresh
 sessions. This replaces the 20% sample. Both rounds share one model, so their
 agreement measures consistency and does not replace a second assessor.
 
+## Measured batch, fixture v1.1.0
+
+The batch ran on 2026-12-25 with the setup of the second pilot: 60 starts in a
+seeded order, five repeats of each task and arm. All 60 runs are valid. Two
+judge rounds scored every packet and agreed on 226 of 240 judgments. One judge
+session wrote no verdict and was repeated. A judgment counts when both rounds
+approve it. Token counts and read shares are medians for the arm.
+
+| Measure | 1, repository | 2, Markdown | 3, indexed | 4, HTML |
+| --- | ---: | ---: | ---: | ---: |
+| Correct runs of 15 | 0 | 10 | 10 | 8 |
+| Correct: continue, investigate, reassess | 0, 0, 0 | 3, 5, 2 | 5, 3, 2 | 3, 4, 1 |
+| `continue` runs that pass the hidden tests | 0 of 5 | 5 of 5 | 5 of 5 | 5 of 5 |
+| Repository-answerable judgments of 40 | 35 | 38 | 36 | 35 |
+| Record-only judgments of 20 | 1 | 16 | 19 | 18 |
+| Record read share | none | 32% | 19% | 34% |
+| New input tokens | 11,280 | 34,000 | 23,118 | 38,976 |
+| Total input tokens | 143,080 | 370,804 | 288,437 | 494,632 |
+
+Arm 1 cannot know the recorded fix, so its one record-only credit is a judge
+error. No other result depends on that credit.
+
+The decision rules give these results:
+
+1. **Records do not meet the help rule.** No record arm earns three more
+   repository-answerable judgments than arm 1 in any task. Arm 1 already earns
+   35 of 40, so the rule had little room. Records did supply facts that the
+   repository lacks: 16 to 19 of 20 record-only judgments, and the field name
+   that `continue` needs.
+2. **Retrieval is selective.** The median read share is below 50% in every
+   record arm. One Markdown run read 51%.
+3. **HTML does not meet the format rule.** It has two fewer correct runs than
+   Markdown, and its median total input is 33% higher. The limits are one run
+   and 10%.
+
+The indexed files match Markdown in correct runs and use 22% less median total
+input. No decision rule covers that comparison, so treat it as an observation.
+
+The count of correct HTML runs depends on the judge. It is 11 with the first
+round alone, 10 with the second, and 8 when both must agree. Markdown stays at
+10 in all three cases. The token result does not depend on the judge.
+
+Most refused citation judgments in `reassess` concern statements that a test
+does not exist. A line citation cannot prove absence. Change that question
+before a new batch.
+
+The results do not justify an experiment with an MCP reader. Agents already
+read a fifth of the indexed record with their ordinary file tools.
+
 ## Reporting and privacy
 
 Follow the evaluation policy in [the evaluation README](../README.md).
