@@ -8,6 +8,10 @@
 - `engentic validate check-plan` warns when a canonical plan links to a missing saved research report.
 - Fast-lane notes and late reports keep research links. Reviews use linked evidence, and pull requests state how it shaped the change.
 
+### Changed
+
+- Planned and fast-lane pull request descriptions state consequential choices, the main rejected option when there was one, and the reason.
+
 ### Fixed
 
 - Branch lookup, status, and plan validation name malformed or empty `BRANCH` files. Write only the Git branch name on one line to fix the file.

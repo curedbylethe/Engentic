@@ -86,6 +86,8 @@ Touch only listed files. Add no unrequested abstractions, options, or configs. W
 
 ### Step 4 — Verify and ship
 
+For consequential choices in the PR description, follow the **Summarize** rule under "Decision log" in `WORKFLOW.md`.
+
 1. Run targeted checks while iterating, then the full gate before the first commit (applying `WORKFLOW.md` section 5 reassessment checkpoint after two unsuccessful attempts). Report verification states and blind spots per `WORKFLOW.md` section 5.
 2. Stage only scoped source changes. Commit per meaningful change using `git log --oneline -50` conventions (no issue key).
 3. If `engentic-engineer` requested a verified-commit handoff, return the scope note and verified `HEAD` before pushing or opening a PR. The orchestrator completes the remaining steps after independent review clears blocking findings.

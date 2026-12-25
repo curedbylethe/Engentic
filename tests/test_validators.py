@@ -532,6 +532,48 @@ class TestEngineerContract(unittest.TestCase):
                 self.assertNotIn("engentic status", skill_path.read_text(encoding="utf-8"))
 
 
+class TestPullRequestDecisionContract(unittest.TestCase):
+    def test_pull_request_steps_refer_to_shared_decision_rule(self) -> None:
+        for skill, step in (("engentic-implement", 8), ("engentic-patch", 4)):
+            with self.subTest(skill=skill):
+                text = (REPO / "skills" / skill / "SKILL.md").read_text(encoding="utf-8")
+                pr_step = text.split(f"\n### Step {step} ", 1)[1].split("\n##", 1)[0]
+                pr_step = " ".join(pr_step.split())
+                self.assertIn("consequential choices", pr_step)
+                pointer = 'the **Summarize** rule under "Decision log" in `WORKFLOW.md`'
+                self.assertIn(pointer, pr_step)
+                self.assertLess(pr_step.index(pointer), pr_step.index("Lint"))
+
+        plan = (REPO / "contracts/PLAN-FORMAT.md").read_text(encoding="utf-8")
+        decision_item = next(line for line in plan.splitlines() if line.startswith("- Decisions "))
+        self.assertIn("**Summarize** rule under [Decision log](WORKFLOW.md#decision-log)", decision_item)
+        self.assertNotIn("Summarize the plan's decisions", decision_item)
+
+    def test_pull_request_rule_guides_selection_and_summary(self) -> None:
+        workflow = (REPO / "contracts/WORKFLOW.md").read_text(encoding="utf-8")
+        log = workflow.split("\n### Decision log\n", 1)[1].split("\n### ", 1)[0]
+        rule = log.partition("\n- **Summarize** ")[2].split("\n- ", 1)[0]
+        self.assertTrue(rule, "Decision log must define the pull request rule")
+        rule = " ".join(rule.split())
+        for clause in (
+            "consequential choices in the pull request description",
+            "Give each choice",
+            "the main rejected option if there was one",
+            "and the reason",
+            "One or two sentences per choice",
+            "`engentic decide list --task <issue-or-slug>`",
+            "If the installed command lacks `--task`",
+            "the unfiltered current list",
+            "Leave routine choices in the log",
+            "Never present a superseded decision as current",
+            "State each choice once",
+            'add no heading or "none" line',
+            "Omit local report names and decision log IDs",
+        ):
+            with self.subTest(clause=clause):
+                self.assertIn(clause, rule)
+
+
 class TestSubagentLaneContract(unittest.TestCase):
     def _normalized(self, rel: str) -> str:
         return " ".join((REPO / rel).read_text(encoding="utf-8").split())
