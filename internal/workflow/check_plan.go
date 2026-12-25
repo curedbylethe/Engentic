@@ -88,13 +88,16 @@ func CheckPlan(planDir, repoRoot string) []string {
 	}
 
 	var diagnostics []string
+	if _, err := readPlanBranch(joinPlanPath(planDir, "BRANCH")); err != nil {
+		diagnostics = append(diagnostics, err.Error())
+	}
 	var readmeText string
 	readme := joinPlanPath(planDir, "README.md")
 	if identityFile(readme) {
 		var err error
 		readmeText, err = readWorkflowText(readme)
 		if err != nil {
-			return []string{err.Error()}
+			return append(diagnostics, err.Error())
 		}
 	} else {
 		diagnostics = append(diagnostics, "Missing required plan file: README.md")

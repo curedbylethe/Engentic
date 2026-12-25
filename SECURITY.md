@@ -26,7 +26,7 @@ Please allow reasonable time for investigation and coordinated remediation befor
 
 ### 1. Defense-in-Depth Guardrails Are Not a Security Boundary
 
-Optional command-matching hooks (`hooks/one-way-door-guard.sh`, `adapters/opencode/one-way-door-guard.ts`) are ergonomic speedbumps to interrupt accidental destructive actions. They can be bypassed via wrapper scripts, git aliases, indirect shell execution, symlinks, or non-shell MCP tools.
+The built-in command-matching guard has been retired. Review existing installations with `engentic doctor` and follow the migration guide before removing legacy hooks.
 
 Always rely on primary enforcement layers first:
 - Native harness deny rules and approval policies.

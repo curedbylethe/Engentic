@@ -17,7 +17,7 @@ On Windows, extract `engentic.exe` from the `windows_amd64` or `windows_arm64` r
 
 Choose coding agents found on PATH and optional Tokless tools with inline checkboxes. Press `a` to select or clear all items in the current list. Before you confirm, setup shows which agents will receive optional tools and any skills it will replace. Use `engentic install --dry-run` to preview changes or `engentic install --apply` for a scripted core install. [Getting started](docs/GETTING-STARTED.md#install-from-a-prebuilt-release)
 
-Run `engentic doctor` in a terminal to check installation health and find deprecated safety hooks from earlier installs. Configure native harness permissions and sandboxing before following the [migration guide](docs/SECURITY-MODEL.md#migrating-from-the-legacy-safety-hook). Use `--verbose` for more detail or `--json` for all checks in scripts. [Doctor output and exit codes](docs/CLI.md#doctor-output)
+Run `engentic doctor` in a terminal to check installation health and find legacy safety hooks from earlier installs. The legacy command now displays a retirement warning. Configure native harness permissions and sandboxing before following the [migration guide](docs/SECURITY-MODEL.md#migrating-from-the-legacy-safety-hook). Use `--verbose` for more detail or `--json` for all checks in scripts. [Doctor output and exit codes](docs/CLI.md#doctor-output)
 
 ## Use
 
