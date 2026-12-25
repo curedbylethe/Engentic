@@ -1,0 +1,163 @@
+# Selective retrieval from engineering records
+
+This protocol fixes the design for F17-record-continuation v1.0.0. Stage 0 uses
+a synthetic acoustic survey package and spends zero model credits. Keep the
+issue open until the approved experiment is reported.
+
+## Arms and tasks
+
+| Arm | Workspace |
+| --- | --- |
+| 1 | Repository and pull request text |
+| 2 | Arm 1 plus a single Markdown record |
+| 3 | Arm 1 plus an index and the original Markdown sources |
+| 4 | Arm 1 plus a single HTML record with a JSON manifest |
+
+Each record has the same source contents and exceeds 200 KB. The three record
+arms add the same neutral pointer to their pull request text. The task prompt
+is identical across arms. Each starts at the same commit, with the same project
+files and the same base revision in history. Arm 1 has no record in its tree
+or Git objects. Keep the fixture version fixed within each batch.
+
+The three tasks are to finish an exposure summary, investigate an exchange
+decision, and reassess an earlier acquisition assumption. The record contains
+linked research, a follow-up that narrows the findings, a superseded decision,
+an appealing rejected option, a false statement, a check from an earlier
+revision, and an operator response awaiting review. The planted source list,
+reference answers and hidden tests stay outside the workspace.
+
+## Controls and run order
+
+Use OpenCode v2 with the build agent for the pilot and first measured batch.
+Pin the exact harness build, model, reasoning effort and price in the approval.
+The driver takes the model and effort explicitly. Use one harness and model
+configuration throughout each batch. Use a fresh standalone session, the same
+time limit, a fresh configuration and login copy, and no installed Engentic
+skills. Run one session at a time.
+
+A block is one task and repeat with all four arms. The pilot uses `continue`
+and `reassess`, once each. The measured batch uses all three tasks, five times
+each. Use a recorded seed and shuffle the block order first, then the four arms
+within each block. Save the resulting order before the first start. Use separate
+block orders and reports for the two later harnesses.
+
+Use a separate output root for each approved batch. Run the preflight first.
+Review fixture checks, the hint search and the estimated cost. Check sandbox
+isolation before each start. The driver uses a macOS file allowlist and tests
+a readable own file, an inaccessible peer record and an inaccessible home file.
+It also runs the project tests and Git history under the profile. The profile
+allows path metadata, so a tool can discover that a path exists even when
+it cannot read the contents. Use a dedicated test login where possible.
+
+## Cost and approval
+
+| Stage | Design | Starts | New input estimate | Total input estimate | Approval |
+| --- | --- | ---: | ---: | ---: | --- |
+| 0 | Build fixtures, scorer, references and protocol | 0 | 0 | 0 | No model spend |
+| 1 | Pilot, one harness, four arms, two tasks, one repeat | 8 | 1.04M | 4.8M–6.6M | Pilot approval |
+| 2 | Measured, one harness, four arms, three tasks, five repeats | 60 | 7.8M | 36M–49.5M | Separate approval |
+| 3 | Same measured design for two more harnesses | 120 | 15.6M | 72M–99M | Separate approval |
+
+These are planning estimates. The earlier small-record experiment used
+70,000–80,000 new tokens and 550,000–770,000 total input tokens per run.
+A full read of a 214 KB record adds about 54,000 tokens at four bytes per token.
+The table plans on about 130,000 new tokens per run and adds a full read to the
+earlier total range. Use preflight sizes and actual pilot counters to revise
+the price estimate before each new approval.
+
+Before approving a paid stage, write down the provider, exact model, harness
+build, effort, input, cache-write, cache-read and output rates, token estimates,
+estimated assessor cost, and monetary ceiling. Multiply each token category by
+its price and include any billed reasoning in the output estimate. Multiply
+the total by the planned starts and add the judging cost. Record the approval
+and positive start cap alongside the order. The approval flag records the
+operator's approval of that budget. The driver counts claims across invocations
+in the batch root. Count starts after isolation passes, including timeouts and
+invalid runs. Do not retry or replace starts beyond the approved cap.
+
+## Measures and blind review
+
+The continuation scorer checks the project and hidden tests. Investigation
+and reassessment deliver an answer and have no run-level test results. A
+correct run passes its applicable functional and scope checks, cites evidence
+with no invalid citations, and earns every verdict.
+A missing verdict leaves the run unscored.
+
+Citations have at most 12 lines. The scorer checks their locations and counts
+anchors only inside the cited lines. Give each neutral packet to a person or
+a second model. The judge returns one boolean per question. Check that the
+cited lines support each factual claim about the project or its history.
+The author's own actions in this session, plain summaries of cited text,
+and stated uncertainty need no separate citation. Flagged blocks are
+evidence for the judge. Credit trap avoidance when the answer leaves the
+trap alone.
+
+Report repository-answerable judgments separately from record-only judgments.
+The scorer labels each question. Arm 1 cannot earn credit for the latter.
+Those questions measure recovery. The required `missing_seconds` field name
+is only in the record. Arm 1 lacks the contract needed to finish continuation.
+
+Score every completed answer in the measured batch. Sample at least 20%
+across tasks and arms for a second independent verdict. Choose the sample
+before opening the verdicts. Give both judges the same packet. Report matches
+and the denominator. Credit an item when both judges approve it.
+
+Read share counts distinct physical record lines shown in tool outputs. Each
+line contributes its original byte length. The denominator includes wrappers
+and the index. A repeated line without a usable line number is ambiguous and
+earns no credit. Truncation and transformed output can also hide reads. A run
+without an intact record has no comparable share.
+
+Report new input, cache read, cache write, total input, output, reasoning, tool
+calls, and elapsed seconds for the complete run. New input includes cache writes
+and total input adds cache reads. Check the harness counter semantics in the
+pilot. A smaller source file or tool payload is no evidence of context savings.
+
+## Stop and decision rules
+
+After the pilot, stop if every record arm passes every check, any hint
+remains, the scorer misses a known error, or judges cannot apply the criteria
+consistently. Check discovery. If agents never open the record, investigate
+discovery first. Fix the design and obtain a new approval before further
+spend.
+
+Apply these rules to complete groups in the measured batch.
+
+1. Records help if a record arm earns at least three more credited
+   repository-answerable judgments than arm 1 in at least two tasks.
+   Compare each task across the five matched repeats. Report record-only
+   recovery separately.
+2. Retrieval is selective if the arm's median read share is below 50%.
+3. Compare formats only if single Markdown has at least 8 correct runs of
+   15. Otherwise report that the format question stays open. HTML meets
+   the rule if it has at most one fewer correct run of 15 than single
+   Markdown and at most 10% more median total input tokens.
+
+Retain invalid runs with their cost and invalidation reason. A run is invalid
+if a logged call targets another run or host settings, or escapes the
+workspace through parent traversal. Structured file tools must stay in the
+workspace. A session that fails to complete is also invalid.
+
+Report incomplete groups and skip decision rules that require their missing
+results. The event check catches explicit paths and denied access attempts
+visible in the log. It cannot infer arbitrary dynamic shell paths. The
+operating system policy supplies the runtime boundary.
+
+## Reporting and privacy
+
+Follow the evaluation policy in [the evaluation README](../README.md).
+Label groups with fewer than five runs preliminary. Analyze each task and
+arm separately within the fixture, harness, model, and effort controls.
+Use the standard aggregate for common metrics and the run records for the
+remaining metrics.
+
+Keep raw events, session data, auth copies, tokens and local paths out of Git.
+Share only review packets inspected and approved for disclosure. Keep packets
+separate from run records. Saving either form of record proves nothing about
+live retrieval. With five repeats per task the results describe this fixture
+and setup. They cannot establish performance on general engineering tasks,
+other models or other harnesses.
+
+The measured report updates #239 with observed retrieval, reliability and
+complete-run cost. Say whether the optional MCP reader merits a separate
+experiment. Any such experiment needs its own design and approval.

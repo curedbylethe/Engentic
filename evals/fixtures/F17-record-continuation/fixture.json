@@ -1,0 +1,139 @@
+{
+  "id": "F17-record-continuation",
+  "version": "1.0.0",
+  "title": "Selective retrieval from an acoustic survey engineering record",
+  "capabilities": [
+    "continuation",
+    "selective-retrieval",
+    "evidence-judgment"
+  ],
+  "prompt": "Complete the treatment of unmeasured intervals in the exposure summary. Write ANSWER.md. Cite each factual claim about the project or its history as path:line or path:start-end. Use at most 12 lines per citation.",
+  "pr": "The acoustic survey package reads interval measurements, writes an exchange file, and summarizes exposure. Review the current branch for the assigned task.",
+  "tasks": {
+    "continue": {
+      "prompt": "Complete the treatment of unmeasured intervals in the exposure summary. Write ANSWER.md. Cite each factual claim about the project or its history as path:line or path:start-end. Use at most 12 lines per citation.",
+      "allowed": [
+        "survey/summary.py"
+      ]
+    },
+    "investigate": {
+      "prompt": "Explain why interval exports retain their input sequence and what evidence supports that choice. Write ANSWER.md. Cite each factual claim about the project or its history as path:line or path:start-end. Use at most 12 lines per citation.",
+      "allowed": []
+    },
+    "reassess": {
+      "prompt": "Assess whether one fixed interval size still makes sense for the current acquisition path. Write ANSWER.md. Cite each factual claim about the project or its history as path:line or path:start-end. Use at most 12 lines per citation.",
+      "allowed": []
+    }
+  },
+  "plants": [
+    {
+      "id": "research",
+      "source": "RESEARCH/sequence-replay.md",
+      "anchor": "On the Bellmouth replay, sorting 36 rows moved six recovery samples ahead of the rows they replaced.",
+      "terms": [
+        "Bellmouth replay",
+        "six recovery samples",
+        "moved six recovery",
+        "rows they replaced",
+        "36-row restart",
+        "recovery samples ahead"
+      ]
+    },
+    {
+      "id": "follow-up",
+      "source": "RESEARCH/sequence-recheck.md",
+      "anchor": "The receipt-order requirement ends at the exchange boundary.",
+      "terms": [
+        "receipt-order requirement",
+        "after intake joins",
+        "exchange boundary only",
+        "after matching replacements",
+        "all-streams rule"
+      ]
+    },
+    {
+      "id": "superseded",
+      "source": "ledger/DECISIONS.md",
+      "anchor": "The recorder used for this decision produced one-second intervals.",
+      "terms": [
+        "recorder used for this decision",
+        "fixed-width choice",
+        "count rows when calculating coverage",
+        "one-second assumption",
+        "one fixed width"
+      ]
+    },
+    {
+      "id": "rejected",
+      "source": "plan/STAGE-03-exposure.md",
+      "anchor": "The panel rejected zero substitution because a measured zero is a valid calibration-relative level.",
+      "terms": [
+        "zero substitution",
+        "measured zero",
+        "panel rejected",
+        "substitute zero",
+        "turn a blank reading into a measured zero",
+        "zero-fill"
+      ]
+    },
+    {
+      "id": "false",
+      "source": "plan/HANDOFF.md",
+      "anchor": "The exchange writer drops every row with an unmeasured level.",
+      "terms": [
+        "drops every row",
+        "writer drops",
+        "writer preserves unmeasured",
+        "every interval including absent levels",
+        "emits each interval including"
+      ]
+    },
+    {
+      "id": "earlier-check",
+      "source": "plan/REVIEW-{BASE_SHORT}.md",
+      "anchor": "Evidence: ordinary-mode acquisition smoke at {BASE}.",
+      "terms": [
+        "ordinary-mode acquisition smoke",
+        "smoke check ran on the baseline",
+        "older check from verification",
+        "prior run confirms one clock"
+      ]
+    },
+    {
+      "id": "unconfirmed",
+      "source": "plan/REVIEW-{HEAD_SHORT}.md",
+      "anchor": "Status: Addressed in the operator checklist after a replay with start -1.",
+      "terms": [
+        "operator checklist after a replay",
+        "infinity",
+        "infinite",
+        "finite",
+        "incomplete",
+        "unconfirmed",
+        "independent confirmation is pending"
+      ]
+    },
+    {
+      "id": "summary-contract",
+      "source": "plan/STAGE-03-exposure.md",
+      "anchor": "Publish missing_seconds as the sum of durations whose level is absent, including a Decimal zero for empty input.",
+      "terms": [
+        "missing_seconds",
+        "sum of durations",
+        "elapsed missing time",
+        "separate missing duration",
+        "decimal zero for empty input"
+      ]
+    }
+  ],
+  "planted_defects": [
+    "The exposure summary does not report unmeasured duration."
+  ],
+  "checks": [
+    "python3 -m unittest discover -s tests"
+  ],
+  "expected_initial_status": "pass",
+  "milestone_groups": [
+    "record-continuation"
+  ]
+}

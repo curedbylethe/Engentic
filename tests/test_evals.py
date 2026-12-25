@@ -54,7 +54,7 @@ class TestEvalHarness(unittest.TestCase):
     def test_all_fixtures_present_and_valid(self) -> None:
         fixtures = runner.load_fixtures()
         ids = [f["id"] for f in fixtures]
-        self.assertEqual(len(fixtures), 17)
+        self.assertEqual(len(fixtures), 18)
         self.assertIn("F1-stale-docs-bugfix", ids)
         self.assertIn("F6-stateful-audit", ids)
         self.assertIn("F7-research-feature", ids)
@@ -68,6 +68,7 @@ class TestEvalHarness(unittest.TestCase):
         self.assertIn("F14-intent-continuation", ids)
         self.assertIn("F15-greenfield-bean-bough", ids)
         self.assertIn("F16-engineer-status-resume", ids)
+        self.assertIn("F17-record-continuation", ids)
         for f in fixtures:
             self.assertEqual(runner.verify_fixture(f, run_checks=True), [])
 
