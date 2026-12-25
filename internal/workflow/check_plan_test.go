@@ -77,6 +77,28 @@ func TestCheckPlanReadme(t *testing.T) {
 	check(header+noArtifacts, "GAPS.md exists but README says 'Gaps: none'; delete the README line", "OPEN-QUESTIONS.md exists")
 }
 
+func TestCheckPlanBranch(t *testing.T) {
+	dir := t.TempDir()
+	identityTestWrite(t, filepath.Join(dir, "README.md"), planHeader+noArtifacts)
+	writePlanStage(t, dir, "01-a", "none", "- a", "\n- c")
+	checkDiagnostics(t, CheckPlan(dir, ""))
+	path := filepath.Join(dir, "BRANCH")
+	for _, tc := range []struct{ content, problem string }{
+		{"fix/login\r\n", ""},
+		{"Branch: fix/login", "invalid Git branch name"},
+		{"", "empty"},
+		{"\ufefffeat/x\n", "leading UTF-8 byte order mark"},
+	} {
+		identityTestWrite(t, path, tc.content)
+		got := CheckPlan(dir, "")
+		if tc.problem == "" {
+			checkDiagnostics(t, got)
+		} else {
+			checkDiagnostics(t, got, path, tc.problem, "Write only the branch name on one line.")
+		}
+	}
+}
+
 func TestCheckPlanDependencies(t *testing.T) {
 	dir := t.TempDir()
 	identityTestWrite(t, filepath.Join(dir, "README.md"), planHeader+noArtifacts)

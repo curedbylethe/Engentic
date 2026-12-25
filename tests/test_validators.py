@@ -96,6 +96,18 @@ def _write_checkout(root: pathlib.Path) -> pathlib.Path:
     return checkout
 
 
+class TestBranchFileContract(unittest.TestCase):
+    def test_planned_and_fastlane_branch_records(self):
+        def read(path):
+            return " ".join((REPO / path).read_text(encoding="utf-8").split())
+
+        implement = read("skills/engentic-implement/SKILL.md")
+        self.assertIn("Write only the branch name in `BRANCH`, on one line.", implement)
+        plan_format = read("contracts/PLAN-FORMAT.md")
+        self.assertIn("`engentic-implement` writes `BRANCH` when it creates the branch.", plan_format)
+        self.assertIn("`engentic-patch` writes the `Branch:` header in its fast-lane scope note.", plan_format)
+
+
 class TestValidatorCLI(unittest.TestCase):
     def test_migration_preview_apply_and_no_replace(self):
         remote = "git@github.com:o/r.git"

@@ -291,9 +291,12 @@ in the same backup manifest for rollback, and warns about any entries it kept.
 `resolve-plan` keys paths by the Git root commit and names issue plans `issue-<N>`. Use `--repo-root` to select a checkout, `--slug` for a plan without an issue, and `--new-identity` to start a new namespace after a history change. The CLI treats automatically detected local origins as repositories without a forge remote. Pass a valid forge URL with `--remote` to override origin. Pin a 40-character `Repo-ID` under `## Identity` in `.agents/workflow.md` for empty, shallow, or rewritten histories. Previous remote-keyed plans are discovered read-only. On Windows, returned plan paths use native separators and retain drive or UNC roots.
 
 When you look up a plan with `resolve-plan --branch`, the command warns on stderr
-about inaccessible plan directories and unreadable or invalid UTF-8 `BRANCH`
-files. A unique valid match returns JSON on stdout. If no valid plan matches,
-or more than one matches, the command exits 1.
+about inaccessible plan directories and unreadable, malformed, or empty
+`BRANCH` files. Write only a valid Git branch name on one line in `BRANCH`.
+Save the file as UTF-8 without a byte order mark. Surrounding whitespace,
+CRLF, and a missing final newline are accepted. A unique valid match returns
+JSON on stdout. If no valid plan matches, or more than one matches, the command
+exits 1.
 
 After a forge rename, lookup can refuse a plan or fast-lane note because its
 recorded repository differs from origin. If the refusal suggests `--remote`,
@@ -306,9 +309,9 @@ When a plan lookup or migration reads a `README.md` that exists, it must be a re
 
 `migrate-plans` previews moves as JSON. Pass `--apply` to move plans without replacing targets. Flat legacy plans and notes must identify the current repository in their `Repo:` header to be selected. Standalone review and gap files in the fast-lane directory stay in place. The command refuses selected items with mismatched or missing required headers, existing targets, or symlinks (junctions and other reparse points on Windows). Unsupported atomic rename operations fail closed. To reverse a completed move, move the plan back manually.
 
-`check-plan` accepts an optional `--repo-root <checkout>`. With it, each stage
-file's cited repository paths are resolved under that directory and an
-unresolved path exits 1. Without it, only the structural checks run.
+`check-plan` reports invalid `BRANCH` files. Plans can omit `BRANCH` before
+branch creation. With `--repo-root <checkout>`, the command also checks
+stage citations under that directory and exits 1 if a path is unresolved.
 
 ```sh
 engentic validate check-plan <plan-dir> --repo-root .
@@ -353,6 +356,10 @@ prints JSON. Use `--text` or `--json` to set the format explicitly.
 | `review` | `reports` count, `latest` report filename, reviewed `head` SHA, `commits_since`, and `remediation_recorded` |
 | `candidates` | Candidate paths when multiple tasks match a branch, empty otherwise |
 | `unreadable` | Diagnostics for files or directories skipped during inspection |
+
+Status includes malformed and empty `BRANCH` files in `unreadable`. When a
+selector finds the plan with the invalid file, status also reports the problem
+in `plan_errors` and sets `branch` and `branch_matches` to null.
 
 Every report includes these keys. A null value means the field has no
 recorded value. For example, `task` and `review` are null when no task is
