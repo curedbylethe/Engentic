@@ -2,6 +2,16 @@
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-25
+
+### Breaking Changes
+
+- The built-in safety hook and installer snippets are retired. Copied OpenCode plugins can stay active until cleanup. ([#249](https://github.com/curedbylethe/Engentic/pull/249)) by @curedbylethe
+- **Breaking:** The legacy installer flag no longer reports snippets. Scripts still receive the `opt_in_hooks` array, which is empty.
+- **Migration:** Set up native harness permissions and sandboxing. Run `engentic doctor` to find legacy configurations. Preview removal with `engentic hook remove` and apply verified cleanup with `engentic hook remove --apply`. Closes #226
+
+### Notes
+
 ### Breaking changes
 
 - Retire the built-in one-way-door guard and its install-time hook snippets. The deprecated `--with-hooks` option prints migration guidance and reports an empty `opt_in_hooks` array.
