@@ -15,7 +15,7 @@ type HookRemoveOptions struct {
 	Only          []string
 	BackupRoot    string
 	OwnershipFile string // accepted for CLI parity; never mutated here
-	Assets        *AssetBundle
+
 }
 
 // HookRemoveResult summarizes a hook-removal plan or apply.
@@ -29,16 +29,12 @@ type HookRemoveResult struct {
 }
 
 // PlanSafetyHookRemoval plans removal without writing anything.
-func PlanSafetyHookRemoval(home string, only []string, assets *AssetBundle) (*SafetyHookRemovalPlan, error) {
+func PlanSafetyHookRemoval(home string, only []string) (*SafetyHookRemovalPlan, error) {
 	harnesses, err := NormalizeHarnesses(only)
 	if err != nil {
 		return nil, err
 	}
-	var assetFS = DefaultAssetBundle().FS
-	if assets != nil && assets.FS != nil {
-		assetFS = assets.FS
-	}
-	return planSafetyHookRemoval(filepath.Clean(home), harnesses, assetFS)
+	return planSafetyHookRemoval(filepath.Clean(home), harnesses)
 }
 
 // HookRemovePlanToResult converts a plan to the public result shape.
@@ -65,7 +61,7 @@ func HookRemovePlanToResult(plan *SafetyHookRemovalPlan, dryRun bool) *HookRemov
 // recovery) and returns the result plus an error naming the backup.
 func ApplySafetyHookRemoval(opts HookRemoveOptions) (*HookRemoveResult, error) {
 	home := filepath.Clean(opts.Home)
-	plan, err := PlanSafetyHookRemoval(home, opts.Only, opts.Assets)
+	plan, err := PlanSafetyHookRemoval(home, opts.Only)
 	if err != nil {
 		return nil, err
 	}

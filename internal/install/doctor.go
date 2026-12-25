@@ -3,7 +3,6 @@ package install
 import (
 	"encoding/json"
 	"fmt"
-	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -96,7 +95,7 @@ func RunDoctorWithOptions(opts DoctorOptions) (*DoctorReport, error) {
 		return nil, err
 	}
 
-	hookChecks := inspectLegacySafetyHooks(home, harnesses, bundle.FS)
+	hookChecks := inspectLegacySafetyHooks(home, harnesses)
 	if !isRegularFileFollow(ownPath) {
 		return &DoctorReport{
 			Status:        "fail",
@@ -465,15 +464,10 @@ func RunDoctorWithOptions(opts DoctorOptions) (*DoctorReport, error) {
 		}
 	}
 
-	// 5. Shared contracts and stable hook resolvability.
+	// 5. Shared contract resolvability.
 	requiredAssets := []string{
 		filepath.Join(assetsRoot, "contracts", "WORKFLOW.md"),
 		filepath.Join(assetsRoot, "contracts", "PLAN-FORMAT.md"),
-	}
-	if hasMaterialized {
-		if _, statErr := fs.Stat(bundle.FS, "hooks/one-way-door-guard.sh"); statErr == nil {
-			requiredAssets = append(requiredAssets, filepath.Join(assetsRoot, "hooks", "one-way-door-guard.sh"))
-		}
 	}
 	var missingAssets []string
 	for _, a := range requiredAssets {
@@ -485,14 +479,14 @@ func RunDoctorWithOptions(opts DoctorOptions) (*DoctorReport, error) {
 		checks = append(checks, DoctorCheck{
 			Severity: "FAIL",
 			Check:    "shared-contracts",
-			text:     doctorPresentation{title: "Shared contracts or hooks are missing", fields: doctorFields("Path", missingAssets), command: doctorReinstall},
-			Detail:   fmt.Sprintf("Shared contracts/hooks not resolvable: %s. Re-run 'engentic install --apply'.", strings.Join(missingAssets, ", ")),
+			text:     doctorPresentation{title: "Shared contracts are missing", fields: doctorFields("Path", missingAssets), command: doctorReinstall},
+			Detail:   fmt.Sprintf("Shared contracts not resolvable: %s. Re-run 'engentic install --apply'.", strings.Join(missingAssets, ", ")),
 		})
 	} else {
 		checks = append(checks, DoctorCheck{
 			Severity: "PASS",
 			Check:    "shared-contracts",
-			Detail:   fmt.Sprintf("Shared contracts and hooks resolvable under %s.", assetsRoot),
+			Detail:   fmt.Sprintf("Shared contracts resolvable under %s.", assetsRoot),
 		})
 	}
 
@@ -529,7 +523,7 @@ func RunDoctorWithOptions(opts DoctorOptions) (*DoctorReport, error) {
 
 	// Retain the core-only notes for JSON consumers.
 	for _, h := range harnesses {
-		if _, ok := HookSnippetRelpaths[h]; !ok {
+		if _, ok := safetyHookTargetPath(home, h); !ok {
 			checks = append(checks, DoctorCheck{
 				Severity: "INFO",
 				Check:    "safety-hook",

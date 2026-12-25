@@ -63,23 +63,6 @@ func isKnownHarness(h string) bool {
 	return ok
 }
 
-var HookSnippetRelpaths = map[string]string{
-	"claude-code": "adapters/claude-code/hook-snippet.json",
-	"codex":       "adapters/codex/hook-snippet.json",
-	"opencode":    "adapters/opencode/one-way-door-guard.ts",
-}
-
-// HookSnippetRelpath returns the opt-in hook snippet relpath for a harness
-// on the given GOOS. Claude Code gets its Windows exec-form snippet on
-// Windows; every other harness (and every other OS) uses the POSIX snippet.
-func HookSnippetRelpath(harness, goos string) (string, bool) {
-	if harness == "claude-code" && goos == "windows" {
-		return "adapters/claude-code/hook-snippet.windows.json", true
-	}
-	rel, ok := HookSnippetRelpaths[harness]
-	return rel, ok
-}
-
 func NormalizeHarnesses(only []string) ([]string, error) {
 	if len(only) == 0 {
 		out := make([]string, len(DefaultHarnesses))
@@ -249,10 +232,9 @@ type PlanOptions struct {
 	Only               []string
 	OwnershipPath      string
 	PruneManagedBroken bool
-	WithHooks          bool
-	InstallSafetyHooks bool
-	FullDiff           bool
-	LinkBin            bool
+
+	FullDiff bool
+	LinkBin  bool
 }
 
 type WritePlan struct {
@@ -267,7 +249,6 @@ type WritePlan struct {
 	AfterSHA256   string  `json:"after_sha256,omitempty"`
 	Diff          string  `json:"diff,omitempty"`
 	hasSHAs       bool
-	safetyHook    []byte
 }
 
 func (w WritePlan) MarshalJSON() ([]byte, error) {
@@ -495,6 +476,9 @@ func planInstallInternal(opts PlanOptions, allowNewer bool) (*InstallPlan, error
 	}
 	assetsRoot := filepath.Join(opts.Home, ".agents", "engentic")
 	releaseDir := filepath.Join(assetsRoot, "releases", releaseID)
+	if err := checkLegacyHookInstall(opts.Home); err != nil {
+		return nil, err
+	}
 
 	ownership, err := LoadOwnershipManifest(ownPath, "", allowNewer)
 	if err != nil {
@@ -634,7 +618,7 @@ func planInstallInternal(opts PlanOptions, allowNewer bool) (*InstallPlan, error
 				})
 			}
 
-		case meta.Kind == "asset" && filepath.Base(cleanPath) == "scripts":
+		case meta.Kind == "asset" && (filepath.Base(cleanPath) == "scripts" || samePath(cleanPath, filepath.Join(assetsRoot, "hooks"))):
 			if isSymlink(cleanPath) {
 				actualTarget, err := os.Readlink(cleanPath)
 				if err != nil {
@@ -701,48 +685,6 @@ func planInstallInternal(opts PlanOptions, allowNewer bool) (*InstallPlan, error
 		preexistingUnmanaged = append(preexistingUnmanaged, binLinkPath)
 	}
 
-	if opts.InstallSafetyHooks {
-		hookWrites, err := planSafetyHooks(opts.Home, harnesses, bundle.FS)
-		if err != nil {
-			return nil, err
-		}
-		rulePlan.Writes = append(rulePlan.Writes, hookWrites...)
-	}
-
-	optInHooks := []OptInHook{}
-	if opts.InstallSafetyHooks {
-		for _, h := range harnesses {
-			if _, ok := HookSnippetRelpath(h, runtime.GOOS); !ok {
-				optInHooks = append(optInHooks, OptInHook{
-					Harness: h,
-					Note:    "No safety hook available for this harness (core-only support); no hook is installed.",
-				})
-			}
-		}
-	}
-	if opts.WithHooks {
-		currentLink := filepath.Join(assetsRoot, "current")
-		for _, h := range harnesses {
-			rel, ok := HookSnippetRelpath(h, runtime.GOOS)
-			if !ok {
-				if !opts.InstallSafetyHooks {
-					optInHooks = append(optInHooks, OptInHook{
-						Harness: h,
-						Note:    "No safety hook available for this harness (core-only support); no hook is installed.",
-					})
-				}
-				continue
-			}
-			if _, err := fs.Stat(bundle.FS, rel); err == nil {
-				optInHooks = append(optInHooks, OptInHook{
-					Harness:     h,
-					SnippetPath: filepath.Join(currentLink, filepath.FromSlash(rel)),
-					Note:        "Review and merge into your harness config explicitly; installer does not rewrite MCP or plugin settings.",
-				})
-			}
-		}
-	}
-
 	return &InstallPlan{
 		Harnesses:                 harnesses,
 		ReleaseID:                 releaseID,
@@ -760,7 +702,7 @@ func planInstallInternal(opts PlanOptions, allowNewer bool) (*InstallPlan, error
 		RemoveBrokenSymlinks:      removeBroken,
 		ManagedBrokenSymlinks:     managedBroken,
 		ForeignBrokenSymlinks:     rulePlan.ForeignBrokenSymlinks,
-		OptInHooks:                optInHooks,
+		OptInHooks:                []OptInHook{},
 	}, nil
 }
 
@@ -1271,18 +1213,9 @@ func applyInstall(opts ApplyOptions, preflightOnly bool) (*ApplyResult, error) {
 		expectedBeforeSHA *string
 		afterBytes        []byte
 		afterSHA          string
-		safetyHook        bool
 	}
 	stagedWrites := make([]stagedWrite, 0, len(plan.Writes))
 	for _, w := range plan.Writes {
-		if w.safetyHook != nil {
-			stagedWrites = append(stagedWrites, stagedWrite{
-				harness: w.Harness, target: w.Target, existed: w.Exists,
-				expectedBeforeSHA: w.BeforeSHA256, afterBytes: w.safetyHook,
-				afterSHA: w.AfterSHA256, safetyHook: true,
-			})
-			continue
-		}
 		if err := preflightWriteTarget(w.Target, true); err != nil {
 			return nil, err
 		}
@@ -1414,12 +1347,10 @@ func applyInstall(opts ApplyOptions, preflightOnly bool) (*ApplyResult, error) {
 	if beforeTOCTOUCheckHook != nil {
 		beforeTOCTOUCheckHook()
 	}
+	if err := checkLegacyHookInstall(opts.Home); err != nil {
+		return nil, err
+	}
 	for _, item := range stagedWrites {
-		if item.safetyHook {
-			if err := checkMigrationAncestors(item.target, opts.Home); err != nil {
-				return nil, err
-			}
-		}
 		if err := verifyUnchangedBeforeWrite(item.target, item.existed, item.expectedBeforeSHA); err != nil {
 			return nil, err
 		}
@@ -1456,7 +1387,6 @@ func applyInstall(opts ApplyOptions, preflightOnly bool) (*ApplyResult, error) {
 		Timestamp:   ts,
 		Home:        opts.Home,
 		Operation:   op,
-		SafetyHooks: opts.InstallSafetyHooks,
 		Status:      "in_progress",
 		Files:       []BackupFileRecord{},
 		Symlinks:    []BackupSymlinkRecord{},
@@ -1741,11 +1671,6 @@ func applyInstall(opts ApplyOptions, preflightOnly bool) (*ApplyResult, error) {
 		// 1. Write rule blocks
 		for i, item := range stagedWrites {
 			rec := &manifest.Files[i]
-			if item.safetyHook {
-				if err := checkMigrationAncestors(item.target, opts.Home); err != nil {
-					return err
-				}
-			}
 			if err := preflightWriteTarget(item.target, true); err != nil {
 				return err
 			}
@@ -1771,10 +1696,6 @@ func applyInstall(opts ApplyOptions, preflightOnly bool) (*ApplyResult, error) {
 				return err
 			}
 
-			// Hook changes are backed up for rollback. ManagedFiles tracks rule blocks.
-			if item.safetyHook {
-				continue
-			}
 			createdByUs := !item.existed
 			if prev, exists := ownership.fileMeta(item.target); exists {
 				createdByUs = prev.CreatedByEngentic
@@ -1889,11 +1810,8 @@ func applyInstall(opts ApplyOptions, preflightOnly bool) (*ApplyResult, error) {
 	}()
 
 	if mutateErr != nil {
-		if opts.Migrate || opts.InstallSafetyHooks {
-			operation := "Install"
-			if opts.Migrate {
-				operation = "Migration"
-			}
+		if opts.Migrate {
+			operation := "Migration"
 			rolledBack, rbErr := Rollback(backupRoot, ts, false, true)
 			if rbErr != nil {
 				return nil, fmt.Errorf("%s failed: %v; rollback failed: %v; backup: %s", operation, mutateErr, rbErr, bdir)
@@ -2285,7 +2203,7 @@ func planUninstallInternal(home string, only []string, ownershipPath string, ful
 	// Refusal-collecting mode: a symlinked or outside-home config dir must
 	// not fail the whole uninstall (base behavior); it becomes a reported
 	// skip while shared-asset removal carries on.
-	hookPlan, err := planSafetyHookRemovalMode(home, harnesses, nil, true)
+	hookPlan, err := planSafetyHookRemovalMode(home, harnesses, true)
 	if err != nil {
 		return nil, err
 	}

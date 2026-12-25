@@ -2,6 +2,15 @@
 
 ## [Unreleased]
 
+### Breaking changes
+
+- Retire the built-in one-way-door guard and its install-time hook snippets. The deprecated `--with-hooks` option prints migration guidance and reports an empty `opt_in_hooks` array.
+
+### Migration
+
+- Configure native harness permissions and sandboxing. Run `engentic doctor` and preview cleanup with `engentic hook remove`. Then use `engentic hook remove --apply` to back up and remove verified legacy hooks.
+- Older Claude Code and Codex hooks receive a warning from the upgraded binary. Copied OpenCode plugins stay active until removed.
+
 ## [0.7.2] - 2026-12-25
 
 ### Added

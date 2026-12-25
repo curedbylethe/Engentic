@@ -76,7 +76,7 @@ func runHookRemove(args []string, stdout, stderr io.Writer) int {
 		result, err = install.ApplySafetyHookRemoval(opts)
 	} else {
 		var plan *install.SafetyHookRemovalPlan
-		plan, err = install.PlanSafetyHookRemoval(opts.Home, opts.Only, nil)
+		plan, err = install.PlanSafetyHookRemoval(opts.Home, opts.Only)
 		if err == nil {
 			result = install.HookRemovePlanToResult(plan, true)
 		}

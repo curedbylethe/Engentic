@@ -1,8 +1,6 @@
 package install
 
 import (
-	"crypto/sha256"
-	"encoding/hex"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -40,7 +38,7 @@ func TestPlanSafetyHookRemovalClaudePOSIXMixedGroup(t *testing.T) {
 }
 `
 	writeRemovalFixture(t, home, ".claude/settings.json", body)
-	plan, err := planSafetyHookRemoval(home, []string{"claude-code"}, nil)
+	plan, err := planSafetyHookRemoval(home, []string{"claude-code"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -72,7 +70,7 @@ func TestPlanSafetyHookRemovalClaudeWindowsFormOnPOSIX(t *testing.T) {
 	home := t.TempDir()
 	body := `{"hooks":{"PreToolUse":[{"matcher":"Bash|PowerShell|Write|Edit|MultiEdit","hooks":[{"type":"command","command":"engentic.exe","args":["hook","one-way-door"],"timeout":5}]}]}}`
 	writeRemovalFixture(t, home, ".claude/settings.json", body)
-	plan, err := planSafetyHookRemoval(home, []string{"claude-code"}, nil)
+	plan, err := planSafetyHookRemoval(home, []string{"claude-code"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -96,7 +94,7 @@ func TestPlanSafetyHookRemovalCodexCombinedAndAmbiguousMatcher(t *testing.T) {
 	 {"matcher":"Bash","hooks":[{"type":"command","command":"$HOME/.agents/engentic/hooks/one-way-door-guard.sh","timeout":5}]}
 	]}}`
 	writeRemovalFixture(t, home, ".codex/hooks.json", body)
-	plan, err := planSafetyHookRemoval(home, []string{"codex"}, nil)
+	plan, err := planSafetyHookRemoval(home, []string{"codex"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -120,7 +118,7 @@ func TestPlanSafetyHookRemovalModifiedTimeoutAmbiguous(t *testing.T) {
 	home := t.TempDir()
 	body := `{"hooks":{"PreToolUse":[{"matcher":"Bash|Write|Edit|MultiEdit","hooks":[{"type":"command","command":"$HOME/.agents/engentic/hooks/one-way-door-guard.sh","timeout":30}]}]}}`
 	path := writeRemovalFixture(t, home, ".claude/settings.json", body)
-	plan, err := planSafetyHookRemoval(home, []string{"claude-code"}, nil)
+	plan, err := planSafetyHookRemoval(home, []string{"claude-code"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -138,7 +136,7 @@ func TestPlanSafetyHookRemovalMalformedSkipped(t *testing.T) {
 	home := t.TempDir()
 	body := `{"hooks": [broken`
 	writeRemovalFixture(t, home, ".claude/settings.json", body)
-	plan, err := planSafetyHookRemoval(home, []string{"claude-code"}, nil)
+	plan, err := planSafetyHookRemoval(home, []string{"claude-code"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -152,7 +150,7 @@ func TestPlanSafetyHookRemovalUserOnlyNoChange(t *testing.T) {
 	home := t.TempDir()
 	body := `{"hooks":{"PreToolUse":[{"matcher":"Bash","hooks":[{"type":"command","command":"mine","timeout":3}]}]}}`
 	writeRemovalFixture(t, home, ".claude/settings.json", body)
-	plan, err := planSafetyHookRemoval(home, []string{"claude-code"}, nil)
+	plan, err := planSafetyHookRemoval(home, []string{"claude-code"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -161,45 +159,25 @@ func TestPlanSafetyHookRemovalUserOnlyNoChange(t *testing.T) {
 	}
 }
 
-func TestVerifiedPluginSHA256ContainsHistoricalReleases(t *testing.T) {
-	set := verifiedPluginSHA256(nil)
-	for _, h := range historicalPluginSHA256 {
-		if !set[h] {
-			t.Errorf("historical hash missing: %s", h)
-		}
-	}
-	embedded, err := os.ReadFile(filepath.Join("..", "..", "adapters", "opencode", "one-way-door-guard.ts"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	sum := sha256.Sum256(embedded)
-	if !set[hex.EncodeToString(sum[:])] {
-		t.Error("embedded binary plugin hash missing from verified set")
-	}
-	if len(set) < 2 {
-		t.Errorf("verified set too small: %d", len(set))
-	}
-}
-
-func TestPlanSafetyHookRemovalEmbeddedPluginRemovedModifiedKept(t *testing.T) {
+func TestPlanSafetyHookRemovalShippedPluginRemovedModifiedKept(t *testing.T) {
 	cleanToklessEnv(t)
 	home := t.TempDir()
-	embedded, err := os.ReadFile(filepath.Join("..", "..", "adapters", "opencode", "one-way-door-guard.ts"))
+	shipped, err := os.ReadFile(filepath.Join("..", "..", "tests", "testdata", "legacy-hooks", "opencode-v0.7.2.ts"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	rel := ".config/opencode/plugins/engentic-one-way-door-guard.ts"
-	writeRemovalFixture(t, home, rel, string(embedded))
-	plan, err := planSafetyHookRemoval(home, []string{"opencode"}, nil)
+	writeRemovalFixture(t, home, rel, string(shipped))
+	plan, err := planSafetyHookRemoval(home, []string{"opencode"})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if len(plan.Entries) != 1 || plan.Entries[0].Action != hookDeletePluginAction {
-		t.Fatalf("embedded plugin plan = %+v skipped=%+v", plan.Entries, plan.Skipped)
+		t.Fatalf("shipped plugin plan = %+v skipped=%+v", plan.Entries, plan.Skipped)
 	}
 
-	writeRemovalFixture(t, home, rel, string(embedded)+"// user edit\n")
-	plan, err = planSafetyHookRemoval(home, []string{"opencode"}, nil)
+	writeRemovalFixture(t, home, rel, string(shipped)+"// user edit\n")
+	plan, err = planSafetyHookRemoval(home, []string{"opencode"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -215,7 +193,7 @@ func TestPlanSafetyHookRemovalRefusals(t *testing.T) {
 		outside := t.TempDir()
 		t.Setenv("CLAUDE_CONFIG_DIR", outside)
 		writeRemovalFixture(t, outside, "settings.json", removalClaudeFixture)
-		if _, err := planSafetyHookRemoval(home, []string{"claude-code"}, nil); err == nil {
+		if _, err := planSafetyHookRemoval(home, []string{"claude-code"}); err == nil {
 			t.Fatal("expected refusal")
 		}
 	})
@@ -232,7 +210,7 @@ func TestPlanSafetyHookRemovalRefusals(t *testing.T) {
 		if err := os.Symlink(real, target); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := planSafetyHookRemoval(home, []string{"claude-code"}, nil); err == nil {
+		if _, err := planSafetyHookRemoval(home, []string{"claude-code"}); err == nil {
 			t.Fatal("expected refusal")
 		}
 	})
@@ -246,7 +224,7 @@ func TestPlanSafetyHookRemovalRefusals(t *testing.T) {
 		if err := makeDirLink(realDir, filepath.Join(home, ".claude")); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := planSafetyHookRemoval(home, []string{"claude-code"}, nil); err == nil {
+		if _, err := planSafetyHookRemoval(home, []string{"claude-code"}); err == nil {
 			t.Fatal("expected refusal")
 		}
 	})
@@ -255,7 +233,7 @@ func TestPlanSafetyHookRemovalRefusals(t *testing.T) {
 		t.Setenv("CLAUDE_CONFIG_DIR", filepath.Join(home, "custom-claude"))
 		writeRemovalFixture(t, home, "custom-claude/settings.json",
 			`{"hooks":{"PreToolUse":[{"matcher":"Bash|Write|Edit|MultiEdit","hooks":[{"type":"command","command":"$HOME/.agents/engentic/hooks/one-way-door-guard.sh","timeout":5}]}]}}`)
-		plan, err := planSafetyHookRemoval(home, []string{"claude-code"}, nil)
+		plan, err := planSafetyHookRemoval(home, []string{"claude-code"})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -273,7 +251,7 @@ func TestPlanRemovalWindowsEntryBesideUserHook(t *testing.T) {
 	home := t.TempDir()
 	body := `{"hooks":{"PreToolUse":[{"matcher":"Bash|PowerShell|Write|Edit|MultiEdit","hooks":[{"type":"command","command":"engentic.exe","args":["hook","one-way-door"],"timeout":5},{"type":"command","command":"user-hook"}]}]}}`
 	writeRemovalFixture(t, home, ".claude/settings.json", body)
-	plan, err := planSafetyHookRemoval(home, []string{"claude-code"}, nil)
+	plan, err := planSafetyHookRemoval(home, []string{"claude-code"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -297,7 +275,7 @@ func TestPlanRemovalWindowsModifiedReportedAmbiguous(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			home := t.TempDir()
 			writeRemovalFixture(t, home, ".claude/settings.json", body)
-			plan, err := planSafetyHookRemoval(home, []string{"claude-code"}, nil)
+			plan, err := planSafetyHookRemoval(home, []string{"claude-code"})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -313,7 +291,7 @@ func TestPlanRemovalReorderedKeysEntry(t *testing.T) {
 	home := t.TempDir()
 	body := `{"hooks":{"PreToolUse":[{"matcher":"Bash|Write|Edit|MultiEdit","hooks":[{"timeout":5,"command":"$HOME/.agents/engentic/hooks/one-way-door-guard.sh","type":"command"}]}]}}`
 	writeRemovalFixture(t, home, ".claude/settings.json", body)
-	plan, err := planSafetyHookRemoval(home, []string{"claude-code"}, nil)
+	plan, err := planSafetyHookRemoval(home, []string{"claude-code"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -357,5 +335,42 @@ func TestRemoveVerifiedExtraKeyGroupDroppedCleanly(t *testing.T) {
 	}
 	if strings.Contains(string(after), `"hooks": []`) || strings.Contains(string(after), "hooks") {
 		t.Fatalf("after:\n%s", after)
+	}
+}
+
+func TestRetirementInstallProtectsLegacyWrapper(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("legacy shared shell wrapper is POSIX-only")
+	}
+	cleanToklessEnv(t)
+	home := t.TempDir()
+	root := filepath.Join(home, ".agents", "engentic")
+	hooks := filepath.Join(root, "hooks")
+	current := filepath.Join(root, "current")
+	writeRemovalFixture(t, current, "hooks/one-way-door-guard.sh", "#!/usr/bin/env bash\n")
+	if err := os.Symlink(filepath.Join("current", "hooks"), hooks); err != nil {
+		t.Fatal(err)
+	}
+	cfg := filepath.Join(home, ".codex", "hooks.json")
+	body := `{"hooks":{"PreToolUse":[{"matcher":"Bash|apply_patch","hooks":[` + codexCombinedHook + `] }]}}`
+	escaped := strings.ReplaceAll(body, "one-way-door", `one\u002dway\u002ddoor`)
+	for _, fixture := range []string{body, escaped, "// keep this comment\n" + escaped} {
+		writeRemovalFixture(t, home, ".codex/hooks.json", fixture)
+		// A partial install still switches the shared current link.
+		_, err := PlanInstall(PlanOptions{Home: home, Only: []string{"claude-code"}})
+		if err == nil || !strings.Contains(err.Error(), cfg) || !strings.Contains(err.Error(), "engentic doctor") {
+			t.Fatalf("want scoped migration error before switching assets, got %v", err)
+		}
+		if !isRegularFileFollow(filepath.Join(hooks, "one-way-door-guard.sh")) {
+			t.Fatal("planning disturbed the old wrapper")
+		}
+	}
+	writeRemovalFixture(t, home, ".codex/hooks.json", body)
+
+	if _, err := ApplySafetyHookRemoval(HookRemoveOptions{Home: home, Only: []string{"codex"}}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := PlanInstall(PlanOptions{Home: home, Only: []string{"claude-code"}}); err != nil {
+		t.Fatalf("install remains blocked after migration: %v", err)
 	}
 }
