@@ -6,6 +6,10 @@
 
 - `engentic decide add` records explicit tasks or infers the task from the current branch. `engentic decide list --task` filters decisions and reports how many current entries lack a recorded task.
 
+### Fixed
+
+- Branch lookup, status, and plan validation name malformed or empty `BRANCH` files. Write only the Git branch name on one line to fix the file.
+
 ## [0.8.0] - 2026-12-25
 
 ### Breaking Changes
