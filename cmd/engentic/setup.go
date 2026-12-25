@@ -35,10 +35,7 @@ func runSetup(home string, input *bufio.Reader, out, stderr io.Writer, pick setu
 		fmt.Fprintln(out, "Setup canceled.")
 		return 0
 	}
-	fmt.Fprint(out, "Install the safety hook (checks for risky commands) in the selected agents? [y/N]: ")
-	hooks := readSetupYes(input)
-
-	token, err := setupMigration(out, install.PlanOptions{Home: home, Only: harnesses, InstallSafetyHooks: hooks})
+	token, err := setupMigration(out, install.PlanOptions{Home: home, Only: harnesses})
 	if err != nil {
 		fmt.Fprintln(stderr, "ERROR:", err)
 		return 1
@@ -73,9 +70,6 @@ func runSetup(home string, input *bufio.Reader, out, stderr io.Writer, pick setu
 			fmt.Fprintln(out, "Optional tools for OpenCode require OpenCode v2.")
 		}
 	}
-	if hooks {
-		fmt.Fprintln(out, "Safety hook: install and back up existing settings")
-	}
 	fmt.Fprint(out, prompt)
 	if !readSetupYes(input) {
 		fmt.Fprintln(out, "Setup canceled.")
@@ -90,7 +84,7 @@ func runSetup(home string, input *bufio.Reader, out, stderr io.Writer, pick setu
 		args = append(args, "--with-tools")
 	}
 	return runInstaller("install", args, out, stderr, &installerSetup{
-		input: input, tools: tools, toolHarnesses: toolHarnesses, reviewToken: token, safetyHooks: hooks,
+		input: input, tools: tools, toolHarnesses: toolHarnesses, reviewToken: token,
 	})
 }
 
@@ -211,7 +205,7 @@ func readSetupYes(input *bufio.Reader) bool {
 	return err == nil && (answer == "y" || answer == "yes")
 }
 
-func printSetupResult(out, stderr io.Writer, result any, safetyHooks bool) int {
+func printSetupResult(out, stderr io.Writer, result any) int {
 	var core *install.ApplyResult
 	switch result := result.(type) {
 	case *install.ApplyResult:
@@ -230,9 +224,6 @@ func printSetupResult(out, stderr io.Writer, result any, safetyHooks bool) int {
 	}
 	if core != nil {
 		fmt.Fprintln(out, "Engentic skills and rules installed.")
-		if safetyHooks {
-			fmt.Fprintln(out, "Safety hook installed. If an agent asks you to trust the hook, approve it there.")
-		}
 		if core.Timestamp != nil {
 			fmt.Fprintf(out, "Backup ID: %s\n", *core.Timestamp)
 		}
