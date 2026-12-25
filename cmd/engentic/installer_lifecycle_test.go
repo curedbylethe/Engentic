@@ -90,9 +90,11 @@ func TestInstallerLifecycle(t *testing.T) {
 	if first["applied_files"] != 5.0 || first["created_symlinks"].(float64) <= 0 {
 		t.Fatalf("install: %+v", first)
 	}
-	for _, rel := range []string{contracts + "/WORKFLOW.md", "/.agents/engentic/hooks/one-way-door-guard.sh", "/.agents/engentic/current/RELEASE.json"} {
+	for _, rel := range []string{contracts + "/WORKFLOW.md", "/.agents/engentic/current/RELEASE.json"} {
 		lifecycleFile(t, home+rel)
 	}
+	migrationAbsent(t, home+"/.agents/engentic/hooks")
+	migrationAbsent(t, home+"/.agents/engentic/current/hooks")
 	expected := migrationRead(t, "../../skills/engentic-engineer/SKILL.md")
 	roots := []string{"/.claude/skills", "/.agents/skills", "/.config/opencode/skills", "/.gemini/config/skills", "/.copilot/skills", "/.cursor/skills"}
 	for _, root := range roots {
@@ -359,4 +361,40 @@ func TestInstallerPrunesOnlyOwnedObsoleteSkills(t *testing.T) {
 	}
 	migrationAbsent(t, retired)
 	migrationAbsent(t, home+"/.agents/engentic/current/skills/logo-generator")
+}
+
+func TestUninstallWarnsWhenRemovingLegacyWrapperWithIndirectCaller(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("CLAUDE_CONFIG_DIR", "")
+	root := filepath.Join(home, ".agents", "engentic")
+	hooks := filepath.Join(root, "hooks")
+	target := filepath.Join(root, "releases", "old", "hooks")
+	wrapper := filepath.Join(hooks, "one-way-door-guard.sh")
+	migrationWrite(t, filepath.Join(target, "one-way-door-guard.sh"), "#!/bin/sh\nexit 0\n")
+	migrationCheck(t, os.Symlink(target, hooks))
+	ownership := &install.OwnershipManifest{
+		Version: install.OwnershipSchemaVersion,
+		ManagedSymlinks: map[string]install.ManagedSymlinkMeta{
+			hooks: {Harness: "shared", Kind: "asset", LinkTarget: &target},
+		},
+	}
+	migrationCheck(t, install.SaveOwnershipManifest(install.DefaultOwnershipPath(home), ownership))
+
+	settings := filepath.Join(home, ".claude", "settings.json")
+	const body = `{"hooks":{"PostToolUse":[{"hooks":[{"type":"command","command":"/bin/bash -c 'exec \"$1\"' legacy \"$HOME/.agents/engentic/hooks/one-way-door-guard.sh\""}]}]}}`
+	migrationWrite(t, settings, body)
+	stdout, stderr := migrationCLI(t, home, 0, "uninstall")
+	if !strings.Contains(stderr, wrapper) || !strings.Contains(stderr, "remaining references") {
+		t.Errorf("missing manual review warning for removed wrapper: %q", stderr)
+	}
+	var result install.UninstallResult
+	migrationCheck(t, json.Unmarshal([]byte(stdout), &result))
+	if result.LegacyHookWrapperRemoved != wrapper || len(result.HookSkipped) != 0 || migrationRead(t, settings) != body {
+		t.Fatalf("indirect hook should remain untouched: %+v", result)
+	}
+	migrationAbsent(t, wrapper)
+	stdout, stderr = migrationCLI(t, home, 0, "uninstall")
+	if stderr != "" {
+		t.Errorf("repeat uninstall warned about a wrapper that was already absent: %q", stderr)
+	}
 }

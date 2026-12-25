@@ -23,7 +23,6 @@ func makeSyntheticRepo(t *testing.T) string {
 		{"rules/tools.md", "# Tools\n\nVerify everything.\n"},
 		{"contracts/WORKFLOW.md", "# Workflow\n"},
 		{"contracts/PLAN-FORMAT.md", "# Plan Format\n"},
-		{"hooks/one-way-door-guard.sh", "#!/usr/bin/env bash\nexit 0\n"},
 		{"scripts/validate-workflow.py", "#!/usr/bin/env python3\n"},
 		{"schemas/handoff.json", "{}\n"},
 		{"skills/quick-task/SKILL.md", "---\nname: quick-task\ndescription: Quick task.\n---\n\n# Quick Task\n"},

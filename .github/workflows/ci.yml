@@ -114,7 +114,7 @@ jobs:
         run: |
           $PSNativeCommandUseErrorActionPreference = $true
           go vet ./...
-          go test -count=1 ./internal/fsx/ ./internal/session/ ./internal/guard/ ./internal/pycompat/ .
+          go test -count=1 ./internal/fsx/ ./internal/session/ ./internal/pycompat/ .
           go test -count=1 ./internal/install/
           go test -count=1 ./internal/cmux/
           go test -count=1 ./internal/initproj/

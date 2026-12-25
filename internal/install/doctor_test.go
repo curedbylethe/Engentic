@@ -22,17 +22,17 @@ func TestDoctorLegacyHookDiscovery(t *testing.T) {
 	for _, key := range []string{"CLAUDE_CONFIG_DIR", "CODEX_HOME", "OPENCODE_CONFIG_DIR", "OPENCODE_CONFIG_DIR_V2", "XDG_CONFIG_HOME"} {
 		t.Setenv(key, "")
 	}
-	assets := DefaultAssetBundle().FS
+	assets := os.DirFS(filepath.Join("..", "..", "tests", "testdata", "legacy-hooks"))
 	for _, tt := range []struct {
 		name, harness, env, dir, file, snippet string
 	}{
-		{"Claude POSIX", "claude-code", "CLAUDE_CONFIG_DIR", "claude custom", "settings.json", "adapters/claude-code/hook-snippet.json"},
-		{"Claude Windows", "claude-code", "CLAUDE_CONFIG_DIR", "claude custom", "settings.json", "adapters/claude-code/hook-snippet.windows.json"},
+		{"Claude POSIX", "claude-code", "CLAUDE_CONFIG_DIR", "claude custom", "settings.json", "claude-posix.json"},
+		{"Claude Windows", "claude-code", "CLAUDE_CONFIG_DIR", "claude custom", "settings.json", "claude-windows.json"},
 		{"Codex POSIX", "codex", "CODEX_HOME", "codex custom", "hooks.json", ""},
 		{"Codex Windows", "codex", "CODEX_HOME", "codex custom", "hooks.json", ""},
-		{"OpenCode", "opencode", "OPENCODE_CONFIG_DIR", "open custom", "plugins/engentic-one-way-door-guard.ts", pluginRelpath},
-		{"OpenCode V2", "opencode", "OPENCODE_CONFIG_DIR_V2", "open v2 custom", "plugins/engentic-one-way-door-guard.ts", pluginRelpath},
-		{"OpenCode XDG", "opencode", "XDG_CONFIG_HOME", "xdg custom", "opencode/plugins/engentic-one-way-door-guard.ts", pluginRelpath},
+		{"OpenCode", "opencode", "OPENCODE_CONFIG_DIR", "open custom", "plugins/engentic-one-way-door-guard.ts", "opencode-v0.7.2.ts"},
+		{"OpenCode V2", "opencode", "OPENCODE_CONFIG_DIR_V2", "open v2 custom", "plugins/engentic-one-way-door-guard.ts", "opencode-v0.7.2.ts"},
+		{"OpenCode XDG", "opencode", "XDG_CONFIG_HOME", "xdg custom", "opencode/plugins/engentic-one-way-door-guard.ts", "opencode-v0.7.2.ts"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			home := t.TempDir()
@@ -51,8 +51,8 @@ func TestDoctorLegacyHookDiscovery(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			writeSafetyHookFixture(t, target, string(data))
-			checks := inspectLegacySafetyHooks(home, []string{tt.harness}, assets)
+			writeRemovalFixture(t, home, filepath.Join(tt.dir, tt.file), string(data))
+			checks := inspectLegacySafetyHooks(home, []string{tt.harness})
 			if len(checks) != 1 {
 				t.Fatalf("want one finding, got %+v", checks)
 			}
@@ -73,12 +73,12 @@ func TestDoctorLegacyHookManualReview(t *testing.T) {
 	}
 	path := filepath.Join(home, ".claude", "settings.json")
 	modified := strings.Replace(claudePOSIXHook, `"timeout":5`, `"timeout":10`, 1)
-	writeSafetyHookFixture(t, path, `{"hooks":{"PreToolUse":[{"matcher":"Bash|Write|Edit|MultiEdit","hooks":[`+claudePOSIXHook+`,`+modified+`] }]}}`)
+	writeRemovalFixture(t, home, ".claude/settings.json", `{"hooks":{"PreToolUse":[{"matcher":"Bash|Write|Edit|MultiEdit","hooks":[`+claudePOSIXHook+`,`+modified+`] }]}}`)
 	plugin, _ := safetyHookTargetPath(home, "opencode")
-	writeSafetyHookFixture(t, plugin, "modified plugin")
-	codex, _ := safetyHookTargetPath(home, "codex")
-	writeSafetyHookFixture(t, codex, "// one-way-door was removed\n"+`{"hooks":{"PreToolUse":[{"matcher":"Bash","hooks":[{"type":"command","command":"user-hook"}]}]}}`)
-	checks := inspectLegacySafetyHooks(home, []string{"codex", "claude-code", "opencode"}, nil)
+	writeRemovalFixture(t, home, ".config/opencode/plugins/engentic-one-way-door-guard.ts", "modified plugin")
+	codex := filepath.Join(home, ".codex", "hooks.json")
+	writeRemovalFixture(t, home, ".codex/hooks.json", "// one-way-door was removed\n"+`{"hooks":{"PreToolUse":[{"matcher":"Bash","hooks":[{"type":"command","command":"user-hook"}]}]}}`)
+	checks := inspectLegacySafetyHooks(home, []string{"codex", "claude-code", "opencode"})
 	command := legacySafetyHookCommand + flagArg("home", home) + flagArg("only", "claude-code")
 	if len(checks) != 3 || checks[0].Location != path || checks[0].Command != command {
 		t.Fatalf("want verified Claude hook and two manual findings: %+v", checks)
@@ -90,8 +90,8 @@ func TestDoctorLegacyHookManualReview(t *testing.T) {
 			t.Errorf("want manual review at %s: %+v", location, check)
 		}
 	}
-	writeSafetyHookFixture(t, codex, "// manual inspection needed\n"+`{"hooks":{"PreToolUse":[{"matcher":"Bash|apply_patch","hooks":[`+codexCombinedHook+`] }]}}`)
-	checks = inspectLegacySafetyHooks(home, []string{"codex"}, nil)
+	writeRemovalFixture(t, home, ".codex/hooks.json", "// manual inspection needed\n"+`{"hooks":{"PreToolUse":[{"matcher":"Bash|apply_patch","hooks":[`+codexCombinedHook+`] }]}}`)
+	checks = inspectLegacySafetyHooks(home, []string{"codex"})
 	if len(checks) != 1 || checks[0].Check != "legacy-safety-hook-inspection" || checks[0].Location != codex ||
 		checks[0].Command != "" || !strings.Contains(checks[0].Action, "manually") {
 		t.Fatalf("want manual review for a legacy hook in JSONC: %+v", checks)
