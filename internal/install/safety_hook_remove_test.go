@@ -1,6 +1,7 @@
 package install
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -366,6 +367,28 @@ func TestRetirementInstallProtectsLegacyWrapper(t *testing.T) {
 			t.Fatal("planning disturbed the old wrapper")
 		}
 	}
+	wrapper := `"$HOME/.agents/engentic/hooks/one-way-door-guard.sh"`
+	for _, prefix := range []string{"exec ", "exec -- ", "exec -a legacy-hook ", `PATH="$PATH" `, `PATH="$PATH" exec /bin/bash `} {
+		data, err := json.Marshal(map[string]any{
+			"hooks": map[string]any{
+				"PostToolUse": []any{map[string]any{
+					"hooks": []any{map[string]string{"type": "command", "command": prefix + wrapper}},
+				}},
+			},
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		writeRemovalFixture(t, home, ".codex/hooks.json", string(data))
+		plan, err := PlanSafetyHookRemoval(home, []string{"codex"})
+		if err != nil || len(plan.Entries) != 0 || len(plan.Skipped) != 1 || plan.Skipped[0].Target != cfg {
+			t.Errorf("prefix %q should require manual cleanup: plan=%+v err=%v", prefix, plan, err)
+		}
+		if _, err := PlanInstall(PlanOptions{Home: home, Only: []string{"claude-code"}}); err == nil || !strings.Contains(err.Error(), cfg) {
+			t.Errorf("prefix %q should prevent wrapper removal: %v", prefix, err)
+		}
+	}
+
 	unrelated := `{"hooks":{"PostToolUse":[{"hooks":[{"type":"command","command":"/usr/bin/printf '%s' one-way-door"}]}]}}`
 	writeRemovalFixture(t, home, ".codex/hooks.json", unrelated)
 	if checks := inspectLegacySafetyHooks(home, []string{"codex"}); len(checks) != 0 {
@@ -374,10 +397,16 @@ func TestRetirementInstallProtectsLegacyWrapper(t *testing.T) {
 	for _, command := range []string{
 		"/usr/bin/printf '%s' one-way-door",
 		"/usr/bin/printf '%s' $HOME/.agents/engentic/hooks/one-way-door-guard.sh",
+		`exec /usr/bin/printf '%s' "$HOME/.agents/engentic/hooks/one-way-door-guard.sh"`,
+		`PATH="$PATH" /usr/bin/printf '%s' "$HOME/.agents/engentic/hooks/one-way-door-guard.sh"`,
 		"engentic hook one-way-door --decision deny",
 		"/some/other/copy/one-way-door-guard.sh",
 	} {
-		writeRemovalFixture(t, home, ".codex/hooks.json", strings.Replace(unrelated, "/usr/bin/printf '%s' one-way-door", command, 1))
+		encoded, err := json.Marshal(command)
+		if err != nil {
+			t.Fatal(err)
+		}
+		writeRemovalFixture(t, home, ".codex/hooks.json", strings.Replace(unrelated, `"/usr/bin/printf '%s' one-way-door"`, string(encoded), 1))
 		if _, err := PlanInstall(PlanOptions{Home: home, Only: []string{"claude-code"}}); err != nil {
 			t.Errorf("command %q does not use the shared wrapper: %v", command, err)
 		}
