@@ -3,7 +3,6 @@ package install
 import (
 	"encoding/json"
 	"fmt"
-	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -96,7 +95,7 @@ func RunDoctorWithOptions(opts DoctorOptions) (*DoctorReport, error) {
 		return nil, err
 	}
 
-	hookChecks := inspectLegacySafetyHooks(home, harnesses, bundle.FS)
+	hookChecks := inspectLegacySafetyHooks(home, harnesses)
 	if !isRegularFileFollow(ownPath) {
 		return &DoctorReport{
 			Status:        "fail",
@@ -465,15 +464,10 @@ func RunDoctorWithOptions(opts DoctorOptions) (*DoctorReport, error) {
 		}
 	}
 
-	// 5. Shared contracts and stable hook resolvability.
+	// 5. Shared contract resolvability.
 	requiredAssets := []string{
 		filepath.Join(assetsRoot, "contracts", "WORKFLOW.md"),
 		filepath.Join(assetsRoot, "contracts", "PLAN-FORMAT.md"),
-	}
-	if hasMaterialized {
-		if _, statErr := fs.Stat(bundle.FS, "hooks/one-way-door-guard.sh"); statErr == nil {
-			requiredAssets = append(requiredAssets, filepath.Join(assetsRoot, "hooks", "one-way-door-guard.sh"))
-		}
 	}
 	var missingAssets []string
 	for _, a := range requiredAssets {
@@ -485,14 +479,14 @@ func RunDoctorWithOptions(opts DoctorOptions) (*DoctorReport, error) {
 		checks = append(checks, DoctorCheck{
 			Severity: "FAIL",
 			Check:    "shared-contracts",
-			text:     doctorPresentation{title: "Shared contracts or hooks are missing", fields: doctorFields("Path", missingAssets), command: doctorReinstall},
-			Detail:   fmt.Sprintf("Shared contracts/hooks not resolvable: %s. Re-run 'engentic install --apply'.", strings.Join(missingAssets, ", ")),
+			text:     doctorPresentation{title: "Shared contracts are missing", fields: doctorFields("Path", missingAssets), command: doctorReinstall},
+			Detail:   fmt.Sprintf("Shared contracts not resolvable: %s. Re-run 'engentic install --apply'.", strings.Join(missingAssets, ", ")),
 		})
 	} else {
 		checks = append(checks, DoctorCheck{
 			Severity: "PASS",
 			Check:    "shared-contracts",
-			Detail:   fmt.Sprintf("Shared contracts and hooks resolvable under %s.", assetsRoot),
+			Detail:   fmt.Sprintf("Shared contracts resolvable under %s.", assetsRoot),
 		})
 	}
 
@@ -529,7 +523,7 @@ func RunDoctorWithOptions(opts DoctorOptions) (*DoctorReport, error) {
 
 	// Retain the core-only notes for JSON consumers.
 	for _, h := range harnesses {
-		if _, ok := HookSnippetRelpaths[h]; !ok {
+		if _, ok := safetyHookTargetPath(home, h); !ok {
 			checks = append(checks, DoctorCheck{
 				Severity: "INFO",
 				Check:    "safety-hook",
@@ -852,17 +846,35 @@ func splitShellWords(cmd string) []string {
 	return words
 }
 
-// extractHookScriptToken returns the hook script path from a shell command, advancing past
-// leading shell interpreter wrappers such as "bash", "sh", or "env bash".
+// extractHookScriptToken finds the executable in a direct hook invocation,
+// including leading assignments, exec, and shell interpreter wrappers.
 func extractHookScriptToken(cmd string) string {
 	words := splitShellWords(cmd)
-	if len(words) == 0 {
-		return ""
-	}
 	idx := 0
-	if filepath.Base(words[idx]) == "env" {
+	for idx < len(words) && isShellAssignment(words[idx]) {
 		idx++
-		for idx < len(words) && (strings.HasPrefix(words[idx], "-") || strings.Contains(words[idx], "=")) {
+	}
+	if idx < len(words) && words[idx] == "exec" {
+		idx++
+		for idx < len(words) {
+			if words[idx] == "--" {
+				idx++
+				break
+			}
+			flags, ok := strings.CutPrefix(words[idx], "-")
+			settings, takesName := strings.CutSuffix(flags, "a")
+			if !ok || flags == "" || strings.Trim(settings, "cl") != "" {
+				break
+			}
+			idx++
+			if takesName {
+				idx++
+			}
+		}
+	}
+	if idx < len(words) && filepath.Base(words[idx]) == "env" {
+		idx++
+		for idx < len(words) && (strings.HasPrefix(words[idx], "-") || isShellAssignment(words[idx])) {
 			idx++
 		}
 	}
@@ -881,7 +893,16 @@ func extractHookScriptToken(cmd string) string {
 	if idx < len(words) {
 		return words[idx]
 	}
-	return words[0]
+	return ""
+}
+
+func isShellAssignment(word string) bool {
+	name, _, ok := strings.Cut(word, "=")
+	name = strings.TrimSuffix(name, "+")
+	return ok && name != "" && (name[0] < '0' || name[0] > '9') &&
+		strings.IndexFunc(name, func(r rune) bool {
+			return !(r == '_' || r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9')
+		}) == -1
 }
 
 func expandHomePrefix(token, home string) string {

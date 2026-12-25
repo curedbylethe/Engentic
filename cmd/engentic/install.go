@@ -81,7 +81,7 @@ func runInstaller(command string, args []string, stdout, stderr io.Writer, setup
 	var only stringSliceFlag
 	flags.Var(&only, "only", "Limit to harness(es): claude-code, codex, opencode, pi, antigravity, copilot, cursor")
 	withTools := flags.Bool("with-tools", false, "Add RTK, ProjectMem, Context-Mode and CodeGraph through Tokless")
-	withHooks := flags.Bool("with-hooks", false, "Deprecated: report legacy safety hook snippets without editing configs")
+	withHooks := flags.Bool("with-hooks", false, "Deprecated: accepted for compatibility. Legacy hook snippets have been retired")
 	pruneManagedBroken := flags.Bool("prune-managed-broken", false, "Remove broken symlinks owned by engentic")
 	fullDiff := flags.Bool("full-diff", false, "Include surrounding lines in dry-run diffs")
 	linkBin := flags.Bool("link-bin", false, "Unsupported in standalone binary (refused; install binary on PATH directly)")
@@ -221,9 +221,13 @@ func runInstaller(command string, args []string, stdout, stderr io.Writer, setup
 		emitJSON = func(v any) int { return printSetupResult(stdout, stderr, v) }
 	}
 
+	if *withHooks {
+		fmt.Fprintln(stderr, install.LegacySafetyHookRetirement)
+	}
+
 	opts := install.PlanOptions{
 		Home: *home, Only: only, OwnershipPath: *ownershipFile,
-		PruneManagedBroken: *pruneManagedBroken, WithHooks: *withHooks, FullDiff: *fullDiff, LinkBin: *linkBin,
+		PruneManagedBroken: *pruneManagedBroken, FullDiff: *fullDiff, LinkBin: *linkBin,
 	}
 	applyOpts := install.ApplyOptions{PlanOptions: opts, BackupRoot: bRoot, Migrate: *migrate, ReviewToken: *reviewToken}
 	if setup != nil && setup.reviewToken != "" {
@@ -352,6 +356,9 @@ func runInstaller(command string, args []string, stdout, stderr io.Writer, setup
 		}
 		for _, s := range res.HookSkipped {
 			fmt.Fprintf(stderr, "WARNING: legacy safety hook not removed at %s (%s): %s %s\n", s.Target, s.Harness, s.Reason, s.Manual)
+		}
+		if res.LegacyHookWrapperRemoved != "" {
+			fmt.Fprintf(stderr, "WARNING: removed the legacy safety hook wrapper at %s. Review user and project Claude Code and Codex hook settings for remaining references and remove them manually.\n", res.LegacyHookWrapperRemoved)
 		}
 		return emitJSON(res)
 

@@ -83,7 +83,7 @@ func TestSetupLeavesSafetyHooksAlone(t *testing.T) {
 	claude := filepath.Join(home, ".claude", "settings.json")
 	codex := filepath.Join(home, ".codex", "hooks.json")
 	plugin := filepath.Join(home, ".config", "opencode", "plugins", "engentic-one-way-door-guard.ts")
-	original, err := os.ReadFile(filepath.Join("..", "..", "adapters", "claude-code", "hook-snippet.json"))
+	original, err := os.ReadFile(filepath.Join("..", "..", "tests", "testdata", "legacy-hooks", "claude-posix.json"))
 	if err != nil {
 		t.Fatal(err)
 	}

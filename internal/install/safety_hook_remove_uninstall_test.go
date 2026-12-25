@@ -150,3 +150,56 @@ func TestUninstallHookWriteFailureAutoRestores(t *testing.T) {
 		t.Fatalf("codex mutated despite failed write:\n%s", gotCodex)
 	}
 }
+
+func TestUninstallCleansVerifiedHooksBeforeRemovingSharedWrapper(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("legacy shared shell wrapper is POSIX-only")
+	}
+	cleanToklessEnv(t)
+	home := t.TempDir()
+	root := filepath.Join(home, ".agents", "engentic")
+	hooks := filepath.Join(root, "hooks")
+	target := filepath.Join(root, "current", "hooks")
+	writeRemovalFixture(t, target, "one-way-door-guard.sh", "#!/usr/bin/env bash\n")
+	if err := os.Symlink(target, hooks); err != nil {
+		t.Fatal(err)
+	}
+	ownership := &OwnershipManifest{
+		Version: OwnershipSchemaVersion,
+		ManagedSymlinks: map[string]ManagedSymlinkMeta{
+			hooks: {Harness: "shared", Kind: "asset", LinkTarget: &target},
+		},
+	}
+	if err := SaveOwnershipManifest(DefaultOwnershipPath(home), ownership); err != nil {
+		t.Fatal(err)
+	}
+	verified := writeRemovalFixture(t, home, ".claude/settings.json", removalClaudeFixture)
+	body := `{"hooks":{"PreToolUse":[{"matcher":"Bash","hooks":[` + codexCombinedHook + `] }]}}`
+	ambiguous := writeRemovalFixture(t, home, ".codex/hooks.json", body)
+
+	checkedOrder := false
+	atomicWriteHook = func(path string, data []byte, mode fs.FileMode, replaceSymlink bool) error {
+		if path == verified {
+			checkedOrder = true
+			if !isRegularFileFollow(filepath.Join(hooks, "one-way-door-guard.sh")) {
+				return errors.New("shared wrapper removed before verified hook cleanup")
+			}
+		}
+		return atomicWriteBytesDirect(path, data, mode, replaceSymlink)
+	}
+	t.Cleanup(func() { atomicWriteHook = nil })
+
+	res, err := ApplyUninstall(home, "", nil, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !checkedOrder || pathExistsNoFollow(hooks) || len(res.HookRemovedFiles) != 1 || res.HookRemovedFiles[0] != verified {
+		t.Fatalf("shared wrapper or verified hook was not cleaned up: %+v", res)
+	}
+	if len(res.HookSkipped) != 1 || res.HookSkipped[0].Target != ambiguous || res.HookSkipped[0].Manual == "" {
+		t.Fatalf("missing manual recovery guidance: %+v", res.HookSkipped)
+	}
+	if got, err := os.ReadFile(ambiguous); err != nil || string(got) != body {
+		t.Fatalf("ambiguous hook changed: %q, %v", got, err)
+	}
+}
