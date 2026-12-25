@@ -22,8 +22,8 @@ const neutralCSS = ":root{--bg:#F7F7F5;--surface:#ECECE8;--fg:#161614;--muted:#5
 var escapeTitle = strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;", `"`, "&quot;", "'", "&#x27;")
 var escapeScript = strings.NewReplacer("</", `<\/`, "<!--", `<\!--`)
 
-// Render preserves the offline layout and theme selection of the original exporter.
-func Render(graph Graph, repo, theme string) (html, selectedTheme string, err error) {
+// Theme selects the existing repository palette.
+func Theme(repo, theme string) (colors, selected string, err error) {
 	if theme == "auto" {
 		theme = "neutral"
 		overlay := filepath.Join(repo, ".agents", "workflow.md")
@@ -41,9 +41,18 @@ func Render(graph Graph, repo, theme string) (html, selectedTheme string, err er
 			return "", "", err
 		}
 	}
-	colors := neutralCSS
+	colors = neutralCSS
 	if theme == "aporia" {
 		colors = aporiaCSS
+	}
+	return colors, theme, nil
+}
+
+// Render preserves the offline layout and theme selection of the original exporter.
+func Render(graph Graph, repo, theme string) (html, selectedTheme string, err error) {
+	colors, theme, err := Theme(repo, theme)
+	if err != nil {
+		return "", "", err
 	}
 	var raw bytes.Buffer
 	encoder := json.NewEncoder(&raw)

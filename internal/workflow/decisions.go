@@ -29,6 +29,7 @@ type Decision struct {
 	Supersedes []int
 	Tasks      []string
 	Text       string // the entry as written, heading included
+	line       int    // zero-based heading location
 }
 
 // ParseDecisions reads entries and returns diagnostics for malformed lines.
@@ -48,7 +49,7 @@ func ParseDecisions(text string) ([]Decision, []string) {
 				continue
 			}
 			id, _ := strconv.Atoi(match[1])
-			entry := Decision{ID: id, Date: match[2], Title: strings.TrimSpace(match[3])}
+			entry := Decision{ID: id, line: number, Date: match[2], Title: strings.TrimSpace(match[3])}
 			if _, err := time.Parse(time.DateOnly, entry.Date); err != nil {
 				diagnostics = append(diagnostics, fmt.Sprintf("D-%d: invalid date %s", id, entry.Date))
 			}
@@ -126,6 +127,12 @@ func CurrentDecisions(entries []Decision) []Decision {
 		}
 	}
 	return current
+}
+
+// DecisionMatchesTask accepts both the normalized reference and a literal
+// selector because numeric selectors can also be saved task slugs.
+func DecisionMatchesTask(entry Decision, normalized, literal string) bool {
+	return slices.Contains(entry.Tasks, normalized) || slices.Contains(entry.Tasks, literal)
 }
 
 // NewDecision is the content of an entry to append.

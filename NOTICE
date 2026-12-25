@@ -26,6 +26,10 @@ LICENSES/ and file-level provenance in docs/LICENSES-AND-ATTRIBUTION.md):
    - Grapheme boundaries and terminal display widths under the MIT License
      included below.
 
+5. yuin/goldmark (linked Go dependency)
+   - Markdown and table rendering under the MIT License
+     (LICENSES/MIT-Goldmark.txt), Copyright (c) 2019 Yusuke Inuzuka.
+
 --- rivo/uniseg ---
 
 MIT License

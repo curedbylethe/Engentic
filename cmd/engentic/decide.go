@@ -160,7 +160,7 @@ func runDecide(args []string, stdout, stderr io.Writer) int {
 			fmt.Fprintf(stderr, "Current decisions without a recorded task: %d\n", missing)
 			entries = slices.DeleteFunc(entries, func(entry workflow.Decision) bool {
 				// An all-digit selector can also be an inferred slug.
-				return !slices.Contains(entry.Tasks, tasks[0]) && !slices.Contains(entry.Tasks, taskValues[0])
+				return !workflow.DecisionMatchesTask(entry, tasks[0], taskValues[0])
 			})
 		}
 		if len(entries) == 0 && len(tasks) == 0 {

@@ -40,6 +40,10 @@ Written later, by the skills that own them:
 - Decisions do not live in the plan directory. Non-trivial defaults, tie-breakers, scope trade-offs, and approved architectural, dependency, and build-versus-reuse choices go to the repository decision log (`WORKFLOW.md` section 3), with rejected alternatives and rationale. Items that need human confirmation go to `OPEN-QUESTIONS.md`. Do not reopen approved choices without material new evidence. Follow the **Summarize** rule under [Decision log](WORKFLOW.md#decision-log). A `DECISIONS.md` in an older plan directory is read-only history.
 - `RESEARCH.md` *(optional)* — issue-specific research done during targeted investigation in `engentic-plan`. Record evidence, applicability, and open questions using [Source Research](SOURCE-RESEARCH.md).
 
+## Engineering record files
+
+`engentic record` optionally writes `<task>.eng.html` beside the plan or fast-lane scope note. Regenerate it from the Markdown sources. Review decisions for sharing are saved in `<task>.record-decisions.json` in the same folder. Both files stay outside Git. See [the post-PR workflow](WORKFLOW.md#offer-an-engineering-record-after-opening-a-pull-request).
+
 ## Review report front matter
 
 In each new planned or fast-lane review report, write `blocking: <count>`.

@@ -4,6 +4,8 @@
 
 ### Added
 
+- `engentic record` generates an offline HTML engineering record for a plan or fast-lane task. Use `--check` and `--share` to review private data before sharing.
+
 - `engentic decide add` records explicit tasks or infers the task from the current branch. `engentic decide list --task` filters decisions and reports how many current entries lack a recorded task.
 - `engentic validate check-plan` warns when a canonical plan links to a missing saved research report.
 - Fast-lane notes and late reports keep research links. Reviews use linked evidence, and pull requests state how it shaped the change.
@@ -12,9 +14,13 @@
 
 ### Changed
 
+- Planned workflows offer the optional engineering record after a pull request opens. Fast-lane workflows offer it on request. The author reviews and attaches the file.
+
 - Planned and fast-lane pull request descriptions state consequential choices, the main rejected option when there was one, and the reason.
 
 ### Fixed
+
+- Session redaction detects Slack, Google, npm, Stripe, and GitLab key formats.
 
 - Branch lookup, status, and plan validation name malformed or empty `BRANCH` files. Write only the Git branch name on one line to fix the file.
 

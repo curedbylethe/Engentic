@@ -24,6 +24,11 @@ type redaction struct {
 var redactions = []redaction{
 	{regexp.MustCompile(`-----BEGIN (?:[A-Z0-9 ]+ )?PRIVATE KEY-----[\s\S]*?(?:-----END (?:[A-Z0-9 ]+ )?PRIVATE KEY-----|\z)`), "<REDACTED_PEM_KEY>", false, false, false, false},
 	{regexp.MustCompile(`(?:ghp|gho|ghu|ghs|ghr|github_pat)_[A-Za-z0-9_]{20,}`), "<REDACTED_GH_TOKEN>", true, true, false, false},
+	{regexp.MustCompile(`xox[baprs]-[A-Za-z0-9-]{10,}`), "<REDACTED_SLACK_TOKEN>", true, true, false, false},
+	{regexp.MustCompile(`AIza[A-Za-z0-9_-]{35}`), "<REDACTED_GOOGLE_KEY>", true, true, false, false},
+	{regexp.MustCompile(`npm_[A-Za-z0-9]{36}`), "<REDACTED_NPM_TOKEN>", true, true, false, false},
+	{regexp.MustCompile(`(?:sk|rk)_(?:live|test)_[A-Za-z0-9]{16,}`), "<REDACTED_STRIPE_KEY>", true, true, false, false},
+	{regexp.MustCompile(`glpat-[A-Za-z0-9_-]{20,}`), "<REDACTED_GITLAB_TOKEN>", true, true, false, false},
 	{regexp.MustCompile(`AKIA[0-9A-Z]{16}`), "<REDACTED_AWS_KEY>", true, true, false, false},
 	{regexp.MustCompile(`sk-(?:proj-|ant-)?[A-Za-z0-9_-]{20,}`), "<REDACTED_API_KEY>", true, true, true, false},
 	{regexp.MustCompile(`(?i)(?:Bearer|Bas[iİı]c)` + space + `+[A-Za-zİı0-9._~+/=-]{12,}`), "<REDACTED_AUTH_HEADER>", true, false, false, false},
@@ -70,6 +75,25 @@ func (rule redaction) replace(text string) string {
 	}
 	var cleaned strings.Builder
 	written := 0
+	rule.eachMatch(text, func(offset int, match []int) {
+		cleaned.WriteString(text[written : offset+match[0]])
+		cleaned.Write(rule.pattern.ExpandString(nil, rule.replacement, text[offset:], match))
+		written = offset + match[1]
+	})
+	if written == 0 {
+		return text
+	}
+	cleaned.WriteString(text[written:])
+	return cleaned.String()
+}
+
+func (rule redaction) eachMatch(text string, visit func(int, []int)) {
+	if !rule.start && !rule.end {
+		for _, match := range rule.pattern.FindAllStringSubmatchIndex(text, -1) {
+			visit(0, match)
+		}
+		return
+	}
 	for offset := 0; offset < len(text); {
 		match := rule.pattern.FindStringSubmatchIndex(text[offset:])
 		if match == nil {
@@ -119,15 +143,35 @@ func (rule redaction) replace(text string) string {
 			offset = start + size
 			continue
 		}
-		cleaned.WriteString(text[written:start])
-		cleaned.Write(rule.pattern.ExpandString(nil, rule.replacement, text[offset:], match))
-		written, offset = end, end
+		visit(offset, match)
+		offset = end
 	}
-	if written == 0 {
-		return text
+}
+
+// RecordMatch points to a value found by a rule shared with session redaction.
+type RecordMatch struct {
+	Start, End int
+	Rule       string
+}
+
+// RecordMatches preserves code and repository URLs for record-specific review.
+func RecordMatches(text string) []RecordMatch {
+	var found []RecordMatch
+	for _, rule := range redactions {
+		label := strings.TrimPrefix(rule.replacement, "<REDACTED_")
+		label, _, _ = strings.Cut(label, ">")
+		if label == "CODE_BLOCK" || label == "REPO_URL" {
+			continue
+		}
+		rule.eachMatch(text, func(offset int, match []int) {
+			if len(match) > 4 {
+				found = append(found, RecordMatch{offset + match[4], offset + match[5], "SECRET"})
+			} else {
+				found = append(found, RecordMatch{offset + match[0], offset + match[1], label})
+			}
+		})
 	}
-	cleaned.WriteString(text[written:])
-	return cleaned.String()
+	return found
 }
 
 func redact(text string, limit int) string {

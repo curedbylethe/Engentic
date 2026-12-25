@@ -35,6 +35,8 @@ For individual stages and standalone tasks, use `engentic-issue`, `engentic-rese
 
 Run `engentic status` in a Git worktree to see its recorded task and applicable review. [Checkout status reference](docs/CLI.md#checkout-status)
 
+Run `engentic record <task>` to generate an offline HTML engineering record. Use `--check` to review privacy findings and `--share` to generate a checked copy. [Engineering record reference](docs/CLI.md#engineering-record)
+
 New plans track [stage status tied to verification](contracts/PLAN-FORMAT.md#stage-statuses) during implementation and review fixes.
 
 The `engentic-review` skill supports standalone plan-free reviews. For planned and fast-lane work, [per-head reports](docs/SKILLS.md#context-dependent-review-engentic-review) record claim origins, check revisions, investigated leads, and a blocking finding count.

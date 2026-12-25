@@ -18,12 +18,12 @@ allowed-tools:
 
 # Engentic Engineer
 
-Stateless Engentic orchestrator. `WORKFLOW.md` (§), `PLAN-FORMAT.md`, and `SOURCE-RESEARCH.md` (`engentic/contracts/`) govern orientation, resolution, stops, decisions and outward actions.
+Follow `WORKFLOW.md`, `PLAN-FORMAT.md`, and `SOURCE-RESEARCH.md` in `engentic/contracts/`.
 
 ## Prerequisites
 
-- Task, forge issue (`#123`, `owner/repo#123`, URL), or Linear key in a repo with rules or `README.md`, else stop.
-- Run in build mode, never Plan Mode; load skills natively, else read `SKILL.md`.
+- Require a task, forge issue (`#123`, `owner/repo#123`, URL), or Linear key, and repo rules or `README.md`.
+- Use build mode. Load skills natively or read `SKILL.md`.
 - Stop if `Repo-ID` mismatches `identity.repo_id` or `matches_remote` is `false`.
 
 ## Responsibilities
@@ -33,6 +33,8 @@ Stateless Engentic orchestrator. `WORKFLOW.md` (§), `PLAN-FORMAT.md`, and `SOUR
 - **Research:** Reuse `RESEARCH/`, `RESEARCH.md`. Run `engentic-research` only for external uncertainty, unfamiliar mechanisms, or build-versus-reuse. Apply trade-off gate (§8). Log via `engentic decide add --task <issue-or-slug>` if known.
 - **Issue, plan, implement:** For free text, search open issues; run `engentic-issue` if unfiled and overlay permits. Run `engentic-plan`, then `check-plan <plan-dir> --repo-root .`. When no required confirmation blocks work, continue automatically to `engentic-implement`.
 - **Review:** Before a PR, run `engentic status` (same selector/fallback), read its review, unconfirmed fixes, changed files; on missing/stale review or blockers: with fresh-context isolation (`fork_turns: "none"` in Codex), run planned/fast-lane `engentic-review` at green `HEAD`, cap `engentic-remediate` at two rounds on blocking findings only, complete the PR steps once blocking findings clear on fast-lane handoffs, stop if blockers remain after two rounds or failures repeat; without isolation, hand the open PR to a separate reviewer.
+
+- **Record:** [Offer after opening a PR](WORKFLOW.md#offer-an-engineering-record-after-opening-a-pull-request). Relay offers.
 
 ## Outputs
 

@@ -71,6 +71,7 @@ The following integrations use separately installed projects. Their source code 
 
 - [BurntSushi/toml v1.5.0](https://github.com/BurntSushi/toml/tree/v1.5.0) decodes
   TOML manifests for the native initializer. [MIT license](../LICENSES/MIT-TOML.txt).
+- [yuin/goldmark v1.8.8](https://github.com/yuin/goldmark/tree/v1.8.8) renders record Markdown and tables under the MIT License. See [MIT-Goldmark.txt](../LICENSES/MIT-Goldmark.txt).
 - [rivo/uniseg v0.4.7](https://github.com/rivo/uniseg/tree/v0.4.7) measures terminal
   display widths and identifies grapheme boundaries for doctor output.
   Its [MIT license](../NOTICE) ships in the release notice.
