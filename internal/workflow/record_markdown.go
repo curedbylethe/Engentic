@@ -125,30 +125,16 @@ func recordMarkdown(out *strings.Builder, markdown, source string, links map[str
 		}
 	}
 	lines := strings.Split(strings.TrimSpace(markdown), "\n")
-	// Some scope notes begin with a heading before their metadata.
-	start := 0
-	if strings.HasPrefix(lines[0], "# ") && len(lines) > 1 {
-		start = 1
-	}
-	if lines[0] == "---" {
-		for end := 1; end < len(lines); end++ {
-			if lines[end] == "---" {
-				if fields := recordFields(lines[1:end], recordHeader); len(fields) != 0 && recordHeader.MatchString(lines[1]) {
-					writeRecordFields(out, fields, render)
-					lines, start = lines[end+1:], 0
-				}
-				break
-			}
+	if start, end, after := recordHeaderBlock(lines); after != 0 {
+		prefix := start
+		if start > 0 && lines[start-1] == "---" {
+			prefix--
 		}
-	} else if start < len(lines) && recordHeaderStart.MatchString(lines[start]) {
-		end := start
-		for end < len(lines) && recordHeader.MatchString(lines[end]) {
-			end++
-		}
-		render(strings.Join(lines[:start], "\n"), false)
+		render(strings.Join(lines[:prefix], "\n"), false)
 		writeRecordFields(out, recordFields(lines[start:end], recordHeader), render)
-		lines = lines[end:]
+		lines = lines[after:]
 	}
+
 	if strings.EqualFold(filepath.Base(source), "DECISIONS.md") {
 		for i, line := range lines {
 			if recordDecisionField.MatchString(line) {

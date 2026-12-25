@@ -29,7 +29,7 @@ func (r *engineeringRecord) render(colors, theme string) string {
 <title>%s · Engineering record</title><style>%s%s</style></head>
 <body><main>
 <header><p class="eyebrow">Engentic / Engineering record</p><h1>%s</h1>
-`, theme, recordCSP, html.EscapeString(r.title), colors, recordCSS, html.EscapeString(r.title))
+`, theme, recordCSP, html.EscapeString(recordLabel(r.title)), colors, recordCSS, html.EscapeString(recordLabel(r.title)))
 	if line := r.headerLine(); line != "" {
 		fmt.Fprintf(&out, "<p class=\"meta-line\">%s</p>\n", line)
 	}
@@ -86,17 +86,22 @@ func (r *engineeringRecord) render(colors, theme string) string {
 
 	for _, doc := range r.docs {
 		if title := recordGapTitle(filepath.Base(doc.path)); doc.group == "Plan" && title != "" {
-			renderRecordDocument(&body, title, doc, links)
+			renderRecordDocument(&body, title, doc, links, "")
 		}
 	}
 	add("gaps", "Gaps and open questions", "", &body)
 	body.Reset()
 
-	for _, doc := range r.docs {
-		if doc.group == "Plan" && recordGapTitle(filepath.Base(doc.path)) == "" {
-			renderRecordDocument(&body, r.planLabel(doc), doc, links)
+	for _, first := range []bool{true, false} {
+		for _, doc := range r.docs {
+			name := filepath.Base(doc.path)
+			if doc.group == "Plan" && recordGapTitle(name) == "" &&
+				(name == "README.md" || r.status.Task.Lane == "fastlane") == first {
+				renderRecordDocument(&body, r.planLabel(doc), doc, links, r.stageStates[name])
+			}
 		}
 	}
+
 	add("plan", "Plan", "", &body)
 
 	if len(sections) >= 4 {
@@ -156,7 +161,7 @@ func recordDate(value string) string {
 }
 
 func recordAnchor(label, dest string) string {
-	label = html.EscapeString(label)
+	label = html.EscapeString(recordLabel(label))
 	if dest == "" {
 		return label
 	}
@@ -176,25 +181,42 @@ func (r *engineeringRecord) headerLine() string {
 	}
 	if doc := r.latestRecordDoc(); doc != nil {
 		review := r.status.Review
-		fields = append(fields, "Reviewed at <code>"+html.EscapeString(recordShort(*review.Head))+"</code>")
-		if r.sameBranch() && r.status.Checkout.Head != *review.Head {
-			fields = append(fields, "Implementation at <code>"+html.EscapeString(recordShort(r.status.Checkout.Head))+"</code>")
-		}
+		reviewed := "Reviewed at <code>" + html.EscapeString(recordShort(*review.Head)) + "</code>"
 		meta, _ := statusReviewFields(doc.text)
 		if date := recordDate(meta["date"]); date != "" {
-			fields = append(fields, fmt.Sprintf(`<time datetime="%s">%s</time>`, date, date))
+			reviewed += fmt.Sprintf(` on <time datetime="%s">%s</time>`, date, date)
+		}
+		fields = append(fields, reviewed)
+		if r.sameBranch() && r.status.Checkout.Head != *review.Head {
+			fields = append(fields, "Implementation at <code>"+html.EscapeString(recordShort(r.status.Checkout.Head))+"</code>")
 		}
 	}
 	return strings.Join(fields, " · ")
 }
 
-func startRecordDetails(out *strings.Builder, id, label string) {
-	fmt.Fprintf(out, "<details><summary>%s</summary><div id=\"%s\">\n", html.EscapeString(label), html.EscapeString(id))
+var recordLabelCode = regexp.MustCompile("``([^`]|`[^`])+``|`[^`\n]+`")
+
+func recordLabel(label string) string {
+	return recordLabelCode.ReplaceAllStringFunc(label, func(code string) string {
+		n := 1
+		if strings.HasPrefix(code, "``") {
+			n = 2
+		}
+		return code[n : len(code)-n]
+	})
 }
 
-func renderRecordDocument(out *strings.Builder, label string, doc recordDocument, links map[string]string) {
+func startRecordDetails(out *strings.Builder, id, label string) {
+	fmt.Fprintf(out, "<details><summary>%s</summary><div id=\"%s\">\n", html.EscapeString(recordLabel(label)), html.EscapeString(id))
+}
+
+func renderRecordDocument(out *strings.Builder, label string, doc recordDocument, links map[string]string, state string) {
 	startRecordDetails(out, links[doc.path], label)
-	writeRecordFields(out, []recordField{{"File", doc.name}}, renderRecordPlain(out))
+	fields := []recordField{{"File", doc.name}}
+	if state != "" {
+		fields = append(fields, recordField{"Stage status", state})
+	}
+	writeRecordFields(out, fields, renderRecordPlain(out))
 	recordMarkdown(out, doc.text, doc.path, links)
 	out.WriteString("</div></details>\n")
 }
@@ -205,15 +227,20 @@ func renderRecordPlain(out *strings.Builder) func(string, bool) {
 
 func (r *engineeringRecord) renderReadiness(out *strings.Builder, main string, links map[string]string) {
 	doc := r.latestRecordDoc()
-	if doc == nil {
-		out.WriteString("<p class=\"warn\"><strong>Attention:</strong> No applicable review is included.</p>\n")
-	}
-	var neutral []string
-	warn := func(message string) {
-		fmt.Fprintf(out, "<p class=\"warn\"><strong>Attention:</strong> %s</p>\n", html.EscapeString(message))
+	review := r.status.Review
+	var neutral, warnings []string
+	warn := func(message string) { warnings = append(warnings, message) }
+	switch {
+	case review == nil || review.Reports == 0:
+		neutral = append(neutral, "No review is recorded")
+	case review.Latest == nil:
+		warn(fmt.Sprintf("None of the %d review reports applies to this checkout.", review.Reports))
+	case doc == nil:
+		warn("The latest applicable review is left out of this record.")
+	default:
+		neutral = append(neutral, recordQuantity(review.Reports, "review report", "review reports"))
 	}
 	if doc != nil {
-		review := r.status.Review
 		for _, item := range []struct {
 			count                           *int
 			singular, plural, zero, unknown string
@@ -238,17 +265,10 @@ func (r *engineeringRecord) renderReadiness(out *strings.Builder, main string, l
 				message += " Later commits on this checkout can belong to other work."
 			}
 			warn(message)
-			if review.ChangedFiles == nil {
-				out.WriteString("<p>Files changed since review: unknown.</p>\n")
-			} else if r.changedFiles != "" {
-				fmt.Fprintf(out, "<details><summary>%s since review</summary><div>\n", recordQuantity(len(review.ChangedFiles), "file changed", "files changed"))
-				recordMarkdown(out, r.changedFiles, main, links)
-				out.WriteString("</div></details>\n")
-			}
 		}
 	}
-	stages, complete := 0, 0
-	var outdated []string
+	stages, complete, untracked := 0, 0, 0
+	groups := map[string][]string{}
 	for _, doc := range r.docs {
 		if stage := planStageFilename.FindStringSubmatch(filepath.Base(doc.path)); stage != nil {
 			stages++
@@ -256,20 +276,50 @@ func (r *engineeringRecord) renderReadiness(out *strings.Builder, main string, l
 			switch state {
 			case "recorded complete":
 				complete++
-			case "outdated (recorded complete)":
-				outdated = append(outdated, strconv.Itoa(stageNumber(stage[1])))
+			case "untracked":
+				untracked++
 			default:
-				warn(fmt.Sprintf("Stage %d: %s.", stageNumber(stage[1]), state))
+				groups[state] = append(groups[state], strconv.Itoa(stageNumber(stage[1])))
 			}
 		}
 	}
-	if len(outdated) == 1 {
-		warn("Stage " + outdated[0] + " has outdated completion evidence.")
-	} else if len(outdated) > 1 {
-		warn("Stages " + strings.Join(outdated, ", ") + " have outdated completion evidence.")
+	for _, state := range []string{"recorded pending", "recorded in progress", "recorded blocked", "unknown", "outdated (recorded complete)"} {
+		numbers := groups[state]
+		if len(numbers) == 0 {
+			continue
+		}
+		label := "Stage "
+		if len(numbers) > 1 {
+			label = "Stages "
+		}
+		message := ": " + state + "."
+		if state == "outdated (recorded complete)" {
+			message = ": outdated completion evidence."
+		}
+		warn(label + strings.Join(numbers, ", ") + message)
 	}
-	if r.status.Review != nil && r.status.Review.Reports > 0 {
-		neutral = append([]string{recordQuantity(r.status.Review.Reports, "review report", "review reports")}, neutral...)
+	switch len(warnings) {
+	case 0:
+	case 1:
+		fmt.Fprintf(out, "<p class=\"warn\"><strong>Attention:</strong> %s</p>\n", html.EscapeString(warnings[0]))
+	default:
+		out.WriteString("<div class=\"warn\"><strong>Attention:</strong><ul>\n")
+		for _, message := range warnings {
+			fmt.Fprintf(out, "<li>%s</li>\n", html.EscapeString(message))
+		}
+		out.WriteString("</ul></div>\n")
+	}
+	if doc != nil && review.CommitsSince != nil && *review.CommitsSince > 0 {
+		if review.ChangedFiles == nil {
+			out.WriteString("<p>Files changed since review: unknown.</p>\n")
+		} else if r.changedFiles != "" {
+			fmt.Fprintf(out, "<details><summary>%s since review</summary><div>\n", recordQuantity(len(review.ChangedFiles), "file changed", "files changed"))
+			recordMarkdown(out, r.changedFiles, main, links)
+			out.WriteString("</div></details>\n")
+		}
+	}
+	if untracked > 0 {
+		neutral = append(neutral, recordQuantity(untracked, "untracked stage", "untracked stages"))
 	}
 	if stages > 0 && complete > 0 {
 		neutral = append(neutral, fmt.Sprintf("%d of %d stages recorded complete", complete, stages))
@@ -314,26 +364,25 @@ func (r *engineeringRecord) renderResearch(out *strings.Builder, links map[strin
 			continue
 		}
 		meta := make(map[string]string)
-		for line := range strings.SplitSeq(doc.text, "\n") {
-			if strings.HasPrefix(line, "# ") {
-				break
-			}
-			if key, value, ok := strings.Cut(line, ":"); ok {
-				meta[key] = strings.TrimSpace(value)
-			}
+		lines := strings.Split(strings.TrimSpace(doc.text), "\n")
+		start, end, _ := recordHeaderBlock(lines)
+		for _, field := range recordFields(lines[start:end], recordHeader) {
+			meta[field.key] = field.value
 		}
 		title := researchTitle(doc)
-		fmt.Fprintf(out, "<h3 id=\"overview-%s\">%s</h3>\n", links[doc.path], html.EscapeString(title))
+		fmt.Fprintf(out, "<h3 id=\"overview-%s\">%s</h3>\n", links[doc.path], html.EscapeString(recordLabel(title)))
 		if status := meta["Status"]; status != "" && status != "current" {
 			fmt.Fprintf(out, "<p class=\"label\">%s</p>\n", html.EscapeString(status))
 		}
 		if meta["Question"] != "" {
+			out.WriteString("<p class=\"label\">Question</p>\n")
 			recordMarkdown(out, meta["Question"], doc.path, links)
 		}
 		if _, rest, ok := strings.Cut(doc.text, "\n# Decision\n"); ok {
+			out.WriteString("<p class=\"label\">Conclusion</p>\n")
 			recordMarkdown(out, recordParagraph(strings.Split(strings.TrimSpace(rest), "\n")), doc.path, links)
 		}
-		renderRecordDocument(out, "Read the full report", doc, links)
+		renderRecordDocument(out, "Read the full report", doc, links, "")
 		var related []string
 		for _, decision := range decisions {
 			if strings.Contains(decision.Text, doc.name) {
@@ -354,7 +403,10 @@ func researchTitle(doc recordDocument) string {
 		words := strings.Split(slug, "-")
 		for i, word := range words {
 			capital := strings.ToUpper(word)
-			if regexp.MustCompile(`\b` + regexp.QuoteMeta(capital) + `\b`).MatchString(doc.text) {
+			pattern := `\b` + regexp.QuoteMeta(word) + `\b`
+			upper := len(regexp.MustCompile(`\b`+regexp.QuoteMeta(capital)+`\b`).FindAllString(doc.text, -1))
+			all := len(regexp.MustCompile(`(?i)`+pattern).FindAllString(doc.text, -1))
+			if upper > all-upper {
 				words[i] = capital
 			}
 		}
@@ -414,9 +466,7 @@ func (r *engineeringRecord) renderReviews(out *strings.Builder, links map[string
 				blocking = "no blocking findings"
 			} else {
 				blocking = recordQuantity(*count, "blocking finding", "blocking findings")
-				if i > 0 {
-					blocking += " at that commit"
-				}
+
 			}
 		}
 		label += " — " + blocking
@@ -473,17 +523,29 @@ func (r *engineeringRecord) planLabel(doc recordDocument) string {
 		return "Scope note"
 	}
 	if stage := planStageFilename.FindStringSubmatch(name); stage != nil {
-		title, goal := recordIntro(doc.text)
-		title = recordStageTitle.ReplaceAllString(title, "")
-		slug := strings.TrimSuffix(strings.TrimPrefix(name, "STAGE-"+stage[1]+"-"), ".md")
-		if title == "" || strings.EqualFold(strings.ReplaceAll(title, " ", "-"), slug) {
-			if goal != "" {
-				title = goal
-			} else {
-				title = strings.ReplaceAll(slug, "-", " ")
+		title, _ := recordIntro(doc.text)
+		lines := strings.Split(strings.TrimSpace(doc.text), "\n")
+		start, end, _ := recordHeaderBlock(lines)
+		goal := ""
+		for _, field := range recordFields(lines[start:end], recordHeader) {
+			if strings.EqualFold(field.key, "Goal") {
+				goal = field.value
+				break
 			}
 		}
-		return fmt.Sprintf("Stage %d — %s · %s", stageNumber(stage[1]), title, r.stageStates[name])
+		title = recordStageTitle.ReplaceAllString(title, "")
+		slug := strings.TrimSuffix(strings.TrimPrefix(name, "STAGE-"+stage[1]+"-"), ".md")
+		if prefix, phrase, ok := strings.Cut(title, ":"); ok && strings.EqualFold(prefix, slug) {
+			title = strings.TrimSpace(phrase)
+		}
+		if title == "" || len(strings.Fields(title)) > 14 || strings.EqualFold(strings.ReplaceAll(title, " ", "-"), slug) {
+			if goal != "" && len(strings.Fields(goal)) <= 14 {
+				title = goal
+			} else {
+				title = strings.ToUpper(slug[:1]) + strings.ReplaceAll(slug[1:], "-", " ")
+			}
+		}
+		return fmt.Sprintf("Stage %d — %s", stageNumber(stage[1]), title)
 	}
 	return doc.name
 }

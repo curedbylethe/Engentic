@@ -52,6 +52,7 @@ func recordExcludes(t *testing.T, text string, unwanted ...string) {
 func TestRecordPlanRendering(t *testing.T) {
 	repo, older, root, plans := statusTestRepo(t)
 	t.Chdir(repo)
+	reviewTestGit(t, repo, "remote", "set-url", "origin", "git@github.com:Example/Repo.git")
 	dir := statusPlan(t, plans, root, "issue-1", "main", "example/repo#1")
 	index := filepath.Join(dir, "README.md")
 	content := "Research: chosen\nResearch: skipped-report\nStage status: tracked\n\n" +
@@ -65,9 +66,10 @@ func TestRecordPlanRendering(t *testing.T) {
 		"- parent word\n  - nested phrase\n\n" +
 		"::: unknown marker\n\n" +
 		"```sh\nprintf 'code example'\n```\n"
-	workflowFile(t, index, "Repo-ID: "+root+"\nRepo: "+statusOrigin+"\nIssue: example/repo#1\nPR: #42\n"+content)
-	workflowFile(t, filepath.Join(dir, "STAGE-02-next.md"), "# Stage 02\n\nSecondary body.\n")
+	workflowFile(t, index, "Repo-ID: "+root+"\nRepo: "+statusOrigin+"\nIssue: example/repo#1\nPR: up/other#42\n"+content)
+	workflowFile(t, filepath.Join(dir, "STAGE-02-next.md"), "# Stage 02 — next\n\nSlug: next\nGoal: Inspect `ready` output\nrequires: stage 1\n\nSecondary body.\n")
 	workflowFile(t, filepath.Join(dir, "event-log.jsonl"), "EVENT DATA")
+	workflowFile(t, filepath.Join(dir, "DEPENDENCIES.md"), "# Dependencies\n\nFixture dependencies.")
 	ns := filepath.Dir(dir)
 	research := filepath.Join(ns, "RESEARCH")
 	workflowFile(t, filepath.Join(research, "chosen.md"), "Question: What works?\nStatus: current; revised by a later report\n\n# Decision\n\nUse the selected method.\n\nOpen detail.\n")
@@ -99,7 +101,7 @@ func TestRecordPlanRendering(t *testing.T) {
 		"<summary>Current task choice</summary>", "<summary>Read the full report</summary>",
 		"<summary>Implementation plan</summary>", "Each finding count belongs to the commit")
 	recordContains(t, page,
-		"The first paragraph explains the result.", `href="https://github.com/example/repo/pull/42"`, `href="https://github.com/example/repo/issues/1"`,
+		"The first paragraph explains the result.", "Example/Repo", `href="https://github.com/up/other/pull/42" rel="noreferrer">PR up/other#42</a>`, `href="https://github.com/example/repo/issues/1"`,
 		`<time datetime="2026-01-03">`, "Reviewed at", "Implementation at", latest,
 		"Written by the author", "From recorded files", "2 blocking findings at the reviewed commit.",
 		"1 criterion not met.", "1 recorded fix awaits a later review.", "<dt>Recorded fixes</dt><dd>1</dd>",
@@ -113,6 +115,17 @@ func TestRecordPlanRendering(t *testing.T) {
 		"<code>left|right</code>", "nested phrase", "::: unknown marker", "printf 'code example'",
 		"default-src 'none'", "@media print", "::details-content", ":focus-visible", "overflow-wrap:anywhere",
 		"data-theme=\"neutral\"", "prefers-color-scheme:dark", "https://github.com/example/repo")
+	recordContains(t, page, "<summary>Stage 2 — Inspect ready output</summary>",
+		"<dt>Stage status</dt><dd>unknown</dd>", ">Question</p>", ">Conclusion</p>",
+		"Reviewed at <code>"+latest[:7]+"</code> on <time", "<div class=\"warn\"><strong>Attention:</strong><ul>")
+	if strings.Count(page, "Attention:") != 1 || strings.Contains(page, "at that commit") {
+		t.Error("review warnings or commit labels repeat themselves")
+	}
+	if strings.Index(page, "<summary>Implementation plan</summary>") > strings.Index(page, "<summary>Dependencies</summary>") ||
+		strings.Index(page, "Stage 2: unknown.") > strings.Index(page, "<summary>1 file changed since review</summary>") {
+		t.Error("plan index or changed-file disclosure is out of order")
+	}
+
 	recordExcludes(t, page,
 		"EVENT DATA", "SKIPPED CONTENT", "UNRELATED CONTENT", "Previous choice", "Unrelated decision",
 		"<script", "<img", "href=\"javascript:", "href=\"event-log", "<details open", "<link", "@font-face")
@@ -132,7 +145,7 @@ func TestRecordPlanRendering(t *testing.T) {
 	recordContains(t, recordText(t, output), "data-theme=\"aporia\"", "--bg:#EDE4D3")
 	workflowFile(t, index, strings.Replace(recordText(t, index), "Stage status: tracked\n", "", 1))
 	recordCLI(t, 0, "#1")
-	recordContains(t, recordText(t, output), "Stage 1: untracked.")
+	recordContains(t, recordText(t, output), "untracked stages")
 }
 
 func TestRecordCheckAndDecisions(t *testing.T) {

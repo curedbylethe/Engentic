@@ -262,6 +262,7 @@ func readIdentityPin(path string) (string, error) {
 type forgeIdentity struct {
 	host, hostDir string
 	parts         []string
+	display       string
 }
 
 func (f forgeIdentity) owner() string     { return strings.Join(f.parts[:len(f.parts)-1], "/") }
@@ -407,7 +408,7 @@ func parseForgeRemote(original string) (*forgeIdentity, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &forgeIdentity{host, hostDir, parts}, nil
+	return &forgeIdentity{host: host, hostDir: hostDir, parts: parts, display: path}, nil
 }
 
 // ParseRemoteIdentity returns the canonical identity without the original URL.
@@ -483,7 +484,7 @@ func parseForgeIssue(original string) (forgeIssue, error) {
 		if err != nil {
 			return forgeIssue{}, err
 		}
-		return newForgeIssue(digits, &forgeIdentity{host, hostDir, safe}, nil, quoted)
+		return newForgeIssue(digits, &forgeIdentity{host: host, hostDir: hostDir, parts: safe}, nil, quoted)
 	}
 	if qualifier, digits, found := strings.Cut(ref, "#"); found {
 		if strings.Contains(digits, "#") {
@@ -701,7 +702,7 @@ func planIssueMismatch(headers map[string]string, recordedIssue, number, repoID 
 	case issue.forge != nil:
 		previous = issue.forge
 	case issue.parts != nil && (previous == nil || !slices.Equal(issue.parts, previous.parts)):
-		previous = &forgeIdentity{forge.host, forge.hostDir, issue.parts}
+		previous = &forgeIdentity{host: forge.host, hostDir: forge.hostDir, parts: issue.parts}
 	}
 	if previous == nil || previous.canonical() == forge.canonical() ||
 		(requiredRepo != nil && requiredRepo.canonical() != previous.canonical()) {
@@ -789,7 +790,7 @@ func resolvePlanAt(planRoot, repoRoot string, remote *string, issue, branch, lan
 	case parsed.parts != nil && origin == nil:
 		return nil, fmt.Errorf("Qualified issue reference requires a remote to identify the forge")
 	case parsed.parts != nil:
-		forge = &forgeIdentity{origin.host, origin.hostDir, parsed.parts}
+		forge = &forgeIdentity{host: origin.host, hostDir: origin.hostDir, parts: parsed.parts}
 	}
 	var matchesRemote any
 	if forge != nil && origin != nil {

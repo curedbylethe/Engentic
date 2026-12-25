@@ -428,7 +428,7 @@ func (r *engineeringRecord) load(root, repo string, options RecordOptions) error
 	if slices.ContainsFunc(r.docs, func(doc recordDocument) bool { return doc.path == main }) {
 		r.setHeaderReferences(task)
 	} else if origin := r.privacy.origin; origin != nil {
-		r.repository = strings.Join(origin.parts, "/")
+		r.repository = origin.display
 	}
 	return nil
 }
@@ -436,7 +436,7 @@ func (r *engineeringRecord) load(root, repo string, options RecordOptions) error
 func (r *engineeringRecord) setHeaderReferences(task *StatusTask) {
 	origin := r.privacy.origin
 	if origin != nil {
-		r.repository = strings.Join(origin.parts, "/")
+		r.repository = origin.display
 	}
 	set := func(ref string, pr bool) (label, link string) {
 		parsed, err := parseForgeIssue(ref)
@@ -456,11 +456,12 @@ func (r *engineeringRecord) setHeaderReferences(task *StatusTask) {
 		repository := strings.Join(parts, "/")
 		label = "#" + parsed.number
 		kind := "issues"
+		if repository != "" && !strings.EqualFold(repository, r.repository) {
+			label = repository + label
+		}
 		if pr {
 			label = "PR " + label
 			kind = "pull"
-		} else if repository != "" && repository != r.repository {
-			label = repository + label
 		}
 		if forge != nil && forge.host == "github.com" && len(parts) == 2 {
 			link = "https://github.com/" + repository + "/" + kind + "/" + parsed.number

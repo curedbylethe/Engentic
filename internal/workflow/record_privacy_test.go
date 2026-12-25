@@ -257,11 +257,76 @@ func TestRecordCSSBudget(t *testing.T) {
 		for _, match := range regexp.MustCompile(`(?s)<style>(.*?)</style>| style="([^"]*)"`).FindAllStringSubmatch(page, -1) {
 			total += len(match[1]) + len(match[2])
 		}
-		if total == 0 || total > 5120 {
+		if total == 0 || total >= 4000 {
 			t.Errorf("%s emitted %d bytes of CSS", theme, total)
 		}
 		if strings.Contains(page, "<nav") || strings.Contains(page, "Written by the author") {
 			t.Errorf("%s emits navigation or a summary for empty content", theme)
 		}
+	}
+}
+
+func TestRecordMetadataAndDefaultLabels(t *testing.T) {
+	for _, raw := range []string{
+		"repo: sample\nbranch: main\nhead_sha: synthetic",
+		"---\nrepo: sample\nhead_sha: synthetic\n---",
+	} {
+		var out strings.Builder
+		recordMarkdown(&out, raw, "", nil)
+		if !strings.Contains(out.String(), "<dt>head_sha</dt><dd>synthetic</dd>") {
+			t.Errorf("missing metadata fields: %s", out.String())
+		}
+	}
+	for _, raw := range []string{"Result: x", "- repo: sample\n- branch: main"} {
+		var out strings.Builder
+		recordMarkdown(&out, raw, "", nil)
+		if strings.Contains(out.String(), "<dl") {
+			t.Errorf("ordinary Markdown became metadata: %s", out.String())
+		}
+	}
+	_, summary := recordIntro("Slug: sample\nrequires: none\n\nGoal: Inspect output\n")
+	if summary != "Inspect output" {
+		t.Errorf("summary = %q", summary)
+	}
+	topic := recordDocument{name: "workflow-api.md", text: "Question: What works?\n\n# Decision\n\nWORKFLOW.md describes the workflow. That workflow uses the API."}
+	if title := researchTitle(topic); title != "Workflow API" {
+		t.Errorf("research title = %q", title)
+	}
+}
+
+func TestRecordReadinessReviewAvailability(t *testing.T) {
+	r := engineeringRecord{status: StatusReport{Task: &StatusTask{Lane: "plan"}}}
+	for _, test := range []struct {
+		review *StatusReview
+		want   string
+	}{
+		{nil, "No review is recorded."},
+		{&StatusReview{Reports: 2}, "None of the 2 review reports applies to this checkout."},
+		{&StatusReview{Reports: 2, Latest: statusString("REVIEW-1234.md")}, "The latest applicable review is left out of this record."},
+	} {
+		r.status.Review = test.review
+		var out strings.Builder
+		r.renderReadiness(&out, "", nil)
+		if !strings.Contains(out.String(), test.want) {
+			t.Errorf("want %q in %s", test.want, out.String())
+		}
+	}
+}
+
+func TestRecordMetadataFinalScanJoinsField(t *testing.T) {
+	var out strings.Builder
+	recordMarkdown(&out, "author_key: `placeholder-value`\nhead_sha: abc", "", nil)
+	p := recordPrivacy{findings: map[string]recordFinding{}}
+	if p.finalCheck(out.String()) || len(p.order) != 1 || p.findings[p.order[0]].match.kind != "assignment" {
+		t.Errorf("rendered metadata did not preserve the assignment for review")
+	}
+}
+
+func TestRecordLabelsStayEscaped(t *testing.T) {
+	var out strings.Builder
+	startRecordDetails(&out, "stage", "Use `<script>` and [link](https://example.test)")
+	if !strings.Contains(out.String(), "Use &lt;script&gt;") || strings.Contains(out.String(), "<a ") ||
+		strings.Contains(out.String(), "<script>") || strings.Contains(out.String(), "`") {
+		t.Fatalf("unsafe or unformatted label: %s", out.String())
 	}
 }

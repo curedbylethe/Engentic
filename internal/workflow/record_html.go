@@ -67,26 +67,76 @@ blockquote{border-inline-start:2px solid var(--rule);padding-inline-start:.75rem
 const recordLinkSyntax = `\[([^]\n]+)\]\(((?:[^()\n]|\([^()\n]*\))*)\)`
 
 var recordLinkPattern = regexp.MustCompile(recordLinkSyntax)
-var recordHeader = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9 -]*:[ \t]+\S`)
-var recordHeaderStart = regexp.MustCompile(`^(?:Repo-ID|Repo|Issue|PR|Branch|Lane|Source|Stage status|Research|Gaps|Open questions|Question|Target|Sources|Status|Issues|Goal|requires):`)
+var recordHeader = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9 _-]*:[ \t]+\S`)
 var recordDecisionField = regexp.MustCompile(`^(?:Task|Decision|Rejected|Evidence|Supersedes):`)
 var recordList = regexp.MustCompile(`^([ \t]*)([-+*]|[0-9]+[.)])[ \t]+(.*)$`)
 var recordStageState = regexp.MustCompile(`(?i)\b(pending|in progress|complete|blocked)\b`)
 
+// recordHeaderBlock identifies document metadata, with or without YAML delimiters.
+func recordHeaderBlock(lines []string) (start, end, after int) {
+	start = 0
+	if len(lines) > 0 && strings.HasPrefix(lines[0], "# ") {
+		start++
+	}
+	for start < len(lines) && strings.TrimSpace(lines[start]) == "" {
+		start++
+	}
+	if start == len(lines) {
+		return 0, 0, 0
+	}
+	if lines[start] == "---" {
+		for end := start + 1; end < len(lines); end++ {
+			if lines[end] == "---" {
+				if end > start+1 && recordHeader.MatchString(lines[start+1]) {
+					return start + 1, end, end + 1
+				}
+				break
+			}
+		}
+		return 0, 0, 0
+	}
+	end = start
+	for end < len(lines) && recordHeader.MatchString(lines[end]) {
+		end++
+	}
+	if end-start >= 2 {
+		return start, end, end
+	}
+	return 0, 0, 0
+}
+
 func recordIntro(text string) (title, paragraph string) {
-	lines := strings.Split(text, "\n")
+	lines := strings.Split(strings.TrimSpace(text), "\n")
+	start, end, after := recordHeaderBlock(lines)
+	fields := recordFields(lines[start:end], recordHeader)
 	for i, line := range lines {
+		if i >= start && i < after {
+			continue
+		}
 		if heading, ok := strings.CutPrefix(strings.TrimSpace(line), "# "); ok {
-			title, lines = heading, lines[i+1:]
+			title = heading
+			after = max(after, i+1)
 			break
 		}
 	}
-	for _, line := range lines {
-		if scope, ok := strings.CutPrefix(line, "Assumed scope:"); ok {
-			return title, recordParagraph([]string{strings.TrimSpace(scope)})
+	for _, key := range []string{"Assumed scope", "Goal"} {
+		for _, field := range fields {
+			if strings.EqualFold(field.key, key) {
+				return title, strings.TrimSpace(field.value)
+			}
 		}
 	}
-	return title, recordParagraph(lines)
+	// Older plans put Goal on its own after the header block.
+	for i, line := range lines[after:] {
+		if strings.TrimSpace(line) == "" {
+			continue
+		}
+		if value, ok := strings.CutPrefix(line, "Goal:"); ok {
+			return title, recordParagraph(append([]string{value}, lines[after+i+1:]...))
+		}
+		break
+	}
+	return title, recordParagraph(lines[after:])
 }
 
 func recordParagraph(lines []string) string {
@@ -100,21 +150,13 @@ func recordParagraph(lines []string) string {
 			strings.HasPrefix(line, "---") || recordList.MatchString(line) {
 			continue
 		}
-		if key, _, ok := strings.Cut(line, ":"); ok && len(parts) == 0 &&
-			slices.Contains([]string{"Repo", "Repo-ID", "Issue", "PR", "Branch", "Lane", "Source", "Stage status", "Research", "Files", "Acceptance"}, key) {
-			continue
-		}
 		parts = append(parts, line)
 	}
-	summary := strings.Join(parts, " ")
-	if words := strings.Fields(summary); len(words) > 200 {
-		summary = strings.Join(words[:200], " ") + " …"
-	}
-	return summary
+	return strings.Join(parts, " ")
 }
 
 var recordFileToken = regexp.MustCompile(`[\pL\pN_./-]+`)
-var recordResearchHeader = regexp.MustCompile(`(?m)^Research:[ \t]*([^\s]+)`)
+var recordResearchHeader = regexp.MustCompile(`(?im)^Research:[ \t]+([^\s]+)`)
 
 func (r *engineeringRecord) prepare(shared bool) {
 	r.collectRecordFacts()

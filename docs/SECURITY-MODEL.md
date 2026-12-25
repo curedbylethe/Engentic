@@ -305,7 +305,7 @@ The installed skills use [`engentic session`](CLI.md#offline-session-sanitizer-s
 
 ### Engineering record privacy
 
-The HTML renderer displays raw Markdown HTML as escaped text and images as text or links. The checked page shows coverage and review limits. The private page also shows the sharing notice, and the terminal provides the instruction to read the entire file before sharing.
+The HTML renderer displays raw Markdown HTML as escaped text and images as text or links. The checked page shows coverage and review limits. The final scan also checks structured metadata as key-value text and checks the rendered labels. The private page also shows the sharing notice, and the terminal provides the instruction to read the entire file before sharing.
 
 `engentic record` runs offline and writes its HTML with private file permissions. It selects task files by an allowlist and requires explicit selection for linked standalone research. It refuses symlink and special-file inputs and outputs. The HTML has a restrictive content security policy, embedded CSS, and escaped text. A browser can open it offline.
 
