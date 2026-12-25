@@ -94,6 +94,8 @@ The decision log keeps the current decisions and their full history for every ta
 
 - **Read** the current entries with `engentic decide list` during orientation, and follow them unless the task gives material new evidence.
 - **Append** before the final report when the task chose between viable approaches, discovered a constraint, abandoned an approach, or changed something a current entry states (`--title`, `--decision`, `--rejected`, `--evidence`). The last case also supersedes that entry. A trivial task (one obvious change, no alternative) appends nothing.
+- **Associate** decisions with `--task <issue-or-slug>` during planning and early research when the task is known. Name the originating task even for a repository-wide decision. `engentic-implement` and `engentic-patch` can rely on branch inference. Use `--task none` for an explicitly unassociated decision. A missing `Task:` line means "not recorded" and never means "no task".
+- **Filter** with `engentic decide list --task <issue-or-slug>`. Add `--all` to include superseded entries. Check stderr for the number of current decisions without a recorded task.
 - The log is part of the opted-in workflow only. A session that invokes no workflow skill does not read or write it.
 
 Previous `<host>/<owner>/<repo>/PR-<N>/` and flat `PR-<repo>-<N>/` layouts are discovered read-only only when repository and issue headers match. Never silently move them. `migrate-plans` previews moves by default; `--apply` uses atomic no-replace rename where available and refuses unsupported platforms. Existing targets are never replaced. Migrate before modifying a discovered legacy plan. Once work starts, `BRANCH` names the branch, and `README.md` gains `PR: #N`.
