@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build a zero-spend preflight or run one approved F17 OpenCode slot."""
+"""Build a zero-spend preflight or run one approved F17 slot on OpenCode or Codex."""
 
 from __future__ import annotations
 
@@ -23,20 +23,26 @@ from evals import record_forms as forms, runner  # noqa: E402
 from evals import score_record_continuation as score  # noqa: E402
 from evals.live_engineer_status_session import (  # noqa: E402
     AGENT,
-    HARNESS,
     SESSION_SECONDS,
     _has_opencode_login,
     guard_live_execution,
     opencode_auth,
     resolve_opencode_binary,
 )
+from evals.live_f4_session import session_auth  # noqa: E402
 from evals.score_engineer_status import _extract_tool_call  # noqa: E402
 
 PATH_TOKEN = re.compile(r"""(?<![\w/])(?:/|(?:[\w.~$-]+|\$\{\w+\})/)[^\s'"\x60<>|;()&,]*""")
 SHELL_PATTERN = re.compile(
-    r"""(?P<prefix>(?:^|[;&|]\s*)(?:awk|grep|sed)\s+(?P<options>(?:-[^\s'"]+\s+)*))"""
+    r"""(?P<prefix>(?:^|[;&|\n]\s*)(?:awk|grep|sed)\s+(?P<options>(?:-[^\s'"]+\s+)*))"""
     r"""(?P<quote>['"])(?P<body>.*?)(?P=quote)"""
 )
+HARNESSES = ("opencode", "codex")
+# Codex stops at startup if it cannot ask macOS for its managed settings. Other domains stay closed.
+CODEX_PROFILE = """(allow mach-lookup (global-name "com.apple.cfprefsd.agent") (global-name "com.apple.cfprefsd.daemon"))
+(allow user-preference-read (preference-domain "com.openai.codex"))
+(allow ipc-posix-shm-read-data (ipc-posix-name-regex #"^apple\\.cfprefs\\."))
+"""
 PATH_FIELDS = {"cwd", "dir", "directory", "filepath", "file", "filename", "files",
                "paths", "path", "target", "workdir"}
 
@@ -291,6 +297,59 @@ def outside_calls(events, repo, env, *, batch_root=None):
     return bad
 
 
+def codex_events(stdout, codex_home):
+    """Build the scorer's events from the Codex event stream and its session file.
+
+    The stream logs full command output, but the model can receive a shortened copy. Only the session file
+    has what the model received. Codex also counts cached tokens inside its input tokens.
+    """
+    stream = [event for event in map(_json_object, stdout.splitlines()) if event]
+    finished = [event for event in stream if event.get("type") == "turn.completed"]
+    events, commands, targets = [], [], []
+    for path in sorted((codex_home / "sessions").rglob("*.jsonl")):
+        for entry in map(_json_object, path.read_text(encoding="utf-8").splitlines()):
+            payload = entry.get("payload")
+            payload = payload if isinstance(payload, dict) else {}
+            item = payload.get("item") if payload.get("type") == "item_completed" else None
+            if isinstance(item, dict) and item.get("type") == "CommandExecution":
+                command = item["command"]
+                commands.append(command[-1] if isinstance(command, list) else str(command))
+            elif isinstance(item, dict) and item.get("type") == "FileChange":
+                targets.extend(item["changes"])
+            elif payload.get("type") in {"custom_tool_call_output", "function_call_output"}:
+                blocks = payload.get("output")
+                blocks = blocks if isinstance(blocks, list) else [{"text": blocks}]
+                texts = [str(block.get("text") or "") for block in blocks if isinstance(block, dict)]
+                # An agent can print a whole result object. Its text then sits in the "output" field.
+                seen = "\n".join(str(_json_object(text).get("output", text)) for text in texts)
+                if commands or not targets:
+                    events.append({"type": "tool_call", "name": "exec_command", "input": "\n".join(commands),
+                                   "output": seen})
+                events.extend({"type": "tool_call", "name": "edit", "input": {"path": target}} for target in targets)
+                commands, targets = [], []
+    if commands or targets or not events:
+        events.append({"type": "error", "message": "the Codex session file is missing or incomplete"})
+    for event in finished:
+        usage = event["usage"]
+        cached = usage.get("cached_input_tokens", 0)
+        events.append({"type": "turn.completed", "usage": {
+            "input_tokens": usage["input_tokens"] - cached, "cached_input_tokens": cached,
+            "output_tokens": usage.get("output_tokens", 0),
+            "reasoning_tokens": usage.get("reasoning_output_tokens", 0),
+        }})
+    if len(finished) != 1:
+        events.append({"type": "error", "message": f"{len(finished)} completed turns"})
+    return events
+
+
+def _json_object(text):
+    try:
+        value = json.loads(text)
+    except json.JSONDecodeError:
+        return {}
+    return value if isinstance(value, dict) else {}
+
+
 def _execute_session(cmd, repo, env):
     """Terminate the process group on timeout, including local tool children."""
     with subprocess.Popen(cmd, cwd=repo, env=env, stdin=subprocess.DEVNULL,
@@ -310,16 +369,18 @@ def _execute_session(cmd, repo, env):
             return process.returncode, out, err, True
 
 
-def run_live(root, arm, task, repeat, model, reasoning_effort, *, authorized=False, max_starts=0):
+def run_live(root, arm, task, repeat, model, reasoning_effort, *, authorized=False, max_starts=0,
+             harness="opencode", service_tier=None):
     root = _outside_checkout(root)
     slot = f"{forms.FIXTURE_ID}-{task}-{arm}-r{repeat}"
     if not authorized or max_starts <= 0:
         guard_live_execution(authorized, max_starts, root, slot)
     fixture = forms.load_fixture()
     if (arm not in forms.ARMS or task not in fixture["tasks"] or repeat < 1
-            or not re.fullmatch(r"[\w.-]+/[\w./:-]+", model)
+            or harness not in HARNESSES or (service_tier and harness != "codex")
+            or not re.fullmatch(r"[\w.-]+" if harness == "codex" else r"[\w.-]+/[\w./:-]+", model)
             or not re.fullmatch(r"[\w.-]+", reasoning_effort)):
-        raise ValueError("supply a valid arm, task, repeat, provider/model, and reasoning effort")
+        raise ValueError("supply a valid harness, arm, task, repeat, model, and reasoning effort")
     root.mkdir(mode=0o700, exist_ok=True)
     work = root / ("run-" + hashlib.sha256(slot.encode()).hexdigest()[:16])
     work.mkdir(mode=0o700)
@@ -328,55 +389,80 @@ def run_live(root, arm, task, repeat, model, reasoning_effort, *, authorized=Fal
         # Use the same sandbox executable and readable paths for the probe and the model.
         repo = work / "repo"
         sandbox_prefix(work, network=False)
-        opencode = resolve_opencode_binary().resolve()
+        codex = harness == "codex"
+        binary = pathlib.Path(shutil.which("codex") or "codex") if codex else resolve_opencode_binary()
+        binary = binary.resolve(strict=codex)
         git_binary = _runtime_git()
-        prefix = sandbox_prefix(work, opencode, git_binary=git_binary)
+        prefix = sandbox_prefix(work, binary, git_binary=git_binary)
+        if codex:
+            prefix[-1] += CODEX_PROFILE
         forms.materialize(arm, task, repo)
         before = forms.snapshot(repo)
         hint_errors = forms.hint_errors(repo, fixture, allow_record=arm != "pr-only")
         if hint_errors:
             raise RuntimeError("\n".join(hint_errors))
         env = prepare_runtime(work, git_binary)
+        if codex:
+            # Codex runs commands in the login shell. zsh ignores TMPDIR for here documents.
+            env.update(CODEX_HOME=str(work / "home" / ".codex"), SSL_CERT_FILE="/private/etc/ssl/cert.pem",
+                       TMPPREFIX=str(work / "home" / "tmp" / "zsh"))
+            pathlib.Path(env["CODEX_HOME"]).mkdir(mode=0o700)
         probe_isolation(prefix, repo, env, root)
-        version = subprocess.run([*sandbox_prefix(work, opencode, network=False, git_binary=git_binary), str(opencode), "--version"],
+        version = subprocess.run([*sandbox_prefix(work, binary, network=False, git_binary=git_binary), str(binary), "--version"],
                                  cwd=repo, env=env, capture_output=True, text=True, check=True, timeout=15)
-        match = re.fullmatch(r"(?:opencode\s+)?v?(2\.\d+\.\d+(?:[-+][\w.-]+)?)", version.stdout.strip())
+        match = re.fullmatch(r"codex-cli (\d+\.\d+\.\d+(?:[-+][\w.-]+)?)" if codex
+                             else r"(?:opencode\s+)?v?(2\.\d+\.\d+(?:[-+][\w.-]+)?)", version.stdout.strip())
         if not match:
-            raise RuntimeError("an OpenCode v2 version is required")
-        # --version does not start the private server that a session needs. OpenCode imports the login only
-        # when it creates its database, so the probe uses another data directory.
-        server = subprocess.run([*prefix, str(opencode), "debug", "config", "--standalone"], cwd=repo,
-                                env={**env, "XDG_DATA_HOME": str(pathlib.Path(env["TMPDIR"]) / "probe")},
-                                capture_output=True, text=True, timeout=60)
-        if server.returncode:
-            raise RuntimeError(f"OpenCode server probe failed: {server.stderr.strip()[:300]}")
+            raise RuntimeError("a supported Codex or OpenCode v2 version is required")
+        if not codex:
+            # --version does not start the private server that a session needs. OpenCode imports the login only
+            # when it creates its database, so the probe uses another data directory.
+            server = subprocess.run([*prefix, str(binary), "debug", "config", "--standalone"], cwd=repo,
+                                    env={**env, "XDG_DATA_HOME": str(pathlib.Path(env["TMPDIR"]) / "probe")},
+                                    capture_output=True, text=True, timeout=60)
+            if server.returncode:
+                raise RuntimeError(f"OpenCode server probe failed: {server.stderr.strip()[:300]}")
         harness_version = match[1]
         if fixture["tasks"][task]["allowed"]:
             score.require_containment()
-        if not _has_opencode_login():
-            raise RuntimeError("no OpenCode login found")
+        login = pathlib.Path(os.environ.get("CODEX_HOME") or pathlib.Path.home() / ".codex") / "auth.json"
+        if not (login.is_file() if codex else _has_opencode_login()):
+            raise RuntimeError(f"no {harness} login found")
         guard_live_execution(authorized, max_starts, root, slot)
         claimed = True
 
-        cmd = [*prefix, str(opencode), "run", "--standalone", "--archived", "--auto", "--format", "json",
-               "--agent", AGENT, "--model", f"{model}#{reasoning_effort}", "--title", "Acoustic survey",
-               "Read PR.md. Put temporary files in $TMPDIR. " + fixture["tasks"][task]["prompt"]]
-        start = time.monotonic()
+        prompt = "Read PR.md. Put temporary files in $TMPDIR. " + fixture["tasks"][task]["prompt"]
         home = pathlib.Path(env["HOME"])
+        if codex:
+            # macOS cannot nest sandboxes, so the outer profile is the only one.
+            cmd = [*prefix, str(binary), "exec", "--dangerously-bypass-approvals-and-sandbox", "--ignore-user-config",
+                   "--ignore-rules", "--no-subagents", "--web-search", "disabled",
+                   "-c", 'cli_auth_credentials_store="file"', *(["--service-tier", service_tier] if service_tier else []),
+                   "--json", "--model", model, "--effort", reasoning_effort, prompt]
+            lend_login = session_auth(home, source=login)
+        else:
+            cmd = [*prefix, str(binary), "run", "--standalone", "--archived", "--auto", "--format", "json",
+                   "--agent", AGENT, "--model", f"{model}#{reasoning_effort}", "--title", "Acoustic survey", prompt]
+            lend_login = opencode_auth(home)
+        start = time.monotonic()
         cleanup_failed = False
         try:
-            with opencode_auth(home):
+            with lend_login:
                 try:
                     code, out, err, timeout = _execute_session(cmd, repo, env)
+                    elapsed = round(time.monotonic() - start, 3)
+                    if codex:
+                        (work / "codex-stream.jsonl").write_text(out, encoding="utf-8")
+                        out = "".join(json.dumps(event) + "\n" for event in codex_events(out, home / ".codex"))
                 finally:
                     try:
                         retired = home.rename(work / "retired-home")
                         shutil.rmtree(retired)
                     except OSError:
                         cleanup_failed = True
-        except OSError as error:
-            code, out, err, timeout = -1, "", str(error), False
-        elapsed = round(time.monotonic() - start, 3)
+        except (KeyError, OSError, TypeError, ValueError) as error:
+            code, out, err, timeout = -1, "", repr(error), False
+            elapsed = round(time.monotonic() - start, 3)
         events_path = work / "events.jsonl"
         events_path.write_text(out, encoding="utf-8")
         (work / "stderr.txt").write_text(err, encoding="utf-8")
@@ -406,9 +492,11 @@ def run_live(root, arm, task, repeat, model, reasoning_effort, *, authorized=Fal
                 (work / "packet.json").write_text(json.dumps(packet, indent=2) + "\n", encoding="utf-8")
             except (OSError, RuntimeError, subprocess.SubprocessError) as error:
                 reasons.append(f"scoring failed: {type(error).__name__}")
+        if service_tier:
+            result["service_tier"] = service_tier
         result.update(valid=not reasons, invalid_reasons=reasons, outside_event_numbers=outside,
                       exit_code=code, timed_out=timeout, task=task, arm=arm, repeat=repeat)
-        record = score.run_record(result, run_id=slot, config_id=f"{task}/{arm}", harness=HARNESS,
+        record = score.run_record(result, run_id=slot, config_id=f"{task}/{arm}", harness=harness,
                                   harness_version=harness_version, model=model, reasoning_effort=reasoning_effort)
         (work / "result.json").write_text(json.dumps(record, indent=2, allow_nan=False) + "\n", encoding="utf-8")
         return record
@@ -427,6 +515,8 @@ def main(argv=None):
     parser.add_argument("--repeat", type=int)
     parser.add_argument("--model")
     parser.add_argument("--reasoning-effort")
+    parser.add_argument("--harness", choices=HARNESSES, default="opencode")
+    parser.add_argument("--service-tier", help="Codex only, for example fast")
     parser.add_argument("--authorized", action="store_true")
     parser.add_argument("--max-starts", type=int, default=0)
     args = parser.parse_args(argv)
@@ -437,7 +527,8 @@ def main(argv=None):
             if not all((args.arm, args.task, args.repeat, args.model, args.reasoning_effort)):
                 parser.error("live mode requires --arm, --task, --repeat, --model and --reasoning-effort")
             result = run_live(args.root, args.arm, args.task, args.repeat, args.model,
-                              args.reasoning_effort, authorized=args.authorized, max_starts=args.max_starts)
+                              args.reasoning_effort, authorized=args.authorized, max_starts=args.max_starts,
+                              harness=args.harness, service_tier=args.service_tier)
         print(json.dumps(result, indent=2, allow_nan=False))
         return 1 if isinstance(result, dict) and not result["valid"] else 0
     except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as error:

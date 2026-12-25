@@ -534,6 +534,46 @@ class RecordDriverTests(unittest.TestCase):
             "HOME": str(runs / "current" / "home")
         }, batch_root=runs), [1, 2, 3])
 
+    def test_codex_events_use_what_the_model_received(self):
+        import json
+
+        from evals import live_record_continuation_session as driver
+
+        def session(*payloads):
+            home = self.root / "codex"
+            (home / "sessions" / "day").mkdir(parents=True, exist_ok=True)
+            (home / "sessions" / "day" / "rollout.jsonl").write_text(
+                "".join(json.dumps({"type": "x", "payload": payload}) + "\n" for payload in payloads))
+            return home
+
+        def command(text):
+            return {"type": "item_completed", "item": {"type": "CommandExecution", "command": ["/bin/zsh", "-lc", text]}}
+
+        usage = {"input_tokens": 100, "cached_input_tokens": 80, "output_tokens": 9, "reasoning_output_tokens": 4}
+        stream = json.dumps({"type": "error", "message": "Reconnecting"}) + "\n" + json.dumps(
+            {"type": "turn.completed", "usage": usage})
+        home = session(
+            command("cat record.md"), command("sed -n '/a/../b/p' TASK.md"),
+            {"type": "custom_tool_call_output", "output": [
+                {"type": "input_text", "text": "line one"},
+                {"type": "input_text", "text": json.dumps({"exit_code": 0, "output": "line two\nline three"})},
+            ]},
+            {"type": "item_completed", "item": {"type": "FileChange", "changes": {"/elsewhere/x.py": {}}}},
+            {"type": "function_call_output", "output": "{}"},
+        )
+        events = driver.codex_events(stream, home)
+        self.assertEqual(events[0]["output"], "line one\nline two\nline three")
+        self.assertEqual(events[0]["input"], "cat record.md\nsed -n '/a/../b/p' TASK.md")
+        self.assertEqual(events[-1]["usage"], {"input_tokens": 20, "cached_input_tokens": 80,
+                                              "output_tokens": 9, "reasoning_tokens": 4})
+        self.assertNotIn("error", [event["type"] for event in events])
+        repo = self.root / "repo"
+        repo.mkdir()
+        self.assertEqual(driver.outside_calls(events, repo, {}), [2])
+        self.assertEqual(len(events), 3)
+        for bad_stream, bad_home in (("", home), (stream, self.root / "none"), (stream, session(command("ls")))):
+            self.assertIn("error", [event["type"] for event in driver.codex_events(bad_stream, bad_home)])
+
     def test_invalid_run_still_uses_a_start(self):
         import contextlib
         import json
