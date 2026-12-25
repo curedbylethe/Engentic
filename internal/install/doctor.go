@@ -846,17 +846,34 @@ func splitShellWords(cmd string) []string {
 	return words
 }
 
-// extractHookScriptToken returns the hook script path from a shell command, advancing past
-// leading shell interpreter wrappers such as "bash", "sh", or "env bash".
+// extractHookScriptToken finds the executable in a direct hook invocation,
+// including leading assignments, exec, and shell interpreter wrappers.
 func extractHookScriptToken(cmd string) string {
 	words := splitShellWords(cmd)
-	if len(words) == 0 {
-		return ""
-	}
 	idx := 0
-	if filepath.Base(words[idx]) == "env" {
+	for idx < len(words) && isShellAssignment(words[idx]) {
 		idx++
-		for idx < len(words) && (strings.HasPrefix(words[idx], "-") || strings.Contains(words[idx], "=")) {
+	}
+	if idx < len(words) && words[idx] == "exec" {
+		idx++
+	execOptions:
+		for idx < len(words) {
+			switch words[idx] {
+			case "-a":
+				idx += 2
+			case "-c", "-l", "-cl", "-lc":
+				idx++
+			case "--":
+				idx++
+				break execOptions
+			default:
+				break execOptions
+			}
+		}
+	}
+	if idx < len(words) && filepath.Base(words[idx]) == "env" {
+		idx++
+		for idx < len(words) && (strings.HasPrefix(words[idx], "-") || isShellAssignment(words[idx])) {
 			idx++
 		}
 	}
@@ -875,7 +892,15 @@ func extractHookScriptToken(cmd string) string {
 	if idx < len(words) {
 		return words[idx]
 	}
-	return words[0]
+	return ""
+}
+
+func isShellAssignment(word string) bool {
+	name, _, ok := strings.Cut(word, "=")
+	return ok && name != "" && (name[0] < '0' || name[0] > '9') &&
+		strings.IndexFunc(name, func(r rune) bool {
+			return !(r == '_' || r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9')
+		}) == -1
 }
 
 func expandHomePrefix(token, home string) string {
