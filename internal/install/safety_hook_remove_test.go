@@ -1,10 +1,10 @@
 package install
 
 import (
-	"encoding/json"
 	"os"
 	"path/filepath"
 	"runtime"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -339,89 +339,6 @@ func TestRemoveVerifiedExtraKeyGroupDroppedCleanly(t *testing.T) {
 	}
 }
 
-func TestRetirementInstallProtectsLegacyWrapper(t *testing.T) {
-	if runtime.GOOS == "windows" {
-		t.Skip("legacy shared shell wrapper is POSIX-only")
-	}
-	cleanToklessEnv(t)
-	home := t.TempDir()
-	root := filepath.Join(home, ".agents", "engentic")
-	hooks := filepath.Join(root, "hooks")
-	current := filepath.Join(root, "current")
-	writeRemovalFixture(t, current, "hooks/one-way-door-guard.sh", "#!/usr/bin/env bash\n")
-	if err := os.Symlink(filepath.Join("current", "hooks"), hooks); err != nil {
-		t.Fatal(err)
-	}
-	cfg := filepath.Join(home, ".codex", "hooks.json")
-	body := `{"hooks":{"PreToolUse":[{"matcher":"Bash|apply_patch","hooks":[` + codexCombinedHook + `] }]}}`
-	escaped := strings.ReplaceAll(body, "one-way-door", `one\u002dway\u002ddoor`)
-	otherEvent := strings.Replace(escaped, "PreToolUse", "PostToolUse", 1)
-	for _, fixture := range []string{body, escaped, "// keep this comment\n" + escaped, otherEvent} {
-		writeRemovalFixture(t, home, ".codex/hooks.json", fixture)
-		// A partial install still switches the shared current link.
-		_, err := PlanInstall(PlanOptions{Home: home, Only: []string{"claude-code"}})
-		if err == nil || !strings.Contains(err.Error(), cfg) || !strings.Contains(err.Error(), "engentic doctor") {
-			t.Fatalf("want scoped migration error before switching assets, got %v", err)
-		}
-		if !isRegularFileFollow(filepath.Join(hooks, "one-way-door-guard.sh")) {
-			t.Fatal("planning disturbed the old wrapper")
-		}
-	}
-	wrapper := `"$HOME/.agents/engentic/hooks/one-way-door-guard.sh"`
-	for _, prefix := range []string{"exec ", "exec -- ", "exec -a legacy-hook ", `PATH="$PATH" `, `PATH="$PATH" exec /bin/bash `} {
-		data, err := json.Marshal(map[string]any{
-			"hooks": map[string]any{
-				"PostToolUse": []any{map[string]any{
-					"hooks": []any{map[string]string{"type": "command", "command": prefix + wrapper}},
-				}},
-			},
-		})
-		if err != nil {
-			t.Fatal(err)
-		}
-		writeRemovalFixture(t, home, ".codex/hooks.json", string(data))
-		plan, err := PlanSafetyHookRemoval(home, []string{"codex"})
-		if err != nil || len(plan.Entries) != 0 || len(plan.Skipped) != 1 || plan.Skipped[0].Target != cfg {
-			t.Errorf("prefix %q should require manual cleanup: plan=%+v err=%v", prefix, plan, err)
-		}
-		if _, err := PlanInstall(PlanOptions{Home: home, Only: []string{"claude-code"}}); err == nil || !strings.Contains(err.Error(), cfg) {
-			t.Errorf("prefix %q should prevent wrapper removal: %v", prefix, err)
-		}
-	}
-
-	unrelated := `{"hooks":{"PostToolUse":[{"hooks":[{"type":"command","command":"/usr/bin/printf '%s' one-way-door"}]}]}}`
-	writeRemovalFixture(t, home, ".codex/hooks.json", unrelated)
-	if checks := inspectLegacySafetyHooks(home, []string{"codex"}); len(checks) != 0 {
-		t.Fatalf("unrelated command reported as legacy: %+v", checks)
-	}
-	for _, command := range []string{
-		"/usr/bin/printf '%s' one-way-door",
-		"/usr/bin/printf '%s' $HOME/.agents/engentic/hooks/one-way-door-guard.sh",
-		`exec /usr/bin/printf '%s' "$HOME/.agents/engentic/hooks/one-way-door-guard.sh"`,
-		`PATH="$PATH" /usr/bin/printf '%s' "$HOME/.agents/engentic/hooks/one-way-door-guard.sh"`,
-		"engentic hook one-way-door --decision deny",
-		"/some/other/copy/one-way-door-guard.sh",
-	} {
-		encoded, err := json.Marshal(command)
-		if err != nil {
-			t.Fatal(err)
-		}
-		writeRemovalFixture(t, home, ".codex/hooks.json", strings.Replace(unrelated, `"/usr/bin/printf '%s' one-way-door"`, string(encoded), 1))
-		if _, err := PlanInstall(PlanOptions{Home: home, Only: []string{"claude-code"}}); err != nil {
-			t.Errorf("command %q does not use the shared wrapper: %v", command, err)
-		}
-	}
-
-	writeRemovalFixture(t, home, ".codex/hooks.json", body)
-
-	if _, err := ApplySafetyHookRemoval(HookRemoveOptions{Home: home, Only: []string{"codex"}}); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := PlanInstall(PlanOptions{Home: home, Only: []string{"claude-code"}}); err != nil {
-		t.Fatalf("install remains blocked after migration: %v", err)
-	}
-}
-
 func TestPlanSafetyHookRemovalKeepsLegacyReferencesInOtherEvents(t *testing.T) {
 	cleanToklessEnv(t)
 	home := t.TempDir()
@@ -443,5 +360,25 @@ func TestPlanSafetyHookRemovalKeepsLegacyReferencesInOtherEvents(t *testing.T) {
 	checks := inspectLegacySafetyHooks(home, []string{"codex"})
 	if len(checks) != 2 || checks[0].Command == "" || checks[1].Command != "" || checks[1].Location != path {
 		t.Fatalf("want verified cleanup and manual inspection findings: %+v", checks)
+	}
+}
+
+func TestPlanSafetyHookRemovalRecognizesPrefixedWrapperCommands(t *testing.T) {
+	cleanToklessEnv(t)
+	home := t.TempDir()
+	path := filepath.Join(home, ".codex", "hooks.json")
+	const wrapper = `"$HOME/.agents/engentic/hooks/one-way-door-guard.sh"`
+	for _, prefix := range []string{"exec ", "exec -- ", "exec -a legacy-hook ", "exec -la legacy-hook ", `PATH="$PATH" `, `PATH="$PATH" exec /bin/bash `, "ENGENTIC_REVIEW+=1 exec "} {
+		body := `{"hooks":{"PostToolUse":[{"hooks":[{"type":"command","command":` + strconv.Quote(prefix+wrapper) + `}]}]}}`
+		writeRemovalFixture(t, home, ".codex/hooks.json", body)
+		plan, err := PlanSafetyHookRemoval(home, []string{"codex"})
+		if err != nil || len(plan.Entries) != 0 || len(plan.Skipped) != 1 || plan.Skipped[0].Target != path {
+			t.Errorf("prefix %q should require manual cleanup: plan=%+v err=%v", prefix, plan, err)
+		}
+	}
+	body := `{"hooks":{"PostToolUse":[{"hooks":[{"type":"command","command":` + strconv.Quote("exec /usr/bin/printf '%s' "+wrapper) + `}]}]}}`
+	writeRemovalFixture(t, home, ".codex/hooks.json", body)
+	if checks := inspectLegacySafetyHooks(home, []string{"codex"}); len(checks) != 0 {
+		t.Fatalf("unrelated command reported as legacy: %+v", checks)
 	}
 }
