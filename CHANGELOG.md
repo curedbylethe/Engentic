@@ -24,6 +24,8 @@
 
 - Branch lookup, status, and plan validation name malformed or empty `BRANCH` files. Write only the Git branch name on one line to fix the file.
 
+- Release archives now include the linked Go dependencies' license texts under `LICENSES/` (BSD 3-Clause for `golang.org/x/sys`, MIT for Goldmark, TOML, and uniseg) alongside the binary, `LICENSE`, and `NOTICE`.
+
 ## [0.8.0] - 2026-12-25
 
 ### Breaking Changes

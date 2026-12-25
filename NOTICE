@@ -24,11 +24,17 @@ LICENSES/ and file-level provenance in docs/LICENSES-AND-ATTRIBUTION.md):
 
 4. rivo/uniseg (linked Go dependency)
    - Grapheme boundaries and terminal display widths under the MIT License
-     included below.
+     (LICENSES/MIT-uniseg.txt), Copyright (c) 2019 Oliver Kuederle, included
+     below.
 
 5. yuin/goldmark (linked Go dependency)
    - Markdown and table rendering under the MIT License
      (LICENSES/MIT-Goldmark.txt), Copyright (c) 2019 Yusuke Inuzuka.
+
+6. golang.org/x/sys (linked Go dependency)
+   - System calls for exclusive renames and private filesystem operations
+     under the BSD 3-Clause License (LICENSES/BSD-3-Clause-x-sys.txt),
+     Copyright 2009 The Go Authors.
 
 --- rivo/uniseg ---
 
