@@ -13,6 +13,9 @@ const (
 	legacySafetyHookAction  = "The legacy regex hook is deprecated because it cannot enforce execution policy. Configure native harness permissions and sandboxing before removing it."
 )
 
+// LegacySafetyHookRetirement is the nonblocking notice for legacy CLI callers.
+const LegacySafetyHookRetirement = "Engentic's legacy safety hook has been retired and no longer checks tool calls. Configure native harness permissions and sandboxing, then run engentic doctor for removal instructions. " + legacySafetyHookGuide
+
 func inspectLegacySafetyHooks(home string, harnesses []string, assets fs.FS) []DoctorCheck {
 	var verified []hookConfigFile
 	var manual []DoctorCheck
