@@ -27,17 +27,17 @@ A missing marker makes its file required; a present file needs no marker, so pla
 - `STAGE-01-<slug>.md` through `STAGE-MM-<slug>.md` — the issue's work. Each stage is independently verifiable and independently revertible.
 
 Standalone research reports live in the repository namespace's `RESEARCH/` directory, even when an issue is known.
-A report's `Issues:` line may name several issues, so plans reference one
-canonical report by slug instead of copying it.
+A report can serve several issues. An issue can link to several reports.
+See [Report links](SOURCE-RESEARCH.md#report-links) for reports linked later.
 The same files remain required for each issue plan.
 
 Written later, by the skills that own them:
 
-- `BRANCH` — one line, the branch name. Written by `engentic-implement` (or `engentic-patch`) when the branch is created. Other skills match it against the current branch.
+- `BRANCH` — only the Git branch name, on one line. `engentic-implement` writes `BRANCH` when it creates the branch. Other skills match it against the current branch. `engentic-patch` writes the `Branch:` header in its fast-lane scope note.
 - `DEPENDENCIES.md` — the stage graph and wave plan. Written by `engentic-implement`.
 - `REVIEW-<head-sha>.md` — one per review pass, written by `engentic-review`. `engentic-remediate` appends status to it.
 - `HANDOFF.md` *(conditional — omit for single-pass or trivial tasks)* — current-only execution state (`repo`, `branch`, `head_sha`, `active_stage`, `completed_commits`, `verification_status`, `failed_attempts`, `open_blockers`, `next_exact_step`). Written or updated in place only when persistence provides real value: multi-wave plans, mid-task pause/interruption, approaching context compaction, or cross-agent/cross-harness handoff.
-- Decisions do not live in the plan directory. Non-trivial defaults, tie-breakers, scope trade-offs, and approved architectural, dependency, and build-versus-reuse choices go to the repository decision log (`WORKFLOW.md` section 3), with rejected alternatives and rationale. Items that need human confirmation go to `OPEN-QUESTIONS.md`. Do not reopen approved choices without material new evidence. Summarize the plan's decisions (stripped of local paths) in the PR body. A `DECISIONS.md` in an older plan directory is read-only history.
+- Decisions do not live in the plan directory. Non-trivial defaults, tie-breakers, scope trade-offs, and approved architectural, dependency, and build-versus-reuse choices go to the repository decision log (`WORKFLOW.md` section 3), with rejected alternatives and rationale. Items that need human confirmation go to `OPEN-QUESTIONS.md`. Do not reopen approved choices without material new evidence. Follow the **Summarize** rule under [Decision log](WORKFLOW.md#decision-log). A `DECISIONS.md` in an older plan directory is read-only history.
 - `RESEARCH.md` *(optional)* — issue-specific research done during targeted investigation in `engentic-plan`. Record evidence, applicability, and open questions using [Source Research](SOURCE-RESEARCH.md).
 
 ## Review report front matter
@@ -47,6 +47,12 @@ Use one unquoted non-negative integer in decimal digits for the number of blocki
 An uncommitted change cannot add or clear a blocking finding at that commit.
 `0` means the review found no blocking findings. Treat a missing or invalid value as "not recorded".
 Existing reports remain valid without the field. Leave their front matter unchanged during remediation.
+
+In each new planned or fast-lane review report, also write `criteria_not_met: <count>`.
+Use the same number format as `blocking`.
+Count acceptance criteria at the reviewed commit with a verdict of `partly met`, `unmet`, or `unverifiable`.
+Exclude repository rules and claims added by the reviewer.
+Treat a missing or invalid count as "not recorded". Existing reports remain valid without this count.
 
 ## Stage statuses
 
@@ -66,6 +72,8 @@ A missing or unknown status means "not recorded". `check-plan` accepts both. Tre
 ## Fast-lane reviews
 
 The scope note is the review target (`Lane: engentic-patch`). Use its `Files:` for expected files and its `Acceptance:` statements for the criteria matrix. Review the whole branch against that scope. Full-plan conformance checks require a plan directory.
+
+Like the plan index, the note header has one `Research: <slug>` line per matching report. Read linked reports for claims that rely on them.
 
 For each reviewed head, write `<note-stem>.REVIEW-<head-sha>.md` next to the note, using the note filename without `.md` as `<note-stem>` and the reviewed head's short SHA as `<head-sha>`. For example, `FASTLANE/issue-7.md` gets `FASTLANE/issue-7.REVIEW-a1b2c3d.md`. For prior reports, consider only that note's `<note-stem>.REVIEW-*.md` files with matching branch and repository metadata. Use the same report format as for a full plan.
 

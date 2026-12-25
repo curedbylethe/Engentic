@@ -890,25 +890,56 @@ func resolveLegacyPath(root, lane, slug, number string, forge forgeIdentity) (st
 	return "", "", nil
 }
 
-func readPlanBranch(path string) ([]byte, error) {
+func readPlanBranch(path string) (string, error) {
 	info, err := os.Stat(path)
 	if planPathAbsent(path, err) {
-		return nil, nil
+		return "", nil
 	}
 	if err != nil {
-		return nil, err
+		return "", err
 	}
 	if !info.Mode().IsRegular() {
-		return nil, fmt.Errorf("%s: not a regular file", path)
+		return "", fmt.Errorf("%s: not a regular file", path)
 	}
 	data, err := os.ReadFile(path)
 	if err != nil {
-		return nil, err
+		return "", err
 	}
-	if !utf8.Valid(data) {
-		return nil, fmt.Errorf("%s: invalid UTF-8", path)
+	text := string(data)
+	branch := pythonTrim(text)
+	var problem string
+	switch {
+	case !utf8.ValidString(text):
+		problem = "invalid UTF-8"
+	case strings.HasPrefix(text, "\ufeff"):
+		problem = "leading UTF-8 byte order mark"
+	case branch == "":
+		problem = "empty"
+	case strings.Contains(branch, "\n"):
+		problem = "multiple non-empty lines"
+	case !validPlanBranchName(branch):
+		problem = "invalid Git branch name"
+	default:
+		return branch, nil
 	}
-	return data, nil
+	return "", fmt.Errorf("%s: %s. Write only the branch name on one line.", path, problem)
+}
+
+// Check the literal branch name under refs/heads using Git's refname rules.
+func validPlanBranchName(branch string) bool {
+	if branch == "HEAD" || strings.HasPrefix(branch, "-") || strings.HasSuffix(branch, ".") ||
+		strings.Contains(branch, "..") || strings.Contains(branch, "@{") ||
+		strings.ContainsFunc(branch, func(r rune) bool {
+			return r <= ' ' || r == '\x7f' || strings.ContainsRune("~^:?*[\\", r)
+		}) {
+		return false
+	}
+	for part := range strings.SplitSeq(branch, "/") {
+		if part == "" || strings.HasPrefix(part, ".") || strings.HasSuffix(part, ".lock") {
+			return false
+		}
+	}
+	return true
 }
 
 type planDirectoryScanError struct {
@@ -957,6 +988,7 @@ func resolveIdentityBranch(root, namespace, branch string, id gitIdentity, forge
 			}
 		}
 	}
+	requested := pythonTrim(branch)
 	for _, directory := range directories {
 		info, err := os.Stat(directory)
 		if err != nil {
@@ -966,12 +998,12 @@ func resolveIdentityBranch(root, namespace, branch string, id gitIdentity, forge
 		if !info.IsDir() {
 			continue
 		}
-		data, err := readPlanBranch(joinPlanPath(directory, "BRANCH"))
+		recorded, err := readPlanBranch(joinPlanPath(directory, "BRANCH"))
 		if err != nil {
-			warn(fmt.Errorf("skipped unreadable BRANCH file: %w", err))
+			warn(fmt.Errorf("skipped BRANCH file: %w", err))
 			continue
 		}
-		if data == nil || pythonTrim(string(data)) != pythonTrim(branch) {
+		if recorded == "" || recorded != requested {
 			continue
 		}
 		headers, err := readPlanHeaders(joinPlanPath(directory, "README.md"))
@@ -1008,7 +1040,7 @@ func resolveIdentityBranch(root, namespace, branch string, id gitIdentity, forge
 	} else if forge != nil && ResolvedIdentityPath(planParent(found)) == ResolvedIdentityPath(forge.legacyRoot(root)) {
 		source = "legacy-namespaced"
 	}
-	return map[string]any{"kind": "branch", "lane": "plan", "branch": pythonTrim(branch),
+	return map[string]any{"kind": "branch", "lane": "plan", "branch": requested,
 		"path": found, "source": source, "identity": id.result(forge)}, nil
 }
 

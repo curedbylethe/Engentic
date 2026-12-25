@@ -32,10 +32,10 @@ type ReleaseMeta struct {
 }
 
 // MaterializedAssetRoots lists the embedded directory trees written into each release directory.
-var MaterializedAssetRoots = []string{"skills", "contracts", "rules", "schemas", "hooks", "adapters"}
+var MaterializedAssetRoots = []string{"skills", "contracts", "rules", "schemas", "adapters"}
 
 // SharedStoreAssets lists the stable asset symlinks maintained under $HOME/.agents/engentic/.
-var SharedStoreAssets = []string{"contracts", "rules", "schemas", "hooks"}
+var SharedStoreAssets = []string{"contracts", "rules", "schemas"}
 
 // DefaultAssetBundle returns the embedded assets and VERSION compiled into the binary.
 func DefaultAssetBundle() AssetBundle {
@@ -191,13 +191,6 @@ func DiscoverSkillsFromFS(assets fs.FS) []string {
 	}
 	slices.Sort(names)
 	return names
-}
-
-func materializedFileMode(relSlash string) fs.FileMode {
-	if strings.HasPrefix(relSlash, "hooks/") && strings.HasSuffix(relSlash, ".sh") {
-		return 0o755
-	}
-	return 0o644
 }
 
 func VerifyReleaseDir(releaseDir, expectedVersion, expectedDigest string) (*ReleaseMeta, error) {
@@ -370,7 +363,7 @@ func MaterializeRelease(home string, bundle AssetBundle) (releaseDir, releaseID,
 			if err != nil {
 				return err
 			}
-			return writeNewFileExactMode(dst, data, materializedFileMode(p))
+			return writeNewFileExactMode(dst, data, 0o644)
 		})
 		if err != nil {
 			return "", "", "", false, err
@@ -403,4 +396,78 @@ func MaterializeRelease(home string, bundle AssetBundle) (releaseDir, releaseID,
 	}
 	syncDirPath(releasesDir)
 	return releaseDir, releaseID, treeSHA, true, nil
+}
+
+// planLegacyHookPin preserves an existing stable hook link without carrying
+// the old scripts into the new release. No hook link is created on a fresh install.
+func planLegacyHookPin(root string, ownership *OwnershipManifest) (*SymlinkSpec, error) {
+	link := filepath.Join(root, "hooks")
+	if !isSymlink(link) {
+		return nil, nil
+	}
+	target, err := os.Readlink(link)
+	if err != nil {
+		return nil, err
+	}
+	current := filepath.Join(root, "current")
+	info, err := os.Stat(link)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil, nil // already dangling
+	}
+	if err != nil {
+		return nil, err
+	}
+	currentInfo, err := os.Stat(filepath.Join(current, "hooks"))
+	if errors.Is(err, os.ErrNotExist) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	if !os.SameFile(info, currentInfo) {
+		return nil, nil
+	}
+
+	oldID := ownership.ReleaseID
+	if oldID == "" || filepath.Base(oldID) != oldID || !filepath.IsLocal(oldID) || oldID == "." {
+		return nil, fmt.Errorf("refusing to retarget %s without a valid owned release ID", link)
+	}
+	oldRelease := filepath.Join(root, "releases", oldID)
+	oldHooks := filepath.Join(oldRelease, "hooks")
+	pinnedTarget := desiredLinkTarget(link, filepath.Join("releases", oldID, "hooks"))
+	if sameStoredLinkTarget(link, target, pinnedTarget) {
+		return nil, nil
+	}
+
+	meta, owned := ownership.symlinkMeta(link)
+	if !owned || meta.Kind != "asset" || meta.Harness != "shared" || meta.LinkTarget == nil ||
+		!linkMatchesAt(link, target, *meta.LinkTarget) {
+		return nil, fmt.Errorf("refusing to switch releases while the unverified legacy hook link %s points through current", link)
+	}
+	oldInfo, oldErr := os.Stat(oldHooks)
+	if _, ok := ownership.releaseMeta(oldRelease); !ok || oldErr != nil ||
+		!isRealDir(oldRelease) || !isRealDir(oldHooks) || !info.IsDir() || !os.SameFile(info, oldInfo) {
+		return nil, fmt.Errorf("refusing to retarget %s outside an owned release with a real hooks directory", link)
+	}
+	return &SymlinkSpec{
+		Path:           link,
+		LinkTarget:     pinnedTarget,
+		PreviousTarget: target,
+		Harness:        "shared",
+		Kind:           "asset",
+	}, nil
+}
+
+// sameStoredLinkTarget compares the link destinations without traversing
+// current or any other links in those destinations.
+func sameStoredLinkTarget(link, actual, expected string) bool {
+	absolute := func(target string) (string, error) {
+		if !filepath.IsAbs(target) {
+			target = filepath.Join(filepath.Dir(link), target)
+		}
+		return filepath.Abs(target)
+	}
+	a, errA := absolute(actual)
+	b, errB := absolute(expected)
+	return errA == nil && errB == nil && samePath(a, b)
 }

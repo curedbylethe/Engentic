@@ -13,7 +13,7 @@ allowed-tools:
 
 # Engentic Research
 
-Follow `engentic/contracts/SOURCE-RESEARCH.md`. Run its reuse scan first (list `Question:` and `Status:` headers of `RESEARCH/` reports separately) and save a report by default for recommendation or issue-candidate findings.
+Follow `engentic/contracts/SOURCE-RESEARCH.md`. Run its reuse scan first.
 
 ## Prerequisites
 
@@ -21,7 +21,7 @@ Follow `engentic/contracts/SOURCE-RESEARCH.md`. Run its reuse scan first (list `
 
 ## Responsibilities
 
-- Follow `SOURCE-RESEARCH.md`: reuse scan, docs before source, pinned revisions, license check, evidence status.
+- Follow **Report links** when recording known issues.
 - Run independent streams concurrently (`inherit`, `WORKFLOW.md` §8) or sequentially. Reuse optional tools (CodeGraph, Context Mode, Project Memory, Ponytail, Aporia) with ordinary fallbacks.
 - Offer issue candidates for `engentic-issue` (slug and target) and route implementation to `engentic-plan` or `engentic-patch`.
 
