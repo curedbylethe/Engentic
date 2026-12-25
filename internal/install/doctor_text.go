@@ -54,7 +54,7 @@ func doctorCheckSection(check string) int {
 	switch check {
 	case "harness-not-installed", "duplicate-skill-discovery":
 		return doctorHarnesses
-	case "safety-hook", "hook-command-path", "hooks-posix-only":
+	case "safety-hook", "hook-command-path", "hooks-posix-only", "legacy-safety-hook", "legacy-safety-hook-inspection":
 		return doctorHooks
 	case "stale-skill-set", "skill-integrity", "broken-managed-symlink", "foreign-broken-symlinks":
 		return doctorRules
@@ -368,7 +368,6 @@ func (r DoctorReport) WriteText(out io.Writer, options DoctorTextOptions) error 
 
 	var bySection [len(doctorSections)][len(doctorSeverities)]int
 	var totals [len(doctorSeverities)]int
-	var noHooks []string
 	ownershipFailed := false
 	findings := r.findings()
 	for _, finding := range findings {
@@ -383,9 +382,6 @@ func (r DoctorReport) WriteText(out io.Writer, options DoctorTextOptions) error 
 			}
 		}
 		ownershipFailed = ownershipFailed || finding.Check == "ownership-manifest" && finding.Severity == "FAIL"
-		if finding.Check == "safety-hook" && finding.Severity == "INFO" {
-			noHooks = append(noHooks, finding.harnesses...)
-		}
 	}
 	w.summary(totals, r.Status)
 	w.diagnostics(bySection, ownershipFailed)
@@ -422,11 +418,8 @@ func (r DoctorReport) WriteText(out io.Writer, options DoctorTextOptions) error 
 
 	w.section("COVERAGE")
 	info := w.marker(doctorSeverities[4]) + " "
-	if len(noHooks) > 0 {
-		w.wrap(info, 2, "No safety hook: "+strings.Join(noHooks, ", "), "")
-	}
 	for _, finding := range findings {
-		if finding.Severity == "INFO" && (finding.Check != "safety-hook" || len(finding.harnesses) == 0) {
+		if finding.Severity == "INFO" {
 			w.wrap(info, 2, finding.Detail, "")
 		}
 	}

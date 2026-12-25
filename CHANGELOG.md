@@ -5,7 +5,7 @@
 ### Added
 
 - `engentic hook remove` (dry-run by default, `--apply` to change files) removes verified legacy one-way-door safety-hook entries from Claude Code, Codex, and OpenCode configuration, with private backups and rollback; `engentic uninstall` runs the same conservative cleanup before deleting shared assets and warns about entries it keeps.
-- `engentic doctor` shows a color-capable terminal report with a health verdict, grouped findings, and recovery guidance. Safety-hook coverage lists Engentic-managed installations. Use `--verbose` for more detail or `--json` for the complete check list. Pipes and redirected output default to JSON.
+- `engentic doctor` shows a color-capable terminal report with a health verdict, grouped findings, and recovery guidance. Use `--verbose` for more detail or `--json` for the complete check list. Pipes and redirected output default to JSON.
 - `engentic status` reports a worktree’s task, revision, and latest applicable local review. It accepts qualified and period-terminated pull request numbers and reports unusable plan directory paths when it cannot find a task.
 - Saved planned and fast-lane reviews record the blocking finding count in front matter.
 - New plans use a fixed set of stage statuses. `engentic-implement` marks each stage complete when its verification passes on the integrated commit.
@@ -13,6 +13,7 @@
 
 ### Changed
 
+- Interactive setup leaves safety hooks untouched. The deprecated `--with-hooks` flag continues to report legacy snippets, and existing hooks continue to run. `engentic doctor` reports legacy hook locations with cleanup guidance and a link to the migration guide.
 - `engentic-engineer` runs `engentic status` on resume and before opening a pull request, falling back to the existing lookups when the installed CLI has no `status` command. It treats status output as recorded evidence rather than proof of verification or review independence.
 
 ### Fixed

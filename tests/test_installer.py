@@ -6,10 +6,69 @@ import sys
 import tempfile
 import unittest
 
-from cli_test_support import resolve_binary, run_installer as _run_installer
+from cli_test_support import REPO, resolve_binary, run_cli, run_installer as _run_installer
 
 
 class TestInstaller(unittest.TestCase):
+    def test_legacy_hook_doctor_migration(self):
+        with tempfile.TemporaryDirectory() as home:
+            root = pathlib.Path(home)
+            env = dict(os.environ, HOME=home, USERPROFILE=home,
+                       CLAUDE_CONFIG_DIR="claude custom", CODEX_HOME="codex custom",
+                       OPENCODE_CONFIG_DIR_V2="opencode custom", XDG_CONFIG_HOME="xdg custom")
+            targets = {
+                "claude-code": ("claude custom/settings.json", "claude-code/hook-snippet.json"),
+                "codex": ("codex custom/hooks.json", "codex/hook-snippet.json"),
+                "opencode": ("opencode custom/plugins/engentic-one-way-door-guard.ts", "opencode/one-way-door-guard.ts"),
+            }
+            scope = ["--home", home]
+            for harness in targets:
+                scope.extend(["--only", harness])
+
+            help_output = run_cli("install", "--help", env=env, check=True).stdout
+            self.assertRegex(help_output, r"--with-hooks\s+Deprecated")
+            installed = run_cli("install", *scope, "--apply", "--with-hooks", env=env, check=True)
+            self.assertTrue(json.loads(installed.stdout)["opt_in_hooks"])
+
+            before = {}
+            for harness, (target, snippet) in targets.items():
+                path = root / target
+                self.assertFalse(path.exists(), path)
+                path.parent.mkdir(parents=True, exist_ok=True)
+                data = (REPO / "adapters" / snippet).read_bytes()
+                path.write_bytes(data)
+                before[harness] = (path, data)
+            guide = (
+                "https://github.com/curedbylethe/Engentic/blob/main/"
+                "docs/SECURITY-MODEL.md#migrating-from-the-legacy-safety-hook"
+            )
+            cleanup = "engentic hook remove --apply"
+            doctor = run_cli("doctor", *scope, "--json", env=env, check=True)
+            report = json.loads(doctor.stdout)
+            self.assertEqual(report["status"], "ok")
+            warnings = {item["harness"]: item for item in report["checks"]
+                        if item["check"] == "legacy-safety-hook"}
+            self.assertEqual(set(warnings), set(before))
+            for harness, (path, data) in before.items():
+                warning = warnings[harness]
+                self.assertEqual(warning["severity"], "WARN")
+                self.assertEqual(warning["location"], str(path))
+                self.assertEqual(warning["command"], cleanup)
+                self.assertEqual(warning["guide"], guide)
+                self.assertIn("native harness permissions", warning["action"])
+                self.assertEqual(path.read_bytes(), data)
+
+            rendered = run_cli("doctor", *scope, "--text", env=env, check=True).stdout
+            for path, _ in before.values():
+                self.assertIn(f"{path}\n", rendered)
+            self.assertIn(f"{cleanup}\n", rendered)
+            self.assertIn(f"{guide}\n", rendered)
+            run_cli("hook", "remove", "--apply", *scope, env=env, check=True)
+            doctor = run_cli("doctor", *scope, "--json", env=env, check=True)
+            self.assertFalse(any(item["check"].startswith("legacy-safety-hook")
+                                 for item in json.loads(doctor.stdout)["checks"]))
+            self.assertFalse(before["opencode"][0].exists())
+
     @unittest.skipUnless(sys.platform in {"darwin", "linux"}, "requires a Unix PTY")
     def test_doctor_selects_format_from_stdout(self):
         import fcntl
