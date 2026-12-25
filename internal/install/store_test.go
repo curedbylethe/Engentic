@@ -1144,3 +1144,100 @@ func TestSkillRenameUpgradeAndCrossHarnessParity(t *testing.T) {
 		}
 	}
 }
+
+func TestRetirementUpgradePreservesExistingHookLink(t *testing.T) {
+	cleanToklessEnv(t)
+	home := t.TempDir()
+	oldBundle := makeBundle("0.7.1", "# Old rules\n", nil)
+	newBundle := makeBundle("0.8.0", "# New rules\n", nil)
+	old, err := ApplyInstall(ApplyOptions{PlanOptions: PlanOptions{
+		Home: home, Assets: &oldBundle, Only: []string{"claude-code", "codex"},
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	root := filepath.Join(home, ".agents", "engentic")
+	hooks := filepath.Join(root, "hooks")
+	current := filepath.Join(root, "current")
+	const wrapper = "#!/bin/sh\nexit 0\n"
+	writeRemovalFixture(t, old.ReleaseDir, "hooks/one-way-door-guard.sh", wrapper)
+	originalTarget := desiredLinkTarget(hooks, filepath.Join("current", "hooks"))
+	if err := createSymlink(originalTarget, hooks); err != nil {
+		t.Fatal(err)
+	}
+	owned, err := LoadOwnershipManifest(DefaultOwnershipPath(home), "", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	owned.setSymlinkMeta(hooks, ManagedSymlinkMeta{Harness: "shared", Kind: "asset", LinkTarget: &originalTarget})
+	if err := SaveOwnershipManifest(DefaultOwnershipPath(home), owned); err != nil {
+		t.Fatal(err)
+	}
+	// The installer must keep the link usable even for hooks placed in a
+	// project or invoked indirectly through shell code it does not inspect.
+	const config = `{"hooks":{"PostToolUse":[{"hooks":[{"type":"command","command":"COUNT+=1 exec -la hook \"$HOME/.agents/engentic/hooks/one-way-door-guard.sh\""}]}]}}`
+	configPath := writeRemovalFixture(t, home, ".claude/settings.json", config)
+	opts := PlanOptions{Home: home, Assets: &newBundle, Only: []string{"codex"}}
+	plan, err := PlanInstall(opts)
+	if err != nil {
+		t.Fatal(err)
+	}
+	updates := plan.UpdateSymlinks
+	if len(updates) != 2 || !samePath(updates[0].Path, current) || !samePath(updates[1].Path, hooks) {
+		t.Fatalf("want backup order current then hooks, got %+v", updates)
+	}
+	var order []string
+	replacePathHook = func(src, dst string) error {
+		if !samePath(dst, hooks) && !samePath(dst, current) {
+			return os.Rename(src, dst)
+		}
+		if err := replaceLinkPath(src, dst); err != nil {
+			return err
+		}
+		order = append(order, dst)
+		content, err := os.ReadFile(filepath.Join(hooks, legacyWrapperName))
+		if err != nil {
+			return err
+		}
+		if string(content) != wrapper {
+			t.Fatalf("wrapper changed while replacing %s: %q", dst, content)
+		}
+		return nil
+	}
+	t.Cleanup(func() { replacePathHook = nil })
+
+	upgraded, err := ApplyInstall(ApplyOptions{PlanOptions: opts})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(order) != 2 || !samePath(order[0], hooks) || !samePath(order[1], current) ||
+		!readlinkMatches(hooks, desiredLinkTarget(hooks, filepath.Join("releases", old.ReleaseID, "hooks"))) {
+		t.Fatalf("wrapper was not pinned before release switch: %v", order)
+	}
+	if pathExistsNoFollow(filepath.Join(upgraded.ReleaseDir, "hooks")) {
+		t.Fatal("new release materialized hook assets")
+	}
+	if data, err := os.ReadFile(configPath); err != nil || string(data) != config {
+		t.Fatalf("installation changed the hook configuration: %q, %v", data, err)
+	}
+	again, err := ApplyInstall(ApplyOptions{PlanOptions: opts})
+	if err != nil || again.Timestamp != nil {
+		t.Fatalf("reinstall should be a no-op: %+v, %v", again, err)
+	}
+	if _, err := Rollback(filepath.Join(home, ".agents", "backups"), *upgraded.Timestamp, false, false); err != nil {
+		t.Fatal(err)
+	}
+	if len(order) != 4 || !samePath(order[2], current) || !samePath(order[3], hooks) {
+		t.Fatalf("rollback must restore current before the old wrapper link: %v", order)
+	}
+	if restored, err := os.Readlink(hooks); err != nil || !samePath(restored, originalTarget) {
+		t.Fatalf("rollback restored wrapper link to %q, want %q (err=%v)", restored, originalTarget, err)
+	}
+	delete(owned.ManagedSymlinks, canonicalOwnershipKey(hooks))
+	if err := SaveOwnershipManifest(DefaultOwnershipPath(home), owned); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := PlanInstall(opts); err == nil || !strings.Contains(err.Error(), "unverified legacy hook link") {
+		t.Fatalf("install should refuse to strand an unowned legacy link: %v", err)
+	}
+}

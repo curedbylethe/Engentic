@@ -397,3 +397,69 @@ func MaterializeRelease(home string, bundle AssetBundle) (releaseDir, releaseID,
 	syncDirPath(releasesDir)
 	return releaseDir, releaseID, treeSHA, true, nil
 }
+
+// planLegacyHookPin preserves an existing stable hook link without carrying
+// the old scripts into the new release. No hook link is created on a fresh install.
+func planLegacyHookPin(root string, ownership *OwnershipManifest) (*SymlinkSpec, error) {
+	link := filepath.Join(root, "hooks")
+	if !isSymlink(link) {
+		return nil, nil
+	}
+	target, err := os.Readlink(link)
+	if err != nil {
+		return nil, err
+	}
+	absoluteTarget := target
+	if !filepath.IsAbs(absoluteTarget) {
+		absoluteTarget = filepath.Join(root, absoluteTarget)
+	}
+	absoluteTarget, err = filepath.Abs(absoluteTarget)
+	if err != nil {
+		return nil, err
+	}
+	current := filepath.Join(root, "current")
+	info, err := os.Stat(link)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil, nil // already dangling
+	}
+	if err != nil {
+		return nil, err
+	}
+	if !samePath(resolveNonStrict(link), resolveNonStrict(filepath.Join(current, "hooks"))) {
+		return nil, nil
+	}
+
+	releases := filepath.Join(root, "releases")
+	oldRelease := resolveNonStrict(current)
+	oldID := filepath.Base(oldRelease)
+	pinnedTarget := desiredLinkTarget(link, filepath.Join("releases", oldID, "hooks"))
+	absolutePinned := pinnedTarget
+	if !filepath.IsAbs(absolutePinned) {
+		absolutePinned = filepath.Join(root, pinnedTarget)
+	}
+	absolutePinned, err = filepath.Abs(absolutePinned)
+	if err != nil {
+		return nil, err
+	}
+	if samePath(absoluteTarget, absolutePinned) || samePath(absoluteTarget, filepath.Join(oldRelease, "hooks")) {
+		return nil, nil // already points directly to the release, independent of current
+	}
+	meta, owned := ownership.symlinkMeta(link)
+	if !owned || meta.Kind != "asset" || meta.Harness != "shared" || meta.LinkTarget == nil ||
+		!linkMatchesAt(link, target, *meta.LinkTarget) {
+		return nil, fmt.Errorf("refusing to switch releases while the unverified legacy hook link %s points through current", link)
+	}
+
+	if _, ok := ownership.releaseMeta(filepath.Join(releases, oldID)); !ok ||
+		!samePath(filepath.Dir(oldRelease), resolveNonStrict(releases)) ||
+		!isRealDir(oldRelease) || !isRealDir(filepath.Join(oldRelease, "hooks")) || !info.IsDir() {
+		return nil, fmt.Errorf("refusing to retarget %s outside an owned release with a real hooks directory", link)
+	}
+	return &SymlinkSpec{
+		Path:           link,
+		LinkTarget:     pinnedTarget,
+		PreviousTarget: target,
+		Harness:        "shared",
+		Kind:           "asset",
+	}, nil
+}
