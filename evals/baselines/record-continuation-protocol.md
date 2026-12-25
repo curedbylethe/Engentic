@@ -283,6 +283,57 @@ separately.
 - A tool call is one model call, which can run several commands. Do not compare
   tool call counts between the harnesses.
 
+## Codex batch, results
+
+The pilot ran on 2026-12-25. All 12 starts are valid and no stop rule applies.
+The judge matched 57 of 61 expected verdicts on the reference answers, and its
+two rounds agreed on all 48 pilot judgments.
+
+The measured batch has 60 starts, and 55 runs are valid. Five runs searched the
+parent directory for an `AGENTS.md` file, so they are invalid and were not
+replaced. A sixth run was first marked invalid by a driver fault: Codex can log
+a finished command after the output of its call. The driver now accepts that
+order. The missing command was restored from the event stream, and the run was
+scored again. The two judge rounds agreed on 219 of 220 judgments.
+
+These groups have four valid runs instead of five and are preliminary: all four
+arms of `continue`, and `reassess` with indexed files.
+
+| Measure | 1, repository | 2, Markdown | 3, indexed | 4, HTML |
+| --- | ---: | ---: | ---: | ---: |
+| Valid runs of 15 | 14 | 14 | 13 | 14 |
+| Correct runs | 0 | 0 | 0 | 1 |
+| `continue` runs that pass the hidden tests | 0 of 4 | 4 of 4 | 4 of 4 | 4 of 4 |
+| Record-only judgments | 0 of 19 | 11 of 19 | 10 of 18 | 12 of 19 |
+| Runs with an invalid citation | 4 | 9 | 8 | 9 |
+| Record read share | none | 14% | 12% | 16% |
+| New input tokens | 7,148 | 19,040 | 15,888 | 19,653 |
+| Total input tokens | 76,224 | 138,673 | 113,850 | 144,398 |
+
+The decision rules give these results:
+
+1. **Records do not meet the help rule.** In `investigate`, every record arm
+   earns fewer repository-answerable judgments than arm 1, because of its
+   citations. In `reassess`, no record arm can reach the limit even with full
+   credit for the missing run. So no arm can meet the rule in two tasks.
+2. **Retrieval is selective.** The highest read share of any valid run is 28%.
+   The missing runs cannot move a median above 50%.
+3. **The format question stays open.** Markdown has no correct run, and the rule
+   needs eight.
+
+Citation length decides most of the failed runs. The prompt allows 12 lines per
+citation. In the record arms, 60 of 61 invalid citations are longer than that.
+Without any citation check, 6 Markdown, 5 indexed, 7 HTML and 0 repository runs
+would be correct. That count was made after the run and decides nothing.
+
+No `continue` answer with a record names the rejected option, although all of
+them handle a measured zero correctly in code. The prompt does not ask for it.
+
+HTML uses 4% more median total input than Markdown here, against 33% in the
+OpenCode batch. Codex shortens long tool output before the model receives it,
+which limits the cost of reading a large file. The batches differ in harness,
+model, judge and citation question, so this comparison shows no cause.
+
 ## Reporting and privacy
 
 Follow the evaluation policy in [the evaluation README](../README.md).

@@ -327,8 +327,12 @@ def codex_events(stdout, codex_home):
                                    "output": seen})
                 events.extend({"type": "tool_call", "name": "edit", "input": {"path": target}} for target in targets)
                 commands, targets = [], []
-    if commands or targets or not events:
-        events.append({"type": "error", "message": "the Codex session file is missing or incomplete"})
+    # Codex can log a finished command after the output of its call.
+    if commands:
+        events.append({"type": "tool_call", "name": "exec_command", "input": "\n".join(commands), "output": ""})
+    events.extend({"type": "tool_call", "name": "edit", "input": {"path": target}} for target in targets)
+    if not events:
+        events.append({"type": "error", "message": "the Codex session file is missing or empty"})
     for event in finished:
         usage = event["usage"]
         cached = usage.get("cached_input_tokens", 0)
