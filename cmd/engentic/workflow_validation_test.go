@@ -43,6 +43,34 @@ func workflowFile(t *testing.T, path, text string) {
 	}
 }
 
+func TestWorkflowCheckPlanResearchWarnings(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "repo-0123456789ab", "issue-1")
+	workflowFile(t, filepath.Join(dir, "README.md"), "Repo: none\nIssue: #1\nGaps: none\nOpen questions: none\nResearch: missing-report\n")
+	stage := filepath.Join(dir, "STAGE-01-example.md")
+	workflowFile(t, stage, `# Stage 01
+requires: none
+## Scope
+## Acceptance criteria covered
+## Dependencies
+## Gaps resolved here
+## Context
+## Verification
+## What the agent must not do
+## Definition of done
+## Open questions carried
+`)
+	var stdout, stderr bytes.Buffer
+	if code := runValidate([]string{"check-plan", dir}, &stdout, &stderr); code != 0 {
+		t.Fatalf("check-plan returned %d: %s", code, &stderr)
+	}
+	if got := stdout.String(); got != "check-plan: PASS\n" {
+		t.Errorf("stdout = %q", got)
+	}
+	if got := stderr.String(); got != "WARNING: README.md: no saved report for Research: missing-report\n" {
+		t.Errorf("stderr = %q", got)
+	}
+}
+
 func workflowFileURL(repo string) string {
 	// A drive letter belongs in the path, not the authority of a file URL.
 	path := "/" + strings.TrimPrefix(filepath.ToSlash(repo), "/")
@@ -322,12 +350,23 @@ func TestWorkflowBranchSkipsUnreadableFiles(t *testing.T) {
 	}
 	workflowFile(t, filepath.Join(namespace, "issue-4", "BRANCH"), "fix/duplicate\n")
 	workflowFile(t, filepath.Join(namespace, "issue-5", "BRANCH"), "fix/duplicate\n")
+	labelled := filepath.Join(namespace, "issue-6", "BRANCH")
+	workflowFile(t, labelled, "Branch: fix/healthy\n")
+	multiline := filepath.Join(namespace, "issue-7", "BRANCH")
+	workflowFile(t, multiline, "fix/healthy\nBase: abc123\n")
+	empty := filepath.Join(namespace, "issue-8", "BRANCH")
+	workflowFile(t, empty, "")
+	bom := filepath.Join(namespace, "issue-9", "BRANCH")
+	workflowFile(t, bom, "\ufefffeat/x\n")
 	for _, tc := range []struct {
 		name, branch, wantOut, wantError string
 		wantCode                         int
 	}{
 		{name: "healthy match", branch: "fix/healthy", wantOut: baseline},
+		{name: "trimmed selector", branch: " fix/healthy ", wantOut: baseline},
 		{name: "no match", branch: "fix/missing", wantError: "No plan directory matches branch", wantCode: 1},
+		{name: "byte order mark", branch: "feat/x", wantError: "No plan directory matches branch", wantCode: 1},
+		{name: "invalid name never matches", branch: "Branch: fix/healthy", wantError: "No plan directory matches branch", wantCode: 1},
 		{name: "ambiguous", branch: "fix/duplicate", wantError: "Ambiguous plan directories match branch", wantCode: 1},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -338,6 +377,23 @@ func TestWorkflowBranchSkipsUnreadableFiles(t *testing.T) {
 			for _, want := range []string{invalid, unreadable, "invalid UTF-8", tc.wantError} {
 				if !strings.Contains(stderr.String(), want) {
 					t.Errorf("stderr %q does not contain %q", stderr.String(), want)
+				}
+			}
+			for _, want := range []string{
+				labelled + ": invalid Git branch name. Write only the branch name on one line.",
+				multiline + ": multiple non-empty lines. Write only the branch name on one line.",
+				empty + ": empty. Write only the branch name on one line.",
+				bom + ": leading UTF-8 byte order mark. Write only the branch name on one line.",
+			} {
+				if !strings.Contains(stderr.String(), want) {
+					t.Errorf("stderr %q does not contain %q", stderr.String(), want)
+				}
+			}
+			if tc.name == "ambiguous" {
+				for _, name := range []string{"issue-4", "issue-5"} {
+					if !strings.Contains(stderr.String(), filepath.Join(namespace, name)) {
+						t.Errorf("stderr %q does not name %s", stderr.String(), name)
+					}
 				}
 			}
 		})

@@ -5,10 +5,35 @@
 ### Added
 
 - `engentic decide add` records explicit tasks or infers the task from the current branch. `engentic decide list --task` filters decisions and reports how many current entries lack a recorded task.
+- `engentic validate check-plan` warns when a canonical plan links to a missing saved research report.
+- Fast-lane notes and late reports keep research links. Reviews use linked evidence, and pull requests state how it shaped the change.
 
 ### Changed
 
 - Planned and fast-lane pull request descriptions state consequential choices, the main rejected option when there was one, and the reason.
+
+### Fixed
+
+- Branch lookup, status, and plan validation name malformed or empty `BRANCH` files. Write only the Git branch name on one line to fix the file.
+
+## [0.8.0] - 2026-12-25
+
+### Breaking Changes
+
+- The built-in safety hook and installer snippets are retired. Copied OpenCode plugins can stay active until cleanup. ([#249](https://github.com/curedbylethe/Engentic/pull/249)) by @curedbylethe
+- **Breaking:** The legacy installer flag no longer reports snippets. Scripts still receive the `opt_in_hooks` array, which is empty.
+- **Migration:** Set up native harness permissions and sandboxing. Run `engentic doctor` to find legacy configurations. Preview removal with `engentic hook remove` and apply verified cleanup with `engentic hook remove --apply`. Closes #226
+
+### Notes
+
+### Breaking changes
+
+- Retire the built-in one-way-door guard and its install-time hook snippets. The deprecated `--with-hooks` option prints migration guidance and reports an empty `opt_in_hooks` array.
+
+### Migration
+
+- Configure native harness permissions and sandboxing. Run `engentic doctor` and preview cleanup with `engentic hook remove`. Then use `engentic hook remove --apply` to back up and remove verified legacy hooks.
+- Older Claude Code and Codex hooks receive a warning from the upgraded binary. Copied OpenCode plugins stay active until removed.
 
 ## [0.7.2] - 2026-12-25
 
