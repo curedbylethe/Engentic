@@ -190,6 +190,15 @@ class TestResearchContract(unittest.TestCase):
             self.assertIn(line, contract)
         self.assertNotIn("Save Markdown only when requested", contract)
         self.assertIn("`RESEARCH/` reports as a separate command", contract)
+        self.assertIn("open only matching reports", contract)
+        self.assertIn("Compare the direct implementation and alternatives", contract)
+        self.assertIn("at minimum scope", contract)
+        self.assertIn(
+            "Cover question, provenance, license, mechanism, architecture, "
+            "evidence-backed findings, target applicability, alternatives, "
+            "recommendation, and open questions.",
+            contract,
+        )
 
         file_issue = (REPO / "skills/engentic-issue/SKILL.md").read_text(encoding="utf-8")
         self.assertIn("append it once to that report's `Issues:` line", file_issue)
@@ -201,6 +210,7 @@ class TestResearchContract(unittest.TestCase):
 
         plan_format = (REPO / "contracts/PLAN-FORMAT.md").read_text(encoding="utf-8")
         self.assertIn("Standalone research reports live", plan_format)
+        self.assertIn("The same files remain required for each issue plan.", plan_format)
         self.assertIn(
             "issue-specific research done during targeted investigation", plan_format
         )
@@ -212,6 +222,43 @@ class TestResearchContract(unittest.TestCase):
         )
         self.assertGreaterEqual(len(combined.split()), 915)
         self.assertLessEqual(len(combined.split()), 1011)
+
+    def test_fastlane_research_header_uses_planning_match(self) -> None:
+        patch = (REPO / "skills/engentic-patch/SKILL.md").read_text(encoding="utf-8")
+        template = patch.split("```md\n# <task>\n", 1)[1].split("\n```", 1)[0]
+        self.assertIn("Research: <slug>", template.splitlines()[:24])
+        self.assertIn("the exact match in `engentic-plan`", patch)
+        self.assertIn("Omit the line if no report matches.", patch)
+
+    def test_research_backlinks_and_revisions(self) -> None:
+        contract = (REPO / "contracts/SOURCE-RESEARCH.md").read_text(encoding="utf-8")
+        for expected in (
+            "add its `Research: <slug>` line once to the existing plan index or scope note",
+            "`Status: current; revised by <slug>`",
+            "state which conclusions changed",
+            "Keep links to superseded reports",
+            "label the evidence as superseded",
+        ):
+            self.assertIn(expected, contract)
+        for skill in ("engentic-issue", "engentic-research"):
+            text = (REPO / "skills" / skill / "SKILL.md").read_text(encoding="utf-8")
+            self.assertIn("**Report links**", text)
+            self.assertIn("engentic/contracts/SOURCE-RESEARCH.md", text)
+
+    def test_review_and_pull_request_use_linked_research(self) -> None:
+        review = (REPO / "skills/engentic-review/SKILL.md").read_text(encoding="utf-8")
+        mode_a = review.split("## Step 2", 1)[1].split("- **Mode B:**", 1)[0]
+        for expected in (
+            "Read reports linked by `Research:`",
+            "claims that depend on them",
+            "missing or superseded",
+        ):
+            self.assertIn(expected, mode_a)
+        for skill in ("engentic-implement", "engentic-patch"):
+            text = (REPO / "skills" / skill / "SKILL.md").read_text(encoding="utf-8")
+            self.assertIn("When linked research explains the direction", text)
+            self.assertIn("state its consequence in one sentence", text)
+            self.assertIn("Omit report names, slugs, and paths", text)
 
 
 class TestValidateWorkflow(unittest.TestCase):

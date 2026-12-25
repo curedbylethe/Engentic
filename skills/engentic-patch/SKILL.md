@@ -63,7 +63,7 @@ If any line fails, stop before touching the tree and route to `/engentic-plan <r
 
 For a new task or a note without `Branch:`, require a clean working tree. When resuming a note without `Branch:`, allow the resolved note as the only untracked file. Create branch `<prefix>/<short-slug>` with no issue reference (stop if the branch exists on origin). Record `Branch:` when writing the new note or add it to an existing note. When resuming with a recorded `Branch:`, require that branch before editing.
 
-For a new task, write one file at the resolved `FASTLANE/` path:
+For a new task, write one file at the resolved `FASTLANE/` path. Use the exact match in `engentic-plan` under **Linked research reports** for an issue-backed task. Record each matching slug once in stable order. Omit the line if no report matches.
 
 ```md
 # <task>
@@ -71,6 +71,7 @@ Repo-ID: <40-hex identity>
 Repo: <origin URL | none>
 Source: <resolver's issue_header for forge issues | Linear key | user request>
 Branch: <task branch>
+Research: <slug>
 Assumed scope: <one paragraph — what changes, where>
 Files: <named list>
 Acceptance: <checkable statements>
@@ -88,7 +89,7 @@ Touch only listed files. Add no unrequested abstractions, options, or configs. W
 1. Run targeted checks while iterating, then the full gate before the first commit (applying `WORKFLOW.md` section 5 reassessment checkpoint after two unsuccessful attempts). Report verification states and blind spots per `WORKFLOW.md` section 5.
 2. Stage only scoped source changes. Commit per meaningful change using `git log --oneline -50` conventions (no issue key).
 3. If `engentic-engineer` requested a verified-commit handoff, return the scope note and verified `HEAD` before pushing or opening a PR. The orchestrator completes the remaining steps after independent review clears blocking findings.
-4. Push and open the PR with Goal, What changed, Verification, Acceptance criteria, Follow-ups, and `Closes #N` for a forge issue of this repository only. Lint body with `engentic validate lint-upstream`.
+4. Push and open the PR with Goal, What changed, Verification, Acceptance criteria, Follow-ups, and `Closes #N` for a forge issue of this repository only. When linked research explains the direction, state its consequence in one sentence. Omit report names, slugs, and paths. Lint body with `engentic validate lint-upstream`.
 5. Update legacy Linear status (**In Progress** / **In Review**) or overlay labels if defined.
 
 ### Step 5 — Escalate when the task grows
