@@ -46,6 +46,22 @@ func statusJSON(t *testing.T, code int, repo string, args ...string) workflow.St
 	return report
 }
 
+func statusReviewJSON(t *testing.T, repo string, want map[string]string) {
+	t.Helper()
+	out, warnings := statusCLI(t, 0, repo, "--json")
+	var report struct {
+		Review map[string]json.RawMessage `json:"review"`
+	}
+	if err := json.Unmarshal([]byte(out), &report); err != nil || warnings != "" {
+		t.Fatalf("out=%s stderr=%s decode=%v", out, warnings, err)
+	}
+	for field, value := range want {
+		if got := string(report.Review[field]); got != value {
+			t.Errorf("review.%s = %q, want %q", field, got, value)
+		}
+	}
+}
+
 func statusPlan(t *testing.T, plans, root, name, branch, issue string) string {
 	t.Helper()
 	dir := filepath.Join(plans, "repo-"+root[:12], name)
@@ -93,9 +109,13 @@ func TestStatusResolvesWorktreesAndLanes(t *testing.T) {
 	}
 	note := filepath.Join(filepath.Dir(plan), "FASTLANE", "issue-2.md")
 	workflowFile(t, note, fmt.Sprintf("Repo-ID: %s\nRepo: %s\nIssue: example/repo#2\nBranch: worker\n", root, statusOrigin))
-	workflowFile(t, filepath.Join(filepath.Dir(note), "issue-9.md", "unexpected"), "")
-	workflowFile(t, filepath.Join(filepath.Dir(note), "issue-2.REVIEW-"+head[:7]+".md"), fmt.Sprintf("---\nrepo: example/repo\nbranch: worker\nhead: %s\n---\n", head))
+	workflowFile(t, filepath.Join(filepath.Dir(note), "issue-2.REVIEW-"+head[:7]+".md"), fmt.Sprintf("---\nrepo: example/repo\nbranch: worker\nhead: %s\nblocking: 0\ncriteria_not_met: 2\n---\n", head))
 	workflowFile(t, filepath.Join(filepath.Dir(note), "issue-3.REVIEW-"+head[:7]+".md"), fmt.Sprintf("---\nrepo: example/repo\nbranch: worker\nhead: %s\n---\n", head))
+	statusReviewJSON(t, worker, map[string]string{
+		"blocking": "0", "criteria_not_met": "2", "recorded_fixes": "0",
+		"recorded_not_fixed": "0", "changed_files": "[]", "commits_since": "0",
+	})
+	workflowFile(t, filepath.Join(filepath.Dir(note), "issue-9.md", "unexpected"), "")
 	if got := statusJSON(t, 0, worker); got.Task == nil || got.Task.Lane != "fastlane" || !*got.Task.BranchMatches ||
 		got.Task.PlanErrors != nil || got.Review.Reports != 1 || got.Review.Head == nil || *got.Review.Head != head ||
 		len(got.Unreadable) != 1 || !strings.Contains(got.Unreadable[0], "issue-9.md") {
@@ -104,6 +124,13 @@ func TestStatusResolvesWorktreesAndLanes(t *testing.T) {
 	if got := statusJSON(t, 0, repo); got.Task == nil || got.Task.Lane != "plan" || got.Review.Reports != 0 ||
 		got.Review.Latest != nil || got.Review.RemediationRecorded != nil {
 		t.Fatal(got)
+	}
+	statusReviewJSON(t, repo, map[string]string{
+		"blocking": "null", "criteria_not_met": "null", "recorded_fixes": "null",
+		"recorded_not_fixed": "null", "changed_files": "null",
+	})
+	if out, err := statusCLI(t, 0, repo, "--text"); !strings.Contains(strings.Join(strings.Fields(out), " "), "Review none recorded") || err != "" {
+		t.Fatalf("out=%s stderr=%s", out, err)
 	}
 	nested := filepath.Join(repo, "nested")
 	if err := os.Mkdir(nested, 0755); err != nil {
@@ -132,13 +159,16 @@ func TestStatusResolvesWorktreesAndLanes(t *testing.T) {
 }
 
 func TestStatusSelectsOnlyApplicableReviews(t *testing.T) {
+	t.Setenv("GIT_DEFAULT_HASH", "sha1")
+	t.Setenv("GIT_AUTHOR_DATE", "2026-01-01T00:00:00Z")
+	t.Setenv("GIT_COMMITTER_DATE", "2026-01-01T00:00:00Z")
 	repo, initial, root, plans := statusTestRepo(t)
 	plan := statusPlan(t, plans, root, "issue-1", "main", "example/repo#1")
 	writeReview := func(sha, text string) {
 		workflowFile(t, filepath.Join(plan, "REVIEW-"+sha[:7]+".md"), text)
 	}
 	writeReview(root, "Legacy report with no commit metadata.\n")
-	writeReview(initial, fmt.Sprintf("---\r\nhead: %s\r\n---\r\n\r\n## Addressed\r\n", initial))
+	writeReview(initial, fmt.Sprintf("---\r\nhead: \"%s\"\r\ndate: \"2029-01-01\"\r\nblocking: 4\r\n---\r\n\r\n## Addressed\r\n", initial))
 	if got := statusJSON(t, 0, repo); got.Review.Reports != 2 || got.Review.CommitsSince == nil ||
 		*got.Review.CommitsSince != 0 || !*got.Review.RemediationRecorded {
 		t.Fatalf("HEAD review: %+v", got.Review)
@@ -155,10 +185,21 @@ func TestStatusSelectsOnlyApplicableReviews(t *testing.T) {
 		got.Review.Reports != 3 || got.Review.Head == nil || *got.Review.Head != initial || *got.Review.CommitsSince != 1 {
 		t.Fatalf("ancestor review: %+v %+v", got.Checkout, got.Review)
 	}
+	statusReviewJSON(t, repo, map[string]string{"blocking": "4", "changed_files": "[]"})
+	if initial[:7] >= head[:7] {
+		t.Fatal("the older review filename must sort first in this fixture")
+	}
 	writeReview(head, fmt.Sprintf("---\nhead: %s\n---\n", head))
 	if got := statusJSON(t, 0, repo); got.Review.Reports != 4 || got.Review.Head == nil ||
 		*got.Review.Head != head || *got.Review.CommitsSince != 0 {
 		t.Fatalf("nearest of two applicable reviews: %+v", got.Review)
+	}
+	statusReviewJSON(t, repo, map[string]string{
+		"blocking": "null", "criteria_not_met": "null", "commits_since": "0", "changed_files": "[]",
+	})
+	if out, err := statusCLI(t, 0, repo, "--text"); !strings.Contains(out, "0 commits since review") ||
+		!strings.Contains(out, "0 changed files") || err != "" {
+		t.Fatalf("out=%s stderr=%s", out, err)
 	}
 	if err := os.Remove(filepath.Join(plan, "REVIEW-"+head[:7]+".md")); err != nil {
 		t.Fatal(err)
@@ -167,6 +208,13 @@ func TestStatusSelectsOnlyApplicableReviews(t *testing.T) {
 	if got := statusJSON(t, 0, repo); got.Review.Reports != 3 || got.Review.Latest != nil || got.Review.Head != nil ||
 		got.Review.CommitsSince != nil || got.Review.RemediationRecorded != nil {
 		t.Fatalf("no applicable review: %+v", got.Review)
+	}
+	statusReviewJSON(t, repo, map[string]string{
+		"blocking": "null", "criteria_not_met": "null", "recorded_fixes": "null",
+		"recorded_not_fixed": "null", "changed_files": "null",
+	})
+	if out, err := statusCLI(t, 0, repo, "--text"); !strings.Contains(out, "3 reports, none apply to HEAD") || err != "" {
+		t.Fatalf("out=%s stderr=%s", out, err)
 	}
 	writeReview(head, fmt.Sprintf("---\nhead: %s\n---\n\nNo remediation.\n", head))
 	if got := statusJSON(t, 0, repo); got.Review.Head == nil || *got.Review.Head != head || *got.Review.RemediationRecorded {
@@ -427,5 +475,159 @@ func TestStatusRequiresOwnershipForLinearSelectors(t *testing.T) {
 	workflowFile(t, readme, "Issue: PROJ-1\nRepo-ID: "+root+"\n")
 	if got := statusJSON(t, 0, repo, "--issue", "PROJ-1"); got.Task == nil || *got.Task.Issue != "PROJ-1" {
 		t.Fatal(got)
+	}
+}
+
+func TestStatusShowsLegacyRemediationAndChangedFile(t *testing.T) {
+	repo, reviewed, root, plans := statusTestRepo(t)
+	plan := statusPlan(t, plans, root, "issue-1", "main", "example/repo#1")
+	path := "tests/test_tool_guidance_eval.py"
+	workflowFile(t, filepath.Join(repo, path), "test update\n")
+	reviewTestGit(t, repo, "add", path)
+	reviewTestGit(t, repo, "commit", "-qm", "fix review finding")
+	workflowFile(t, filepath.Join(plan, "REVIEW-"+reviewed[:7]+".md"), fmt.Sprintf(`---
+head: %s
+---
+
+| Criterion | Verdict |
+| :-- | :-- |
+| CI passes | unmet |
+
+1. **[blocking] The check fails.**
+   - Status: fixed in 76ff866
+
+## Addressed
+`, reviewed))
+	statusReviewJSON(t, repo, map[string]string{
+		"commits_since": "1", "blocking": "null", "criteria_not_met": "null",
+		"remediation_recorded": "true", "recorded_fixes": "1", "recorded_not_fixed": "0",
+		"changed_files": `["tests/test_tool_guidance_eval.py"]`,
+	})
+	out, err := statusCLI(t, 0, repo, "--text")
+	for _, clause := range []string{"1 commit since review", "remediation recorded", "Blocking",
+		"1 fix recorded by the author, not confirmed by a later review", "1 changed file", path} {
+		if !strings.Contains(out, clause) {
+			t.Errorf("text missing %q:\n%s", clause, out)
+		}
+	}
+	if !strings.Contains(strings.Join(strings.Fields(out), " "), "Criteria not recorded") {
+		t.Errorf("text missing Criteria row:\n%s", out)
+	}
+	if err != "" || strings.Count(out, "not recorded") != 2 {
+		t.Fatalf("out=%s stderr=%s", out, err)
+	}
+	for _, clause := range []string{"approved", "verified", "correct", "ready", "Stage", "CI passes", "no fix recorded"} {
+		if strings.Contains(out, clause) {
+			t.Errorf("text contains %q:\n%s", clause, out)
+		}
+	}
+
+	before, _ := statusCLI(t, 0, repo, "--json")
+	tree := reviewTestGit(t, repo, "rev-parse", reviewed+"^{tree}")
+	if err := os.Remove(filepath.Join(repo, ".git", "objects", tree[:2], tree[2:])); err != nil {
+		t.Fatal(err)
+	}
+	diagnostic := "could not list changed files since review REVIEW-" + reviewed[:7] + ".md"
+	wantJSON := strings.Replace(before, `"changed_files":["tests/test_tool_guidance_eval.py"]`, `"changed_files":null`, 1)
+	wantJSON = strings.Replace(wantJSON, `"unreadable":[]`, `"unreadable":["`+diagnostic+`"]`, 1)
+	if got, err := statusCLI(t, 0, repo, "--json"); got != wantJSON || err != "WARNING: "+diagnostic+"\n" {
+		t.Fatalf("out=%s stderr=%s", got, err)
+	}
+	if got, err := statusCLI(t, 0, repo, "--text"); !strings.Contains(strings.Join(strings.Fields(got), " "), "Since review not available") ||
+		!strings.Contains(got, "1 fix recorded by the author") || err != "WARNING: "+diagnostic+"\n" {
+		t.Fatalf("out=%s stderr=%s", got, err)
+	}
+}
+
+func TestStatusCountsRecordedOutcomes(t *testing.T) {
+	repo, head, root, plans := statusTestRepo(t)
+	plan := statusPlan(t, plans, root, "issue-1", "main", "example/repo#1")
+	workflowFile(t, filepath.Join(plan, "REVIEW-"+head[:7]+".md"), fmt.Sprintf("---\nhead: %s\nblocking: 1\ncriteria_not_met: 3\n---\n", head)+
+		"Status: FIXED in `abc1234` (author note)\n"+
+		"  * **Status:** already fixed in abc1234\n"+
+		"    Status: verified in working tree (uncommitted)\n"+
+		"  - Status: DEFERRED\n"+
+		"1. Status: disagreed with the finding\n"+
+		"```inline example```\n"+
+		"__Status__: not reproducible\n"+
+		"Status: investigating\n"+
+		"- Details: Status: fixed in abc1234\n"+
+		"````markdown\n```\nStatus: fixed\n````\n"+
+		"~~~text\nStatus: deferred\n~~~\n")
+	statusReviewJSON(t, repo, map[string]string{
+		"blocking": "1", "criteria_not_met": "3", "recorded_fixes": "3",
+		"recorded_not_fixed": "3", "remediation_recorded": "false",
+	})
+	out, err := statusCLI(t, 0, repo, "--text")
+	for _, clause := range []string{"1 blocking at the reviewed commit", "3 criteria not marked as met at the reviewed commit",
+		"3 fixes recorded by the author, not confirmed by a later review", "3 findings recorded as deferred, disagreed, or not reproducible"} {
+		if !strings.Contains(out, clause) {
+			t.Errorf("text missing %q:\n%s", clause, out)
+		}
+	}
+	if err != "" {
+		t.Fatal(err)
+	}
+}
+
+func TestStatusRejectsInvalidReviewCounts(t *testing.T) {
+	repo, head, root, plans := statusTestRepo(t)
+	plan := statusPlan(t, plans, root, "issue-1", "main", "example/repo#1")
+	for _, invalid := range []string{"", "'2'", "\"2\"", "-1", "+1", "1.5", "2x", "99999999999999999999999999"} {
+		t.Run(fmt.Sprintf("%q", invalid), func(t *testing.T) {
+			workflowFile(t, filepath.Join(plan, "REVIEW-"+head[:7]+".md"), fmt.Sprintf(
+				"---\nhead: %s\nblocking: %s\ncriteria_not_met: %s\n---\n", head, invalid, invalid))
+			statusReviewJSON(t, repo, map[string]string{"blocking": "null", "criteria_not_met": "null"})
+			if out, err := statusCLI(t, 0, repo, "--text"); strings.Count(out, "not recorded") != 2 || err != "" {
+				t.Fatalf("out=%s stderr=%s", out, err)
+			}
+		})
+	}
+}
+
+func TestStatusListsChangedPathsSafely(t *testing.T) {
+	repo, _, root, plans := statusTestRepo(t)
+	workflowFile(t, filepath.Join(repo, ".gitmodules"), "[submodule \"module\"]\n\tpath = module\n\turl = ../module\n")
+	reviewTestGit(t, repo, "add", ".gitmodules")
+	reviewTestGit(t, repo, "commit", "-qm", "register module path")
+	reviewed := reviewTestGit(t, repo, "rev-parse", "HEAD")
+	plan := statusPlan(t, plans, root, "issue-1", "main", "example/repo#1")
+	workflowFile(t, filepath.Join(plan, "REVIEW-"+reviewed[:7]+".md"), fmt.Sprintf("---\nhead: %s\n---\n", reviewed))
+	reviewTestGit(t, repo, "mv", "file.txt", "a-renamed.txt")
+	path, displayPath := "b-space.txt", "b-space.txt"
+	if runtime.GOOS != "windows" {
+		path = " b-line\nbreak\x1b\u202e "
+		displayPath = " b-linebreak "
+	}
+	for _, file := range []string{path, "c.txt", "d.txt", "z-hidden.txt"} {
+		workflowFile(t, filepath.Join(repo, file), "")
+	}
+	reviewTestGit(t, repo, "add", ".")
+	reviewTestGit(t, repo, "update-index", "--add", "--cacheinfo", "160000,"+root+",module")
+	reviewTestGit(t, repo, "commit", "-qm", "change several paths")
+	reviewTestGit(t, repo, "config", "diff.renames", "true")
+	reviewTestGit(t, repo, "config", "submodule.module.ignore", "all")
+	orderFile := filepath.Join(t.TempDir(), "order")
+	workflowFile(t, orderFile, "z-hidden.txt\n")
+	reviewTestGit(t, repo, "config", "diff.orderFile", orderFile)
+	reviewTestGit(t, repo, "config", "diff.external", "false")
+	paths := []string{"a-renamed.txt", path, "c.txt", "d.txt", "file.txt", "module", "z-hidden.txt"}
+	if runtime.GOOS != "windows" {
+		paths[0], paths[1] = paths[1], paths[0]
+	}
+	want, err := json.Marshal(paths)
+	if err != nil {
+		t.Fatal(err)
+	}
+	statusReviewJSON(t, repo, map[string]string{"changed_files": string(want)})
+	out, warnings := statusCLI(t, 0, repo, "--text")
+	for _, clause := range []string{"7 changed files", "a-renamed.txt", displayPath, "c.txt", "d.txt", "file.txt", "2 more"} {
+		if !strings.Contains(out, clause) {
+			t.Errorf("text missing %q:\n%s", clause, out)
+		}
+	}
+	if warnings != "" || strings.ContainsAny(out, "\x1b\u202e") ||
+		strings.Contains(out, "line\nbreak") || strings.Contains(out, "z-hidden.txt") || strings.Contains(out, "module") {
+		t.Fatalf("out=%s stderr=%s", out, warnings)
 	}
 }

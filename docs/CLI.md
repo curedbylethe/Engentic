@@ -315,15 +315,37 @@ the one with the fewest commits since review. For equal counts, the latest
 recorded date wins, then the first filename in sort order. An `Addressed`
 section records remediation on the selected report.
 
+Status shows the blocking count and the count of criteria the review did not
+mark as met at the reviewed commit. Missing or invalid counts appear as
+"not recorded". It reads both counts from front matter.
+
+Status counts author-recorded fixes that have no confirmation from a later
+review. It also counts findings recorded as deferred, disagreed, or not
+reproducible. It reads `Status:` lines outside fenced code, including indented,
+bulleted, and bold labels. The value starts with `fixed`, `already fixed`, or
+`verified in working tree` for a fix. It starts with `deferred`, `disagreed`, or
+`not reproducible` for the other outcomes. Matching ignores case and skips
+unrecognized values.
+
+Status compares the reviewed commit with HEAD and includes submodule commit
+changes. A rename counts as two paths. Text lists the total and up to five
+paths. JSON lists every path. An exact HEAD review has zero commits since
+review and an empty changed-file list. If Git cannot list the changed files,
+status warns and keeps the rest of the report. In this case, `changed_files`
+is null and text shows "not available". Use the paths to judge what needs
+another look. A later commit leaves the review valid for its reviewed commit,
+and status makes no statement about approval or readiness. Verification results
+have no structured record for status to read, so the report omits them.
+
 Text is the default when stdout is a terminal. When redirected, status
 prints JSON. Use `--text` or `--json` to set the format explicitly.
 
 | JSON field | Meaning |
 | :-- | :-- |
-| `schema_version` | `1` for this format |
+| `schema_version` | `1` for this format. Adding keys keeps the version. Removing or renaming keys or changing their type or meaning increases it. |
 | `checkout` | `branch` (null when detached), full `head` SHA, and `dirty` |
 | `task` | `lane` (`plan` or `fastlane`), `issue`, `path`, recorded `branch`, `branch_matches`, recorded `pr`, and `plan_errors` |
-| `review` | `reports` count, `latest` report filename, reviewed `head` SHA, `commits_since`, and `remediation_recorded` |
+| `review` | `reports` count, `latest` report filename, reviewed `head` SHA, `commits_since`, `remediation_recorded`, counts `blocking` and `criteria_not_met`, outcome counts `recorded_fixes` and `recorded_not_fixed`, and the `changed_files` array |
 | `candidates` | Candidate paths when multiple tasks match a branch, empty otherwise |
 | `unreadable` | Diagnostics for files or directories skipped during inspection |
 
