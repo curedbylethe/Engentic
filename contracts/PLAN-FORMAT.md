@@ -48,6 +48,12 @@ An uncommitted change cannot add or clear a blocking finding at that commit.
 `0` means the review found no blocking findings. Treat a missing or invalid value as "not recorded".
 Existing reports remain valid without the field. Leave their front matter unchanged during remediation.
 
+In each new planned or fast-lane review report, also write `criteria_not_met: <count>`.
+Use the same number format as `blocking`.
+Count acceptance criteria at the reviewed commit with a verdict of `partly met`, `unmet`, or `unverifiable`.
+Exclude repository rules and claims added by the reviewer.
+Treat a missing or invalid count as "not recorded". Existing reports remain valid without this count.
+
 ## Stage statuses
 
 Add the exact line `Stage status: tracked` after the required headers in the plan index for every new plan. Record each status next to its stage. Start every stage in a new plan at `pending`.
