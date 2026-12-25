@@ -6,10 +6,10 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
-	"io/fs"
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"unicode/utf8"
 )
@@ -42,43 +42,40 @@ type SafetyHookRemovalPlan struct {
 	Skipped []SafetyHookSkip
 }
 
-// historicalPluginSHA256 holds every distinct shipped plugin content by
-// release tag (v0.1.0-v0.4.2, v0.5.0-v0.7.1). The embedded bundle hash is
-// added at plan time so a sibling change to the adapter is never stale.
+// historicalPluginSHA256 holds the exact hashes of the shipped plugins
+// through v0.7.2.
 var historicalPluginSHA256 = []string{
 	"ae486aa533c54ec49f3c681951d7ebe7afabaf51147a62691c0d41c29b5a2f41",
 	"48b27c1c1fd5713f851de1ed8e44409e8b802bab382961519893e9ef8ca41c8c",
+	"cb58d5679b07e677b21680b88bdf3d7ef49b6ca7dcec9f0428b2eb4365244d5f",
 }
 
 const (
-	hookRemoveAction        = "hook_remove"
-	hookDeletePluginAction  = "hook_delete_plugin"
-	pluginRelpath           = "adapters/opencode/one-way-door-guard.ts"
+	hookRemoveAction       = "hook_remove"
+	hookDeletePluginAction = "hook_delete_plugin"
+
 	safetyHookManualJSON    = "No file was changed. Inspect the hook entry at the reported path and remove it manually only if it is the legacy Engentic one-way-door hook; keep every other hook unchanged."
 	safetyHookManualPlugin  = "No file was changed. Inspect the plugin at the reported path; remove it manually only if it is the legacy Engentic one-way-door guard, otherwise keep it."
 	safetyHookManualMalform = "No file was changed because the JSON could not be verified. Fix or inspect the file at the reported path manually; the legacy hook entry, if present, was left untouched."
 	safetyHookManualPath    = "No file was changed. Path-safety checks refused this hook target. Resolve the redirect or symlink so the config lives under the home directory, or remove the legacy hook entry manually at the reported path; keep every other hook unchanged."
 )
 
-// verifiedPluginSHA256 returns the accepted plugin hashes: every historical
-// release plus the plugin embedded in the running binary.
-func verifiedPluginSHA256(assets fs.FS) map[string]bool {
-	set := make(map[string]bool, len(historicalPluginSHA256)+1)
-	for _, h := range historicalPluginSHA256 {
-		set[h] = true
-	}
-	if assets == nil {
-		assets = DefaultAssetBundle().FS
-	}
-	if data, err := fs.ReadFile(assets, pluginRelpath); err == nil {
-		sum := sha256.Sum256(data)
-		set[hex.EncodeToString(sum[:])] = true
-	}
-	return set
-}
-
 // safetyHookRemovalTarget resolves one harness hook target with the same
 // path discovery the installer uses, then applies install path safety.
+func safetyHookTargetPath(home, harness string) (string, bool) {
+	switch harness {
+	case "claude-code":
+		return filepath.Join(toklessConfigPath(home, "CLAUDE_CONFIG_DIR", filepath.Join(home, ".claude")), "settings.json"), true
+	case "codex":
+		return filepath.Join(toklessConfigPath(home, "CODEX_HOME", filepath.Join(home, ".codex")), "hooks.json"), true
+	case "opencode":
+		dir, _ := openCodeConfigPaths(home)
+		return filepath.Join(dir, "plugins", "engentic-one-way-door-guard.ts"), true
+	default:
+		return "", false
+	}
+}
+
 func safetyHookRemovalTarget(home, harness string) (string, error) {
 	target, ok := safetyHookTargetPath(home, harness)
 	if !ok {
@@ -97,16 +94,15 @@ func safetyHookRemovalTarget(home, harness string) (string, error) {
 // planSafetyHookRemoval plans (never writes) legacy safety-hook removal for
 // the requested harnesses. Path-safety problems are errors and abort the
 // whole plan; malformed or ambiguous files become per-file skips.
-func planSafetyHookRemoval(home string, harnesses []string, assets fs.FS) (*SafetyHookRemovalPlan, error) {
-	return planSafetyHookRemovalMode(home, harnesses, assets, false)
+func planSafetyHookRemoval(home string, harnesses []string) (*SafetyHookRemovalPlan, error) {
+	return planSafetyHookRemovalMode(home, harnesses, false)
 }
 
 // planSafetyHookRemovalMode optionally (uninstall) turns path refusals into
 // per-harness skips instead of aborting: uninstall must still remove shared
 // assets for users whose config dir is symlinked or redirected outside home.
-func planSafetyHookRemovalMode(home string, harnesses []string, assets fs.FS, collectRefusals bool) (*SafetyHookRemovalPlan, error) {
+func planSafetyHookRemovalMode(home string, harnesses []string, collectRefusals bool) (*SafetyHookRemovalPlan, error) {
 	plan := &SafetyHookRemovalPlan{Home: home}
-	pluginHashes := verifiedPluginSHA256(assets)
 	for _, harness := range harnesses {
 		if harness != "claude-code" && harness != "codex" && harness != "opencode" {
 			continue
@@ -161,7 +157,7 @@ func planSafetyHookRemovalMode(home string, harnesses []string, assets fs.FS, co
 			BeforeBytes: data, Mode: info.Mode().Perm(),
 		}
 		if harness == "opencode" {
-			if !pluginHashes[beforeSHA] {
+			if !slices.Contains(historicalPluginSHA256, beforeSHA) {
 				plan.Skipped = append(plan.Skipped, SafetyHookSkip{
 					Harness: harness, Target: target,
 					Reason: "plugin content does not match any verified Engentic release",
@@ -177,15 +173,11 @@ func planSafetyHookRemovalMode(home string, harnesses []string, assets fs.FS, co
 		if malformed {
 			// A file the removal planner cannot parse can still hold a legacy
 			// reference. Keep this evidence separate from verified ownership.
-			config, err := stripJSONC(string(data))
-			if err != nil {
-				config = string(data)
-			}
 			plan.Skipped = append(plan.Skipped, SafetyHookSkip{
 				Harness: harness, Target: target,
 				Reason:          "hook JSON is malformed or has an unexpected shape and was not rewritten",
 				Manual:          safetyHookManualMalform,
-				legacyReference: strings.Contains(config, "one-way-door"),
+				legacyReference: hookConfigMatches(data, "one-way-door", looksLikeEngenticHook),
 			})
 			continue
 		}
@@ -206,6 +198,41 @@ func planSafetyHookRemovalMode(home string, harnesses []string, assets fs.FS, co
 		plan.Entries = append(plan.Entries, entry)
 	}
 	return plan, nil
+}
+
+// Inspect decoded hook fields for guidance while keeping removal strict.
+func hookConfigMatches(data []byte, malformedHint string, match func(map[string]any) bool) bool {
+	config, err := stripJSONC(string(data))
+	if err != nil {
+		return strings.Contains(string(data), malformedHint)
+	}
+	doc, err := decodePlainObject([]byte(config))
+	if err != nil {
+		return strings.Contains(config, malformedHint)
+	}
+	return containsHookCommand(doc["hooks"], match)
+}
+
+func containsHookCommand(node any, match func(map[string]any) bool) bool {
+	switch value := node.(type) {
+	case map[string]any:
+		if (value["command"] != nil || value["commandWindows"] != nil) && match(value) {
+			return true
+		}
+		for _, child := range value {
+			if containsHookCommand(child, match) {
+				return true
+			}
+		}
+	case []any:
+		return slices.ContainsFunc(value, func(child any) bool { return containsHookCommand(child, match) })
+	}
+	return false
+}
+
+func hasLegacyHookEntries(raw []byte) bool {
+	value, err := decodePlain(raw)
+	return err == nil && containsHookCommand(value, looksLikeEngenticHook)
 }
 
 func sha256Hex(data []byte) string {
@@ -473,28 +500,44 @@ func safetyHookTemplates(harness string) []hookTemplate {
 	return nil
 }
 
-// looksLikeEngenticHook joins command, commandWindows and args before
-// testing, because the shipped Windows form splits them across fields.
+const legacyWrapperName = "one-way-door-guard.sh"
+
+// Recognize actual wrapper or legacy CLI invocations. An unrelated command
+// can use the words "one-way-door" without depending on Engentic.
 func looksLikeEngenticHook(entry map[string]any) bool {
-	var b strings.Builder
 	for _, key := range []string{"command", "commandWindows"} {
-		if s, ok := entry[key].(string); ok {
-			b.WriteString(s)
-			b.WriteByte(' ')
+		command, _ := entry[key].(string)
+		if filepath.Base(extractHookScriptToken(command)) == legacyWrapperName {
+			return true
 		}
-	}
-	switch a := entry["args"].(type) {
-	case string:
-		b.WriteString(a)
-	case []any:
-		for _, x := range a {
-			if s, ok := x.(string); ok {
-				b.WriteString(s)
-				b.WriteByte(' ')
+
+		// Native Windows forms can place the subcommand in a separate args
+		// field. Normalize path separators before tokenizing the executable.
+		words := splitShellWords(strings.ReplaceAll(command, "\\", "/"))
+		if len(words) == 0 {
+			continue
+		}
+		switch strings.ToLower(filepath.Base(words[0])) {
+		case "engentic", "engentic.exe", "agent-kit", "agent-kit.exe":
+		default:
+			continue
+		}
+		if key == "command" && len(words) == 1 {
+			switch args := entry["args"].(type) {
+			case string:
+				words = append(words, splitShellWords(args)...)
+			case []any:
+				for _, arg := range args {
+					text, _ := arg.(string)
+					words = append(words, text)
+				}
 			}
 		}
+		if len(words) >= 3 && words[1] == "hook" && words[2] == "one-way-door" {
+			return true
+		}
 	}
-	return strings.Contains(b.String(), "one-way-door")
+	return false
 }
 
 func entryMatchesTemplate(entry map[string]any, matcher string, templates []hookTemplate) bool {
@@ -532,7 +575,7 @@ func removeVerifiedSafetyHooks(data []byte, harness string) (after []byte, chang
 	}
 	preRaw, ok := hooksObj.get("PreToolUse")
 	if !ok {
-		return data, false, false, false
+		return data, false, hasLegacyHookEntries(hooksRaw), false
 	}
 	preArr, err := parseRawArray(preRaw)
 	if err != nil {
@@ -573,9 +616,6 @@ func removeVerifiedSafetyHooks(data []byte, harness string) (after []byte, chang
 				dropped = true
 				continue
 			}
-			if looksLikeEngenticHook(entryMap) {
-				ambiguous = true
-			}
 			kept = append(kept, hv)
 		}
 		if !dropped {
@@ -589,7 +629,7 @@ func removeVerifiedSafetyHooks(data []byte, harness string) (after []byte, chang
 		newGroups = append(newGroups, group.marshal("      "))
 	}
 	if !changed {
-		return data, false, ambiguous, false
+		return data, false, hasLegacyHookEntries(hooksRaw), false
 	}
 	if len(newGroups) == 0 {
 		hooksObj.delete("PreToolUse")
@@ -599,7 +639,9 @@ func removeVerifiedSafetyHooks(data []byte, harness string) (after []byte, chang
 	if len(hooksObj.keys) == 0 {
 		root.delete("hooks")
 	} else {
-		root.set("hooks", hooksObj.marshal("  "))
+		remaining := hooksObj.marshal("  ")
+		ambiguous = hasLegacyHookEntries(remaining)
+		root.set("hooks", remaining)
 	}
 	return append(root.marshal(""), '\n'), true, ambiguous, false
 }

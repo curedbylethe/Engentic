@@ -2,9 +2,7 @@
 
 ## Purpose
 
-Find how and why another project implements a feature, compare approaches, and judge whether the mechanism fits the target.
-
-Scope from the question and any named source, target, or issue; each is optional. Ask the minimum clarification when the feature or authorization is unclear.
+Compare how and why projects implement a feature. Judge target fit. Scope from the question and any optional source, target, or issue. Ask only what is needed if the feature or authorization is unclear.
 
 ## Procedure
 
@@ -29,7 +27,7 @@ Cite source or specification claims as `owner/repo@<sha>:<path>#L<a>-L<b>`. Reso
 
 ## Target fit
 
-Separate the essential mechanism from complexity serving only the source project. In the target, check existing capabilities, dependencies, language, conventions, architecture, and constraints. Compare the direct implementation and alternatives, including dependency, performance, security, and maintenance costs. Recommend adoption, adaptation, a simpler alternative, further investigation, or rejection at minimum scope.
+Separate the essential mechanism from source-specific complexity. Check target capabilities, dependencies, language, conventions, architecture, and constraints. Compare the direct implementation and alternatives on dependency, performance, security, and maintenance costs. Recommend adoption, adaptation, a simpler alternative, further investigation, or rejection at minimum scope.
 
 ## Proportionality
 
@@ -37,11 +35,13 @@ Stop when evidence supports the decision or authorization blocks it. State the r
 
 ## Reuse
 
-Before investigating, list only `Question:` and `Status:` lines of the repository namespace's `RESEARCH/` reports as a separate command. Then open only matching reports and check source revision, target repository, feature scope, target changes, and material unverified findings. Reuse valid evidence, refresh stale parts, or save a successor and mark the old report superseded.
+Before investigating, list only `Question:` and `Status:` lines of the repository namespace's `RESEARCH/` reports as a separate command. Then open only matching reports and check source revision, target repository, feature scope, target changes, and material unverified findings. Reuse valid evidence or refresh stale parts.
+
+Save the successor before marking the earlier report. Use `Status: current; revised by <slug>` for partial revisions and state which conclusions changed in the successor. Use `Status: superseded by <slug>` for full replacements. Keep links to superseded reports as history and label the evidence as superseded wherever used.
 
 ## Output
 
-Save a report without being asked when research ends in a recommendation or issue candidates for a target repository; short question-and-answer research stays in the conversation. Resolve the canonical repository namespace's `RESEARCH/<kebab-slug>.md` through [Workflow](WORKFLOW.md) sections 0, 3, and 9, even when an issue is known. Ask before replacing a report.
+Save target recommendations or issue candidates in a report by default. Keep short Q&A in the conversation. Resolve standalone `RESEARCH/<kebab-slug>.md` in the canonical repository namespace through [Workflow](WORKFLOW.md) sections 0, 3, and 9, even for known issues. Ask before replacing a report. Without a target, use the conversation or a user-chosen path.
 
 Start every report with these lines:
 
@@ -53,9 +53,13 @@ Status: current
 Issues: <issue references, possibly empty>
 ```
 
-Then use `Decision`, `Findings`, `Rejected or already tried`, `Reopen when`, and `Open questions`; Findings keeps evidence, target fit, and uncertainty. Save the successor before setting the old `Status: superseded by <slug>`. `engentic-issue` appends filed references to `Issues:`; `engentic-plan` records matching slugs in the plan index. Without a target repository, use the conversation or a user-chosen path.
+Then use `Decision`, `Findings`, `Rejected or already tried`, `Reopen when`, and `Open questions`. Findings keeps evidence, target fit, and uncertainty.
 
-Cover question, provenance, license, mechanism, architecture, evidence-backed findings, target applicability, alternatives, recommendation, and open questions; shorten for small investigations. Follow the [Aporia rules](APORIA-BRIDGE.md) for optional HTML reports and visualizations.
+Cover question, provenance, license, mechanism, architecture, evidence-backed findings, target applicability, alternatives, recommendation, and open questions. Shorten for small investigations. Follow the [Aporia rules](APORIA-BRIDGE.md) for optional HTML reports and visualizations.
+
+## Report links
+
+When adding an issue to a report's `Issues:` line, add its `Research: <slug>` line once to the existing plan index or scope note for that issue, within the same namespace. Keep links in stable order.
 
 ## Trust, authorization, and licensing
 

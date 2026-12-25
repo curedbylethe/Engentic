@@ -2,7 +2,9 @@ package workflow
 
 import (
 	"fmt"
+	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -75,6 +77,28 @@ func TestCheckPlanReadme(t *testing.T) {
 	}
 	check(header)
 	check(header+noArtifacts, "GAPS.md exists but README says 'Gaps: none'; delete the README line", "OPEN-QUESTIONS.md exists")
+}
+
+func TestCheckPlanBranch(t *testing.T) {
+	dir := t.TempDir()
+	identityTestWrite(t, filepath.Join(dir, "README.md"), planHeader+noArtifacts)
+	writePlanStage(t, dir, "01-a", "none", "- a", "\n- c")
+	checkDiagnostics(t, CheckPlan(dir, ""))
+	path := filepath.Join(dir, "BRANCH")
+	for _, tc := range []struct{ content, problem string }{
+		{"fix/login\r\n", ""},
+		{"Branch: fix/login", "invalid Git branch name"},
+		{"", "empty"},
+		{"\ufefffeat/x\n", "leading UTF-8 byte order mark"},
+	} {
+		identityTestWrite(t, path, tc.content)
+		got := CheckPlan(dir, "")
+		if tc.problem == "" {
+			checkDiagnostics(t, got)
+		} else {
+			checkDiagnostics(t, got, path, tc.problem, "Write only the branch name on one line.")
+		}
+	}
 }
 
 func TestCheckPlanDependencies(t *testing.T) {
@@ -192,4 +216,40 @@ func TestCheckPlanMissingReadme(t *testing.T) {
 	identityTestWrite(t, readme, planHeader+noArtifacts)
 	checkDiagnostics(t, CheckPlan(dir, ""))
 	checkDiagnostics(t, CheckPlan(dir, t.TempDir()), "gone/thing.py", "absent/place.go")
+}
+
+func TestCheckPlanResearchLinks(t *testing.T) {
+	root := t.TempDir()
+	namespace := filepath.Join(root, "repo-0123456789ab")
+	dir := filepath.Join(namespace, "issue-1")
+	reports := filepath.Join(namespace, "RESEARCH")
+	identityTestWrite(t, filepath.Join(reports, "current.md"), "Status: current\n")
+	identityTestWrite(t, filepath.Join(reports, "superseded.md"), "Status: superseded by current\n")
+	identityTestWrite(t, filepath.Join(reports, "missing-extra.md"), "Status: current\n")
+	identityTestWrite(t, filepath.Join(namespace, "outside.md"), "Status: current\n")
+	if err := os.Mkdir(filepath.Join(reports, "directory.md"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	writePlanStage(t, dir, "01-a", "none", "- a", "\n- c")
+	body := planHeader + noArtifacts +
+		"Research: current\r\nResearch: missing\nResearch: superseded\nResearch: directory\n" +
+		"Research: ../outside\nResearch: bad\x1b[31m\u0085slug\n"
+	readme := filepath.Join(dir, "README.md")
+	identityTestWrite(t, readme, body)
+	want := []string{
+		"README.md: no saved report for Research: missing",
+		"README.md: no saved report for Research: directory",
+		"README.md: invalid research slug '../outside'",
+		`README.md: invalid research slug 'bad\x1b[31m\x85slug'`,
+	}
+	if got := CheckPlanResearchLinks(dir); !slices.Equal(got, want) {
+		t.Errorf("research warnings = %q, want %q", got, want)
+	}
+	checkDiagnostics(t, CheckPlan(dir, ""))
+
+	identityTestWrite(t, readme, planHeader+noArtifacts)
+	checkDiagnostics(t, CheckPlanResearchLinks(dir))
+	legacy := filepath.Join(root, "legacy", "issue-1")
+	identityTestWrite(t, filepath.Join(legacy, "README.md"), body)
+	checkDiagnostics(t, CheckPlanResearchLinks(legacy))
 }

@@ -222,6 +222,71 @@ func TestStatusSelectsOnlyApplicableReviews(t *testing.T) {
 	}
 }
 
+func TestStatusBranchFile(t *testing.T) {
+	repo, _, root, plans := statusTestRepo(t)
+	worker := filepath.Join(t.TempDir(), "worker")
+	reviewTestGit(t, repo, "worktree", "add", "-qb", "fix/login", worker)
+	plan := statusPlan(t, plans, root, "issue-7", "", "example/repo#7")
+	path := filepath.Join(plan, "BRANCH")
+	for _, tc := range []struct{ name, content, problem string }{
+		{"missing", "", ""},
+		{"LF", "fix/login\n", ""},
+		{"CRLF", "\r\n \tfix/login \r\n\r\n", ""},
+		{"no final line break", " fix/login \t", ""},
+		{"labelled", "Branch: fix/login\n", "invalid Git branch name"},
+		{"two lines", "fix/login\nBase: abc123\n", "multiple non-empty lines"},
+		{"two names", "fix/login\r\nfix/other\r\n", "multiple non-empty lines"},
+		{"empty", "", "empty"},
+		{"blank", " \t\r\n\n", "empty"},
+		{"invalid UTF-8", "\xff", "invalid UTF-8"},
+		{"control character", "fix/login\x1b[31m", "invalid Git branch name"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			missing := tc.name == "missing"
+			if !missing {
+				workflowFile(t, path, tc.content)
+			}
+			byBranch := statusJSON(t, 0, worker)
+			byIssue := statusJSON(t, 0, worker, "--issue", "7")
+			out, stderr := statusCLI(t, 0, worker, "--issue", "7", "--text")
+			valid := !missing && tc.problem == ""
+			if (byBranch.Task != nil) != valid || byIssue.Task == nil {
+				t.Fatalf("branch lookup: %+v; issue lookup: %+v", byBranch, byIssue)
+			}
+			task := byIssue.Task
+			if valid {
+				if task.Branch == nil || *task.Branch != "fix/login" || task.BranchMatches == nil || !*task.BranchMatches ||
+					!strings.Contains(out, "fix/login (matches checkout)") {
+					t.Fatalf("task %+v; text %q", task, out)
+				}
+			} else if task.Branch != nil || task.BranchMatches != nil || strings.Contains(out, "differs from checkout") ||
+				strings.Contains(out, "Base: abc123") || strings.Contains(out, "Branch: fix/login") ||
+				!strings.Contains(out, "none recorded") {
+				t.Fatalf("task %+v; text %q", task, out)
+			}
+			if tc.problem == "" {
+				if len(byBranch.Unreadable)+len(byIssue.Unreadable)+len(task.PlanErrors) != 0 || stderr != "" {
+					t.Fatalf("unexpected diagnostics: %+v, %+v, %q", byBranch, byIssue, stderr)
+				}
+			} else {
+				for _, diagnostic := range []string{strings.Join(byBranch.Unreadable, "\n"),
+					strings.Join(byIssue.Unreadable, "\n"), strings.Join(task.PlanErrors, "\n"), stderr} {
+					if !strings.Contains(diagnostic, path) || !strings.Contains(diagnostic, tc.problem) ||
+						!strings.Contains(diagnostic, "Write only the branch name on one line.") ||
+						strings.Contains(diagnostic, "unreadable") || strings.Contains(diagnostic, "\x1b") {
+						t.Errorf("unexpected diagnostic: %q", diagnostic)
+					}
+				}
+			}
+			if !missing {
+				if got, err := os.ReadFile(path); err != nil || string(got) != tc.content {
+					t.Fatalf("BRANCH changed to %q: %v", got, err)
+				}
+			}
+		})
+	}
+}
+
 func TestStatusFailuresAndLegacyLayout(t *testing.T) {
 	repo, _, root, plans := statusTestRepo(t)
 	plan := statusPlan(t, plans, root, "issue-1", "main", "example/repo#1")
@@ -235,13 +300,23 @@ func TestStatusFailuresAndLegacyLayout(t *testing.T) {
 	broken := filepath.Join(filepath.Dir(plan), "issue-3", "BRANCH")
 	workflowFile(t, broken, "\xff")
 	out, warnings := statusCLI(t, 0, repo)
-	if !strings.HasPrefix(out, `{"schema_version":1,"checkout":`) || !strings.Contains(warnings, "WARNING: skipped unreadable BRANCH") ||
+	if !strings.HasPrefix(out, `{"schema_version":1,"checkout":`) || !strings.Contains(warnings, "WARNING: skipped BRANCH file") ||
 		!strings.Contains(warnings, broken) {
 		t.Fatalf("out=%s stderr=%s", out, warnings)
 	}
+	if got := statusJSON(t, 0, repo); got.Task == nil || got.Task.Path != plan {
+		t.Fatalf("unrelated BRANCH changed the selected task: %+v", got)
+	}
 	other := statusPlan(t, plans, root, "issue-4", "main", "example/repo#4")
-	if got := statusJSON(t, 1, repo, "--json"); len(got.Candidates) != 2 || got.Task != nil {
-		t.Fatal(got)
+	ambiguous, warnings := statusCLI(t, 1, repo, "--json")
+	var got workflow.StatusReport
+	if err := json.Unmarshal([]byte(ambiguous), &got); err != nil || len(got.Candidates) != 2 || got.Task != nil ||
+		got.Candidates[0] != plan || got.Candidates[1] != other ||
+		!strings.Contains(warnings, plan) || !strings.Contains(warnings, other) {
+		t.Fatalf("out=%s stderr=%s error=%v", ambiguous, warnings, err)
+	}
+	if got := statusJSON(t, 0, repo, "--issue", "4"); got.Task == nil || got.Task.BranchMatches == nil || !*got.Task.BranchMatches {
+		t.Fatalf("issue selector did not disambiguate: %+v", got)
 	}
 	if err := os.Remove(filepath.Join(other, "BRANCH")); err != nil {
 		t.Fatal(err)

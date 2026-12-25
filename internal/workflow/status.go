@@ -195,11 +195,10 @@ func InspectStatus(repoRoot, issue, slug, branch string) (StatusReport, error) {
 		}
 		recordedBranch := headers["branch"]
 		if lane == "plan" {
-			raw, err := readPlanBranch(joinPlanPath(path, "BRANCH"))
+			recordedBranch, err = readPlanBranch(joinPlanPath(path, "BRANCH"))
 			if err != nil {
 				warn(err)
 			}
-			recordedBranch = pythonTrim(string(raw))
 			task.PlanErrors = CheckPlan(path, repoRoot)
 			if task.PlanErrors == nil {
 				task.PlanErrors = []string{}

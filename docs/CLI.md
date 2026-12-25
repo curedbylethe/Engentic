@@ -1,6 +1,6 @@
 # Engentic CLI
 
-`engentic` is a standalone compiled Go binary with embedded runtime assets (`skills/`, `contracts/`, `rules/`, `schemas/`, `hooks/`, `adapters/`). It requires no source checkout or Python runtime for end-user installation or day-to-day operation. Subcommand `--help` renders standard double-dash GNU flags (e.g. `--dry-run`, `--apply`, `--home`).
+`engentic` is a standalone compiled Go binary with embedded runtime assets (`skills/`, `contracts/`, `rules/`, `schemas/`, `adapters/`). It requires no source checkout or Python runtime for end-user installation or day-to-day operation. Subcommand `--help` renders standard double-dash GNU flags (e.g. `--dry-run`, `--apply`, `--home`).
 
 ## Installation store and developer wrapper
 
@@ -130,19 +130,19 @@ prints that version string unchanged.
 | `engentic decide <add\|list\|check> [...]` | Appends to, prints the current entries of, or checks the repository's append-only decision log |
 | `engentic init [--root PATH] [--apply FILE \| --prepare FILE --overlay-file FILE] [--verbose]` | Read-only project discovery, proposal preparation, and atomic `.agents/workflow.md` apply |
 | `engentic session <extract\|approve\|check-approval\|revoke> [...]` | Offline session sanitizer and SHA-256-bound approval manifests |
-| `engentic hook one-way-door [--decision ask\|deny]` | `PreToolUse` guardrail evaluator invoked by `hooks/one-way-door-guard.sh` |
+| `engentic hook one-way-door [--decision ask\|deny]` | Compatibility command that warns when a legacy hook calls it |
 | `engentic hook remove [--dry-run \| --apply] [--home PATH] [--only HARNESS]... [--backup-root PATH] [--ownership-file PATH] [--json \| --text]` | Removes verified legacy one-way-door safety-hook entries; dry-run by default. See [legacy safety-hook removal](#legacy-safety-hook-removal-engentic-hook-remove). |
 | `engentic review dispatch [...]` | Opt-in detached worktree review dispatch for `cmux` |
 
 `install` supports `--dry-run` (default), `--apply`, `--only`, `--with-hooks`,
 `--with-tools`, `--home`, `--backup-root`, `--ownership-file`, `--prune-managed-broken`,
 `--full-diff`, `--migrate`, and `--review-token`. `rollback` supports `--force`:
-- `--with-hooks` is deprecated. It still reports the legacy snippets in `opt_in_hooks` and leaves hook configuration untouched.
+- `--with-hooks` is accepted for CLI compatibility. It prints a retirement warning to stderr and returns an empty `opt_in_hooks` array. Use native permissions and sandboxing for new installations.
 - `install --apply` writes an immutable release directory under `$HOME/.agents/engentic/releases/<version>-<digest12>/` (with `RELEASE.json`) through a temporary directory and a no-replace rename, and refuses an existing release whose digest differs.
-- A `current` symlink selects the active release (`releases/<id>`). Owned `contracts`, `rules`, `schemas`, and `hooks` links plus harness skill links point through `current`, so upgrades only swap `current`. `--link-bin` is refused by the binary, and the resolved executable path is never stored in configuration. On Windows, `current` and the other owned directory links are NTFS junctions, which require no administrator rights.
+- A `current` symlink selects the active release (`releases/<id>`). Owned `contracts`, `rules`, and `schemas` links plus harness skill links point through `current`. When an old owned `hooks` link points through `current`, an upgrade retargets it to the previous release before switching `current`. Rollback restores the original links. `--link-bin` is refused by the binary, and the resolved executable path is never stored in configuration. On Windows, `current` and the other owned directory links are NTFS junctions, which require no administrator rights.
 - Applying over a v0.3.x Python install converts owned links to store targets, removes the owned `scripts` link, removes `$HOME/.local/bin/engentic` only when the manifest records it as owned and its current target matches the recorded target (leaving unowned or drifted launchers untouched and reported), and writes ownership manifest version 2. Every change rolls back with the returned timestamp.
 - `doctor` reports a materialized release older than or different from the binary, a managed rule block that is stale (out of date with the binary) vs edited after apply (distinct warnings, both naming `engentic install --apply`), an up-to-date block as `PASS`, a stale skill set, `PATH` resolving `engentic` to a different executable, and engentic hook commands outside `$HOME/.agents/engentic/hooks/`. On Windows, `doctor` also warns (`hooks-posix-only`) only when an installed Claude or Codex config still invokes the POSIX `one-way-door-guard.sh` shell hook; native Windows invocations still receive the legacy migration warning.
-- `uninstall` removes owned release directories and `current` along with the other owned entries (preserving unrelated files, with rollback support).
+- `uninstall` removes owned release directories and `current` along with the other owned entries (preserving unrelated files, with rollback support). When it removes the shared legacy wrapper, it warns to review any surviving user or project hook references and reports the wrapper path in `legacy_hook_wrapper_removed`.
 - Mutating commands refuse ownership manifests newer than schema version 2 while read-only inspection (`--dry-run` and `doctor`) still works.
 
 ### Doctor output
@@ -199,6 +199,30 @@ and `decide check [file]` exits nonzero for a malformed log: ids out of order,
 a supersede link to a missing or later entry, or an entry superseded twice.
 `check-plan` runs the same check on the log beside a canonical plan.
 
+A new entry does not inherit the task of the entry it replaces.
+
+Use `decide add --task <issue-or-slug>` to name a task. Repeat `--task` to
+store several tasks on one `Task:` line. The command accepts the issue forms
+and slugs used by `status`, removes duplicates, and accepts a slug before its
+plan exists. A bare issue uses the checkout's forge repository when available.
+For example, `'#12'` and its issue URL store the same `owner/repo#12` reference.
+Without a forge origin, a bare issue stays bare. A URL on a different host
+keeps its host qualifier. The port does not affect whether the host matches
+the checkout's forge. Invalid task values exit with status 2.
+
+If you omit `--task`, `decide add` looks for the worktree's branch in plans
+and fast-lane notes. An issue-free plan uses its directory name. An issue-free
+note uses its file name without `.md`. A plan and note can agree on one task.
+If the lookup is inconclusive, the command saves the decision and prints one
+line on stderr explaining why it could not record a task. Use `--task none`
+alone to mark a decision as deliberately unassociated and skip inference.
+
+Use `decide list --task <issue-or-slug>` to filter entries. Use `--task none` for
+deliberately unassociated entries. If a number can also name an inferred slug,
+use `#` before the number to filter only by issue. An absent `Task:` line
+means "not recorded" and never means "no task". Each filtered list reports
+the count of current entries without a recorded task on stderr.
+
 `engentic validate verify-citations <report> --checkout OWNER/REPO=PATH`
 exits nonzero for a missing file, an out-of-range line, or a reversed range. It
 reports an unavailable checkout or revision as unchecked and prints a per-report
@@ -207,13 +231,16 @@ It checks `owner/repo@<sha>:<path>#L<a>-L<b>` citations with local `git show`
 and never fetches, builds, or runs checkout code. The standalone contributor
 helper is `scripts/verify-citations.py`.
 
-`engentic hook one-way-door [--decision ask|deny]` is the `PreToolUse` guard
-that `hooks/one-way-door-guard.sh` calls. It reads the tool payload on stdin and
-prints JSON with `"permissionDecision": "ask"` or `"deny"` when triggered. An
-unsupported `--decision` value prints `deny`. When the `engentic` binary is
-absent from `PATH` or fails to execute, `hooks/one-way-door-guard.sh` interrupts
-the call with the configured `--decision` instead of running a Python fallback. On Windows, harness configs invoke `engentic.exe hook one-way-door` directly (Codex `commandWindows`, Claude exec-form snippet); the shell wrapper itself remains POSIX-only.
-The guard is defense in depth, not a security boundary ([security model](SECURITY-MODEL.md)).
+`engentic hook one-way-door [--decision ask|deny]` remains available for calls
+from existing POSIX wrappers and Windows configurations. It exits 0 and emits
+a structured retirement warning. Native harness permissions still govern the
+tool call. A previously copied OpenCode plugin can continue to run until you
+remove it.
+
+The installer keeps the previously installed shared POSIX wrapper reachable
+through its existing path during upgrades. Run `engentic doctor` for the affected
+settings and follow the migration guide to remove verified legacy callers.
+Fresh installations contain no wrapper.
 
 ### Legacy safety-hook removal (`engentic hook remove`)
 
@@ -264,9 +291,12 @@ in the same backup manifest for rollback, and warns about any entries it kept.
 `resolve-plan` keys paths by the Git root commit and names issue plans `issue-<N>`. Use `--repo-root` to select a checkout, `--slug` for a plan without an issue, and `--new-identity` to start a new namespace after a history change. The CLI treats automatically detected local origins as repositories without a forge remote. Pass a valid forge URL with `--remote` to override origin. Pin a 40-character `Repo-ID` under `## Identity` in `.agents/workflow.md` for empty, shallow, or rewritten histories. Previous remote-keyed plans are discovered read-only. On Windows, returned plan paths use native separators and retain drive or UNC roots.
 
 When you look up a plan with `resolve-plan --branch`, the command warns on stderr
-about inaccessible plan directories and unreadable or invalid UTF-8 `BRANCH`
-files. A unique valid match returns JSON on stdout. If no valid plan matches,
-or more than one matches, the command exits 1.
+about inaccessible plan directories and unreadable, malformed, or empty
+`BRANCH` files. Write only a valid Git branch name on one line in `BRANCH`.
+Save the file as UTF-8 without a byte order mark. Surrounding whitespace,
+CRLF, and a missing final newline are accepted. A unique valid match returns
+JSON on stdout. If no valid plan matches, or more than one matches, the command
+exits 1.
 
 After a forge rename, lookup can refuse a plan or fast-lane note because its
 recorded repository differs from origin. If the refusal suggests `--remote`,
@@ -279,9 +309,14 @@ When a plan lookup or migration reads a `README.md` that exists, it must be a re
 
 `migrate-plans` previews moves as JSON. Pass `--apply` to move plans without replacing targets. Flat legacy plans and notes must identify the current repository in their `Repo:` header to be selected. Standalone review and gap files in the fast-lane directory stay in place. The command refuses selected items with mismatched or missing required headers, existing targets, or symlinks (junctions and other reparse points on Windows). Unsupported atomic rename operations fail closed. To reverse a completed move, move the plan back manually.
 
-`check-plan` accepts an optional `--repo-root <checkout>`. With it, each stage
-file's cited repository paths are resolved under that directory and an
-unresolved path exits 1. Without it, only the structural checks run.
+`check-plan` reports invalid `BRANCH` files. Plans can omit `BRANCH` before
+branch creation. With `--repo-root <checkout>`, the command also checks
+stage citations under that directory and exits 1 if a path is unresolved.
+
+For canonical plans, `check-plan` looks for each `Research: <slug>` link in
+the repository namespace's `RESEARCH/` directory. Missing reports and invalid
+slugs produce warnings on stderr. A plan with only warnings still prints
+`check-plan: PASS` and exits 0. Links to saved superseded reports are valid.
 
 ```sh
 engentic validate check-plan <plan-dir> --repo-root .
@@ -348,6 +383,10 @@ prints JSON. Use `--text` or `--json` to set the format explicitly.
 | `review` | `reports` count, `latest` report filename, reviewed `head` SHA, `commits_since`, `remediation_recorded`, counts `blocking` and `criteria_not_met`, outcome counts `recorded_fixes` and `recorded_not_fixed`, and the `changed_files` array |
 | `candidates` | Candidate paths when multiple tasks match a branch, empty otherwise |
 | `unreadable` | Diagnostics for files or directories skipped during inspection |
+
+Status includes malformed and empty `BRANCH` files in `unreadable`. When a
+selector finds the plan with the invalid file, status also reports the problem
+in `plan_errors` and sets `branch` and `branch_matches` to null.
 
 Every report includes these keys. A null value means the field has no
 recorded value. For example, `task` and `review` are null when no task is

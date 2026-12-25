@@ -97,6 +97,9 @@ func runValidate(args []string, stdout, stderr io.Writer) int {
 			dir = "."
 		}
 		diagnostics = workflow.CheckPlan(dir, repoRoot)
+		for _, warning := range workflow.CheckPlanResearchLinks(dir) {
+			fmt.Fprintln(stderr, "WARNING:", warning)
+		}
 	case "check-skills":
 		dir := positionals[0]
 		if dir == "" {

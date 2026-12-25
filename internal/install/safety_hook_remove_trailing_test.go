@@ -17,7 +17,7 @@ func TestPlanSafetyHookRemovalTrailingTextIsMalformed(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			home := t.TempDir()
 			writeRemovalFixture(t, home, ".claude/settings.json", body)
-			plan, err := planSafetyHookRemoval(home, []string{"claude-code"}, nil)
+			plan, err := planSafetyHookRemoval(home, []string{"claude-code"})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -36,7 +36,7 @@ func TestPlanSafetyHookRemovalRootKeyNotHTMLEscaped(t *testing.T) {
 	home := t.TempDir()
 	body := `{"a&b": 1, "c<d>": 2, "hooks":{"PreToolUse":[{"matcher":"Bash|Write|Edit|MultiEdit","hooks":[{"type":"command","command":"$HOME/.agents/engentic/hooks/one-way-door-guard.sh","timeout":5}]}]}}`
 	writeRemovalFixture(t, home, ".claude/settings.json", body)
-	plan, err := planSafetyHookRemoval(home, []string{"claude-code"}, nil)
+	plan, err := planSafetyHookRemoval(home, []string{"claude-code"})
 	if err != nil {
 		t.Fatal(err)
 	}
