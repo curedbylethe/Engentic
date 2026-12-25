@@ -64,7 +64,6 @@ type installerSetup struct {
 	tools         []string
 	toolHarnesses []string
 	reviewToken   string
-	safetyHooks   bool
 }
 
 func runInstaller(command string, args []string, stdout, stderr io.Writer, setup *installerSetup) int {
@@ -82,7 +81,7 @@ func runInstaller(command string, args []string, stdout, stderr io.Writer, setup
 	var only stringSliceFlag
 	flags.Var(&only, "only", "Limit to harness(es): claude-code, codex, opencode, pi, antigravity, copilot, cursor")
 	withTools := flags.Bool("with-tools", false, "Add RTK, ProjectMem, Context-Mode and CodeGraph through Tokless")
-	withHooks := flags.Bool("with-hooks", false, "Report opt-in guardrail hook snippets without auto-editing configs")
+	withHooks := flags.Bool("with-hooks", false, "Deprecated: report legacy safety hook snippets without editing configs")
 	pruneManagedBroken := flags.Bool("prune-managed-broken", false, "Remove broken symlinks owned by engentic")
 	fullDiff := flags.Bool("full-diff", false, "Include surrounding lines in dry-run diffs")
 	linkBin := flags.Bool("link-bin", false, "Unsupported in standalone binary (refused; install binary on PATH directly)")
@@ -219,14 +218,13 @@ func runInstaller(command string, args []string, stdout, stderr io.Writer, setup
 	if setup != nil {
 		tools = setup.tools
 		toolHarnesses = setup.toolHarnesses
-		emitJSON = func(v any) int { return printSetupResult(stdout, stderr, v, setup.safetyHooks) }
+		emitJSON = func(v any) int { return printSetupResult(stdout, stderr, v) }
 	}
 
 	opts := install.PlanOptions{
 		Home: *home, Only: only, OwnershipPath: *ownershipFile,
 		PruneManagedBroken: *pruneManagedBroken, WithHooks: *withHooks, FullDiff: *fullDiff, LinkBin: *linkBin,
 	}
-	opts.InstallSafetyHooks = setup != nil && setup.safetyHooks
 	applyOpts := install.ApplyOptions{PlanOptions: opts, BackupRoot: bRoot, Migrate: *migrate, ReviewToken: *reviewToken}
 	if setup != nil && setup.reviewToken != "" {
 		applyOpts.Migrate = true
