@@ -98,13 +98,13 @@ func TestRecordPlanRendering(t *testing.T) {
 		"Written by the author", "From recorded files", "Blocking findings at the reviewed commit: 2",
 		"Unmet criteria at the reviewed commit: 1", "Recorded fixes: 1", "Confirmation of recorded fixes",
 		"Changed after review: new.txt", "outdated (recorded complete)", "STAGE-02-next.md: unknown",
-		"Current decisions", "<p>Supersedes: D-1</p>\n<p>Task: example/repo#1</p>\n<p>Decision: Chosen value.</p>\n"+
-			"<p>Rejected: Rejected option. Reason continues on a wrapped line.</p>\n<p>Evidence: Synthetic fixture.</p>",
+		"Current decisions", "<dt>Supersedes</dt><dd>D-1</dd>\n<dt>Task</dt><dd>example/repo#1</dd>\n<dt>Decision</dt><dd>Chosen value.</dd>\n"+
+			"<dt>Rejected</dt><dd>Rejected option.\nReason continues on a wrapped line.</dd>\n<dt>Evidence</dt><dd>Synthetic fixture.</dd>",
 		"Question: What works?", "revised by a later report",
 		"Use the selected method.", "Open detail.", "Private local record. Not checked for sharing.",
 		"A record does not prove that the work is correct.", "<details><summary>README.md</summary><div id=", "<a href=\"#document-",
 		"&lt;placeholders&gt;", "&lt;script&gt;sentinel()", "&lt;/details&gt;", "&lt;img",
-		"<code>left|right</code>", "nested phrase", "::: unknown marker", "printf &#39;code example&#39;",
+		"<code>left|right</code>", "nested phrase", "::: unknown marker", "printf 'code example'",
 		"default-src 'none'", "@media print", "::details-content", ":focus-visible", "overflow-wrap:anywhere",
 		"data-theme=\"neutral\"", "prefers-color-scheme:dark", "https://github.com/example/repo")
 	recordExcludes(t, page,

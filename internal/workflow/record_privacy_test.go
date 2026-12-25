@@ -163,9 +163,9 @@ func TestRecordMarkdownRegression(t *testing.T) {
 		"> One\n> Two\n\n| key | value |\n| --- | --- |\n| x | a\\|b |\n", "", nil)
 	page := out.String()
 	for _, want := range []string{
-		"<strong>wrapped bold with <code>code</code> and <a href=\"https://example.com/a_(b)\"",
+		"<strong>wrapped\nbold with <code>code</code> and <a href=\"https://example.com/a_(b)\"",
 		"*.go and *.md, 2 * 3 * 4, and <code>a ` b</code>",
-		"<pre><code>body\n</code></pre>", "<td>a|b</td>", "<blockquote><p>One Two</p>",
+		"<pre><code class=\"language-go\">body\n</code></pre>", "<td>a|b</td>", "<blockquote>\n<p>One\nTwo</p>",
 		"<div class=\"table-scroll\" tabindex=\"0\" role=\"region\" aria-label=\"Table\">",
 	} {
 		if !strings.Contains(page, want) {
@@ -184,8 +184,8 @@ func TestRecordReviewListNumbersAndHeaders(t *testing.T) {
 		"| A | B |\n| --- | --- |\n| a | b |\n", "", nil)
 	page := out.String()
 	for _, want := range []string{
-		"<p>Repo-ID: abc</p>\n<p>Repo: example</p>\n<p>Issue: #14</p>\n<p>Stage status: tracked</p>",
-		"<p>A wrapped paragraph.</p>", `<ol start="3">`, `<ol start="5">`,
+		"<dt>Repo-ID</dt><dd>abc</dd>\n<dt>Repo</dt><dd>example</dd>\n<dt>Issue</dt><dd>#14</dd>\n<dt>Stage status</dt><dd>tracked</dd>",
+		"<p>A wrapped\nparagraph.</p>", `<ol start="3">`, `<ol start="5">`,
 		`<div class="table-scroll" tabindex="0" role="region" aria-label="Table">`,
 	} {
 		if !strings.Contains(page, want) {
@@ -200,5 +200,47 @@ func TestRecordAdjacentTildePaths(t *testing.T) {
 	p.finalCheck("<p><code>~/.claude/settings.json</code>/<code>~/.codex/hooks.json</code></p>")
 	if len(p.order) != 2 {
 		t.Fatalf("want two paths across source and HTML, got %v", p.order)
+	}
+}
+
+func TestRecordGoldmarkStructures(t *testing.T) {
+	var out strings.Builder
+	recordMarkdown(&out, "---\nstatus: current\n---\n\n# Source\n\n"+
+		"| Item | Evidence | Center | Other |\n| :-- | --: | :-: | :- |\n| [**label**](https://example.test/) | `left|right` | centered | last | surplus words |\n"+
+		"| a\\|b | *emphasis* |\n\n> Quoted\n\n---\n\n"+
+		"1. Parent\n   - child\n\nOther block\n\n4. Restart\n\n"+
+		"```html\n<script>literal</script>\n```\n\n<name>\n\n<div onclick=\"run()\">raw</div>\n\n"+
+		"![alt text](https://example.test/image.png) <https://example.test/very/long/address/with/a/long/path>\n", "", nil)
+	page := out.String()
+	for _, want := range []string{"<dl class=\"meta\">", "<dt>status</dt>", "<h3>Source</h3>",
+		`align="left"`, `align="right"`, `align="center"`, "<strong>label</strong>", "<code>left|right</code>", "surplus words",
+		"a|b", "<em>emphasis</em>", "<blockquote>", "<hr", `<ol start="4">`, "child",
+		`class="language-html"`, "&lt;script&gt;literal&lt;/script&gt;", "&lt;name&gt;", "&lt;div",
+		"alt text</a>", `href="https://example.test/very/long/address/with/a/long/path"`} {
+		if !strings.Contains(page, want) {
+			t.Errorf("missing %q", want)
+		}
+	}
+	for _, bad := range []string{"<script", "<img", "<div onclick", "style=\"text-align"} {
+		if strings.Contains(page, bad) {
+			t.Errorf("unsafe or unexpected %q", bad)
+		}
+	}
+}
+
+func TestRecordGoldmarkFinalPrivacy(t *testing.T) {
+	key := "ghp" + "_" + strings.Repeat("x", 36)
+	for _, markdown := range []string{
+		"ghp\\_" + key[4:],
+		"ghp&#95;" + key[4:],
+		"ghp_**" + key[4:] + "**",
+		"ghp_  \n" + key[4:],
+	} {
+		var out strings.Builder
+		recordMarkdown(&out, markdown, "", nil)
+		privacy := recordPrivacy{findings: map[string]recordFinding{}}
+		if privacy.finalCheck(out.String()) || !privacy.renderedKey {
+			t.Fatal("final scan missed a credential exposed by Markdown")
+		}
 	}
 }

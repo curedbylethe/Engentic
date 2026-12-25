@@ -277,7 +277,7 @@ func (p *recordPrivacy) finalCheck(page string) bool {
 		}
 	}
 	var text strings.Builder
-	inStyle := false
+	inStyle, afterBreak := false, false
 	for _, part := range recordHTML.FindAllString(page, -1) {
 		if part == "<style>" || part == "</style>" {
 			inStyle = part == "<style>"
@@ -287,6 +287,10 @@ func (p *recordPrivacy) finalCheck(page string) bool {
 			continue // the stylesheet is compiled in and contains no task data
 		}
 		if !strings.HasPrefix(part, "<") {
+			if afterBreak {
+				part = strings.TrimPrefix(part, "\n")
+			}
+			afterBreak = false
 			text.WriteString(part)
 			scan(part)
 			continue
@@ -295,6 +299,11 @@ func (p *recordPrivacy) finalCheck(page string) bool {
 			scan(attr[1] + attr[2])
 		}
 		switch part {
+		case "<br>", "<br />":
+			afterBreak = true
+		case "</dt>":
+			text.WriteString(": ")
+		case "<dd>":
 		case "<code>", "</code>", "<strong>", "</strong>", "<em>", "</em>", "</a>":
 		default:
 			if !strings.HasPrefix(part, "<a ") {
