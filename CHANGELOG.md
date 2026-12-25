@@ -2,6 +2,42 @@
 
 ## [Unreleased]
 
+## [0.7.2] - 2026-12-25
+
+### Added
+
+- Use `engentic status` in a Git worktree to see its task, revision, and latest applicable local review. Closes #210 ([#215](https://github.com/curedbylethe/Engentic/pull/215)) by @curedbylethe
+- Saved reviews include a blocking finding count in front matter. Closes #211 ([#216](https://github.com/curedbylethe/Engentic/pull/216)) by @curedbylethe
+- New plans record stage status as implementation proceeds. A stage is complete once its verification passes on the integrated commit. Closes #212 ([#217](https://github.com/curedbylethe/Engentic/pull/217)) by @curedbylethe
+- `engentic-engineer` now runs `engentic status` on resume and before opening a pull request, passing the issue or slug when known and falling back to the existing lookups (including `check-plan --repo-root .`) when the installed CLI has no `status` command. Closes #213 ([#218](https://github.com/curedbylethe/Engentic/pull/218)) by @curedbylethe
+- Interactive setup leaves legacy hooks in place. Run `engentic doctor` to see which configurations need migration and how to remove verified hooks after setting up native permissions and sandboxing. Closes #225 ([#244](https://github.com/curedbylethe/Engentic/pull/244)) by @curedbylethe
+
+### Fixed
+
+- Plan lookup now reports damaged branch files without blocking unrelated tasks. Rename errors explain how to use the previous forge URL. Closes #209 ([#214](https://github.com/curedbylethe/Engentic/pull/214)) by @curedbylethe
+
+### Documentation
+
+- - The Antigravity compatibility notes now say that the vendor documents tool-call hooks and that Engentic does not install an adapter for them. ([#227](https://github.com/curedbylethe/Engentic/pull/227)) by @curedbylethe
+
+### Other Changes
+
+- render doctor reports as text in terminals (`925cc09`) by Parsa
+- `engentic doctor` now shows a concise report in terminals. Scripts can request JSON explicitly with `engentic doctor --json`. Redirected output continues to default to JSON. Closes #205 ([#206](https://github.com/curedbylethe/Engentic/pull/206)) by @curedbylethe
+- redesign the doctor terminal diagnostic report (`44f3a55`) by Parsa
+- preserve doctor command scope in terminal reports (`033b3bd`) by Parsa
+- scope doctor hook coverage to managed harnesses (`ef8080c`) by Parsa
+- ignore retained shared skill links in doctor coverage (`745f3de`) by Parsa
+- keep doctor paths copyable in text reports (`ed45947`) by Parsa
+- clarify verbose doctor coverage (`8797b6d`) by Parsa
+- Doctor now shows a terminal health report with grouped findings and recovery guidance. Safety-hook coverage is scoped to Engentic-managed harnesses. Run `engentic doctor --verbose` for complete check details. Pipes and redirected output still default to JSON. Closes #207 ([#208](https://github.com/curedbylethe/Engentic/pull/208)) by @curedbylethe
+- add F16 engineer status harness and v0.8.0 baseline report ([#219](https://github.com/curedbylethe/Engentic/pull/219)) by @curedbylethe
+- - `engentic hook remove` previews and removes the legacy safety hook from Claude Code, Codex and OpenCode, with a backup and rollback. - `engentic uninstall` now also removes the legacy safety hook from harness settings. ([#228](https://github.com/curedbylethe/Engentic/pull/228)) by @curedbylethe
+- - The security model now has a guide for replacing the legacy safety hook with native permissions, sandboxes and branch protection. ([#230](https://github.com/curedbylethe/Engentic/pull/230)) by @curedbylethe
+- - The legacy safety hook no longer blocks reads, project-local files or patches that only mention agent settings. - Its deny message now explains that the command must be run outside the agent. ([#229](https://github.com/curedbylethe/Engentic/pull/229)) by @curedbylethe
+
+### Notes
+
 ### Added
 
 - `engentic hook remove` (dry-run by default, `--apply` to change files) removes verified legacy one-way-door safety-hook entries from Claude Code, Codex, and OpenCode configuration, with private backups and rollback; `engentic uninstall` runs the same conservative cleanup before deleting shared assets and warns about entries it keeps.
