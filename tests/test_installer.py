@@ -18,23 +18,24 @@ class TestInstaller(unittest.TestCase):
                        CLAUDE_CONFIG_DIR="claude custom", CODEX_HOME="codex custom",
                        OPENCODE_CONFIG_DIR_V2="opencode custom", XDG_CONFIG_HOME="xdg custom")
             targets = {
-                "claude-code": ("claude custom/settings.json", "claude-code/hook-snippet.json"),
-                "codex": ("codex custom/hooks.json", "codex/hook-snippet.json"),
-                "opencode": ("opencode custom/plugins/engentic-one-way-door-guard.ts", "opencode/one-way-door-guard.ts"),
+                "claude-code": ("claude custom/settings.json", "claude-posix.json"),
+                "codex": ("codex custom/hooks.json", "codex.json"),
+                "opencode": ("opencode custom/plugins/engentic-one-way-door-guard.ts", "opencode-v0.7.2.ts"),
             }
             scope = ["--home", home]
 
             help_output = run_cli("install", "--help", env=env, check=True).stdout
             self.assertRegex(help_output, r"--with-hooks\s+Deprecated")
             installed = run_cli("install", *scope, "--apply", "--with-hooks", env=env, check=True)
-            self.assertTrue(json.loads(installed.stdout)["opt_in_hooks"])
+            self.assertEqual(json.loads(installed.stdout)["opt_in_hooks"], [])
+            self.assertIn("has been retired", installed.stderr)
 
             before = {}
             for harness, (target, snippet) in targets.items():
                 path = root / target
                 self.assertFalse(path.exists(), path)
                 path.parent.mkdir(parents=True, exist_ok=True)
-                data = (REPO / "adapters" / snippet).read_bytes()
+                data = (REPO / "tests" / "testdata" / "legacy-hooks" / snippet).read_bytes()
                 path.write_bytes(data)
                 before[harness] = (path, data)
             guide = (

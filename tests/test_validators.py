@@ -432,7 +432,19 @@ class TestEngineerContract(unittest.TestCase):
         self.assertIn("trade-off requiring approval under WORKFLOW.md section 8", quick_task)
         self.assertNotIn("unresolved trade-off", quick_task)
         plan = self._normalized("skills/engentic-plan/SKILL.md")
-        self.assertIn("Record autonomous and approved trade-offs with `engentic decide add`", plan)
+        self.assertIn(
+            "Record autonomous and approved trade-offs with `engentic decide add --task <issue-or-slug>`",
+            plan,
+        )
+
+    def test_decision_task_association(self) -> None:
+        engineer = self._normalized("skills/engentic-engineer/SKILL.md")
+        research = engineer.split("**Research:**", 1)[1].split("- **Issue, plan, implement:**", 1)[0]
+        self.assertIn("`engentic decide add --task <issue-or-slug>`", research)
+        workflow = self._normalized("contracts/WORKFLOW.md")
+        log = workflow.split("### Decision log", 1)[1].split("### Review target resolution", 1)[0]
+        self.assertIn("Name the originating task even for a repository-wide decision.", log)
+        self.assertIn("`engentic-implement` and `engentic-patch` can rely on branch inference.", log)
 
     def test_engineer_uses_status_on_resume_and_before_pr(self) -> None:
         raw = (REPO / "skills/engentic-engineer/SKILL.md").read_text(encoding="utf-8")

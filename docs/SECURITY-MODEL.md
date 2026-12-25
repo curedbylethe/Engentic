@@ -2,11 +2,8 @@
 
 ## 1. One-Way-Door Guardrails Are Defense in Depth, Not a Security Boundary
 
-`hooks/one-way-door-guard.sh` (Claude Code / Codex) and `adapters/opencode/one-way-door-guard.ts` (OpenCode) are ergonomic speedbumps designed to interrupt accidental irreversible actions. They **must never** be treated as an enforceable security boundary.
-
-The shell hook looks up a compiled `engentic` binary on `PATH`, then in the Homebrew prefixes, then in `$HOME/.local/bin`. It accepts only native ELF or Mach-O executables, so the shell guard is POSIX-only. On Windows, the opt-in adapters invoke the Go binary directly instead: Codex uses its snippet's `commandWindows` entry and Claude Code uses the exec-form Windows snippet, both running `engentic.exe hook one-way-door` from `PATH` with no shell. A found binary runs `engentic hook one-way-door`, which applies the same patterns. On POSIX, when the binary is missing or fails to run, the shell hook returns the configured decision (`ask` by default, or `deny` for Codex `--decision deny`) instead of allowing the call; on Windows there is no shell wrapper, so a missing `engentic.exe` means the hook does not run. A binary earlier on `PATH` decides what the hook allows, so the lookup is a convenience, not a trust check.
-
-Native harness permissions, OS/sandbox isolation, and remote branch protection remain the primary enforcement layers.
+Engentic retired its built-in command-matching guard. Use native harness permissions,
+OS isolation, and remote branch protection for execution policy.
 
 ### Documented Bypass Scenarios
 
@@ -17,15 +14,6 @@ Command-string and path-string pattern hooks can be bypassed by:
 - Environment-variable expansion (`FLAG=--force; git push $FLAG`).
 - Symlinks inside a workspace resolving into `Aporia/` or global configuration directories.
 - Non-shell tools (MCP servers such as GitHub `push_files`, `merge_pull_request`, `delete_repository`, or Linear mutations) that never invoke `Bash`/`shell`.
-
-### Harness-Specific Limitations & Native Permission Precedence
-
-| Harness | Hook Mechanism | Primary Enforcement Layer (Use First) |
-| :--- | :--- | :--- |
-| **Claude Code** | `PreToolUse` shell hooks in `settings.json` (`Bash`, `Edit`, `Write`) invoking `hooks/one-way-door-guard.sh` (default `--decision ask`) to trigger an interactive approval prompt. On Windows the exec-form snippet invokes `engentic.exe hook one-way-door` directly (matcher adds `PowerShell`). | Native `permissions.deny` rules (take precedence over hooks), OS/sandbox isolation, and remote git branch protection. |
-| **Codex** | `PreToolUse` hooks in `hooks.json` (`Bash|apply_patch`) invoking `hooks/one-way-door-guard.sh --decision deny`; on Windows `commandWindows` invokes `engentic.exe hook one-way-door --decision deny` directly. Codex `PreToolUse` does **not** support `permissionDecision: "ask"` (returning `"ask"` logs hook failure and lets the tool call continue), so Codex must use `"deny"` explicitly. Interacts with `tokless codex-perm` — verify hook ordering on opt-in install. | Codex sandbox mode, `approval_policy = "on-request"`, and remote git branch protection. |
-| **OpenCode** | TypeScript plugins (`ctx.tool.hook("execute.before", ...)`); does **not** load Claude/Codex `hooks.json`. Shell tool verified as `"shell"`; verify file-edit tool names per OpenCode release. | Native `"permission"` map (`"deny"` / `"ask"`) in `opencode.jsonc`, workspace isolation, and remote branch protection. |
-| **Pi, Antigravity, Muse Copilot, Cursor** | Engentic provides core-only support for these harnesses. | Native harness permissions and approval policies, OS/sandbox isolation, and remote branch protection remain the enforcement layers. |
 
 ## Execution Safety Contract
 
@@ -52,9 +40,16 @@ Engentic provides workflow discipline. It does not provide a security boundary.
 
 ## Migrating from the legacy safety hook
 
-The legacy hook interrupted accidental one-way-door actions. Removing it removes that interruption. It removes no native permission, sandbox, or branch-protection control, because the hook never provided those controls.
+Configure native permissions and sandboxing before upgrading if you relied on
+the old guard. After a binary-only upgrade, the old Claude Code and Codex
+commands return a retirement warning and leave tool authorization to the harness.
+An OpenCode plugin installed by an earlier release remains on disk and can
+continue to run its old rules until you remove it.
 
-Set up the replacement first. Remove the hook last.
+Run `engentic doctor` to locate user-level files that need migration. Upgrading
+the installation keeps the old owned shared POSIX wrapper reachable. If you
+added the wrapper to project settings, review those entries manually before
+uninstalling.
 
 ### What the legacy hook checked
 
@@ -74,7 +69,7 @@ The hook also produced false positives on safe commands and false negatives on w
 1. Configure the native recipe for your harness in [native recipes](#native-permission-and-sandbox-recipes). Add the [server-side controls](#server-side-controls) for the same actions. Branch protection must reject the force push that you want to prevent, even when a local command runs. `git reset --hard` is local, so no server sees it. Hard resets, `git clean`, and local deletes need the native rule or the sandbox. Do the same for the deploy and protected-path rows in the table above.
 2. Test the recipe with the harness's own check. For Codex, run `codex execpolicy check` on the exact command. For other harnesses, run a harmless command that matches the rule and confirm that the harness prompts or denies it.
 3. Preview hook removal. `engentic hook remove` previews the change by default and writes nothing. Read the preview and confirm that it names only the legacy hook entries.
-4. Apply hook removal with `engentic hook remove --apply` only after steps 1 and 2 pass. The command prints the backup ID. Use `engentic rollback <backup-id>` to restore the hook settings if a recipe fails in use.
+4. Apply hook removal with `engentic hook remove --apply` only after steps 1 and 2 pass. The command prints the backup ID. Use `engentic rollback <backup-id>` to restore the prior files. A restored Claude Code or Codex hook still uses the retirement handler with the new binary.
 5. Run `engentic hook remove` again. Confirm that the preview reports nothing left to remove. For native rules, rely on the step 2 test, because `engentic doctor` does not inspect native permissions or sandboxes. Re-run `engentic doctor` to verify the legacy hook warning has cleared.
 
 ### Native permission and sandbox recipes
