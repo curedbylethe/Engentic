@@ -409,14 +409,6 @@ func planLegacyHookPin(root string, ownership *OwnershipManifest) (*SymlinkSpec,
 	if err != nil {
 		return nil, err
 	}
-	absoluteTarget := target
-	if !filepath.IsAbs(absoluteTarget) {
-		absoluteTarget = filepath.Join(root, absoluteTarget)
-	}
-	absoluteTarget, err = filepath.Abs(absoluteTarget)
-	if err != nil {
-		return nil, err
-	}
 	current := filepath.Join(root, "current")
 	info, err := os.Stat(link)
 	if errors.Is(err, os.ErrNotExist) {
@@ -433,17 +425,10 @@ func planLegacyHookPin(root string, ownership *OwnershipManifest) (*SymlinkSpec,
 	oldRelease := resolveNonStrict(current)
 	oldID := filepath.Base(oldRelease)
 	pinnedTarget := desiredLinkTarget(link, filepath.Join("releases", oldID, "hooks"))
-	absolutePinned := pinnedTarget
-	if !filepath.IsAbs(absolutePinned) {
-		absolutePinned = filepath.Join(root, pinnedTarget)
-	}
-	absolutePinned, err = filepath.Abs(absolutePinned)
-	if err != nil {
-		return nil, err
-	}
-	if samePath(absoluteTarget, absolutePinned) || samePath(absoluteTarget, filepath.Join(oldRelease, "hooks")) {
+	if sameStoredLinkTarget(link, target, pinnedTarget) || sameStoredLinkTarget(link, target, filepath.Join(oldRelease, "hooks")) {
 		return nil, nil // already points directly to the release, independent of current
 	}
+
 	meta, owned := ownership.symlinkMeta(link)
 	if !owned || meta.Kind != "asset" || meta.Harness != "shared" || meta.LinkTarget == nil ||
 		!linkMatchesAt(link, target, *meta.LinkTarget) {
@@ -462,4 +447,18 @@ func planLegacyHookPin(root string, ownership *OwnershipManifest) (*SymlinkSpec,
 		Harness:        "shared",
 		Kind:           "asset",
 	}, nil
+}
+
+// sameStoredLinkTarget compares the link destinations without traversing
+// current or any other links in those destinations.
+func sameStoredLinkTarget(link, actual, expected string) bool {
+	absolute := func(target string) (string, error) {
+		if !filepath.IsAbs(target) {
+			target = filepath.Join(filepath.Dir(link), target)
+		}
+		return filepath.Abs(target)
+	}
+	a, errA := absolute(actual)
+	b, errB := absolute(expected)
+	return errA == nil && errB == nil && samePath(a, b)
 }
