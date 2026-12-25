@@ -16,6 +16,8 @@
 
 ### Fixed
 
+- Session redaction detects Slack, Google, npm, Stripe, and GitLab key formats.
+
 - Branch lookup, status, and plan validation name malformed or empty `BRANCH` files. Write only the Git branch name on one line to fix the file.
 
 ## [0.8.0] - 2026-12-25

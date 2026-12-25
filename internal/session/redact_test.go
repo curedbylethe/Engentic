@@ -2,6 +2,7 @@ package session
 
 import (
 	"encoding/json"
+	"fmt"
 	"math/rand"
 	"os"
 	"path/filepath"
@@ -125,5 +126,26 @@ func TestRedactLongRejectedRepoCandidates(t *testing.T) {
 	got := redact(input, len(input))
 	if !strings.HasSuffix(got, " <REDACTED_REPO_URL>!") || strings.Count(got, "<REDACTED_REPO_URL>") != 1 {
 		t.Error("redaction failed after repeated non-matching repository suffixes")
+	}
+}
+
+func TestRedactAdditionalKeyFormats(t *testing.T) {
+	keys := []struct{ prefix, tail, label string }{
+		{"xoxb", "-" + strings.Repeat("12", 8), "SLACK_TOKEN"},
+		{"AI", "za" + strings.Repeat("A", 35), "GOOGLE_KEY"},
+		{"npm", "_" + strings.Repeat("n", 36), "NPM_TOKEN"},
+		{"sk_live", "_" + strings.Repeat("s", 24), "STRIPE_KEY"},
+		{"glpat", "-" + strings.Repeat("g", 20), "GITLAB_TOKEN"},
+	}
+	for _, key := range keys {
+		t.Run(key.label, func(t *testing.T) {
+			for _, context := range []string{"%s", "`%s`", "**%s**", "(%s)", "|%s|", "%s,", "%s.", "'%s'", "key %s value"} {
+				input := fmt.Sprintf(context, key.prefix+key.tail)
+				want := fmt.Sprintf(context, "<REDACTED_"+key.label+">")
+				if got := redact(input, 1000); got != want {
+					t.Errorf("context %q: got %q, want %q", context, got, want)
+				}
+			}
+		})
 	}
 }

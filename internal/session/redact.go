@@ -24,6 +24,11 @@ type redaction struct {
 var redactions = []redaction{
 	{regexp.MustCompile(`-----BEGIN (?:[A-Z0-9 ]+ )?PRIVATE KEY-----[\s\S]*?(?:-----END (?:[A-Z0-9 ]+ )?PRIVATE KEY-----|\z)`), "<REDACTED_PEM_KEY>", false, false, false, false},
 	{regexp.MustCompile(`(?:ghp|gho|ghu|ghs|ghr|github_pat)_[A-Za-z0-9_]{20,}`), "<REDACTED_GH_TOKEN>", true, true, false, false},
+	{regexp.MustCompile(`xox[baprs]-[A-Za-z0-9-]{10,}`), "<REDACTED_SLACK_TOKEN>", true, true, false, false},
+	{regexp.MustCompile(`AIza[A-Za-z0-9_-]{35}`), "<REDACTED_GOOGLE_KEY>", true, true, false, false},
+	{regexp.MustCompile(`npm_[A-Za-z0-9]{36}`), "<REDACTED_NPM_TOKEN>", true, true, false, false},
+	{regexp.MustCompile(`(?:sk|rk)_(?:live|test)_[A-Za-z0-9]{16,}`), "<REDACTED_STRIPE_KEY>", true, true, false, false},
+	{regexp.MustCompile(`glpat-[A-Za-z0-9_-]{20,}`), "<REDACTED_GITLAB_TOKEN>", true, true, false, false},
 	{regexp.MustCompile(`AKIA[0-9A-Z]{16}`), "<REDACTED_AWS_KEY>", true, true, false, false},
 	{regexp.MustCompile(`sk-(?:proj-|ant-)?[A-Za-z0-9_-]{20,}`), "<REDACTED_API_KEY>", true, true, true, false},
 	{regexp.MustCompile(`(?i)(?:Bearer|Bas[iİı]c)` + space + `+[A-Za-zİı0-9._~+/=-]{12,}`), "<REDACTED_AUTH_HEADER>", true, false, false, false},
