@@ -428,12 +428,15 @@ func planLegacyHookPin(root string, ownership *OwnershipManifest) (*SymlinkSpec,
 		return nil, nil
 	}
 
-	releases := filepath.Join(root, "releases")
-	oldRelease := resolveNonStrict(current)
-	oldID := filepath.Base(oldRelease)
+	oldID := ownership.ReleaseID
+	if oldID == "" || filepath.Base(oldID) != oldID || !filepath.IsLocal(oldID) || oldID == "." {
+		return nil, fmt.Errorf("refusing to retarget %s without a valid owned release ID", link)
+	}
+	oldRelease := filepath.Join(root, "releases", oldID)
+	oldHooks := filepath.Join(oldRelease, "hooks")
 	pinnedTarget := desiredLinkTarget(link, filepath.Join("releases", oldID, "hooks"))
-	if sameStoredLinkTarget(link, target, pinnedTarget) || sameStoredLinkTarget(link, target, filepath.Join(oldRelease, "hooks")) {
-		return nil, nil // already points directly to the release, independent of current
+	if sameStoredLinkTarget(link, target, pinnedTarget) {
+		return nil, nil
 	}
 
 	meta, owned := ownership.symlinkMeta(link)
@@ -441,12 +444,9 @@ func planLegacyHookPin(root string, ownership *OwnershipManifest) (*SymlinkSpec,
 		!linkMatchesAt(link, target, *meta.LinkTarget) {
 		return nil, fmt.Errorf("refusing to switch releases while the unverified legacy hook link %s points through current", link)
 	}
-
-	storeInfo, storeErr := os.Stat(releases)
-	parentInfo, parentErr := os.Stat(filepath.Dir(oldRelease))
-	if _, ok := ownership.releaseMeta(filepath.Join(releases, oldID)); !ok ||
-		storeErr != nil || parentErr != nil || !os.SameFile(storeInfo, parentInfo) ||
-		!isRealDir(oldRelease) || !isRealDir(filepath.Join(oldRelease, "hooks")) || !info.IsDir() {
+	oldInfo, oldErr := os.Stat(oldHooks)
+	if _, ok := ownership.releaseMeta(oldRelease); !ok || oldErr != nil ||
+		!isRealDir(oldRelease) || !isRealDir(oldHooks) || !info.IsDir() || !os.SameFile(info, oldInfo) {
 		return nil, fmt.Errorf("refusing to retarget %s outside an owned release with a real hooks directory", link)
 	}
 	return &SymlinkSpec{
