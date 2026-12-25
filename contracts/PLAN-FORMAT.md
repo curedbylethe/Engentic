@@ -33,7 +33,7 @@ The same files remain required for each issue plan.
 
 Written later, by the skills that own them:
 
-- `BRANCH` — one line, the branch name. Written by `engentic-implement` (or `engentic-patch`) when the branch is created. Other skills match it against the current branch.
+- `BRANCH` — only the Git branch name, on one line. `engentic-implement` writes `BRANCH` when it creates the branch. Other skills match it against the current branch. `engentic-patch` writes the `Branch:` header in its fast-lane scope note.
 - `DEPENDENCIES.md` — the stage graph and wave plan. Written by `engentic-implement`.
 - `REVIEW-<head-sha>.md` — one per review pass, written by `engentic-review`. `engentic-remediate` appends status to it.
 - `HANDOFF.md` *(conditional — omit for single-pass or trivial tasks)* — current-only execution state (`repo`, `branch`, `head_sha`, `active_stage`, `completed_commits`, `verification_status`, `failed_attempts`, `open_blockers`, `next_exact_step`). Written or updated in place only when persistence provides real value: multi-wave plans, mid-task pause/interruption, approaching context compaction, or cross-agent/cross-harness handoff.

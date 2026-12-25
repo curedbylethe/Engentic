@@ -96,6 +96,18 @@ def _write_checkout(root: pathlib.Path) -> pathlib.Path:
     return checkout
 
 
+class TestBranchFileContract(unittest.TestCase):
+    def test_planned_and_fastlane_branch_records(self):
+        def read(path):
+            return " ".join((REPO / path).read_text(encoding="utf-8").split())
+
+        implement = read("skills/engentic-implement/SKILL.md")
+        self.assertIn("Write only the branch name in `BRANCH`, on one line.", implement)
+        plan_format = read("contracts/PLAN-FORMAT.md")
+        self.assertIn("`engentic-implement` writes `BRANCH` when it creates the branch.", plan_format)
+        self.assertIn("`engentic-patch` writes the `Branch:` header in its fast-lane scope note.", plan_format)
+
+
 class TestValidatorCLI(unittest.TestCase):
     def test_migration_preview_apply_and_no_replace(self):
         remote = "git@github.com:o/r.git"
@@ -467,7 +479,19 @@ class TestEngineerContract(unittest.TestCase):
         self.assertIn("trade-off requiring approval under WORKFLOW.md section 8", quick_task)
         self.assertNotIn("unresolved trade-off", quick_task)
         plan = self._normalized("skills/engentic-plan/SKILL.md")
-        self.assertIn("Record autonomous and approved trade-offs with `engentic decide add`", plan)
+        self.assertIn(
+            "Record autonomous and approved trade-offs with `engentic decide add --task <issue-or-slug>`",
+            plan,
+        )
+
+    def test_decision_task_association(self) -> None:
+        engineer = self._normalized("skills/engentic-engineer/SKILL.md")
+        research = engineer.split("**Research:**", 1)[1].split("- **Issue, plan, implement:**", 1)[0]
+        self.assertIn("`engentic decide add --task <issue-or-slug>`", research)
+        workflow = self._normalized("contracts/WORKFLOW.md")
+        log = workflow.split("### Decision log", 1)[1].split("### Review target resolution", 1)[0]
+        self.assertIn("Name the originating task even for a repository-wide decision.", log)
+        self.assertIn("`engentic-implement` and `engentic-patch` can rely on branch inference.", log)
 
     def test_engineer_uses_status_on_resume_and_before_pr(self) -> None:
         raw = (REPO / "skills/engentic-engineer/SKILL.md").read_text(encoding="utf-8")

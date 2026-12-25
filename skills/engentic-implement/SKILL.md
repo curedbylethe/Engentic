@@ -38,7 +38,7 @@ Run `WORKFLOW.md` section 5 orientation and read `README.md`, plus `GAPS.md` and
 
 ### Step 1 — Set up
 
-Choose branch prefix from the overlay's `Conventions` else `feature/`, `fix/`, `chore/`, `refactor/`, `docs/`, `style/`, `perf/`, or `test/`. Branch name: `<prefix>/<short-slug>` with no issue number or key. Record it in `BRANCH`.
+Choose branch prefix from the overlay's `Conventions` else `feature/`, `fix/`, `chore/`, `refactor/`, `docs/`, `style/`, `perf/`, or `test/`. Branch name: `<prefix>/<short-slug>` with no issue number or key. Write only the branch name in `BRANCH`, on one line.
 
 - Existing local branch: resume it.
 - Existing on origin (new start): stop and ask.
