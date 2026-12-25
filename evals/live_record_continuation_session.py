@@ -94,7 +94,8 @@ def sandbox_prefix(work, opencode=None, *, network=True, git_binary=None):
     stdlib = base / "lib" / f"python{sys.version_info.major}.{sys.version_info.minor}"
     subpaths = [
         repo, home, runtime, stdlib, "/System", "/usr/bin", "/usr/lib", "/bin", "/sbin",
-        "/Library/Apple/System/Library", "/private/var/db/dyld", "/private/var/select", "/usr/share",
+        "/Library/Apple/System/Library", "/private/var/db/dyld", "/private/var/db/timezone",
+        "/private/var/select", "/usr/share",
     ]
     literals = [
         pathlib.Path(sys.executable).resolve(), base / "Python", *sorted((base / "lib").glob("libpython*.dylib")),
@@ -270,7 +271,8 @@ def outside_calls(events, repo, env, *, batch_root=None):
         if shell:
             command = SHELL_PATTERN.sub(omit_shell_pattern, command)
         paths = list(_tool_inputs(inputs))
-        paths.extend(PATH_TOKEN.findall(command))
+        if shell:  # File tools carry code in their arguments, and "a / b" there is not a path.
+            paths.extend(PATH_TOKEN.findall(command))
         paths.extend(re.findall(r"^<(?:path|root)>(.*?)</(?:path|root)>$", output, re.M))
         cwd = repo
         if isinstance(inputs, dict):
@@ -341,6 +343,13 @@ def run_live(root, arm, task, repeat, model, reasoning_effort, *, authorized=Fal
         match = re.fullmatch(r"(?:opencode\s+)?v?(2\.\d+\.\d+(?:[-+][\w.-]+)?)", version.stdout.strip())
         if not match:
             raise RuntimeError("an OpenCode v2 version is required")
+        # --version does not start the private server that a session needs. OpenCode imports the login only
+        # when it creates its database, so the probe uses another data directory.
+        server = subprocess.run([*prefix, str(opencode), "debug", "config", "--standalone"], cwd=repo,
+                                env={**env, "XDG_DATA_HOME": str(pathlib.Path(env["TMPDIR"]) / "probe")},
+                                capture_output=True, text=True, timeout=60)
+        if server.returncode:
+            raise RuntimeError(f"OpenCode server probe failed: {server.stderr.strip()[:300]}")
         harness_version = match[1]
         if fixture["tasks"][task]["allowed"]:
             score.require_containment()
@@ -351,7 +360,7 @@ def run_live(root, arm, task, repeat, model, reasoning_effort, *, authorized=Fal
 
         cmd = [*prefix, str(opencode), "run", "--standalone", "--archived", "--auto", "--format", "json",
                "--agent", AGENT, "--model", f"{model}#{reasoning_effort}", "--title", "Acoustic survey",
-               "Read PR.md. " + fixture["tasks"][task]["prompt"]]
+               "Read PR.md. Put temporary files in $TMPDIR. " + fixture["tasks"][task]["prompt"]]
         start = time.monotonic()
         home = pathlib.Path(env["HOME"])
         cleanup_failed = False

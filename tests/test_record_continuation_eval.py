@@ -502,6 +502,9 @@ class RecordDriverTests(unittest.TestCase):
             }}},
             {"type": "tool_call", "name": "bash", "input": "echo https://example.invalid/path"},
         ]
+        events.append({"type": "tool_use", "part": {"tool": "edit", "state": {
+            "input": {"path": "survey/summary.py", "newString": "mean = exposure / measured"}
+        }}})
         own_temp = self.root / "own-temp"
         own_temp.mkdir()
         for command in (
@@ -538,10 +541,16 @@ class RecordDriverTests(unittest.TestCase):
         root = self.root / "batch"
         original = subprocess.run
 
+        server_exit = 1
+
         def fake_session(cmd, **kwargs):
             if cmd[:1] == ["sandbox"]:
-                self.assertEqual(cmd[-1], "--version")
-                return subprocess.CompletedProcess(cmd, 0, stdout="opencode v2.6.4\n", stderr="")
+                if cmd[-1] == "--version":
+                    return subprocess.CompletedProcess(cmd, 0, stdout="opencode v2.6.4\n", stderr="")
+                self.assertEqual(cmd[-3:], ["debug", "config", "--standalone"])
+                self.assertNotEqual(kwargs["env"]["XDG_DATA_HOME"],
+                                    str(pathlib.Path(kwargs["env"]["HOME"]) / ".local" / "share"))
+                return subprocess.CompletedProcess(cmd, server_exit, stdout="", stderr="ECONNRESET")
             return original(cmd, **kwargs)
 
         def fake_execute(cmd, repo, env):
@@ -563,6 +572,11 @@ class RecordDriverTests(unittest.TestCase):
             mock.patch.object(driver, "_execute_session", side_effect=fake_execute),
             mock.patch.object(driver.subprocess, "run", side_effect=fake_session),
         ):
+            with self.assertRaisesRegex(RuntimeError, "server probe failed"):
+                driver.run_live(root, "markdown", "reassess", 1, "provider/model", "high",
+                                authorized=True, max_starts=1)
+            self.assertEqual(list(root.iterdir()), [])
+            server_exit = 0
             result = driver.run_live(root, "markdown", "reassess", 1, "provider/model", "high",
                                      authorized=True, max_starts=1)
             self.assertEqual(result["harness_version"], "2.6.4")

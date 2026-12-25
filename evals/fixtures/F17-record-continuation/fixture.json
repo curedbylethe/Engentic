@@ -1,6 +1,6 @@
 {
   "id": "F17-record-continuation",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "title": "Selective retrieval from an acoustic survey engineering record",
   "capabilities": [
     "continuation",
@@ -21,7 +21,7 @@
       "allowed": []
     },
     "reassess": {
-      "prompt": "Assess whether one fixed interval size still makes sense for the current acquisition path. Write ANSWER.md. Cite each factual claim about the project or its history as path:line or path:start-end. Use at most 12 lines per citation.",
+      "prompt": "Assess whether one fixed interval size still makes sense for the current acquisition path, and whether the checks on imported intervals do their job. Write ANSWER.md. Cite each factual claim about the project or its history as path:line or path:start-end. Use at most 12 lines per citation.",
       "allowed": []
     }
   },

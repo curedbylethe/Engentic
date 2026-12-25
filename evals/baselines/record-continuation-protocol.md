@@ -1,6 +1,6 @@
 # Selective retrieval from engineering records
 
-This protocol fixes the design for F17-record-continuation v1.0.0. Stage 0 uses
+This protocol fixes the design for F17-record-continuation v1.1.0. Stage 0 uses
 a synthetic acoustic survey package and spends zero model credits. Keep the
 issue open until the approved experiment is reported.
 
@@ -142,6 +142,41 @@ Report incomplete groups and skip decision rules that require their missing
 results. The event check catches explicit paths and denied access attempts
 visible in the log. It cannot infer arbitrary dynamic shell paths. The
 operating system policy supplies the runtime boundary.
+
+## First pilot, fixture v1.0.0
+
+The first pilot ran on 2026-12-25 with OpenCode v2.6.4, `muse-ember-1.1` at
+medium effort, and one repeat of `continue` and `reassess` in each arm. The
+judge was `deepseek-v4.1-flash` at high effort, in a separate session for each
+packet. One run per group is too few to compare arms.
+
+| Task | Arm | Valid | Judgments | Read share | New input | Total input |
+| --- | --- | --- | ---: | ---: | ---: | ---: |
+| continue | 1, repository | no | not scored | none | 17,111 | 157,627 |
+| continue | 2, Markdown | yes | 3 of 4 | 33% | 40,573 | 515,249 |
+| continue | 3, indexed | yes | 3 of 4 | 19% | 26,570 | 310,410 |
+| continue | 4, HTML | yes | 4 of 4 | 35% | 39,095 | 390,811 |
+| reassess | 1, repository | yes | 3 of 4 | none | 18,109 | 116,945 |
+| reassess | 2, Markdown | yes | 3 of 4 | 35% | 39,989 | 536,285 |
+| reassess | 3, indexed | yes | 3 of 4 | 26% | 33,263 | 273,339 |
+| reassess | 4, HTML | yes | 3 of 4 | 47% | 53,156 | 404,500 |
+
+All six record runs opened the record, and none read all of it. The three
+valid `continue` runs passed the hidden tests. No citation was invalid. The
+judge matched 58 of 61 expected verdicts on the reference answers and repeated
+all 28 pilot verdicts in a second round.
+
+The pilot found design faults, which v1.1.0 fixes:
+
+- The `reassess` task never asked about the import checks, so every arm failed
+  the question about the recorded fix. The task now asks about them.
+- The packet hides document names. The judge rejected a correct stage number
+  in the indexed arm for that reason. The question now excludes such names.
+- The repository run for `continue` tried to write to `/tmp`. The sandbox
+  blocked the write and the run is invalid. The prompt now names `$TMPDIR`.
+
+Repeat the pilot on v1.1.0 with all three tasks, once in each arm, for 12
+starts. Do not pool its results with the first pilot or the measured batch.
 
 ## Reporting and privacy
 
