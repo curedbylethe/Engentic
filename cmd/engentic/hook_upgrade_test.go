@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"encoding/json"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -91,9 +92,27 @@ func TestLegacyHookBinaryUpgrade(t *testing.T) {
 					}
 					cmd = exec.Command("bash", "-c", command)
 				}
-				cmd.Stdin = strings.NewReader(`{"tool_name":"Bash","tool_input":{"command":"git push --force"}}`)
+				// Check the writer directly. exec.Cmd can suppress a broken
+				// stdin pipe error even though an older hook runner reports it.
+				input, err := cmd.StdinPipe()
+				if err != nil {
+					t.Fatal(err)
+				}
+				var stdout, stderr bytes.Buffer
+				cmd.Stdout, cmd.Stderr = &stdout, &stderr
+				if err := cmd.Start(); err != nil {
+					t.Fatal(err)
+				}
+				payload := `{"tool_name":"Write","tool_input":{"file_path":"sample.txt","content":"` +
+					strings.Repeat("x", 2<<20) + `"}}`
+				_, writeErr := io.WriteString(input, payload)
+				closeErr := input.Close()
+				waitErr := cmd.Wait()
+				if writeErr != nil || closeErr != nil || waitErr != nil || stderr.Len() != 0 {
+					t.Fatalf("%s: write=%v close=%v wait=%v stderr=%s", harness, writeErr, closeErr, waitErr, &stderr)
+				}
 				var reply map[string]string
-				out := run(cmd)
+				out := stdout.Bytes()
 				if err := json.Unmarshal(out, &reply); err != nil || len(reply) != 1 ||
 					!strings.Contains(reply["systemMessage"], "has been retired") ||
 					!strings.Contains(reply["systemMessage"], "engentic doctor") {

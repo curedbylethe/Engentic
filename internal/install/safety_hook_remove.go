@@ -245,13 +245,33 @@ func hasLegacyHookReference(data []byte) bool {
 	if err != nil {
 		return strings.Contains(string(data), "one-way-door")
 	}
-	var doc map[string]any
-	decoder := json.NewDecoder(strings.NewReader(config))
-	decoder.UseNumber()
-	if err := decoder.Decode(&doc); err != nil {
+	doc, err := decodePlainObject([]byte(config))
+	if err != nil {
 		return strings.Contains(config, "one-way-door")
 	}
-	return slices.ContainsFunc(collectHookCommands(doc["hooks"]), isEngenticHookCommand)
+	return containsLegacyHook(doc["hooks"])
+}
+
+func containsLegacyHook(node any) bool {
+	switch value := node.(type) {
+	case map[string]any:
+		if (value["command"] != nil || value["commandWindows"] != nil) && looksLikeEngenticHook(value) {
+			return true
+		}
+		for _, child := range value {
+			if containsLegacyHook(child) {
+				return true
+			}
+		}
+	case []any:
+		return slices.ContainsFunc(value, containsLegacyHook)
+	}
+	return false
+}
+
+func hasLegacyHookEntries(raw []byte) bool {
+	value, err := decodePlain(raw)
+	return err == nil && containsLegacyHook(value)
 }
 
 func sha256Hex(data []byte) string {
@@ -578,7 +598,7 @@ func removeVerifiedSafetyHooks(data []byte, harness string) (after []byte, chang
 	}
 	preRaw, ok := hooksObj.get("PreToolUse")
 	if !ok {
-		return data, false, false, false
+		return data, false, hasLegacyHookEntries(hooksRaw), false
 	}
 	preArr, err := parseRawArray(preRaw)
 	if err != nil {
@@ -619,9 +639,6 @@ func removeVerifiedSafetyHooks(data []byte, harness string) (after []byte, chang
 				dropped = true
 				continue
 			}
-			if looksLikeEngenticHook(entryMap) {
-				ambiguous = true
-			}
 			kept = append(kept, hv)
 		}
 		if !dropped {
@@ -635,7 +652,7 @@ func removeVerifiedSafetyHooks(data []byte, harness string) (after []byte, chang
 		newGroups = append(newGroups, group.marshal("      "))
 	}
 	if !changed {
-		return data, false, ambiguous, false
+		return data, false, hasLegacyHookEntries(hooksRaw), false
 	}
 	if len(newGroups) == 0 {
 		hooksObj.delete("PreToolUse")
@@ -645,7 +662,9 @@ func removeVerifiedSafetyHooks(data []byte, harness string) (after []byte, chang
 	if len(hooksObj.keys) == 0 {
 		root.delete("hooks")
 	} else {
-		root.set("hooks", hooksObj.marshal("  "))
+		remaining := hooksObj.marshal("  ")
+		ambiguous = hasLegacyHookEntries(remaining)
+		root.set("hooks", remaining)
 	}
 	return append(root.marshal(""), '\n'), true, ambiguous, false
 }

@@ -12,12 +12,12 @@ Thank you for your interest in contributing to `engentic`. Contributions are pro
 
 ## Repository Structure and Architectural Boundaries
 
-- `cmd/engentic/` and `internal/` — Go CLI entry point, embedded runtime assets, installer/ownership/rollback engine, workflow validators, offline session sanitizer, repo-map exporter, project initializer, and guard/review dispatchers.
+- `cmd/engentic/` and `internal/` — Go CLI entry point, embedded runtime assets, installer/ownership/rollback engine, workflow validators, offline session sanitizer, repo-map exporter, project initializer, and review dispatchers.
 - `contracts/` — Canonical workflow contracts (`WORKFLOW.md`, `PLAN-FORMAT.md`, `OVERLAY-TEMPLATE.md`, `APORIA-BRIDGE.md`).
 - `skills/` — Role-separated skills that reference `contracts/` instead of duplicating lifecycle rules.
 - `rules/` — Modular global instruction blocks (`core.md`, `style.md`, `tools.md`).
 - `scripts/` — Verification, test scheduling and release helpers.
-- `hooks/` and `adapters/` — Opt-in guardrails and thin harness adapters (`claude-code`, `codex`, `opencode`, `pi`, `antigravity`, `copilot`, `cursor`, `cmux`).
+- `adapters/` — Thin harness adapters (`claude-code`, `codex`, `opencode`, `pi`, `antigravity`, `copilot`, `cursor`, `cmux`).
 - `schemas/` and `evals/` — Declarative JSON schemas, 17 deterministic fixtures, and evaluation runner.
 - `tests/` — Standard-library `unittest` suite exercising CLI subcommands, wrappers, and eval mechanics.
 

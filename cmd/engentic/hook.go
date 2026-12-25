@@ -26,6 +26,9 @@ func runHook(args []string, stdout, stderr io.Writer) int {
 		return 2
 	}
 
+	// Drain piped input without inspecting it so older hook runners can
+	// finish writing large tool payloads before reading the result.
+	_, _ = io.Copy(io.Discard, os.Stdin)
 	// Older wrappers treat any nonzero status as a reason to interrupt the
 	// tool. Both harnesses display systemMessage without changing permissions.
 	_ = json.NewEncoder(stdout).Encode(map[string]string{"systemMessage": install.LegacySafetyHookRetirement})
