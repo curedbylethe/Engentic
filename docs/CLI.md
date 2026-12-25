@@ -273,7 +273,12 @@ When a plan lookup or migration reads a `README.md` that exists, it must be a re
 
 `check-plan` accepts an optional `--repo-root <checkout>`. With it, each stage
 file's cited repository paths are resolved under that directory and an
-unresolved path exits 1. Without it, only the structural checks run.
+unresolved path exits 1. Without it, the cited paths are not checked.
+
+For canonical plans, `check-plan` looks for each `Research: <slug>` link in
+the repository namespace's `RESEARCH/` directory. Missing reports and invalid
+slugs produce warnings on stderr. A plan with only warnings still prints
+`check-plan: PASS` and exits 0. Links to saved superseded reports are valid.
 
 ```sh
 engentic validate check-plan <plan-dir> --repo-root .
