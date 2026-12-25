@@ -43,11 +43,12 @@ type SafetyHookRemovalPlan struct {
 }
 
 // historicalPluginSHA256 holds every distinct shipped plugin content by
-// release tag (v0.1.0-v0.4.2, v0.5.0-v0.7.1). The embedded bundle hash is
+// release tag (v0.1.0-v0.4.2, v0.5.0-v0.7.2). The embedded bundle hash is
 // added at plan time so a sibling change to the adapter is never stale.
 var historicalPluginSHA256 = []string{
 	"ae486aa533c54ec49f3c681951d7ebe7afabaf51147a62691c0d41c29b5a2f41",
 	"48b27c1c1fd5713f851de1ed8e44409e8b802bab382961519893e9ef8ca41c8c",
+	"cb58d5679b07e677b21680b88bdf3d7ef49b6ca7dcec9f0428b2eb4365244d5f",
 }
 
 const (

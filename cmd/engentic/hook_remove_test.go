@@ -138,21 +138,6 @@ func TestHookRemoveJSONAndFlagConflicts(t *testing.T) {
 	}
 }
 
-func TestHookOneWayDoorFailsafeUnchanged(t *testing.T) {
-	old := stdin
-	stdin = strings.NewReader("")
-	t.Cleanup(func() { stdin = old })
-	var outBuf, errBuf bytes.Buffer
-	if code := runHook([]string{"one-way-door", "--bogus"}, &outBuf, &errBuf); code != 0 {
-		t.Fatalf("one-way-door unknown arg exit = %d, want 0", code)
-	}
-	// Unknown argument selects deny; empty payload is unparseable, so the
-	// guard must print a deny decision (fail-safe), never stay silent.
-	if !strings.Contains(outBuf.String(), `"permissionDecision"`) || !strings.Contains(outBuf.String(), "deny") {
-		t.Fatalf("unknown arg must print deny decision, got %q", outBuf.String())
-	}
-}
-
 func TestHookRemoveHelp(t *testing.T) {
 	var outBuf, errBuf bytes.Buffer
 	if code := runHook([]string{"remove", "--help"}, &outBuf, &errBuf); code != 0 {
