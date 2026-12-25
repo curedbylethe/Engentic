@@ -481,6 +481,36 @@ func TestLegacyFlatPlan(t *testing.T) {
 	}
 }
 
+func TestReadPlanBranchMatchesGit(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "BRANCH")
+	for _, name := range []string{
+		"fix/login", "release/1.0+x", "user@host", "fix/café", "fix./login", "fix/\ufefflogin",
+		"@", "head", "fix/HEAD", "fix/.hidden", "-fix", "fix/-login", "fix..login",
+		"fix.lock", "fix.lock/login", "fix.LOCK", "fix@{login", "@{-1}", "HEAD",
+		"fix//login", "/fix", "fix.", "fix/", "fix login", "fix:login",
+		"fix\x1blogin", "fix\x7flogin", "fix\\login", "fix~login", "fix^login",
+		"fix?login", "fix*login", "fix[login",
+	} {
+		t.Run(name, func(t *testing.T) {
+			cmd := exec.Command("git", "check-ref-format", "--branch", name)
+			cmd.Dir = dir
+			output, err := cmd.CombinedOutput()
+			if err != nil {
+				if exit, ok := err.(*exec.ExitError); !ok || exit.ExitCode() != 128 {
+					t.Fatalf("check-ref-format: %v: %s", err, output)
+				}
+			}
+			gitAccepts := err == nil
+			identityTestWrite(t, path, name)
+			got, err := readPlanBranch(path)
+			if (err == nil) != gitAccepts || gitAccepts && got != name {
+				t.Fatalf("Git accepts %q: %t; reader returned %q, %v", name, gitAccepts, got, err)
+			}
+		})
+	}
+}
+
 func TestBranchSkipsForeignLegacyPlans(t *testing.T) {
 	t.Parallel()
 	repo, plans := identityTestRepo(t), t.TempDir()

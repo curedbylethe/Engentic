@@ -119,6 +119,18 @@ def _write_checkout(root: pathlib.Path) -> pathlib.Path:
     return checkout
 
 
+class TestBranchFileContract(unittest.TestCase):
+    def test_planned_and_fastlane_branch_records(self):
+        def read(path):
+            return " ".join((REPO / path).read_text(encoding="utf-8").split())
+
+        implement = read("skills/engentic-implement/SKILL.md")
+        self.assertIn("Write only the branch name in `BRANCH`, on one line.", implement)
+        plan_format = read("contracts/PLAN-FORMAT.md")
+        self.assertIn("`engentic-implement` writes `BRANCH` when it creates the branch.", plan_format)
+        self.assertIn("`engentic-patch` writes the `Branch:` header in its fast-lane scope note.", plan_format)
+
+
 class TestValidatorCLI(unittest.TestCase):
     def test_migration_preview_apply_and_no_replace(self):
         remote = "git@github.com:o/r.git"
@@ -213,6 +225,15 @@ class TestResearchContract(unittest.TestCase):
             self.assertIn(line, contract)
         self.assertNotIn("Save Markdown only when requested", contract)
         self.assertIn("`RESEARCH/` reports as a separate command", contract)
+        self.assertIn("open only matching reports", contract)
+        self.assertIn("Compare the direct implementation and alternatives", contract)
+        self.assertIn("at minimum scope", contract)
+        self.assertIn(
+            "Cover question, provenance, license, mechanism, architecture, "
+            "evidence-backed findings, target applicability, alternatives, "
+            "recommendation, and open questions.",
+            contract,
+        )
 
         file_issue = (REPO / "skills/engentic-issue/SKILL.md").read_text(encoding="utf-8")
         self.assertIn("append it once to that report's `Issues:` line", file_issue)
@@ -224,6 +245,7 @@ class TestResearchContract(unittest.TestCase):
 
         plan_format = (REPO / "contracts/PLAN-FORMAT.md").read_text(encoding="utf-8")
         self.assertIn("Standalone research reports live", plan_format)
+        self.assertIn("The same files remain required for each issue plan.", plan_format)
         self.assertIn(
             "issue-specific research done during targeted investigation", plan_format
         )
@@ -235,6 +257,43 @@ class TestResearchContract(unittest.TestCase):
         )
         self.assertGreaterEqual(len(combined.split()), 915)
         self.assertLessEqual(len(combined.split()), 1011)
+
+    def test_fastlane_research_header_uses_planning_match(self) -> None:
+        patch = (REPO / "skills/engentic-patch/SKILL.md").read_text(encoding="utf-8")
+        template = patch.split("```md\n# <task>\n", 1)[1].split("\n```", 1)[0]
+        self.assertIn("Research: <slug>", template.splitlines()[:24])
+        self.assertIn("the exact match in `engentic-plan`", patch)
+        self.assertIn("Omit the line if no report matches.", patch)
+
+    def test_research_backlinks_and_revisions(self) -> None:
+        contract = (REPO / "contracts/SOURCE-RESEARCH.md").read_text(encoding="utf-8")
+        for expected in (
+            "add its `Research: <slug>` line once to the existing plan index or scope note",
+            "`Status: current; revised by <slug>`",
+            "state which conclusions changed",
+            "Keep links to superseded reports",
+            "label the evidence as superseded",
+        ):
+            self.assertIn(expected, contract)
+        for skill in ("engentic-issue", "engentic-research"):
+            text = (REPO / "skills" / skill / "SKILL.md").read_text(encoding="utf-8")
+            self.assertIn("**Report links**", text)
+            self.assertIn("engentic/contracts/SOURCE-RESEARCH.md", text)
+
+    def test_review_and_pull_request_use_linked_research(self) -> None:
+        review = (REPO / "skills/engentic-review/SKILL.md").read_text(encoding="utf-8")
+        mode_a = review.split("## Step 2", 1)[1].split("- **Mode B:**", 1)[0]
+        for expected in (
+            "Read reports linked by `Research:`",
+            "claims that depend on them",
+            "missing or superseded",
+        ):
+            self.assertIn(expected, mode_a)
+        for skill in ("engentic-implement", "engentic-patch"):
+            text = (REPO / "skills" / skill / "SKILL.md").read_text(encoding="utf-8")
+            self.assertIn("When linked research explains the direction", text)
+            self.assertIn("state its consequence in one sentence", text)
+            self.assertIn("Omit report names, slugs, and paths", text)
 
 
 class TestValidateWorkflow(unittest.TestCase):
@@ -443,7 +502,19 @@ class TestEngineerContract(unittest.TestCase):
         self.assertIn("trade-off requiring approval under WORKFLOW.md section 8", quick_task)
         self.assertNotIn("unresolved trade-off", quick_task)
         plan = self._normalized("skills/engentic-plan/SKILL.md")
-        self.assertIn("Record autonomous and approved trade-offs with `engentic decide add`", plan)
+        self.assertIn(
+            "Record autonomous and approved trade-offs with `engentic decide add --task <issue-or-slug>`",
+            plan,
+        )
+
+    def test_decision_task_association(self) -> None:
+        engineer = self._normalized("skills/engentic-engineer/SKILL.md")
+        research = engineer.split("**Research:**", 1)[1].split("- **Issue, plan, implement:**", 1)[0]
+        self.assertIn("`engentic decide add --task <issue-or-slug>`", research)
+        workflow = self._normalized("contracts/WORKFLOW.md")
+        log = workflow.split("### Decision log", 1)[1].split("### Review target resolution", 1)[0]
+        self.assertIn("Name the originating task even for a repository-wide decision.", log)
+        self.assertIn("`engentic-implement` and `engentic-patch` can rely on branch inference.", log)
 
     def test_engineer_uses_status_on_resume_and_before_pr(self) -> None:
         raw = (REPO / "skills/engentic-engineer/SKILL.md").read_text(encoding="utf-8")
@@ -483,6 +554,48 @@ class TestEngineerContract(unittest.TestCase):
                 continue
             with self.subTest(skill=skill_path.parent.name):
                 self.assertNotIn("engentic status", skill_path.read_text(encoding="utf-8"))
+
+
+class TestPullRequestDecisionContract(unittest.TestCase):
+    def test_pull_request_steps_refer_to_shared_decision_rule(self) -> None:
+        for skill, step in (("engentic-implement", 8), ("engentic-patch", 4)):
+            with self.subTest(skill=skill):
+                text = (REPO / "skills" / skill / "SKILL.md").read_text(encoding="utf-8")
+                pr_step = text.split(f"\n### Step {step} ", 1)[1].split("\n##", 1)[0]
+                pr_step = " ".join(pr_step.split())
+                self.assertIn("consequential choices", pr_step)
+                pointer = 'the **Summarize** rule under "Decision log" in `WORKFLOW.md`'
+                self.assertIn(pointer, pr_step)
+                self.assertLess(pr_step.index(pointer), pr_step.index("Lint"))
+
+        plan = (REPO / "contracts/PLAN-FORMAT.md").read_text(encoding="utf-8")
+        decision_item = next(line for line in plan.splitlines() if line.startswith("- Decisions "))
+        self.assertIn("**Summarize** rule under [Decision log](WORKFLOW.md#decision-log)", decision_item)
+        self.assertNotIn("Summarize the plan's decisions", decision_item)
+
+    def test_pull_request_rule_guides_selection_and_summary(self) -> None:
+        workflow = (REPO / "contracts/WORKFLOW.md").read_text(encoding="utf-8")
+        log = workflow.split("\n### Decision log\n", 1)[1].split("\n### ", 1)[0]
+        rule = log.partition("\n- **Summarize** ")[2].split("\n- ", 1)[0]
+        self.assertTrue(rule, "Decision log must define the pull request rule")
+        rule = " ".join(rule.split())
+        for clause in (
+            "consequential choices in the pull request description",
+            "Give each choice",
+            "the main rejected option if there was one",
+            "and the reason",
+            "One or two sentences per choice",
+            "`engentic decide list --task <issue-or-slug>`",
+            "If the installed command lacks `--task`",
+            "the unfiltered current list",
+            "Leave routine choices in the log",
+            "Never present a superseded decision as current",
+            "State each choice once",
+            'add no heading or "none" line',
+            "Omit local report names and decision log IDs",
+        ):
+            with self.subTest(clause=clause):
+                self.assertIn(clause, rule)
 
 
 class TestSubagentLaneContract(unittest.TestCase):

@@ -1,0 +1,3 @@
+*.json -text
+*.sh -text
+*.ts -text
