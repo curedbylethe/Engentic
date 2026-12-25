@@ -2,7 +2,7 @@
 
 This guide targets five minutes from installation to a first verified task. The
 time is a target, not a measured result. End-user installation requires Git and a
-POSIX filesystem supporting symlinks (macOS or Linux), or Windows (NTFS junctions replace symlinks and need no administrator rights). On Windows, hooks that require bash do not run; see the harness table below. No Python or Go
+POSIX filesystem supporting symlinks (macOS or Linux), or Windows (NTFS junctions replace symlinks and need no administrator rights). No Python or Go
 toolchain is required when using Homebrew or a prebuilt release binary.
 
 For issue and pull request workflows, use an authenticated `gh` (GitHub) or
@@ -22,8 +22,7 @@ to check the installation.
 
 Review the preview (`engentic install --dry-run`) before applying. The
 installer targets Claude Code, Codex, OpenCode, Pi, Antigravity, Muse Copilot, and Cursor by default. It leaves shell
-startup files and hooks unchanged. The deprecated `--with-hooks` flag still
-reports legacy hook snippets for scripts that use it. The
+startup files and hooks unchanged. The deprecated `--with-hooks` flag prints a retirement warning for scripts that still use it. The
 installer reports a `timestamp` in its apply JSON. To restore the previous
 state, use `engentic rollback <timestamp>`; timestamps also name directories
 under `~/.agents/backups/`. Use `--home`, `--backup-root`, and
@@ -112,9 +111,8 @@ Press `a` to clear a full list or select every item in the current list.
 Press Q to cancel. Smaller terminals and terminals without inline control
 support use numbered choices.
 
-Interactive setup leaves hook configuration untouched. The legacy safety hook
-continues to run for existing users during deprecation. If `engentic doctor`
-finds it, review the affected harness and path. Configure native permissions
+Interactive setup leaves hook configuration untouched. If `engentic doctor`
+finds a legacy hook, review the affected harness and path. Configure native permissions
 and sandboxing before applying the suggested cleanup command or reviewing a
 modified entry manually. See [migrating from the legacy safety hook](SECURITY-MODEL.md#migrating-from-the-legacy-safety-hook).
 
@@ -151,9 +149,9 @@ downloading with `gh` or `curl`, which do not attach the quarantine attribute.
 
 | Harness / Integration | Implementation Status | Automated Verification (CI & Unit Tests) | Live Runtime Verification | Notes |
 | :--- | :--- | :--- | :--- | :--- |
-| **Claude Code** | Implemented (`~/.claude/CLAUDE.md`, `~/.claude/skills/`, `PreToolUse` hook snippet) | Verified (installer, rollback, static audit, hook tests) | Installer/doctor and direct `one-way-door-guard.sh` ask contract verified on `v0.4.0`; live isolated-HOME turn blocked by host OAuth scoping | The deprecated hook remains available during the migration window. |
-| **Codex** | Implemented (`~/.codex/AGENTS.md`, `~/.agents/skills/`, `PreToolUse` `--decision deny` snippet) | Verified (installer, rollback, static audit, hook tests) | `v0.4.0` isolated-HOME `current` symlink skill discovery and `AGENTS.md` loading verified; fresh non-interactive `PreToolUse` firing unverified (see [v0.4.0 verification](RELEASE-VERIFICATION.md#v040-release)) | Codex `PreToolUse` requires `--decision deny` ([security model](SECURITY-MODEL.md)). |
-| **OpenCode** | Implemented (`~/.config/opencode/AGENTS.md`, `~/.config/opencode/skills/`, TypeScript guard plugin) | Verified (installer, rollback, JSONC audit tests) | `v0.4.0` isolated-HOME (`--standalone`) `current` symlink skill discovery and `one-way-door-guard.ts` block verified | Does not load Claude/Codex `hooks.json`; uses TS plugin hook. |
+| **Claude Code** | Implemented (`~/.claude/CLAUDE.md`, `~/.claude/skills/`) | Verified (installer, rollback, static audit) | Isolated install and doctor verified | Doctor reports legacy Claude hooks for migration. |
+| **Codex** | Implemented (`~/.codex/AGENTS.md`, `~/.agents/skills/`) | Verified (installer, rollback, static audit) | Isolated skill discovery and rule loading verified | Doctor reports legacy Codex hooks for migration. |
+| **OpenCode** | Implemented (`~/.config/opencode/AGENTS.md`, `~/.config/opencode/skills/`) | Verified (installer, rollback, JSONC audit) | Isolated skill discovery verified | Remove separately installed legacy plugins with the migration guide. |
 | **`cmux` orchestration** | Implemented (opt-in detached worktree review dispatch via `engentic review dispatch`) | Verified (mocked `cmux` CLI + real temp git worktree tests) | No live `cmux` session run | Requires `cmux` CLI when invoked; not required for core workflows. |
 | **Pi** | Implemented, core-only (`~/.pi/agent/AGENTS.md`, `~/.agents/skills/`; no safety hook and no Tokless mapping in wave 1) | Verified (installer dry-run/apply/rollback, shared-root selective uninstall, static audit) | Not verified in a live Pi session | Shares `~/.agents/skills/` with Codex; planning emits one link per skill and selective uninstall leaves shared skills while the other harness remains. |
 | **Antigravity** | Implemented, core-only (`~/.gemini/AGENTS.md`, `~/.gemini/config/skills/`; no safety hook, and no Tokless mapping in wave 1) | Verified (installer dry-run/apply/rollback, static audit) | Not verified in a live Antigravity session | Antigravity documents tool-call hooks (`PreToolUse`/`PostToolUse` in `hooks.json`); Engentic does not install an Antigravity safety-hook adapter. |
@@ -162,7 +160,7 @@ downloading with `gh` or `curl`, which do not attach the quarantine attribute.
 | **T3 Code** | Not an install target | Not applicable | Not applicable | T3 Code is a control plane over provider harnesses, not a harness itself; installs into Pi, Antigravity, Claude Code, Codex, and OpenCode surface automatically. |
 | **DeepSeek Harness** | Deferred | Not applicable | Not applicable | Deferred while developer-preview with announced compatibility-breaking changes. Its surfaces (`~/.dsh/AGENTS.md`, `~/.agents/skills`) fit core-only install when stable. |
 
-On Windows, merge the Windows hook snippet variants instead of the POSIX ones: Claude Code uses the exec-form snippet (`hook-snippet.windows.json`) and Codex uses the snippet's `commandWindows` entry. Both invoke `engentic.exe hook one-way-door` directly, so `engentic.exe` must be on `PATH`. The POSIX shell wrapper (`hooks/one-way-door-guard.sh`) still requires bash and does not run on Windows. Installation, rollback, and uninstall work without bash.
+On Windows, older Claude Code and Codex hook configurations can still call `engentic.exe hook one-way-door`. Review them with `engentic doctor`. Installation, rollback, and uninstall work without Bash.
 
 ## Add the optional toolchain
 

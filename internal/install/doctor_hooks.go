@@ -2,7 +2,6 @@ package install
 
 import (
 	"fmt"
-	"io/fs"
 	"os"
 	"path/filepath"
 )
@@ -10,13 +9,13 @@ import (
 const (
 	legacySafetyHookGuide   = "https://github.com/curedbylethe/Engentic/blob/main/docs/SECURITY-MODEL.md#migrating-from-the-legacy-safety-hook"
 	legacySafetyHookCommand = "engentic hook remove --apply"
-	legacySafetyHookAction  = "The legacy regex hook is deprecated because it cannot enforce execution policy. Configure native harness permissions and sandboxing before removing it."
+	legacySafetyHookAction  = "The built-in legacy regex hook has been retired. Copied OpenCode plugins can still run until removed. Configure native harness permissions and sandboxing before removing it."
 )
 
 // LegacySafetyHookRetirement is the nonblocking notice for legacy CLI callers.
 const LegacySafetyHookRetirement = "Engentic's legacy safety hook has been retired and no longer checks tool calls. Configure native harness permissions and sandboxing, then run engentic doctor for removal instructions. " + legacySafetyHookGuide
 
-func inspectLegacySafetyHooks(home string, harnesses []string, assets fs.FS) []DoctorCheck {
+func inspectLegacySafetyHooks(home string, harnesses []string) []DoctorCheck {
 	var verified []hookConfigFile
 	var manual []DoctorCheck
 	scopeByHarness := len(harnesses) != len(DefaultHarnesses)
@@ -27,7 +26,7 @@ func inspectLegacySafetyHooks(home string, harnesses []string, assets fs.FS) []D
 		}
 		// Isolate inspection failures so a problem in one harness cannot hide
 		// a verified hook in another.
-		plan, err := planSafetyHookRemovalMode(home, []string{harness}, assets, true)
+		plan, err := planSafetyHookRemovalMode(home, []string{harness}, true)
 		if err != nil {
 			scopeByHarness = true
 			manual = append(manual, legacySafetyHookFinding(harness, target, err.Error(), "Review the configuration manually.", "", true))
