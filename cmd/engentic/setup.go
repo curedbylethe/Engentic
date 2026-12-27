@@ -35,7 +35,9 @@ func runSetup(home string, input *bufio.Reader, out, stderr io.Writer, pick setu
 		fmt.Fprintln(out, "Setup canceled.")
 		return 0
 	}
-	tools, ok := pick(out, input, "Which optional tools should Tokless install?", install.ToklessTools(), "none")
+	fmt.Fprintln(out, "Tokless is a separate CLI that installs and configures the optional tools")
+	fmt.Fprintln(out, "you select for supported coding agents.")
+	tools, ok := pick(out, input, "Which optional tools do you want?", install.ToklessTools(), "none")
 	if !ok {
 		fmt.Fprintln(out, "Setup canceled.")
 		return 0

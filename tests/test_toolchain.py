@@ -145,15 +145,17 @@ class TestToolchainCLI(unittest.TestCase):
                             for check in result["toolchain"]["verification"]["checks"]))
 
     @unittest.skipIf(sys.platform.startswith("win"), "fake provider is a POSIX script")
-    def test_bootstrap_approved_installs_verified_latest_and_applies(self):
+    def test_bootstrap_requires_explicit_approval(self):
         fake = (f"#!{sys.executable}\n" + FAKE_TOKLESS).encode()
         system = platform.system().lower()
         arch = "arm64" if platform.machine().lower() in ("arm64", "aarch64") else "x64"
         asset = f"tokless-{system}-{arch}" if system != "windows" else "tokless-windows-x64.exe"
         sums = f"{hashlib.sha256(fake).hexdigest()}  {asset}\n".encode()
+        requests = []
 
         class Release(http.server.BaseHTTPRequestHandler):
             def do_GET(self):
+                requests.append(self.path)
                 if self.path.endswith("/SHA256SUMS"):
                     body = sums
                 elif self.path.endswith("/" + asset):
@@ -173,10 +175,18 @@ class TestToolchainCLI(unittest.TestCase):
         thread = threading.Thread(target=server.serve_forever, args=(0.01,), daemon=True)
         thread.start()
         try:
+            args = ("install", "--with-tools", "--apply", "--only", "codex")
+            env = {"PATH": "", "ENGENTIC_TOKLESS_RELEASE_BASE": f"http://127.0.0.1:{server.server_address[1]}"}
+            declined = self.cli(*args, input="n\n", **env)
+            self.assertEqual(declined.returncode, 1, declined.stderr + declined.stdout)
+            self.assertIn("install and configure the selected optional tools", declined.stderr)
+            self.assertIn("engentic install --apply without --with-tools", declined.stderr)
+            self.assertIn("Tokless not installed", declined.stderr)
+            self.assertEqual(requests, [])
+            self.assertEqual(list(self.home.iterdir()), [])
+
             result = self.cli(
-                "install", "--with-tools", "--apply", "--only", "codex",
-                PATH="", ENGENTIC_TOKLESS_RELEASE_BASE=f"http://127.0.0.1:{server.server_address[1]}",
-                input="y\n",
+                *args, input="y\n", **env,
             )
         finally:
             server.shutdown()
@@ -184,6 +194,7 @@ class TestToolchainCLI(unittest.TestCase):
             thread.join(timeout=5)
         self.assertEqual(result.returncode, 0, result.stderr + result.stdout)
         self.assertIn("Install the latest Tokless", result.stderr)
+        self.assertEqual(requests, ["/SHA256SUMS", "/" + asset])
         installed = self.home / ".local/bin/tokless"
         self.assertTrue(installed.is_file())
         record = json.loads((self.home / ".local/share/tokless/install.json").read_text())

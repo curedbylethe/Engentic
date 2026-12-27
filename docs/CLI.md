@@ -455,7 +455,7 @@ Preview checks the core install plan, calls `tokless --version` and `tokless --h
 Apply runs these steps in order.
 
 1. Check the core plan for conflicts and check provider capabilities. Use ordinary `install --migrate` separately to resolve skill collisions.
-2. If no Tokless satisfies the required version and flags, ask for approval to install the latest Tokless. Approval downloads the latest release binary for the host platform, verifies it against the release `SHA256SUMS`, installs it to `<home>/.local/bin/tokless`, and re-checks provider capabilities. Declining (or giving no input) installs nothing and stops before provider or core changes. Preview never prompts and never downloads.
+2. If no Tokless satisfies the required version and flags, explain that Tokless installs and configures the selected tools and ask for approval to install the latest Tokless. Approval downloads the latest release binary for the host platform, verifies it against the release `SHA256SUMS`, installs it to `<home>/.local/bin/tokless`, and re-checks provider capabilities. Declining (or giving no input) installs nothing and stops before provider or core changes. For core rules and skills only, run `engentic install --apply` without `--with-tools`. Preview never prompts and never downloads.
 3. Run `tokless --tools rtk,projectmem,context-mode,codegraph --agents <ids> --add --no-project --no-self-update`. The provider receives closed stdin, writes output to stderr, and runs with `--home` as both `HOME` and its working directory.
 4. Plan the core install again against the updated files, then apply it.
 5. Check static tool wiring for the selected harnesses.
