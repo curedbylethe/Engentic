@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Added
+
+- Windows release assets include standalone x64 and ARM64 executables that open setup without extracting a ZIP. The matching ZIPs contain the same executables and their license and notice files.
+
 ### Changed
 
 - Managed rule markers must occupy their own lines using LF, CRLF or CR. Markers on lines containing other characters previously recognized as line breaks are reported as malformed. User text outside valid managed blocks keeps its original bytes.
