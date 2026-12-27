@@ -32,6 +32,12 @@ break after preceding user text. When only whitespace remains, uninstall deletes
 files created by engentic and preserves the whitespace in pre-existing files.
 Rollback restores the backed-up bytes.
 
+Each managed marker needs its own line. Engentic recognizes LF, CRLF and CR as
+line endings. A marker sharing a line with a vertical tab, form feed, U+001C
+through U+001E, U+0085, U+2028 or U+2029 is malformed. If an older file used one
+of these characters as a marker line break, put each marker on its own line
+using the file's normal line ending before retrying the command.
+
 Neither the binary nor `./install.sh` edits shell startup files or modifies `PATH`.
 
 ## PATH setup

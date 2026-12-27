@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"strings"
 	"unicode"
+	"unicode/utf8"
 
 	"github.com/curedbylethe/Engentic/internal/pycompat"
 )
@@ -46,7 +47,7 @@ func firstLineEnding(text string) string {
 }
 
 // LocateManagedBlock returns byte offsets [start, end) of the managed block,
-// matching Python's _locate_managed_block using pycompat.SplitLines.
+// excluding the closing marker's CRLF, CR or LF line ending.
 func LocateManagedBlock(text string) (start, end int, found bool, err error) {
 	startCount := strings.Count(text, ManagedStart)
 	endCount := strings.Count(text, ManagedEnd)
@@ -60,48 +61,46 @@ func LocateManagedBlock(text string) (start, end int, found bool, err error) {
 		)
 	}
 
-	lines, err := pycompat.SplitLines(text)
-	if err != nil {
-		return 0, 0, false, err
+	if !utf8.ValidString(text) {
+		return 0, 0, false, errors.New("invalid UTF-8 in text")
 	}
 
-	type span struct{ start, end int }
-	offsets := make([]span, len(lines))
-	startLineIdx := -1
-	endLineIdx := -1
-	pos := 0
-	for idx, line := range lines {
-		nextPos := pos + len(line)
-		offsets[idx] = span{start: pos, end: nextPos}
-		stripped := pyTrimSpace(line)
-		if strings.Contains(line, ManagedStart) {
-			if stripped != ManagedStart {
-				return 0, 0, false, errors.New("Malformed engentic start delimiter: must occupy its own line")
-			}
-			startLineIdx = idx
-		}
-		if strings.Contains(line, ManagedEnd) {
-			if stripped != ManagedEnd {
-				return 0, 0, false, errors.New("Malformed engentic end delimiter: must occupy its own line")
-			}
-			endLineIdx = idx
-		}
-		pos = nextPos
+	startOff, startLineEnd := markerLineBounds(text, ManagedStart)
+	if trimMarkerPadding(text[startOff:startLineEnd]) != ManagedStart {
+		return 0, 0, false, errors.New("Malformed engentic start delimiter: must occupy its own line")
 	}
-
-	if startLineIdx < 0 || endLineIdx < 0 || startLineIdx >= endLineIdx {
+	endLineStart, endOff := markerLineBounds(text, ManagedEnd)
+	if trimMarkerPadding(text[endLineStart:endOff]) != ManagedEnd {
+		return 0, 0, false, errors.New("Malformed engentic end delimiter: must occupy its own line")
+	}
+	if endLineStart <= startOff {
 		return 0, 0, false, errors.New("Malformed engentic delimiters: end delimiter precedes start delimiter")
 	}
-
-	startOff := offsets[startLineIdx].start
-	endLine := lines[endLineIdx]
-	endOff := offsets[endLineIdx].end
-	if strings.HasSuffix(endLine, "\r\n") {
-		endOff -= 2
-	} else if strings.HasSuffix(endLine, "\r") || strings.HasSuffix(endLine, "\n") {
-		endOff -= 1
-	}
 	return startOff, endOff, true, nil
+}
+
+// markerLineBounds requires a marker that occurs exactly once in text.
+func markerLineBounds(text, marker string) (start, end int) {
+	markerStart := strings.Index(text, marker)
+	markerEnd := markerStart + len(marker)
+	start = strings.LastIndexAny(text[:markerStart], "\r\n") + 1
+	end = len(text)
+	if lineBreak := strings.IndexAny(text[markerEnd:], "\r\n"); lineBreak >= 0 {
+		end = markerEnd + lineBreak
+	}
+	return start, end
+}
+
+func trimMarkerPadding(line string) string {
+	return strings.TrimFunc(line, func(r rune) bool {
+		switch r {
+		case '\v', '\f', '\x1c', '\x1d', '\x1e', '\x85', '\u2028', '\u2029':
+			// These legacy boundaries may be user bytes outside the old block.
+			return false
+		default:
+			return pyIsSpace(r)
+		}
+	})
 }
 
 // MergeManagedBlock inserts or replaces only the delimited engentic block,

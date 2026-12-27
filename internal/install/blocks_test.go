@@ -80,17 +80,6 @@ func TestManagedBlockMergeAndStripParity(t *testing.T) {
 		}
 	})
 
-	t.Run("unicode line separators match Python splitlines", func(t *testing.T) {
-		text := "user\u2028" + ManagedStart + "\nbody\n" + ManagedEnd + "\n"
-		start, end, found, err := LocateManagedBlock(text)
-		if err != nil || !found {
-			t.Fatalf("LocateManagedBlock(%q) = (%d, %d, %v, %v)", text, start, end, found, err)
-		}
-		if text[start:end] != ManagedStart+"\nbody\n"+ManagedEnd {
-			t.Fatalf("block slice = %q", text[start:end])
-		}
-	})
-
 	t.Run("malformed delimiters rejected", func(t *testing.T) {
 		cases := []string{
 			"user\n" + ManagedStart + "\nunclosed\n",
@@ -105,6 +94,39 @@ func TestManagedBlockMergeAndStripParity(t *testing.T) {
 			}
 		}
 	})
+}
+
+func TestLocateManagedBlockLineEndings(t *testing.T) {
+	for _, eol := range []string{"\n", "\r", "\r\n"} {
+		prefix := "user\u2028text" + eol
+		block := "\t" + ManagedStart + " " + eol + "body" + eol + " " + ManagedEnd + "\t"
+		for _, suffix := range []string{"", eol + "after"} {
+			text := prefix + block + suffix
+			start, end, found, err := LocateManagedBlock(text)
+			if err != nil || !found || start != len(prefix) || end != len(prefix)+len(block) {
+				t.Errorf("LocateManagedBlock(%q) = (%d, %d, %v, %v), want (%d, %d, true, nil)",
+					text, start, end, found, err, len(prefix), len(prefix)+len(block))
+			}
+		}
+	}
+
+	for _, sep := range []string{"\v", "\f", "\x1c", "\x1d", "\x1e", "\u0085", "\u2028", "\u2029"} {
+		for _, tc := range []struct{ text, marker string }{
+			{"user" + sep + ManagedStart + "\nbody\n" + ManagedEnd + "\n", "start"},
+			{sep + ManagedStart + "\nbody\n" + ManagedEnd + "\n", "start"},
+			{ManagedStart + "\nbody\n" + ManagedEnd + sep + "\n", "end"},
+		} {
+			_, _, found, err := LocateManagedBlock(tc.text)
+			want := "Malformed engentic " + tc.marker + " delimiter: must occupy its own line"
+			if found || err == nil || err.Error() != want {
+				t.Errorf("LocateManagedBlock(%q) found = %v, err = %v, want %q", tc.text, found, err, want)
+			}
+		}
+	}
+
+	if _, _, found, err := LocateManagedBlock(ManagedStart + "\n\xff\n" + ManagedEnd); found || err == nil || err.Error() != "invalid UTF-8 in text" {
+		t.Errorf("invalid UTF-8: found = %v, err = %v", found, err)
+	}
 }
 
 func FuzzManagedBlockRoundTrip(f *testing.F) {
