@@ -17,7 +17,7 @@ brew install curedbylethe/tap/engentic
 engentic
 ```
 
-Without Homebrew (macOS, Linux, or Windows, no `gh` required), download the release asset for your OS and CPU from [GitHub Releases](https://github.com/curedbylethe/Engentic/releases), verify its SHA-256 checksum against `SHA256SUMS`, and run it:
+Without Homebrew (macOS, Linux, or Windows, no `gh` required), download the release asset for your OS and CPU from [GitHub Releases](https://github.com/curedbylethe/Engentic/releases), verify its SHA-256 checksum against `SHA256SUMS` before extracting or running it:
 
 - **macOS and Linux:** `engentic_<version>_<os>_<arch>.tar.gz` (`darwin` or `linux`, `amd64` or `arm64`). Extract it, run `./engentic` in a terminal, and place the binary on `PATH` (for example `$HOME/.local/bin/engentic`).
 - **Windows:** `engentic_<version>_windows_amd64.exe` (x64) or `engentic_<version>_windows_arm64.exe` (ARM64). Double-click it to open setup, or put `engentic.exe` on `PATH` for CLI subcommands. The matching `.zip` contains the same executable plus `LICENSE`, `NOTICE`, and dependency `LICENSES/`.
@@ -39,24 +39,24 @@ Run `engentic doctor` to inspect static configuration health on disk and locate 
 
 Open a **fresh** coding agent session inside an existing Git repository that has a clean working tree, a `README.md` or rules file (`AGENTS.md`, `CLAUDE.md`, or `CONTRIBUTING.md`), and a runnable test command. No `.agents/workflow.md` initialization is required.
 
-Run one small local task to see the workflow in action:
+Run one small, non-security-sensitive task that qualifies for Engentic's fast lane (the pagination boundary fix below is an example; choose an equivalent pagination, sorting, or formatting boundary fix appropriate to your repository):
 
 - **Claude Code** (full integration: global rules, skills, optional Tokless tools):
 
   ```text
-  /engentic-engineer Reject expired tokens at the exact expiry timestamp (now >= expires_at), add a boundary test, and keep the change local without opening a PR.
+  /engentic-engineer Clamp negative or zero page numbers to page 1 in list pagination, add a focused regression test for page 0 and page -1, and keep the change local without opening a PR.
   ```
 
 - **Codex** (full integration: global rules, skills, optional Tokless tools):
 
   ```text
-  $engentic-engineer Reject expired tokens at the exact expiry timestamp (now >= expires_at), add a boundary test, and keep the change local without opening a PR.
+  $engentic-engineer Clamp negative or zero page numbers to page 1 in list pagination, add a focused regression test for page 0 and page -1, and keep the change local without opening a PR.
   ```
 
 - **OpenCode** (full integration: global rules, skills, optional Tokless tools on v2):
 
   ```text
-  Use the engentic-engineer skill to reject expired tokens at the exact expiry timestamp (now >= expires_at), add a boundary test, and keep the change local without opening a PR.
+  Use the engentic-engineer skill to clamp negative or zero page numbers to page 1 in list pagination, add a focused regression test for page 0 and page -1, and keep the change local without opening a PR.
   ```
 
 For other supported harnesses:
