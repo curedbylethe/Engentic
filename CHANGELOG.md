@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Changed
+
+- Pull request descriptions no longer have a "Plan deviations" section. A changed expectation appears under "Challenges" only when it is useful to a reader who cannot see the plan.
+
 ### Fixed
 
 - The Engentic name in generated engineering records links to the project repository.
