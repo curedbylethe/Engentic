@@ -4,6 +4,7 @@
 
 ### Changed
 
+- Managed rule markers must occupy their own lines using LF, CRLF or CR. Markers on lines containing other characters previously recognized as line breaks are reported as malformed. User text outside valid managed blocks keeps its original bytes.
 - Pull request descriptions no longer have a "Plan deviations" section. A changed expectation appears under "Challenges" only when it is useful to a reader who cannot see the plan.
 
 ### Fixed

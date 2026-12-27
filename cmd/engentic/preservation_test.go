@@ -97,7 +97,8 @@ func TestPreservationCRLFMiddleBlock(t *testing.T) {
 	t.Parallel()
 	home := t.TempDir()
 	rule := home + codexRule
-	before, after := "# Personal instructions\r\n\r\n\r\n", "\r\n\r\nKeep this paragraph.  \r\n"
+	before := "# Personal\u2028instructions\v\f\x1c\x1d\x1e\r\n\r\n\r\n"
+	after := "\r\n\r\nKeep\u0085this\u2029paragraph.  \r\n"
 	prefix, suffix := before+legacyRuleStart+"\r\n", legacyRuleEnd+"\r\n"+after
 	legacy := prefix + "# Old managed rules\r\n" + suffix
 	migrationWrite(t, rule, legacy)
@@ -105,11 +106,15 @@ func TestPreservationCRLFMiddleBlock(t *testing.T) {
 	checkRule(t, home, before+after)
 	codexRollback(t, home, removed)
 	checkRule(t, home, legacy)
-	lifecycleApply(t, home, "--only", "codex")
-	checkRuleUpgrade(t, rule, prefix, suffix)
+	applied := lifecycleApply(t, home, "--only", "codex")
+	installed := checkRuleUpgrade(t, rule, prefix, suffix)
 	lifecycleDoctor(t, home, "ok", "--only", "codex")
-	codexUninstall(t, home)
+	removed = codexUninstall(t, home)
 	checkRule(t, home, before+after)
+	codexRollback(t, home, removed)
+	checkRule(t, home, installed)
+	codexRollback(t, home, *applied.Timestamp)
+	checkRule(t, home, legacy)
 }
 
 func checkRuleUpgrade(t *testing.T, rule, prefix, suffix string) string {
