@@ -88,7 +88,7 @@ $base = "https://github.com/curedbylethe/Engentic/releases/download/v${version}"
 Invoke-WebRequest -Uri "$base/$file" -OutFile $file
 Invoke-WebRequest -Uri "$base/SHA256SUMS" -OutFile "SHA256SUMS"
 
-$expected = (Select-String -Path "SHA256SUMS" -Pattern "  $([regex]::Escape($file))$" | ForEach-Object { ($_ -split '\s+')[0] })
+$expected = (Select-String -Path "SHA256SUMS" -Pattern "  $([regex]::Escape($file))$" | ForEach-Object { ($_.Line -split '\s+')[0] })
 $actual = (Get-FileHash $file -Algorithm SHA256).Hash.ToLower()
 if (-not $expected -or $actual -ne $expected.ToLower()) {
   throw "SHA-256 mismatch for $file (expected '$expected', got '$actual')"
@@ -107,7 +107,7 @@ Run `engentic` in a terminal (or double-click the Windows executable).
 - Use **Up** and **Down** to move, **Space** to toggle checkboxes, **a** to select or clear every item in the current list, **Enter** to continue, and **q** to cancel. Smaller terminals or terminals without inline control use numbered prompts.
 - Choose the coding agent you want to configure. For the fastest first run, leave the optional Tokless tools list empty (`none`).
 - Setup lists any eligible colliding skills it will replace before asking for confirmation. If some selected agents lack Tokless support, setup asks whether to install optional tools for the supported subset and Engentic skills and rules for all selected agents.
-- To preview without writing files or run non-interactively, use `engentic install --dry-run --only codex` and `engentic install --apply --only codex` (replace `codex` with your harness ID from [Harness compatibility](#harness-compatibility)).
+- To preview without writing files or run non-interactively, use `engentic install --dry-run --only codex` and `engentic install --apply --only codex`. Valid `--only` IDs are `claude-code`, `codex`, `opencode`, `pi`, `antigravity`, `copilot` (alias `github-copilot`), and `cursor`.
 
 Interactive setup leaves hook configuration untouched. If `engentic doctor` reports legacy hooks from an older install, see [migrating from the legacy safety hook](SECURITY-MODEL.md#migrating-from-the-legacy-safety-hook).
 
@@ -174,7 +174,7 @@ Engentic never edits shell startup files (`~/.bashrc`, `~/.zshrc`), `PATH`, or r
 - **Global rule files:** Install and uninstall update only the text between `<!-- engentic:managed-rules:start -->` and `<!-- engentic:managed-rules:end -->`, preserving user text and LF/CRLF line endings outside the block. Marker lines require LF, CRLF, or CR line endings (see [CLI reference](CLI.md#installation-store-and-developer-wrapper)). Symlinked or directory targets at a rule path are refused. Repository-local rules files and folders (such as `AGENTS.md`, `.cursor/rules/`, or `.claude/rules/`) are never edited by `engentic install`.
 - **Skill folders:** Unrelated skills in a harness `skills/` directory are left untouched. Colliding `engentic-<verb>` directories or symlinks can be replaced with backup via interactive setup or `engentic install --migrate`. Regular flat files (such as a standalone Markdown file placed at a skill path) are refused and must be moved aside manually.
 - **`engentic init` offline discovery:** Reads only allowlisted root Markdown files (`README.md`, `AGENTS.md`, `CONTRIBUTING.md`), manifests, and workflow YAML text lines — not Markdown files inside subfolders such as `docs/`. The `engentic-init` agent skill reads referenced docs as supplemental context outside fingerprinted discovery evidence.
-- **`engentic record` file allowlist:** Includes only allowlisted task files in the plan folder. Other Markdown files or tool logs sitting in that folder are excluded unless passed with `--summary` or linked via `Research:` and `--research`.
+- **`engentic record` file allowlist:** Includes only allowlisted task files in the plan folder. Extra Markdown files or tool logs sitting in that folder stay excluded. Pass `--summary FILE` to supply an author summary (up to 200 words) that replaces the opening summary, and pass `--research <slug>` to include a linked report from `<namespace>/RESEARCH/<slug>.md`.
 
 ### Where local plans, decisions, and records live
 
