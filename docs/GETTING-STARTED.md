@@ -1,68 +1,72 @@
 # Getting started
 
-This guide targets five minutes from installation to a first verified task. The
-time is a target, not a measured result. End-user installation requires Git and a
-POSIX filesystem supporting symlinks (macOS or Linux), or Windows (NTFS junctions replace symlinks and need no administrator rights). No Python or Go
-toolchain is required when using Homebrew or a prebuilt release binary.
+This guide walks from a clean machine to one completed, verified task, then explains what setup changes, where artifacts live, and how optional features work. No Python or Go toolchain is required when using Homebrew or a prebuilt release binary.
 
-For issue and pull request workflows, use an authenticated `gh` (GitHub) or
-`tea` (Gitea) for the target repository.
+## Quickstart: your first verified task
 
-## Install with Homebrew
+### 1. Check prerequisites
+
+- **Local tasks:** `git`, at least one supported coding agent on `PATH`, and macOS, Linux (POSIX filesystem supporting symlinks), or Windows with an NTFS user profile (NTFS junctions replace symlinks and require no administrator rights, Developer Mode, Bash, Python, or Go).
+- **Remote issue and pull request workflows (optional):** authenticated `gh` (`gh auth status`) for GitHub or `tea` (`tea login list`) for Gitea, plus push access to the repository. Local-only tasks work without forge authentication.
+
+Interactive setup detects these executables on `PATH`: `claude` (Claude Code), `codex` (Codex), `opencode` or `opencode-native` (OpenCode), `pi` (Pi), `agy` or `antigravity` (Antigravity), `copilot` (Muse Copilot), and `cursor-agent` or `cursor` (Cursor).
+
+### 2. Install `engentic`
+
+#### Install with Homebrew
+
+On macOS or Linux with Homebrew:
 
 ```sh
 brew install curedbylethe/tap/engentic
-engentic
 ```
 
-The formula installs the binary in the Homebrew prefix. Start `engentic` to
-choose coding agents and optional tools.
-Confirm to install the managed rules and skills. Run `engentic doctor`
-to check the installation.
+#### Install from a prebuilt release
 
-Review the preview (`engentic install --dry-run`) before applying. The
-installer targets Claude Code, Codex, OpenCode, Pi, Antigravity, Muse Copilot, and Cursor by default. It leaves shell
-startup files and hooks unchanged. The deprecated `--with-hooks` flag prints a retirement warning for scripts that still use it. The
-installer reports a `timestamp` in its apply JSON. To restore the previous
-state, use `engentic rollback <timestamp>`; timestamps also name directories
-under `~/.agents/backups/`. Use `--home`, `--backup-root`, and
-`--ownership-file` to select non-default locations. See
-[CLI reference](CLI.md) for details.
+Tagged releases publish `engentic_<version>_<os>_<arch>.tar.gz` archives for `darwin` and `linux` (`amd64` and `arm64`), `engentic_<version>_windows_<arch>.exe` standalone executables for Windows (`amd64` and `arm64`), matching `engentic_<version>_windows_<arch>.zip` archives (with `LICENSE`, `NOTICE`, and dependency `LICENSES/`), a `SHA256SUMS` manifest, and GitHub artifact attestations. Releases through `v0.7.0` use `checksums.txt` instead of `SHA256SUMS`.
 
-## Install from a prebuilt release
+Find the latest version number on [GitHub Releases](https://github.com/curedbylethe/Engentic/releases/latest).
 
-Tagged releases (`v0.4.0` and later) publish `engentic_<version>_<os>_<arch>.tar.gz` archives for
-darwin/linux on amd64/arm64 and `engentic_<version>_windows_<arch>.zip` archives for Windows on amd64/arm64, plus a checksum manifest and artifact attestations. Releases with standalone Windows downloads also publish `engentic_<version>_windows_<arch>.exe` for both architectures.
-Replace `<version>` with the release number. Set `MANIFEST=checksums.txt` for
-releases through v0.7.0.
+**macOS and Linux (direct download without `gh`):**
+
+Pick `OS` (`darwin` or `linux`) and `ARCH` (`arm64` for Apple Silicon or ARM64 Linux; `amd64` for Intel/x86_64):
 
 ```sh
-VERSION="<version>"
+VERSION="1.0.1"  # Replace with the latest release tag without the leading "v"
 MANIFEST="SHA256SUMS"
-OS="darwin"   # or "linux"
-ARCH="arm64"  # or "amd64"
-gh release download "v$VERSION" --repo curedbylethe/Engentic \
-  --pattern "engentic_${VERSION}_${OS}_${ARCH}.tar.gz" \
-  --pattern "$MANIFEST"
+OS="darwin"      # or "linux"
+ARCH="arm64"     # or "amd64"
+ARCHIVE="engentic_${VERSION}_${OS}_${ARCH}.tar.gz"
+BASE_URL="https://github.com/curedbylethe/Engentic/releases/download/v${VERSION}"
+
+curl -fLO "${BASE_URL}/${ARCHIVE}" &&
+  curl -fLO "${BASE_URL}/${MANIFEST}"
 ```
 
-Find the entry for the archive you downloaded and check it with `sha256sum`
-on Linux or `shasum` on macOS.
+Verify the SHA-256 checksum, extract the binary, install it onto a directory in your `PATH`, and confirm the version:
 
 ```sh
-ARCHIVE="engentic_${VERSION}_${OS}_${ARCH}.tar.gz"
-entry="$(grep "${ARCHIVE}$" "$MANIFEST")" || {
+entry="$(grep "  ${ARCHIVE}$" "$MANIFEST")" || {
   echo "$MANIFEST has no entry for $ARCHIVE" >&2
   exit 1
 }
-# Linux:
-echo "$entry" | sha256sum -c -
 # macOS:
 echo "$entry" | shasum -a 256 -c -
+# Linux:
+echo "$entry" | sha256sum -c -
+
+tar -xzf "$ARCHIVE"
+mkdir -p "$HOME/.local/bin"
+install -m 0755 engentic "$HOME/.local/bin/engentic"
+export PATH="$HOME/.local/bin:$PATH"
+engentic --version
 ```
 
-For releases after v0.7.0, verify the archive against the reusable workflow
-and the release tag.
+Add `export PATH="$HOME/.local/bin:$PATH"` to your shell startup file if `$HOME/.local/bin` is not already on `PATH`.
+
+*macOS quarantine note:* files downloaded through a browser or Mail carry a quarantine attribute, and Gatekeeper blocks unnotarized binaries from quarantined paths. Releases are not notarized, so prefer `curl` or `gh`, which do not attach the quarantine attribute.
+
+*(Optional, if `gh` is installed)* Verify the GitHub artifact attestation for releases after `v0.7.0` (for releases through `v0.7.0`, omit the `--signer-*` and `--source-ref` flags):
 
 ```sh
 gh attestation verify "$ARCHIVE" --repo curedbylethe/Engentic \
@@ -71,92 +75,140 @@ gh attestation verify "$ARCHIVE" --repo curedbylethe/Engentic \
   --source-ref "refs/tags/v$VERSION"
 ```
 
-For releases through v0.7.0, run
-`gh attestation verify "$ARCHIVE" --repo curedbylethe/Engentic`.
+**Windows (direct download without `gh`):**
 
-Extract the archive and confirm the version:
-
-```sh
-tar -xzf "$ARCHIVE"
-./engentic --version
-```
-
-Run the extracted binary in your terminal to start setup. You can move it to
-your `PATH` (for example `$HOME/.local/bin/engentic`) and run it as `engentic`.
-
-```sh
-./engentic
-```
-
-On Windows, download `engentic_<version>_windows_amd64.exe` for x64 PCs
-or `engentic_<version>_windows_arm64.exe` for ARM64 PCs. Compare the output
-of `Get-FileHash <downloaded-file> -Algorithm SHA256` with the matching
-entry in the release checksum manifest. Use the attestation command above
-with the downloaded filename. Double-click the verified executable or
-launch it from PowerShell:
+Pick `amd64` for x64 PCs or `arm64` for ARM64 PCs:
 
 ```powershell
-$version = Read-Host "Release version"
-& ".\engentic_${version}_windows_amd64.exe"
+$version = "1.0.1" # Replace with the latest release tag without the leading "v"
+$arch = "amd64"    # or "arm64"
+$file = "engentic_${version}_windows_${arch}.exe"
+$base = "https://github.com/curedbylethe/Engentic/releases/download/v${version}"
+
+Invoke-WebRequest -Uri "$base/$file" -OutFile $file
+Invoke-WebRequest -Uri "$base/SHA256SUMS" -OutFile "SHA256SUMS"
+
+$expected = (Select-String -Path "SHA256SUMS" -Pattern "  $([regex]::Escape($file))$" | ForEach-Object { ($_ -split '\s+')[0] })
+$actual = (Get-FileHash $file -Algorithm SHA256).Hash.ToLower()
+if (-not $expected -or $actual -ne $expected.ToLower()) {
+  throw "SHA-256 mismatch for $file (expected '$expected', got '$actual')"
+}
+& ".\$file" --version
 ```
 
-The corresponding ZIP contains the same executable and its license and notice
-files. If your release only offers ZIPs, verify the ZIP as described above,
-extract it, and double-click `engentic.exe`.
+Double-click the verified executable to start interactive setup, or launch `& ".\$file"` from PowerShell. To run `engentic doctor`, `status`, `decide`, and `record` by name in any terminal, copy the verified file to a folder on your user `PATH` as `engentic.exe` (for example `$HOME\.local\bin\engentic.exe`) and add that folder to your user `Path` environment variable. If an older release only offers ZIPs, verify the ZIP the same way, extract it, and run `engentic.exe`. The matching `.zip` contains the same executable plus `LICENSE`, `NOTICE`, and dependency `LICENSES/`.
 
-Windows prerequisites: a current Windows with an NTFS user profile. No
-administrator rights, developer mode, bash, Python, or Go are needed.
+If `gh` is installed, you can run the `gh attestation verify` command above with `$file` in place of `"$ARCHIVE"`.
 
-Setup lists supported coding agents found on PATH. If the list is empty,
-install a supported agent, add it to PATH, and run setup again.
-For Cursor, setup looks for `cursor` or `cursor-agent`.
+### 3. Select and configure your coding agent
 
-Use Up and Down to move, Space to toggle a checkbox, and Enter to continue.
-Press `a` to clear a full list or select every item in the current list.
-Press Q to cancel. Smaller terminals and terminals without inline control
-support use numbered choices.
+Run `engentic` in a terminal (or double-click the Windows executable).
 
-Interactive setup leaves hook configuration untouched. If `engentic doctor`
-finds a legacy hook, review the affected harness and path. Configure native permissions
-and sandboxing before applying the suggested cleanup command or reviewing a
-modified entry manually. See [migrating from the legacy safety hook](SECURITY-MODEL.md#migrating-from-the-legacy-safety-hook).
+- Use **Up** and **Down** to move, **Space** to toggle checkboxes, **a** to select or clear every item in the current list, **Enter** to continue, and **q** to cancel. Smaller terminals or terminals without inline control use numbered prompts.
+- Choose the coding agent you want to configure. For the fastest first run, leave the optional Tokless tools list empty (`none`).
+- Setup lists any eligible colliding skills it will replace before asking for confirmation. If some selected agents lack Tokless support, setup asks whether to install optional tools for the supported subset and Engentic skills and rules for all selected agents.
+- To preview without writing files or run non-interactively, use `engentic install --dry-run --only codex` and `engentic install --apply --only codex` (replace `codex` with your harness ID from [Harness compatibility](#harness-compatibility)).
 
-Setup lists eligible skill replacements before
-asking for confirmation.
-If some selected agents lack Tokless support, setup asks whether to install
-optional tools for the supported agents and Engentic skills and rules for all
-selected agents. If Tokless cannot run for any selected agent, setup offers
-to install Engentic skills and rules on their own.
+Interactive setup leaves hook configuration untouched. If `engentic doctor` reports legacy hooks from an older install, see [migrating from the legacy safety hook](SECURITY-MODEL.md#migrating-from-the-legacy-safety-hook).
 
-## Install from a source checkout (contributors)
-
-From a source checkout with Go 1.26+ installed, `./install.sh` builds a
-temporary Go binary and forwards installer flags:
+### 4. Run `engentic doctor`
 
 ```sh
-./install.sh --dry-run
-./install.sh --apply
-./install.sh --doctor
+engentic doctor
 ```
 
-To install the `engentic` CLI onto your Go bin directory from source, run:
+Use `--verbose` for complete check details or `--json` for scripts. Exit code `0` means `ok` (including warnings); `1` means a failed or incomplete check; `2` means invalid flags.
+
+A passing `doctor` run proves that files, managed rule blocks, skill links, and release assets are wired on disk and checks for `PATH` shadowing and legacy safety hooks. It does **not** launch an agent session, verify model authentication, or prove live agent adherence.
+
+### 5. Start a fresh agent session in a suitable repository and run a task
+
+Choose an existing Git repository that meets these conditions:
+
+- At least one commit on a branch and a clean working tree (`git status`).
+- A `README.md` or rules file (`AGENTS.md`, `CLAUDE.md`, or `CONTRIBUTING.md`) at the repository root.
+- A runnable test or verification command.
+
+No `.agents/workflow.md` initialization is required for a first task. Start a **fresh** agent session after installing so the harness loads the newly installed rules and skills.
+
+Run the concrete local task shown in the [README `Use` section](../README.md#use) — for example `/engentic-engineer` in Claude Code, `$engentic-engineer` in Codex, or asking OpenCode or Pi to use the `engentic-engineer` skill — or ask for a similarly small, checkable fix in your repository with an explicit test and instruction to keep the change local without opening a PR. (The onboarding benchmark fixture uses the same style of task; see [`evals/README.md`](../evals/README.md#metrics).)
+
+If you want to work from an existing forge issue and open a pull request, authenticate `gh` or `tea` first and pass the issue reference (for example `/engentic-engineer #42` or `$engentic-engineer #42`).
+
+### 6. Inspect the result
+
+From a terminal inside the repository, inspect the records Engentic created outside Git:
 
 ```sh
-go install ./cmd/engentic
+engentic status
+engentic decide list
+engentic record <task>
 ```
 
-macOS quarantine note: files downloaded through a browser or received by Mail
-carry a quarantine attribute, and Gatekeeper refuses to run an unnotarized
-binary from a quarantined path. Releases are not notarized, so prefer
-downloading with `gh` or `curl`, which do not attach the quarantine attribute.
+Replace `<task>` with the branch name, task slug, or issue reference shown by `engentic status`.
+
+- `engentic status` shows the recorded task, branch match, local plan or `FASTLANE/` scope-note path, latest review counts (`blocking`, `criteria_not_met`), unconfirmed fixes, and files changed since review.
+- `engentic decide list` shows the repository's append-only `DECISIONS.md` entries with rationale and rejected alternatives (trivial tasks append nothing).
+- `engentic record <task>` writes a private offline preview `<task>.eng.html` beside the plan or scope note. Use `--check` to inspect privacy findings without writing HTML, and `--share` to generate a checked copy before sharing.
+
+To see a completed, privacy-reviewed record without running a release task yourself, download [`issue-82.eng.html`](https://github.com/user-attachments/files/36882414/issue-82.eng.html) from [PR #258](https://github.com/curedbylethe/Engentic/pull/258) and open it offline in a browser, or inspect the repository-hosted Markdown plan example in [`docs/examples/concise-plan.md`](examples/concise-plan.md).
+
+## What setup modifies, where data lives, and workflow boundaries
+
+### Global directories modified by `engentic install`
+
+| Location | Purpose | Override |
+| :--- | :--- | :--- |
+| `~/.agents/engentic/releases/<version>-<digest12>/` | Immutable materialized copy of embedded `skills/`, `contracts/`, `rules/`, `schemas/`, and `adapters/`. | `--home` |
+| `~/.agents/engentic/current` | Link to the active release directory (POSIX symlink; NTFS junction on Windows). | `--home` |
+| `~/.agents/engentic/{contracts,rules,schemas}` | Stable links pointing through `current`. | `--home` |
+| `~/.agents/engentic-ownership.json` | Ownership manifest (schema version 2) tracking managed files, links, and optional Tokless expectations. | `--ownership-file` |
+| `~/.agents/backups/<timestamp>/` | Owner-only (`0700`/`0600` on POSIX; profile ACLs on Windows) SHA-256 backups for rollback. | `--backup-root` |
+| Global rule files (delimited block only) | `~/.claude/CLAUDE.md`, `~/.codex/AGENTS.md`, `~/.config/opencode/AGENTS.md`, `~/.pi/agent/AGENTS.md`, `~/.gemini/AGENTS.md`. Not written for skills-only harnesses (Muse Copilot, Cursor). | `--home`, `--only` |
+| Skill link directories | 15 `engentic-<verb>` entries in `~/.claude/skills/`, `~/.agents/skills/` (shared by Codex and Pi), `~/.config/opencode/skills/`, `~/.gemini/config/skills/`, `~/.copilot/skills/`, `~/.cursor/skills/`. | `--home`, `--only` |
+
+Engentic never edits shell startup files (`~/.bashrc`, `~/.zshrc`), `PATH`, or repository files during installation.
+
+### Existing Markdown files and folder limitations
+
+- **Global rule files:** Install and uninstall update only the text between `<!-- engentic:managed-rules:start -->` and `<!-- engentic:managed-rules:end -->`, preserving user text and LF/CRLF line endings outside the block. Marker lines require LF, CRLF, or CR line endings (see [CLI reference](CLI.md#installation-store-and-developer-wrapper)). Symlinked or directory targets at a rule path are refused. Repository-local rules files and folders (such as `AGENTS.md`, `.cursor/rules/`, or `.claude/rules/`) are never edited by `engentic install`.
+- **Skill folders:** Unrelated skills in a harness `skills/` directory are left untouched. Colliding `engentic-<verb>` directories or symlinks can be replaced with backup via interactive setup or `engentic install --migrate`. Regular flat files (such as a standalone Markdown file placed at a skill path) are refused and must be moved aside manually.
+- **`engentic init` offline discovery:** Reads only allowlisted root Markdown files (`README.md`, `AGENTS.md`, `CONTRIBUTING.md`), manifests, and workflow YAML text lines — not Markdown files inside subfolders such as `docs/`. The `engentic-init` agent skill reads referenced docs as supplemental context outside fingerprinted discovery evidence.
+- **`engentic record` file allowlist:** Includes only allowlisted task files in the plan folder. Other Markdown files or tool logs sitting in that folder are excluded unless passed with `--summary` or linked via `Research:` and `--research`.
+
+### Where local plans, decisions, and records live
+
+All workflow artifacts stay outside Git in the plan namespace `<plan-root>/<repo>-<root12>/`:
+
+- Default `<plan-root>`: `~/.agents/plans/`.
+- Override: set `ENGENTIC_PLAN_DIR` to store plans, `DECISIONS.md`, `FASTLANE/`, `RESEARCH/`, and generated `.eng.html` / `.record-decisions.json` files elsewhere. The legacy `$HOME/.opencode/plan/` directory is not consulted.
+- Lookup uses the repository's Git root commit suffix (`<root12>`), so renaming or moving a checkout keeps its records linked. See [plan lookup and maintenance](CLI.md#plan-lookup-and-maintenance).
+
+### Preview, inspect, undo, and uninstall
+
+| Action | Command |
+| :--- | :--- |
+| Preview changes with unified diff | `engentic install --dry-run` (add `--full-diff` or `--only <harness>`) |
+| Check static configuration health | `engentic doctor` (`--verbose`, `--json`) or `engentic audit` |
+| Undo an apply (reverse-chronological order) | `engentic rollback <timestamp>` (timestamp appears in apply output and under `~/.agents/backups/`) |
+| Remove managed rules, links, releases, and verified legacy hooks | `engentic uninstall` (add `--only <harness>` for selective removal) |
+| Remove optional Tokless-installed tools | `tokless disable --uninstall` (managed outside Engentic rollback) |
+
+On Windows, ownership records and backups use native absolute paths (case-folded with drive volumes); do not copy them between POSIX and Windows installs.
+
+### Workflow vs. security boundary, issues, PRs, and merging
+
+- **Workflow, not a sandbox:** Engentic provides workflow discipline, dry-run/backup/rollback for installs, read-only defaults for `init` and `release`, and offline redaction plus approval manifests for session digests. It does **not** provide OS sandboxing, tamper-proof command authorization, or bypass prevention. The built-in regex safety hook is retired. See [Execution safety contract](SECURITY-MODEL.md#execution-safety-contract).
+- **When issues and pull requests are created:** Read-only skills (`engentic-research`, `engentic-debug`, `engentic-plan`, `engentic-review`, `engentic-release`, `engentic-audit`, `engentic-eval`) never push branches or open PRs. `engentic-issue` files forge issues when requested, and `engentic-engineer` files at most one duplicate-checked issue for unfiled planned work when the overlay permits. `engentic-patch`, `engentic-implement`, and `engentic-engineer` push branches and open PRs on authenticated forge remotes unless told to keep work local.
+- **Human merge ownership:** No skill merges pull requests, approves reviews, deploys, force-pushes published commits, bumps `VERSION`, creates tags, or publishes releases. Merging stays with a human, and publishing stays in deterministic CI.
 
 ## Harness compatibility
 
 | Harness / Integration | Implementation Status | Automated Verification (CI & Unit Tests) | Live Runtime Verification | Notes |
 | :--- | :--- | :--- | :--- | :--- |
-| **Claude Code** | Implemented (`~/.claude/CLAUDE.md`, `~/.claude/skills/`) | Verified (installer, rollback, static audit) | Isolated install and doctor verified | Doctor reports legacy Claude hooks for migration. |
-| **Codex** | Implemented (`~/.codex/AGENTS.md`, `~/.agents/skills/`) | Verified (installer, rollback, static audit) | Isolated skill discovery and rule loading verified | Doctor reports legacy Codex hooks for migration. |
-| **OpenCode** | Implemented (`~/.config/opencode/AGENTS.md`, `~/.config/opencode/skills/`) | Verified (installer, rollback, JSONC audit) | Isolated skill discovery verified | Remove separately installed legacy plugins with the migration guide. |
+| **Claude Code** | Implemented (`~/.claude/CLAUDE.md`, `~/.claude/skills/`) | Verified (installer, rollback, static audit) | No automated live run (install/doctor verified; v0.4.0 isolated-HOME run blocked on macOS Keychain auth) | Doctor reports legacy Claude hooks for migration. |
+| **Codex** | Implemented (`~/.codex/AGENTS.md`, `~/.agents/skills/`) | Verified (installer, rollback, static audit) | Historical isolated macOS runs through v0.5.2 (not run on v1.0.1 or Windows) | Doctor reports legacy Codex hooks for migration. |
+| **OpenCode** | Implemented (`~/.config/opencode/AGENTS.md`, `~/.config/opencode/skills/`) | Verified (installer, rollback, JSONC audit) | Historical isolated macOS runs through v0.8.0 (not run on v1.0.1 or Windows) | Remove separately installed legacy plugins with the migration guide. |
 | **`cmux` orchestration** | Implemented (opt-in detached worktree review dispatch via `engentic review dispatch`) | Verified (mocked `cmux` CLI + real temp git worktree tests) | No live `cmux` session run | Requires `cmux` CLI when invoked; not required for core workflows. |
 | **Pi** | Implemented, core-only (`~/.pi/agent/AGENTS.md`, `~/.agents/skills/`; no safety hook and no Tokless mapping in wave 1) | Verified (installer dry-run/apply/rollback, shared-root selective uninstall, static audit) | Not verified in a live Pi session | Shares `~/.agents/skills/` with Codex; planning emits one link per skill and selective uninstall leaves shared skills while the other harness remains. |
 | **Antigravity** | Implemented, core-only (`~/.gemini/AGENTS.md`, `~/.gemini/config/skills/`; no safety hook, and no Tokless mapping in wave 1) | Verified (installer dry-run/apply/rollback, static audit) | Not verified in a live Antigravity session | Antigravity documents tool-call hooks (`PreToolUse`/`PostToolUse` in `hooks.json`); Engentic does not install an Antigravity safety-hook adapter. |
@@ -165,17 +217,114 @@ downloading with `gh` or `curl`, which do not attach the quarantine attribute.
 | **T3 Code** | Not an install target | Not applicable | Not applicable | T3 Code is a control plane over provider harnesses, not a harness itself; installs into Pi, Antigravity, Claude Code, Codex, and OpenCode surface automatically. |
 | **DeepSeek Harness** | Deferred | Not applicable | Not applicable | Deferred while developer-preview with announced compatibility-breaking changes. Its surfaces (`~/.dsh/AGENTS.md`, `~/.agents/skills`) fit core-only install when stable. |
 
-On Windows, older Claude Code and Codex hook configurations can still call `engentic.exe hook one-way-door`. Review them with `engentic doctor`. Installation, rollback, and uninstall work without Bash.
+See the [release verification record](RELEASE-VERIFICATION.md) for the exact scope of CI checks, native binary smoke tests, and historical live runs. On Windows, older Claude Code and Codex hook configurations can still call `engentic.exe hook one-way-door`; review them with `engentic doctor`. Installation, rollback, and uninstall work without Bash.
+
+## Engineering lifecycle
+
+```mermaid
+flowchart LR
+    I["1. Issue Intake<br/>/engentic-issue"] --> P["2. Planning<br/>/engentic-plan"]
+    F["Read-only research<br/>/engentic-research"] -.-> P
+    D["Root-cause debug<br/>/engentic-debug"] -.-> P
+    P --> V1["Deterministic Check<br/>engentic validate check-plan"]
+    V1 --> IM["3. Implementation<br/>/engentic-implement"]
+    IM --> R["4. Independent Review<br/>/engentic-review"]
+    R --> A["5. Remediation<br/>/engentic-remediate"]
+    A --> R
+    R --> RL["Read-only Readiness<br/>/engentic-release"]
+    RL --> H["6. Human / CI Release<br/>(never automated)"]
+```
+
+For small, single-PR changes, `/engentic-patch` runs a bounded fast lane and escalates to `/engentic-plan` if scope grows. The fast lane is for work whose files can all be named before editing; security-sensitive, public-contract, migration, and irreversible changes stop and ask first. It resolves the scope note from the issue reference or a kebab-case slug, creates a branch from a clean working tree before writing the note or editing source files, and resumes using the recorded `Branch:` header.
+
+Use `/engentic-debug` for read-only-by-default root-cause investigation and sibling-copy sweeps before editing code. Use `/engentic-release` for read-only release readiness assessment (`GO` / `NO-GO`) while deterministic CI (`.github/workflows/release.yml`) owns actual publishing.
+
+Run `/engentic-review` and `/engentic-remediate` on fast-lane changes using the scope note as the review target. `engentic-review` also supports standalone plan-free review of working-tree changes, pull requests, Git reference ranges, and targeted files or subsystems while keeping planned/fast-lane target resolution mandatory whenever an issue or orchestrator expects one. For inline working-tree findings, fix them directly and repeat the same review scope; use `/engentic-remediate` when a matching report or PR review comment exists and the checkout is clean on the required branch.
+
+For either target, the review matrix names each claim's origin and the revision behind each check. A stale result needs a fresh check or proof that later changes leave it valid. The report also records up to eight investigated leads. When a second full review is selected, both reviewers receive the same requirements and revision in fresh read-only contexts, keeping findings hidden until both finish and reconciling them into one verified report.
+
+Review effort follows potential harm, blast radius and verification gaps. Routine changes keep one review when review is due. An important known gap gets one bounded focused pass, and a disputed existing finding gets a counterexample check rather than another whole-change search. Critical exposure selects the independent full-review path when authorized, while a narrow destructive path needs concrete recovery evidence even if reviewers agree.
+
+The [workflow contract](../contracts/WORKFLOW.md), [plan format](../contracts/PLAN-FORMAT.md), [concise plan example](examples/concise-plan.md), and [skills reference](SKILLS.md) define the lifecycle artifacts and canonical skills.
+
+### Outcomes for `engentic-engineer`
+
+`engentic-engineer` delegates to the canonical lifecycle skills and reports one outcome: `No change needed / Existing solution available`, `Implementation complete (local, no PR)`, `PR opened — independent review passed`, `PR opened — awaiting separate review`, or `Blocked / Escalated`. Reversible choices the task leaves open proceed and appear in the decision log and final report; new dependencies, external services, licensing or security obligations, and unauthorized one-way actions stop and ask.
+
+### Practical composition smoke checklist
+
+Run these by hand in one harness on a scratch repository. Each checks a routing or handoff rule without a multi-model benchmark.
+
+- **Fast lane.** Ask for a bounded, non-security change in one or two files. The agent routes to `/engentic-patch`. With an isolated reviewer, the orchestrator takes over at the verified commit and opens the PR after review clears blocking findings.
+- **No-code exit.** Ask for behavior the repository already provides. The agent reports `No change needed / Existing solution available` and edits nothing.
+- **Continuous plan.** Ask for a change with real coupling. The agent plans, passes `check-plan`, implements without a second prompt, then either reviews in a clean context or opens the pull request for separate review.
+- **Trade-off stop.** Ask for a capability whose obvious route adds a dependency. The agent presents options including a dependency-free one, recommends one, and waits for your approval before planning.
+- **Scope-growth handoff.** Grow a fast-lane task past its assumed scope without crossing a hard stop. The agent records `Reason: scope-growth` and continues into planning with the branch. A hard-stop trigger, such as a secret or a public default change, stops that work.
+
+### Research a feature
+
+Use the installed `engentic-research` skill to understand an external implementation before deciding whether its mechanism fits your project. No issue, plan, workflow overlay, or target repository is required. Invoke it with `/engentic-research` (Claude Code), `$engentic-research` (Codex), or by asking in plain language (OpenCode and other harnesses).
+
+Short Q&A stays in the conversation. Research ending in a recommendation or issue candidates for a target repository saves a report in the canonical plan namespace's `RESEARCH/<kebab-slug>.md`, starting with `Question:`, `Target:`, `Sources:`, `Status:`, and `Issues:` lines. See [artifact rules](../contracts/WORKFLOW.md#9-research-optional) and the [source research contract](../contracts/SOURCE-RESEARCH.md).
+
+## Write project documentation
+
+When your harness has Engentic rules installed, ask the agent to write or update a README or technical document. The rules direct it to `engentic-document`. In a skills-only setup, invoke `engentic-document` directly. The skill follows your project's instructions, keeps first-use steps in the README, and puts detailed reference in your existing docs. It checks claims, examples, and links against the project.
+
+## Policy recipes and repository overlay
+
+Engentic does not ship an enforced execution-policy bundle installer. Instead, it separates enforcement (owned by your harness and forge) from optional repository policy files:
+
+- **Native harness permissions and sandboxes:** copy and adapt vendor-checked recipes for all seven harnesses in [native permission and sandbox recipes](SECURITY-MODEL.md#native-permission-and-sandbox-recipes) and [server-side controls](SECURITY-MODEL.md#server-side-controls).
+- **Repository workflow overlay (`.agents/workflow.md`, optional):** useful when a repository has a non-obvious or multi-step verification gate, Gitea or custom tracker labels, stricter escalation or review rules, prose checks, ProjectMem policy, or opt-in design rules. See the [overlay template](../contracts/OVERLAY-TEMPLATE.md).
+- **Prose checks with Vale (optional):** when a compatible Vale binary (3.x, 3.30.0 or later) is installed, project documentation gets advisory feedback from Engentic's bundled baseline. Set `Prose feedback` under `Docs` in `.agents/workflow.md` to select a trusted project config or `none`; `engentic-init` exposes these choices during onboarding. For plans, opt in or request feedback. See [Vale configuration and commands](../contracts/PROSE-LINT.md).
+- **ProjectMem policy (optional):** declare `ProjectMem: off` or `ProjectMem: local` under `Tools` in `.agents/workflow.md` only on explicit maintainer opt-in; absence creates no persistence expectation. See [ProjectMem persistence limits](PROJECTMEM-PERSISTENCE.md).
+- **Design system (opt-in):** declare `Design: Aporia` in `.agents/workflow.md` only when a repository opts into upstream Aporia ([Aporia bridge](../contracts/APORIA-BRIDGE.md)).
+
+### Initialize a repository with the CLI (optional)
+
+`engentic init` is read-only by default and creates **no** files unless you explicitly run `--apply`. Run these commands in the target repository in the same shell:
+
+```sh
+proposal_dir="$(mktemp -d /tmp/engentic-init.XXXXXXXXXX)" &&
+  engentic init --root . > "$proposal_dir/original.json" &&
+  cat "$proposal_dir/original.json"
+```
+
+Review `facts`, `candidates`, `unknowns`, `conflicts`, and `overlay.text`. Candidates are not verified policy. If `status` is `no-overlay-needed`, no overlay was proposed; do not apply it directly.
+
+To add confirmed policy, write UTF-8 overlay text to `"$proposal_dir/overlay.md"`, then prepare a new proposal from the original evidence:
+
+```sh
+engentic init --root . --prepare "$proposal_dir/original.json" \
+  --overlay-file "$proposal_dir/overlay.md" > "$proposal_dir/prepared.json" &&
+  cat "$proposal_dir/prepared.json"
+```
+
+Review the final `overlay.text`, `overlay.sha256`, and `proposal_digest`. Only after you approve those exact bytes and digests, apply the proposal (create-only; never overwrites an existing `.agents/workflow.md`):
+
+```sh
+engentic init --root . --apply "$proposal_dir/prepared.json"
+```
+
+To apply an unchanged discovery proposal, use `original.json` in place of `prepared.json`. Remove the temporary directory when done or abandoning the proposal:
+
+```sh
+rm -rf -- "${proposal_dir:?}"
+unset proposal_dir
+```
+
+See [project discovery](CLI.md#project-discovery-and-overlay-initialization-init) for refusal reasons and JSON fields.
+
+### Initialize with an agent (optional)
+
+Invoke `/engentic-init` (Claude Code), `$engentic-init` (Codex), or ask the agent to use `engentic-init` (OpenCode and other harnesses). The skill stops if `.agents/workflow.md` already exists, labels supplemental context outside fingerprinted evidence, asks about consequential unresolved choices (including an unclear verification gate and optional `Docs` / `Tools` policies without installing tools or running `pjm init`), and waits for approval of the exact bytes and digests before calling the create-only writer.
 
 ## Add the optional toolchain
 
-Run `engentic` again to add individual tools. Setup checks for a compatible
-Tokless (v1.0.19 or newer) and asks before downloading it. On Windows ARM64,
-the Tokless bootstrap uses the release's x64 binary through Windows emulation.
+Run `engentic` again to add individual tools. Setup checks for a compatible Tokless (`v1.0.19` or newer) and asks before downloading it. On Windows ARM64, the Tokless bootstrap uses the release's x64 binary through Windows emulation.
 
-For scripts, you can preview and apply the full toolchain for one harness.
-
-Use OpenCode v2 for the optional toolchain. OpenCode v1 can still use the core install.
+For scripts, preview and apply the full toolchain for one supported harness (use OpenCode v2 for the optional toolchain; OpenCode v1 can still use the core install):
 
 ```sh
 engentic install --with-tools --only codex
@@ -183,7 +332,7 @@ engentic install --with-tools --only codex --apply
 engentic doctor --only codex
 ```
 
-Tokless installs and configures RTK, ProjectMem, Context-Mode, and CodeGraph before engentic applies its core files. If either step fails, provider changes can remain. Use Tokless to remove provider-managed wiring. [Required flags, phase results, and doctor checks](CLI.md#optional-toolchain)
+Tokless installs and configures RTK, ProjectMem, Context-Mode, and CodeGraph before Engentic applies its core files. If either step fails, provider changes can remain. Use Tokless to remove provider-managed wiring. [Required flags, phase results, and doctor checks](CLI.md#optional-toolchain)
 
 ### Optional integrations
 
@@ -219,224 +368,31 @@ engentic repo-map /path/to/checkout -o /path/to/map.html --theme neutral
 
 An explicit output path requires `--force` to replace an existing file. The report has mode `0600`. The default theme is `auto`, which selects Lacuna when the mapped repository's `.agents/workflow.md` declares `Design: Aporia`. Use `--theme aporia` to select Lacuna explicitly or `--theme neutral` for the built-in neutral palette. Engentic reads Lacuna colors from `aporia/tokens.json` in the checkout specified by `APORIA_ROOT`, or from an `Aporia` checkout beside the mapped repository when the variable is unset. If the token file is absent, the export uses neutral styling. Engineering records use the same discovery and fallback.
 
-## Initialize a repository with the CLI
+## Troubleshooting and source builds
 
-Change to the target repository. Keep the same shell for this workflow. Create
-a private directory outside the repository and save the read-only discovery
-proposal there. If either command fails, stop and clean up any directory created.
+- **"No supported coding agents found on PATH":** install a supported agent (see [Prerequisites](#1-check-prerequisites)), add its directory to `PATH`, and run `engentic` again. For Cursor, setup checks for `cursor-agent` or `cursor`.
+- **`engentic: command not found`:** add the binary directory (for example `$HOME/.local/bin` on POSIX or `%USERPROFILE%\.local\bin` on Windows) to `PATH` and open a new terminal.
+- **macOS Gatekeeper blocks a downloaded binary:** download via `curl` or `gh` instead of a browser to avoid the quarantine attribute.
+- **Existing skill collision:** run `engentic install --migrate --dry-run`, inspect the preview, then run `engentic install --migrate --apply --review-token <TOKEN>`. Move regular flat files at colliding skill paths aside manually.
+- **Malformed managed rule markers:** ensure `<!-- engentic:managed-rules:start -->` and `<!-- engentic:managed-rules:end -->` each occupy their own line using LF, CRLF, or CR line endings, then retry.
+- **Legacy safety-hook warning in `engentic doctor`:** configure native permissions and sandboxing first, then preview with `engentic hook remove` and apply with `engentic hook remove --apply`. See [migrating from the legacy safety hook](SECURITY-MODEL.md#migrating-from-the-legacy-safety-hook).
 
-```sh
-proposal_dir="$(mktemp -d /tmp/engentic-init.XXXXXXXXXX)" &&
-  engentic init --root . > "$proposal_dir/original.json" &&
-  cat "$proposal_dir/original.json"
-```
+### Install from Go source
 
-Review `facts`, `candidates`, `unknowns`, `conflicts`, and `overlay.text`.
-Candidates are not verified policy. If `status` is `no-overlay-needed`, no
-overlay was proposed; do not apply that proposal directly.
-
-If you want to add confirmed policy, write the intended UTF-8 overlay text to
-`"$proposal_dir/overlay.md"`, then prepare a new proposal from the original evidence.
+With Go 1.26 or newer installed, you can install the latest tagged release directly:
 
 ```sh
-engentic init --root . --prepare "$proposal_dir/original.json" \
-  --overlay-file "$proposal_dir/overlay.md" > "$proposal_dir/prepared.json" &&
-  cat "$proposal_dir/prepared.json"
+go install github.com/curedbylethe/Engentic/cmd/engentic@latest
 ```
 
-Review the final `overlay.text`, `overlay.sha256`, and `proposal_digest`. After
-you approve those exact bytes and digests, apply the reviewed proposal:
+Make sure `$(go env GOBIN)` (or `$(go env GOPATH)/bin` when `GOBIN` is empty) is on `PATH`.
+
+From a local source checkout (contributors), `./install.sh` builds a temporary Go binary and forwards installer flags:
 
 ```sh
-engentic init --root . --apply "$proposal_dir/prepared.json"
+./install.sh --dry-run
+./install.sh --apply
+./install.sh --doctor
 ```
 
-To apply an unchanged discovery proposal instead, review its text and digests,
-then run `engentic init --root . --apply "$proposal_dir/original.json"`. Apply creates
-`.agents/workflow.md` only if it does not already exist. A refusal reports a
-`reason`; inspect it before proceeding. The full contract is in
-[project discovery](CLI.md#project-discovery-and-overlay-initialization-init).
-
-When finished or abandoning the proposal, remove the temporary directory if
-creation succeeded.
-
-```sh
-rm -rf -- "${proposal_dir:?}"
-unset proposal_dir
-```
-
-## Initialize with an agent
-
-Start the harness in the target repository and invoke the installed skill.
-
-| Harness | Invocation | Runtime verification |
-| :------ | :--------- | :------------------- |
-| Claude Code | `/engentic-init` | No live run |
-| Codex | `$engentic-init` | No live run |
-| OpenCode | Ask the agent to use the `engentic-init` skill | No live run |
-
-Deterministic installer tests verify skill links in each installed harness location.
-See the [release verification record](RELEASE-VERIFICATION.md) for runtime evidence.
-
-The skill stops if the repository already has an overlay. It uses discovery as
-the baseline and reads relevant repository docs and referenced configuration
-for additional context. It labels supplemental sources and asks about
-consequential choices that remain unresolved, including an unclear verification
-gate. It also exposes optional `Docs` (`Prose feedback` for Vale) and `Tools`
-(`ProjectMem: off | local`) policy choices from supplemental context without
-installing tools or running `pjm init`. The skill shows the final overlay and
-digests for approval before using
-the shared create-only writer. It performs no remote action or global
-configuration change.
-
-## Research a feature
-
-Use the installed `engentic-research` skill to understand an external
-implementation before deciding if its mechanism fits your project. You can
-start without an issue, plan, workflow overlay, or target repository.
-
-| Harness | Invocation | Runtime verification |
-| :------ | :--------- | :------------------- |
-| Claude Code | `/engentic-research` | No live run |
-| Codex | `$engentic-research` | No live run |
-| OpenCode | Ask the agent to use the `engentic-research` skill | No live run |
-
-You can ask any harness in plain language. Example questions follow.
-
-- How does ripgrep decide which files to ignore?
-- Where do Git and Mercurial differ in how they detect renames?
-- Would SQLite's approach to incremental vacuum fit this project's storage model?
-
-Findings go in the conversation only for short question-and-answer research.
-Research that ends in a recommendation or issue candidates for a target
-repository saves a report without being asked in the canonical plan namespace's
-`RESEARCH/<kebab-slug>.md`, even when an issue is known. Research done while
-planning an issue stays in that plan's `RESEARCH.md`. Without a target, choose
-a path if you want a report. Each report starts with `Question:`, `Target:`,
-`Sources:`, `Status:`, and `Issues:` lines; `engentic-issue` and `engentic-plan`
-maintain the issue links. See the
-[artifact rules](../contracts/WORKFLOW.md#9-research-optional) for path
-resolution, the template, and existing report handling.
-
-Visualizations are optional. The skill keeps
-repositories read-only and requires explicit
-authorization for any behavioral experiment. It checks source authorization,
-revision, and licensing before recommending reuse. The methodology supports
-independently written recommendations. Formal clean-room compliance is outside
-its scope. See the [source research contract](../contracts/SOURCE-RESEARCH.md)
-and [optional integration fallbacks](#optional-integrations).
-
-## Engineering lifecycle
-
-```mermaid
-flowchart LR
-    I["1. Issue Intake<br/>/engentic-issue"] --> P["2. Planning<br/>/engentic-plan"]
-    F["Read-only research<br/>/engentic-research"] -.-> P
-    D["Root-cause debug<br/>/engentic-debug"] -.-> P
-    P --> V1["Deterministic Check<br/>engentic validate check-plan"]
-    V1 --> IM["3. Implementation<br/>/engentic-implement"]
-    IM --> R["4. Independent Review<br/>/engentic-review"]
-    R --> A["5. Remediation<br/>/engentic-remediate"]
-    A --> R
-    R --> RL["Read-only Readiness<br/>/engentic-release"]
-    RL --> H["6. Human / CI Release<br/>(never automated)"]
-```
-
-For small, single-PR changes, `/engentic-patch` runs a bounded fast lane and escalates to `/engentic-plan` if scope grows. The fast lane is for work whose files can all be named before editing; security-sensitive, public-contract, migration and irreversible changes stop and ask first.
-
-The fast lane resolves the scope note from the issue reference or a kebab-case slug for a free-text task. For a new task, it creates a branch from a clean working tree before writing the note or editing source files. When resuming, it uses the branch recorded in the scope note.
-
-Use `/engentic-debug` for read-only-by-default root-cause investigation and sibling-copy sweeps before editing code. Use `/engentic-release` for read-only release readiness assessment (`GO` / `NO-GO`) while deterministic CI (`.github/workflows/release.yml`) owns actual publishing.
-
-Run `/engentic-review` and `/engentic-remediate` on fast-lane changes using the scope note as the review target. `engentic-review` also supports standalone plan-free review of working-tree changes, pull requests, Git reference ranges, and targeted files or subsystems while keeping planned/fast-lane target resolution mandatory whenever an issue or orchestrator expects one.
-
-For inline working-tree findings, fix the findings directly and repeat the same review scope. Use `/engentic-remediate` when a matching report or PR review comment is available and the checkout is clean on the required branch.
-
-See the [skills reference](SKILLS.md) for canonical skills and harness invocation details.
-
-For either target, the review matrix names each claim's origin and the revision behind each check. A stale result needs a fresh check or proof that later changes leave it valid. The report also records up to eight investigated leads.
-
-When a second full review is selected, both reviewers receive the same requirements and revision in fresh read-only contexts. Their findings stay hidden until both finish and are reconciled into one verified report that preserves supported one-sided findings.
-
-Review effort follows potential harm, blast radius and verification gaps. Routine changes keep one review when review is due. An important known gap gets one bounded focused pass, and a disputed existing finding gets a counterexample check rather than another whole-change search. Critical exposure selects the independent full-review path when authorized, while a narrow destructive path needs concrete recovery evidence even if reviewers agree.
-
-The [workflow contract](../contracts/WORKFLOW.md) defines the lifecycle rules.
-The [plan format](../contracts/PLAN-FORMAT.md) defines the artifacts shared
-across stages. The [concise plan example](examples/concise-plan.md) shows a
-short index, two executable stages, and a comparison across the files
-implementation reads. See the [CLI reference](CLI.md#command-map) for Git-root
-plan resolution and read-only lookup of remote-keyed plans.
-
-## Run end-to-end with `/engentic-engineer`
-
-From a project session, ask `Engineer #123` or give a task description.
-
-Use the installed `engentic-engineer` skill when one request should carry through
-intake, routing, planning, implementation, and optional review. It delegates to
-the canonical lifecycle skills rather than replacing them.
-
-| Harness | Invocation | Runtime verification |
-| :------ | :--------- | :------------------- |
-| Claude Code | `/engentic-engineer` | No live run |
-| Codex | `$engentic-engineer` | No live run |
-| OpenCode | Ask the agent to use the `engentic-engineer` skill | No live run |
-
-It reports exactly one outcome: `No change needed / Existing solution
-available`, `Implementation complete (local, no PR)`, `PR opened — independent
-review passed`, `PR opened — awaiting separate review`, or `Blocked /
-Escalated`. It proceeds with reversible choices the task leaves open and
-records them and their rejected alternatives for review. New dependencies,
-external services, licensing or security obligations, and unauthorized one-way
-actions require approval. If nobody can answer, it uses an authorized reversible option
-that meets the task when available. It files at most one duplicate-checked
-issue for a free-text task. It never merges, deploys, force-pushes, or bypasses
-protections.
-
-### Practical composition smoke checklist
-
-Run these by hand in one harness on a scratch repository. Each checks a routing
-or handoff rule; none needs a multi-model benchmark.
-
-- **Fast lane.** Ask for a bounded, non-security change in one or two files. The
-  agent routes to `/engentic-patch`. With an isolated reviewer, the orchestrator
-  takes over at the verified commit and opens the PR after review clears blocking findings.
-- **No-code exit.** Ask for behavior the repository already provides. The agent
-  reports `No change needed / Existing solution available` and edits nothing.
-- **Continuous plan.** Ask for a change with real coupling. The agent plans,
-  passes `check-plan`, implements without a second prompt, then either reviews
-  in a clean context or opens the pull request for separate review.
-- **Trade-off stop.** Ask for a capability whose obvious route adds a
-  dependency. The agent presents options including a dependency-free one,
-  recommends one, and waits for your approval before planning.
-- **Scope-growth handoff.** Grow a fast-lane task past its assumed scope without
-  crossing a hard stop. The agent records `Reason: scope-growth` and continues
-  into planning with the branch. A hard-stop trigger, such as a secret or a
-  public default change discovered during fast-lane work, stops that work.
-
-## Write project documentation
-
-When your harness has Engentic rules installed, ask the agent to write or
-update a README or technical document. The rules direct it to
-`engentic-document`. In a skills-only setup, invoke `engentic-document`
-directly. The skill follows your project's instructions, keeps first-use steps
-in the README, and puts detailed reference in your existing docs. It checks
-claims, examples, and links against the project.
-
-## Check prose with Vale
-
-When a compatible Vale binary is installed, project documentation gets local,
-advisory feedback from Engentic's baseline. Set `Prose feedback` under `Docs` in
-`.agents/workflow.md` to select a trusted project config or disable automatic
-checks with `none`; `engentic-init` exposes these choices during onboarding. For
-plans, opt in or request feedback. See the
-[Vale configuration and commands](../contracts/PROSE-LINT.md).
-
-## First verified task
-
-Ask the agent to make a small, specific change in the target repository. Confirm
-which command is the repository's complete verification gate, then ask the
-agent to run it and report the result. If the gate is unknown, resolve that
-with the repository maintainer rather than guessing from one test command.
-
-The fixed task used for onboarding measurements is described in the
-[evaluation guide](../evals/README.md#metrics).
+To install from a local checkout directly into your Go bin directory, run `go install ./cmd/engentic`.
