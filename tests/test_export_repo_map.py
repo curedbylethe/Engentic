@@ -1,3 +1,4 @@
+import json
 import os
 import pathlib
 import re
@@ -72,6 +73,14 @@ class TestGoRepoMap(unittest.TestCase):
         overlay = self.repo / ".agents"
         overlay.mkdir()
         (overlay / "workflow.md").write_text("## Design\n- Design: Aporia\n")
+        identity = self.root / "Aporia"
+        tokens = identity / "aporia" / "tokens.json"
+        tokens.parent.mkdir(parents=True)
+        values = {name: {"$value": "#123456"} for name in (
+            "bone", "bone-raised", "onyx", "olive-ink", "charcoal-rule", "red",
+        )}
+        tokens.write_text(json.dumps({"color": {"ref": values}}))
+        self.env["APORIA_ROOT"] = str(identity)
         actual = self.root / "nested/map.html"
 
         old_umask = os.umask(0o000)
@@ -83,9 +92,9 @@ class TestGoRepoMap(unittest.TestCase):
                 html = actual.read_text(encoding="utf-8")
                 self.assertNotIn("https://", html)
                 if theme in ("auto", "aporia"):
-                    self.assertIn("#EDE4D3", html)
+                    self.assertIn("--bg:#123456", html)
                 else:
-                    self.assertNotIn("#EDE4D3", html)
+                    self.assertNotIn("--bg:#123456", html)
                 self.assertIn("function esc(s)", html)
                 self.assertNotIn("<script>alert(1)</script>", html)
                 self.assertNotIn("<!-- </script>", html)
@@ -97,6 +106,19 @@ class TestGoRepoMap(unittest.TestCase):
                 self.assertEqual(chk.returncode, 0, chk.stderr)
         finally:
             os.umask(old_umask)
+
+        values["bone"]["$value"] = "#654321"
+        tokens.write_text(json.dumps({"color": {"ref": values}}))
+        updated = self.run_export("--force", "-o", str(actual), "--theme", "aporia")
+        self.assertEqual(updated.returncode, 0, updated.stderr)
+        self.assertIn("--bg:#654321", actual.read_text(encoding="utf-8"))
+
+        tokens.unlink()
+        fallback = self.run_export("--force", "-o", str(actual), "--theme", "aporia")
+        self.assertEqual(fallback.returncode, 0, fallback.stderr)
+        html = actual.read_text(encoding="utf-8")
+        self.assertIn("theme=neutral", html)
+        self.assertNotIn("--bg:#654321", html)
 
         child = self.repo / "child"
         child.mkdir()

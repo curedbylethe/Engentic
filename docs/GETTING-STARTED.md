@@ -212,7 +212,7 @@ Some macOS system SQLite builds cannot open a read-only WAL index after CodeGrap
 engentic repo-map /path/to/checkout -o /path/to/map.html --theme neutral
 ```
 
-An explicit output path requires `--force` to replace an existing file. The report has mode `0600`. The default theme is `auto`, which uses the Aporia palette when the checkout's `.agents/workflow.md` declares `Design: Aporia`. Use `--theme aporia` or `--theme neutral` to select a palette directly.
+An explicit output path requires `--force` to replace an existing file. The report has mode `0600`. The default theme is `auto`, which selects Lacuna when the mapped repository's `.agents/workflow.md` declares `Design: Aporia`. Use `--theme aporia` to select Lacuna explicitly or `--theme neutral` for the built-in neutral palette. Engentic reads Lacuna colors from `aporia/tokens.json` in the checkout specified by `APORIA_ROOT`, or from an `Aporia` checkout beside the mapped repository when the variable is unset. If the token file is absent, the export uses neutral styling. Engineering records use the same discovery and fallback.
 
 ## Initialize a repository with the CLI
 

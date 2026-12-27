@@ -8,6 +8,8 @@
 
 ### Fixed
 
+- Repository maps and engineering records read Lacuna colors from the identity checkout and use neutral styling when its token file is absent.
+
 - The Engentic name in generated engineering records links to the project repository.
 
 ## [1.0.0] - 2026-12-25
