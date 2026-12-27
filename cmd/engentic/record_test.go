@@ -95,7 +95,7 @@ func TestRecordPlanRendering(t *testing.T) {
 	recordContains(t, local, "Included", "event-log.jsonl", "outside the task file allowlist", "skipped-report")
 	recordExcludes(t, local, "unrelated-report")
 	page := recordText(t, output)
-	recordContains(t, page, "<header>", "Engentic / Engineering record",
+	recordContains(t, page, `<header><p class="eyebrow"><a href="https://github.com/curedbylethe/Engentic" rel="noreferrer">Engentic</a> / Engineering record</p>`,
 		"<title>Synthetic project · Engineering record</title>", `aria-label="Contents"`,
 		`href="#readiness"`, `id="readiness"`, "Review readiness", "Record coverage",
 		"<summary>Current task choice</summary>", "<summary>Read the full report</summary>",
@@ -204,6 +204,7 @@ func TestRecordCheckAndDecisions(t *testing.T) {
 	recordContains(t, check, "Privacy check passed.", "Public contact.", "Private evidence.")
 	recordCLI(t, 0, "#9", "--share", "--research", "example-note")
 	page := recordText(t, output)
+	recordContains(t, page, `<header><p class="eyebrow"><a href="https://github.com/curedbylethe/Engentic" rel="noreferrer">Engentic</a> / Engineering record</p>`)
 	recordContains(t, page, "The included text passed the automated privacy checks", "files were left out", email, "git@github.com", "[redacted]", "https://github.com/example/repo")
 	recordExcludes(t, page, "Not checked for sharing", "Read the entire file before sharing", "example-note", "Private evidence.", "Public contact.", privateResearchTitle, "event-log", "Unlisted event", ip, secret, stripe, "sampleAssignment", otherRepo, "demo", "record-decisions.json")
 	recordCLI(t, 0, "#9", "--share", "--research", "example-note")
@@ -240,6 +241,8 @@ func TestRecordFastLaneSummaryAndSafePaths(t *testing.T) {
 	_, summarySection, _ := strings.Cut(recordText(t, output), `<h2 id="summary">Summary</h2>`)
 	summarySection, _, _ = strings.Cut(summarySection, "</section>")
 	recordExcludes(t, summarySection, "Small result.")
+	workflowFile(t, summary, "[Engentic](https://github.com/curedbylethe/Engentic)\n")
+	recordContains(t, recordCLI(t, 1, "small-task", "--summary", summary, "--check"), "other-repository needs review")
 	workflowFile(t, note, "# Small task\nRepo-ID: "+root+"\nRepo: "+statusOrigin+"\nBranch: main\nAssumed scope: Scope note result.\nFiles: Unrelated metadata.\n")
 	recordCLI(t, 0, "main")
 	recordContains(t, recordText(t, output), "<h2 id=\"summary\">Summary</h2>\n<p class=\"label\">Written by the author</p>\n<p>Scope note result.</p>")

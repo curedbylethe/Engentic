@@ -265,6 +265,8 @@ var recordHTML = regexp.MustCompile(`(?s)<[^>]*>|[^<]+`)
 var recordAttr = regexp.MustCompile(`"([^"]*)"|'([^']*)'`)
 
 func (p *recordPrivacy) finalCheck(page string) bool {
+	// The compiled header destination contains no task data.
+	page = strings.Replace(page, recordBrandHeader, strings.Replace(recordBrandHeader, recordBrandURL, "", 1), 1)
 	ok := true
 	scan := func(text string) {
 		text = decodeRecordValue(text)
