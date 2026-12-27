@@ -311,7 +311,7 @@ The HTML renderer displays raw Markdown HTML as escaped text and images as text 
 
 The check automatically replaces known credentials and local home and temporary paths. Rotate or revoke any credential found in a source file. Review findings report the source location and category with the value masked. The private preview keeps review values visible for local inspection and masks assignments detected in the source by default. A recorded keep permits an assignment to appear. Review findings detected only after rendering remain visible in the private preview. Use `--check` or `--share` to apply the sharing decisions. Reasons and exact-value hashes are kept in a private task sidecar. Omission names and review reasons appear only in the local report. The checked page shows a neutral count of omitted files.
 
-`--share` checks the rendered file after decoding entities and URL escapes. It invalidates a previously checked file before checking again. Patterns can miss private names, systems, plans, security weaknesses, message quotes, and indirect references to omitted material. The author reads the complete result before attaching it. Keep the sources and generated record outside Git.
+`--share` checks the rendered file after decoding entities and URL escapes. The built-in header link to Engentic contains no task data and needs no repository review. The command invalidates a previously checked file before checking again. Patterns can miss private names, systems, plans, security weaknesses, message quotes, and indirect references to omitted material. The author reads the complete result before attaching it. Keep the sources and generated record outside Git.
 
 ## 3. Project Discovery and Overlay Initialization
 

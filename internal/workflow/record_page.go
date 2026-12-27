@@ -11,6 +11,8 @@ import (
 )
 
 const recordCSP = "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"
+const recordBrandURL = "https://github.com/curedbylethe/Engentic"
+const recordBrandHeader = `<header><p class="eyebrow"><a href="` + recordBrandURL + `" rel="noreferrer">Engentic</a> / Engineering record</p>`
 const recordUncheckedCoverage = "This is a private preview."
 const recordCheckedCoverage = "The included text passed the automated privacy checks, which cannot find every private fact."
 
@@ -28,8 +30,9 @@ func (r *engineeringRecord) render(colors, theme string) string {
 <meta name="referrer" content="no-referrer">
 <title>%s · Engineering record</title><style>%s%s</style></head>
 <body><main>
-<header><p class="eyebrow">Engentic / Engineering record</p><h1>%s</h1>
-`, theme, recordCSP, html.EscapeString(recordLabel(r.title)), colors, recordCSS, html.EscapeString(recordLabel(r.title)))
+%s<h1>%s</h1>
+`, theme, recordCSP, html.EscapeString(recordLabel(r.title)), colors, recordCSS,
+		recordBrandHeader, html.EscapeString(recordLabel(r.title)))
 	if line := r.headerLine(); line != "" {
 		fmt.Fprintf(&out, "<p class=\"meta-line\">%s</p>\n", line)
 	}
