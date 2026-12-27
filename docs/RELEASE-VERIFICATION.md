@@ -1,6 +1,45 @@
 # Release verification
 
-This record keeps the v0.2.0 verification as measured, followed by the v0.3.0 evaluation evidence and [release record](#v030-release), the [v0.3.1 release record](#v031-release), and the [v0.4.0 release record](#v040-release). Evaluations of later releases come first.
+This document leads with version-pinned verification for the latest tagged release (`v1.0.1`) separated by evidence type. Earlier releases and evaluations appear under [Historical verification and evaluations](#historical-verification-and-evaluations).
+
+## Current verification
+
+Latest tagged release: [`v1.0.1`](https://github.com/curedbylethe/Engentic/releases/tag/v1.0.1) (commit `49f410338ce3167094bf36580432f1a2ffa1e8aa`).
+
+- Passing `main` CI run: [`52148805702`](https://github.com/curedbylethe/Engentic/actions/runs/52148805702) (`changes`, `verify (ubuntu-latest)`, `verify (macos-latest)`, `windows`).
+- Passing tag-triggered Release run: [`52148858407`](https://github.com/curedbylethe/Engentic/actions/runs/52148858407) (`build`, `publish / publish`, `publish / finalize`, `verify-linux`, `verify-macos`, `verify-windows`, `homebrew / update-tap`).
+- Previous `v1.0.0` Release run (`9e9e37ac764a46e68e9474cf5af902afdaf5178d`): [`51846442582`](https://github.com/curedbylethe/Engentic/actions/runs/51846442582).
+
+### Verification by category (`v1.0.1`)
+
+| Category | Where it runs | What is checked | Limits / what is not checked |
+| :--- | :--- | :--- | :--- |
+| **Unit and integration tests** | Local `sh scripts/verify.sh`; Linux and macOS CI (`sh scripts/verify.sh --ci`, Go `1.27.4`, Python `3.12`); Windows CI (`windows-latest`, Go `1.27.4`) | POSIX runs `go vet ./...`, `go test -race ./...`, Python stdlib `unittest` suite (`400` tests), `engentic validate check-skills skills/`, `python3 evals/runner.py --all --verify-fixtures` (`18` fixtures), and 6-target cross-build on Ubuntu. Windows runs `go vet ./...` and Windows-eligible Go packages (`internal/fsx`, `internal/session`, `internal/pycompat`, root, `internal/install`, `internal/cmux`, `internal/initproj`, `internal/workflow`, `internal/audit`, `cmd/engentic`). | Windows CI omits `-race` (no C compiler on runner) and does not run the POSIX shell or Python test suite. Fixture verification checks manifests and deterministic scorers with zero LLM calls. |
+| **Isolated-home installation checks** | Local `sh scripts/verify.sh`; Linux/macOS CI; Windows CI | POSIX runs `scripts/verify-release-binary.sh` and `./install.sh` (`--dry-run`, `--apply`, `--doctor`, `--uninstall`) against a fresh `HOME`. Windows runs `engentic.exe` `install --apply`, `doctor` (confirming no `hooks-posix-only` warning), `rollback`, re-`apply`, and `uninstall` in `$RUNNER_TEMP\engentic-home` using NTFS junctions. | Verifies files, symlinks/junctions, release store, rollback, and uninstall on disk only. Does not launch any coding agent or test runtime skill discovery or adherence. |
+| **Published native binary smoke tests** | Release workflow [`52148858407`](https://github.com/curedbylethe/Engentic/actions/runs/52148858407) | Checks `SHA256SUMS` and GitHub artifact attestations (`curedbylethe/release-infra` `reusable-publish-goreleaser.yml` at `3706a3f4c7e9c432612aa397995cc427269566e7`), verifies Windows `.exe` matches the `.zip` copy byte for byte, and runs `--version` plus isolated-home `install --dry-run`, `install --apply`, `doctor`, and `uninstall` on `linux/amd64` (`ubuntu:24.04` and `alpine:3.25` with neither `python3` nor `go` installed), `darwin/arm64` (restricted `PATH`), and `windows/amd64` (direct `.exe` download). | `linux/arm64`, `darwin/amd64`, and `windows/arm64` binaries are cross-compiled, checksummed, and attested, but not executed natively in Release CI. |
+| **Live authenticated harness sessions** | Outside CI and outside `scripts/verify.sh` | None run in CI or Release workflows. Historical pre-`v1.0.1` isolated macOS observations are summarized below. | Passing install and `doctor` checks never establish end-to-end live agent execution. |
+
+### Live harness verification status
+
+| Harness / Integration | Recorded live status | Platform scope |
+| :--- | :--- | :--- |
+| **Codex** | Historical isolated sessions through `v0.5.2` (`v0.2.0` onboarding smoke, `v0.3.0`/`v0.3.1`/`v0.5.2` preliminary fixture evaluations, `v0.4.0` isolated skill/rule discovery). No live session recorded for `v1.0.1`. | macOS only (no Linux or Windows live session recorded) |
+| **OpenCode** | Historical isolated `--standalone` sessions through `v0.8.0` (`v0.4.0` smoke on `v2.5.0`; `v0.8.0` exploratory `F16` comparison on `v2.6.4`, 24 runs). No live session recorded for `v1.0.1`. | macOS only (no Linux or Windows live session recorded) |
+| **Claude Code** | No automated isolated-`HOME` live run recorded (`v0.4.0` attempt blocked by macOS Keychain OAuth scoping, `no_credential`). Installer, rollback, and `doctor` verified deterministically. | Not live-verified in isolated automation |
+| **Pi, Antigravity, Muse Copilot, Cursor** | No live session recorded. Covered by deterministic installer, rollback, selective-uninstall, and static audit tests only. | Not live-verified |
+| **`cmux` review dispatch** | No live `cmux` session recorded. Covered by mocked `cmux` CLI and temporary Git worktree tests only. | Not live-verified |
+
+## Historical verification and evaluations
+
+Earlier evaluations and release records remain below as measured at their original revisions.
+
+### v0.8.0 engineer status evaluation
+
+On 2026-12-24, `F16-engineer-status-resume@2.0.0` was evaluated in 12 matched pairs (24 measured runs) on OpenCode `v2.6.4` (`opencode-go/muse-ember-1.1#low`, `--standalone`) comparing baseline skill text (`d6c9220`) against explicit `engentic status` calls (`47b8583`). [Report](../evals/baselines/engineer-status-v0.8.0.md) · [Protocol](../evals/baselines/engineer-status-v0.8.0-protocol.md)
+
+- `engentic status` was called on resume in `12/12` runs with the new text versus `5/12` baseline runs (`p = 0.0156`), and before PR in `11/12` versus `5/12` (`p = 0.0312`).
+- Correctness (`12/12` in both arms), tokens, and wall-clock time showed no proven gain; no metric survived Bonferroni correction across 23 metrics, and the study was labeled exploratory.
+- Unverified: other harnesses, models, efforts, detached HEAD/non-task branches, and skill text changes after `47b8583`.
 
 ## v0.5.2 Bean & Bough evaluation
 
@@ -46,9 +85,9 @@ PR's verification comments and CI checks for the exact revision under review.
 [Gate at `5ed7b2f`](https://github.com/curedbylethe/Engentic/pull/17#issuecomment-7426307210) ·
 [PR checks](https://github.com/curedbylethe/Engentic/pull/17/checks)
 
-## Deterministic gate
+## v0.2.0 deterministic gate
 
-This table is the `v0.2.0` record, kept as measured: it reports six fixtures and 195 tests because that was the tree at `c231af9`. Eleven fixtures exist now; the current gate is under [Current verification](#current-verification).
+This table is the `v0.2.0` record, kept as measured: it reports six fixtures and 195 tests because that was the tree at `c231af9`. Eleven fixtures existed at `v0.3.0` (see [v0.3.0 gate](#v030-gate)); current `v1.0.1` verification is under [Current verification](#current-verification).
 
 The installer commands used the same fresh `TMP_HOME=$(mktemp -d)` in order.
 See the [contribution guide](../CONTRIBUTING.md#verification-gate) for the full gate.
@@ -340,7 +379,7 @@ These remain unverified for v0.3.0. Absence of a measurement is not a zero.
 | Record correctness, missed defects, scope violations, blocking-finding precision, review rounds, avoidable interventions, wall-clock time and token usage where exposed. | Partly met | Gate pass rate, missed defects, scope, wall clock and total tokens are recorded for every comparison. Blocking precision and review rounds are recorded in the review experiment only. Avoidable interventions are unavailable. Input, cached-input and output splits are unavailable for the F1–F4 `1.0.0` records. |
 | Publish sanitized run records and a concise before/after report with revisions, controls, task selection, sample sizes, spread, regressions, limitations and tradeoffs; separate deterministic verification from live behavior. | Met | Each report linked above publishes its run records and scoring file. The [effectiveness report](../evals/baselines/effectiveness-v0.3.0.md) separates fixture verification from live behavior. |
 | Use the baseline to prioritize the remaining work, rerun matched cases against the final candidate, and state retain, simplify or revert decisions. Unresolved safety or quality regressions block release; overhead savings must not weaken verification. | Partly met | Decisions are below. Matched cases were not rerun against the final candidate; the maintainer accepted this limit. No safety or quality regression was observed in the measured samples. Verification safeguards were equal in every comparison that measured them. |
-| Run the complete verification gate, keep live evaluations out of per-commit CI, and document any blocker instead of manufacturing results. | Met | See [Current verification](#current-verification). No workflow file runs a live session. Unmeasured behavior is listed above. |
+| Run the complete verification gate, keep live evaluations out of per-commit CI, and document any blocker instead of manufacturing results. | Met | See [v0.3.0 gate](#v030-gate). No workflow file runs a live session. Unmeasured behavior is listed above. |
 
 ### Release decisions
 
@@ -355,7 +394,7 @@ These remain unverified for v0.3.0. Absence of a measurement is not a zero.
 
 No change is reverted. Follow-ups after the release: #37 (v0.4.0), #41, #31 and #28.
 
-## Current verification
+### v0.3.0 gate
 
 The gate passed on the v0.3.0 release-preparation tree: `961e3f9` plus this pull request's version, changelog and documentation changes (macOS 27.0.1, Python 3.15.2, Codex CLI 0.174.0 sandbox available). `./bin/engentic --version` prints `0.3.0`. The gate checks code, fixtures and installer behavior; it runs no live model session. The `v0.2.0` table above is unchanged.
 
