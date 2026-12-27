@@ -43,30 +43,43 @@ curl -fLO "${BASE_URL}/${ARCHIVE}" &&
   curl -fLO "${BASE_URL}/${MANIFEST}"
 ```
 
-Verify the SHA-256 checksum, extract the binary, install it onto a directory in your `PATH`, and confirm the version:
+Verify the SHA-256 checksum, then extract the binary, install it onto a directory in your `PATH`, and confirm the version. Every step is chained with `&&` so a missing manifest entry or checksum mismatch stops before `tar`, `install`, or `engentic` runs, even when `set -e` is off.
+
+*macOS:*
 
 ```sh
-entry="$(grep "  ${ARCHIVE}$" "$MANIFEST")" || {
-  echo "$MANIFEST has no entry for $ARCHIVE" >&2
-  exit 1
-}
-# macOS:
-echo "$entry" | shasum -a 256 -c -
-# Linux:
-echo "$entry" | sha256sum -c -
+{ [ -n "${ARCHIVE:-}" ] && entry="$(grep "  ${ARCHIVE}$" "$MANIFEST")" || {
+  echo "${MANIFEST:-SHA256SUMS} has no entry for ${ARCHIVE:-<unset ARCHIVE>}" >&2
+  false
+}; } &&
+  printf '%s\n' "$entry" | shasum -a 256 -c - &&
+  tar -xzf "$ARCHIVE" &&
+  mkdir -p "$HOME/.local/bin" &&
+  install -m 0755 engentic "$HOME/.local/bin/engentic" &&
+  export PATH="$HOME/.local/bin:$PATH" &&
+  engentic --version
+```
 
-tar -xzf "$ARCHIVE"
-mkdir -p "$HOME/.local/bin"
-install -m 0755 engentic "$HOME/.local/bin/engentic"
-export PATH="$HOME/.local/bin:$PATH"
-engentic --version
+*Linux:*
+
+```sh
+{ [ -n "${ARCHIVE:-}" ] && entry="$(grep "  ${ARCHIVE}$" "$MANIFEST")" || {
+  echo "${MANIFEST:-SHA256SUMS} has no entry for ${ARCHIVE:-<unset ARCHIVE>}" >&2
+  false
+}; } &&
+  printf '%s\n' "$entry" | sha256sum -c - &&
+  tar -xzf "$ARCHIVE" &&
+  mkdir -p "$HOME/.local/bin" &&
+  install -m 0755 engentic "$HOME/.local/bin/engentic" &&
+  export PATH="$HOME/.local/bin:$PATH" &&
+  engentic --version
 ```
 
 Add `export PATH="$HOME/.local/bin:$PATH"` to your shell startup file if `$HOME/.local/bin` is not already on `PATH`.
 
 *macOS quarantine note:* files downloaded through a browser or Mail carry a quarantine attribute, and Gatekeeper blocks unnotarized binaries from quarantined paths. Releases are not notarized, so prefer `curl` or `gh`, which do not attach the quarantine attribute.
 
-*(Optional, if `gh` is installed)* Verify the GitHub artifact attestation for releases after `v0.7.0` (for releases through `v0.7.0`, omit the `--signer-*` and `--source-ref` flags):
+*(Optional, if `gh` is installed)* Verify the GitHub artifact attestation on `"$ARCHIVE"` (or the downloaded Windows `.exe`) **before** extracting or launching the binary. For releases through `v0.7.0`, omit the `--signer-*` and `--source-ref` flags:
 
 ```sh
 gh attestation verify "$ARCHIVE" --repo curedbylethe/Engentic \
@@ -77,28 +90,35 @@ gh attestation verify "$ARCHIVE" --repo curedbylethe/Engentic \
 
 **Windows (direct download without `gh`):**
 
-Pick `amd64` for x64 PCs or `arm64` for ARM64 PCs:
+Pick `amd64` for x64 PCs or `arm64` for ARM64 PCs. The `& { ... }` block sets `$ErrorActionPreference = "Stop"` locally and stops before launching the executable if the download, manifest entry check, or SHA-256 comparison fails:
 
 ```powershell
-$version = "1.0.1" # Replace with the latest release tag without the leading "v"
-$arch = "amd64"    # or "arm64"
-$file = "engentic_${version}_windows_${arch}.exe"
-$base = "https://github.com/curedbylethe/Engentic/releases/download/v${version}"
+& {
+  $ErrorActionPreference = "Stop"
+  $version = "1.0.1" # Replace with the latest release tag without the leading "v"
+  $arch = "amd64"    # or "arm64"
+  $file = "engentic_${version}_windows_${arch}.exe"
+  $base = "https://github.com/curedbylethe/Engentic/releases/download/v${version}"
 
-Invoke-WebRequest -Uri "$base/$file" -OutFile $file
-Invoke-WebRequest -Uri "$base/SHA256SUMS" -OutFile "SHA256SUMS"
+  Invoke-WebRequest -Uri "$base/$file" -OutFile $file
+  Invoke-WebRequest -Uri "$base/SHA256SUMS" -OutFile "SHA256SUMS"
 
-$expected = (Select-String -Path "SHA256SUMS" -Pattern "  $([regex]::Escape($file))$" | ForEach-Object { ($_.Line -split '\s+')[0] })
-$actual = (Get-FileHash $file -Algorithm SHA256).Hash.ToLower()
-if (-not $expected -or $actual -ne $expected.ToLower()) {
-  throw "SHA-256 mismatch for $file (expected '$expected', got '$actual')"
+  $entries = @(Select-String -Path "SHA256SUMS" -Pattern "^[0-9a-fA-F]{64}  $([regex]::Escape($file))$")
+  if ($entries.Count -ne 1) {
+    throw "Expected one SHA256SUMS entry for $file, found $($entries.Count)"
+  }
+  $expected = ($entries[0].Line -split '\s+')[0].ToLower()
+  $actual = (Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash.ToLower()
+  if ($actual -ne $expected) {
+    throw "SHA-256 mismatch for $file (expected '$expected', got '$actual')"
+  }
+  & ".\$file" --version
 }
-& ".\$file" --version
 ```
 
-Double-click the verified executable to start interactive setup, or launch `& ".\$file"` from PowerShell. To run `engentic doctor`, `status`, `decide`, and `record` by name in any terminal, copy the verified file to a folder on your user `PATH` as `engentic.exe` (for example `$HOME\.local\bin\engentic.exe`) and add that folder to your user `Path` environment variable. If an older release only offers ZIPs, verify the ZIP the same way, extract it, and run `engentic.exe`. The matching `.zip` contains the same executable plus `LICENSE`, `NOTICE`, and dependency `LICENSES/`.
+Only after the SHA-256 check succeeds, double-click `engentic_<version>_windows_<arch>.exe` to start interactive setup, or launch `& ".\engentic_<version>_windows_<arch>.exe"` from PowerShell. To run `engentic doctor`, `status`, `decide`, and `record` by name in any terminal, copy the verified file to a folder on your user `PATH` as `engentic.exe` (for example `$HOME\.local\bin\engentic.exe`) and add that folder to your user `Path` environment variable. If an older release only offers ZIPs, verify the ZIP the same way, extract it, and run `engentic.exe`. The matching `.zip` contains the same executable plus `LICENSE`, `NOTICE`, and dependency `LICENSES/`.
 
-If `gh` is installed, you can run the `gh attestation verify` command above with `$file` in place of `"$ARCHIVE"`.
+If `gh` is installed, run the `gh attestation verify` command above with `engentic_<version>_windows_<arch>.exe` in place of `"$ARCHIVE"` before launching it.
 
 ### 3. Select and configure your coding agent
 
@@ -131,7 +151,7 @@ Choose an existing Git repository that meets these conditions:
 
 No `.agents/workflow.md` initialization is required for a first task. Start a **fresh** agent session after installing so the harness loads the newly installed rules and skills.
 
-Run the concrete local task shown in the [README `Use` section](../README.md#use) — for example `/engentic-engineer` in Claude Code, `$engentic-engineer` in Codex, or asking OpenCode or Pi to use the `engentic-engineer` skill — or ask for a similarly small, checkable fix in your repository with an explicit test and instruction to keep the change local without opening a PR. (The onboarding benchmark fixture uses the same style of task; see [`evals/README.md`](../evals/README.md#metrics).)
+Run the concrete local task shown in the [README `Use` section](../README.md#use) — for example `/engentic-engineer` in Claude Code, `$engentic-engineer` in Codex, or asking OpenCode or Pi to use the `engentic-engineer` skill. Choose a small, non-security-sensitive task appropriate to your repository that qualifies for Engentic's fast lane (such as the list-pagination boundary fix in `README.md`, or an equivalent sorting or formatting edge case), include a focused regression test, and ask the agent to keep the change local without opening a PR. (For the separate onboarding benchmark fixture, see [`evals/README.md`](../evals/README.md#metrics).)
 
 If you want to work from an existing forge issue and open a pull request, authenticate `gh` or `tea` first and pass the issue reference (for example `/engentic-engineer #42` or `$engentic-engineer #42`).
 
