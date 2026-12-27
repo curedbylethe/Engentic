@@ -44,6 +44,7 @@ The `engentic-review` skill supports standalone plan-free reviews. For planned a
 ## Documentation
 
 - [Getting started, workflow, and compatibility](docs/GETTING-STARTED.md) and [skills reference](docs/SKILLS.md)
+- Repository map exports can read Lacuna colors from a local identity checkout. See the [repository map guide](docs/GETTING-STARTED.md).
 - [CLI reference](docs/CLI.md) and [architecture](docs/ARCHITECTURE.md)
 - [Security policy](SECURITY.md), [security model](docs/SECURITY-MODEL.md), and [migrating from the legacy safety hook](docs/SECURITY-MODEL.md#migrating-from-the-legacy-safety-hook)
 - [Advisory prose checks with Vale](contracts/PROSE-LINT.md)

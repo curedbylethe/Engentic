@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"unicode/utf16"
 )
@@ -14,10 +15,12 @@ import (
 //go:embed report.html
 var report string
 
-const aporiaCSS = ":root{--bg:#EDE4D3;--surface:#E0D8C8;--fg:#0D0D0D;--muted:#524F48;--border:#3A3A36;--accent:#B01E28;--rad:0px;" +
+const lacunaTypography = "--rad:0px;" +
 	"--font-disp:'Russo One','Arial Black',system-ui,sans-serif;--font-body:'Golos Text',system-ui,sans-serif;--font-mono:'JetBrains Mono',monospace}"
 const neutralCSS = ":root{--bg:#F7F7F5;--surface:#ECECE8;--fg:#161614;--muted:#575752;--border:#444440;--accent:#9E2A2B;--rad:0px;" +
 	"--font-disp:system-ui,sans-serif;--font-body:system-ui,sans-serif;--font-mono:ui-monospace,Menlo,monospace}"
+
+var hexColor = regexp.MustCompile(`^#[0-9A-Fa-f]{6}$`)
 
 var escapeTitle = strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;", `"`, "&quot;", "'", "&#x27;")
 var escapeScript = strings.NewReplacer("</", `<\/`, "<!--", `<\!--`)
@@ -41,11 +44,55 @@ func Theme(repo, theme string) (colors, selected string, err error) {
 			return "", "", err
 		}
 	}
-	colors = neutralCSS
 	if theme == "aporia" {
-		colors = aporiaCSS
+		colors, err := lacunaColors(repo)
+		if err != nil {
+			return "", "", err
+		}
+		if colors != "" {
+			return colors, theme, nil
+		}
 	}
-	return colors, theme, nil
+	return neutralCSS, "neutral", nil
+}
+
+func lacunaColors(repo string) (string, error) {
+	root := os.Getenv("APORIA_ROOT")
+	if root == "" {
+		root = filepath.Join(repo, "..", "Aporia")
+	}
+	data, err := os.ReadFile(filepath.Join(root, "aporia", "tokens.json"))
+	if os.IsNotExist(err) {
+		return "", nil
+	}
+	if err != nil {
+		return "", fmt.Errorf("read Lacuna tokens: %w", err)
+	}
+	var tokens struct {
+		Color struct {
+			Ref map[string]struct {
+				Value string `json:"$value"`
+			}
+		}
+	}
+	if err := json.Unmarshal(data, &tokens); err != nil {
+		return "", fmt.Errorf("decode Lacuna tokens: %w", err)
+	}
+
+	var css strings.Builder
+	css.WriteString(":root{")
+	for _, role := range []struct{ property, token string }{
+		{"bg", "bone"}, {"surface", "bone-raised"}, {"fg", "onyx"},
+		{"muted", "olive-ink"}, {"border", "charcoal-rule"}, {"accent", "red"},
+	} {
+		value := tokens.Color.Ref[role.token].Value
+		if !hexColor.MatchString(value) {
+			return "", fmt.Errorf("Lacuna token %q must be a six-digit hex color", role.token)
+		}
+		fmt.Fprintf(&css, "--%s:%s;", role.property, value)
+	}
+	css.WriteString(lacunaTypography)
+	return css.String(), nil
 }
 
 // Render preserves the offline layout and theme selection of the original exporter.

@@ -140,9 +140,19 @@ func TestRecordPlanRendering(t *testing.T) {
 		t.Fatal("regeneration changed stable bytes")
 	}
 
+	identity := t.TempDir()
+	t.Setenv("APORIA_ROOT", identity)
 	workflowFile(t, filepath.Join(repo, ".agents", "workflow.md"), "## Design\n\nDesign: Aporia\n")
 	recordCLI(t, 0, "#1", "--research", "chosen")
-	recordContains(t, recordText(t, output), "data-theme=\"aporia\"", "--bg:#EDE4D3")
+	recordContains(t, recordText(t, output), "data-theme=\"neutral\"")
+
+	workflowFile(t, filepath.Join(identity, "aporia", "tokens.json"), `{"color":{"ref":{
+		"bone":{"$value":"#123456"}, "bone-raised":{"$value":"#234567"},
+		"onyx":{"$value":"#345678"}, "olive-ink":{"$value":"#456789"},
+		"charcoal-rule":{"$value":"#567890"}, "red":{"$value":"#678901"}
+	}}}`)
+	recordCLI(t, 0, "#1", "--research", "chosen")
+	recordContains(t, recordText(t, output), "data-theme=\"aporia\"", "--bg:#123456")
 	workflowFile(t, index, strings.Replace(recordText(t, index), "Stage status: tracked\n", "", 1))
 	recordCLI(t, 0, "#1")
 	recordContains(t, recordText(t, output), "untracked stages")
