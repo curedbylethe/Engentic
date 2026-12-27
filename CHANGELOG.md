@@ -5,6 +5,7 @@
 ### Fixed
 
 - Confirming Windows guided setup installs the verified executable on the current user's PATH without administrator privileges.
+- Setup and install prompts explain what Tokless does and how to install Engentic's core rules and skills on their own.
 
 ### Documentation
 

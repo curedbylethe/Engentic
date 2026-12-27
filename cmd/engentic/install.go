@@ -32,7 +32,11 @@ func approveToklessInstall(home, reason string, input *bufio.Reader, stderr io.W
 	if runtime.GOOS == "windows" {
 		dest += ".exe"
 	}
-	fmt.Fprintf(stderr, "No compatible Tokless found (%s).\nInstall the latest Tokless binary (verified against the release SHA256SUMS) to %s? [y/N]: ", reason, dest)
+	fmt.Fprintf(stderr, "No compatible Tokless found (%s).\n", reason)
+	fmt.Fprintln(stderr, "Engentic uses the separate Tokless CLI to install and configure the selected optional tools.")
+	fmt.Fprintln(stderr, "For core rules and skills only, leave all optional tools unselected in setup")
+	fmt.Fprintln(stderr, "or run engentic install --apply without --with-tools.")
+	fmt.Fprintf(stderr, "Install the latest Tokless binary (verified against the release SHA256SUMS) to %s? [y/N]: ", dest)
 	line, err := input.ReadString('\n')
 	if err != nil && line == "" {
 		return false

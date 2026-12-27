@@ -40,7 +40,42 @@ func TestSetupCoreInstallAndCancellation(t *testing.T) {
 			if !strings.Contains(out.String(), "1. codex") || strings.Contains(out.String(), "claude-code") {
 				t.Fatalf("expected only Codex in setup:\n%s", out.String())
 			}
+			intro := strings.Index(out.String(), "Tokless is a separate CLI that installs and configures the optional tools")
+			picker := strings.Index(out.String(), "Which optional tools do you want?")
+			if intro < 0 || picker <= intro {
+				t.Fatalf("expected Tokless introduction before tool selection:\n%s", out.String())
+			}
+			if stderr.Len() != 0 {
+				t.Fatalf("core-only setup reached an unexpected diagnostic or download prompt: %s", stderr.String())
+			}
 		})
+	}
+}
+
+func TestSetupDeclinesToklessDownload(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("PATH", setupTestHarnessPath(t, "codex"))
+	for _, key := range []string{"XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_STATE_HOME", "XDG_CACHE_HOME", "CLAUDE_CONFIG_DIR", "CODEX_HOME", "OPENCODE_CONFIG", "OPENCODE_CONFIG_DIR", "OPENCODE_CONFIG_DIR_V2"} {
+		t.Setenv(key, "")
+	}
+	t.Setenv("ENGENTIC_TOKLESS_RELEASE_BASE", "http://127.0.0.1:1")
+	var out, stderr bytes.Buffer
+	input := bufio.NewReader(strings.NewReader("1\n4\ny\nn\n"))
+	if code := runSetup(home, input, &out, &stderr, setupChoices, nil); code != 1 {
+		t.Fatalf("exit %d: %s%s", code, out.String(), stderr.String())
+	}
+	for _, message := range []string{
+		"install and configure the selected optional tools",
+		"leave all optional tools unselected in setup",
+		"Install the latest Tokless binary",
+		"Tokless not installed",
+	} {
+		if !strings.Contains(stderr.String(), message) {
+			t.Errorf("missing %q in setup output: %s", message, stderr.String())
+		}
+	}
+	if entries, err := os.ReadDir(home); err != nil || len(entries) != 0 {
+		t.Fatalf("setup wrote files after download was declined: %v, %v", entries, err)
 	}
 }
 
