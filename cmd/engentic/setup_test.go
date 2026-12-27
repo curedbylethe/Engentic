@@ -27,7 +27,7 @@ func TestSetupCoreInstallAndCancellation(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			home := t.TempDir()
 			var out, stderr bytes.Buffer
-			if code := runSetup(home, bufio.NewReader(strings.NewReader(tt.input)), &out, &stderr, setupChoices); code != 0 {
+			if code := runSetup(home, bufio.NewReader(strings.NewReader(tt.input)), &out, &stderr, setupChoices, nil); code != 0 {
 				t.Fatalf("exit %d: %s", code, stderr.String())
 			}
 			_, err := os.Stat(filepath.Join(home, ".codex", "AGENTS.md"))
@@ -48,7 +48,7 @@ func TestSetupWithoutHarnesses(t *testing.T) {
 	t.Setenv("PATH", setupTestHarnessPath(t, "agent"))
 	home := t.TempDir()
 	var out, stderr bytes.Buffer
-	if code := runSetup(home, nil, &out, &stderr, nil); code != 1 ||
+	if code := runSetup(home, nil, &out, &stderr, nil, nil); code != 1 ||
 		!strings.Contains(stderr.String(), "No supported coding agents found on PATH") {
 		t.Fatalf("exit %d: %s%s", code, out.String(), stderr.String())
 	}
@@ -96,7 +96,7 @@ func TestSetupLeavesSafetyHooksAlone(t *testing.T) {
 
 	var out, stderr bytes.Buffer
 	input := bufio.NewReader(strings.NewReader("\n\ny\n"))
-	if code := runSetup(home, input, &out, &stderr, setupChoices); code != 0 {
+	if code := runSetup(home, input, &out, &stderr, setupChoices, nil); code != 0 {
 		t.Fatalf("exit %d: %s%s", code, out.String(), stderr.String())
 	}
 	if !strings.Contains(out.String(), "Engentic skills and rules installed.") || strings.Contains(out.String(), "safety hook") {
@@ -117,7 +117,7 @@ func TestSetupAcceptsAllHarnesses(t *testing.T) {
 	home := t.TempDir()
 	var out, stderr bytes.Buffer
 	input := bufio.NewReader(strings.NewReader("\n\ny\n"))
-	if code := runSetup(home, input, &out, &stderr, setupChoices); code != 0 {
+	if code := runSetup(home, input, &out, &stderr, setupChoices, nil); code != 0 {
 		t.Fatalf("exit %d: %s", code, stderr.String())
 	}
 	for _, path := range []string{".claude/CLAUDE.md", ".codex/AGENTS.md", ".config/opencode/AGENTS.md", ".pi/agent/AGENTS.md", ".gemini/AGENTS.md"} {
@@ -231,7 +231,7 @@ func TestSetupSkillMigration(t *testing.T) {
 			}
 			var out, stderr bytes.Buffer
 			input := bufio.NewReader(strings.NewReader("1\n\n" + tt.confirmation))
-			if code := runSetup(home, input, &out, &stderr, setupChoices); code != tt.code {
+			if code := runSetup(home, input, &out, &stderr, setupChoices, nil); code != tt.code {
 				t.Fatalf("exit %d, want %d: %s", code, tt.code, stderr.String())
 			}
 			backups := filepath.Join(home, ".agents", "backups")
@@ -272,7 +272,7 @@ func TestSetupAppliesSelectedOptionalTool(t *testing.T) {
 		t.Fatal(err)
 	}
 	var out, stderr bytes.Buffer
-	if code := runSetup(home, bufio.NewReader(strings.NewReader("1\n4\ny\n")), &out, &stderr, setupChoices); code != 0 {
+	if code := runSetup(home, bufio.NewReader(strings.NewReader("1\n4\ny\n")), &out, &stderr, setupChoices, nil); code != 0 {
 		t.Fatalf("exit %d: %s\n%s", code, out.String(), stderr.String())
 	}
 	if !strings.Contains(out.String(), "Engentic skills and rules installed.") {
@@ -298,7 +298,7 @@ func TestSetupConfirmsPartialOptionalToolInstall(t *testing.T) {
 			t.Setenv("TEST_SETUP_HOME", home)
 			var out, stderr bytes.Buffer
 			input := bufio.NewReader(strings.NewReader(tc.agents + "\n4\n" + tc.confirmation + "\n"))
-			if code := runSetup(home, input, &out, &stderr, setupChoices); code != 0 || stderr.Len() != 0 {
+			if code := runSetup(home, input, &out, &stderr, setupChoices, nil); code != 0 || stderr.Len() != 0 {
 				t.Fatalf("exit %d: %s\n%s", code, out.String(), stderr.String())
 			}
 			if !strings.Contains(out.String(), "Optional tools unavailable for antigravity.") ||
@@ -332,7 +332,7 @@ func TestSetupOffersCoreWhenOptionalToolsAreBlocked(t *testing.T) {
 			home := t.TempDir()
 			var out, stderr bytes.Buffer
 			input := bufio.NewReader(strings.NewReader("1\n4\ny\n" + answer + "\n"))
-			if code := runSetup(home, input, &out, &stderr, setupChoices); code != 0 {
+			if code := runSetup(home, input, &out, &stderr, setupChoices, nil); code != 0 {
 				t.Fatalf("exit %d: %s", code, stderr.String())
 			}
 			if !strings.Contains(stderr.String(), "CODEX_HOME is outside") ||
@@ -356,7 +356,7 @@ func TestSetupReportsMissingOptionalWiring(t *testing.T) {
 	}
 	var out, stderr bytes.Buffer
 	input := bufio.NewReader(strings.NewReader("1\n4\ny\n"))
-	if code := runSetup(home, input, &out, &stderr, setupChoices); code != 1 {
+	if code := runSetup(home, input, &out, &stderr, setupChoices, nil); code != 1 {
 		t.Fatalf("exit %d: %s%s", code, out.String(), stderr.String())
 	}
 	if !strings.Contains(out.String(), "Engentic skills and rules installed.") ||
