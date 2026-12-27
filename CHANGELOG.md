@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- The Engentic name in generated engineering records links to the project repository.
+
 ## [1.0.0] - 2026-12-25
 
 ### Added
