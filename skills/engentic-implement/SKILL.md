@@ -75,7 +75,9 @@ Follow `PLAN-FORMAT.md` Commits: one coherent change per commit, never batch a w
 
 ### Step 6 — Plan deviations
 
-Write plan amendments back into the plan file in the same commit that acts on them, summarize their substance in the PR's "Plan deviations" section, and never diverge silently.
+Write plan amendments back into the plan file in the same commit that acts on them, and never diverge silently.
+
+Pull request readers cannot see the plan. Add no plan deviation section. Put a deviation under "Challenges" only when it is worth documenting for those readers, such as a wrong assumption about the code, a tool, or a requirement. State the initial expectation, what was different, and what changed as a result, without referring to the plan. Leave all other deviations in the plan file.
 
 ### Step 7 — Final verification, before opening the PR
 
@@ -87,7 +89,7 @@ When `engentic-engineer` orchestrates planned work and fresh-context subagent is
 
 For consequential choices in the PR description, follow the **Summarize** rule under "Decision log" in `WORKFLOW.md`.
 
-Push the branch to origin and open the PR against the default branch with title `<prefix>: <issue title>` (or overlay style). Include `## Goal`, `## What changed`, `## Challenges`, `## Plan deviations`, `## Follow-ups`, `## Acceptance criteria`, and `Closes #N` for a forge issue of this repository only (never a Linear key/URL). When linked research explains the direction, state its consequence in one sentence. Omit report names, slugs, and paths. Lint the body with `engentic validate lint-upstream` before posting. Record `PR: #N` in `README.md`. Apply in-review status/label as applicable. File follow-up issues via `engentic-issue` on the forge.
+Push the branch to origin and open the PR against the default branch with title `<prefix>: <issue title>` (or overlay style). Include `## Goal`, `## What changed`, `## Challenges`, `## Follow-ups`, `## Acceptance criteria`, and `Closes #N` for a forge issue of this repository only (never a Linear key/URL). When linked research explains the direction, state its consequence in one sentence. Omit report names, slugs, and paths. Lint the body with `engentic validate lint-upstream` before posting. Record `PR: #N` in `README.md`. Apply in-review status/label as applicable. File follow-up issues via `engentic-issue` on the forge.
 
 After the pull request opens, follow [Offer an engineering record after opening a pull request](WORKFLOW.md#offer-an-engineering-record-after-opening-a-pull-request) for planned work.
 
