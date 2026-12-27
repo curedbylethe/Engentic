@@ -32,7 +32,7 @@ under `~/.agents/backups/`. Use `--home`, `--backup-root`, and
 ## Install from a prebuilt release
 
 Tagged releases (`v0.4.0` and later) publish `engentic_<version>_<os>_<arch>.tar.gz` archives for
-darwin/linux on amd64/arm64 and `engentic_<version>_windows_<arch>.zip` archives for Windows on amd64/arm64, plus `SHA256SUMS` and artifact attestations.
+darwin/linux on amd64/arm64 and `engentic_<version>_windows_<arch>.zip` archives for Windows on amd64/arm64, plus a checksum manifest and artifact attestations. Releases with standalone Windows downloads also publish `engentic_<version>_windows_<arch>.exe` for both architectures.
 Replace `<version>` with the release number. Set `MANIFEST=checksums.txt` for
 releases through v0.7.0.
 
@@ -46,8 +46,8 @@ gh release download "v$VERSION" --repo curedbylethe/Engentic \
   --pattern "$MANIFEST"
 ```
 
-The manifest lists every archive, so check only the entry for the archive you
-downloaded with `sha256sum` on Linux or `shasum` on macOS.
+Find the entry for the archive you downloaded and check it with `sha256sum`
+on Linux or `shasum` on macOS.
 
 ```sh
 ARCHIVE="engentic_${VERSION}_${OS}_${ARCH}.tar.gz"
@@ -88,16 +88,21 @@ your `PATH` (for example `$HOME/.local/bin/engentic`) and run it as `engentic`.
 ./engentic
 ```
 
-On Windows, download the zip shown above, verify it with
-`Get-FileHash engentic_<version>_windows_<arch>.zip -Algorithm SHA256`
-against the release checksum manifest. Use the attestation command for your
-release above with the zip filename. Then extract the archive and double-click
-`engentic.exe`. To start setup from PowerShell, run:
+On Windows, download `engentic_<version>_windows_amd64.exe` for x64 PCs
+or `engentic_<version>_windows_arm64.exe` for ARM64 PCs. Compare the output
+of `Get-FileHash <downloaded-file> -Algorithm SHA256` with the matching
+entry in the release checksum manifest. Use the attestation command above
+with the downloaded filename. Double-click the verified executable or
+launch it from PowerShell:
 
 ```powershell
-Expand-Archive engentic_<version>_windows_amd64.zip -DestinationPath engentic-bin
-.\engentic-bin\engentic.exe
+$version = Read-Host "Release version"
+& ".\engentic_${version}_windows_amd64.exe"
 ```
+
+The corresponding ZIP contains the same executable and its license and notice
+files. If your release only offers ZIPs, verify the ZIP as described above,
+extract it, and double-click `engentic.exe`.
 
 Windows prerequisites: a current Windows with an NTFS user profile. No
 administrator rights, developer mode, bash, Python, or Go are needed.

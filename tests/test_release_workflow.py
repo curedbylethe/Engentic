@@ -158,13 +158,13 @@ class TestReleaseWorkflow(unittest.TestCase):
                         if entry == "merge":
                             self.assertEqual(output.read_text(), f"tag={tag}\n" if valid else "")
 
-    def test_release_archives_ship_linked_dependency_licenses(self) -> None:
+    def test_release_assets_ship_windows_exes_and_archive_licenses(self) -> None:
         build = self.text.split("  build:\n", 1)[1].split("\n  publish:", 1)[0]
-        marker = "      - name: Build release archives\n"
+        marker = "      - name: Build release assets\n"
         script = textwrap.dedent(
             build.split(marker, 1)[1]
             .split("run: |\n", 1)[1]
-            .split("\n      - name: Stage release archives", 1)[0]
+            .split("\n      - name: Stage release assets", 1)[0]
         )
         repo = WORKFLOW.resolve().parent.parent.parent
         license_files = (
@@ -201,7 +201,7 @@ class TestReleaseWorkflow(unittest.TestCase):
                   if [ "$prev" = "-o" ]; then out="$arg"; fi
                   prev="$arg"
                 done
-                printf 'fake binary\\n' > "$out"
+                printf '%s/%s\\n' "$GOOS" "$GOARCH" > "$out"
                 """))
             stub.chmod(0o755)
             result = subprocess.run(
@@ -217,8 +217,21 @@ class TestReleaseWorkflow(unittest.TestCase):
                 check=False,
             )
             self.assertEqual(result.returncode, 0, result.stderr)
-            archives = sorted((directory / "dist").iterdir())
-            self.assertEqual(len(archives), 6, [a.name for a in archives])
+            dist = directory / "dist"
+            version = (directory / "VERSION").read_text().strip()
+            windows = {
+                f"engentic_{version}_windows_{arch}": arch
+                for arch in ("amd64", "arm64")
+            }
+            tarballs = {
+                f"engentic_{version}_{os_name}_{arch}.tar.gz"
+                for os_name in ("darwin", "linux")
+                for arch in ("amd64", "arm64")
+            }
+            self.assertEqual(
+                {asset.name for asset in dist.iterdir()},
+                tarballs | {f"{stem}.{ext}" for stem in windows for ext in ("zip", "exe")},
+            )
 
             def check(members, binary):
                 self.assertEqual(
@@ -236,20 +249,24 @@ class TestReleaseWorkflow(unittest.TestCase):
                 self.assertIn("Copyright (c) 2019 Oliver Kuederle", notice)
                 self.assertIn('THE SOFTWARE IS PROVIDED "AS IS"', notice)
 
-            for archive in archives:
-                with self.subTest(archive=archive.name):
-                    if archive.suffix == ".gz":
-                        with tarfile.open(archive) as tar:
-                            members = {
-                                m.name.rstrip("/"): tar.extractfile(m).read()
-                                for m in tar.getmembers()
-                                if m.isfile()
-                            }
-                        check(members, "engentic")
-                    else:
-                        with zipfile.ZipFile(archive) as zipped:
-                            members = {n: zipped.read(n) for n in zipped.namelist()}
-                        check(members, "engentic.exe")
+            for name in sorted(tarballs):
+                with self.subTest(archive=name):
+                    with tarfile.open(dist / name) as tar:
+                        members = {
+                            m.name.rstrip("/"): tar.extractfile(m).read()
+                            for m in tar.getmembers()
+                            if m.isfile()
+                        }
+                    check(members, "engentic")
+
+            for stem, arch in windows.items():
+                with self.subTest(arch=arch):
+                    with zipfile.ZipFile(dist / f"{stem}.zip") as zipped:
+                        members = {n: zipped.read(n) for n in zipped.namelist()}
+                    check(members, "engentic.exe")
+                    exe = (dist / f"{stem}.exe").read_bytes()
+                    self.assertEqual(exe, members["engentic.exe"])
+                    self.assertEqual(exe, f"windows/{arch}\n".encode())
 
     def test_expected_action_pins(self) -> None:
         for action, sha in EXPECTED_PINS.items():

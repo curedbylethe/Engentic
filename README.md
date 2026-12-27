@@ -13,7 +13,9 @@ brew install curedbylethe/tap/engentic
 engentic
 ```
 
-On Windows, extract `engentic.exe` from the `windows_amd64` or `windows_arm64` release archive and double-click it. On macOS and Linux, run the extracted binary as `./engentic` in a terminal.
+On Windows, download and double-click the standalone `engentic_<version>_windows_amd64.exe` or `engentic_<version>_windows_arm64.exe` for your system. If the release only offers ZIPs, extract `engentic.exe` from the matching ZIP and double-click it. [GitHub Releases](https://github.com/curedbylethe/Engentic/releases)
+
+On macOS and Linux, run the extracted binary as `./engentic` in a terminal.
 
 Choose coding agents found on PATH and optional Tokless tools with inline checkboxes. Press `a` to select or clear all items in the current list. Before you confirm, setup shows which agents will receive optional tools and any skills it will replace. Use `engentic install --dry-run` to preview changes or `engentic install --apply` for a scripted core install. [Getting started](docs/GETTING-STARTED.md#install-from-a-prebuilt-release)
 

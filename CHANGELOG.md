@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Added
+
+- Windows release assets include standalone x64 and ARM64 executables that open setup without extracting a ZIP. The matching ZIPs contain the same executables and their license and notice files.
+
 ### Changed
 
 - Pull request descriptions no longer have a "Plan deviations" section. A changed expectation appears under "Challenges" only when it is useful to a reader who cannot see the plan.

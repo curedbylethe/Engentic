@@ -42,7 +42,7 @@ jobs:
           go-version: '1.27.4'
           cache: false
 
-      - name: Build release archives
+      - name: Build release assets
         run: |
           set -eu
           VERSION="$(cat VERSION)"
@@ -59,6 +59,7 @@ jobs:
           for arch in amd64 arm64; do
             rm -f stage/engentic.exe
             CGO_ENABLED=0 GOOS=windows GOARCH="$arch" go build -trimpath -o stage/engentic.exe ./cmd/engentic
+            cp stage/engentic.exe "dist/engentic_${VERSION}_windows_${arch}.exe"
             cp LICENSE NOTICE stage/
             python3 - <<PYEOF
           import zipfile
@@ -70,7 +71,7 @@ jobs:
           done
           rm -rf stage
 
-      - name: Stage release archives
+      - name: Stage release assets
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: release-assets-go
@@ -206,13 +207,21 @@ jobs:
               if ($actual -ne $expected) { throw "checksum mismatch: $file" }
             }
           }
-          Get-ChildItem dist/engentic_*.zip | ForEach-Object {
-            gh attestation verify $_.FullName `
-              --repo "${{ github.repository }}" `
-              --signer-workflow "curedbylethe/release-infra/.github/workflows/reusable-publish-goreleaser.yml" `
-              --signer-digest 3706a3f4c7e9c432612aa397995cc427269566e7 `
-              --source-ref "refs/tags/$env:GITHUB_REF_NAME"
-            if ($LASTEXITCODE -ne 0) { throw "attestation failed: $($_.Name)" }
+          $VERSION = (Get-Content VERSION).Trim()
+          foreach ($arch in @("amd64", "arm64")) {
+            $asset = "dist/engentic_${VERSION}_windows_${arch}"
+            foreach ($file in @("$asset.zip", "$asset.exe")) {
+              gh attestation verify $file `
+                --repo "${{ github.repository }}" `
+                --signer-workflow "curedbylethe/release-infra/.github/workflows/reusable-publish-goreleaser.yml" `
+                --signer-digest 3706a3f4c7e9c432612aa397995cc427269566e7 `
+                --source-ref "refs/tags/$env:GITHUB_REF_NAME"
+              if ($LASTEXITCODE -ne 0) { throw "attestation failed: $file" }
+            }
+            Expand-Archive "$asset.zip" -DestinationPath "smoke/$arch"
+            if ((Get-FileHash "$asset.exe").Hash -ne (Get-FileHash "smoke/$arch/engentic.exe").Hash) {
+              throw "standalone executable differs from ZIP: $asset.exe"
+            }
           }
 
       - name: Smoke-test windows binary
@@ -220,8 +229,7 @@ jobs:
         run: |
           $ErrorActionPreference = "Stop"
           $VERSION = (Get-Content VERSION).Trim()
-          Expand-Archive "dist/engentic_${VERSION}_windows_amd64.zip" -DestinationPath smoke
-          $exe = Join-Path $PWD "smoke/engentic.exe"
+          $exe = Join-Path $PWD "dist/engentic_${VERSION}_windows_amd64.exe"
           $actual = (& $exe --version).Trim()
           if ($actual -ne $VERSION) { throw "version mismatch: got '$actual', want '$VERSION'" }
           $akHome = Join-Path $env:RUNNER_TEMP "engentic-home"
