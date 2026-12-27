@@ -2,6 +2,26 @@
 
 ## [Unreleased]
 
+## [1.0.1] - 2026-12-27
+
+### Breaking Changes
+
+- Engentic uses LF, CRLF, and CR to find managed rule markers. ([#258](https://github.com/curedbylethe/Engentic/pull/258)) by @curedbylethe
+- **Breaking:** A marker that shares a line with a separator previously treated as a line break is reported as malformed.
+- **Migration:** If an older file contains such a marker, put the marker on its own line using the file's normal line ending, then retry the command.
+
+### Fixed
+
+- Pull request descriptions no longer have a "Plan deviations" section. Useful changes from the initial expectation appear under "Challenges". ([#256](https://github.com/curedbylethe/Engentic/pull/256)) by @curedbylethe
+- Repository maps and engineering records now read Lacuna colors from the local identity checkout. Closes #139 ([#257](https://github.com/curedbylethe/Engentic/pull/257)) by @curedbylethe
+
+### Other Changes
+
+- - The Engentic name in generated engineering records now links to the project repository. ([#255](https://github.com/curedbylethe/Engentic/pull/255)) by @curedbylethe
+- Download and launch the x64 or ARM64 Windows executable directly from GitHub Releases. The ZIP downloads still include the executable and license materials. ([#260](https://github.com/curedbylethe/Engentic/pull/260)) by @curedbylethe
+
+### Notes
+
 ### Added
 
 - Windows release assets include standalone x64 and ARM64 executables that open setup without extracting a ZIP. The matching ZIPs contain the same executables and their license and notice files.
