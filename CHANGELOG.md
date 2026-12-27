@@ -4,7 +4,7 @@
 
 ### Fixed
 
-- Guided Windows setup can install the verified executable on the current user's PATH with explicit approval and no administrator privileges.
+- Confirming Windows guided setup installs the verified executable on the current user's PATH without administrator privileges.
 
 ### Documentation
 

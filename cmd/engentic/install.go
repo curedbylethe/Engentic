@@ -251,7 +251,7 @@ func runInstaller(command string, args []string, stdout, stderr io.Writer, setup
 		provider, err := install.PrepareTokless(*home, toolHarnesses, tools...)
 		if setup != nil && err != nil && (provider == nil || !provider.ToklessBootstrapOK) {
 			fmt.Fprintf(stderr, "Optional tools unavailable: %v\n", err)
-			fmt.Fprint(stdout, "Install Engentic skills and rules without optional tools? [y/N]: ")
+			fmt.Fprint(stdout, "Continue setup without optional tools? [y/N]: ")
 			if !readSetupYes(setup.input) {
 				setup.canceled = true
 				fmt.Fprintln(stdout, "Setup canceled.")

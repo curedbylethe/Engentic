@@ -75,10 +75,9 @@ func runSetup(home string, input *bufio.Reader, out, stderr io.Writer, pick setu
 			fmt.Fprintln(out, "Optional tools for OpenCode require OpenCode v2.")
 		}
 	}
-	installCLI := false
 	if cli != nil {
-		fmt.Fprintf(out, "Copy Engentic to %q and add its folder to your user PATH? [y/N]: ", cli.destination)
-		installCLI = readSetupYes(input)
+		fmt.Fprintf(out, "Setup will copy Engentic to %s and add its folder to your user PATH.\n", cli.destination)
+		prompt = "Apply these setup changes? [y/N]: "
 	}
 	fmt.Fprint(out, prompt)
 	if !readSetupYes(input) {
@@ -97,7 +96,7 @@ func runSetup(home string, input *bufio.Reader, out, stderr io.Writer, pick setu
 		input: input, tools: tools, toolHarnesses: toolHarnesses, reviewToken: token,
 	}
 	code := runInstaller("install", args, out, stderr, setup)
-	if code != 0 || setup.canceled || !installCLI {
+	if code != 0 || setup.canceled || cli == nil {
 		return code
 	}
 	if err := cli.apply(); err != nil {
