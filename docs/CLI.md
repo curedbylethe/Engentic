@@ -38,9 +38,20 @@ through U+001E, U+0085, U+2028 or U+2029 is malformed. If an older file used one
 of these characters as a marker line break, put each marker on its own line
 using the file's normal line ending before retrying the command.
 
-Neither the binary nor `./install.sh` edits shell startup files or modifies `PATH`.
+The scripted `engentic install` and `./install.sh` commands leave shell startup files and PATH untouched.
 
 ## PATH setup
+
+Guided Windows setup offers to copy the running executable to
+`$HOME\.local\engentic\bin\engentic.exe` and add that directory to the
+current user's PATH. Answer yes at the PATH prompt and confirm setup to apply
+the change. Start PowerShell from the Start menu so it picks up the new PATH.
+If setup finds a different file at that location, move it aside before
+rerunning setup with the verified download.
+
+To undo this optional step, remove the directory from your user Path in
+Windows Environment Variables, then delete the installed `engentic.exe`.
+Harness uninstall and rollback manage the rules and skills separately.
 
 Install `engentic` via Homebrew (`brew install curedbylethe/tap/engentic`), a prebuilt release binary on `PATH` (for example `$HOME/.local/bin` or `/opt/homebrew/bin`), or `go install ./cmd/engentic` from a checkout. To run a user-installed binary under `$HOME/.local/bin` by name, ensure it is on `PATH`:
 

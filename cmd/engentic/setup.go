@@ -17,7 +17,12 @@ import (
 
 type setupPicker func(io.Writer, *bufio.Reader, string, []string, string) ([]string, bool)
 
-func runSetup(home string, input *bufio.Reader, out, stderr io.Writer, pick setupPicker) int {
+type setupCLIInstall struct {
+	destination string
+	apply       func() error
+}
+
+func runSetup(home string, input *bufio.Reader, out, stderr io.Writer, pick setupPicker, cli *setupCLIInstall) int {
 	home = filepath.Clean(home)
 	fmt.Fprintln(out, "Engentic setup")
 	available := setupHarnesses()
@@ -70,6 +75,11 @@ func runSetup(home string, input *bufio.Reader, out, stderr io.Writer, pick setu
 			fmt.Fprintln(out, "Optional tools for OpenCode require OpenCode v2.")
 		}
 	}
+	installCLI := false
+	if cli != nil {
+		fmt.Fprintf(out, "Copy Engentic to %q and add its folder to your user PATH? [y/N]: ", cli.destination)
+		installCLI = readSetupYes(input)
+	}
 	fmt.Fprint(out, prompt)
 	if !readSetupYes(input) {
 		fmt.Fprintln(out, "Setup canceled.")
@@ -83,9 +93,18 @@ func runSetup(home string, input *bufio.Reader, out, stderr io.Writer, pick setu
 	if len(toolHarnesses) > 0 {
 		args = append(args, "--with-tools")
 	}
-	return runInstaller("install", args, out, stderr, &installerSetup{
+	code := runInstaller("install", args, out, stderr, &installerSetup{
 		input: input, tools: tools, toolHarnesses: toolHarnesses, reviewToken: token,
 	})
+	if code != 0 || !installCLI {
+		return code
+	}
+	if err := cli.apply(); err != nil {
+		fmt.Fprintln(stderr, "ERROR: Could not put Engentic on your user PATH:", err)
+		return 1
+	}
+	fmt.Fprintln(out, "Open a new PowerShell window from the Start menu and run engentic --version.")
+	return 0
 }
 
 func setupHarnesses() []string {

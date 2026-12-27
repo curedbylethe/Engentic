@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- Guided Windows setup can install the verified executable on the current user's PATH with explicit approval and no administrator privileges.
+
 ### Documentation
 
 - Reorganize `README.md` and `docs/GETTING-STARTED.md` around an executable first-task quickstart with exact invocations across supported harnesses, integration tiers, direct multi-platform downloads without `gh`, explicit setup effects and boundaries, policy recipes, and links to a real privacy-reviewed HTML engineering record.

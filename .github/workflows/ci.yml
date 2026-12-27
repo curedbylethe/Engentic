@@ -125,6 +125,13 @@ jobs:
       - name: Build CLI
         run: go build -o "$env:RUNNER_TEMP\engentic.exe" ./cmd/engentic
 
+      - name: Smoke-test guided setup and user PATH in fresh PowerShell
+        shell: pwsh
+        run: |
+          $env:ENGENTIC_WINDOWS_SETUP_SMOKE_EXE = Join-Path $env:RUNNER_TEMP "engentic.exe"
+          go test -count=1 -v -run '^TestWindowsSetupUserPathSmoke$' ./cmd/engentic
+          exit $LASTEXITCODE
+
       - name: Smoke-test installer lifecycle in isolated home
         shell: pwsh
         run: |
