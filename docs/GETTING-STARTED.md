@@ -116,7 +116,7 @@ Pick `amd64` for x64 PCs or `arm64` for ARM64 PCs. The `& { ... }` block sets `$
 }
 ```
 
-Only after the SHA-256 check succeeds, double-click `engentic_<version>_windows_<arch>.exe` to start interactive setup, or launch `& ".\engentic_<version>_windows_<arch>.exe"` from PowerShell. When setup asks to copy Engentic and add it to your user PATH, enter `y`, then confirm setup. This copies the executable to `$HOME\.local\engentic\bin\engentic.exe` and adds that folder to your user PATH without administrator privileges. Open PowerShell from the Start menu and run `engentic --version` and `engentic doctor`. If a newly launched shell still inherits an older PATH, sign out and back in. If you skip the prompt, you can still run the downloaded executable by its full path. If an older release only offers ZIPs, verify the ZIP the same way, extract it, and run `engentic.exe`. The matching `.zip` contains the same executable plus `LICENSE`, `NOTICE`, and dependency `LICENSES/`.
+Only after the SHA-256 check succeeds, double-click `engentic_<version>_windows_<arch>.exe` to start interactive setup, or launch `& ".\engentic_<version>_windows_<arch>.exe"` from PowerShell. Review the setup summary and enter `y` to confirm. On Windows this copies the executable to `$HOME\.local\engentic\bin\engentic.exe` and adds that folder to your user PATH without administrator privileges. Open PowerShell from the Start menu and run `engentic --version` and `engentic doctor`. If a newly launched shell still inherits an older PATH, sign out and back in. If an older release only offers ZIPs, verify the ZIP the same way, extract it, and run `engentic.exe`. The matching `.zip` contains the same executable plus `LICENSE`, `NOTICE`, and dependency `LICENSES/`.
 
 If `gh` is installed, run the `gh attestation verify` command above with `engentic_<version>_windows_<arch>.exe` in place of `"$ARCHIVE"` before launching it.
 
@@ -187,7 +187,7 @@ To see a completed, privacy-reviewed record without running a release task yours
 | Global rule files (delimited block only) | `~/.claude/CLAUDE.md`, `~/.codex/AGENTS.md`, `~/.config/opencode/AGENTS.md`, `~/.pi/agent/AGENTS.md`, `~/.gemini/AGENTS.md`. Not written for skills-only harnesses (Muse Copilot, Cursor). | `--home`, `--only` |
 | Skill link directories | 15 `engentic-<verb>` entries in `~/.claude/skills/`, `~/.agents/skills/` (shared by Codex and Pi), `~/.config/opencode/skills/`, `~/.gemini/config/skills/`, `~/.copilot/skills/`, `~/.cursor/skills/`. | `--home`, `--only` |
 
-Scripted `engentic install` leaves shell startup files, PATH, and repository files untouched. Guided Windows setup offers the per-user PATH change described above.
+Scripted `engentic install` leaves shell startup files, PATH, and repository files untouched. The guided Windows setup confirmation includes the per-user PATH change described above.
 
 ### Existing Markdown files and folder limitations
 

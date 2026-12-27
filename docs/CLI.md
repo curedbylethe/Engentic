@@ -42,14 +42,14 @@ The scripted `engentic install` and `./install.sh` commands leave shell startup 
 
 ## PATH setup
 
-Guided Windows setup offers to copy the running executable to
-`$HOME\.local\engentic\bin\engentic.exe` and add that directory to the
-current user's PATH. Answer yes at the PATH prompt and confirm setup to apply
-the change. Start PowerShell from the Start menu so it picks up the new PATH.
+Guided Windows setup copies the running executable to
+`$HOME\.local\engentic\bin\engentic.exe` and adds that directory to the
+current user's PATH after you confirm the setup summary. Start PowerShell
+from the Start menu so it picks up the new PATH.
 If setup finds a different file at that location, move it aside before
 rerunning setup with the verified download.
 
-To undo this optional step, remove the directory from your user Path in
+To remove the CLI installation, remove the directory from your user Path in
 Windows Environment Variables, then delete the installed `engentic.exe`.
 Harness uninstall and rollback manage the rules and skills separately.
 

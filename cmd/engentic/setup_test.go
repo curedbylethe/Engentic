@@ -339,7 +339,7 @@ func TestSetupOffersCoreWhenOptionalToolsAreBlocked(t *testing.T) {
 					return nil
 				},
 			}
-			input := bufio.NewReader(strings.NewReader("1\n4\ny\ny\n" + answer + "\n"))
+			input := bufio.NewReader(strings.NewReader("1\n4\ny\n" + answer + "\n"))
 			if code := runSetup(home, input, &out, &stderr, setupChoices, cli); code != 0 {
 				t.Fatalf("exit %d: %s", code, stderr.String())
 			}

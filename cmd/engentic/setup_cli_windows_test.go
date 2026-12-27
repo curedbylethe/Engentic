@@ -3,7 +3,6 @@ package main
 import (
 	"bufio"
 	"errors"
-	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -67,23 +66,31 @@ func TestWindowsSetupUserPathSmoke(t *testing.T) {
 	}
 	run := func(input string) {
 		t.Helper()
-		var stderr strings.Builder
-		if code := runSetup(home, bufio.NewReader(strings.NewReader(input)), io.Discard, &stderr, setupChoices, cli); code != 0 {
+		var out, stderr strings.Builder
+		if code := runSetup(home, bufio.NewReader(strings.NewReader(input)), &out, &stderr, setupChoices, cli); code != 0 {
 			t.Fatalf("setup exited %d: %s", code, &stderr)
 		}
+		preview, after, found := strings.Cut(out.String(), "Apply these setup changes? [y/N]: ")
+		if !found || !strings.Contains(preview, cli.destination+" and add its folder to your user PATH.") ||
+			strings.Contains(preview, "[y/N]") || strings.Contains(after, "[y/N]") {
+			t.Fatalf("expected the PATH change in the single setup confirmation:\n%s", &out)
+		}
 	}
-	run("1\n\nn\ny\n") // Decline the CLI but apply harness setup.
+	run("1\n\nn\n")
 	assertUserPath(initialPath)
-	run("1\n\ny\nn\n") // Opt in to the CLI but cancel setup.
+	run("1\n\n") // End of input at the confirmation also cancels setup.
 	assertUserPath(initialPath)
 	if _, err := os.Stat(cli.destination); !errors.Is(err, os.ErrNotExist) {
 		t.Fatalf("declining or canceling installed the CLI: %v", err)
 	}
+	if _, err := os.Stat(filepath.Join(home, ".codex", "AGENTS.md")); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("declining or canceling installed harness rules: %v", err)
+	}
 
 	dir := filepath.Dir(cli.destination)
-	run("1\n\ny\ny\n")
+	run("1\n\ny\n")
 	assertUserPath(initialPath + ";" + dir)
-	run("1\n\ny\ny\n")
+	run("1\n\ny\n")
 	assertUserPath(initialPath + ";" + dir)
 
 	// A repeated setup also recognizes a quoted, case-varied directory with
@@ -92,7 +99,7 @@ func TestWindowsSetupUserPathSmoke(t *testing.T) {
 	if err := key.SetExpandStringValue("Path", equivalent); err != nil {
 		t.Fatal(err)
 	}
-	run("1\n\ny\ny\n")
+	run("1\n\ny\n")
 	assertUserPath(equivalent)
 	if err := key.SetExpandStringValue("Path", initialPath+";"+dir); err != nil {
 		t.Fatal(err)

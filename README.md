@@ -20,7 +20,7 @@ engentic
 Without Homebrew (macOS, Linux, or Windows, no `gh` required), download the release asset for your OS and CPU from [GitHub Releases](https://github.com/curedbylethe/Engentic/releases), verify its SHA-256 checksum against `SHA256SUMS` before extracting or running it:
 
 - **macOS and Linux:** `engentic_<version>_<os>_<arch>.tar.gz` (`darwin` or `linux`, `amd64` or `arm64`). Extract it, run `./engentic` in a terminal, and place the binary on `PATH` (for example `$HOME/.local/bin/engentic`).
-- **Windows:** `engentic_<version>_windows_amd64.exe` (x64) or `engentic_<version>_windows_arm64.exe` (ARM64). Double-click the verified file to open setup. If you approve the user PATH prompt and confirm setup, open a new PowerShell window from the Start menu and run `engentic doctor`. The matching `.zip` contains the same executable plus `LICENSE`, `NOTICE`, and dependency `LICENSES/`.
+- **Windows:** `engentic_<version>_windows_amd64.exe` (x64) or `engentic_<version>_windows_arm64.exe` (ARM64). Double-click the verified file to open setup. Confirm setup to install Engentic on your user PATH. Then open PowerShell from the Start menu and run `engentic doctor`. The matching `.zip` contains the same executable plus `LICENSE`, `NOTICE`, and dependency `LICENSES/`.
 
 See [direct download, verification, and PATH setup](docs/GETTING-STARTED.md#install-from-a-prebuilt-release) for copyable commands without `gh`, the macOS quarantine note, and Go source installs.
 
