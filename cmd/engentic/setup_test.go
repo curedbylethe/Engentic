@@ -331,8 +331,16 @@ func TestSetupOffersCoreWhenOptionalToolsAreBlocked(t *testing.T) {
 		t.Run(answer, func(t *testing.T) {
 			home := t.TempDir()
 			var out, stderr bytes.Buffer
-			input := bufio.NewReader(strings.NewReader("1\n4\ny\n" + answer + "\n"))
-			if code := runSetup(home, input, &out, &stderr, setupChoices, nil); code != 0 {
+			cliApplied := false
+			cli := &setupCLIInstall{
+				destination: filepath.Join(home, "engentic.exe"),
+				apply: func() error {
+					cliApplied = true
+					return nil
+				},
+			}
+			input := bufio.NewReader(strings.NewReader("1\n4\ny\ny\n" + answer + "\n"))
+			if code := runSetup(home, input, &out, &stderr, setupChoices, cli); code != 0 {
 				t.Fatalf("exit %d: %s", code, stderr.String())
 			}
 			if !strings.Contains(stderr.String(), "CODEX_HOME is outside") ||
@@ -342,6 +350,9 @@ func TestSetupOffersCoreWhenOptionalToolsAreBlocked(t *testing.T) {
 			_, err := os.Stat(filepath.Join(home, ".config", "opencode", "AGENTS.md"))
 			if answer == "y" && err != nil || answer == "n" && !os.IsNotExist(err) {
 				t.Fatalf("answer=%s, stat=%v", answer, err)
+			}
+			if cliApplied != (answer == "y") {
+				t.Fatalf("fallback answer %q, CLI applied=%v", answer, cliApplied)
 			}
 		})
 	}

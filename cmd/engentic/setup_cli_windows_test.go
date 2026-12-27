@@ -100,8 +100,8 @@ func TestWindowsSetupUserPathSmoke(t *testing.T) {
 
 	// Model a new Windows session: obtain a fresh environment from the
 	// user's token without inheriting the test process's PATH.
-	token, err := windows.OpenCurrentProcessToken()
-	if err != nil {
+	var token windows.Token
+	if err := windows.OpenProcessToken(windows.CurrentProcess(), windows.TOKEN_QUERY|windows.TOKEN_DUPLICATE, &token); err != nil {
 		t.Fatal(err)
 	}
 	defer token.Close()

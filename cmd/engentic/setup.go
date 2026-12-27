@@ -93,10 +93,11 @@ func runSetup(home string, input *bufio.Reader, out, stderr io.Writer, pick setu
 	if len(toolHarnesses) > 0 {
 		args = append(args, "--with-tools")
 	}
-	code := runInstaller("install", args, out, stderr, &installerSetup{
+	setup := &installerSetup{
 		input: input, tools: tools, toolHarnesses: toolHarnesses, reviewToken: token,
-	})
-	if code != 0 || !installCLI {
+	}
+	code := runInstaller("install", args, out, stderr, setup)
+	if code != 0 || setup.canceled || !installCLI {
 		return code
 	}
 	if err := cli.apply(); err != nil {
