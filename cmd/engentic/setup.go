@@ -17,6 +17,12 @@ import (
 
 type setupPicker func(io.Writer, *bufio.Reader, string, []string, string) ([]string, bool)
 
+const setupToolsQuestion = `Which optional tools do you want?
+Press Enter with nothing selected to skip.
+Tokless is a separate CLI that installs and configures
+tools for supported agents. If needed, setup asks to
+install Tokless alongside the tools you select.`
+
 type setupCLIInstall struct {
 	destination string
 	apply       func() error
@@ -35,9 +41,7 @@ func runSetup(home string, input *bufio.Reader, out, stderr io.Writer, pick setu
 		fmt.Fprintln(out, "Setup canceled.")
 		return 0
 	}
-	fmt.Fprintln(out, "Tokless is a separate CLI that installs and configures the optional tools")
-	fmt.Fprintln(out, "you select for supported coding agents.")
-	tools, ok := pick(out, input, "Which optional tools do you want?", install.ToklessTools(), "none")
+	tools, ok := pick(out, input, setupToolsQuestion, install.ToklessTools(), "none")
 	if !ok {
 		fmt.Fprintln(out, "Setup canceled.")
 		return 0
