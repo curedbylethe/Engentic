@@ -24,7 +24,7 @@ Without Homebrew (macOS, Linux, or Windows, no `gh` required), download the rele
 
 See [direct download, verification, and PATH setup](docs/GETTING-STARTED.md#install-from-a-prebuilt-release) for copyable commands without `gh`, the macOS quarantine note, and Go source installs.
 
-Interactive setup (`engentic`) detects coding agents on `PATH` and offers optional tools with inline checkboxes (`a` selects or clears all). Tokless is the separate CLI that installs and configures those tools for supported agents. Leave the tool list empty to install core rules and skills only. Before you confirm, setup shows which agents receive optional tools and any skills it will replace. For scripts or review before writing:
+Interactive setup (`engentic`) detects coding agents on `PATH` and offers optional tools with inline checkboxes (`a` selects or clears all). Press Enter with nothing selected to install core rules and skills only. Tokless installs and configures selected tools for supported agents. Setup asks before installing Tokless if a compatible version is needed. Before you confirm setup, it shows which agents receive optional tools and any skills it will replace. For scripts or review before writing:
 
 - Preview changes: `engentic install --dry-run`
 - Apply core rules and skills: `engentic install --apply`

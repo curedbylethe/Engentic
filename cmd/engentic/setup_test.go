@@ -40,10 +40,8 @@ func TestSetupCoreInstallAndCancellation(t *testing.T) {
 			if !strings.Contains(out.String(), "1. codex") || strings.Contains(out.String(), "claude-code") {
 				t.Fatalf("expected only Codex in setup:\n%s", out.String())
 			}
-			intro := strings.Index(out.String(), "Tokless is a separate CLI that installs and configures the optional tools")
-			picker := strings.Index(out.String(), "Which optional tools do you want?")
-			if intro < 0 || picker <= intro {
-				t.Fatalf("expected Tokless introduction before tool selection:\n%s", out.String())
+			if !strings.Contains(out.String(), setupToolsQuestion+"\n  1. rtk") {
+				t.Fatalf("expected Tokless guidance in the numbered tool picker:\n%s", out.String())
 			}
 			if stderr.Len() != 0 {
 				t.Fatalf("core-only setup reached an unexpected diagnostic or download prompt: %s", stderr.String())
@@ -237,6 +235,19 @@ func TestSetupChecklistToggleAll(t *testing.T) {
 				t.Fatalf("checklist output: %q", out.String())
 			}
 		})
+	}
+}
+
+func TestSetupOptionalToolsChecklist(t *testing.T) {
+	var out bytes.Buffer
+	input := bufio.NewReader(strings.NewReader("\x1b[B\r"))
+	got, ok := setupChecklist(&out, input, setupToolsQuestion, install.ToklessTools(), "none", false)
+	if !ok || len(got) != 0 {
+		t.Fatalf("Enter without checked tools should skip, got %v, accepted: %v", got, ok)
+	}
+	output := out.String()
+	if strings.Count(output, setupToolsQuestion) != 2 || strings.Count(output, "\x1b[10A\r\x1b[J") != 2 {
+		t.Fatalf("expected the full tool picker to clear on redraw and exit: %q", output)
 	}
 }
 

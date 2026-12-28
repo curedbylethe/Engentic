@@ -6,11 +6,12 @@ import (
 	"io"
 	"os"
 	"slices"
+	"strings"
 )
 
 func terminalSetupChoices(out io.Writer, input *bufio.Reader, question string, options []string, defaultChoice string) ([]string, bool) {
 	if os.Getenv("TERM") != "dumb" {
-		if restore := beginSetupChecklist(os.Stdin, os.Stdout, len(options)+3); restore != nil {
+		if restore := beginSetupChecklist(os.Stdin, os.Stdout, setupChecklistRows(question, options)+1); restore != nil {
 			defer restore()
 			return setupChecklist(out, input, question, options, defaultChoice, terminalColorEnabled())
 		}
@@ -20,6 +21,11 @@ func terminalSetupChoices(out io.Writer, input *bufio.Reader, question string, o
 
 func terminalColorEnabled() bool { return os.Getenv("NO_COLOR") == "" }
 
+func setupChecklistRows(question string, options []string) int {
+	// Count the question, the options, and the controls below them.
+	return strings.Count(question, "\n") + len(options) + 2
+}
+
 func setupChecklist(out io.Writer, input *bufio.Reader, question string, options []string, defaultChoice string, color bool) ([]string, bool) {
 	checked := make([]bool, len(options))
 	for i := range checked {
@@ -28,7 +34,7 @@ func setupChecklist(out io.Writer, input *bufio.Reader, question string, options
 	cursor := 0
 	const controls = "Arrows move  Space toggle  A toggle all  Enter next  Q quit"
 	notice := controls
-	clear := fmt.Sprintf("\x1b[%dA\r\x1b[J", len(options)+2)
+	clear := fmt.Sprintf("\x1b[%dA\r\x1b[J", setupChecklistRows(question, options))
 	focus, reset := "", ""
 	if color {
 		focus, reset = "\x1b[1;36m", "\x1b[0m"

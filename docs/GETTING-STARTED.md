@@ -125,7 +125,7 @@ If `gh` is installed, run the `gh attestation verify` command above with `engent
 Run `engentic` in a terminal (or double-click the Windows executable).
 
 - Use **Up** and **Down** to move, **Space** to toggle checkboxes, **a** to select or clear every item in the current list, **Enter** to continue, and **q** to cancel. Smaller terminals or terminals without inline control use numbered prompts.
-- Choose the coding agent you want to configure. Tokless is a separate CLI that installs and configures the optional tools you select for supported agents. Leave the tool list empty (`none`) to install core rules and skills only.
+- Choose the coding agent you want to configure. At the optional-tool picker, press Enter with nothing selected to install core rules and skills only. For selected tools, setup uses Tokless to install and configure them for supported agents and asks before installing Tokless if needed.
 - Setup lists any eligible colliding skills it will replace before asking for confirmation. If some selected agents lack Tokless support, setup asks whether to install optional tools for the supported subset and Engentic skills and rules for all selected agents.
 - To preview without writing files or run non-interactively, use `engentic install --dry-run --only codex` and `engentic install --apply --only codex`. Valid `--only` IDs are `claude-code`, `codex`, `opencode`, `pi`, `antigravity`, `copilot` (alias `github-copilot`), and `cursor`.
 
