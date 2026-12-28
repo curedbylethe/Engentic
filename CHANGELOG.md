@@ -2,6 +2,19 @@
 
 ## [Unreleased]
 
+## [1.0.2] - 2026-12-28
+
+### Fixed
+
+- Confirm Windows guided setup to install Engentic on your user PATH. Then launch PowerShell from the Start menu and run `engentic doctor`. [issue-265.eng.html](https://github.com/user-attachments/files/36903138/issue-265.eng.html) Closes #265 ([#266](https://github.com/curedbylethe/Engentic/pull/266)) by @curedbylethe
+
+### Other Changes
+
+- Reorganizes `README.md` and `docs/GETTING-STARTED.md` around an executable first-task quickstart with fail-closed direct downloads without `gh`, explicit setup effects and workflow boundaries, and updates `docs/RELEASE-VERIFICATION.md` to summarize `v1.0.1` verification by test category. ([#263](https://github.com/curedbylethe/Engentic/pull/263)) by @curedbylethe
+- Engentic setup and install now explain what Tokless does and how to install only the core rules and skills. Closes #264 ([#267](https://github.com/curedbylethe/Engentic/pull/267)) by @curedbylethe
+
+### Notes
+
 ### Fixed
 
 - Confirming Windows guided setup installs the verified executable on the current user's PATH without administrator privileges.
