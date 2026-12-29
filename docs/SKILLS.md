@@ -24,7 +24,9 @@ Every canonical skill is independently invocable with explicit **Prerequisites**
 | `engentic-curate` | Capture manually supplied or SHA-256-approved design corrections as rules or Aporia proposals. | Explicit user corrections or `check-approval` exit 0 digest; `APORIA-BRIDGE.md`. | Dry-run project exceptions, enforcement misses, validated staged `aporia-proposal` JSON. | Privacy gate passed; proposals have `"approved": false` and pass schema check; no unapproved edits. |
 | `engentic-eval` | Privacy-gated dry-run meta-evaluation of Engentic skills and rules. | `check-approval` exit 0 digest (structural stats default), reverts, `evals/impossible.md`. | Dry-run `keep`/`modify`/`add`/`remove` diffs and fresh-session fixture specs. | Privacy gate passed; `>= 2` session recurrence cited; zero files edited. |
 
-The skills share one rule for [open review findings](../contracts/WORKFLOW.md#5-orientation-every-skill). A blocking finding stays blocking until a check shows it fixed or wrong, or the maintainer accepts or downgrades it. An issue number alone never closes it. Before a pull request opens, each remaining non-blocking finding gets a recorded outcome.
+The skills share one rule for [open review findings](../contracts/WORKFLOW.md#5-orientation-every-skill). A blocking finding stays blocking until a check shows it fixed or wrong, or the maintainer accepts or downgrades it. An issue number alone never closes it. Accepting closes the finding. Downgrading leaves it open as non-blocking. Each decision has its own `Status:` record, so a later session can tell them apart.
+
+Before a pull request opens, each remaining non-blocking finding is fixed, linked to an issue, or dismissed as a minor improvement. If an issue is needed but filing is not possible, the finding stays open and the agent names it in its final report. `engentic-remediate` leaves recorded outcomes as they are.
 
 Release execution stays exclusively in deterministic CI (`.github/workflows/release.yml`). `engentic-release` never bumps `VERSION`, creates tags, runs `gh release create`, or merges pull requests.
 

@@ -105,11 +105,30 @@ class TestOpenReviewFindings(unittest.TestCase):
         patch = read("skills/engentic-patch/SKILL.md")
         self.assertLess(patch.index(pointer), patch.index("Push and open the PR"))
 
+    def test_each_deferred_form_states_whether_the_finding_stays_open(self):
+        workflow = (REPO / "contracts/WORKFLOW.md").read_text(encoding="utf-8")
+        rule = " ".join(workflow.split("**Open review findings:**", 1)[1].split("\n## ", 1)[0].split())
+        effects = dict(re.findall(r"- (?:Plain )?`(deferred[^`]*)` (closes|leaves)", rule))
+        self.assertEqual(effects, {
+            "deferred — accepted by the maintainer: <reason>": "closes",
+            "deferred — downgraded by the maintainer: <reason>": "leaves",
+            "deferred — #N": "closes",
+            "deferred — <reason>": "closes",
+            "deferred": "leaves",
+        })
+
     def test_pull_request_lookup_runs_and_returns_the_description(self):
         workflow = (REPO / "contracts/WORKFLOW.md").read_text(encoding="utf-8")
         row = next(line for line in workflow.splitlines() if line.startswith("| View a PR "))
         self.assertRegex(row, r"--json \S*\bbody\b")
         self.assertNotIn("--comments", row)  # gh rejects --comments together with --json
+
+    def test_pull_request_steps_offer_refs_as_well_as_closes(self):
+        for skill in ("implement", "patch"):
+            with self.subTest(skill=skill):
+                text = (REPO / f"skills/engentic-{skill}/SKILL.md").read_text(encoding="utf-8")
+                line = next(line for line in text.splitlines() if "`Closes #N`" in line)
+                self.assertIn("`Refs #N`", line)
 
     def test_only_remediation_may_edit_the_pull_request_description(self):
         review = (REPO / "skills/engentic-review/SKILL.md").read_text(encoding="utf-8")
@@ -572,11 +591,11 @@ class TestEngineerContract(unittest.TestCase):
         for clause in (
             "Before a PR, run `engentic status` (same selector/fallback), read its review",
             "read its review, unconfirmed fixes, changed files",
-            "on missing/stale review or blockers:",
+            "on missing/stale review or unsettled blockers (§5.9):",
             'fresh-context isolation (`fork_turns: "none"` in Codex)',
             "run planned/fast-lane `engentic-review` at green `HEAD`",
             "cap `engentic-remediate` at two rounds on blocking findings only",
-            "once blocking findings clear, settle open findings (§5.9) and finish fast-lane PR steps",
+            "once none remain, settle open findings and finish fast-lane PR steps",
             "stop if blockers remain after two rounds or failures repeat",
             "without isolation, hand the open PR to a separate reviewer",
         ):
@@ -1005,7 +1024,7 @@ class TestSkillEcosystemRefactor(unittest.TestCase):
         engineer = self._norm("skills/engentic-engineer/SKILL.md")
         patch = self._norm("skills/engentic-patch/SKILL.md")
         self.assertIn("delegate to `engentic-patch`. Request a verified-commit handoff if fresh-context isolation is available.", engineer)
-        self.assertIn("once blocking findings clear, settle open findings", engineer)
+        self.assertIn("once none remain, settle open findings", engineer)
         branch = patch.index("Create branch `<prefix>/<short-slug>`")
         edit = patch.index("Touch only listed files")
         commit = patch.index("Commit per meaningful change")

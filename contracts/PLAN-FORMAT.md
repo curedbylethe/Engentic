@@ -35,7 +35,7 @@ Written later, by the skills that own them:
 
 - `BRANCH` — only the Git branch name, on one line. `engentic-implement` writes `BRANCH` when it creates the branch. Other skills match it against the current branch. `engentic-patch` writes the `Branch:` header in its fast-lane scope note.
 - `DEPENDENCIES.md` — the stage graph and wave plan. Written by `engentic-implement`.
-- `REVIEW-<head-sha>.md` — one per review pass, written by `engentic-review`. `engentic-remediate` appends status to it.
+- `REVIEW-<head-sha>.md` — one per review pass, written by `engentic-review`. `engentic-remediate` and the skill that opens the pull request add `Status:` lines to it.
 - `HANDOFF.md` *(conditional — omit for single-pass or trivial tasks)* — current-only execution state (`repo`, `branch`, `head_sha`, `active_stage`, `completed_commits`, `verification_status`, `failed_attempts`, `open_blockers`, `next_exact_step`). Written or updated in place only when persistence provides real value: multi-wave plans, mid-task pause/interruption, approaching context compaction, or cross-agent/cross-harness handoff.
 - Decisions do not live in the plan directory. Non-trivial defaults, tie-breakers, scope trade-offs, and approved architectural, dependency, and build-versus-reuse choices go to the repository decision log (`WORKFLOW.md` section 3), with rejected alternatives and rationale. Items that need human confirmation go to `OPEN-QUESTIONS.md`. Do not reopen approved choices without material new evidence. Follow the **Summarize** rule under [Decision log](WORKFLOW.md#decision-log). A `DECISIONS.md` in an older plan directory is read-only history.
 - `RESEARCH.md` *(optional)* — issue-specific research done during targeted investigation in `engentic-plan`. Record evidence, applicability, and open questions using [Source Research](SOURCE-RESEARCH.md).
@@ -49,8 +49,10 @@ Written later, by the skills that own them:
 In each new planned or fast-lane review report, write `blocking: <count>`.
 Use one unquoted non-negative integer in decimal digits for the number of blocking findings at the reviewed commit.
 An uncommitted change cannot add or clear a blocking finding at that commit.
+Exclude findings that the maintainer accepted or downgraded.
 `0` means the review found no blocking findings. Treat a missing or invalid value as "not recorded".
 Existing reports remain valid without the field. Leave their front matter unchanged during remediation.
+`Status:` lines show which blockers still need action.
 
 In each new planned or fast-lane review report, also write `criteria_not_met: <count>`.
 Use the same number format as `blocking`.
