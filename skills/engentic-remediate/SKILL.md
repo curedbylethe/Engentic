@@ -62,7 +62,7 @@ With a fast-lane note, stop after updating the report and proceed to PR reply. W
 
 Skip when no PR is open. If the review was posted there, post one standalone comment (`## Review response`, linked review/head SHAs, outcome counts, table of the posted findings with commit permalinks, `Verified at <short sha>:`, closing line, ending with `<!-- review-response to=<review URL> head=<new full sha> -->`) after linting with `engentic validate lint-upstream`. Reply inline only where inline threads exist. If it was only local, post no reply.
 
-In both cases, correct and lint review claims in the current PR description that are no longer true, such as "no blockers" or a fixed finding listed as open. Keep all other text. If you may not edit it, give the maintainer the corrected text.
+In both cases, correct and lint review claims in the current PR description that are no longer true, such as "no blockers" or a fixed finding listed as open. Keep all other text and add no private details. If you may not edit it, give the maintainer the corrected text.
 
 ## Outputs
 
