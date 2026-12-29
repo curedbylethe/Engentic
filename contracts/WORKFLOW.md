@@ -198,19 +198,22 @@ say so.
    - Plain `deferred` leaves a finding open.
 
    If work needs an issue but you cannot file one, or it would expose private
-   details, leave the finding open and name it in your final report. Replace only
-   a plain `deferred`. Add later outcomes below the others. The last one is
-   current. Each review repeats the previous one's open findings and maintainer
-   decisions. If records are missing or conflict, treat the finding as open and
-   say so.
+   details, leave the finding open, note why beside it, and name it in your final
+   report. Keep private details out of everything you post, including reviews.
+
+   Replace only a plain `deferred`. Add later outcomes below the others. The last
+   one is current. Each review repeats the previous one's open findings and
+   current maintainer decisions. If a local report and a posted review both exist,
+   read both, match findings by content, and take outcomes from the report. If
+   records are missing or conflict, treat the finding as open and say so.
 
    Before opening a pull request, read the branch's latest review, if any, and
    settle its open non-blocking findings. For each criterion not `met`, unless
    the maintainer accepted or downgraded that gap, get new evidence or treat it
-   as a blocker or a check that waits on the maintainer. Ask the maintainer before
-   opening with a blocker. Their permission does not settle it. Name blockers and
-   checks that wait on the maintainer in the pull request, without private
-   details, and use `Refs #N` instead of `Closes #N`.
+   as a blocker or a pending check. Ask the maintainer before opening with a
+   blocker. Their permission does not settle it. Name blockers and pending checks
+   in the pull request. If a blocker or a check for the maintainer remains, use
+   `Refs #N` instead of `Closes #N`.
 
 ## 6. Upstream hygiene
 
