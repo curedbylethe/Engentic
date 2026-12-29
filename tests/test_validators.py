@@ -105,6 +105,12 @@ class TestOpenReviewFindings(unittest.TestCase):
         patch = read("skills/engentic-patch/SKILL.md")
         self.assertLess(patch.index(pointer), patch.index("Push and open the PR"))
 
+    def test_pull_request_lookup_runs_and_returns_the_description(self):
+        workflow = (REPO / "contracts/WORKFLOW.md").read_text(encoding="utf-8")
+        row = next(line for line in workflow.splitlines() if line.startswith("| View a PR "))
+        self.assertRegex(row, r"--json \S*\bbody\b")
+        self.assertNotIn("--comments", row)  # gh rejects --comments together with --json
+
     def test_only_remediation_may_edit_the_pull_request_description(self):
         review = (REPO / "skills/engentic-review/SKILL.md").read_text(encoding="utf-8")
         workflow = " ".join((REPO / "contracts/WORKFLOW.md").read_text(encoding="utf-8").split())
