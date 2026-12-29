@@ -189,10 +189,11 @@ say so.
    or the maintainer accepts or downgrades it in their own words. An issue
    reference, an agent's judgment, or silence never closes it. Record their
    decision as `deferred — accepted by the maintainer: <reason>`. It needs no
-   new review. A non-blocking finding also closes with `deferred — #N` when it
-   is worth tracking and filing is permitted, else `deferred — <reason>`. Plain
-   `deferred` leaves a finding open. Write outcomes as `Status:` lines. Each
-   review repeats the findings still open in the previous one.
+   new review. A downgraded finding stays open as non-blocking. A non-blocking
+   finding also closes with `deferred — #N` when it is worth tracking and
+   filing is permitted, else `deferred — <reason>`. Plain `deferred` leaves a
+   finding open. Write outcomes as `Status:` lines. Each review repeats the
+   previous one's open findings and maintainer decisions.
    Before opening a pull request, read the branch's latest review, if any, and
    close its non-blocking findings. With a blocker still open, ask the
    maintainer before opening it. Name open blockers and checks that wait on the
