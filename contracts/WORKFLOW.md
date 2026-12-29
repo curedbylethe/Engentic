@@ -203,9 +203,10 @@ say so.
 
    Replace only a plain `deferred`. Add later outcomes below the others. The last
    one is current. Each review repeats the previous one's open findings and
-   current maintainer decisions. If a local report and a posted review both exist,
-   read both, match findings by content, and take outcomes from the report. If
-   records are missing or conflict, treat the finding as open and say so.
+   maintainer decisions, with every `Status:` line that still holds. If a local
+   report and a posted review both exist, read both, match findings by content,
+   and take outcomes from the report. If records are missing or conflict, treat
+   the finding as open and say so.
 
    Before opening a pull request, read the branch's latest review, if any, and
    settle its open non-blocking findings. For each criterion not `met`, unless
