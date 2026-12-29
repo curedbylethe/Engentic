@@ -5,7 +5,7 @@
 ### Changed
 
 - What remains of a blocking review finding stays blocking until a check shows it fixed or wrong, or the maintainer accepts or downgrades it. An issue number alone no longer counts as settling it. Accepting closes the finding and downgrading leaves it open, and each has its own `Status:` record.
-- Each review repeats the open findings and maintainer decisions of the previous review. Before opening a pull request, `engentic-implement`, `engentic-patch`, and `engentic-engineer` settle each open non-blocking finding and ask the maintainer about an open blocker. A finding that needs an issue stays open and goes to the maintainer when filing is not possible.
+- Each review repeats the open findings and maintainer decisions of the previous review, from the local report and from the pull request. Before opening a pull request, `engentic-implement`, `engentic-patch`, and `engentic-engineer` settle each open non-blocking finding and ask the maintainer about an open blocker. A finding that needs an issue stays open and goes to the maintainer when filing is not possible.
 - `engentic-remediate` keeps outcomes that are already recorded. It posts no reply for a review that was never posted on the pull request.
 - When a review contradicts the pull request description, `engentic-review` says so in its comment and `engentic-remediate` corrects the description. Existing review reports and released CLI versions work as before.
 

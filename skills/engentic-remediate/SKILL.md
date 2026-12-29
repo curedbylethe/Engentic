@@ -36,7 +36,7 @@ Run `WORKFLOW.md` section 5 orientation. Resolve PR (explicit, conversation, or 
 ### Step 1 — Find the review and select findings
 
 - **Local path:** Read the newest report by reviewed revision matching `branch`, repository, and ancestor/equal `head`.
-- **Pull request:** List PR comments/reviews; select the latest ending in `<!-- plan-review ... -->`, else starting with `## Plan review`. Honor earlier `review-response` closures unless re-named.
+- **Pull request:** List PR comments/reviews; select the latest ending in `<!-- plan-review ... -->`, else starting with `## Plan review`. Honor earlier `review-response` closures unless re-named. If a local report also exists, read both, match findings by content, and take outcomes from the report's `Status:` lines.
 - Select open findings in scope (`WORKFLOW.md` section 5, item 9), or those the maintainer names. Mark other open findings without a `Status:` line plain `deferred`. Keep recorded outcomes and finding numbers.
 
 ### Step 2 — Verify before touching code
