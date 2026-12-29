@@ -81,7 +81,7 @@ Pull request readers cannot see the plan. Add no plan deviation section. Put a d
 
 ### Step 7 — Final verification, before opening the PR
 
-Run the project's full gate and report evidence per `WORKFLOW.md` section 5 (`pass`, `fail`, `skip`, `not run`, `unverifiable`, blind spots). Confirm all acceptance criteria and stage definitions of done that can be checked before the PR opens. Stage verification that runs only after the PR opens may be pending. Name the pending check in the PR. Reconcile UI changes against any recorded design source/artifact. Do not open the PR if any criterion is unmet. A criterion that only the maintainer can check is pending.
+Run the project's full gate and report evidence per `WORKFLOW.md` section 5 (`pass`, `fail`, `skip`, `not run`, `unverifiable`, blind spots). Confirm all acceptance criteria and stage definitions of done that can be checked before the PR opens. Stage verification that runs only after the PR opens may be pending. Name the pending check in the PR. Reconcile UI changes against any recorded design source/artifact. Do not open the PR if any criterion is unmet, unless the maintainer allows it. A criterion that only the maintainer can check is pending.
 
 When `engentic-engineer` orchestrates planned work and fresh-context subagent isolation is available, run local `/engentic-review` at green `HEAD` before pushing or opening a PR, with bounded local `/engentic-remediate` for blocking findings.
 
@@ -91,7 +91,7 @@ Then settle open review findings per `WORKFLOW.md` section 5, item 9.
 
 For consequential choices in the PR description, follow the **Summarize** rule under "Decision log" in `WORKFLOW.md`.
 
-Push the branch to origin and open the PR against the default branch with title `<prefix>: <issue title>` (or overlay style). Include `## Goal`, `## What changed`, `## Challenges`, `## Follow-ups`, `## Acceptance criteria`, and `Closes #N` for a forge issue of this repository only (never a Linear key/URL). When linked research explains the direction, state its consequence in one sentence. Omit report names, slugs, and paths. Lint the body with `engentic validate lint-upstream` before posting. Record `PR: #N` in `README.md`. Apply in-review status/label as applicable. File follow-up work worth tracking via `engentic-issue` on the forge.
+Push the branch to origin and open the PR against the default branch with title `<prefix>: <issue title>` (or overlay style). Include `## Goal`, `## What changed`, `## Challenges`, `## Follow-ups`, `## Acceptance criteria`, and `Closes #N` (`Refs #N` per item 9) for a forge issue of this repository only (never a Linear key/URL). When linked research explains the direction, state its consequence in one sentence. Omit report names, slugs, and paths. Lint the body with `engentic validate lint-upstream` before posting. Record `PR: #N` in `README.md`. Apply in-review status/label as applicable. File follow-up work worth tracking via `engentic-issue` on the forge.
 
 After the pull request opens, follow [Offer an engineering record after opening a pull request](WORKFLOW.md#offer-an-engineering-record-after-opening-a-pull-request) for planned work.
 

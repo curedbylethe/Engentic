@@ -187,18 +187,28 @@ say so.
 9. **Open review findings:** A blocking finding, including what remains of it
    after a fix, stays open and blocking until a check shows it fixed or wrong,
    or the maintainer accepts or downgrades it in their own words. An issue
-   reference, an agent's judgment, or silence never closes it. Record their
-   decision as `deferred — accepted by the maintainer: <reason>`. It needs no
-   new review. A downgraded finding stays open as non-blocking. A non-blocking
-   finding also closes with `deferred — #N` when it is worth tracking and
-   filing is permitted, else `deferred — <reason>`. Plain `deferred` leaves a
-   finding open. Write outcomes as `Status:` lines. Each review repeats the
-   previous one's open findings and maintainer decisions.
+   reference, an agent's judgment, or silence never closes it. Record outcomes
+   as `Status:` lines:
+   - `deferred — accepted by the maintainer: <reason>` closes only the behavior
+     described. It needs no new review.
+   - `deferred — downgraded by the maintainer: <reason>` leaves it open as
+     non-blocking.
+   - `deferred — #N` closes a non-blocking finding that an issue tracks.
+   - `deferred — <reason>` closes a minor improvement.
+   - Plain `deferred` leaves a finding open.
+
+   If you cannot file an issue for work that needs one, leave the finding open
+   and name it in your final report. Replace only a plain `deferred`. Add later
+   outcomes below the others. Each review repeats the previous one's open
+   findings and maintainer decisions. If records are missing or conflict, treat
+   the finding as open and say so.
+
    Before opening a pull request, read the branch's latest review, if any, and
-   close its non-blocking findings. With a blocker still open, ask the
-   maintainer before opening it. Name open blockers and checks that wait on the
-   maintainer in the pull request, without private details, and use `Refs #N`
-   instead of `Closes #N`.
+   settle its open non-blocking findings. For each criterion not `met`, get new
+   evidence or treat it as a blocker or a check that waits on the maintainer. Ask
+   the maintainer before opening with a blocker. Their permission does not settle
+   it. Name blockers and checks that wait on the maintainer in the pull request,
+   without private details, and use `Refs #N` instead of `Closes #N`.
 
 ## 6. Upstream hygiene
 

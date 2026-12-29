@@ -655,18 +655,21 @@ func TestStatusCountsContractOutcomesWithoutClearingBlockers(t *testing.T) {
 	_, rule, _ := strings.Cut(string(contract), "**Open review findings:**")
 	rule, _, _ = strings.Cut(rule, "\n## ")
 	outcomes := regexp.MustCompile("`(deferred — [^`]+)`").FindAllStringSubmatch(rule, -1)
-	if len(outcomes) != 3 {
-		t.Fatalf("contract outcomes = %q, want an acceptance, an issue and a reason", outcomes)
-	}
 	repo, head, root, plans := statusTestRepo(t)
 	plan := statusPlan(t, plans, root, "issue-1", "main", "example/repo#1")
-	body := fmt.Sprintf("---\nhead: %s\nblocking: 1\ncriteria_not_met: 1\n---\n", head)
+	body := fmt.Sprintf("---\nhead: %s\nblocking: 1\ncriteria_not_met: 1\n---\nStatus: fixed in abc1234\n", head)
 	for _, outcome := range outcomes {
 		body += "Status: " + outcome[1] + "\n"
 	}
+	// A new session has only the report, so the two decisions need different records.
+	for _, decision := range []string{"accepted", "downgraded"} {
+		if form := "Status: deferred — " + decision + " by the maintainer: "; strings.Count(body, form) != 1 {
+			t.Fatalf("contract outcomes = %q, want one %q", outcomes, form)
+		}
+	}
 	workflowFile(t, filepath.Join(plan, "REVIEW-"+head[:7]+".md"), body)
 	statusReviewJSON(t, repo, map[string]string{
-		"blocking": "1", "criteria_not_met": "1", "recorded_fixes": "0", "recorded_not_fixed": "3",
+		"blocking": "1", "criteria_not_met": "1", "recorded_fixes": "1", "recorded_not_fixed": fmt.Sprint(len(outcomes)),
 	})
 }
 

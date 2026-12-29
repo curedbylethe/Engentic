@@ -37,7 +37,7 @@ Run `WORKFLOW.md` section 5 orientation. Resolve PR (explicit, conversation, or 
 
 - **Local path:** Read the newest report by reviewed revision matching `branch`, repository, and ancestor/equal `head`.
 - **Pull request:** List PR comments/reviews; select the latest ending in `<!-- plan-review ... -->`, else starting with `## Plan review`. Honor earlier `review-response` closures unless re-named.
-- Select findings in scope; mark unselected findings plain `deferred`, which leaves them open (`WORKFLOW.md` section 5, item 9). Keep finding numbers stable.
+- Select open findings in scope (`WORKFLOW.md` section 5, item 9), or those the maintainer names. Mark other open findings without a `Status:` line plain `deferred`. Keep recorded outcomes and finding numbers.
 
 ### Step 2 — Verify before touching code
 
@@ -54,13 +54,15 @@ For each confirmed finding in order:
 
 ### Step 4 — Update local review record
 
-Skip when no review target was resolved. Update the selected target's report according to `PLAN-FORMAT.md`: add a `Status:` line under each addressed finding (`fixed in <short sha>`, `verified in working tree (uncommitted)`, `already fixed in <short sha>`, `not reproducible`, `disagreed — <reason>`, or `deferred`, adding `— #N` or `— <reason>` only to settle it) and append `## Addressed` (date, head before/after, finding numbers, verification commands). Leave the review front matter unchanged.
+Skip when no review target was resolved. Update the selected target's report according to `PLAN-FORMAT.md`: add a `Status:` line under each addressed finding (`fixed in <short sha>`, `verified in working tree (uncommitted)`, `already fixed in <short sha>`, `not reproducible`, `disagreed — <reason>`, or a `deferred` form from `WORKFLOW.md` section 5, item 9) and append `## Addressed` (date, head before/after, finding numbers, verification commands). Leave the review front matter unchanged.
 
 With a fast-lane note, stop after updating the report and proceed to PR reply. With a full plan, update `GAPS.md`, `OPEN-QUESTIONS.md` (delete matching README `none` line when creating either), or the stage file only where fixes changed what is true. Restore a reopened stage's completion only when the stage passes the verification required by the plan format. Keep plan updates out of fix commits.
 
 ### Step 5 — Reply on the pull request
 
-Skip when no PR is open. Otherwise post one standalone comment (`## Review response`, linked review/head SHAs, outcome counts, per-finding table with commit permalinks, `Verified at <short sha>:`, closing line, ending with `<!-- review-response to=<review URL> head=<new full sha> -->`) after linting with `engentic validate lint-upstream`. Reply inline only where inline threads exist. Then correct and lint claims in the PR description that are no longer true, such as "no blockers" or a fixed finding listed as open. If you may not edit it, give the maintainer the corrected text.
+Skip when no PR is open. If the review was posted there, post one standalone comment (`## Review response`, linked review/head SHAs, outcome counts, table of the posted findings with commit permalinks, `Verified at <short sha>:`, closing line, ending with `<!-- review-response to=<review URL> head=<new full sha> -->`) after linting with `engentic validate lint-upstream`. Reply inline only where inline threads exist. If it was only local, post no reply.
+
+In both cases, correct and lint review claims in the current PR description that are no longer true, such as "no blockers" or a fixed finding listed as open. Keep all other text. If you may not edit it, give the maintainer the corrected text.
 
 ## Outputs
 
