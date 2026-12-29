@@ -655,8 +655,8 @@ func TestStatusCountsContractOutcomesWithoutClearingBlockers(t *testing.T) {
 	_, rule, _ := strings.Cut(string(contract), "**Open review findings:**")
 	rule, _, _ = strings.Cut(rule, "\n## ")
 	outcomes := regexp.MustCompile("`(deferred — [^`]+)`").FindAllStringSubmatch(rule, -1)
-	if len(outcomes) != 2 {
-		t.Fatalf("contract outcomes = %q, want an issue and a reason", outcomes)
+	if len(outcomes) != 3 {
+		t.Fatalf("contract outcomes = %q, want an acceptance, an issue and a reason", outcomes)
 	}
 	repo, head, root, plans := statusTestRepo(t)
 	plan := statusPlan(t, plans, root, "issue-1", "main", "example/repo#1")
@@ -666,7 +666,7 @@ func TestStatusCountsContractOutcomesWithoutClearingBlockers(t *testing.T) {
 	}
 	workflowFile(t, filepath.Join(plan, "REVIEW-"+head[:7]+".md"), body)
 	statusReviewJSON(t, repo, map[string]string{
-		"blocking": "1", "criteria_not_met": "1", "recorded_fixes": "0", "recorded_not_fixed": "2",
+		"blocking": "1", "criteria_not_met": "1", "recorded_fixes": "0", "recorded_not_fixed": "3",
 	})
 }
 

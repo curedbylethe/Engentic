@@ -184,18 +184,20 @@ say so.
 8. Anything the repository says is outside the gate (benchmarks, manual
    workflows, self-hosted jobs) is not a per-commit requirement, and its
    absence from a pull request is not a finding.
-9. **Open review findings:** A blocking finding stays open and blocking until a
-   check shows it fixed or wrong, or the maintainer accepts or downgrades it.
-   So does whatever remains of it after a fix. An issue reference, an agent's
-   judgment, or silence never closes it. A non-blocking finding also closes with
-   a recorded `Status:` line: `deferred — #N` when the work is worth tracking and
-   filing is permitted, else `deferred — <reason>`. Minor improvements and
-   observations need no issue. Each review repeats the findings still open in
-   the previous one. Before opening a pull request, read the branch's latest
-   review, if any, and close its non-blocking findings this way. List open
-   blockers and criteria not `met` for the maintainer in the final report. When a
-   criterion waits on the maintainer's access, name the check in the pull request
-   and use `Refs #N` instead of `Closes #N`. Keep private details out.
+9. **Open review findings:** A blocking finding, including what remains of it
+   after a fix, stays open and blocking until a check shows it fixed or wrong,
+   or the maintainer accepts or downgrades it in their own words. An issue
+   reference, an agent's judgment, or silence never closes it. Record their
+   decision as `deferred — accepted by the maintainer: <reason>`. It needs no
+   new review. A non-blocking finding also closes with `deferred — #N` when it
+   is worth tracking and filing is permitted, else `deferred — <reason>`. Plain
+   `deferred` leaves a finding open. Write outcomes as `Status:` lines. Each
+   review repeats the findings still open in the previous one.
+   Before opening a pull request, read the branch's latest review, if any, and
+   close its non-blocking findings. With a blocker still open, ask the
+   maintainer before opening it. Name open blockers and checks that wait on the
+   maintainer in the pull request, without private details, and use `Refs #N`
+   instead of `Closes #N`.
 
 ## 6. Upstream hygiene
 
