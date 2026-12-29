@@ -8,6 +8,10 @@
 - Each review repeats the open findings and maintainer decisions of the previous review. `engentic-implement`, `engentic-patch`, and `engentic-engineer` record an outcome for each open non-blocking finding before opening a pull request, and ask the maintainer before opening one with an open blocker.
 - When a review contradicts the pull request description, `engentic-review` says so in its comment and `engentic-remediate` corrects the description. Existing review reports and released CLI versions work as before.
 
+### Fixed
+
+- The documented command for reading a pull request now runs. It combined two `gh` flags that cannot be used together, and it did not return the description.
+
 ## [1.0.2] - 2026-12-28
 
 ### Fixed

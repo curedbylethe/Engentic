@@ -54,7 +54,7 @@ subcommand in a session.
 | Create a PR | `gh pr create --base B --head H --title T --body-file F` | `tea pulls create --base B --head H --title T --description "$(cat F)"` |
 | Find the open PR of a branch | `gh pr list --head BR --state open --json number,url,headRefOid` | `tea pulls list --state open`, match the head branch |
 | Search open pull requests for an issue reference | `gh pr list --state open --search "#N" --json number,title,body,url,headRefName` | `tea pulls list --state open`, then `tea pulls N` for the body |
-| View a PR with comments and reviews | `gh pr view N --comments --json comments,reviews,headRefOid` | `tea pulls N` |
+| View a PR with comments and reviews | `gh pr view N --json body,comments,reviews,headRefOid` | `tea pulls N` |
 | Post a review comment | `gh pr review N --comment --body-file F` | `tea comment N "$(cat F)"` |
 | Correct a PR description | `gh pr view N --json body`, then `gh pr edit N --body-file F` | the host's REST API |
 | Reply in an inline thread | `gh api repos/{owner}/{repo}/pulls/{N}/comments/{id}/replies -f body=...` | the host's REST API |
