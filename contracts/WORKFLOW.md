@@ -56,6 +56,7 @@ subcommand in a session.
 | Search open pull requests for an issue reference | `gh pr list --state open --search "#N" --json number,title,body,url,headRefName` | `tea pulls list --state open`, then `tea pulls N` for the body |
 | View a PR with comments and reviews | `gh pr view N --comments --json comments,reviews,headRefOid` | `tea pulls N` |
 | Post a review comment | `gh pr review N --comment --body-file F` | `tea comment N "$(cat F)"` |
+| Correct a PR description | `gh pr view N --json body`, then `gh pr edit N --body-file F` | the host's REST API |
 | Reply in an inline thread | `gh api repos/{owner}/{repo}/pulls/{N}/comments/{id}/replies -f body=...` | the host's REST API |
 
 Permalinks, always pinned to a full commit SHA, never to a branch:
@@ -183,6 +184,18 @@ say so.
 8. Anything the repository says is outside the gate (benchmarks, manual
    workflows, self-hosted jobs) is not a per-commit requirement, and its
    absence from a pull request is not a finding.
+9. **Open review findings:** A blocking finding stays open and blocking until a
+   check shows it fixed or wrong, or the maintainer accepts or downgrades it.
+   So does whatever remains of it after a fix. An issue reference, an agent's
+   judgment, or silence never closes it. A non-blocking finding also closes with
+   a recorded `Status:` line: `deferred — #N` when the work is worth tracking and
+   filing is permitted, else `deferred — <reason>`. Minor improvements and
+   observations need no issue. Each review repeats the findings still open in
+   the previous one. Before opening a pull request, read the branch's latest
+   review, if any, and close its non-blocking findings this way. List open
+   blockers and criteria not `met` for the maintainer in the final report. When a
+   criterion waits on the maintainer's access, name the check in the pull request
+   and use `Refs #N` instead of `Closes #N`. Keep private details out.
 
 ## 6. Upstream hygiene
 
@@ -282,7 +295,8 @@ Invoking `engentic-implement`, `engentic-patch` or `engentic-remediate` authoriz
 branch creation, pushes, a pull request and comments on it. Invoking
 `engentic-review` authorizes one comment. Nothing authorizes a merge, an approval,
 a request for changes, resolving a thread, a force-push of published commits,
-or closing an issue. The overlay's `Outward actions` may restrict this further.
+or closing an issue. `engentic-remediate` may also correct outdated review claims in the
+pull request description. The overlay's `Outward actions` may restrict this further.
 
 **Routing and proportionality:** Route work on five signals, not on file count.
 File count is a symptom, never the test: a one-file change to a public default

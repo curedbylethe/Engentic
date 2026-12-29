@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+### Changed
+
+- What remains of a blocking review finding stays blocking until a check shows it fixed or wrong, or the maintainer accepts or downgrades it. An issue number alone no longer counts as settling it.
+- Each review repeats the findings still open in the previous review. `engentic-implement`, `engentic-patch`, and `engentic-engineer` record an outcome for each open non-blocking finding before opening a pull request, and list open blockers and unmet criteria for the maintainer.
+- When a review contradicts the pull request description, `engentic-review` says so in its comment and `engentic-remediate` corrects the description. Existing review reports and released CLI versions work as before.
+
 ## [1.0.2] - 2026-12-28
 
 ### Fixed
