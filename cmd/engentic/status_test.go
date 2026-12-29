@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"runtime"
 	"strings"
 	"testing"
@@ -643,6 +644,30 @@ func TestStatusCountsRecordedOutcomes(t *testing.T) {
 	if err != "" {
 		t.Fatal(err)
 	}
+}
+
+// Each outcome the workflow contract offers must be counted, and none may clear a blocker.
+func TestStatusCountsContractOutcomesWithoutClearingBlockers(t *testing.T) {
+	contract, err := os.ReadFile(filepath.Join("..", "..", "contracts", "WORKFLOW.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, rule, _ := strings.Cut(string(contract), "**Open review findings:**")
+	rule, _, _ = strings.Cut(rule, "\n## ")
+	outcomes := regexp.MustCompile("`(deferred — [^`]+)`").FindAllStringSubmatch(rule, -1)
+	if len(outcomes) != 2 {
+		t.Fatalf("contract outcomes = %q, want an issue and a reason", outcomes)
+	}
+	repo, head, root, plans := statusTestRepo(t)
+	plan := statusPlan(t, plans, root, "issue-1", "main", "example/repo#1")
+	body := fmt.Sprintf("---\nhead: %s\nblocking: 1\ncriteria_not_met: 1\n---\n", head)
+	for _, outcome := range outcomes {
+		body += "Status: " + outcome[1] + "\n"
+	}
+	workflowFile(t, filepath.Join(plan, "REVIEW-"+head[:7]+".md"), body)
+	statusReviewJSON(t, repo, map[string]string{
+		"blocking": "1", "criteria_not_met": "1", "recorded_fixes": "0", "recorded_not_fixed": "2",
+	})
 }
 
 func TestStatusRejectsInvalidReviewCounts(t *testing.T) {

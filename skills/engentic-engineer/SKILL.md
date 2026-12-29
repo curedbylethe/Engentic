@@ -30,11 +30,10 @@ Follow `WORKFLOW.md`, `PLAN-FORMAT.md`, and `SOURCE-RESEARCH.md` in `engentic/co
 
 - **Resume:** Orient (§5); run `engentic status` first, with `--issue`/`--slug` when known; if unmatched, retry without it; accept only the same task. If the CLI lacks `status`, fall back to `resolve-plan` (both lanes, §3), `check-plan --repo-root .`, `BRANCH`, `REVIEW-*.md`, `git status`. Check `engentic decide list`, `git log`, needed files (`DEPENDENCIES.md`, `HANDOFF.md`, `OPEN-QUESTIONS.md`, plan/note, review). Status is recorded evidence, not proof of passing checks or independent review. Resume at the matching phase, or triage if no task matches; commits are not stage boundaries.
 - **Triage:** Judge five signals (§8). Existing code/config meets goal: apply trade-off gate, stop with `No change needed`. Unknown defect cause: `engentic-debug` first. Low on all signals, one writer: delegate to `engentic-patch`. Request a verified-commit handoff if fresh-context isolation is available. `Reason: scope-growth` promotes to `engentic-plan`; `Reason: hard-stop` stops and asks.
-- **Research:** Reuse `RESEARCH/`, `RESEARCH.md`. Run `engentic-research` only for external uncertainty, unfamiliar mechanisms, or build-versus-reuse. Apply trade-off gate (§8). Log via `engentic decide add --task <issue-or-slug>` if known.
+- **Research:** Reuse `RESEARCH/`, `RESEARCH.md`. Run `engentic-research` only for external uncertainty, unfamiliar mechanisms, or build-versus-reuse. Apply trade-off gate. Log via `engentic decide add --task <issue-or-slug>` if known.
 - **Issue, plan, implement:** For free text, search open issues; run `engentic-issue` if unfiled and overlay permits. Run `engentic-plan`, then `check-plan <plan-dir> --repo-root .`. When no required confirmation blocks work, continue automatically to `engentic-implement`.
-- **Review:** Before a PR, run `engentic status` (same selector/fallback), read its review, unconfirmed fixes, changed files; on missing/stale review or blockers: with fresh-context isolation (`fork_turns: "none"` in Codex), run planned/fast-lane `engentic-review` at green `HEAD`, cap `engentic-remediate` at two rounds on blocking findings only, complete the PR steps once blocking findings clear on fast-lane handoffs, stop if blockers remain after two rounds or failures repeat; without isolation, hand the open PR to a separate reviewer.
-
-- **Record:** [Offer after opening a PR](WORKFLOW.md#offer-an-engineering-record-after-opening-a-pull-request). Relay offers.
+- **Review:** Before a PR, run `engentic status` (same selector/fallback), read its review, unconfirmed fixes, changed files; on missing/stale review or blockers: with fresh-context isolation (`fork_turns: "none"` in Codex), run planned/fast-lane `engentic-review` at green `HEAD`, cap `engentic-remediate` at two rounds on blocking findings only, once blocking findings clear, settle open findings (§5.9) and finish fast-lane PR steps, stop if blockers remain after two rounds or failures repeat; without isolation, hand the open PR to a separate reviewer.
+- **Record:** [Offer after opening a PR](WORKFLOW.md#offer-an-engineering-record-after-opening-a-pull-request). Relay it.
 
 ## Outputs
 
@@ -42,7 +41,7 @@ Follow `WORKFLOW.md`, `PLAN-FORMAT.md`, and `SOURCE-RESEARCH.md` in `engentic/co
 
 ## Completion criteria
 
-- Verification evidence, commits/PR URL, decisions, and follow-ups match §5.
+- Verification evidence, commits/PR URL, decisions, follow-ups match §5.
 - Artifacts and Git state re-read at each transition.
 
 ## Do not

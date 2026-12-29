@@ -85,6 +85,34 @@ class TestFastlaneReview(unittest.TestCase):
         )
 
 
+class TestOpenReviewFindings(unittest.TestCase):
+    def test_skills_point_to_the_shared_rule_at_the_step_that_needs_it(self):
+        def read(path):
+            return (REPO / path).read_text(encoding="utf-8")
+
+        orientation = read("contracts/WORKFLOW.md").split("\n## 5. ", 1)[1].split("\n## 6. ", 1)[0]
+        self.assertIn("\n9. **Open review findings:**", orientation)
+        pointer = "`WORKFLOW.md` section 5, item 9"
+        for skill, start, end in (
+            ("review", "## Step 5", "## Outputs"),
+            ("remediate", "### Step 1", "### Step 2"),
+            ("implement", "### Step 7", "### Step 8"),
+            ("patch", "### Step 4", "### Step 5"),
+        ):
+            with self.subTest(skill=skill):
+                text = read(f"skills/engentic-{skill}/SKILL.md")
+                self.assertIn(pointer, text.split(start, 1)[1].split(end, 1)[0])
+        patch = read("skills/engentic-patch/SKILL.md")
+        self.assertLess(patch.index(pointer), patch.index("Push and open the PR"))
+
+    def test_only_remediation_may_edit_the_pull_request_description(self):
+        review = (REPO / "skills/engentic-review/SKILL.md").read_text(encoding="utf-8")
+        workflow = " ".join((REPO / "contracts/WORKFLOW.md").read_text(encoding="utf-8").split())
+        self.assertIn("Do not edit the description.", review)
+        self.assertIn("Invoking `engentic-review` authorizes one comment.", workflow)
+        self.assertIn("`engentic-remediate` may also correct outdated review claims", workflow)
+
+
 def _stage_text(scope_line: str, context_heading: str, context_lines: str) -> str:
     return (
         "# Stage 01\nrequires: none\n"
@@ -436,7 +464,7 @@ class TestEngineerContract(unittest.TestCase):
         completion = implement.split("## Completion criteria", 1)[1].split("## ", 1)[0]
         self.assertIn(
             "Every acceptance criterion and stage definition of done is verified with evidence, "
-            "except stage verification that runs only after the PR opens. The PR names those checks as pending.",
+            "except checks that run only after the PR opens or need the maintainer. The PR names those checks as pending.",
             completion,
         )
 
@@ -542,7 +570,7 @@ class TestEngineerContract(unittest.TestCase):
             'fresh-context isolation (`fork_turns: "none"` in Codex)',
             "run planned/fast-lane `engentic-review` at green `HEAD`",
             "cap `engentic-remediate` at two rounds on blocking findings only",
-            "complete the PR steps once blocking findings clear on fast-lane handoffs",
+            "once blocking findings clear, settle open findings (§5.9) and finish fast-lane PR steps",
             "stop if blockers remain after two rounds or failures repeat",
             "without isolation, hand the open PR to a separate reviewer",
         ):
@@ -971,7 +999,7 @@ class TestSkillEcosystemRefactor(unittest.TestCase):
         engineer = self._norm("skills/engentic-engineer/SKILL.md")
         patch = self._norm("skills/engentic-patch/SKILL.md")
         self.assertIn("delegate to `engentic-patch`. Request a verified-commit handoff if fresh-context isolation is available.", engineer)
-        self.assertIn("complete the PR steps once blocking findings clear", engineer)
+        self.assertIn("once blocking findings clear, settle open findings", engineer)
         branch = patch.index("Create branch `<prefix>/<short-slug>`")
         edit = patch.index("Touch only listed files")
         commit = patch.index("Commit per meaningful change")
