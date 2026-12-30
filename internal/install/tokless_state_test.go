@@ -15,6 +15,7 @@ func TestToklessExpectationKeepsSelectedToolsPerHarness(t *testing.T) {
 		{"codex", "codex", "rtk"},
 		{"claude-code", "claude", "codegraph"},
 		{"codex", "codex", "projectmem"},
+		{"codex", "codex", "caveman"},
 	} {
 		err := RecordToklessExpectation(path, map[string]string{selection.harness: selection.agent}, []string{selection.tool}, "1.0", "applied", "applied")
 		if err != nil {
@@ -30,7 +31,7 @@ func TestToklessExpectationKeepsSelectedToolsPerHarness(t *testing.T) {
 	for _, check := range report.Checks {
 		checks = append(checks, check.Harness+":"+check.Tool)
 	}
-	want := []string{"claude-code:codegraph", "codex:rtk", "codex:projectmem"}
+	want := []string{"claude-code:codegraph", "codex:rtk", "codex:projectmem", "codex:caveman"}
 	if !slices.Equal(checks, want) {
 		t.Fatalf("tool checks: got %v, want %v", checks, want)
 	}

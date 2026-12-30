@@ -246,8 +246,23 @@ func TestSetupOptionalToolsChecklist(t *testing.T) {
 		t.Fatalf("Enter without checked tools should skip, got %v, accepted: %v", got, ok)
 	}
 	output := out.String()
-	if strings.Count(output, setupToolsQuestion) != 2 || strings.Count(output, "\x1b[10A\r\x1b[J") != 2 {
+	if strings.Count(output, setupToolsQuestion) != 2 || strings.Count(output, "\x1b[12A\r\x1b[J") != 2 {
 		t.Fatalf("expected the full tool picker to clear on redraw and exit: %q", output)
+	}
+}
+
+func TestSetupOptionalToolsChecklistSelectsCavemanAndPonytail(t *testing.T) {
+	var out bytes.Buffer
+	input := bufio.NewReader(strings.NewReader("\x1b[B\x1b[B\x1b[B\x1b[B \x1b[B \r"))
+	got, ok := setupChecklist(&out, input, setupToolsQuestion, install.ToklessTools(), "none", false)
+	if !ok || !slices.Equal(got, []string{"caveman", "ponytail"}) {
+		t.Fatalf("expected caveman and ponytail, got %v, accepted: %v", got, ok)
+	}
+	output := out.String()
+	for _, label := range []string{"caveman — terse responses with clarity exceptions", "ponytail — minimal code, reuse before writing your own"} {
+		if !strings.Contains(output, label) {
+			t.Fatalf("tool picker missing label %q: %q", label, output)
+		}
 	}
 }
 

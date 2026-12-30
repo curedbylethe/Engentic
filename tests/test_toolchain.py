@@ -67,6 +67,23 @@ FAKE_TOKLESS = textwrap.dedent('''\
             "mcp": {"servers": servers}, "plugins": ["context-mode@2.2.7"]}))
         (d / "plugins/tokless-rtk-v2.ts").write_text("x")
         (d / "plugins/projectmem-context-v2.ts").write_text("x")
+    def instruction(path, lines):
+        path.parent.mkdir(parents=True, exist_ok=True)
+        prior = path.read_text() if path.exists() else ""
+        path.write_text(prior + "".join(line for line in lines if line.strip() not in prior))
+
+    selected = args[args.index("--tools") + 1].split(",") if "--tools" in args else []
+    sections = []
+    if "caveman" in selected:
+        sections.append("## Response Style (caveman)\\n")
+    if "ponytail" in selected:
+        sections.append("## Build Discipline (ponytail)\\n")
+    if sections and "claude" in agents:
+        instruction(home / ".claude/CLAUDE.md", sections)
+    if sections and "codex" in agents:
+        instruction(home / ".codex/AGENTS.md", sections)
+    if sections and "opencode2" in agents:
+        instruction(home / ".config/opencode/AGENTS.md", sections)
     collide = os.environ.get("FAKE_COLLIDE")
     if collide:
         pathlib.Path(collide).parent.mkdir(parents=True, exist_ok=True)
@@ -200,7 +217,7 @@ class TestToolchainCLI(unittest.TestCase):
         record = json.loads((self.home / ".local/share/tokless/install.json").read_text())
         self.assertEqual(record["method"], "engentic")
         self.assertEqual(self.ownership()["integrations"]["tokless"]["desired_tools"],
-                         ["rtk", "projectmem", "context-mode", "codegraph"])
+                         ["rtk", "projectmem", "context-mode", "codegraph", "caveman", "ponytail"])
         self.assertTrue((self.home / ".codex/config.toml").is_file())
 
     def test_bootstrap_approved_overrides_outdated_path_tokless(self):
@@ -250,7 +267,7 @@ class TestToolchainCLI(unittest.TestCase):
         self.assertIn("below the required version 1.0.19", result.stderr)
         self.assertTrue((self.home / ".local/bin/tokless").is_file())
         self.assertEqual(self.ownership()["integrations"]["tokless"]["desired_tools"],
-                         ["rtk", "projectmem", "context-mode", "codegraph"])
+                         ["rtk", "projectmem", "context-mode", "codegraph", "caveman", "ponytail"])
 
     def test_invalid_harness_and_existing_collision_refuse_before_install(self):
         result = self.cli("install", "--with-tools", "--only", "cursor")
@@ -270,7 +287,9 @@ class TestToolchainCLI(unittest.TestCase):
         self.assertIn("provider stdout line", result.stderr)
         report = json.loads(result.stdout)
         self.assertEqual((report["status"], report["toolchain"]["provider_exit"]), ("incomplete", 3))
-        self.assertFalse((self.home / ".codex/AGENTS.md").exists())
+        agents = self.home / ".codex/AGENTS.md"
+        if agents.exists():
+            self.assertNotIn("# Universal Engineering Core Rules", agents.read_text())
         record = self.ownership()["integrations"]["tokless"]
         self.assertEqual((record["provider_phase"], record["engentic_phase"]), ("failed", "not-started"))
         self.assertFalse(self.ownership()["managed_files"])
@@ -294,7 +313,7 @@ class TestToolchainCLI(unittest.TestCase):
     def test_filtered_install_and_uninstall_preserve_other_harnesses_and_provider_files(self):
         self.apply("--only", "codex", "--only", "codex")
         call, = self.installs()
-        self.assertEqual(call["argv"], ["--tools", "rtk,projectmem,context-mode,codegraph", "--agents", "codex",
+        self.assertEqual(call["argv"], ["--tools", "rtk,projectmem,context-mode,codegraph,caveman,ponytail", "--agents", "codex",
                                         "--add", "--no-project", "--no-self-update"])
         self.assertEqual((call["cwd"], call["home"]), (str(self.home), str(self.home)))
         self.apply("--only", "claude-code")
@@ -307,9 +326,9 @@ class TestToolchainCLI(unittest.TestCase):
         self.assertTrue((self.home / ".claude.json").exists())
         self.assertEqual(len(self.installs()), 2)
 
-    def test_full_install_verifies_twelve_pairs_and_doctor_is_read_only(self):
+    def test_full_install_verifies_eighteen_pairs_and_doctor_is_read_only(self):
         verification = self.apply()["toolchain"]["verification"]
-        self.assertEqual(len(verification["checks"]), 12)
+        self.assertEqual(len(verification["checks"]), 18)
         self.assertTrue(all(c["severity"] == "PASS" for c in verification["checks"]))
         self.assertFalse(verification["runtime_probed"])
         self.assertIn("engentic:managed-rules:start", (self.home / ".config/opencode/AGENTS.md").read_text())
