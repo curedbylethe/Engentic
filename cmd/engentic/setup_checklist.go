@@ -127,6 +127,10 @@ func setupLabel(option string) string {
 		return "context-mode — filter large tool output"
 	case "codegraph":
 		return "codegraph — index code and callers"
+	case "caveman":
+		return "caveman — terse responses with clarity exceptions"
+	case "ponytail":
+		return "ponytail — minimal code, reuse before writing your own"
 	default:
 		return option
 	}

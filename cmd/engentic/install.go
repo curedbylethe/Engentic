@@ -85,7 +85,7 @@ func runInstaller(command string, args []string, stdout, stderr io.Writer, setup
 	ownershipFile := flags.String("ownership-file", "", "Ownership manifest path")
 	var only stringSliceFlag
 	flags.Var(&only, "only", "Limit to harness(es): claude-code, codex, opencode, pi, antigravity, copilot, cursor")
-	withTools := flags.Bool("with-tools", false, "Add RTK, ProjectMem, Context-Mode and CodeGraph through Tokless")
+	withTools := flags.Bool("with-tools", false, "Add RTK, ProjectMem, Context-Mode, CodeGraph, Caveman and Ponytail through Tokless")
 	withHooks := flags.Bool("with-hooks", false, "Deprecated: accepted for compatibility. Legacy hook snippets have been retired")
 	pruneManagedBroken := flags.Bool("prune-managed-broken", false, "Remove broken symlinks owned by engentic")
 	fullDiff := flags.Bool("full-diff", false, "Include surrounding lines in dry-run diffs")
