@@ -444,7 +444,7 @@ Read the full result in a browser before sharing. The command runs offline. It l
 
 ## Optional toolchain
 
-Use `engentic install --with-tools` to preview adding RTK, ProjectMem, Context-Mode, and CodeGraph through Tokless. Tokless v1.0.19 or newer is required. Use `--only codex`, `--only claude-code`, or `--only opencode` to select a harness for the optional toolchain. Pi, Antigravity, Copilot (`github-copilot` alias), and Cursor have core support only. Selecting one with the scripted `--with-tools` flag returns an unsupported-harness error. Interactive setup can install optional tools for the supported subset and skills and rules for every selected harness after you confirm. Plain install works without Tokless for every harness. On apply, a missing or outdated Tokless triggers an approval prompt to install the latest Tokless (see step 2 below).
+Use `engentic install --with-tools` to preview adding RTK, ProjectMem, Context-Mode, CodeGraph, Caveman, and Ponytail through Tokless. Tokless v1.0.19 or newer is required. Use `--only codex`, `--only claude-code`, or `--only opencode` to select a harness for the optional toolchain. Pi, Antigravity, Copilot (`github-copilot` alias), and Cursor have core support only. Selecting one with the scripted `--with-tools` flag returns an unsupported-harness error. Interactive setup can install optional tools for the supported subset and skills and rules for every selected harness after you confirm. Plain install works without Tokless for every harness. On apply, a missing or outdated Tokless triggers an approval prompt to install the latest Tokless (see step 2 below).
 
 ```sh
 engentic install --with-tools --only codex
@@ -458,11 +458,13 @@ Apply runs these steps in order.
 
 1. Check the core plan for conflicts and check provider capabilities. Use ordinary `install --migrate` separately to resolve skill collisions.
 2. If no Tokless satisfies the required version and flags, explain that Tokless installs and configures the selected tools and ask for approval to install the latest Tokless. Approval downloads the latest release binary for the host platform, verifies it against the release `SHA256SUMS`, installs it to `<home>/.local/bin/tokless`, and re-checks provider capabilities. Declining (or giving no input) installs nothing and stops before provider or core changes. For core rules and skills only, run `engentic install --apply` without `--with-tools`. Preview never prompts and never downloads.
-3. Run `tokless --tools rtk,projectmem,context-mode,codegraph --agents <ids> --add --no-project --no-self-update`. The provider receives closed stdin, writes output to stderr, and runs with `--home` as both `HOME` and its working directory.
+3. Run `tokless --tools rtk,projectmem,context-mode,codegraph,caveman,ponytail --agents <ids> --add --no-project --no-self-update`. The provider receives closed stdin, writes output to stderr, and runs with `--home` as both `HOME` and its working directory.
 4. Plan the core install again against the updated files, then apply it.
 5. Check static tool wiring for the selected harnesses.
 
 Use `--with-tools` only with plain install preview or apply. Provider failure skips core apply and can leave partial provider changes. Core failure after provider success also leaves provider changes in place. The ownership manifest records tools per harness, harness-to-provider IDs, provider version, phase results per selected harness, and a timestamp under `integrations.tokless`. Repeated installs add tool selections and retain previous selections per harness. Uninstall forgets only the selected harnesses. Use Tokless to remove its tools and configuration. An engentic rollback restores the core installer’s backup.
+
+Caveman and Ponytail are instruction-only Tokless tools. Tokless writes their sections into the same global instruction files that Engentic core rules use, inside its own managed body. That body also carries a Principles section. Where provider text conflicts with Engentic core rules, the core rules prevail: verification evidence, targeted tests, independent review, and complete reporting still apply in full. Tokless preserves user content outside its managed body. Repeated installs keep the managed body unchanged.
 
 ### Doctor evidence
 
@@ -470,9 +472,9 @@ Doctor reports `toolchain` when the ownership manifest records a toolchain expec
 
 | Harness | Static evidence |
 | :-- | :-- |
-| Claude Code | MCP entries in `.claude.json`, RTK’s PreToolUse hook and ProjectMem’s SessionStart hook in Claude settings. |
-| Codex | MCP entries in `config.toml` and the corresponding RTK and ProjectMem hooks in `hooks.json`. |
-| OpenCode | Enabled MCP entries for CodeGraph and ProjectMem, a Context-Mode plugin entry, and RTK and ProjectMem plugin files. OpenCode v2 can use the shared configuration and plugin directories. |
+| Claude Code | MCP entries in `.claude.json`, RTK’s PreToolUse hook and ProjectMem’s SessionStart hook in Claude settings, and Caveman and Ponytail instruction sections in `CLAUDE.md`. |
+| Codex | MCP entries in `config.toml`, the corresponding RTK and ProjectMem hooks in `hooks.json`, and Caveman and Ponytail instruction sections in `AGENTS.md`. |
+| OpenCode | Enabled MCP entries for CodeGraph and ProjectMem, a Context-Mode plugin entry, RTK and ProjectMem plugin files, and Caveman and Ponytail instruction sections in the selected directory’s `AGENTS.md`. OpenCode v2 can use the shared configuration and plugin directories. |
 
 Doctor checks OpenCode v2 configuration without launching OpenCode or an MCP server. It uses `OPENCODE_CONFIG_DIR_V2` when set. The shared directory fallback uses `OPENCODE_CONFIG_DIR` or the default `~/.config/opencode` under the configured XDG path. Doctor reports a saved v1 toolchain expectation as unverified and gives the command to refresh it after upgrading.
 

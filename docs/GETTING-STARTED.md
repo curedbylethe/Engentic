@@ -352,7 +352,7 @@ engentic install --with-tools --only codex --apply
 engentic doctor --only codex
 ```
 
-Tokless installs and configures RTK, ProjectMem, Context-Mode, and CodeGraph before Engentic applies its core files. If either step fails, provider changes can remain. Use Tokless to remove provider-managed wiring. [Required flags, phase results, and doctor checks](CLI.md#optional-toolchain)
+Tokless installs and configures RTK, ProjectMem, Context-Mode, CodeGraph, Caveman, and Ponytail before Engentic applies its core files. If either step fails, provider changes can remain. Use Tokless to remove provider-managed wiring. [Required flags, phase results, and doctor checks](CLI.md#optional-toolchain)
 
 ### Optional integrations
 
@@ -360,10 +360,11 @@ Installed global rules ([`rules/tools.md`](../rules/tools.md)) provide short sel
 
 | Tool / Integration | Purpose | Required? | Detection | Fallback When Unavailable |
 | :--- | :--- | :--- | :--- | :--- |
+| **Caveman** (`caveman`) | Terse responses with full-sentence clarity exceptions, installed as a Tokless instruction section. | No | `## Response Style (caveman)` section after a Tokless install. | Engentic's own response-style rules in `rules/style.md`. |
 | **CodeGraph** (`codegraph_explore`, `codegraph`) | Call-graph queries and [offline repository maps](#export-a-repository-map) (`engentic repo-map` in the Go CLI). | No | Map export checks `.codegraph/codegraph.db`, `codegraph`, and `sqlite3` on `PATH`. | Standard file search and read tools. Map export reports missing prerequisites. |
 | **Context Mode** (`ctx_*`) | Sandbox execution and indexing for large logs or multi-source analysis. | No | MCP tool presence in harness. | Standard host read/search commands. |
 | **Project Memory** (`projectmem`) | Cross-session issue, attempt, fix, and decision log ([persistence limits](PROJECTMEM-PERSISTENCE.md)). | No | MCP tool presence in harness. | The repository decision log (`engentic decide`), plan directory artifacts (`HANDOFF.md`) and git history. |
-| **Ponytail** (`ponytail-review`) | On-demand simplicity/bloat review discipline. | No | Skill/plugin presence in harness. | Built-in `engentic-review` and `rules/core.md` simplicity principles. |
+| **Ponytail** (`ponytail-review`, `ponytail`) | On-demand simplicity/bloat review discipline, or a Tokless-managed Build Discipline instruction section when selected through `--with-tools`. | No | Skill/plugin presence in harness, or the `## Build Discipline (ponytail)` section after a Tokless install. | Built-in `engentic-review` and `rules/core.md` simplicity principles. |
 | **RTK** (`rtk`) | Reduces shell command output. | No | Static hook or plugin check after `--with-tools`. | Ordinary shell output. |
 | **Tokless** (`tokless`) | Provider for `install --with-tools` and optional CodeGraph indexing helper (`tokless index`). | No | CLI presence on `PATH`. | Skip indexing or run `codegraph init` manually. |
 | **Watch Out Kitty** (`wok`) | Read-only host process and stale dev-service telemetry (`engentic audit env`). | No | `wok` CLI lookup on `PATH`. | `engentic audit env` reports `wok` unavailable and still runs git worktree and lock checks. |

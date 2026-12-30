@@ -54,6 +54,8 @@ The following integrations use separately installed projects. Their source code 
 | [ProjectMem](https://github.com/riponcm/projectmem/tree/v0.3.7) | v0.3.7 | MIT |
 | [Context-Mode](https://www.npmjs.com/package/context-mode/v/2.2.12) | v2.2.12 | Elastic License 2.0 (source-available) |
 | [CodeGraph](https://github.com/colbymchenry/codegraph/tree/v1.6.7) | v1.6.7 | MIT |
+| [Caveman](https://github.com/JuliusBrussee/caveman) | Instruction text in Tokless v1.0.19 | Apache-2.0 |
+| [Ponytail](https://github.com/DietrichGebert/ponytail) | Instruction text in Tokless v1.0.19 | MIT |
 
 ### Aporia (`curedbylethe/Aporia`)
 
