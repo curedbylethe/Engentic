@@ -183,6 +183,37 @@ func toklessPlugin(path string) toklessEvidence {
 	return toklessEvidence{path, err == nil && info.Mode().IsRegular(), err}
 }
 
+// instructionSectionEvidence reports whether path carries the canonical
+// Tokless section heading for an instruction-only tool (caveman, ponytail).
+// Tokless writes canonical headings and strips legacy variants, so only the
+// canonical heading counts; a missing file is a plain FAIL, while an
+// unreadable or non-UTF-8 file is UNVERIFIED, mirroring readToklessConfig.
+func instructionSectionEvidence(path, heading string) toklessEvidence {
+	info, err := os.Stat(path)
+	if os.IsNotExist(err) {
+		return toklessEvidence{path: path}
+	}
+	if err != nil {
+		return toklessEvidence{path: path, err: err}
+	}
+	if !info.Mode().IsRegular() {
+		return toklessEvidence{path: path, err: errors.New("expected a regular file")}
+	}
+	b, err := os.ReadFile(path)
+	if err != nil {
+		return toklessEvidence{path: path, err: err}
+	}
+	if !utf8.Valid(b) {
+		return toklessEvidence{path: path, err: errors.New("invalid UTF-8")}
+	}
+	for line := range strings.SplitSeq(string(b), "\n") {
+		if strings.TrimSuffix(line, "\r") == heading {
+			return toklessEvidence{path: path, found: true}
+		}
+	}
+	return toklessEvidence{path: path}
+}
+
 // Return the last explicit setting in load order once every file is readable.
 func openCodeConfigEvidence(configs []toklessConfig, tool string) toklessEvidence {
 	result := toklessEvidence{path: configs[len(configs)-1].path}
@@ -260,12 +291,15 @@ func openCodeEvidence(home string) (map[string]toklessEvidence, string) {
 		"codegraph":    openCodeConfigEvidence(configs, "codegraph"),
 		"context-mode": openCodeConfigEvidence(configs, "context-mode"),
 		"projectmem":   projectmem,
+		"caveman":      instructionSectionEvidence(filepath.Join(dir, "AGENTS.md"), "## Response Style (caveman)"),
+		"ponytail":     instructionSectionEvidence(filepath.Join(dir, "AGENTS.md"), "## Build Discipline (ponytail)"),
 	}, label
 }
 
 func toklessHarnessEvidence(home, harness, agent string) map[string]toklessEvidence {
 	var cfg, hooks toklessConfig
 	var servers map[string]any
+	var instructions string
 	contextNames := []string{"context-mode"}
 	if harness == "claude-code" {
 		dir := toklessConfigPath(home, "CLAUDE_CONFIG_DIR", filepath.Join(home, ".claude"))
@@ -276,18 +310,20 @@ func toklessHarnessEvidence(home, harness, agent string) map[string]toklessEvide
 		cfg = readToklessConfig(global, false)
 		hooks = readToklessConfig(filepath.Join(dir, "settings.json"), false)
 		servers, _ = cfg.data["mcpServers"].(map[string]any)
+		instructions = filepath.Join(dir, "CLAUDE.md")
 	} else {
 		dir := toklessConfigPath(home, "CODEX_HOME", filepath.Join(home, ".codex"))
 		cfg = readToklessConfig(filepath.Join(dir, "config.toml"), false)
 		hooks = readToklessConfig(filepath.Join(dir, "hooks.json"), false)
 		servers, _ = cfg.data["mcp_servers"].(map[string]any)
 		contextNames = append(contextNames, "context_mode")
+		instructions = filepath.Join(dir, "AGENTS.md")
 	}
 	pm := cfg.hasServer(servers, "projectmem")
 	if pm.found {
 		pm = hooks.hasHook("SessionStart", "projectmem-hook", "claude")
 	}
-	return map[string]toklessEvidence{"rtk": hooks.hasHook("PreToolUse", "rtk-hook", agent), "codegraph": cfg.hasServer(servers, "codegraph"), "projectmem": pm, "context-mode": cfg.hasServer(servers, contextNames...)}
+	return map[string]toklessEvidence{"rtk": hooks.hasHook("PreToolUse", "rtk-hook", agent), "codegraph": cfg.hasServer(servers, "codegraph"), "projectmem": pm, "context-mode": cfg.hasServer(servers, contextNames...), "caveman": instructionSectionEvidence(instructions, "## Response Style (caveman)"), "ponytail": instructionSectionEvidence(instructions, "## Build Discipline (ponytail)")}
 }
 
 func inspectTokless(home string, rec *ToklessExpectation, harnesses []string) *ToklessVerification {

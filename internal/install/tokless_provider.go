@@ -15,7 +15,7 @@ import (
 )
 
 var toklessFlags = []string{"--add", "--no-project", "--no-self-update"}
-var toklessTools = []string{"rtk", "projectmem", "context-mode", "codegraph"}
+var toklessTools = []string{"rtk", "projectmem", "context-mode", "codegraph", "caveman", "ponytail"}
 
 func ToklessTools() []string { return slices.Clone(toklessTools) }
 
