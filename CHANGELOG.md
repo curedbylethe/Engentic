@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-30
+
+### Added
+
+- Review findings now keep their outcome between sessions. - A blocking finding stays open until a check settles it or you accept or downgrade it. Accepting closes it. Downgrading leaves it open as non-blocking. Each has its own record in the review report. - `engentic-remediate` leaves recorded outcomes as they are, and posts no reply for a review that was never posted. - Before a pull request opens, each open finding is fixed, linked to an issue, or dismissed as minor. If an issue is needed but cannot be filed, or would expose private details, the agent tells you. - Reviews compare their result with the pull request description. The documented command for reading a pull request now works. Existing review reports and released CLI versions work as before. 🤖 Generated with [Claude Code](https://claude.com/claude-code) ([#270](https://github.com/curedbylethe/Engentic/pull/270)) by @curedbylethe
+
+### Notes
+
 ### Changed
 
 - What remains of a blocking review finding stays blocking until a check shows it fixed or wrong, or the maintainer accepts or downgrades it. An issue number alone no longer counts as settling it. Accepting closes the finding and downgrading leaves it open, and each has its own `Status:` record.
