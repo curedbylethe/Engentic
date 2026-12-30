@@ -106,7 +106,7 @@ func TestToklessDoctorReadOnlyAndSelectedPhase(t *testing.T) {
 	for _, step := range []struct{ harness, agent, provider, core string }{
 		{"codex", "codex", "applied", "applied"}, {"opencode", "opencode", "failed", "not-started"},
 	} {
-		if err := RecordToklessExpectation(DefaultOwnershipPath(home), map[string]string{step.harness: step.agent}, toklessTools, "1.0.19", step.provider, step.core); err != nil {
+		if err := RecordToklessExpectation(DefaultOwnershipPath(home), map[string]string{step.harness: step.agent}, []string{"rtk", "projectmem", "context-mode", "codegraph"}, "1.0.19", step.provider, step.core); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -186,6 +186,58 @@ func TestToklessDoctorReadOnlyAndSelectedPhase(t *testing.T) {
 	doc, err = RunDoctorWithOptions(opts)
 	if err != nil || doc.Status != "fail" {
 		t.Fatalf("missing config: %+v %v", doc, err)
+	}
+}
+
+func TestToklessDoctorInstructionEvidence(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("CODEX_HOME", filepath.Join(home, ".codex"))
+	t.Setenv("CLAUDE_CONFIG_DIR", filepath.Join(home, ".claude"))
+	opencodeDir := filepath.Join(home, ".config", "opencode2")
+	t.Setenv("OPENCODE_CONFIG_DIR_V2", opencodeDir)
+	path := DefaultOwnershipPath(home)
+	tools := []string{"caveman", "ponytail"}
+	if err := RecordToklessExpectation(path, map[string]string{"codex": "codex", "claude-code": "claude", "opencode": "opencode2"}, tools, "1.0.19", "applied", "applied"); err != nil {
+		t.Fatal(err)
+	}
+	codexFile := filepath.Join(home, ".codex", "AGENTS.md")
+	claudeFile := filepath.Join(home, ".claude", "CLAUDE.md")
+	opencodeFile := filepath.Join(opencodeDir, "AGENTS.md")
+	putToklessConfig(t, codexFile, "# Agent Instructions\n\n## Response Style (caveman)\n\n## Build Discipline (ponytail)\n")
+	putToklessConfig(t, claudeFile, "# Agent Instructions\n\n## Response Style (caveman)\n")
+	putToklessConfig(t, opencodeFile, "# Agent Instructions\n\n## Build Discipline (ponytail)\n")
+	manifest, err := LoadOwnershipManifest(path, "", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	byKey := func(report *ToklessVerification) map[string]ToklessCheck {
+		out := map[string]ToklessCheck{}
+		for _, c := range report.Checks {
+			out[c.Harness+":"+c.Tool] = c
+		}
+		return out
+	}
+	checks := byKey(inspectTokless(home, manifest.Tokless, []string{"claude-code", "codex", "opencode"}))
+	for key, want := range map[string]struct {
+		severity, evidence string
+	}{
+		"codex:caveman":         {"PASS", codexFile},
+		"codex:ponytail":        {"PASS", codexFile},
+		"claude-code:caveman":   {"PASS", claudeFile},
+		"claude-code:ponytail":  {"FAIL", claudeFile},
+		"opencode:caveman":      {"FAIL", opencodeFile},
+		"opencode:ponytail":     {"PASS", opencodeFile},
+	} {
+		if c := checks[key]; c.Severity != want.severity || c.Evidence != want.evidence {
+			t.Fatalf("%s: got %+v, want severity %s evidence %s", key, c, want.severity, want.evidence)
+		}
+	}
+	if err := os.WriteFile(codexFile, []byte{0xff, 0xfe}, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	checks = byKey(inspectTokless(home, manifest.Tokless, []string{"codex"}))
+	if c := checks["codex:caveman"]; c.Severity != "UNVERIFIED" {
+		t.Fatalf("invalid UTF-8 caveman: %+v", c)
 	}
 }
 

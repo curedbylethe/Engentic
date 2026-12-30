@@ -71,7 +71,7 @@ func TestToklessProviderIsolationAndApply(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := []string{resolveNonStrict(home), resolveNonStrict(home), "--tools", "rtk,projectmem,context-mode,codegraph", "--agents", "claude,codex,opencode2", "--add", "--no-project", "--no-self-update"}
+	want := []string{resolveNonStrict(home), resolveNonStrict(home), "--tools", "rtk,projectmem,context-mode,codegraph,caveman,ponytail", "--agents", "claude,codex,opencode2", "--add", "--no-project", "--no-self-update"}
 	if !reflect.DeepEqual(strings.Split(strings.TrimSpace(string(got)), "\n"), want) {
 		t.Fatalf("unexpected invocation: %s", got)
 	}
