@@ -29,7 +29,12 @@ cleanup() {
 }
 trap cleanup EXIT INT TERM
 
-HOME="$tmp" "$bin" install --dry-run --home "$tmp"
-HOME="$tmp" "$bin" install --apply --home "$tmp"
-HOME="$tmp" "$bin" doctor --home "$tmp"
-HOME="$tmp" "$bin" uninstall --home "$tmp"
+export HOME="$tmp"
+export XDG_CONFIG_HOME="$tmp/.config"
+export CODEX_HOME="$tmp/.codex"
+unset CLAUDE_CONFIG_DIR OPENCODE_CONFIG_DIR OPENCODE_CONFIG_DIR_V2
+
+"$bin" install --dry-run --home "$tmp"
+"$bin" install --apply --home "$tmp"
+"$bin" doctor --home "$tmp"
+"$bin" uninstall --home "$tmp"

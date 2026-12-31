@@ -16,6 +16,20 @@ TIMESTAMP = re.compile(
     r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|\+00:00))(?!\w)"
 )
 _BUILT_BIN: str | None = None
+_HARNESS_CONFIG_ENV = (
+    "CLAUDE_CONFIG_DIR",
+    "CODEX_HOME",
+    "OPENCODE_CONFIG_DIR",
+    "OPENCODE_CONFIG_DIR_V2",
+    "XDG_CONFIG_HOME",
+)
+
+
+def _clean_env():
+    env = dict(os.environ)
+    for key in _HARNESS_CONFIG_ENV:
+        env.pop(key, None)
+    return env
 
 
 def resolve_binary() -> str:
@@ -45,6 +59,8 @@ def resolve_binary() -> str:
 
 def run_cli(*args, check=False, **kwargs):
     command = (resolve_binary(), *args)
+    if kwargs.get("env") is None:
+        kwargs["env"] = _clean_env()
     result = subprocess.run(command, capture_output=True, text=True, **kwargs)
     if check:
         result.check_returncode()
@@ -53,7 +69,8 @@ def run_cli(*args, check=False, **kwargs):
 
 def run_installer(*legacy_args, use_wrapper=False):
     if use_wrapper:
-        env = dict(os.environ, ENGENTIC_BIN=resolve_binary())
+        env = _clean_env()
+        env["ENGENTIC_BIN"] = resolve_binary()
         return subprocess.run(
             (str(REPO / "install.sh"), *legacy_args),
             capture_output=True,

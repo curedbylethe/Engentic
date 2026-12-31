@@ -1,6 +1,7 @@
 #!/bin/sh
 # Run from the checkout root. CI always executes the Go tests.
 set -eu
+unset CLAUDE_CONFIG_DIR CODEX_HOME OPENCODE_CONFIG_DIR OPENCODE_CONFIG_DIR_V2 XDG_CONFIG_HOME
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 bin="$tmp/engentic"
