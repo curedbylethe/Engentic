@@ -72,6 +72,12 @@ class TestRunTests(unittest.TestCase):
         for command in ("go", "python3", "sqlite3", "install.sh"):
             path = self.root / command
             path.write_text("""#!/bin/sh
+case "$0" in
+    */install.sh) if [ -n "${XDG_CONFIG_HOME:-}${CODEX_HOME:-}" ]; then
+        echo "harness config env leaked" >&2
+        exit 1
+    fi ;;
+esac
 echo "$*" >> calls
 if [ "$1" = build ]; then
     cp "$0" "$3"
@@ -88,7 +94,13 @@ fi
                 (self.root / "calls").write_text("")
                 result = subprocess.run(
                     ["sh", ROOT / "scripts/verify.sh", "--ci"], cwd=self.root,
-                    env=dict(os.environ, PATH=f"{self.root}:{os.environ['PATH']}", FAIL=fail),
+                    env=dict(
+                        os.environ,
+                        PATH=f"{self.root}:{os.environ['PATH']}",
+                        FAIL=fail,
+                        XDG_CONFIG_HOME=str(self.root / "host-config"),
+                        CODEX_HOME=str(self.root / "host-codex"),
+                    ),
                 )
                 self.assertEqual(result.returncode == 0, not fail)
                 calls = (self.root / "calls").read_text().splitlines()

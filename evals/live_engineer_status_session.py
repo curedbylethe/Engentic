@@ -524,6 +524,12 @@ def prepare_workspace(
         capture_output=True,
         text=True,
         timeout=60,
+        env={
+            **os.environ,
+            "HOME": str(home),
+            "XDG_CONFIG_HOME": str(home / ".config"),
+            "CODEX_HOME": str(home / ".codex"),
+        },
     )
     if install_res.returncode != 0:
         raise RuntimeError(f"engentic install failed for arm {arm}: {install_res.stderr.strip()}")
