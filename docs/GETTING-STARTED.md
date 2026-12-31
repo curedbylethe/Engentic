@@ -289,7 +289,9 @@ Short Q&A stays in the conversation. Research ending in a recommendation or issu
 
 ## Write project documentation
 
-When your harness has Engentic rules installed, ask the agent to write or update a README or technical document. The rules direct it to `engentic-document`. In a skills-only setup, invoke `engentic-document` directly. The skill follows your project's instructions, keeps first-use steps in the README, and puts detailed reference in your existing docs. It checks claims, examples, and links against the project.
+For a standalone writing task, ask the agent to write or update a README or technical document. In a skills-only setup, invoke `engentic-document` directly. Name the audience and say which sections the agent may reorganize.
+
+During engineering work, Engentic checks which instructions readers need and what your project requires. A new install command changes the README. A file format change may need only a reference update and a release note. If existing guidance still works and no update is required, Engentic leaves it alone. The agent checks changed claims, examples, and links against the project.
 
 ## Policy recipes and repository overlay
 

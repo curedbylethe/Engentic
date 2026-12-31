@@ -35,7 +35,7 @@ The plan contract is `PLAN-FORMAT.md`; plan-root resolution, issue references, p
 
 Do the orientation in `WORKFLOW.md` section 5: rules file, `README.md`, the overlay, and every file under `docs/` (or equivalent) that the README names. These define conventions, constraints, and the verification surface.
 
-Record, in your own notes: stated invariants, dependency discipline, any memory or performance budget, the verification gate, and the docs a change must update.
+Record, in your own notes: stated invariants, dependency discipline, any memory or performance budget and the verification gate. Assign documentation files only for a specific reader need or explicit requirement (section 5). Reading the README does not put it in scope.
 
 ### Step 1 — Resolve the issue
 

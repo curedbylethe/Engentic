@@ -121,7 +121,7 @@ Step 0, right after `AGENTS.md` and `README.md`.
 | `Verification` | the gate (one command), the fast loop, anything that is not part of the gate, what a skip means | all |
 | `Escalate` | extra reasons a task is too big for `engentic-patch` | `engentic-patch` |
 | `Review rules` | rules every change is checked against: layering, forbidden constructs, runtime policy, feature matrix, logging, pins | `engentic-review`, `engentic-remediate` |
-| `Docs` | files that must change with code; changelog generation; decision records; `Prose feedback` opt-in | all |
+| `Docs` | when to update each document; changelog generation; decision records; `Prose feedback` opt-in | all |
 | `Tools` | optional explicit ProjectMem policy (`off` or `local`); absent creates no persistence or sharing expectation | all |
 | `Design` | a design model or spec that visible changes must update, and the check that compares it | `engentic-plan`, `engentic-review` |
 | `Performance` | budgets, the command that measures them, the threshold file | `engentic-review` |
@@ -215,6 +215,15 @@ say so.
    blocker. Their permission does not settle it. Name blockers and pending checks
    in the pull request. If a blocker or a check for the maintainer remains, use
    `Refs #N` instead of `Closes #N`.
+
+10. **Project documentation:** Before assigning files, check the request,
+    project rules, documentation checks in CI and existing docs. What will
+    readers need to do or know differently? If no guidance is missing or
+    misleading and no update is required, leave documentation unchanged.
+    Otherwise use `engentic-document` to choose the page and scope before
+    editing, even in a skills-only setup.
+    Recheck against the actual change, including review fixes. In review and
+    release checks, assess the same scope without making edits.
 
 ## 6. Upstream hygiene
 

@@ -31,7 +31,7 @@ Interactive setup (`engentic`) detects coding agents on `PATH` and offers option
 - Undo an apply: `engentic rollback <timestamp>`
 - Remove managed files: `engentic uninstall`
 
-Managed rule markers use LF, CRLF, or CR line endings. See the [installer file format](docs/CLI.md#installation-store-and-developer-wrapper) if an older file reports malformed markers. For every path setup touches and how to undo changes, see [setup effects and workflow boundaries](docs/GETTING-STARTED.md#what-setup-modifies-where-data-lives-and-workflow-boundaries).
+For every path setup touches and how to undo changes, see [setup effects and workflow boundaries](docs/GETTING-STARTED.md#what-setup-modifies-where-data-lives-and-workflow-boundaries).
 
 Run `engentic doctor` to inspect static configuration health on disk and locate legacy safety hooks from earlier installs (`--verbose` adds detail; `--json` outputs all checks). A passing `doctor` check confirms file and link wiring, not live agent adherence. Engentic is an engineering workflow, not a sandbox or permission-enforcement boundary; configure [native harness permissions and sandboxes](docs/SECURITY-MODEL.md#native-permission-and-sandbox-recipes) and follow the [legacy safety-hook migration guide](docs/SECURITY-MODEL.md#migrating-from-the-legacy-safety-hook) before removing old hooks.
 

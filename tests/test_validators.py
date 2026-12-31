@@ -411,6 +411,22 @@ class TestValidateWorkflow(unittest.TestCase):
 
 
 class TestDocumentationContract(unittest.TestCase):
+    def test_documentation_scope_reaches_skills_only_workflows(self):
+        workflow = (REPO / "contracts/WORKFLOW.md").read_text(encoding="utf-8")
+        orientation = workflow.split("## 5. ", 1)[1].split("## 6. ", 1)[0]
+        self.assertIn("`engentic-document`", orientation)
+        self.assertIn("leave documentation unchanged", orientation)
+        review = (REPO / "skills/engentic-review/SKILL.md").read_text(encoding="utf-8")
+        self.assertIn("misplaced detail", review)
+
+    def test_installer_recovery_stays_in_reference(self):
+        readme = (REPO / "README.md").read_text(encoding="utf-8")
+        self.assertNotRegex(readme, r"(?i)managed (?:rule )?markers[^.]*\bCRLF\b")
+        self.assertIn("docs/CLI.md", readme)
+        cli = (REPO / "docs/CLI.md").read_text(encoding="utf-8")
+        self.assertRegex(cli, r"LF, CRLF,? (?:and|or) CR")
+        self.assertRegex(cli, r"(?i)marker.{0,30}own line")
+
     def test_installed_rules_route_readme_and_technical_docs(self):
         rules = (REPO / "rules/core.md").read_text(encoding="utf-8")
         self.assertIn("project README or technical docs, load the installed `engentic-document` skill", rules)
