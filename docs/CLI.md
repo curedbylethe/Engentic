@@ -40,6 +40,8 @@ using the file's normal line ending before retrying the command.
 
 The scripted `engentic install` and `./install.sh` commands leave shell startup files and PATH untouched.
 
+`CODEX_HOME` overrides the Codex rules directory (default `~/.codex`). `XDG_CONFIG_HOME` overrides the OpenCode config directory (default `~/.config`), including its rules file and skill links. Codex and Pi skill links remain under `~/.agents/skills`. Relative env values resolve under `--home`. Preview, apply, doctor, and uninstall use the same resolved paths.
+
 ## PATH setup
 
 Guided Windows setup copies the running executable to
