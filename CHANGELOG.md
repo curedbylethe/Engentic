@@ -2,6 +2,19 @@
 
 ## [Unreleased]
 
+## [1.1.1] - 2026-12-31
+
+### Fixed
+
+- - Resolve Codex rule paths through `CODEX_HOME` and OpenCode rules/skill paths through `XDG_CONFIG_HOME` across preview, apply, doctor, broken-link scan, and uninstall. - Add CLI regression coverage for isolated Codex homes A/B and an isolated `XDG_CONFIG_HOME` OpenCode target, including preview/apply path parity, untouched sibling configs, and zero-write repeat apply. - Document the environment overrides. ([#275](https://github.com/curedbylethe/Engentic/pull/275)) by @curedbylethe
+- Engineering tasks now choose documentation by reader need and project requirements. Reviews check for misplaced detail and unrelated rewrites. ([#276](https://github.com/curedbylethe/Engentic/pull/276)) by @curedbylethe
+
+### Other Changes
+
+- `engentic install --with-tools` and interactive setup now include Caveman and Ponytail through Tokless, alongside RTK, ProjectMem, Context-Mode and CodeGraph. Both are instruction-only: Tokless adds their sections to each harness instruction file, and Doctor checks those sections. The Tokless v1.0.19 minimum is unchanged. ([#273](https://github.com/curedbylethe/Engentic/pull/273)) by @curedbylethe
+
+### Notes
+
 ### Added
 
 - `engentic install --with-tools` and interactive setup now include Caveman and Ponytail through Tokless, alongside RTK, ProjectMem, Context-Mode and CodeGraph. Both are instruction-only tools: Tokless adds their sections to each harness instruction file, and Doctor checks those sections. Existing tool selections and the Tokless v1.0.19 minimum are unchanged.
