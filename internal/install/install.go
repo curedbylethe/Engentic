@@ -52,6 +52,21 @@ var HarnessSkillDirs = map[string][]string{
 	"cursor":      {".cursor", "skills"},
 }
 
+// harnessPath resolves a harness-relative path, honoring CODEX_HOME for
+// Codex rules and XDG_CONFIG_HOME for OpenCode config and skills.
+func harnessPath(home, harness string, rel []string) string {
+	base := home
+	switch {
+	case harness == "codex" && len(rel) > 0 && rel[0] == ".codex":
+		base = toklessConfigPath(home, "CODEX_HOME", filepath.Join(home, ".codex"))
+		rel = rel[1:]
+	case harness == "opencode" && len(rel) > 0 && rel[0] == ".config":
+		base = toklessConfigPath(home, "XDG_CONFIG_HOME", filepath.Join(home, ".config"))
+		rel = rel[1:]
+	}
+	return filepath.Join(append([]string{base}, rel...)...)
+}
+
 // isKnownHarness reports whether h names a registered harness. Skills-only
 // harnesses (copilot, cursor) have no rules relpath, so membership must check
 // both registries, not rules alone.
@@ -117,7 +132,7 @@ func desiredStoreSymlinks(home string, harnesses []string, bundle AssetBundle, r
 	skillNames := DiscoverSkillsFromFS(bundle.FS)
 	seen := map[string]bool{}
 	for _, harness := range harnesses {
-		destRoot := filepath.Join(append([]string{home}, HarnessSkillDirs[harness]...)...)
+		destRoot := harnessPath(home, harness, HarnessSkillDirs[harness])
 		for _, name := range skillNames {
 			linkPath := filepath.Join(destRoot, name)
 			if seen[linkPath] {
@@ -188,7 +203,7 @@ func scanBrokenSymlinks(home string, harnesses []string, ownership *OwnershipMan
 		if !ok {
 			continue
 		}
-		skillsDir := filepath.Join(append([]string{home}, rel...)...)
+		skillsDir := harnessPath(home, harness, rel)
 		if !isDirFollow(skillsDir) {
 			continue
 		}
@@ -343,7 +358,7 @@ func planSyncInternal(opts PlanOptions, bundle AssetBundle, harnesses []string, 
 		if !ok {
 			continue // skills-only harness: no rules file to sync
 		}
-		t := filepath.Join(append([]string{opts.Home}, rel...)...)
+		t := harnessPath(opts.Home, harness, rel)
 		if !pathExistsFollow(filepath.Dir(t)) && !createMissingParents {
 			continue
 		}
@@ -1996,7 +2011,7 @@ func planUninstallInternal(home string, only []string, ownershipPath string, ful
 		if !ok {
 			continue
 		}
-		t := filepath.Join(append([]string{home}, rel...)...)
+		t := harnessPath(home, h, rel)
 		if !seenFiles[canonicalOwnershipKey(t)] && isRegularFileFollow(t) && !isSymlink(t) {
 			candidates = append(candidates, candidate{harness: h, target: t})
 		}
@@ -2120,7 +2135,7 @@ func planUninstallInternal(home string, only []string, ownershipPath string, ful
 			dir := filepath.Dir(filepath.Clean(rawPath))
 			sharedWith, selectedSharer := "", false
 			for h, rel := range HarnessSkillDirs {
-				if !samePath(filepath.Join(append([]string{home}, rel...)...), dir) {
+				if !samePath(harnessPath(home, h, rel), dir) {
 					continue
 				}
 				if slices.Contains(harnesses, h) {

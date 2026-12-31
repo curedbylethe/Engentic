@@ -324,7 +324,7 @@ func RunDoctorWithOptions(opts DoctorOptions) (*DoctorReport, error) {
 		if meta.Kind == "skill" {
 			dir := filepath.Dir(filepath.Clean(rawPath))
 			for h, rel := range HarnessSkillDirs {
-				if !samePath(filepath.Join(append([]string{home}, rel...)...), dir) {
+				if !samePath(harnessPath(home, h, rel), dir) {
 					continue
 				}
 				if slices.Contains(harnesses, h) {
@@ -551,8 +551,8 @@ func RunDoctorWithOptions(opts DoctorOptions) (*DoctorReport, error) {
 	}
 
 	// 8. Duplicate Codex skills warning.
-	codexLegacy := filepath.Join(home, ".codex", "skills")
-	agentsSkills := filepath.Join(home, ".agents", "skills")
+	codexLegacy := harnessPath(home, "codex", []string{".codex", "skills"})
+	agentsSkills := harnessPath(home, "codex", HarnessSkillDirs["codex"])
 	if isDirFollow(codexLegacy) && isDirFollow(agentsSkills) {
 		e1, err1 := os.ReadDir(codexLegacy)
 		e2, err2 := os.ReadDir(agentsSkills)
@@ -573,7 +573,7 @@ func RunDoctorWithOptions(opts DoctorOptions) (*DoctorReport, error) {
 					Severity: "WARN",
 					Check:    "duplicate-skill-discovery",
 					text:     doctorPresentation{title: "Duplicate skill discovery", fields: []doctorField{{"Skills", strings.Join(dups, ", ")}, {"Locations", agentsSkills}, {"", codexLegacy}}},
-					Detail:   fmt.Sprintf("Skills present in both ~/.agents/skills and ~/.codex/skills: %s", strings.Join(dups, ", ")),
+					Detail:   fmt.Sprintf("Skills present in both %s and %s: %s", agentsSkills, codexLegacy, strings.Join(dups, ", ")),
 				})
 			}
 		}

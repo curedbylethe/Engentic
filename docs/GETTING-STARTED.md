@@ -184,8 +184,8 @@ To see a completed, privacy-reviewed record without running a release task yours
 | `~/.agents/engentic/{contracts,rules,schemas}` | Stable links pointing through `current`. | `--home` |
 | `~/.agents/engentic-ownership.json` | Ownership manifest (schema version 2) tracking managed files, links, and optional Tokless expectations. | `--ownership-file` |
 | `~/.agents/backups/<timestamp>/` | Owner-only (`0700`/`0600` on POSIX; profile ACLs on Windows) SHA-256 backups for rollback. | `--backup-root` |
-| Global rule files (delimited block only) | `~/.claude/CLAUDE.md`, `~/.codex/AGENTS.md`, `~/.config/opencode/AGENTS.md`, `~/.pi/agent/AGENTS.md`, `~/.gemini/AGENTS.md`. Not written for skills-only harnesses (Muse Copilot, Cursor). | `--home`, `--only` |
-| Skill link directories | 15 `engentic-<verb>` entries in `~/.claude/skills/`, `~/.agents/skills/` (shared by Codex and Pi), `~/.config/opencode/skills/`, `~/.gemini/config/skills/`, `~/.copilot/skills/`, `~/.cursor/skills/`. | `--home`, `--only` |
+| Global rule files (delimited block only) | `~/.claude/CLAUDE.md`, `$CODEX_HOME/AGENTS.md` (default `~/.codex/AGENTS.md`), `$XDG_CONFIG_HOME/opencode/AGENTS.md` (default `~/.config/opencode/AGENTS.md`), `~/.pi/agent/AGENTS.md`, `~/.gemini/AGENTS.md`. Not written for skills-only harnesses (Muse Copilot, Cursor). | `--home`, `--only`, `CODEX_HOME`, `XDG_CONFIG_HOME` |
+| Skill link directories | 15 `engentic-<verb>` entries in `~/.claude/skills/`, `~/.agents/skills/` (shared by Codex and Pi), `$XDG_CONFIG_HOME/opencode/skills/` (default `~/.config/opencode/skills/`), `~/.gemini/config/skills/`, `~/.copilot/skills/`, `~/.cursor/skills/`. | `--home`, `--only`, `XDG_CONFIG_HOME` |
 
 Scripted `engentic install` leaves shell startup files, PATH, and repository files untouched. The guided Windows setup confirmation includes the per-user PATH change described above.
 
