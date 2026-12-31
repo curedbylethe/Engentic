@@ -96,7 +96,7 @@ Start with a separate pass from the code, reading connected code and callers, th
 - **Comments** — narration, restatements, comments made wrong by the change. A `shortcut:` comment naming its limit is not a finding unless load crosses it.
 - **Conformance** — Mode A only: fast-lane `Files:`/`Assumed scope:`, or full-plan commits, recorded deviations, unresolved blocking `OPEN-QUESTIONS.md`, unmet definitions of done.
 - **Repository rules** — violated rules file or overlay `Review rules` are blocking (layering, forbidden constructs, error policy, runtime/concurrency, feature flags, logging, documented dependency defects, pins).
-- **Docs** — missing updates to files made wrong by the change (`Docs` section, else README, architecture, dependency, decision, testing, memory, gaps, design docs). Missing update is a finding, not `Not checked:`.
+- **Docs** — flag missing required updates and any guidance the change makes wrong. Compare edited passages with the original and the owning guide. Flag misplaced detail (even when accurate), lost examples or navigation, and unrelated rewrites. Explain the reader impact and smallest correction. Respect explicit scope and project conventions.
 - **Design** — match overlay `Design` model/spec. Where `Design: Aporia` (opt-in only), verify against upstream `aporia-design` via `contracts/APORIA-BRIDGE.md`; capture recurring corrections via `engentic-curate` without mutating Aporia.
 - **External research** — verify cited evidence supports behavioral claims, abstractions are needed, and license/attribution obligations are met.
 - **Performance** — judge against declared budgets/thresholds only, not guesses.

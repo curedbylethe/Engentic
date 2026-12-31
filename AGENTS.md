@@ -11,5 +11,5 @@ Run the complete gate in [`CONTRIBUTING.md`](CONTRIBUTING.md#verification-gate) 
 3. **Never mutate upstream repositories:** Do not edit `Aporia` or `watch-out-kitty` or auto-pull local checkouts.
 4. **Defense in depth, not security boundary:** Command-matching hooks are ergonomic speedbumps paired with native harness permissions, OS sandboxes, and branch protection.
 5. **Privacy before hosted models:** Never pass raw local session transcripts into hosted LLM turns; run offline deterministic redaction first and require explicit user approval before disclosure.
-6. **Docs stay aligned with code:** Update `README.md`, `docs/`, and tests in the same commit when behavior or contracts change.
+6. **Docs stay aligned with code:** When behavior or contracts change, update tests and affected documentation in the same commit. Change the README only when purpose, setup, first use, or navigation changes.
 7. **Upstream hygiene:** Never commit local machine paths, credentials, tokens, or raw session histories.

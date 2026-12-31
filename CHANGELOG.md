@@ -6,6 +6,10 @@
 
 - `engentic install --with-tools` and interactive setup now include Caveman and Ponytail through Tokless, alongside RTK, ProjectMem, Context-Mode and CodeGraph. Both are instruction-only tools: Tokless adds their sections to each harness instruction file, and Doctor checks those sections. Existing tool selections and the Tokless v1.0.19 minimum are unchanged.
 
+### Changed
+
+- Engineering tasks now check which documentation readers need before choosing files. Reviews flag misplaced details and unrelated rewrites as well as missing updates.
+
 ## [1.1.0] - 2026-12-30
 
 ### Added

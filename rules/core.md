@@ -24,5 +24,5 @@ Apply on every coding task across Claude Code, Codex, and OpenCode.
 - Apply upstream `aporia-design` (via `contracts/APORIA-BRIDGE.md`) only when a repository opts into Aporia or the user requests it; never impose Aporia on unrelated projects.
 
 ## 6. Project Documentation
-- Before editing a project README or technical docs, load the installed `engentic-document` skill and follow the project's documentation instructions.
-- Keep the README focused on purpose, setup, first use, and links. Place detailed reference in the project's existing docs. Verify changed claims, examples, and links against project behavior.
+- Follow the request and project rules. If readers need no change and none is required, leave docs alone.
+- Before choosing where to edit a project README or technical docs, load the installed `engentic-document` skill. Keep reference details in their guide. Change the README for purpose, setup, first use or needed links. Verify changed claims, examples and links.

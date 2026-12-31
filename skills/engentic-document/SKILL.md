@@ -4,7 +4,8 @@ description: >
   Write, update, or review project READMEs and technical documentation,
   including setup guides, operator runbooks, and reference. Verify claims
   against project behavior and run advisory Vale checks when available. Use for
-  /engentic-document or documentation authoring/review requests.
+  /engentic-document, documentation requests, or deciding which docs an
+  engineering change affects.
 metadata:
   short-description: Write and verify project documentation
 ---
@@ -15,20 +16,30 @@ Write, update, or review project READMEs and technical documentation grounded in
 
 ## Prerequisites
 
-- A repository checkout and documentation request (file, audience, scope, or review target).
+- A repository checkout and a documentation request or engineering change.
 - Relevant source entry points, CLI help, tests, release configuration, and overlay `Docs` section (`Prose feedback`).
 
 ## Responsibilities
+
+### Choose the scope
+
+Follow the user's instructions and project conventions first. Read the surrounding page and its links. Find where readers already look for the affected task. If the answer is still correct and complete, leave it alone unless an update is required. If a project requires a guide edit even for an internal change, clarify a relevant example or check. If no useful edit fits, report the unmet requirement instead of adding filler.
+
+- **New documentation.** Pick one audience and a concrete result. Show the shortest supported path to that result and how to recognize success. Use the existing guides for next steps.
+- **Maintenance.** Correct the affected claim, step, example or link in place. Check other pages for contradictions. Keep the existing voice, structure, formatting, screenshots and working examples intact outside the change. A release note can announce a migration while the guide explains how to perform it.
+- **Requested rewrite.** Restructure only within the requested boundary. Preserve useful detail and working paths to it. Check the result against the original, including captions, collapsible sections and rendered examples.
 
 ### README
 
 Lead with what the project does and who it serves. Put prerequisites, the simplest supported setup, and one working first-use example near the top. Include a real screenshot or demo when it helps first use.
 
-Keep the remaining README focused on links to the next tasks readers need. Put full command and configuration reference, troubleshooting, architecture, and contributor instructions in the project's existing documentation structure. If the project has no separate documentation and detailed reference would overload the README, create a focused file under `docs/` and link to it. Choose the relevant destination before moving useful content. Preserve accurate details there and link directly to their new location. For narrow edits, keep unrelated sections intact and use the project's required layout.
+During maintenance, update the README if its description, prerequisites, setup or first example becomes inaccurate, or readers lack a way to reach the next task. A new install command belongs in the quickstart. A file format edge case belongs in the reference. If readers can already reach that reference, skip the extra link.
+
+Use the project's existing home for full reference, troubleshooting, architecture and contributor instructions. For new docs or an authorized reorganization, if no separate documentation exists and detailed reference would overload the README, create a focused file under `docs/` and link to it. Keep a project's required single-page layout.
 
 ### Technical docs
 
-Write for the reader doing the work. For a procedure, give the prerequisites, steps, expected result, and relevant recovery steps. For a reference, describe supported inputs, defaults, outputs, and failure behavior where readers need them. For an explanation, describe how the system fits together and why its design choices matter. Give each document one primary purpose. Keep each fact in its owning document and link to it from other pages.
+Write for the reader doing the work. For a procedure, give the prerequisites, steps, expected result, and relevant recovery steps. For a reference, describe supported inputs, defaults, outputs, and failure behavior where readers need them. For an explanation, describe how the system fits together and why its design choices matter. Give each document one primary purpose. Keep details in the owning document and link from other pages where readers need them.
 
 ### Writing and formatting
 
@@ -42,14 +53,14 @@ Write for the reader doing the work. For a procedure, give the prerequisites, st
 
 - Trace changed claims to source, help, tests, release configuration, or observed behavior. Run copyable examples in a safe environment when practical and check their results. Omit unsupported claims or state what remains unverified.
 - Follow changed links, including relative paths and heading anchors. Confirm that moved details remain findable and that the README answers first-use questions without requiring a source read.
-- Test the README and edited technical docs against 3–5 realistic cold-reader questions. Check prerequisites, unfamiliar terms, ambiguous steps, and contradictions. Cut sentences that add no information. For major guides, use a fresh-context reader when available.
+- Test the affected paths against 3–5 realistic cold-reader questions. Check prerequisites, unfamiliar terms, ambiguous steps, and contradictions. Compare the diff with the requested scope. For major guides, use a fresh-context reader when available.
 - For reviews, report actionable inaccuracies, missing information, and navigation problems. Rewrite only when asked.
 
 Run advisory Vale on edited Markdown when available unless the overlay sets `Prose feedback: none` and the user has not requested Vale. Follow `engentic/contracts/PROSE-LINT.md` for config selection. Continue editorial verification if Vale is unavailable or fails.
 
 ## Outputs
 
-- Edited documentation files (for authoring) or actionable inaccuracy/navigation review findings (for reviews), plus verification summary and advisory Vale results when run.
+- Scoped edits, review findings or a reason no edit is needed. Summarize verification and any advisory Vale results.
 
 ## Completion criteria
 

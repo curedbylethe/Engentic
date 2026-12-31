@@ -27,7 +27,7 @@ Thank you for your interest in contributing to `engentic`. Contributions are pro
 2. **Never mutate live global configs by default:** Config-touching commands must default to read-only / `--dry-run`, require explicit `--apply`, and support reversible `--rollback`.
 3. **Never mutate upstream repositories:** Do not modify external upstream checkouts (such as `Aporia` or `watch-out-kitty`).
 4. **Privacy before hosted models:** Never commit real credentials, local absolute home paths, or raw session histories.
-5. **Docs stay aligned with code:** Update `README.md`, `docs/`, and tests in the same commit when behavior or contracts change.
+5. **Docs stay aligned with code:** When behavior or contracts change, update tests and affected documentation in the same commit. Change the README only when purpose, setup, first use, or navigation changes.
 
 ## Verification Gate
 
